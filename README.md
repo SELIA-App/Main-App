@@ -1,0 +1,2 @@
+- How to secure communications with logto between services, etc
+- Propose data storage in db
