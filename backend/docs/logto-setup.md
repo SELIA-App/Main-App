@@ -1,0 +1,134 @@
+# Logto setup — registration service
+
+This service is a **stateless Logto resource server** (validates incoming
+access-token JWTs, never issues user tokens or holds sessions) **and a
+machine-to-machine (M2M) client** of Logto's Management API (to read participant
+data via the ParticipantDirectory port). Login/token issuance happen client ↔
+Logto directly; the only token this service *obtains* is its own M2M token.
+
+> **This project uses self-hosted Logto**, run locally via `docker-compose.yml`
+> (see [running-locally.md](./running-locally.md)). Nothing in the code is
+> cloud- or self-hosted-specific: every endpoint is derived from
+> `LOGTO_ENDPOINT`, so pointing it at a Logto Cloud tenant URL works too. The
+> **only** self-hosted-specific value is `LOGTO_MANAGEMENT_API_RESOURCE` (see
+> below).
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+| `LOGTO_ENDPOINT` | Logto core endpoint. Self-hosted local: `http://localhost:3001`. Cloud: `https://<tenant>.logto.app`. |
+| `LOGTO_API_RESOURCE` | The registration API **resource indicator** — the expected token `aud`. |
+| `LOGTO_M2M_CLIENT_ID` | This service's machine-to-machine application id. |
+| `LOGTO_M2M_CLIENT_SECRET` | Its M2M application secret. |
+| `LOGTO_MANAGEMENT_API_RESOURCE` | Management API indicator. **Self-hosted (default tenant): `https://default.logto.app/api`** — a reserved indicator, *not* your URL. Cloud: `${LOGTO_ENDPOINT}/api`. |
+
+### Self-hosted specifics
+
+- **Endpoints are identical to Cloud**, just under your own origin: issuer
+  `${LOGTO_ENDPOINT}/oidc`, JWKS `${LOGTO_ENDPOINT}/oidc/jwks`, token
+  `${LOGTO_ENDPOINT}/oidc/token`, Management API base `${LOGTO_ENDPOINT}/api`.
+- **Management API indicator gotcha:** on self-hosted, the default tenant's
+  Management API resource is the fixed string `https://default.logto.app/api`
+  even though your instance runs at `http://localhost:3001`. Use that literal
+  value for `LOGTO_MANAGEMENT_API_RESOURCE`.
+- **Admin Console** runs at `${ADMIN_ENDPOINT}` (compose maps it to
+  `http://localhost:3002`); the core/OIDC API is at `http://localhost:3001`.
+- **Split-horizon (only when you containerize the backend later):** tokens carry
+  the issuer from Logto's `ENDPOINT` (`http://localhost:3001`). A backend running
+  in the same Docker network reaches Logto at `http://logto:3001`, which won't
+  match that issuer. Keep the host-run setup for now, or align `ENDPOINT` and the
+  backend's `LOGTO_ENDPOINT` (e.g. via a shared hostname) in Phase 5.
+
+Derived (not configured): issuer `${LOGTO_ENDPOINT}/oidc`, JWKS
+`${LOGTO_ENDPOINT}/oidc/jwks`. On each request the service validates the token's
+**issuer, audience, expiry, and signature** (via JWKS). No secrets are needed to
+validate tokens — only the public JWKS, fetched and cached automatically.
+
+## 1. Register the API resource
+
+Logto Console → **API resources** → create one whose **indicator** equals
+`LOGTO_API_RESOURCE` (e.g. `https://api.selia.example/registration`). The
+indicator is an identifier, not a URL that must resolve.
+
+## 2. Define scopes (permissions) on the API resource
+
+| Scope | Grants |
+|---|---|
+| `read:events` | Read events. |
+| `read:registrations` | Read registrations. |
+| `write:registrations` | Create/modify registrations. |
+| `manage:events` | Administer events. |
+| `manage:registrations` | Administer registrations. |
+
+The service authorizes requests by checking these against the token's `scope`
+claim (see `requireScopes(...)` in `src/http/middleware/auth-middleware.ts`).
+
+## 3. Roles → scope mapping
+
+Create roles in Logto and assign the scopes above. Suggested mapping:
+
+| Role | Scopes |
+|---|---|
+| Participant (default user) | `read:events`, `write:registrations` |
+| Organizer / Admin | all of the above incl. `manage:events`, `manage:registrations` |
+| Service consumer (M2M, Phase 4) | `read:events`, `read:registrations` |
+
+Adjust to taste — the mapping lives in Logto, not in code.
+
+## 4. Applications
+
+- **Frontend SPA** (Phase 5): a Single-Page App application running the
+  Authorization Code + PKCE flow via the Logto SDK. Configure redirect URIs and
+  grant it access to the API resource + scopes. The backend never sees
+  credentials.
+- **Machine-to-machine app** (this service): create a M2M application; put its id
+  and secret in `LOGTO_M2M_CLIENT_ID`/`LOGTO_M2M_CLIENT_SECRET`. Grant it access
+  to the **Logto Management API** (for the ParticipantDirectory). It obtains its
+  own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
+  Other microservices that call this service's read endpoints use their **own**
+  M2M apps, granted `read:events` / `read:registrations` on this API resource.
+
+### Consuming participant data (ownership)
+
+Participant identity/profile is owned by Logto. This service reads it on demand
+through the `ParticipantDirectory` port (Management API, M2M) and never stores it
+as source of truth. Its `registrations` read endpoints return the `logto_subject`
+reference only — they do **not** embed or proxy profile data. Consumers needing
+participant details fetch them from Logto directly.
+
+### Outbound access to other services (future)
+
+Data owned by other microservices (teams, hotel rooms, …) is read over REST with
+M2M auth through outbound ports (see `core/ports/services/outbound-service-directory.ts`),
+never by reaching into another service's database. Concrete clients are added
+when those services exist.
+
+## 5. Social connectors (GitHub + Discord)
+
+Configured entirely in Logto; the backend is unaffected (it only validates the
+resulting tokens).
+
+**GitHub**
+1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.
+2. Authorization callback URL: `${LOGTO_ENDPOINT}/callback/<connector-id>`
+   (Logto shows the exact value when you add the connector).
+3. Copy Client ID + Client Secret.
+4. Logto Console → Connectors → Social → add **GitHub**, paste credentials.
+
+**Discord**
+1. Discord Developer Portal → New Application → OAuth2.
+2. Add redirect: `${LOGTO_ENDPOINT}/callback/<connector-id>`.
+3. Copy Client ID + Client Secret; scopes `identify email`.
+4. Logto Console → Connectors → Social → add **Discord**, paste credentials.
+
+Enable both connectors in the sign-in experience. Password + GitHub + Discord are
+then offered on Logto's hosted sign-in/register page.
+
+## How validation works here
+
+`createLogtoTokenVerifier` (`src/infrastructure/auth/logto-token-verifier.ts`)
+uses `jose` to fetch the JWKS and verify issuer/audience/expiry/signature,
+resolving a token to a typed `Principal { type, subject, scopes, clientId }`.
+The `auth` middleware puts the principal on the request context; `requireScopes`
+enforces authorization. Invalid/missing/expired → 401; under-scoped → 403.

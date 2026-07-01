@@ -1,0 +1,221 @@
+import {
+  boolean,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// ---------------------------------------------------------------------------
+// Enums (registration-owned). Participant identity/profile enums (e.g. sex)
+// live in Logto, not here.
+// ---------------------------------------------------------------------------
+
+export const eventStatus = pgEnum("event_status", ["draft", "open", "closed"]);
+
+export const registrationStatus = pgEnum("registration_status", [
+  "pending",
+  "confirmed",
+  "cancelled",
+  "waitlisted",
+]);
+
+/** How a participant takes part in an event (mind-map "тип потребител"). */
+export const participationRole = pgEnum("participation_role", [
+  "student",
+  "teacher",
+  "director",
+  "parent",
+  "chaperone",
+]);
+
+export const diet = pgEnum("diet", ["omnivore", "no_pork", "vegetarian"]);
+
+export const tshirtSize = pgEnum("tshirt_size", [
+  "xs",
+  "s",
+  "m",
+  "l",
+  "xl",
+  "xxl",
+]);
+
+export const transportationType = pgEnum("transportation_type", [
+  "personal",
+  "organized_sofia",
+  "organized_plovdiv",
+]);
+
+export const accommodationType = pgEnum("accommodation_type", [
+  "personal",
+  "organized",
+]);
+
+export const benefactorType = pgEnum("benefactor_type", [
+  "school",
+  "organization",
+  "personal",
+  "none",
+]);
+
+export const schoolOwnership = pgEnum("school_ownership", [
+  "municipal",
+  "state",
+  "private",
+  "spiritual",
+  "international_contract",
+]);
+
+export const schoolOperationStatus = pgEnum("school_operation_status", [
+  "active",
+  "temporarily_inactive",
+  "inactive",
+]);
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+
+/**
+ * Non-authoritative onboarding reference: records that a Logto subject is known
+ * to this domain. Holds ONLY the subject — no participant profile data (owned by
+ * Logto). Written by lazy provisioning on first authenticated request.
+ */
+export const participants = pgTable("participants", {
+  logtoSubject: text("logto_subject").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** A competition edition (e.g. SELIA 2026). */
+export const events = pgTable("events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  status: eventStatus("status").notNull().default("draft"),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** Competition categories within an event (Programming, UI/UX, Photography …). */
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("categories_event_slug_unique").on(table.eventId, table.slug)],
+);
+
+/** School classification (e.g. "СУ", "Профилирана гимназия"). Reference data. */
+export const schoolTypes = pgTable("school_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** School catalog (admin-managed reference data; extractable to a core service). */
+export const schools = pgTable(
+  "schools",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fullName: text("full_name").notNull(),
+    shortName: text("short_name"),
+    region: text("region").notNull(),
+    settlement: text("settlement").notNull(),
+    ownership: schoolOwnership("ownership").notNull(),
+    operationStatus: schoolOperationStatus("operation_status")
+      .notNull()
+      .default("active"),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => schoolTypes.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("schools_region_settlement_idx").on(table.region, table.settlement)],
+);
+
+/**
+ * Enrollment record (legacy EventProfile): links a Logto subject to an event
+ * with a participation role and registration-local attributes. `logto_subject`
+ * and `guardian_subject` are foreign references to Logto users — there is no
+ * participant profile stored here.
+ */
+export const registrations = pgTable(
+  "registrations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    logtoSubject: text("logto_subject").notNull(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    participationRole: participationRole("participation_role").notNull(),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    schoolId: uuid("school_id").references(() => schools.id, {
+      onDelete: "set null",
+    }),
+    grade: text("grade"),
+    region: text("region"),
+    settlement: text("settlement"),
+    diet: diet("diet"),
+    tshirtSize: tshirtSize("tshirt_size"),
+    transportationType: transportationType("transportation_type"),
+    transportationDetails: text("transportation_details"),
+    accommodationType: accommodationType("accommodation_type"),
+    benefactorType: benefactorType("benefactor_type"),
+    benefactorDetails: text("benefactor_details"),
+    /** Logto subject of the guardian/chaperone, when applicable. */
+    guardianSubject: text("guardian_subject"),
+    attended: boolean("attended").notNull().default(false),
+    status: registrationStatus("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("registrations_event_subject_unique").on(
+      table.eventId,
+      table.logtoSubject,
+    ),
+    index("registrations_subject_idx").on(table.logtoSubject),
+    index("registrations_event_idx").on(table.eventId),
+  ],
+);

@@ -1,0 +1,64 @@
+name: selia-registration
+
+# Local development dependencies: Postgres (registration-owned data) + a
+# self-hosted Logto instance. The backend itself runs on the host with `bun run
+# dev` for now (the co-shipped app image is Phase 5).
+#
+#   docker compose up -d
+#   Logto Admin Console: http://localhost:3002
+#   Logto OIDC/API:      http://localhost:3001
+#   Adminer (DB UI):     http://localhost:8080
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: registration
+    ports:
+      # Host 5433 to avoid clashing with a local/other Postgres on 5432.
+      # Override with APP_DB_PORT if needed (keep DATABASE_URL in sync).
+      - "${APP_DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Creates the separate `logto` database on first init.
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  logto:
+    image: svhd/logto:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Seed the Logto schema on first run, then start.
+    entrypoint: ["sh", "-c", "npm run cli db seed -- --swe && npm start"]
+    environment:
+      - TRUST_PROXY_HEADER=1
+      - DB_URL=postgres://postgres:postgres@db:5432/logto
+      # These become the token issuer and Admin Console origin. Keep them as
+      # localhost so tokens validate from the host-run backend.
+      - ENDPOINT=http://localhost:3001
+      - ADMIN_ENDPOINT=http://localhost:3002
+    ports:
+      - "3001:3001"
+      - "3002:3002"
+
+  # Optional lightweight DB browser.
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:

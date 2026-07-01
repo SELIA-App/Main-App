@@ -1,0 +1,39 @@
+/**
+ * A participant profile as owned by Logto (the source of truth). This is a
+ * read-model fetched on demand — never persisted here as authoritative data.
+ * Consumers needing participant data read it through this port (or from Logto
+ * directly); the registration service must not proxy or duplicate it.
+ *
+ * Fields mirror the legacy `AccountMetadata` (now owned by Logto): phone is the
+ * identifier, names/DOB/sex are profile data, and github/discord come from the
+ * social connector identities.
+ */
+export interface ParticipantProfile {
+  /** Logto user id (matches the token subject). */
+  id: string;
+  username: string | null;
+  email: string | null;
+  phone: string | null;
+  /** Display name, plus the split name parts when available. */
+  name: string | null;
+  givenName: string | null;
+  middleName: string | null;
+  familyName: string | null;
+  /** ISO date string (OIDC `birthdate`). */
+  birthdate: string | null;
+  /** OIDC `gender` (the legacy `sex`). */
+  gender: string | null;
+  githubUsername: string | null;
+  discordId: string | null;
+  avatar: string | null;
+  /** Extended/custom fields stored on the Logto user. */
+  customData: Record<string, unknown>;
+}
+
+/**
+ * Reads participant identity/profile data from the source of truth (Logto),
+ * keeping the ownership an implementation detail behind this interface.
+ */
+export interface ParticipantDirectory {
+  findById(subject: string): Promise<ParticipantProfile | null>;
+}
