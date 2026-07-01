@@ -1,21 +1,30 @@
 import { useState } from "react";
-import { useLogto } from "@logto/react";
 import {
   useAdminEvents,
   useCategories,
   useCreateCategory,
   useCreateEvent,
+  useDeleteEvent,
+  useUpdateEvent,
 } from "@/application/events";
 import { isAdmin, useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import {
   CATEGORY_COLORS,
   PARTICIPATION_ROLE_LABELS,
+  type EventDto,
   type EventStatus,
 } from "@/core/entities";
+import type { CreateEventInput } from "@/core/ports";
+import {
+  fromDateTimeLocal,
+  formatDateTime,
+  toDateTimeLocal,
+} from "@/lib/datetime";
 import { Field } from "../components/Field";
-import { Button } from "../components/ui/button";
+import { useAuth } from "../hooks/useAuth";
 import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
 import {
   Card,
   CardContent,
@@ -26,8 +35,10 @@ import {
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 
+const STATUSES: EventStatus[] = ["draft", "open", "closed"];
+
 export function AdminPage() {
-  const { isAuthenticated, signIn } = useLogto();
+  const { isAuthenticated, login } = useAuth();
   const me = useMe(isAuthenticated);
 
   if (!isAuthenticated) {
@@ -38,9 +49,7 @@ export function AdminPage() {
           <CardDescription>Sign in with an admin account.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={() => signIn(`${window.location.origin}/callback`)}>
-            Sign in
-          </Button>
+          <Button onClick={() => login("/admin")}>Sign in</Button>
         </CardContent>
       </Card>
     );
@@ -69,104 +78,305 @@ export function AdminPage() {
 
 function AdminDashboard() {
   const events = useAdminEvents();
-  const [eventId, setEventId] = useState("");
+  const [editing, setEditing] = useState<EventDto | null>(null);
+  const [manageId, setManageId] = useState("");
 
   return (
     <div className="space-y-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Admin</h1>
 
-      <CreateEventCard />
+      {editing ? (
+        <EditEventCard event={editing} onDone={() => setEditing(null)} />
+      ) : (
+        <CreateEventCard />
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Manage an event</CardTitle>
-          <CardDescription>
-            Pick an event to add categories and browse participants.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Field label="Event">
-            <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
-              <option value="">Select…</option>
-              {(events.data ?? []).map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.name} ({ev.status})
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </CardContent>
-      </Card>
+      <EventsCard
+        events={events.data ?? []}
+        loading={events.isLoading}
+        onEdit={setEditing}
+        onManage={setManageId}
+        manageId={manageId}
+      />
 
-      {eventId ? (
+      {manageId ? (
         <>
-          <CategoriesCard eventId={eventId} />
-          <ParticipantsCard eventId={eventId} />
+          <CategoriesCard eventId={manageId} />
+          <ParticipantsCard eventId={manageId} />
         </>
       ) : null}
     </div>
   );
 }
 
-function CreateEventCard() {
-  const createEvent = useCreateEvent();
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [status, setStatus] = useState<EventStatus>("draft");
+/** Shared create/edit form. Times are entered in local tz, stored as UTC. */
+function EventForm({
+  initial,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+}: {
+  initial?: EventDto;
+  submitLabel: string;
+  pending: boolean;
+  error?: string;
+  onSubmit: (input: CreateEventInput) => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [status, setStatus] = useState<EventStatus>(initial?.status ?? "draft");
+  const [startsAt, setStartsAt] = useState(toDateTimeLocal(initial?.startsAt));
+  const [endsAt, setEndsAt] = useState(toDateTimeLocal(initial?.endsAt));
+  const [opensAt, setOpensAt] = useState(
+    toDateTimeLocal(initial?.registrationOpensAt),
+  );
+  const [closesAt, setClosesAt] = useState(
+    toDateTimeLocal(initial?.registrationClosesAt),
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    createEvent.mutate(
-      { name, slug, status },
-      {
-        onSuccess: () => {
-          setName("");
-          setSlug("");
-          setStatus("draft");
-        },
-      },
-    );
+    const s = fromDateTimeLocal(startsAt);
+    const en = fromDateTimeLocal(endsAt);
+    if (!s || !en) return;
+    onSubmit({
+      name,
+      slug,
+      status,
+      startsAt: s,
+      endsAt: en,
+      registrationOpensAt: fromDateTimeLocal(opensAt) ?? null,
+      registrationClosesAt: fromDateTimeLocal(closesAt) ?? null,
+    });
   }
 
+  return (
+    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <Field label="Name">
+        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+      </Field>
+      <Field label="Slug">
+        <Input
+          value={slug}
+          onChange={(e) => setSlug(e.target.value)}
+          placeholder="selia-2026"
+          required
+        />
+      </Field>
+      <Field label="Status">
+        <Select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as EventStatus)}
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="hidden sm:block" />
+      <Field label="Starts at">
+        <Input
+          type="datetime-local"
+          value={startsAt}
+          onChange={(e) => setStartsAt(e.target.value)}
+          required
+        />
+      </Field>
+      <Field label="Ends at">
+        <Input
+          type="datetime-local"
+          value={endsAt}
+          onChange={(e) => setEndsAt(e.target.value)}
+          required
+        />
+      </Field>
+      <Field label="Registration opens" hint="optional">
+        <Input
+          type="datetime-local"
+          value={opensAt}
+          onChange={(e) => setOpensAt(e.target.value)}
+        />
+      </Field>
+      <Field label="Registration closes" hint="optional">
+        <Input
+          type="datetime-local"
+          value={closesAt}
+          onChange={(e) => setClosesAt(e.target.value)}
+        />
+      </Field>
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <Button type="submit" disabled={pending}>
+          {submitLabel}
+        </Button>
+        {error ? (
+          <span className="text-sm text-destructive">{error}</span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function CreateEventCard() {
+  const create = useCreateEvent();
   return (
     <Card>
       <CardHeader>
         <CardTitle>Create event</CardTitle>
+        <CardDescription>Start and end date/time are required.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
-          </Field>
-          <Field label="Slug">
-            <Input
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="selia-2026"
-              required
-            />
-          </Field>
-          <Field label="Status">
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as EventStatus)}
-            >
-              <option value="draft">draft</option>
-              <option value="open">open</option>
-              <option value="closed">closed</option>
-            </Select>
-          </Field>
-          <div className="sm:col-span-3">
-            <Button type="submit" disabled={createEvent.isPending}>
-              {createEvent.isPending ? "Creating…" : "Create event"}
-            </Button>
-            {createEvent.isError ? (
-              <span className="ml-3 text-sm text-destructive">
-                {(createEvent.error as Error).message}
-              </span>
-            ) : null}
+        <EventForm
+          key={create.isSuccess ? "created" : "new"}
+          submitLabel={create.isPending ? "Creating…" : "Create event"}
+          pending={create.isPending}
+          error={create.isError ? (create.error as Error).message : undefined}
+          onSubmit={(input) => create.mutate(input)}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+function EditEventCard({
+  event,
+  onDone,
+}: {
+  event: EventDto;
+  onDone: () => void;
+}) {
+  const update = useUpdateEvent();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Edit event: {event.name}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <EventForm
+          initial={event}
+          submitLabel={update.isPending ? "Saving…" : "Save changes"}
+          pending={update.isPending}
+          error={update.isError ? (update.error as Error).message : undefined}
+          onSubmit={(input) =>
+            update.mutate({ id: event.id, input }, { onSuccess: onDone })
+          }
+        />
+        <Button variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function EventsCard({
+  events,
+  loading,
+  onEdit,
+  onManage,
+  manageId,
+}: {
+  events: EventDto[];
+  loading: boolean;
+  onEdit: (event: EventDto) => void;
+  onManage: (id: string) => void;
+  manageId: string;
+}) {
+  const update = useUpdateEvent();
+  const remove = useDeleteEvent();
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Events</CardTitle>
+        <CardDescription>{events.length} total</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="py-2 pr-4 font-medium">Name</th>
+                  <th className="py-2 pr-4 font-medium">Status</th>
+                  <th className="py-2 pr-4 font-medium">Runs</th>
+                  <th className="py-2 pr-4 font-medium">Registration</th>
+                  <th className="py-2 pr-4 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((ev) => (
+                  <tr key={ev.id} className="border-b align-top">
+                    <td className="py-2 pr-4 font-medium">{ev.name}</td>
+                    <td className="py-2 pr-4">
+                      <Select
+                        className="h-8 w-28"
+                        value={ev.status}
+                        onChange={(e) =>
+                          update.mutate({
+                            id: ev.id,
+                            input: { status: e.target.value as EventStatus },
+                          })
+                        }
+                      >
+                        {STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </Select>
+                    </td>
+                    <td className="py-2 pr-4 text-muted-foreground">
+                      {formatDateTime(ev.startsAt)}
+                      <br />→ {formatDateTime(ev.endsAt)}
+                    </td>
+                    <td className="py-2 pr-4 text-muted-foreground">
+                      {formatDateTime(ev.registrationOpensAt)}
+                      <br />→ {formatDateTime(ev.registrationClosesAt)}
+                    </td>
+                    <td className="py-2 pr-4">
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant={manageId === ev.id ? "default" : "outline"}
+                          onClick={() => onManage(ev.id)}
+                        >
+                          Manage
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onEdit(ev)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Delete "${ev.name}" and all its categories and registrations?`,
+                              )
+                            ) {
+                              remove.mutate(ev.id);
+                            }
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </form>
+        )}
       </CardContent>
     </Card>
   );

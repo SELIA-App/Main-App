@@ -10,6 +10,8 @@ export interface EventDto {
   status: EventStatus;
   startsAt: string | null;
   endsAt: string | null;
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

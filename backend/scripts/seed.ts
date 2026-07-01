@@ -55,7 +55,15 @@ console.info(`School: ${school.id} (${school.fullName})`);
 const slug = "selia-2026";
 const event =
   (await events.findBySlug(slug)) ??
-  (await events.create({ name: "SELIA 2026", slug, status: "open" }));
+  (await events.create({
+    name: "SELIA 2026",
+    slug,
+    status: "open",
+    startsAt: new Date("2026-09-01T09:00:00Z"),
+    endsAt: new Date("2026-09-03T18:00:00Z"),
+    registrationOpensAt: new Date("2026-07-01T00:00:00Z"),
+    registrationClosesAt: new Date("2026-08-25T23:59:59Z"),
+  }));
 console.info(`Event: ${event.id} (${event.slug}, ${event.status})`);
 
 const categoryDefs = [

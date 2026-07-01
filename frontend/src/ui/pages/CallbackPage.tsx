@@ -1,10 +1,20 @@
 import { useHandleSignInCallback } from "@logto/react";
 import { useNavigate } from "@tanstack/react-router";
+import { takePostLoginRedirect } from "../hooks/useAuth";
 
 export function CallbackPage() {
   const navigate = useNavigate();
   const { isLoading } = useHandleSignInCallback(() => {
-    navigate({ to: "/register" });
+    const target = takePostLoginRedirect();
+    // Allowlist to the app's routes (typed navigation).
+    navigate({
+      to:
+        target === "/admin"
+          ? "/admin"
+          : target === "/register"
+            ? "/register"
+            : "/",
+    });
   });
 
   return (

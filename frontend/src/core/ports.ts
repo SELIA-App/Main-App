@@ -12,8 +12,20 @@ export interface CreateEventInput {
   name: string;
   slug: string;
   status?: EventDto["status"];
-  startsAt?: string | null;
-  endsAt?: string | null;
+  startsAt: string;
+  endsAt: string;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+}
+
+export interface UpdateEventInput {
+  name?: string;
+  slug?: string;
+  status?: EventDto["status"];
+  startsAt?: string;
+  endsAt?: string;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
 }
 
 export interface CreateCategoryInput {
@@ -31,6 +43,8 @@ export interface EventGateway {
   listAll(): Promise<EventDto[]>;
   get(id: string): Promise<EventDto>;
   create(input: CreateEventInput): Promise<EventDto>;
+  update(id: string, input: UpdateEventInput): Promise<EventDto>;
+  remove(id: string): Promise<void>;
   listCategories(eventId: string): Promise<CategoryDto[]>;
   createCategory(
     eventId: string,

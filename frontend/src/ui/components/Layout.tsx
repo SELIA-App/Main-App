@@ -1,14 +1,12 @@
-import { useLogto } from "@logto/react";
 import { Link, Outlet } from "@tanstack/react-router";
 import { isAdmin, useMe } from "@/application/me";
+import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
 
 export function Layout() {
-  const { isAuthenticated, signIn, signOut } = useLogto();
+  const { isAuthenticated, login, logout } = useAuth();
   const { data: me } = useMe(isAuthenticated);
-
-  const redirectUri = `${window.location.origin}/callback`;
 
   return (
     <div className="min-h-screen">
@@ -31,15 +29,11 @@ export function Layout() {
               </Button>
             ) : null}
             {isAuthenticated ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => signOut(window.location.origin)}
-              >
+              <Button variant="outline" size="sm" onClick={() => logout()}>
                 Sign out
               </Button>
             ) : (
-              <Button size="sm" onClick={() => signIn(redirectUri)}>
+              <Button size="sm" onClick={() => login()}>
                 Sign in
               </Button>
             )}

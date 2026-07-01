@@ -31,6 +31,12 @@ export function createEventGateway(api: ApiClient): EventGateway {
     async create(input: CreateEventInput) {
       return (await api.post<{ event: EventDto }>("/events", input)).event;
     },
+    async update(id, input) {
+      return (await api.patch<{ event: EventDto }>(`/events/${id}`, input)).event;
+    },
+    async remove(id) {
+      await api.del(`/events/${id}`);
+    },
     async listCategories(eventId) {
       return (
         await api.get<{ categories: CategoryDto[] }>(

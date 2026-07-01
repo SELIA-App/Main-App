@@ -102,6 +102,12 @@ export const events = pgTable("events", {
   status: eventStatus("status").notNull().default("draft"),
   startsAt: timestamp("starts_at", { withTimezone: true }),
   endsAt: timestamp("ends_at", { withTimezone: true }),
+  registrationOpensAt: timestamp("registration_opens_at", {
+    withTimezone: true,
+  }),
+  registrationClosesAt: timestamp("registration_closes_at", {
+    withTimezone: true,
+  }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

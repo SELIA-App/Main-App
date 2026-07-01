@@ -10,6 +10,8 @@ export const eventDataSchema = z.object({
   status: eventStatusSchema,
   startsAt: z.date().nullable(),
   endsAt: z.date().nullable(),
+  registrationOpensAt: z.date().nullable(),
+  registrationClosesAt: z.date().nullable(),
 });
 
 export type EventData = z.infer<typeof eventDataSchema>;
@@ -17,13 +19,29 @@ export type EventData = z.infer<typeof eventDataSchema>;
 export const eventSchema = baseEntitySchema.merge(eventDataSchema);
 export type Event = z.infer<typeof eventSchema>;
 
+// Create: start/end are required; the registration window is optional. Dates are
+// coerced from ISO strings and stored in UTC (timestamptz).
 export const createEventInputSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
   status: eventStatusSchema.optional(),
-  // Coerce so ISO date strings from JSON request bodies parse to Date.
-  startsAt: z.coerce.date().nullable().optional(),
-  endsAt: z.coerce.date().nullable().optional(),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+  registrationOpensAt: z.coerce.date().nullish(),
+  registrationClosesAt: z.coerce.date().nullish(),
 });
 
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
+
+// Update: every field optional (partial edit).
+export const updateEventInputSchema = z.object({
+  name: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
+  status: eventStatusSchema.optional(),
+  startsAt: z.coerce.date().optional(),
+  endsAt: z.coerce.date().optional(),
+  registrationOpensAt: z.coerce.date().nullish(),
+  registrationClosesAt: z.coerce.date().nullish(),
+});
+
+export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;

@@ -1,6 +1,8 @@
 import type { Hono } from "hono";
 import {
   createRegistrationFn,
+  EventNotFoundError,
+  RegistrationClosedError,
   RegistrationConflictError,
 } from "../../app/registration/createRegistrationFn";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
@@ -53,11 +55,20 @@ export function registerRegistrationRoutes(
             eventId: c.req.param("eventId"),
             form: parsed.data,
           },
-          { registrationRepository: dependencies.registrationRepository },
+          {
+            registrationRepository: dependencies.registrationRepository,
+            eventRepository: dependencies.eventRepository,
+          },
         );
         return c.json({ registration }, 201);
       } catch (error) {
-        if (error instanceof RegistrationConflictError) {
+        if (error instanceof EventNotFoundError) {
+          return c.json({ message: error.message }, 404);
+        }
+        if (
+          error instanceof RegistrationConflictError ||
+          error instanceof RegistrationClosedError
+        ) {
           return c.json({ message: error.message }, 409);
         }
         throw error;

@@ -2,11 +2,17 @@ import type { Hono } from "hono";
 import { createCategoryFn } from "../../app/category/createCategoryFn";
 import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEventFn";
 import { createEventFn } from "../../app/event/createEventFn";
+import { deleteEventFn } from "../../app/event/deleteEventFn";
 import { getEventFn } from "../../app/event/getEventFn";
 import { listEventsFn } from "../../app/event/listEventsFn";
 import { listOpenEventsFn } from "../../app/event/listOpenEventsFn";
+import { updateEventFn } from "../../app/event/updateEventFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { createCategoryBodySchema, createEventInputSchema } from "../../core";
+import {
+  createCategoryBodySchema,
+  createEventInputSchema,
+  updateEventInputSchema,
+} from "../../core";
 import {
   createAuthMiddleware,
   requireScopes,
@@ -81,6 +87,41 @@ export function registerEventRoutes(
     });
     return c.json({ event }, 201);
   });
+
+  app.patch(
+    "/events/:id",
+    authenticate,
+    requireScopes("manage:events"),
+    async (c) => {
+      const parsed = updateEventInputSchema.safeParse(
+        await c.req.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return c.json({ message: "Invalid event", issues: parsed.error.issues }, 400);
+      }
+      const event = await updateEventFn(
+        { id: c.req.param("id"), input: parsed.data },
+        { eventRepository: dependencies.eventRepository },
+      );
+      if (!event) {
+        return c.json({ message: "Event not found" }, 404);
+      }
+      return c.json({ event });
+    },
+  );
+
+  app.delete(
+    "/events/:id",
+    authenticate,
+    requireScopes("manage:events"),
+    async (c) => {
+      await deleteEventFn(
+        { id: c.req.param("id") },
+        { eventRepository: dependencies.eventRepository },
+      );
+      return c.body(null, 204);
+    },
+  );
 
   app.post(
     "/events/:eventId/categories",

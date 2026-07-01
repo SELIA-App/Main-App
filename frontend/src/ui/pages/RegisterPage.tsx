@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLogto } from "@logto/react";
+import { useAuth } from "../hooks/useAuth";
 import { useCategories, useEvents } from "@/application/events";
 import { useRegisterForEvent } from "@/application/registrations";
 import { useSchools } from "@/application/schools";
@@ -29,7 +29,7 @@ export function RegisterPage() {
 }
 
 function RegistrationFormView() {
-  const { isAuthenticated, signIn } = useLogto();
+  const { isAuthenticated, login } = useAuth();
   const events = useEvents();
   const openEvents = events.data ?? [];
 
@@ -53,7 +53,7 @@ function RegistrationFormView() {
     e.preventDefault();
     if (!eventId) return;
     if (!isAuthenticated) {
-      signIn(`${window.location.origin}/callback`);
+      login("/register");
       return;
     }
     register.mutate(form);
