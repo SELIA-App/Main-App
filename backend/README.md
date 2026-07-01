@@ -1,83 +1,73 @@
-# SELIA 2026 - Задача програмиране
+# Registration service
 
----
+Backend for the SELIA school-competition registration domain. It is one of
+several microservices (registration, hotel accommodation, team management, tests,
+git gate) that communicate over REST — there is no shared database; each service
+owns its domain data.
 
-## 🎯 Мисията
+This service **owns events and registrations (enrollments)** and is authoritative
+for them. It is **not** the login endpoint: identity and participant profile data
+are owned by **Logto**; this service is a stateless resource server plus a
+machine-to-machine consumer of Logto's Management API.
 
-Поздравления! Вашият екип беше успешно назначен за кандидат контрактор (външен изпълнител) на фирмата **Мога Трейд ДПК**. Вашата задача е да възстановите системата за управление на търговията с акции и други финансови инструменти.
+## Stack
 
-Вашите предшественици Гьозмана Ковалниский и Стамат Вълчановский направиха малка грешка по време на така наречен "vibe coding", затриха целия проект, направиха force push в git и след това пак по съвет на ИИ решиха да се скрият в Нарния. Не са били виждани от тогава.
+- **Runtime:** Bun · **HTTP:** Hono · **DB:** Postgres (Drizzle)
+- **Auth & identity:** Logto (stateless JWT validation via JWKS; M2M from day one)
+- **Architecture:** clean architecture — frameworks confined to the outer layers
+  behind interfaces defined by inner layers.
 
----
+## Architecture
 
-## ✅ Добрата новина
+```
+src/
+  core/            entities + ports (no framework imports)
+    entities/      Event, Category, Registration, School, base
+    ports/         DatabaseService, repositories (generic + per-aggregate),
+                   TokenVerifier, ParticipantDirectory, hosts
+  app/             use cases (dependency-injected functions)
+  http/            Hono app, middleware (auth, rate-limit, provisioning), routes
+  repositories/    adapters over the DatabaseService (generic-repository pattern)
+  infrastructure/  Drizzle (schema, client, migrator, DatabaseService impl),
+                   Logto (token verifier, M2M token, ParticipantDirectory)
+  services/        concrete service singletons wired from env
+  bootstrap/       composition root
+  config/          env validation
+```
 
-Добрата новина е, че не са изтрили тестовете. Те са направейи с помощтна на CLI приложение, което се използва за локално тестване.
+Data access goes through a generic `DatabaseService`; repositories are built with
+`getGenericRepository(table, databaseService)` and extended with domain queries.
+Participant identity/profile is read on demand through the `ParticipantDirectory`
+port (Logto) — only the Logto subject is stored locally.
 
-**Важно:** Тъй като все още сте на изпитателен срок, вашият екипен лидер Петрокостий Тошебровски е модифицирал допълнително приложението. Новите задачи ще се отключват само след като изпълните тестовете и **всички текущи задачи преминат успешно**. С други думи - трябва да решите всички налични задачи (с преминаващи тестове), за да получите достъп до следващите.
+## Getting started
 
----
+Full walkthrough (self-hosted Logto + Postgres via Docker): see
+[`docs/running-locally.md`](./docs/running-locally.md). Logto setup (API resource,
+scopes, roles, connectors): [`docs/logto-setup.md`](./docs/logto-setup.md).
 
-## 📋 Важна информация
+```bash
+# from the repo root: docker compose up -d   (Postgres + Logto)
+cp .env.example .env      # then fill the Logto M2M credentials
+bun install
+bun run db:migrate
+bun run db:seed
+bun run dev               # http://localhost:3000
+```
 
-За да се ориентирате по-лесно в проекта, ръководителите на другите екипи Ценко Велитомски и Халин Паменов са ви подготвили следната информация:
+## Scripts
 
-### 🗺️ Общи насоки
+| Script | Purpose |
+|---|---|
+| `bun run dev` | Start with hot reload |
+| `bun run start` | Start the server |
+| `bun run build` | Typecheck the whole project (`tsc --noEmit`) |
+| `bun run db:generate` | Generate a Drizzle migration from the schema |
+| `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`) |
+| `bun run db:seed` | Seed sample school/event/categories/registration |
+| `bun run db:studio` | Open Drizzle Studio |
 
-- **В началото виждате само няколко задачи**, не се притеснявайте - работа има много. За да отключите нови задачи трябва да решите предишни задачи, от които зависят заключените задачи.
+## Configuration
 
-- **Всички задачи ще получавате чрез github issues.** Важно е да поддържате работната си площ в подобаващо състояниe.
-
-- **Вие трябва да разработите сървър**, който ще обработва заявки идващи от различни клиенти.
-
-- **Позволено ви е да държите всичките данни в паметта.** Не е необходимо да вдигате база данни, както не е необходимо да я пресъздавате (изчиствате) преди всяка тестова сесия. Но подходяща избрана технология за база данни ще бъде оценена подобаващо.
-
-### 🪵 Ресурси
-
-- Всички възможни грешки се намират в [`Exceptions.md`](./Exceptions.md)
-
-- Приложението за изпълняване на локални тестове (_CLI_) може да бъде изтеглено от [този адрес](https://example.org/cli/)
-
-- _CLI_ има нужда от конфигурационен файл. Може да го видите в [`config.yaml`](config.yaml)
-
-- Получавате и уникални данни за достъп до сървъра, които са във файл [`credentials.env`](credentials.env). Използвайте ги навсякъде, където се изисква автентикация. (Ще ви се наложи да комуникирате с външни сървъри)
-
-### 📟 Работа с CLI
-
-- Не сте наказвани, когато _CLI_ казва че имате грешка.
-
-- Четете внимателно съобщението за грешка, което получавате от _CLI_.
-
-- За да проверите дали дадено решение е правилно и да започнат проверките за него, трябва да добавите стойността на _Идентификатор за тестове_ от github issues в конфигурационния файл на _CLI_.
-
-### 🧠 Добри практики
-
-- Чести, но **смислени** комити във вашето гитхъб репо са добра практика и се насърчават.
-
-- Всяка добра практика, използвана при работата с git се насърчава.
-
-- Балансирайте простота на решението с неговата разширяемост. Винаги има следваща задача!
-
-### 💡 Съвети
-
-- Ако не можете да решите дадена задача, продължете с някоя от другите.
-
-- Винаги може да питате някой от менторите!
-
-- Не забравяйте, че от всички кандидат-контрактори само един ще бъде избран.
-
-### 🤖 Изкуствен Интелект
-
-- В главната директория на repository-то ви създайте поддиректория `~/AI`
-- В `AI` директорията създайте файл с наименованието `Specification.md`, където ще опишете какъв е вашият setup.
-- Всякакви skills, scripts и подобрения по harness-a ви искаме да видим в `AI` директорията
-
----
-
-## 🫵 Покажете на фирмата, че сте най-доброто нещо което се е случвало с нея до сега!
-
-Вашата първа задача вече се намира в github issues на вашето репо.
-
-**Приятна работа!** (👍🏻ᴗ _ᴗ)👍🏻
-
----
+All config is via environment variables (validated at startup) — see
+[`.env.example`](./.env.example). No secrets are committed.
