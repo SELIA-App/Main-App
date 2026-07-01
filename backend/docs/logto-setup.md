@@ -51,30 +51,46 @@ Logto Console → **API resources** → create one whose **indicator** equals
 `LOGTO_API_RESOURCE` (e.g. `https://api.selia.example/registration`). The
 indicator is an identifier, not a URL that must resolve.
 
+## Access model (important)
+
+Not everything is scope-gated. The endpoints fall into three tiers:
+
+- **Public (no token):** the open-event catalog (`GET /events`, `GET /events/:id`,
+  `GET /events/:id/categories`) and `GET /schools`. Anyone can browse, logged in
+  or not — no scope, no role.
+- **Any logged-in user (no scope):** self-registration
+  (`POST /events/:id/registrations`). Being an authenticated **user** principal
+  is enough (service/M2M tokens are rejected). **Participants need no Logto role.**
+- **Scoped (roles required):** admins and other services only — see below.
+
+So a brand-new Logto user can browse events and register themselves immediately;
+you only assign roles to **admins** and **service** apps.
+
 ## 2. Define scopes (permissions) on the API resource
 
 | Scope | Grants |
 |---|---|
-| `read:events` | Read events. |
-| `read:registrations` | Read registrations. |
-| `write:registrations` | Create/modify registrations. |
-| `manage:events` | Administer events. |
-| `manage:registrations` | Administer registrations. |
+| `read:events` | Read events/registrations over M2M (other services). |
+| `read:registrations` | Read registrations (M2M / admin). |
+| `manage:events` | Administer events + categories, list all events. |
+| `manage:registrations` | Browse event participants (admin). |
 
-The service authorizes requests by checking these against the token's `scope`
-claim (see `requireScopes(...)` in `src/http/middleware/auth-middleware.ts`).
+The service authorizes scoped routes by checking these against the token's
+`scope` claim (`requireScopes(...)`); self-registration uses `requireUser()`
+(any user) and the catalog uses no middleware. All in
+`src/http/middleware/auth-middleware.ts`.
 
 ## 3. Roles → scope mapping
 
-Create roles in Logto and assign the scopes above. Suggested mapping:
+Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Participant (default user) | `read:events`, `write:registrations` |
-| Organizer / Admin | all of the above incl. `manage:events`, `manage:registrations` |
-| Service consumer (M2M, Phase 4) | `read:events`, `read:registrations` |
+| Organizer / Admin | `manage:events`, `manage:registrations` (+ `read:*` if desired) |
+| Service consumer (other microservice, M2M) | `read:events`, `read:registrations` |
 
-Adjust to taste — the mapping lives in Logto, not in code.
+Assign the admin role to your organizers in the Logto console. The mapping lives
+in Logto, not in code.
 
 ## 4. Applications
 

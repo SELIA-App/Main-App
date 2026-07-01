@@ -60,5 +60,51 @@ services:
     ports:
       - "8080:8080"
 
+  # Co-shipped app: one image serving the API under /api and the built SPA.
+  # Opt-in via profile so `docker compose up` stays deps-only for host-run dev:
+  #   docker compose --profile app up -d --build
+  # Requires VITE_LOGTO_APP_ID, LOGTO_M2M_CLIENT_ID, LOGTO_M2M_CLIENT_SECRET
+  # in a root .env (see .env.example).
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      args:
+        VITE_LOGTO_ENDPOINT: http://localhost:3001
+        VITE_LOGTO_APP_ID: ${VITE_LOGTO_APP_ID:-replace-with-spa-app-id}
+        VITE_LOGTO_API_RESOURCE: https://api.selia.local/registration
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      logto:
+        condition: service_started
+    environment:
+      PORT: "3000"
+      SERVE_STATIC: "true"
+      MIGRATE_ON_STARTUP: "true"
+      DATABASE_URL: postgres://postgres:postgres@db:5432/registration
+      DATABASE_POOL_MAX: "10"
+      # Reach Logto in-network, but validate the public issuer the tokens carry.
+      LOGTO_ENDPOINT: http://logto:3001
+      LOGTO_ISSUER: http://localhost:3001/oidc
+      LOGTO_API_RESOURCE: https://api.selia.local/registration
+      LOGTO_M2M_CLIENT_ID: ${LOGTO_M2M_CLIENT_ID:-}
+      LOGTO_M2M_CLIENT_SECRET: ${LOGTO_M2M_CLIENT_SECRET:-}
+      LOGTO_MANAGEMENT_API_RESOURCE: https://default.logto.app/api
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
 volumes:
   db-data:

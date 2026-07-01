@@ -94,3 +94,10 @@ export const createRegistrationInputSchema = z.object({
 export type CreateRegistrationInput = z.infer<
   typeof createRegistrationInputSchema
 >;
+
+/** Self-registration request body: subject comes from the token, event from the path. */
+export const registrationFormSchema = createRegistrationInputSchema.omit({
+  logtoSubject: true,
+  eventId: true,
+});
+export type RegistrationForm = z.infer<typeof registrationFormSchema>;

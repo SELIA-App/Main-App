@@ -14,3 +14,9 @@ export type Category = z.infer<typeof categorySchema>;
 
 export const createCategoryInputSchema = categoryDataSchema;
 export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
+
+/** Create-category request body: eventId comes from the path. */
+export const createCategoryBodySchema = categoryDataSchema.omit({
+  eventId: true,
+});
+export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;

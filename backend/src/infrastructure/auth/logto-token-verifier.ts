@@ -11,10 +11,15 @@ import {
 } from "../../core";
 
 export interface LogtoTokenVerifierConfig {
-  /** Logto tenant endpoint, e.g. https://your-tenant.logto.app */
+  /** Logto endpoint the backend reaches for JWKS, e.g. https://your-tenant.logto.app */
   endpoint: string;
   /** The registration API resource indicator (expected `aud`). */
   apiResource: string;
+  /**
+   * Expected token issuer. Defaults to `${endpoint}/oidc`. Override when the
+   * reachable endpoint differs from the public issuer (split-horizon in Docker).
+   */
+  issuer?: string;
 }
 
 function normalizeEndpoint(endpoint: string): string {
@@ -41,7 +46,7 @@ export function createLogtoTokenVerifier(
   config: LogtoTokenVerifierConfig,
 ): TokenVerifier {
   const endpoint = normalizeEndpoint(config.endpoint);
-  const issuer = `${endpoint}/oidc`;
+  const issuer = config.issuer ?? `${endpoint}/oidc`;
   const jwks = createRemoteJWKSet(new URL(`${endpoint}/oidc/jwks`));
 
   return {

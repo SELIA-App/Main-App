@@ -50,6 +50,24 @@ export function createAuthMiddleware(dependencies: Dependencies) {
 }
 
 /**
+ * Requires a USER principal (a logged-in human), not a service (M2M) token.
+ * Used for self-service actions like registering yourself. No scope needed —
+ * any authenticated user qualifies. Must run after {@link createAuthMiddleware}.
+ */
+export function requireUser() {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const principal = c.get("principal");
+    if (!principal) {
+      return c.json({ message: "Unauthorized" }, 401);
+    }
+    if (principal.type !== "user") {
+      return c.json({ message: "Forbidden" }, 403);
+    }
+    return next();
+  });
+}
+
+/**
  * Authorizes a request against required scopes. Must run after
  * {@link createAuthMiddleware}. Returns 401 if unauthenticated, 403 if the
  * principal lacks any required scope.

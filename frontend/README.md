@@ -1,0 +1,76 @@
+# Registration frontend
+
+Single-page app for SELIA registration: a participant registration form and an
+admin area (create events/categories, browse participants). Talks to the
+[backend](../backend) over REST and authenticates against self-hosted Logto.
+
+## Stack
+
+- **Vite + React + TypeScript**, **Tailwind v4** + shadcn-style components
+- **TanStack Query** (server state) + **TanStack Router**
+- **Logto React SDK** — Authorization Code + PKCE (login/registration happen
+  client ↔ Logto directly)
+
+Styled to match [example.org](https://example.org): Sofia Sans, blue primary, red
+frame, five brand/category colors.
+
+## Architecture (mirrors the backend)
+
+```
+src/
+  core/            entities + ports (gateway interfaces) — no framework code
+  infrastructure/  REST gateway impls (apiClient) + Logto config
+  services/        composition root (apiClient, gateways, query client)
+  application/     TanStack Query hooks over the ports
+  ui/              shadcn components, pages, router, layout, theme
+  config/          env validation
+```
+
+Data access goes through gateway ports; the API client's bearer token is bridged
+from the Logto SDK at runtime (`AuthBridge` in `App.tsx`), so the domain/data
+layers stay framework-agnostic.
+
+## Run
+
+Prereqs: the backend running (`cd ../backend && bun run dev`) and Logto up
+(`docker compose up -d` from the repo root). Then:
+
+```bash
+bun install
+cp .env.example .env      # fill VITE_LOGTO_APP_ID (see below)
+bun run dev               # http://localhost:5180
+```
+
+The dev server proxies `/api` → `http://localhost:3000` (the backend), so it's
+same-origin in the browser (no CORS).
+
+## Logto SPA app (one-time)
+
+In the Logto Admin Console (`http://localhost:3002`):
+
+1. **Applications → Create → Single Page App**, name e.g. `registration-web`.
+2. **Redirect URI:** `http://localhost:5180/callback`
+3. **Post sign-out redirect URI:** `http://localhost:5180`
+4. **CORS allowed origins:** `http://localhost:5180` (usually derived from the
+   redirect URI automatically).
+5. Grant it access to the registration **API resource** and its scopes.
+6. Copy the **App ID** into `VITE_LOGTO_APP_ID` in `.env`.
+
+`VITE_LOGTO_API_RESOURCE` must match the API resource indicator the backend
+validates (`LOGTO_API_RESOURCE`).
+
+## Env
+
+| Var | Purpose |
+|---|---|
+| `VITE_LOGTO_ENDPOINT` | Logto core, e.g. `http://localhost:3001` |
+| `VITE_LOGTO_APP_ID` | The SPA application id from Logto |
+| `VITE_LOGTO_API_RESOURCE` | The registration API resource indicator (token `aud`) |
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `bun run dev` | Dev server on :5180 |
+| `bun run build` | Typecheck + production build |
+| `bun run preview` | Preview the production build |

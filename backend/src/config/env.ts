@@ -1,15 +1,32 @@
 import { z } from "zod";
 
+const boolFromString = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
+
+  // Static SPA co-serving (production image). When true, non-/api routes serve
+  // the built frontend from STATIC_DIR with SPA fallback to index.html.
+  SERVE_STATIC: boolFromString,
+  STATIC_DIR: z.string().default("./public"),
+
+  // Run pending migrations on startup (used by the container entrypoint).
+  MIGRATE_ON_STARTUP: boolFromString,
 
   // Postgres (registration-owned data)
   DATABASE_URL: z.url(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
-  // Logto (resource server): tenant endpoint + this API's resource indicator.
-  // Issuer and JWKS URI are derived from the endpoint.
+  // Logto (resource server): endpoint the backend uses to REACH Logto (JWKS,
+  // token, Management API). JWKS URI is derived from it.
   LOGTO_ENDPOINT: z.url(),
+  // Expected token issuer. Defaults to `${LOGTO_ENDPOINT}/oidc`. Override when
+  // the backend reaches Logto at a different host than the public issuer
+  // (e.g. in Docker: reach http://logto:3001 but tokens carry localhost:3001).
+  LOGTO_ISSUER: z.url().optional(),
   LOGTO_API_RESOURCE: z.string().min(1),
 
   // Logto (M2M client): credentials this service uses to call the Management API

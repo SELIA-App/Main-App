@@ -1,13 +1,22 @@
 import type { Hono } from "hono";
+import { createCategoryFn } from "../../app/category/createCategoryFn";
+import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEventFn";
+import { createEventFn } from "../../app/event/createEventFn";
 import { getEventFn } from "../../app/event/getEventFn";
 import { listEventsFn } from "../../app/event/listEventsFn";
+import { listOpenEventsFn } from "../../app/event/listOpenEventsFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { createAuthMiddleware, requireScopes } from "../middleware/auth-middleware";
+import { createCategoryBodySchema, createEventInputSchema } from "../../core";
+import {
+  createAuthMiddleware,
+  requireScopes,
+} from "../middleware/auth-middleware";
 import type { AppEnv } from "../types";
 
 /**
- * Registration-owned event data exposed over REST. Secured by scopes; intended
- * for M2M consumers (and authorized users). Read-only.
+ * Event + category endpoints.
+ * - Public (no auth): the open-event catalog + categories (anyone can browse).
+ * - Admin (`manage:events`): create events/categories, list ALL events.
  */
 export function registerEventRoutes(
   app: Hono<AppEnv>,
@@ -18,26 +27,77 @@ export function registerEventRoutes(
     loggerService: dependencies.loggerService,
   });
 
-  app.get("/events", authenticate, requireScopes("read:events"), async (c) => {
-    const events = await listEventsFn({
+  // --- Public catalog ---
+
+  app.get("/events", async (c) => {
+    const events = await listOpenEventsFn({
       eventRepository: dependencies.eventRepository,
     });
     return c.json({ events });
   });
 
+  app.get("/events/:id", async (c) => {
+    const event = await getEventFn(
+      { id: c.req.param("id") },
+      { eventRepository: dependencies.eventRepository },
+    );
+    if (!event) {
+      return c.json({ message: "Event not found" }, 404);
+    }
+    return c.json({ event });
+  });
+
+  app.get("/events/:eventId/categories", async (c) => {
+    const categories = await listCategoriesByEventFn(
+      { eventId: c.req.param("eventId") },
+      { categoryRepository: dependencies.categoryRepository },
+    );
+    return c.json({ categories });
+  });
+
+  // --- Admin ---
+
   app.get(
-    "/events/:id",
+    "/admin/events",
     authenticate,
-    requireScopes("read:events"),
+    requireScopes("manage:events"),
     async (c) => {
-      const event = await getEventFn(
-        { id: c.req.param("id") },
-        { eventRepository: dependencies.eventRepository },
+      const events = await listEventsFn({
+        eventRepository: dependencies.eventRepository,
+      });
+      return c.json({ events });
+    },
+  );
+
+  app.post("/events", authenticate, requireScopes("manage:events"), async (c) => {
+    const parsed = createEventInputSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!parsed.success) {
+      return c.json({ message: "Invalid event", issues: parsed.error.issues }, 400);
+    }
+    const event = await createEventFn(parsed.data, {
+      eventRepository: dependencies.eventRepository,
+    });
+    return c.json({ event }, 201);
+  });
+
+  app.post(
+    "/events/:eventId/categories",
+    authenticate,
+    requireScopes("manage:events"),
+    async (c) => {
+      const parsed = createCategoryBodySchema.safeParse(
+        await c.req.json().catch(() => null),
       );
-      if (!event) {
-        return c.json({ message: "Event not found" }, 404);
+      if (!parsed.success) {
+        return c.json({ message: "Invalid category", issues: parsed.error.issues }, 400);
       }
-      return c.json({ event });
+      const category = await createCategoryFn(
+        { eventId: c.req.param("eventId"), ...parsed.data },
+        { categoryRepository: dependencies.categoryRepository },
+      );
+      return c.json({ category }, 201);
     },
   );
 }

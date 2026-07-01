@@ -21,8 +21,9 @@ export const createEventInputSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
   status: eventStatusSchema.optional(),
-  startsAt: z.date().nullable().optional(),
-  endsAt: z.date().nullable().optional(),
+  // Coerce so ISO date strings from JSON request bodies parse to Date.
+  startsAt: z.coerce.date().nullable().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
 });
 
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;

@@ -1,0 +1,20 @@
+import { useQuery } from "@tanstack/react-query";
+import type { Principal } from "@/core/entities";
+import { gateways } from "@/services/container";
+import { qk } from "./queryKeys";
+
+export function useMe(enabled = true) {
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: () => gateways.me.getPrincipal(),
+    enabled,
+  });
+}
+
+export function isAdmin(principal: Principal | undefined): boolean {
+  if (!principal) return false;
+  return (
+    principal.scopes.includes("manage:events") ||
+    principal.scopes.includes("manage:registrations")
+  );
+}

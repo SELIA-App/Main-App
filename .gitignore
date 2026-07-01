@@ -36,3 +36,4 @@ coverage/
 
 # Legacy reference (not part of this service)
 /schema.prisma
+.gstack/

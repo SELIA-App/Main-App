@@ -78,17 +78,19 @@ bun run dev            # start the API on http://localhost:3000 (hot reload)
 
 ## 5. Test
 
+The API is served under `/api` (matching the co-shipped image).
+
 **Health (public):**
 
 ```bash
-curl -i http://localhost:3000/
+curl -i http://localhost:3000/api/health
 # 200 {"status":"ok"}
 ```
 
 **Rejected without a token:**
 
 ```bash
-curl -i http://localhost:3000/events
+curl -i http://localhost:3000/api/events
 # 401 Unauthorized
 ```
 
@@ -101,9 +103,9 @@ export M2M_CLIENT_SECRET=<test-consumer app secret>
 export M2M_SCOPE="read:events read:registrations"
 TOKEN=$(bun run scripts/get-m2m-token.ts)
 
-curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/events
-curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/registrations/<id>
-curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/events/<eventId>/registrations
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/events
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/registrations/<id>
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/events/<eventId>/registrations
 ```
 
 **Under-scoped → 403:** request a token with only `M2M_SCOPE="read:events"` and
@@ -114,11 +116,31 @@ access token, which comes from the browser Auth Code + PKCE flow (frontend,
 Phase 5). The M2M paths above exercise the resource-server, scope, and
 Management-API wiring end to end without a browser.
 
+## Co-shipped image (frontend + backend in one)
+
+For a production-like run, one image builds the SPA and serves it alongside the
+API (API under `/api`, SPA with client-route fallback). It's an opt-in compose
+profile so the deps-only dev workflow above is unaffected.
+
+```bash
+# root .env (see .env.example): VITE_LOGTO_APP_ID, LOGTO_M2M_CLIENT_ID, LOGTO_M2M_CLIENT_SECRET
+docker compose --profile app up -d --build
+# → http://localhost:3000  (SPA)   http://localhost:3000/api/health
+```
+
+The `app` service reaches Logto in-network (`LOGTO_ENDPOINT=http://logto:3001`)
+but validates the public issuer (`LOGTO_ISSUER=http://localhost:3001/oidc`) that
+browser-obtained tokens carry — that's the split-horizon fix. Migrations run on
+startup (`MIGRATE_ON_STARTUP=true`). The SPA's Logto config is baked at build
+time from the `VITE_*` build args. Don't run the backend dev server on :3000 at
+the same time.
+
 ## Handy
 
 ```bash
-bun run build          # typecheck
+bun run build          # typecheck (backend or frontend)
 docker compose logs -f logto
+docker compose --profile app logs -f app
 docker compose down          # stop (keeps data)
 docker compose down -v       # stop + wipe all data (fresh Logto + db)
 ```
