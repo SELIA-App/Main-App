@@ -12,6 +12,7 @@ import { registerHealthRoutes } from "./routes/health-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerRegistrationRoutes } from "./routes/registration-routes";
 import { registerSchoolRoutes } from "./routes/school-routes";
+import { registerScoringRoutes } from "./routes/scoring-routes";
 import type { AppEnv } from "./types";
 
 /** The REST API, mounted under /api. */
@@ -38,6 +39,7 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
   registerCategoryRoutes(api, dependencies);
   registerRegistrationRoutes(api, dependencies);
   registerSchoolRoutes(api, dependencies);
+  registerScoringRoutes(api, dependencies);
 
   return api;
 }

@@ -86,8 +86,9 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations` (+ `read:*` if desired) |
-| Service consumer (other microservice, M2M) | `read:events`, `read:registrations` |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores` (+ `read:*` if desired) |
+| Judge | `read:registrations`, `read:scores`, `manage:scores` |
+| Service consumer (other microservice, M2M) | `read:events`, `read:registrations`, `read:scores` |
 
 Assign the admin role to your organizers in the Logto console. The mapping lives
 in Logto, not in code.

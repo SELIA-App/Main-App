@@ -11,6 +11,7 @@ import type {
   RepositoryHost,
   SchoolRepository,
   SchoolTypeRepository,
+  ScoreRepository,
   ServiceHost,
   SubcategoryRepository,
   TokenVerifier,
@@ -34,6 +35,7 @@ export interface ServerDependencies {
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
   schoolTypeRepository: SchoolTypeRepository;
+  scoreRepository: ScoreRepository;
 }
 
 export function createServerDependencies(): ServerDependencies {
@@ -57,6 +59,7 @@ export function createServerDependencies(): ServerDependencies {
   const schoolRepository = repositoryHost.getSchoolRepository(databaseService);
   const schoolTypeRepository =
     repositoryHost.getSchoolTypeRepository(databaseService);
+  const scoreRepository = repositoryHost.getScoreRepository(databaseService);
 
   return {
     serviceHost,
@@ -74,5 +77,6 @@ export function createServerDependencies(): ServerDependencies {
     participantRepository,
     schoolRepository,
     schoolTypeRepository,
+    scoreRepository,
   };
 }

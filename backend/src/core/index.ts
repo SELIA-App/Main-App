@@ -6,6 +6,7 @@ export * from "./entities/category";
 export * from "./entities/subcategory";
 export * from "./entities/school";
 export * from "./entities/registration";
+export * from "./entities/score";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -27,6 +28,7 @@ export * from "./ports/repositories/subcategory-repository";
 export * from "./ports/repositories/registration-repository";
 export * from "./ports/repositories/participant-repository";
 export * from "./ports/repositories/school-repository";
+export * from "./ports/repositories/score-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

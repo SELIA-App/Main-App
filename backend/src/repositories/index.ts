@@ -9,6 +9,7 @@ import {
   getSchoolTypeRepository,
 } from "./school-repository";
 import { getSubcategoryRepository } from "./subcategory-repository";
+import { getScoreRepository } from "./score-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -34,5 +35,8 @@ export const repositoryHost: RepositoryHost = {
   },
   getSchoolTypeRepository(databaseService: DatabaseService) {
     return getSchoolTypeRepository(databaseService);
+  },
+  getScoreRepository(databaseService: DatabaseService) {
+    return getScoreRepository(databaseService);
   },
 };

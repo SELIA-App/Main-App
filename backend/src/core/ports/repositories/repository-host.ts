@@ -9,6 +9,7 @@ import type {
   SchoolTypeRepository,
 } from "./school-repository";
 import type { SubcategoryRepository } from "./subcategory-repository";
+import type { ScoreRepository } from "./score-repository";
 
 export interface RepositoryHost {
   getEventTypeRepository(databaseService: DatabaseService): EventTypeRepository;
@@ -27,4 +28,5 @@ export interface RepositoryHost {
   getSchoolTypeRepository(
     databaseService: DatabaseService,
   ): SchoolTypeRepository;
+  getScoreRepository(databaseService: DatabaseService): ScoreRepository;
 }

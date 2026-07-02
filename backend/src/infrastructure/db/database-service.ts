@@ -33,6 +33,7 @@ const TABLES: Record<string, PgTable> = {
   participants: schema.participants,
   schools: schema.schools,
   school_types: schema.schoolTypes,
+  scores: schema.scores,
 };
 
 function resolveTable(table: string): PgTable {

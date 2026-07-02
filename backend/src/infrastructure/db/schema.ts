@@ -279,3 +279,27 @@ export const registrations = pgTable(
     index("registrations_event_idx").on(table.eventId),
   ],
 );
+
+/**
+ * A score for a registration (one-per-registration; enforced by the unique
+ * index). SKELETON shape — see `core/entities/score.ts`. Extend with a rubric /
+ * judge / lifecycle when the scoring domain is fleshed out.
+ */
+export const scores = pgTable(
+  "scores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    points: integer("points").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("scores_registration_unique").on(table.registrationId)],
+);
