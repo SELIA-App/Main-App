@@ -1,0 +1,125 @@
+# Architecture: modular monolith + M2M satellites
+
+**Status:** Accepted · **Date:** 2026-07-02
+
+This is an Architecture Decision Record. It states how this system is structured
+and, just as importantly, how it is _not_ to be structured — so the decision is
+not re-litigated every time a new event feature appears.
+
+## Context
+
+The product was originally imagined as a fleet of microservices (registration,
+scoring, accommodation, team management, tests, …). In reality there is one
+service — this backend — and a very small team (1–3 people). Scale is not the
+bottleneck; **development speed, simplicity, and clean boundaries for future
+event-category features are.**
+
+The service is already a well-layered monolith: a Hono/Bun API that co-ships the
+SPA, one Postgres database it owns, and Logto as the identity provider (source of
+truth for participant profiles, read on demand — never stored here).
+
+## Decision
+
+1. **Stay a modular monolith for the shared core.** Registration, events,
+   categories, schools — and, as they are built, **scoring and accommodation** —
+   live as modules _inside_ this service, sharing one database and real
+   transactions. They are not split into separate deployables.
+
+2. **The boundary that earns its keep is _data ownership_, not "core vs.
+   satellite".** Registration, scoring, and accommodation are lifecycle stages
+   over the _same_ participants and events; they belong together.
+
+3. **Event-category-specific services live outside and are read-only clients of
+   the core over M2M.** They own their own data and their own database, and call
+   the core's read API with their own machine-to-machine credentials. They never
+   touch the core database.
+
+### The module-vs-service test
+
+A capability becomes an external service **only if it passes all three**:
+
+- **(a)** it owns data the core does not, **and**
+- **(b)** it needs only _read_ access to core data, **and**
+- **(c)** it can tolerate eventual consistency with the core.
+
+A "git gate" for an IT event passes (owns repo/commit state; only reads
+registrations). **Scoring and accommodation fail (b)/(c)** — they derive and
+mutate state tightly bound to registrations — so they are modules, not services.
+When in doubt, it's a module.
+
+## Layering (enforced)
+
+Dependencies point **inward only**:
+
+```
+http / repositories / infrastructure / services   (adapters — outermost)
+     │  may import ▼
+app  (use-cases: pure, dependency-injected functions)
+     │  may import ▼
+core (entities + ports: no framework, no I/O — innermost)
+```
+
+- **`core/`** — Zod entities and port interfaces (`core/ports/**`). No framework,
+  no I/O. Imports nothing outward.
+- **`app/`** — use-case functions (e.g. `createRegistrationFn`). Pure, receive
+  ports via injected `Dependencies`. Import **only `core`** — never an adapter or
+  a framework.
+- **adapters** (`repositories/`, `infrastructure/`, `services/`) and **`http/`** —
+  implement the ports and wire everything together. They may import inward.
+
+This is enforced by `eslint.config.mjs` (`import/no-restricted-paths` for the
+layer boundary, `no-restricted-imports` for frameworks). Run `bun run lint`. The
+lint rule is the load-bearing part of this ADR: it keeps every module
+_pre-shaped_ for extraction, because the seam is always a **port**, not a table.
+
+## Adding a new internal module (e.g. scoring, accommodation)
+
+Mirror the registration module as a vertical slice:
+
+1. `core/entities/<domain>.ts` — Zod entity + input schemas.
+2. `core/ports/repositories/<domain>-repository.ts` — the repository interface.
+3. `app/<domain>/*Fn.ts` — use-cases; take repositories/directories as injected
+   deps; throw domain errors.
+4. `repositories/<domain>-repository.ts` — Drizzle-backed implementation.
+5. `http/routes/<domain>-routes.ts` — HTTP surface; wire deps in
+   `bootstrap/create-server-dependencies.ts` and mount in `http/create-app.ts`.
+
+Reference another domain **by id** and read it **through its repository port** —
+never by joining across domain tables in `app/` code. Keep foreign keys within a
+domain. Later extraction then means swapping the in-process repository for an M2M
+REST client behind the same port, with no change to the use-cases.
+
+## Adding an external satellite (M2M contract)
+
+Only after the module-vs-service test passes. The inbound contract already
+exists: `TokenVerifier` resolves a `"service"` principal, and `requireScopes`
+guards the read endpoints (see `docs/logto-setup.md`).
+
+- **Transport:** REST/JSON over HTTPS, `Bearer` token.
+- **Token:** OAuth2 client-credentials from the shared Logto tenant; audience =
+  the core API resource; scopes = least-privilege reads (`read:events`,
+  `read:registrations`). Each satellite gets its **own** M2M app.
+- **Direction:** satellites call the core (**pull**). The core never calls
+  satellites — it stays ignorant of them, which is what keeps extensibility
+  clean. If a satellite must _react_ to core changes, start by polling; add a
+  webhook/outbox only when latency demands it.
+- **Payloads:** the core returns **references** (ids, `logto_subject`), not
+  embedded profiles. Consumers resolve identity from Logto themselves (keeps PII
+  ownership in one place). See `core/ports/services/outbound-service-directory.ts`
+  for the outbound-read pattern a satellite uses against the core.
+- **Versioning:** treat the satellite-facing read routes as a published contract;
+  version them and make additive changes only.
+
+## Consequences
+
+- **Positive:** one deploy, one CI path, real transactions across the core, and
+  minimal operational/cognitive overhead — matching a 1–3 person team. New event
+  features are either a cheap internal module or a cleanly-decoupled satellite.
+- **Negative / watch-list:**
+  - The monolith can rot if modules reach across each other. _Mitigation:_ the
+    lint boundary above; cross-domain access only through ports.
+  - A shared database can tempt cross-domain FK joins. _Mitigation:_ keep FKs
+    within a domain; cross-domain access goes through repository ports in `app/`.
+  - The SPA is co-shipped in the API image, so a frontend-only change redeploys
+    the backend. Accepted for now (simpler); revisit only if it becomes painful.
+```
