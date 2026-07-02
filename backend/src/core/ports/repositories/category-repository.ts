@@ -3,6 +3,9 @@ import type { GenericRepository } from "./generic-repository";
 
 export interface CategoryRepository
   extends GenericRepository<Category, CreateCategoryInput> {
-  listByEvent(eventId: string): Promise<Category[]>;
-  findByEventAndSlug(eventId: string, slug: string): Promise<Category | null>;
+  listByEventType(eventTypeId: string): Promise<Category[]>;
+  findByTypeAndSlug(
+    eventTypeId: string,
+    slug: string,
+  ): Promise<Category | null>;
 }

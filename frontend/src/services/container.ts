@@ -1,6 +1,8 @@
 import { createApiClient } from "@/infrastructure/http/apiClient";
 import {
+  createCategoryGateway,
   createEventGateway,
+  createEventTypeGateway,
   createMeGateway,
   createRegistrationGateway,
   createSchoolGateway,
@@ -11,6 +13,8 @@ export const apiClient = createApiClient("/api");
 
 export const gateways = {
   events: createEventGateway(apiClient),
+  eventTypes: createEventTypeGateway(apiClient),
+  categories: createCategoryGateway(apiClient),
   schools: createSchoolGateway(apiClient),
   registrations: createRegistrationGateway(apiClient),
   me: createMeGateway(apiClient),

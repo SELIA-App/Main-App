@@ -1,9 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  CreateCategoryInput,
-  CreateEventInput,
-  UpdateEventInput,
-} from "@/core/ports";
+import type { CreateEventInput, UpdateEventInput } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
@@ -20,6 +16,7 @@ export function useAdminEvents(enabled = true) {
   });
 }
 
+/** Categories available for an event (resolved via its type). */
 export function useCategories(eventId: string | undefined) {
   return useQuery({
     queryKey: qk.categories(eventId ?? ""),
@@ -50,15 +47,5 @@ export function useDeleteEvent() {
   return useMutation({
     mutationFn: (id: string) => gateways.events.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
-  });
-}
-
-export function useCreateCategory(eventId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: CreateCategoryInput) =>
-      gateways.events.createCategory(eventId, input),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.categories(eventId) }),
   });
 }

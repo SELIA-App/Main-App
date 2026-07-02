@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { useAuth } from "../hooks/useAuth";
+import { useSubcategories } from "@/application/categories";
 import { useCategories, useEvents } from "@/application/events";
-import { useRegisterForEvent } from "@/application/registrations";
+import {
+  useCancelMyRegistration,
+  useMyRegistration,
+  useRegisterForEvent,
+  useUpdateMyRegistration,
+} from "@/application/registrations";
 import { useSchools } from "@/application/schools";
 import {
   ACCOMMODATION_LABELS,
@@ -10,9 +15,12 @@ import {
   PARTICIPATION_ROLE_LABELS,
   TRANSPORTATION_LABELS,
   TSHIRT_SIZES,
+  type RegistrationDto,
   type RegistrationForm,
 } from "@/core/entities";
+import { useAuth } from "../hooks/useAuth";
 import { Field } from "../components/Field";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -21,14 +29,35 @@ import {
   CardHeader,
   CardTitle,
 } from "../components/ui/card";
-import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 
-export function RegisterPage() {
-  return <RegistrationFormView />;
+const STATUS_COLORS: Record<string, string> = {
+  pending: "var(--brand-gold)",
+  confirmed: "var(--brand-green)",
+  cancelled: "var(--brand-red)",
+  waitlisted: "var(--brand-purple)",
+};
+
+function toForm(r: RegistrationDto): RegistrationForm {
+  return {
+    participationRole: r.participationRole,
+    categoryId: r.categoryId,
+    subcategoryId: r.subcategoryId,
+    schoolId: r.schoolId,
+    region: r.region,
+    settlement: r.settlement,
+    diet: r.diet,
+    tshirtSize: r.tshirtSize,
+    transportationType: r.transportationType,
+    transportationDetails: r.transportationDetails,
+    accommodationType: r.accommodationType,
+    benefactorType: r.benefactorType,
+    benefactorDetails: r.benefactorDetails,
+    guardianSubject: r.guardianSubject,
+  };
 }
 
-function RegistrationFormView() {
+export function RegisterPage() {
   const { isAuthenticated, login } = useAuth();
   const events = useEvents();
   const openEvents = events.data ?? [];
@@ -36,17 +65,30 @@ function RegistrationFormView() {
   const [eventId, setEventId] = useState("");
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
-  const register = useRegisterForEvent(eventId);
+  const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
 
+  const register = useRegisterForEvent(eventId);
+  const updateMine = useUpdateMyRegistration(eventId);
+  const cancelMine = useCancelMyRegistration(eventId);
+
+  const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<RegistrationForm>({
     participationRole: "student",
   });
+  const subcategories = useSubcategories(form.categoryId || undefined);
+
+  const existing = isAuthenticated ? (myReg.data ?? null) : null;
 
   function set<K extends keyof RegistrationForm>(
     key: K,
     value: RegistrationForm[K],
   ) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function startEdit() {
+    if (existing) setForm(toForm(existing));
+    setEditing(true);
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -56,208 +98,43 @@ function RegistrationFormView() {
       login("/register");
       return;
     }
-    register.mutate(form);
+    if (existing) {
+      updateMine.mutate(form, { onSuccess: () => setEditing(false) });
+    } else {
+      register.mutate(form);
+    }
   }
 
-  if (register.isSuccess) {
-    return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle>You're registered! 🎉</CardTitle>
-          <CardDescription>
-            Registration {register.data.id.slice(0, 8)} — status{" "}
-            {register.data.status}.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
+  const categoryName = (id: string | null) =>
+    id ? (categories.data?.find((c) => c.id === id)?.name ?? "—") : "—";
+  const mutationError = (register.error ?? updateMine.error) as Error | null;
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">
           Event registration
         </h1>
         <p className="text-muted-foreground">
-          Enroll yourself in an open event.
+          Pick an open event and enroll. You can edit or cancel afterwards.
         </p>
       </div>
 
       <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Field label="Event" htmlFor="event">
-              <Select
-                id="event"
-                value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-                required
-              >
-                <option value="">Select an event…</option>
-                {openEvents.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-
-          <Field label="Role" htmlFor="role">
+        <CardContent className="pt-6">
+          <Field label="Event" htmlFor="event">
             <Select
-              id="role"
-              value={form.participationRole}
-              onChange={(e) =>
-                set(
-                  "participationRole",
-                  e.target.value as RegistrationForm["participationRole"],
-                )
-              }
+              id="event"
+              value={eventId}
+              onChange={(e) => {
+                setEventId(e.target.value);
+                setEditing(false);
+              }}
             >
-              {Object.entries(PARTICIPATION_ROLE_LABELS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Category" htmlFor="category">
-            <Select
-              id="category"
-              value={form.categoryId ?? ""}
-              onChange={(e) => set("categoryId", e.target.value || null)}
-              disabled={!eventId || categories.isLoading}
-            >
-              <option value="">—</option>
-              {(categories.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="School" htmlFor="school">
-            <Select
-              id="school"
-              value={form.schoolId ?? ""}
-              onChange={(e) => set("schoolId", e.target.value || null)}
-            >
-              <option value="">—</option>
-              {(schools.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName} ({s.settlement})
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Grade / class" htmlFor="grade">
-            <Input
-              id="grade"
-              value={form.grade ?? ""}
-              onChange={(e) => set("grade", e.target.value || null)}
-              placeholder="e.g. 11"
-            />
-          </Field>
-
-          <Field label="Diet" htmlFor="diet">
-            <Select
-              id="diet"
-              value={form.diet ?? ""}
-              onChange={(e) =>
-                set("diet", (e.target.value || null) as RegistrationForm["diet"])
-              }
-            >
-              <option value="">—</option>
-              {Object.entries(DIET_LABELS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="T-shirt size" htmlFor="size">
-            <Select
-              id="size"
-              value={form.tshirtSize ?? ""}
-              onChange={(e) =>
-                set(
-                  "tshirtSize",
-                  (e.target.value || null) as RegistrationForm["tshirtSize"],
-                )
-              }
-            >
-              <option value="">—</option>
-              {TSHIRT_SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s.toUpperCase()}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Transport" htmlFor="transport">
-            <Select
-              id="transport"
-              value={form.transportationType ?? ""}
-              onChange={(e) =>
-                set(
-                  "transportationType",
-                  (e.target.value ||
-                    null) as RegistrationForm["transportationType"],
-                )
-              }
-            >
-              <option value="">—</option>
-              {Object.entries(TRANSPORTATION_LABELS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Accommodation" htmlFor="accommodation">
-            <Select
-              id="accommodation"
-              value={form.accommodationType ?? ""}
-              onChange={(e) =>
-                set(
-                  "accommodationType",
-                  (e.target.value ||
-                    null) as RegistrationForm["accommodationType"],
-                )
-              }
-            >
-              <option value="">—</option>
-              {Object.entries(ACCOMMODATION_LABELS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Who pays" htmlFor="benefactor">
-            <Select
-              id="benefactor"
-              value={form.benefactorType ?? ""}
-              onChange={(e) =>
-                set(
-                  "benefactorType",
-                  (e.target.value ||
-                    null) as RegistrationForm["benefactorType"],
-                )
-              }
-            >
-              <option value="">—</option>
-              {Object.entries(BENEFACTOR_LABELS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
+              <option value="">Select an event…</option>
+              {openEvents.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
                 </option>
               ))}
             </Select>
@@ -265,26 +142,257 @@ function RegistrationFormView() {
         </CardContent>
       </Card>
 
-      {register.isError ? (
-        <p className="text-sm font-medium text-destructive">
-          {(register.error as Error).message}
-        </p>
-      ) : null}
+      {!eventId ? null : existing && !editing ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-3">
+              You're registered
+              <Badge style={{ background: STATUS_COLORS[existing.status] }}>
+                {existing.status}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              {PARTICIPATION_ROLE_LABELS[existing.participationRole]} ·{" "}
+              {categoryName(existing.categoryId)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-2">
+            <Button onClick={startEdit}>Edit</Button>
+            <Button
+              variant="outline"
+              disabled={cancelMine.isPending}
+              onClick={() => {
+                if (window.confirm("Cancel your registration for this event?")) {
+                  cancelMine.mutate();
+                }
+              }}
+            >
+              {cancelMine.isPending ? "Cancelling…" : "Cancel registration"}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-6">
+          <Card>
+            <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
+              <Field label="Role" htmlFor="role">
+                <Select
+                  id="role"
+                  value={form.participationRole}
+                  onChange={(e) =>
+                    set(
+                      "participationRole",
+                      e.target.value as RegistrationForm["participationRole"],
+                    )
+                  }
+                >
+                  {Object.entries(PARTICIPATION_ROLE_LABELS).map(
+                    ([v, label]) => (
+                      <option key={v} value={v}>
+                        {label}
+                      </option>
+                    ),
+                  )}
+                </Select>
+              </Field>
 
-      <div className="space-y-2">
-        <Button type="submit" size="lg" disabled={!eventId || register.isPending}>
-          {!isAuthenticated
-            ? "Sign in to register"
-            : register.isPending
-              ? "Registering…"
-              : "Register"}
-        </Button>
-        {!isAuthenticated ? (
-          <p className="text-sm text-muted-foreground">
-            Browse freely — you'll sign in (or create an account) to submit.
-          </p>
-        ) : null}
-      </div>
-    </form>
+              <Field label="Category" htmlFor="category">
+                <Select
+                  id="category"
+                  value={form.categoryId ?? ""}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      categoryId: e.target.value || null,
+                      subcategoryId: null,
+                    }))
+                  }
+                  disabled={!eventId || categories.isLoading}
+                >
+                  <option value="">—</option>
+                  {(categories.data ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="Grade group" htmlFor="subcategory">
+                <Select
+                  id="subcategory"
+                  value={form.subcategoryId ?? ""}
+                  onChange={(e) => set("subcategoryId", e.target.value || null)}
+                  disabled={!form.categoryId || subcategories.isLoading}
+                >
+                  <option value="">—</option>
+                  {(subcategories.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="School" htmlFor="school">
+                <Select
+                  id="school"
+                  value={form.schoolId ?? ""}
+                  onChange={(e) => set("schoolId", e.target.value || null)}
+                >
+                  <option value="">—</option>
+                  {(schools.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName} ({s.settlement})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="Diet" htmlFor="diet">
+                <Select
+                  id="diet"
+                  value={form.diet ?? ""}
+                  onChange={(e) =>
+                    set(
+                      "diet",
+                      (e.target.value || null) as RegistrationForm["diet"],
+                    )
+                  }
+                >
+                  <option value="">—</option>
+                  {Object.entries(DIET_LABELS).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="T-shirt size" htmlFor="size">
+                <Select
+                  id="size"
+                  value={form.tshirtSize ?? ""}
+                  onChange={(e) =>
+                    set(
+                      "tshirtSize",
+                      (e.target.value || null) as RegistrationForm["tshirtSize"],
+                    )
+                  }
+                >
+                  <option value="">—</option>
+                  {TSHIRT_SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {s.toUpperCase()}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="Transport" htmlFor="transport">
+                <Select
+                  id="transport"
+                  value={form.transportationType ?? ""}
+                  onChange={(e) =>
+                    set(
+                      "transportationType",
+                      (e.target.value ||
+                        null) as RegistrationForm["transportationType"],
+                    )
+                  }
+                >
+                  <option value="">—</option>
+                  {Object.entries(TRANSPORTATION_LABELS).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="Accommodation" htmlFor="accommodation">
+                <Select
+                  id="accommodation"
+                  value={form.accommodationType ?? ""}
+                  onChange={(e) =>
+                    set(
+                      "accommodationType",
+                      (e.target.value ||
+                        null) as RegistrationForm["accommodationType"],
+                    )
+                  }
+                >
+                  <option value="">—</option>
+                  {Object.entries(ACCOMMODATION_LABELS).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="Who pays" htmlFor="benefactor">
+                <Select
+                  id="benefactor"
+                  value={form.benefactorType ?? ""}
+                  onChange={(e) =>
+                    set(
+                      "benefactorType",
+                      (e.target.value ||
+                        null) as RegistrationForm["benefactorType"],
+                    )
+                  }
+                >
+                  <option value="">—</option>
+                  {Object.entries(BENEFACTOR_LABELS).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </CardContent>
+          </Card>
+
+          {mutationError ? (
+            <p className="text-sm font-medium text-destructive">
+              {mutationError.message}
+            </p>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={register.isPending || updateMine.isPending}
+            >
+              {!isAuthenticated
+                ? "Sign in to register"
+                : existing
+                  ? updateMine.isPending
+                    ? "Saving…"
+                    : "Save changes"
+                  : register.isPending
+                    ? "Registering…"
+                    : "Register"}
+            </Button>
+            {editing ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </Button>
+            ) : null}
+            {!isAuthenticated ? (
+              <span className="text-sm text-muted-foreground">
+                Browse freely — sign in to submit.
+              </span>
+            ) : null}
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

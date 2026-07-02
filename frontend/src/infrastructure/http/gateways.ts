@@ -2,20 +2,26 @@ import type {
   CategoryDto,
   EventDto,
   EventParticipant,
+  EventTypeDto,
   Principal,
   RegistrationDto,
   RegistrationForm,
   SchoolDto,
+  SubcategoryDto,
 } from "@/core/entities";
 import type {
+  CategoryGateway,
   CreateCategoryInput,
   CreateEventInput,
+  CreateEventTypeInput,
+  CreateSubcategoryInput,
   EventGateway,
+  EventTypeGateway,
   MeGateway,
   RegistrationGateway,
   SchoolGateway,
 } from "@/core/ports";
-import type { ApiClient } from "./apiClient";
+import { ApiError, type ApiClient } from "./apiClient";
 
 export function createEventGateway(api: ApiClient): EventGateway {
   return {
@@ -44,13 +50,79 @@ export function createEventGateway(api: ApiClient): EventGateway {
         )
       ).categories;
     },
-    async createCategory(eventId, input: CreateCategoryInput) {
+  };
+}
+
+export function createEventTypeGateway(api: ApiClient): EventTypeGateway {
+  return {
+    async list() {
+      return (await api.get<{ eventTypes: EventTypeDto[] }>("/event-types"))
+        .eventTypes;
+    },
+    async create(input: CreateEventTypeInput) {
+      return (await api.post<{ eventType: EventTypeDto }>("/event-types", input))
+        .eventType;
+    },
+    async update(id, input) {
+      return (
+        await api.patch<{ eventType: EventTypeDto }>(`/event-types/${id}`, input)
+      ).eventType;
+    },
+    async remove(id) {
+      await api.del(`/event-types/${id}`);
+    },
+    async listCategories(typeId) {
+      return (
+        await api.get<{ categories: CategoryDto[] }>(
+          `/event-types/${typeId}/categories`,
+        )
+      ).categories;
+    },
+    async createCategory(typeId, input: CreateCategoryInput) {
       return (
         await api.post<{ category: CategoryDto }>(
-          `/events/${eventId}/categories`,
+          `/event-types/${typeId}/categories`,
           input,
         )
       ).category;
+    },
+  };
+}
+
+export function createCategoryGateway(api: ApiClient): CategoryGateway {
+  return {
+    async update(id, input) {
+      return (await api.patch<{ category: CategoryDto }>(`/categories/${id}`, input))
+        .category;
+    },
+    async remove(id) {
+      await api.del(`/categories/${id}`);
+    },
+    async listSubcategories(categoryId) {
+      return (
+        await api.get<{ subcategories: SubcategoryDto[] }>(
+          `/categories/${categoryId}/subcategories`,
+        )
+      ).subcategories;
+    },
+    async createSubcategory(categoryId, input: CreateSubcategoryInput) {
+      return (
+        await api.post<{ subcategory: SubcategoryDto }>(
+          `/categories/${categoryId}/subcategories`,
+          input,
+        )
+      ).subcategory;
+    },
+    async updateSubcategory(id, input) {
+      return (
+        await api.patch<{ subcategory: SubcategoryDto }>(
+          `/subcategories/${id}`,
+          input,
+        )
+      ).subcategory;
+    },
+    async removeSubcategory(id) {
+      await api.del(`/subcategories/${id}`);
     },
   };
 }
@@ -80,6 +152,37 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
           `/events/${eventId}/participants`,
         )
       ).participants;
+    },
+    async getMine(eventId) {
+      try {
+        return (
+          await api.get<{ registration: RegistrationDto }>(
+            `/events/${eventId}/registrations/me`,
+          )
+        ).registration;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    async updateMine(eventId, input) {
+      return (
+        await api.patch<{ registration: RegistrationDto }>(
+          `/events/${eventId}/registrations/me`,
+          input,
+        )
+      ).registration;
+    },
+    async cancelMine(eventId) {
+      await api.del(`/events/${eventId}/registrations/me`);
+    },
+    async adminUpdate(id, input) {
+      return (
+        await api.patch<{ registration: RegistrationDto }>(
+          `/registrations/${id}`,
+          input,
+        )
+      ).registration;
     },
   };
 }

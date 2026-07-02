@@ -7,6 +7,7 @@ export type EventStatus = z.infer<typeof eventStatusSchema>;
 export const eventDataSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
+  eventTypeId: z.uuid().nullable(),
   status: eventStatusSchema,
   startsAt: z.date().nullable(),
   endsAt: z.date().nullable(),
@@ -24,6 +25,7 @@ export type Event = z.infer<typeof eventSchema>;
 export const createEventInputSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
+  eventTypeId: z.uuid().nullish(),
   status: eventStatusSchema.optional(),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
@@ -37,6 +39,7 @@ export type CreateEventInput = z.infer<typeof createEventInputSchema>;
 export const updateEventInputSchema = z.object({
   name: z.string().min(1).optional(),
   slug: z.string().min(1).optional(),
+  eventTypeId: z.uuid().nullish(),
   status: eventStatusSchema.optional(),
   startsAt: z.coerce.date().optional(),
   endsAt: z.coerce.date().optional(),

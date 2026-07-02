@@ -5,7 +5,9 @@ import { env } from "../config/env";
 import { createLoggerMiddleware } from "./middleware/logger-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
 import { requestContextMiddleware } from "./middleware/request-context-middleware";
+import { registerCategoryRoutes } from "./routes/category-routes";
 import { registerEventRoutes } from "./routes/event-routes";
+import { registerEventTypeRoutes } from "./routes/event-type-routes";
 import { registerHealthRoutes } from "./routes/health-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerRegistrationRoutes } from "./routes/registration-routes";
@@ -31,7 +33,9 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
 
   registerHealthRoutes(api);
   registerMeRoutes(api, dependencies);
+  registerEventTypeRoutes(api, dependencies);
   registerEventRoutes(api, dependencies);
+  registerCategoryRoutes(api, dependencies);
   registerRegistrationRoutes(api, dependencies);
   registerSchoolRoutes(api, dependencies);
 

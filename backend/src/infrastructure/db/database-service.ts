@@ -25,8 +25,10 @@ import * as schema from "./schema";
 // Logical table name -> Drizzle table. The generic DatabaseService is the only
 // place that knows about concrete tables; repositories address them by name.
 const TABLES: Record<string, PgTable> = {
+  event_types: schema.eventTypes,
   events: schema.events,
   categories: schema.categories,
+  subcategories: schema.subcategories,
   registrations: schema.registrations,
   participants: schema.participants,
   schools: schema.schools,

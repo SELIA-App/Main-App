@@ -3,10 +3,18 @@
 
 export type EventStatus = "draft" | "open" | "closed";
 
+export interface EventTypeDto {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface EventDto {
   id: string;
   name: string;
   slug: string;
+  eventTypeId: string | null;
   status: EventStatus;
   startsAt: string | null;
   endsAt: string | null;
@@ -18,9 +26,20 @@ export interface EventDto {
 
 export interface CategoryDto {
   id: string;
-  eventId: string;
+  eventTypeId: string;
   name: string;
   slug: string;
+  scoreTemplate: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SubcategoryDto {
+  id: string;
+  categoryId: string;
+  name: string;
+  minGrade: number | null;
+  maxGrade: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -77,8 +96,8 @@ export interface RegistrationDto {
   eventId: string;
   participationRole: ParticipationRole;
   categoryId: string | null;
+  subcategoryId: string | null;
   schoolId: string | null;
-  grade: string | null;
   region: string | null;
   settlement: string | null;
   diet: Diet | null;
@@ -98,8 +117,8 @@ export interface RegistrationDto {
 export interface RegistrationForm {
   participationRole: ParticipationRole;
   categoryId?: string | null;
+  subcategoryId?: string | null;
   schoolId?: string | null;
-  grade?: string | null;
   region?: string | null;
   settlement?: string | null;
   diet?: Diet | null;

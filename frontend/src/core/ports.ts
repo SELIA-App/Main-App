@@ -2,15 +2,18 @@ import type {
   CategoryDto,
   EventDto,
   EventParticipant,
+  EventTypeDto,
   Principal,
   RegistrationDto,
   RegistrationForm,
   SchoolDto,
+  SubcategoryDto,
 } from "./entities";
 
 export interface CreateEventInput {
   name: string;
   slug: string;
+  eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt: string;
   endsAt: string;
@@ -21,6 +24,7 @@ export interface CreateEventInput {
 export interface UpdateEventInput {
   name?: string;
   slug?: string;
+  eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt?: string;
   endsAt?: string;
@@ -28,9 +32,38 @@ export interface UpdateEventInput {
   registrationClosesAt?: string | null;
 }
 
+export interface CreateEventTypeInput {
+  name: string;
+}
+export interface UpdateEventTypeInput {
+  name?: string;
+}
+
 export interface CreateCategoryInput {
   name: string;
   slug: string;
+  scoreTemplate?: Record<string, unknown> | null;
+}
+export interface UpdateCategoryInput {
+  name?: string;
+  slug?: string;
+  scoreTemplate?: Record<string, unknown> | null;
+}
+
+export interface CreateSubcategoryInput {
+  name: string;
+  minGrade?: number | null;
+  maxGrade?: number | null;
+}
+export interface UpdateSubcategoryInput {
+  name?: string;
+  minGrade?: number | null;
+  maxGrade?: number | null;
+}
+
+export interface AdminRegistrationUpdate {
+  status?: RegistrationDto["status"];
+  attended?: boolean;
 }
 
 /** Returns a bearer access token for the API resource, or undefined if signed out. */
@@ -45,11 +78,35 @@ export interface EventGateway {
   create(input: CreateEventInput): Promise<EventDto>;
   update(id: string, input: UpdateEventInput): Promise<EventDto>;
   remove(id: string): Promise<void>;
+  /** Categories available for an event (resolved via its type). */
   listCategories(eventId: string): Promise<CategoryDto[]>;
+}
+
+export interface EventTypeGateway {
+  list(): Promise<EventTypeDto[]>;
+  create(input: CreateEventTypeInput): Promise<EventTypeDto>;
+  update(id: string, input: UpdateEventTypeInput): Promise<EventTypeDto>;
+  remove(id: string): Promise<void>;
+  listCategories(typeId: string): Promise<CategoryDto[]>;
   createCategory(
-    eventId: string,
+    typeId: string,
     input: CreateCategoryInput,
   ): Promise<CategoryDto>;
+}
+
+export interface CategoryGateway {
+  update(id: string, input: UpdateCategoryInput): Promise<CategoryDto>;
+  remove(id: string): Promise<void>;
+  listSubcategories(categoryId: string): Promise<SubcategoryDto[]>;
+  createSubcategory(
+    categoryId: string,
+    input: CreateSubcategoryInput,
+  ): Promise<SubcategoryDto>;
+  updateSubcategory(
+    id: string,
+    input: UpdateSubcategoryInput,
+  ): Promise<SubcategoryDto>;
+  removeSubcategory(id: string): Promise<void>;
 }
 
 export interface SchoolGateway {
@@ -59,6 +116,16 @@ export interface SchoolGateway {
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
   listParticipants(eventId: string): Promise<EventParticipant[]>;
+  getMine(eventId: string): Promise<RegistrationDto | null>;
+  updateMine(
+    eventId: string,
+    input: Partial<RegistrationForm>,
+  ): Promise<RegistrationDto>;
+  cancelMine(eventId: string): Promise<void>;
+  adminUpdate(
+    id: string,
+    input: AdminRegistrationUpdate,
+  ): Promise<RegistrationDto>;
 }
 
 export interface MeGateway {

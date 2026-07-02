@@ -1,6 +1,8 @@
 import {
   boolean,
   index,
+  integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -94,11 +96,26 @@ export const participants = pgTable("participants", {
     .defaultNow(),
 });
 
-/** A competition edition (e.g. SELIA 2026). */
+/** Discipline an event belongs to (e.g. Езиково, IT). Categories hang off this. */
+export const eventTypes = pgTable("event_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** A competition edition (e.g. SELIA 2026) of a given event type. */
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
+  eventTypeId: uuid("event_type_id").references(() => eventTypes.id, {
+    onDelete: "set null",
+  }),
   status: eventStatus("status").notNull().default("draft"),
   startsAt: timestamp("starts_at", { withTimezone: true }),
   endsAt: timestamp("ends_at", { withTimezone: true }),
@@ -116,16 +133,21 @@ export const events = pgTable("events", {
     .defaultNow(),
 });
 
-/** Competition categories within an event (Programming, UI/UX, Photography …). */
+/**
+ * Competition category within an event type (Programming, Photography …).
+ * Reusable across editions. `score_template` is an opaque config blob consumed
+ * by the scoring service — this service does not interpret it.
+ */
 export const categories = pgTable(
   "categories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    eventId: uuid("event_id")
+    eventTypeId: uuid("event_type_id")
       .notNull()
-      .references(() => events.id, { onDelete: "cascade" }),
+      .references(() => eventTypes.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    scoreTemplate: jsonb("score_template").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -133,10 +155,38 @@ export const categories = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [uniqueIndex("categories_event_slug_unique").on(table.eventId, table.slug)],
+  (table) => [
+    uniqueIndex("categories_type_slug_unique").on(table.eventTypeId, table.slug),
+  ],
 );
 
-/** School classification (e.g. "СУ", "Профилирана гимназия"). Reference data. */
+/** Grade bracket within a category (e.g. "8–9 клас"). Predefined by admins. */
+export const subcategories = pgTable(
+  "subcategories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    minGrade: integer("min_grade"),
+    maxGrade: integer("max_grade"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("subcategories_category_name_unique").on(
+      table.categoryId,
+      table.name,
+    ),
+  ],
+);
+
+/** School classification (e.g. "училище, средно"). Reference data. */
 export const schoolTypes = pgTable("school_types", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull().unique(),
@@ -171,7 +221,9 @@ export const schools = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("schools_region_settlement_idx").on(table.region, table.settlement)],
+  (table) => [
+    index("schools_region_settlement_idx").on(table.region, table.settlement),
+  ],
 );
 
 /**
@@ -192,10 +244,12 @@ export const registrations = pgTable(
     categoryId: uuid("category_id").references(() => categories.id, {
       onDelete: "set null",
     }),
+    subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
+      onDelete: "set null",
+    }),
     schoolId: uuid("school_id").references(() => schools.id, {
       onDelete: "set null",
     }),
-    grade: text("grade"),
     region: text("region"),
     settlement: text("settlement"),
     diet: diet("diet"),

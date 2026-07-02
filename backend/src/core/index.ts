@@ -1,7 +1,9 @@
 // Entities
 export * from "./entities/base";
+export * from "./entities/event-type";
 export * from "./entities/event";
 export * from "./entities/category";
+export * from "./entities/subcategory";
 export * from "./entities/school";
 export * from "./entities/registration";
 
@@ -18,8 +20,10 @@ export * from "./ports/services/service-host";
 
 // Repository Ports
 export * from "./ports/repositories/generic-repository";
+export * from "./ports/repositories/event-type-repository";
 export * from "./ports/repositories/event-repository";
 export * from "./ports/repositories/category-repository";
+export * from "./ports/repositories/subcategory-repository";
 export * from "./ports/repositories/registration-repository";
 export * from "./ports/repositories/participant-repository";
 export * from "./ports/repositories/school-repository";

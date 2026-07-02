@@ -8,8 +8,18 @@ import {
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
+import {
+  cancelMyRegistrationFn,
+  getMyRegistrationFn,
+  updateMyRegistrationFn,
+} from "../../app/registration/myRegistrationFns";
+import { updateRegistrationFn } from "../../app/registration/updateRegistrationFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationFormSchema } from "../../core";
+import {
+  registrationFormSchema,
+  updateMyRegistrationSchema,
+  updateRegistrationSchema,
+} from "../../core";
 import {
   createAuthMiddleware,
   requireScopes,
@@ -76,6 +86,68 @@ export function registerRegistrationRoutes(
     },
   );
 
+  // --- Participant self-service on their own registration ---
+
+  app.get(
+    "/events/:eventId/registrations/me",
+    authenticate,
+    requireUser(),
+    async (c) => {
+      const registration = await getMyRegistrationFn(
+        { subject: c.get("principal").subject, eventId: c.req.param("eventId") },
+        { registrationRepository: dependencies.registrationRepository },
+      );
+      if (!registration) {
+        return c.json({ message: "Not registered" }, 404);
+      }
+      return c.json({ registration });
+    },
+  );
+
+  app.patch(
+    "/events/:eventId/registrations/me",
+    authenticate,
+    requireUser(),
+    async (c) => {
+      const parsed = updateMyRegistrationSchema.safeParse(
+        await c.req.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return c.json({ message: "Invalid update", issues: parsed.error.issues }, 400);
+      }
+      const registration = await updateMyRegistrationFn(
+        {
+          subject: c.get("principal").subject,
+          eventId: c.req.param("eventId"),
+          input: parsed.data,
+        },
+        { registrationRepository: dependencies.registrationRepository },
+      );
+      if (!registration) {
+        return c.json({ message: "Not registered" }, 404);
+      }
+      return c.json({ registration });
+    },
+  );
+
+  app.delete(
+    "/events/:eventId/registrations/me",
+    authenticate,
+    requireUser(),
+    async (c) => {
+      const cancelled = await cancelMyRegistrationFn(
+        { subject: c.get("principal").subject, eventId: c.req.param("eventId") },
+        { registrationRepository: dependencies.registrationRepository },
+      );
+      if (!cancelled) {
+        return c.json({ message: "Not registered" }, 404);
+      }
+      return c.body(null, 204);
+    },
+  );
+
+  // --- Reads + admin edit ---
+
   app.get(
     "/registrations/:id",
     authenticate,
@@ -83,6 +155,28 @@ export function registerRegistrationRoutes(
     async (c) => {
       const registration = await getRegistrationFn(
         { id: c.req.param("id") },
+        { registrationRepository: dependencies.registrationRepository },
+      );
+      if (!registration) {
+        return c.json({ message: "Registration not found" }, 404);
+      }
+      return c.json({ registration });
+    },
+  );
+
+  app.patch(
+    "/registrations/:id",
+    authenticate,
+    requireScopes("manage:registrations"),
+    async (c) => {
+      const parsed = updateRegistrationSchema.safeParse(
+        await c.req.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return c.json({ message: "Invalid update", issues: parsed.error.issues }, 400);
+      }
+      const registration = await updateRegistrationFn(
+        { id: c.req.param("id"), input: parsed.data },
         { registrationRepository: dependencies.registrationRepository },
       );
       if (!registration) {

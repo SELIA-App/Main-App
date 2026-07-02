@@ -2,6 +2,7 @@ import type {
   CategoryRepository,
   DatabaseService,
   EventRepository,
+  EventTypeRepository,
   LoggerService,
   ParticipantDirectory,
   ParticipantRepository,
@@ -11,6 +12,7 @@ import type {
   SchoolRepository,
   SchoolTypeRepository,
   ServiceHost,
+  SubcategoryRepository,
   TokenVerifier,
 } from "../core";
 import { repositoryHost } from "../repositories";
@@ -24,8 +26,10 @@ export interface ServerDependencies {
   rateLimitService: RateLimitService;
   tokenVerifier: TokenVerifier;
   participantDirectory: ParticipantDirectory;
+  eventTypeRepository: EventTypeRepository;
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
+  subcategoryRepository: SubcategoryRepository;
   registrationRepository: RegistrationRepository;
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
@@ -39,9 +43,13 @@ export function createServerDependencies(): ServerDependencies {
   const tokenVerifier = serviceHost.getTokenVerifier();
   const participantDirectory = serviceHost.getParticipantDirectory();
 
+  const eventTypeRepository =
+    repositoryHost.getEventTypeRepository(databaseService);
   const eventRepository = repositoryHost.getEventRepository(databaseService);
   const categoryRepository =
     repositoryHost.getCategoryRepository(databaseService);
+  const subcategoryRepository =
+    repositoryHost.getSubcategoryRepository(databaseService);
   const registrationRepository =
     repositoryHost.getRegistrationRepository(databaseService);
   const participantRepository =
@@ -58,8 +66,10 @@ export function createServerDependencies(): ServerDependencies {
     rateLimitService,
     tokenVerifier,
     participantDirectory,
+    eventTypeRepository,
     eventRepository,
     categoryRepository,
+    subcategoryRepository,
     registrationRepository,
     participantRepository,
     schoolRepository,

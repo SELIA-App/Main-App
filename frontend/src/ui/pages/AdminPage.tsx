@@ -1,26 +1,45 @@
 import { useState } from "react";
 import {
+  useSubcategories,
+  useCreateSubcategory,
+  useDeleteSubcategory,
+  useDeleteCategory,
+  useUpdateCategory,
+} from "@/application/categories";
+import {
   useAdminEvents,
-  useCategories,
-  useCreateCategory,
   useCreateEvent,
   useDeleteEvent,
   useUpdateEvent,
 } from "@/application/events";
+import {
+  useCreateCategory,
+  useCreateEventType,
+  useDeleteEventType,
+  useEventTypes,
+  useTypeCategories,
+  useUpdateEventType,
+} from "@/application/eventTypes";
 import { isAdmin, useMe } from "@/application/me";
-import { useEventParticipants } from "@/application/registrations";
+import {
+  useAdminUpdateRegistration,
+  useEventParticipants,
+} from "@/application/registrations";
+import { useCategories } from "@/application/events";
 import {
   CATEGORY_COLORS,
   PARTICIPATION_ROLE_LABELS,
   type EventDto,
   type EventStatus,
+  type RegistrationStatus,
 } from "@/core/entities";
 import type { CreateEventInput } from "@/core/ports";
 import {
-  fromDateTimeLocal,
   formatDateTime,
+  fromDateTimeLocal,
   toDateTimeLocal,
 } from "@/lib/datetime";
+import { cn } from "@/lib/utils";
 import { Field } from "../components/Field";
 import { useAuth } from "../hooks/useAuth";
 import { Badge } from "../components/ui/badge";
@@ -36,6 +55,12 @@ import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 
 const STATUSES: EventStatus[] = ["draft", "open", "closed"];
+const REGISTRATION_STATUSES: RegistrationStatus[] = [
+  "pending",
+  "confirmed",
+  "cancelled",
+  "waitlisted",
+];
 
 export function AdminPage() {
   const { isAuthenticated, login } = useAuth();
@@ -85,6 +110,8 @@ function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Admin</h1>
 
+      <EventTypesCard />
+
       {editing ? (
         <EditEventCard event={editing} onDone={() => setEditing(null)} />
       ) : (
@@ -99,17 +126,302 @@ function AdminDashboard() {
         manageId={manageId}
       />
 
-      {manageId ? (
-        <>
-          <CategoriesCard eventId={manageId} />
-          <ParticipantsCard eventId={manageId} />
-        </>
+      {manageId ? <ParticipantsCard eventId={manageId} /> : null}
+    </div>
+  );
+}
+
+// --- Event types → categories → subcategories --------------------------------
+
+function EventTypesCard() {
+  const types = useEventTypes();
+  const createType = useCreateEventType();
+  const updateType = useUpdateEventType();
+  const deleteType = useDeleteEventType();
+  const [name, setName] = useState("");
+  const [selectedTypeId, setSelectedTypeId] = useState("");
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Event types</CardTitle>
+        <CardDescription>
+          Categories and grade groups are defined per type and reused across
+          editions.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          {(types.data ?? []).map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant={selectedTypeId === t.id ? "default" : "outline"}
+                onClick={() =>
+                  setSelectedTypeId(selectedTypeId === t.id ? "" : t.id)
+                }
+              >
+                {t.name}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const next = window.prompt("Rename event type", t.name);
+                  if (next && next !== t.name) {
+                    updateType.mutate({ id: t.id, input: { name: next } });
+                  }
+                }}
+              >
+                Rename
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Delete "${t.name}" and all its categories?`,
+                    )
+                  ) {
+                    deleteType.mutate(t.id);
+                    if (selectedTypeId === t.id) setSelectedTypeId("");
+                  }
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createType.mutate({ name }, { onSuccess: () => setName("") });
+          }}
+          className="flex gap-2"
+        >
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="New event type"
+            required
+          />
+          <Button type="submit" disabled={createType.isPending}>
+            Add type
+          </Button>
+        </form>
+
+        {selectedTypeId ? <TypeCategories typeId={selectedTypeId} /> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TypeCategories({ typeId }: { typeId: string }) {
+  const categories = useTypeCategories(typeId);
+  const createCategory = useCreateCategory(typeId);
+  const updateCategory = useUpdateCategory(typeId);
+  const deleteCategory = useDeleteCategory(typeId);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [template, setTemplate] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    let scoreTemplate: Record<string, unknown> | null = null;
+    if (template.trim()) {
+      try {
+        scoreTemplate = JSON.parse(template);
+      } catch {
+        window.alert("Score template must be valid JSON");
+        return;
+      }
+    }
+    createCategory.mutate(
+      { name, slug, scoreTemplate },
+      {
+        onSuccess: () => {
+          setName("");
+          setSlug("");
+          setTemplate("");
+        },
+      },
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <h4 className="font-semibold">Categories</h4>
+      <div className="space-y-2">
+        {(categories.data ?? []).map((c, i) => (
+          <div key={c.id} className="flex flex-wrap items-center gap-2">
+            <Badge
+              style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }}
+            >
+              {c.name}
+            </Badge>
+            {c.scoreTemplate ? (
+              <span className="text-xs text-muted-foreground">scored</span>
+            ) : null}
+            <Button
+              size="sm"
+              variant={selectedCategoryId === c.id ? "default" : "outline"}
+              onClick={() =>
+                setSelectedCategoryId(
+                  selectedCategoryId === c.id ? "" : c.id,
+                )
+              }
+            >
+              Grades
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const next = window.prompt("Rename category", c.name);
+                if (next && next !== c.name) {
+                  updateCategory.mutate({ id: c.id, input: { name: next } });
+                }
+              }}
+            >
+              Rename
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                if (window.confirm(`Delete category "${c.name}"?`)) {
+                  deleteCategory.mutate(c.id);
+                }
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Category name"
+          required
+        />
+        <Input
+          value={slug}
+          onChange={(e) => setSlug(e.target.value)}
+          placeholder="slug"
+          required
+        />
+        <textarea
+          className={cn(
+            "min-h-16 rounded-lg border bg-background px-3 py-2 text-sm sm:col-span-2",
+          )}
+          value={template}
+          onChange={(e) => setTemplate(e.target.value)}
+          placeholder='Score template JSON (optional), e.g. {"factors":{...}}'
+        />
+        <div className="sm:col-span-2">
+          <Button type="submit" disabled={createCategory.isPending}>
+            Add category
+          </Button>
+        </div>
+      </form>
+
+      {selectedCategoryId ? (
+        <CategorySubcategories categoryId={selectedCategoryId} />
       ) : null}
     </div>
   );
 }
 
-/** Shared create/edit form. Times are entered in local tz, stored as UTC. */
+function CategorySubcategories({ categoryId }: { categoryId: string }) {
+  const subcategories = useSubcategories(categoryId);
+  const createSub = useCreateSubcategory(categoryId);
+  const deleteSub = useDeleteSubcategory(categoryId);
+  const [name, setName] = useState("");
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    createSub.mutate(
+      {
+        name,
+        minGrade: min ? Number(min) : null,
+        maxGrade: max ? Number(max) : null,
+      },
+      {
+        onSuccess: () => {
+          setName("");
+          setMin("");
+          setMax("");
+        },
+      },
+    );
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <h5 className="text-sm font-semibold">Grade groups</h5>
+      <div className="flex flex-wrap gap-2">
+        {(subcategories.data ?? []).map((s) => (
+          <span
+            key={s.id}
+            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
+          >
+            {s.name}
+            <button
+              type="button"
+              className="font-bold text-destructive"
+              onClick={() => {
+                if (window.confirm(`Delete "${s.name}"?`)) deleteSub.mutate(s.id);
+              }}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {subcategories.data?.length === 0 ? (
+          <span className="text-xs text-muted-foreground">None yet.</span>
+        ) : null}
+      </div>
+      <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+        <Input
+          className="w-40"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="8–9 клас"
+          required
+        />
+        <Input
+          className="w-20"
+          type="number"
+          value={min}
+          onChange={(e) => setMin(e.target.value)}
+          placeholder="min"
+        />
+        <Input
+          className="w-20"
+          type="number"
+          value={max}
+          onChange={(e) => setMax(e.target.value)}
+          placeholder="max"
+        />
+        <Button type="submit" size="sm" disabled={createSub.isPending}>
+          Add
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+// --- Event create/edit --------------------------------------------------------
+
 function EventForm({
   initial,
   submitLabel,
@@ -123,8 +435,10 @@ function EventForm({
   error?: string;
   onSubmit: (input: CreateEventInput) => void;
 }) {
+  const types = useEventTypes();
   const [name, setName] = useState(initial?.name ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [eventTypeId, setEventTypeId] = useState(initial?.eventTypeId ?? "");
   const [status, setStatus] = useState<EventStatus>(initial?.status ?? "draft");
   const [startsAt, setStartsAt] = useState(toDateTimeLocal(initial?.startsAt));
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(initial?.endsAt));
@@ -143,6 +457,7 @@ function EventForm({
     onSubmit({
       name,
       slug,
+      eventTypeId: eventTypeId || null,
       status,
       startsAt: s,
       endsAt: en,
@@ -160,9 +475,22 @@ function EventForm({
         <Input
           value={slug}
           onChange={(e) => setSlug(e.target.value)}
-          placeholder="selia-2026"
+          placeholder="selia-it-2026"
           required
         />
+      </Field>
+      <Field label="Event type">
+        <Select
+          value={eventTypeId}
+          onChange={(e) => setEventTypeId(e.target.value)}
+        >
+          <option value="">—</option>
+          {(types.data ?? []).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Status">
         <Select
@@ -176,7 +504,6 @@ function EventForm({
           ))}
         </Select>
       </Field>
-      <div className="hidden sm:block" />
       <Field label="Starts at">
         <Input
           type="datetime-local"
@@ -225,7 +552,10 @@ function CreateEventCard() {
     <Card>
       <CardHeader>
         <CardTitle>Create event</CardTitle>
-        <CardDescription>Start and end date/time are required.</CardDescription>
+        <CardDescription>
+          Start and end date/time are required. Pick a type so its categories
+          apply.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <EventForm
@@ -345,7 +675,7 @@ function EventsCard({
                           variant={manageId === ev.id ? "default" : "outline"}
                           onClick={() => onManage(ev.id)}
                         >
-                          Manage
+                          Participants
                         </Button>
                         <Button
                           size="sm"
@@ -360,7 +690,7 @@ function EventsCard({
                           onClick={() => {
                             if (
                               window.confirm(
-                                `Delete "${ev.name}" and all its categories and registrations?`,
+                                `Delete "${ev.name}" and all its registrations?`,
                               )
                             ) {
                               remove.mutate(ev.id);
@@ -382,68 +712,10 @@ function EventsCard({
   );
 }
 
-function CategoriesCard({ eventId }: { eventId: string }) {
-  const categories = useCategories(eventId);
-  const createCategory = useCreateCategory(eventId);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    createCategory.mutate(
-      { name, slug },
-      {
-        onSuccess: () => {
-          setName("");
-          setSlug("");
-        },
-      },
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Categories</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          {(categories.data ?? []).map((c, i) => (
-            <Badge
-              key={c.id}
-              style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }}
-            >
-              {c.name}
-            </Badge>
-          ))}
-          {categories.data?.length === 0 ? (
-            <span className="text-sm text-muted-foreground">
-              No categories yet.
-            </span>
-          ) : null}
-        </div>
-
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
-          </Field>
-          <Field label="Slug">
-            <Input value={slug} onChange={(e) => setSlug(e.target.value)} required />
-          </Field>
-          <div className="flex items-end">
-            <Button type="submit" disabled={createCategory.isPending}>
-              Add category
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}
-
 function ParticipantsCard({ eventId }: { eventId: string }) {
   const participants = useEventParticipants(eventId);
   const categories = useCategories(eventId);
+  const update = useAdminUpdateRegistration(eventId);
   const categoryName = (id: string | null) =>
     id ? (categories.data?.find((c) => c.id === id)?.name ?? "—") : "—";
 
@@ -468,6 +740,7 @@ function ParticipantsCard({ eventId }: { eventId: string }) {
                   <th className="py-2 pr-4 font-medium">Role</th>
                   <th className="py-2 pr-4 font-medium">Category</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
+                  <th className="py-2 pr-4 font-medium">Attended</th>
                 </tr>
               </thead>
               <tbody>
@@ -487,7 +760,39 @@ function ParticipantsCard({ eventId }: { eventId: string }) {
                     <td className="py-2 pr-4">
                       {categoryName(registration.categoryId)}
                     </td>
-                    <td className="py-2 pr-4">{registration.status}</td>
+                    <td className="py-2 pr-4">
+                      <Select
+                        className="h-8 w-32"
+                        value={registration.status}
+                        onChange={(e) =>
+                          update.mutate({
+                            id: registration.id,
+                            input: {
+                              status: e.target.value as RegistrationStatus,
+                            },
+                          })
+                        }
+                      >
+                        {REGISTRATION_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </Select>
+                    </td>
+                    <td className="py-2 pr-4">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[var(--primary)]"
+                        checked={registration.attended}
+                        onChange={(e) =>
+                          update.mutate({
+                            id: registration.id,
+                            input: { attended: e.target.checked },
+                          })
+                        }
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

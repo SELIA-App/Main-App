@@ -17,14 +17,16 @@ export function getCategoryRepository(
 
   return {
     ...base,
-    listByEvent(eventId: string) {
+    listByEventType(eventTypeId: string) {
       return base.getAll({
-        constraints: [{ field: "eventId", operator: "eq", value: eventId }],
+        constraints: [
+          { field: "eventTypeId", operator: "eq", value: eventTypeId },
+        ],
       });
     },
-    findByEventAndSlug(eventId: string, slug: string) {
+    findByTypeAndSlug(eventTypeId: string, slug: string) {
       return base.findOne([
-        { field: "eventId", operator: "eq", value: eventId },
+        { field: "eventTypeId", operator: "eq", value: eventTypeId },
         { field: "slug", operator: "eq", value: slug },
       ]);
     },

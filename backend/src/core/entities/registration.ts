@@ -48,8 +48,8 @@ export const registrationDataSchema = z.object({
   eventId: z.uuid(),
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullable(),
+  subcategoryId: z.uuid().nullable(),
   schoolId: z.uuid().nullable(),
-  grade: z.string().nullable(),
   region: z.string().nullable(),
   settlement: z.string().nullable(),
   diet: dietSchema.nullable(),
@@ -70,13 +70,12 @@ export type RegistrationData = z.infer<typeof registrationDataSchema>;
 export const registrationSchema = baseEntitySchema.merge(registrationDataSchema);
 export type Registration = z.infer<typeof registrationSchema>;
 
-export const createRegistrationInputSchema = z.object({
-  logtoSubject: z.string().min(1),
-  eventId: z.uuid(),
+// Enrollment fields the caller supplies (no identity/status/attendance).
+export const registrationFormBaseSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullish(),
+  subcategoryId: z.uuid().nullish(),
   schoolId: z.uuid().nullish(),
-  grade: z.string().nullish(),
   region: z.string().nullish(),
   settlement: z.string().nullish(),
   diet: dietSchema.nullish(),
@@ -87,17 +86,55 @@ export const createRegistrationInputSchema = z.object({
   benefactorType: benefactorTypeSchema.nullish(),
   benefactorDetails: z.string().nullish(),
   guardianSubject: z.string().nullish(),
-  attended: z.boolean().optional(),
-  status: registrationStatusSchema.optional(),
 });
 
+export type RegistrationForm = z.infer<typeof registrationFormBaseSchema>;
+
+// Students compete, so they must pick a category + grade subcategory
+// (predefined). Accompanying roles (teacher/parent/…) don't need them.
+function requireCategoryForStudents(
+  value: { participationRole: ParticipationRole; categoryId?: unknown; subcategoryId?: unknown },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.participationRole !== "student") return;
+  if (!value.categoryId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["categoryId"],
+      message: "Category is required for students",
+    });
+  }
+  if (!value.subcategoryId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["subcategoryId"],
+      message: "Grade subcategory is required for students",
+    });
+  }
+}
+
+/** Self-registration body: subject from the token, event from the path. */
+export const registrationFormSchema = registrationFormBaseSchema.superRefine(
+  requireCategoryForStudents,
+);
+
+/** Participant editing their own enrollment (no status/attendance). */
+export const updateMyRegistrationSchema = registrationFormBaseSchema.partial();
+export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
+
+/** Admin editing a registration: enrollment fields plus status/attendance. */
+export const updateRegistrationSchema = registrationFormBaseSchema
+  .partial()
+  .extend({
+    status: registrationStatusSchema.optional(),
+    attended: z.boolean().optional(),
+  });
+export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
+
+export const createRegistrationInputSchema = registrationFormBaseSchema.extend({
+  logtoSubject: z.string().min(1),
+  eventId: z.uuid(),
+});
 export type CreateRegistrationInput = z.infer<
   typeof createRegistrationInputSchema
 >;
-
-/** Self-registration request body: subject comes from the token, event from the path. */
-export const registrationFormSchema = createRegistrationInputSchema.omit({
-  logtoSubject: true,
-  eventId: true,
-});
-export type RegistrationForm = z.infer<typeof registrationFormSchema>;
