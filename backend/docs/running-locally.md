@@ -37,8 +37,9 @@ Open `http://localhost:3002` and create the initial admin account. Then:
 
 1. **API resource** — *API resources → Create*. Set the **indicator** to match
    `LOGTO_API_RESOURCE` (e.g. `https://api.selia.local/registration`). Add
-   **permissions/scopes**: `read:events`, `read:registrations`,
-   `write:registrations`, `manage:events`, `manage:registrations`.
+   **permissions/scopes**: `read:registrations`, `read:scores`,
+   `manage:events`, `manage:registrations`, `manage:scores` (the authoritative
+   set enforced in code — see [logto-setup.md](./logto-setup.md)).
 
 2. **This service's M2M app** — *Applications → Create → Machine-to-machine*,
    name it e.g. `registration-service`. Copy its **App ID / App Secret** into
@@ -47,7 +48,7 @@ Open `http://localhost:3002` and create the initial admin account. Then:
    Management API `all` scope). This lets the ParticipantDirectory read users.
 
 3. **A test consumer M2M app** — create another Machine-to-machine app, e.g.
-   `test-consumer`. Create a **role** granting `read:events` + `read:registrations`
+   `test-consumer`. Create a **role** granting `read:registrations` + `read:scores`
    on the registration API resource and assign it to this app. You'll use its
    id/secret to call the read endpoints below.
 
@@ -103,15 +104,17 @@ curl -i http://localhost:3000/api/events
 cd backend
 export M2M_CLIENT_ID=<test-consumer app id>
 export M2M_CLIENT_SECRET=<test-consumer app secret>
-export M2M_SCOPE="read:events read:registrations"
+export M2M_SCOPE="read:registrations read:scores"
 TOKEN=$(bun run scripts/get-m2m-token.ts)
 
-curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/events
+# The event/category catalog is public — no token needed:
+curl -s http://localhost:3000/api/events
+# Registration reads require read:registrations:
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/registrations/<id>
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/events/<eventId>/registrations
 ```
 
-**Under-scoped → 403:** request a token with only `M2M_SCOPE="read:events"` and
+**Under-scoped → 403:** request a token with no scopes (`M2M_SCOPE=""`) and
 call `/registrations/<id>` — you'll get `403 Forbidden`.
 
 **Participant directory / user endpoints** (`/me`, `/me/profile`) need a **user**

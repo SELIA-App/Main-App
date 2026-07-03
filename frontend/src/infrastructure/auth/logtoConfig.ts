@@ -4,7 +4,6 @@ import { env } from "@/config/env";
 // Scopes this SPA requests on the registration API resource. The actual grant
 // is governed by the user's Logto role.
 export const API_SCOPES = [
-  "read:events",
   "read:registrations",
   "write:registrations",
   "manage:events",

@@ -70,10 +70,13 @@ you only assign roles to **admins** and **service** apps.
 
 | Scope | Grants |
 |---|---|
-| `read:events` | Read events/registrations over M2M (other services). |
-| `read:registrations` | Read registrations (M2M / admin). |
+| `read:registrations` | Read registrations over M2M (other services / admin). |
+| `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Administer events + categories, list all events. |
 | `manage:registrations` | Browse event participants (admin). |
+| `manage:scores` | Create/update scores (judges). |
+
+(The event/category/school catalog is public — no `read:events` scope exists.)
 
 The service authorizes scoped routes by checking these against the token's
 `scope` claim (`requireScopes(...)`); self-registration uses `requireUser()`
@@ -86,9 +89,9 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores` (+ `read:*` if desired) |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores` (+ `read:registrations`, `read:scores` if desired) |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
-| Service consumer (other microservice, M2M) | `read:events`, `read:registrations`, `read:scores` |
+| Service consumer (other microservice, M2M) | `read:registrations`, `read:scores` |
 
 Assign the admin role to your organizers in the Logto console. The mapping lives
 in Logto, not in code.
@@ -104,7 +107,7 @@ in Logto, not in code.
   to the **Logto Management API** (for the ParticipantDirectory). It obtains its
   own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
   Other microservices that call this service's read endpoints use their **own**
-  M2M apps, granted `read:events` / `read:registrations` on this API resource.
+  M2M apps, granted `read:registrations` / `read:scores` on this API resource.
 
 ### Consuming participant data (ownership)
 

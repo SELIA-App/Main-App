@@ -97,8 +97,8 @@ guards the read endpoints (see `docs/logto-setup.md`).
 
 - **Transport:** REST/JSON over HTTPS, `Bearer` token.
 - **Token:** OAuth2 client-credentials from the shared Logto tenant; audience =
-  the core API resource; scopes = least-privilege reads (`read:events`,
-  `read:registrations`). Each satellite gets its **own** M2M app.
+  the core API resource; scopes = least-privilege reads (`read:registrations`,
+  `read:scores`). Each satellite gets its **own** M2M app.
 - **Direction:** satellites call the core (**pull**). The core never calls
   satellites — it stays ignorant of them, which is what keeps extensibility
   clean. If a satellite must _react_ to core changes, start by polling; add a
