@@ -1,0 +1,162 @@
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+import {
+  useCreateSubcategory,
+  useUpdateSubcategory,
+} from "@/application/categories";
+import type { SubcategoryDto } from "@/core/entities";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "../ui/form";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+
+const gradeField = z
+  .string()
+  .refine((v) => v === "" || !Number.isNaN(Number(v)), {
+    message: "Must be a number",
+  });
+
+const schema = z.object({
+  name: z.string().min(1, "Name is required"),
+  minGrade: gradeField,
+  maxGrade: gradeField,
+});
+type FormValues = z.infer<typeof schema>;
+
+function toDefaults(gg?: SubcategoryDto | null): FormValues {
+  return {
+    name: gg?.name ?? "",
+    minGrade: gg?.minGrade != null ? String(gg.minGrade) : "",
+    maxGrade: gg?.maxGrade != null ? String(gg.maxGrade) : "",
+  };
+}
+
+export function GradeGroupFormDialog({
+  open,
+  onOpenChange,
+  categoryId,
+  gradeGroup,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  categoryId: string;
+  gradeGroup?: SubcategoryDto | null;
+}) {
+  const create = useCreateSubcategory(categoryId);
+  const update = useUpdateSubcategory(categoryId);
+  const editing = Boolean(gradeGroup);
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: toDefaults(gradeGroup),
+  });
+
+  useEffect(() => {
+    if (open) form.reset(toDefaults(gradeGroup));
+  }, [open, gradeGroup, form]);
+
+  function onSubmit(values: FormValues) {
+    const payload = {
+      name: values.name,
+      minGrade: values.minGrade ? Number(values.minGrade) : null,
+      maxGrade: values.maxGrade ? Number(values.maxGrade) : null,
+    };
+    const onDone = () => {
+      toast.success(editing ? "Grade group updated" : "Grade group created");
+      onOpenChange(false);
+    };
+    const onError = (e: unknown) =>
+      toast.error(e instanceof Error ? e.message : "Something went wrong");
+    if (gradeGroup) {
+      update.mutate({ id: gradeGroup.id, input: payload }, { onSuccess: onDone, onError });
+    } else {
+      create.mutate(payload, { onSuccess: onDone, onError });
+    }
+  }
+
+  const pending = create.isPending || update.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {editing ? "Edit grade group" : "New grade group"}
+          </DialogTitle>
+          <DialogDescription>
+            A grade bracket within the category (e.g. “8–9 клас”).
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="8–9 клас" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="minGrade"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Min grade</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="8" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="maxGrade"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Max grade</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="9" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Saving…" : editing ? "Save changes" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

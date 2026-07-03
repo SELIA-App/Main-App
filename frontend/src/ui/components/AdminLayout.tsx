@@ -1,183 +1,194 @@
-import type { ComponentType, ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import type { ComponentType } from "react";
+import { Link, Outlet } from "@tanstack/react-router";
 import {
-  Calendar,
-  LayoutDashboard,
-  LogOut,
-  Layers,
-  LogIn,
-  Users,
   ArrowLeft,
+  Calendar,
+  Layers,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Users,
 } from "lucide-react";
+import { isAdmin, useMe } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
-import { cn } from "@/lib/utils";
 import { DemoBanner } from "./DemoBanner";
-
-export type AdminSection = "overview" | "events" | "catalog" | "participants";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Skeleton } from "./ui/skeleton";
 
 const NAV: {
-  key: AdminSection;
+  to: string;
   label: string;
-  hint: string;
   icon: ComponentType<{ className?: string }>;
+  exact?: boolean;
 }[] = [
-  { key: "overview", label: "Overview", hint: "Обобщение", icon: LayoutDashboard },
-  { key: "events", label: "Events", hint: "Събития", icon: Calendar },
-  { key: "catalog", label: "Catalog", hint: "Типове и категории", icon: Layers },
-  { key: "participants", label: "Participants", hint: "Участници", icon: Users },
+  { to: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "/admin/events", label: "Events", icon: Calendar },
+  { to: "/admin/catalog", label: "Catalog", icon: Layers },
+  { to: "/admin/participants", label: "Participants", icon: Users },
 ];
 
-const SECTION_TITLES: Record<AdminSection, { title: string; subtitle: string }> = {
-  overview: { title: "Overview", subtitle: "Състояние на платформата" },
-  events: { title: "Events", subtitle: "Създаване и управление на събития" },
-  catalog: {
-    title: "Catalog",
-    subtitle: "Типове събития, категории и възрастови групи",
-  },
-  participants: {
-    title: "Participants",
-    subtitle: "Регистрирани участници по събитие",
-  },
-};
-
-/**
- * Admin console shell — intentionally a different application from the
- * participant flow: dark sidebar, dense layout, "SELIA Console" identity.
- * `showNav` is off for the pre-auth gate screens.
- */
-export function AdminLayout({
-  section,
-  onSection,
-  showNav = true,
-  children,
-}: {
-  section: AdminSection;
-  onSection: (s: AdminSection) => void;
-  showNav?: boolean;
-  children: ReactNode;
-}) {
+export function AdminLayout() {
   const { isAuthenticated, login, logout } = useAuth();
-  const meta = SECTION_TITLES[section];
+  const me = useMe(isAuthenticated);
+  const authorized = isAuthenticated && isAdmin(me.data);
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900">
-      {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-800 bg-slate-950 text-slate-300 md:flex">
-        <div className="flex items-center gap-2.5 border-b border-slate-800 px-5 py-4">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-destructive font-black text-white">
+    <div className="flex min-h-screen bg-muted/30 text-foreground">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-card md:flex">
+        <div className="flex items-center gap-2.5 border-b px-5 py-4">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary font-black text-primary-foreground">
             A
           </span>
           <div className="leading-tight">
-            <div className="text-sm font-bold tracking-tight text-white">
-              SELIA
-            </div>
-            <div className="text-[11px] uppercase tracking-widest text-slate-500">
+            <div className="text-sm font-bold tracking-tight">SELIA</div>
+            <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
               Console
             </div>
           </div>
         </div>
 
-        {showNav ? (
+        {authorized ? (
           <nav className="flex-1 space-y-1 p-3">
-            {NAV.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.key;
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => onSection(item.key)}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-md border-l-2 px-3 py-2 text-left text-sm transition-colors",
-                    active
-                      ? "border-destructive bg-slate-800 font-semibold text-white"
-                      : "border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-100",
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="flex-1">{item.label}</span>
-                </button>
-              );
-            })}
+            {NAV.map(({ to, label, icon: Icon, exact }) => (
+              <Link
+                key={to}
+                to={to}
+                activeOptions={{ exact: Boolean(exact) }}
+                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                activeProps={{
+                  className:
+                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium bg-primary/10 text-primary",
+                }}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </Link>
+            ))}
           </nav>
         ) : (
           <div className="flex-1" />
         )}
 
-        <div className="space-y-1 border-t border-slate-800 p-3">
+        <div className="space-y-1 border-t p-3">
           {isAuthenticated ? (
             <button
               onClick={() => logout()}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-100"
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <LogOut className="h-4 w-4" /> Изход
             </button>
           ) : (
             <button
               onClick={() => login("/admin")}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-100"
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <LogIn className="h-4 w-4" /> Вход
             </button>
           )}
           <Link
             to="/"
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-100"
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Изход към таблото
           </Link>
         </div>
       </aside>
 
-      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
 
-        {/* Mobile brand + nav */}
-        <div className="border-b border-slate-200 bg-slate-950 text-slate-300 md:hidden">
-          <div className="flex items-center justify-between px-4 py-3">
-            <span className="text-sm font-bold text-white">SELIA Console</span>
-            {isAuthenticated ? (
-              <button onClick={() => logout()} className="text-sm text-slate-400">
-                Изход
-              </button>
-            ) : (
-              <button
-                onClick={() => login("/admin")}
-                className="text-sm text-slate-400"
-              >
-                Вход
-              </button>
-            )}
-          </div>
-          {showNav ? (
-            <div className="flex gap-1 overflow-x-auto px-2 pb-2">
-              {NAV.map((item) => (
-                <button
-                  key={item.key}
-                  onClick={() => onSection(item.key)}
-                  className={cn(
-                    "whitespace-nowrap rounded-md px-3 py-1.5 text-sm",
-                    section === item.key
-                      ? "bg-slate-800 font-semibold text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+        {/* Mobile brand strip */}
+        <div className="flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
+          <span className="text-sm font-bold">SELIA Console</span>
+          {isAuthenticated ? (
+            <button onClick={() => logout()} className="text-sm text-muted-foreground">
+              Изход
+            </button>
+          ) : (
+            <button onClick={() => login("/admin")} className="text-sm text-muted-foreground">
+              Вход
+            </button>
+          )}
         </div>
 
-        <header className="border-b border-slate-200 bg-white px-6 py-5">
-          <h1 className="text-2xl font-extrabold tracking-tight">{meta.title}</h1>
-          <p className="text-sm text-muted-foreground">{meta.subtitle}</p>
-        </header>
-
-        <main className="flex-1 p-6">
-          <div className="mx-auto max-w-4xl">{children}</div>
+        <main className="flex-1 p-6 lg:p-8">
+          <div className="mx-auto max-w-5xl">
+            <AdminGate
+              authorized={authorized}
+              loading={me.isLoading}
+              authenticated={isAuthenticated}
+              onSignIn={() => login("/admin")}
+            >
+              <Outlet />
+            </AdminGate>
+          </div>
         </main>
       </div>
     </div>
   );
+}
+
+function AdminGate({
+  authenticated,
+  authorized,
+  loading,
+  onSignIn,
+  children,
+}: {
+  authenticated: boolean;
+  authorized: boolean;
+  loading: boolean;
+  onSignIn: () => void;
+  children: React.ReactNode;
+}) {
+  if (!authenticated) {
+    return (
+      <Card className="mx-auto max-w-md">
+        <CardHeader>
+          <CardTitle>Administrator sign in</CardTitle>
+          <CardDescription>
+            This console is restricted to organizers. Sign in with an admin
+            account to continue.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={onSignIn}>
+            <LogIn className="h-4 w-4" /> Sign in
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <Card className="mx-auto max-w-md border-destructive">
+        <CardHeader>
+          <CardTitle>Not authorized</CardTitle>
+          <CardDescription>
+            Your account lacks the admin role (manage:events /
+            manage:registrations). Assign it in the Logto console.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return <>{children}</>;
 }

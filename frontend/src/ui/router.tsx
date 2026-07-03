@@ -4,10 +4,14 @@ import {
   createRouter,
   Outlet,
 } from "@tanstack/react-router";
-import { AdminPage } from "./pages/AdminPage";
+import { AdminLayout } from "./components/AdminLayout";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { OverviewPage } from "./pages/admin/OverviewPage";
+import { EventsPage } from "./pages/admin/EventsPage";
+import { CatalogPage } from "./pages/admin/CatalogPage";
+import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -25,10 +29,35 @@ const registerRoute = createRoute({
   component: RegisterPage,
 });
 
+// Admin console: a layout route (sidebar + gate) with child pages.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
-  component: AdminPage,
+  component: AdminLayout,
+});
+
+const adminIndexRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/",
+  component: OverviewPage,
+});
+
+const adminEventsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "events",
+  component: EventsPage,
+});
+
+const adminCatalogRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "catalog",
+  component: CatalogPage,
+});
+
+const adminParticipantsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "participants",
+  component: ParticipantsPage,
 });
 
 const callbackRoute = createRoute({
@@ -40,7 +69,12 @@ const callbackRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
-  adminRoute,
+  adminRoute.addChildren([
+    adminIndexRoute,
+    adminEventsRoute,
+    adminCatalogRoute,
+    adminParticipantsRoute,
+  ]),
   callbackRoute,
 ]);
 

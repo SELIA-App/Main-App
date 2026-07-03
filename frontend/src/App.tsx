@@ -7,6 +7,7 @@ import { logtoConfig } from "@/infrastructure/auth/logtoConfig";
 import { apiClient } from "@/services/container";
 import { queryClient } from "@/services/queryClient";
 import { router } from "@/ui/router";
+import { Toaster } from "@/ui/components/ui/sonner";
 
 /** Bridges the Logto SDK's token into the framework-agnostic API client. */
 function AuthBridge() {
@@ -32,6 +33,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <AuthBridge />
         <RouterProvider router={router} />
+        <Toaster position="top-right" richColors />
       </QueryClientProvider>
     </LogtoProvider>
   );
