@@ -19,6 +19,7 @@ import {
   type RegistrationForm,
 } from "@/core/entities";
 import { useAuth } from "../hooks/useAuth";
+import { RegistrationLayout } from "../components/RegistrationLayout";
 import { Field } from "../components/Field";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -110,13 +111,15 @@ export function RegisterPage() {
   const mutationError = (register.error ?? updateMine.error) as Error | null;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <RegistrationLayout>
+      <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">
-          Event registration
+          Регистрация за събитие
         </h1>
         <p className="text-muted-foreground">
-          Pick an open event and enroll. You can edit or cancel afterwards.
+          Изберете отворено събитие и се запишете. Можете да редактирате или
+          откажете регистрацията си по-късно.
         </p>
       </div>
 
@@ -146,7 +149,7 @@ export function RegisterPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-3">
-              You're registered
+              Вие сте записани
               <Badge style={{ background: STATUS_COLORS[existing.status] }}>
                 {existing.status}
               </Badge>
@@ -157,17 +160,17 @@ export function RegisterPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex gap-2">
-            <Button onClick={startEdit}>Edit</Button>
+            <Button onClick={startEdit}>Редактиране</Button>
             <Button
               variant="outline"
               disabled={cancelMine.isPending}
               onClick={() => {
-                if (window.confirm("Cancel your registration for this event?")) {
+                if (window.confirm("Да откажем ли регистрацията за това събитие?")) {
                   cancelMine.mutate();
                 }
               }}
             >
-              {cancelMine.isPending ? "Cancelling…" : "Cancel registration"}
+              {cancelMine.isPending ? "Отказване…" : "Откажи регистрацията"}
             </Button>
           </CardContent>
         </Card>
@@ -367,14 +370,14 @@ export function RegisterPage() {
               disabled={register.isPending || updateMine.isPending}
             >
               {!isAuthenticated
-                ? "Sign in to register"
+                ? "Вход за регистрация"
                 : existing
                   ? updateMine.isPending
-                    ? "Saving…"
-                    : "Save changes"
+                    ? "Запазване…"
+                    : "Запази промените"
                   : register.isPending
-                    ? "Registering…"
-                    : "Register"}
+                    ? "Записване…"
+                    : "Регистрирай се"}
             </Button>
             {editing ? (
               <Button
@@ -382,17 +385,18 @@ export function RegisterPage() {
                 variant="ghost"
                 onClick={() => setEditing(false)}
               >
-                Cancel
+                Отказ
               </Button>
             ) : null}
             {!isAuthenticated ? (
               <span className="text-sm text-muted-foreground">
-                Browse freely — sign in to submit.
+                Разглеждайте свободно — вход при подаване.
               </span>
             ) : null}
           </div>
         </form>
       )}
-    </div>
+      </div>
+    </RegistrationLayout>
   );
 }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
+import { Calendar, CheckCircle2, Layers, LogIn, Plus } from "lucide-react";
 import {
   useSubcategories,
   useCreateSubcategory,
@@ -42,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Field } from "../components/Field";
 import { useAuth } from "../hooks/useAuth";
+import { AdminLayout, type AdminSection } from "../components/AdminLayout";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import {
@@ -63,55 +65,105 @@ const REGISTRATION_STATUSES: RegistrationStatus[] = [
 ];
 
 export function AdminPage() {
+  const [section, setSection] = useState<AdminSection>("overview");
   const { isAuthenticated, login } = useAuth();
   const me = useMe(isAuthenticated);
 
   if (!isAuthenticated) {
     return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle>Admin sign in</CardTitle>
-          <CardDescription>Sign in with an admin account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={() => login("/admin")}>Sign in</Button>
-        </CardContent>
-      </Card>
+      <AdminLayout section={section} onSection={setSection} showNav={false}>
+        <Card className="mx-auto max-w-md">
+          <CardHeader>
+            <CardTitle>Administrator sign in</CardTitle>
+            <CardDescription>
+              This console is restricted to organizers. Sign in with an admin
+              account to continue.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => login("/admin")}>
+              <LogIn className="h-4 w-4" /> Sign in
+            </Button>
+          </CardContent>
+        </Card>
+      </AdminLayout>
     );
   }
 
   if (me.isLoading) {
-    return <p className="text-muted-foreground">Loading…</p>;
+    return (
+      <AdminLayout section={section} onSection={setSection} showNav={false}>
+        <p className="text-muted-foreground">Loading…</p>
+      </AdminLayout>
+    );
   }
 
   if (!isAdmin(me.data)) {
     return (
-      <Card className="mx-auto max-w-md border-destructive">
-        <CardHeader>
-          <CardTitle>Not authorized</CardTitle>
-          <CardDescription>
-            Your account lacks the admin role (manage:events /
-            manage:registrations). Assign it in the Logto console.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <AdminLayout section={section} onSection={setSection} showNav={false}>
+        <Card className="mx-auto max-w-md border-destructive">
+          <CardHeader>
+            <CardTitle>Not authorized</CardTitle>
+            <CardDescription>
+              Your account lacks the admin role (manage:events /
+              manage:registrations). Assign it in the Logto console.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </AdminLayout>
     );
   }
 
-  return <AdminDashboard />;
+  return (
+    <AdminLayout section={section} onSection={setSection}>
+      <AdminDashboard section={section} onSection={setSection} />
+    </AdminLayout>
+  );
 }
 
-function AdminDashboard() {
+function AdminDashboard({
+  section,
+  onSection,
+}: {
+  section: AdminSection;
+  onSection: (s: AdminSection) => void;
+}) {
   const events = useAdminEvents();
   const [editing, setEditing] = useState<EventDto | null>(null);
   const [manageId, setManageId] = useState("");
 
+  const openParticipants = (id: string) => {
+    setManageId(id);
+    onSection("participants");
+  };
+
+  if (section === "overview") {
+    return (
+      <OverviewSection
+        events={events.data ?? []}
+        loading={events.isLoading}
+        onSection={onSection}
+      />
+    );
+  }
+
+  if (section === "catalog") {
+    return <EventTypesCard />;
+  }
+
+  if (section === "participants") {
+    return (
+      <ParticipantsSection
+        events={events.data ?? []}
+        selectedId={manageId}
+        onSelect={setManageId}
+      />
+    );
+  }
+
+  // events
   return (
-    <div className="space-y-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Admin</h1>
-
-      <EventTypesCard />
-
+    <div className="space-y-6">
       {editing ? (
         <EditEventCard event={editing} onDone={() => setEditing(null)} />
       ) : (
@@ -122,11 +174,125 @@ function AdminDashboard() {
         events={events.data ?? []}
         loading={events.isLoading}
         onEdit={setEditing}
-        onManage={setManageId}
+        onManage={openParticipants}
         manageId={manageId}
       />
+    </div>
+  );
+}
 
-      {manageId ? <ParticipantsCard eventId={manageId} /> : null}
+// --- Overview -----------------------------------------------------------------
+
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: number | string;
+  icon: ComponentType<{ className?: string }>;
+}) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-muted-foreground">
+          {label}
+        </span>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </div>
+      <div className="mt-2 text-3xl font-extrabold tracking-tight">{value}</div>
+    </Card>
+  );
+}
+
+function OverviewSection({
+  events,
+  loading,
+  onSection,
+}: {
+  events: EventDto[];
+  loading: boolean;
+  onSection: (s: AdminSection) => void;
+}) {
+  const types = useEventTypes();
+  const openCount = events.filter((e) => e.status === "open").length;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Total events"
+          value={loading ? "…" : events.length}
+          icon={Calendar}
+        />
+        <StatCard label="Open now" value={loading ? "…" : openCount} icon={CheckCircle2} />
+        <StatCard
+          label="Event types"
+          value={types.isLoading ? "…" : (types.data?.length ?? 0)}
+          icon={Layers}
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Quick actions</CardTitle>
+          <CardDescription>Jump into a management area.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button onClick={() => onSection("events")}>
+            <Plus className="h-4 w-4" /> Create event
+          </Button>
+          <Button variant="outline" onClick={() => onSection("catalog")}>
+            <Layers className="h-4 w-4" /> Manage catalog
+          </Button>
+          <Button variant="outline" onClick={() => onSection("participants")}>
+            View participants
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// --- Participants section -----------------------------------------------------
+
+function ParticipantsSection({
+  events,
+  selectedId,
+  onSelect,
+}: {
+  events: EventDto[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="pt-6">
+          <Field label="Event" htmlFor="participants-event">
+            <Select
+              id="participants-event"
+              value={selectedId}
+              onChange={(e) => onSelect(e.target.value)}
+            >
+              <option value="">Select an event…</option>
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </CardContent>
+      </Card>
+
+      {selectedId ? (
+        <ParticipantsCard eventId={selectedId} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Pick an event to see who registered.
+        </p>
+      )}
     </div>
   );
 }

@@ -2,14 +2,16 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
 } from "@tanstack/react-router";
-import { Layout } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
 
-const rootRoute = createRootRoute({ component: Layout });
+// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
+// so the root is just an outlet — no shared chrome.
+const rootRoute = createRootRoute({ component: Outlet });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
