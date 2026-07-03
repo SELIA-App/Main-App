@@ -30,7 +30,8 @@ COPY --from=frontend /app/frontend/dist ./public
 ENV NODE_ENV=production \
     PORT=3000 \
     SERVE_STATIC=true \
-    STATIC_DIR=./public
+    STATIC_DIR=./public \
+    MIGRATE_ON_STARTUP=true
 
 EXPOSE 3000
 CMD ["bun", "run", "start"]
