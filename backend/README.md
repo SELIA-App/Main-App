@@ -50,8 +50,7 @@ scopes, roles, connectors): [`docs/logto-setup.md`](./docs/logto-setup.md).
 # from the repo root: docker compose up -d   (Postgres + Logto)
 cp .env.example .env      # then fill the Logto M2M credentials
 bun install
-bun run db:migrate
-bun run db:seed
+bun run db:migrate        # applies schema + seeds the school catalog
 bun run dev               # http://localhost:3000
 ```
 
@@ -63,8 +62,7 @@ bun run dev               # http://localhost:3000
 | `bun run start` | Start the server |
 | `bun run build` | Typecheck the whole project (`tsc --noEmit`) |
 | `bun run db:generate` | Generate a Drizzle migration from the schema |
-| `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`) |
-| `bun run db:seed` | Seed sample school/event/categories/registration |
+| `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school-catalog seed |
 | `bun run db:studio` | Open Drizzle Studio |
 
 ## Configuration

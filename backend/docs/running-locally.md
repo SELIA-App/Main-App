@@ -68,13 +68,16 @@ bun install
 `LOGTO_MANAGEMENT_API_RESOURCE` stays `https://default.logto.app/api` for
 self-hosted (the reserved indicator — not your URL).
 
-## 4. Migrate + seed + run
+## 4. Migrate + run
 
 ```bash
-bun run db:migrate     # apply migrations to the registration db
-bun run db:seed        # sample school + open event with categories + a registration
+bun run db:migrate     # apply migrations (schema + school-catalog seed) to the registration db
 bun run dev            # start the API on http://localhost:3000 (hot reload)
 ```
+
+The school catalog (types + ~2700 schools) is seeded by migration `0002_seed_schools`,
+so it is always present after `db:migrate` — no separate seed step. Event types,
+categories, events, and participants are created through the app.
 
 ## 5. Test
 

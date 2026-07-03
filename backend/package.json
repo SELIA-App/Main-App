@@ -9,7 +9,6 @@
     "lint": "eslint .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run ./src/infrastructure/db/migrate.ts",
-    "db:seed": "bun run ./scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
     "logto:setup": "bun run ./scripts/setup-logto.ts",
     "test": "jest --passWithNoTests",
