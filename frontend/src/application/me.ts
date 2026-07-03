@@ -11,6 +11,16 @@ export function useMe(enabled = true) {
   });
 }
 
+/** Logto profile (name/email/phone). Optional — degrades if unavailable. */
+export function useMyProfile(enabled = true) {
+  return useQuery({
+    queryKey: qk.myProfile,
+    queryFn: () => gateways.me.getProfile(),
+    enabled,
+    retry: false,
+  });
+}
+
 export function isAdmin(principal: Principal | undefined): boolean {
   if (!principal) return false;
   return (

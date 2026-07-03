@@ -3,9 +3,11 @@ import type {
   EventDto,
   EventParticipant,
   EventTypeDto,
+  ParticipantProfileDto,
   Principal,
   RegistrationDto,
   RegistrationForm,
+  SchoolCityDto,
   SchoolDto,
   SubcategoryDto,
 } from "@/core/entities";
@@ -133,6 +135,17 @@ export function createSchoolGateway(api: ApiClient): SchoolGateway {
       const qs = region ? `?region=${encodeURIComponent(region)}` : "";
       return (await api.get<{ schools: SchoolDto[] }>(`/schools${qs}`)).schools;
     },
+    async listByCity(city) {
+      return (
+        await api.get<{ schools: SchoolDto[] }>(
+          `/schools?city=${encodeURIComponent(city)}`,
+        )
+      ).schools;
+    },
+    async listCities() {
+      return (await api.get<{ cities: SchoolCityDto[] }>("/schools/cities"))
+        .cities;
+    },
   };
 }
 
@@ -191,6 +204,17 @@ export function createMeGateway(api: ApiClient): MeGateway {
   return {
     async getPrincipal() {
       return (await api.get<{ principal: Principal }>("/me")).principal;
+    },
+    async getProfile() {
+      try {
+        return (
+          await api.get<{ profile: ParticipantProfileDto }>("/me/profile")
+        ).profile;
+      } catch (error) {
+        // No profile resolvable (e.g. directory unavailable) — degrade gracefully.
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
     },
   };
 }

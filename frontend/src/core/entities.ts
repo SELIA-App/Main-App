@@ -107,6 +107,8 @@ export interface RegistrationDto {
   accommodationType: AccommodationType | null;
   benefactorType: BenefactorType | null;
   benefactorDetails: string | null;
+  benefactorEik: string | null;
+  benefactorCompanyName: string | null;
   guardianSubject: string | null;
   attended: boolean;
   status: RegistrationStatus;
@@ -128,7 +130,14 @@ export interface RegistrationForm {
   accommodationType?: AccommodationType | null;
   benefactorType?: BenefactorType | null;
   benefactorDetails?: string | null;
+  benefactorEik?: string | null;
+  benefactorCompanyName?: string | null;
   guardianSubject?: string | null;
+}
+
+export interface SchoolCityDto {
+  settlement: string;
+  region: string;
 }
 
 export interface ParticipantProfileDto {
@@ -163,37 +172,37 @@ export interface EventParticipant {
 // ---- Select option metadata (labels + category color mapping) ----
 
 export const PARTICIPATION_ROLE_LABELS: Record<ParticipationRole, string> = {
-  student: "Student",
-  teacher: "Teacher",
-  director: "Director",
-  parent: "Parent",
-  chaperone: "Chaperone",
+  student: "Ученик",
+  teacher: "Учител",
+  director: "Директор",
+  parent: "Родител",
+  chaperone: "Придружител",
 };
 
 export const DIET_LABELS: Record<Diet, string> = {
-  omnivore: "Omnivore",
-  no_pork: "No pork",
-  vegetarian: "Vegetarian",
+  omnivore: "Всеяден",
+  no_pork: "Без свинско",
+  vegetarian: "Вегетарианско",
 };
 
 export const TSHIRT_SIZES: TshirtSize[] = ["xs", "s", "m", "l", "xl", "xxl"];
 
 export const TRANSPORTATION_LABELS: Record<TransportationType, string> = {
-  personal: "Personal",
-  organized_sofia: "Organized — from Sofia",
-  organized_plovdiv: "Organized — from Plovdiv",
+  personal: "Собствен",
+  organized_sofia: "Организиран — от София",
+  organized_plovdiv: "Организиран — от Пловдив",
 };
 
 export const ACCOMMODATION_LABELS: Record<AccommodationType, string> = {
-  personal: "Personal",
-  organized: "Organized (hotel)",
+  personal: "Собствено",
+  organized: "Организирано (хотел)",
 };
 
 export const BENEFACTOR_LABELS: Record<BenefactorType, string> = {
-  school: "School",
-  organization: "Organization",
-  personal: "Personal",
-  none: "None",
+  school: "Училище",
+  organization: "Организация",
+  personal: "Лично",
+  none: "Няма",
 };
 
 // Cycle categories through the five brand colors.

@@ -3,9 +3,11 @@ import type {
   EventDto,
   EventParticipant,
   EventTypeDto,
+  ParticipantProfileDto,
   Principal,
   RegistrationDto,
   RegistrationForm,
+  SchoolCityDto,
   SchoolDto,
   SubcategoryDto,
 } from "./entities";
@@ -111,6 +113,8 @@ export interface CategoryGateway {
 
 export interface SchoolGateway {
   list(region?: string): Promise<SchoolDto[]>;
+  listByCity(city: string): Promise<SchoolDto[]>;
+  listCities(): Promise<SchoolCityDto[]>;
 }
 
 export interface RegistrationGateway {
@@ -130,4 +134,6 @@ export interface RegistrationGateway {
 
 export interface MeGateway {
   getPrincipal(): Promise<Principal>;
+  /** Logto profile of the caller; null if not resolvable. */
+  getProfile(): Promise<ParticipantProfileDto | null>;
 }

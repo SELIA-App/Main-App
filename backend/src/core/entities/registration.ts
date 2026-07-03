@@ -59,6 +59,8 @@ export const registrationDataSchema = z.object({
   accommodationType: accommodationTypeSchema.nullable(),
   benefactorType: benefactorTypeSchema.nullable(),
   benefactorDetails: z.string().nullable(),
+  benefactorEik: z.string().nullable(),
+  benefactorCompanyName: z.string().nullable(),
   /** Foreign reference to the guardian/chaperone's Logto subject, if any. */
   guardianSubject: z.string().nullable(),
   attended: z.boolean(),
@@ -85,6 +87,8 @@ export const registrationFormBaseSchema = z.object({
   accommodationType: accommodationTypeSchema.nullish(),
   benefactorType: benefactorTypeSchema.nullish(),
   benefactorDetails: z.string().nullish(),
+  benefactorEik: z.string().nullish(),
+  benefactorCompanyName: z.string().nullish(),
   guardianSubject: z.string().nullish(),
 });
 
@@ -113,7 +117,12 @@ function requireCategoryForStudents(
   }
 }
 
-/** Self-registration body: subject from the token, event from the path. */
+/**
+ * Self-registration body: subject from the token, event from the path.
+ * Invoice fields (benefactorEik / benefactorCompanyName) are optional — an
+ * invoice is opt-in ("Искам фактура") even when the school is the payer, so the
+ * frontend enforces their presence only when requested.
+ */
 export const registrationFormSchema = registrationFormBaseSchema.superRefine(
   requireCategoryForStudents,
 );

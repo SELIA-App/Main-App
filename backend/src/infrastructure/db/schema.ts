@@ -259,6 +259,9 @@ export const registrations = pgTable(
     accommodationType: accommodationType("accommodation_type"),
     benefactorType: benefactorType("benefactor_type"),
     benefactorDetails: text("benefactor_details"),
+    /** Invoice details, captured only when benefactorType = "school". */
+    benefactorEik: text("benefactor_eik"),
+    benefactorCompanyName: text("benefactor_company_name"),
     /** Logto subject of the guardian/chaperone, when applicable. */
     guardianSubject: text("guardian_subject"),
     attended: boolean("attended").notNull().default(false),

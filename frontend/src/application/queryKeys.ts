@@ -8,9 +8,12 @@ export const qk = {
   subcategories: (categoryId: string) =>
     ["categories", categoryId, "subcategories"] as const,
   schools: (region?: string) => ["schools", region ?? "all"] as const,
+  schoolsByCity: (city: string) => ["schools", "city", city] as const,
+  schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
     ["events", eventId, "participants"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
   me: ["me"] as const,
+  myProfile: ["me", "profile"] as const,
 };
