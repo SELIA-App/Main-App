@@ -92,6 +92,8 @@ services:
       PORT: "3000"
       SERVE_STATIC: "true"
       MIGRATE_ON_STARTUP: "true"
+      # Structured JSON logs; raise to debug for troubleshooting (override in .env).
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://postgres:postgres@db:5432/registration
       DATABASE_POOL_MAX: "10"
       # Reach Logto in-network (logto:3001), but validate the PUBLIC issuer the
