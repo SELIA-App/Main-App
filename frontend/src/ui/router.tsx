@@ -36,7 +36,7 @@ const registerRoute = createRoute({
 
 // Admin console: a layout route (sidebar + gate) with child pages. The console
 // is scope-based — the landing is the event picker, and per-event work lives
-// under /admin/events/$eventId/*.
+// under /admin/events/$eventSlug/*.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
@@ -60,7 +60,7 @@ const adminCatalogRoute = createRoute({
 // Event scope: everything below is bound to one event.
 const eventScopeRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "events/$eventId",
+  path: "events/$eventSlug",
   component: EventScopeLayout,
 });
 

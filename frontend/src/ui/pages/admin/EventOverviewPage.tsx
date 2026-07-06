@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/car
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function EventOverviewPage() {
-  const { eventId, event } = useScopedEvent();
+  const { eventId, eventSlug, event } = useScopedEvent();
   const participants = useEventParticipants(eventId || undefined);
   const rows = participants.data ?? [];
 
@@ -47,12 +47,12 @@ export function EventOverviewPage() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild>
-            <Link to="/admin/events/$eventId/participants" params={{ eventId }}>
+            <Link to="/admin/events/$eventSlug/participants" params={{ eventSlug }}>
               <Users className="h-4 w-4" /> Participants
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link to="/admin/events/$eventId/admission" params={{ eventId }}>
+            <Link to="/admin/events/$eventSlug/admission" params={{ eventSlug }}>
               <ClipboardCheck className="h-4 w-4" /> Admission
             </Link>
           </Button>

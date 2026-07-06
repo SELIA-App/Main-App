@@ -50,8 +50,8 @@ export function EventsPage() {
         ),
         cell: ({ row }) => (
           <Link
-            to="/admin/events/$eventId"
-            params={{ eventId: row.original.id }}
+            to="/admin/events/$eventSlug"
+            params={{ eventSlug: row.original.slug }}
             className="font-medium text-primary hover:underline"
           >
             {row.original.name}
@@ -105,8 +105,8 @@ export function EventsPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link
-                    to="/admin/events/$eventId"
-                    params={{ eventId: row.original.id }}
+                    to="/admin/events/$eventSlug"
+                    params={{ eventSlug: row.original.slug }}
                   >
                     Open
                   </Link>

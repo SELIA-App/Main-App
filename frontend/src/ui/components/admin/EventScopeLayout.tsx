@@ -21,22 +21,22 @@ const TABS: {
   icon: ComponentType<{ className?: string }>;
   exact?: boolean;
 }[] = [
-  { to: "/admin/events/$eventId", label: "Overview", icon: LayoutDashboard, exact: true },
-  { to: "/admin/events/$eventId/participants", label: "Participants", icon: Users },
-  { to: "/admin/events/$eventId/admission", label: "Admission", icon: ClipboardCheck },
-  { to: "/admin/events/$eventId/categories", label: "Categories", icon: ListChecks },
-  { to: "/admin/events/$eventId/scoring", label: "Scoring", icon: SlidersHorizontal },
-  { to: "/admin/events/$eventId/settings", label: "Settings", icon: Settings },
+  { to: "/admin/events/$eventSlug", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "/admin/events/$eventSlug/participants", label: "Participants", icon: Users },
+  { to: "/admin/events/$eventSlug/admission", label: "Admission", icon: ClipboardCheck },
+  { to: "/admin/events/$eventSlug/categories", label: "Categories", icon: ListChecks },
+  { to: "/admin/events/$eventSlug/scoring", label: "Scoring", icon: SlidersHorizontal },
+  { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
 ];
 
 /**
  * Scoped workspace for a single event. Everything under
- * `/admin/events/$eventId` runs in this event's context — the child pages read
+ * `/admin/events/$eventSlug` runs in this event's context — the child pages read
  * the event from the route (via `useScopedEvent`), so none of them ask the
  * admin to pick an event again.
  */
 export function EventScopeLayout() {
-  const { eventId, event, isLoading } = useScopedEvent();
+  const { eventSlug, event, isLoading } = useScopedEvent();
 
   return (
     <div>
@@ -68,7 +68,7 @@ export function EventScopeLayout() {
           <Link
             key={to}
             to={to}
-            params={{ eventId }}
+            params={{ eventSlug }}
             activeOptions={{ exact: Boolean(exact) }}
             className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             activeProps={{
