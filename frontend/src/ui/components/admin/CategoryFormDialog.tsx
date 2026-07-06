@@ -43,7 +43,6 @@ const criterionSchema = z.object({
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
-  slug: z.string().min(1, "Slug is required"),
   criteria: z.array(criterionSchema),
 });
 type FormValues = z.input<typeof schema>;
@@ -51,7 +50,6 @@ type FormValues = z.input<typeof schema>;
 function toDefaults(category?: CategoryDto | null): FormValues {
   return {
     name: category?.name ?? "",
-    slug: category?.slug ?? "",
     criteria:
       category?.scoreTemplate?.criteria?.map((c) => ({
         label: c.label,
@@ -100,7 +98,7 @@ export function CategoryFormDialog({
     const parsed = schema.parse(values);
     const scoreTemplate: ScoreTemplate | null =
       parsed.criteria.length > 0 ? { criteria: parsed.criteria } : null;
-    const payload = { name: parsed.name, slug: parsed.slug, scoreTemplate };
+    const payload = { name: parsed.name, scoreTemplate };
     const onDone = () => {
       toast.success(editing ? "Category updated" : "Category created");
       onOpenChange(false);
@@ -129,34 +127,19 @@ export function CategoryFormDialog({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Programming" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="slug"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Slug</FormLabel>
-                    <FormControl>
-                      <Input placeholder="programming" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Programming" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">

@@ -20,8 +20,9 @@ export type EventData = z.infer<typeof eventDataSchema>;
 export const eventSchema = baseEntitySchema.merge(eventDataSchema);
 export type Event = z.infer<typeof eventSchema>;
 
-// Create: start/end are required; the registration window is optional. Dates are
-// coerced from ISO strings and stored in UTC (timestamptz).
+// Create (repository input): start/end are required; the registration window is
+// optional. Dates are coerced from ISO strings and stored in UTC (timestamptz).
+// `slug` is server-generated from the name — see `createEventBodySchema`.
 export const createEventInputSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
@@ -35,10 +36,14 @@ export const createEventInputSchema = z.object({
 
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
-// Update: every field optional (partial edit).
+/** Create-event request body: slug is derived from the name, not supplied. */
+export const createEventBodySchema = createEventInputSchema.omit({ slug: true });
+export type CreateEventBody = z.infer<typeof createEventBodySchema>;
+
+// Update: every field optional (partial edit). Slug is not user-editable — it is
+// regenerated from the name when the name changes.
 export const updateEventInputSchema = z.object({
   name: z.string().min(1).optional(),
-  slug: z.string().min(1).optional(),
   eventTypeId: z.uuid().nullish(),
   status: eventStatusSchema.optional(),
   startsAt: z.coerce.date().optional(),

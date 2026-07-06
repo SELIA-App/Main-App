@@ -30,7 +30,6 @@ import { Select } from "../ui/select";
 const schema = z
   .object({
     name: z.string().min(1, "Name is required"),
-    slug: z.string().min(1, "Slug is required"),
     eventTypeId: z.string(),
     status: z.enum(["draft", "open", "closed"]),
     startsAt: z.string().min(1, "Start is required"),
@@ -48,7 +47,6 @@ type FormValues = z.infer<typeof schema>;
 function toDefaults(event?: EventDto | null): FormValues {
   return {
     name: event?.name ?? "",
-    slug: event?.slug ?? "",
     eventTypeId: event?.eventTypeId ?? "",
     status: event?.status ?? "draft",
     startsAt: toDateTimeLocal(event?.startsAt),
@@ -87,7 +85,6 @@ export function EventFormDialog({
     if (!startsAt || !endsAt) return;
     const payload = {
       name: values.name,
-      slug: values.slug,
       eventTypeId: values.eventTypeId || null,
       status: values.status,
       startsAt,
@@ -137,19 +134,6 @@ export function EventFormDialog({
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input placeholder="SELIA IT 2026" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="slug"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Slug</FormLabel>
-                  <FormControl>
-                    <Input placeholder="selia-it-2026" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

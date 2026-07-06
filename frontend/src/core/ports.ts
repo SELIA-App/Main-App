@@ -15,7 +15,6 @@ import type {
 
 export interface CreateEventInput {
   name: string;
-  slug: string;
   eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt: string;
@@ -26,7 +25,6 @@ export interface CreateEventInput {
 
 export interface UpdateEventInput {
   name?: string;
-  slug?: string;
   eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt?: string;
@@ -44,12 +42,10 @@ export interface UpdateEventTypeInput {
 
 export interface CreateCategoryInput {
   name: string;
-  slug: string;
   scoreTemplate?: ScoreTemplate | null;
 }
 export interface UpdateCategoryInput {
   name?: string;
-  slug?: string;
   scoreTemplate?: ScoreTemplate | null;
 }
 

@@ -1,5 +1,5 @@
 import type { Event, EventRepository, UpdateEventInput } from "../../core";
-import { EventSlugConflictError } from "./createEventFn";
+import { slugify, uniqueSlug } from "../../utils/slug";
 
 interface Payload {
   id: string;
@@ -14,15 +14,17 @@ export async function updateEventFn(
   payload: Payload,
   dependencies: Dependencies,
 ): Promise<Event | null> {
-  // Reject renaming onto another event's slug with a clear 409 rather than a
-  // raw unique-constraint 500.
-  if (payload.input.slug) {
-    const clash = await dependencies.eventRepository.findBySlug(
-      payload.input.slug,
-    );
-    if (clash && clash.id !== payload.id) {
-      throw new EventSlugConflictError();
-    }
+  const { eventRepository } = dependencies;
+
+  // Slugs aren't user-editable: regenerate from the name when it changes,
+  // keeping it unique across other events.
+  const patch: Partial<Event> = { ...payload.input };
+  if (payload.input.name) {
+    patch.slug = await uniqueSlug(slugify(payload.input.name), async (candidate) => {
+      const clash = await eventRepository.findBySlug(candidate);
+      return clash !== null && clash.id !== payload.id;
+    });
   }
-  return dependencies.eventRepository.update(payload.id, payload.input);
+
+  return eventRepository.update(payload.id, patch);
 }

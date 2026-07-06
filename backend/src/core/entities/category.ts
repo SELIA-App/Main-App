@@ -42,17 +42,20 @@ export const createCategoryInputSchema = z.object({
 });
 export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
-/** Create-category request body: the owner (type or event) comes from the path. */
+/**
+ * Create-category request body: the owner (type or event) comes from the path
+ * and the slug is generated from the name — so only name + scoring are supplied.
+ */
 export const createCategoryBodySchema = createCategoryInputSchema.omit({
   eventTypeId: true,
   eventId: true,
+  slug: true,
 });
 export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 
-/** Update-category request body (partial). */
+/** Update-category request body (partial). Slug is regenerated from the name. */
 export const updateCategoryBodySchema = z.object({
   name: z.string().min(1).optional(),
-  slug: z.string().min(1).optional(),
   scoreTemplate: scoreTemplateSchema.nullish(),
 });
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBodySchema>;

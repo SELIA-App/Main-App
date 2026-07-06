@@ -1,16 +1,10 @@
 import type {
-  CreateEventInput,
+  CreateEventBody,
   Event,
   EventRepository,
   EventTypeRepository,
 } from "../../core";
-
-export class EventSlugConflictError extends Error {
-  constructor(message = "An event with this slug already exists") {
-    super(message);
-    this.name = "EventSlugConflictError";
-  }
-}
+import { slugify, uniqueSlug } from "../../utils/slug";
 
 export class EventTypeNotFoundError extends Error {
   constructor(message = "The selected event type does not exist") {
@@ -25,19 +19,15 @@ interface Dependencies {
 }
 
 /**
- * Creates an event, rejecting a duplicate slug (409) or an unknown event type
- * (400) with clear errors instead of letting the DB constraint surface as a 500.
+ * Creates an event. The slug is generated from the name (unique across events),
+ * so callers never supply it. An unknown event type is rejected with 400 rather
+ * than surfacing as a foreign-key 500.
  */
 export async function createEventFn(
-  payload: CreateEventInput,
+  payload: CreateEventBody,
   dependencies: Dependencies,
 ): Promise<Event> {
   const { eventRepository, eventTypeRepository } = dependencies;
-
-  const existing = await eventRepository.findBySlug(payload.slug);
-  if (existing) {
-    throw new EventSlugConflictError();
-  }
 
   if (payload.eventTypeId) {
     const type = await eventTypeRepository.get(payload.eventTypeId);
@@ -46,5 +36,10 @@ export async function createEventFn(
     }
   }
 
-  return eventRepository.create(payload);
+  const slug = await uniqueSlug(
+    slugify(payload.name),
+    async (candidate) => (await eventRepository.findBySlug(candidate)) !== null,
+  );
+
+  return eventRepository.create({ ...payload, slug });
 }

@@ -9,7 +9,6 @@ import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEven
 import { listOwnedCategoriesFn } from "../../app/category/listOwnedCategoriesFn";
 import {
   createEventFn,
-  EventSlugConflictError,
   EventTypeNotFoundError,
 } from "../../app/event/createEventFn";
 import { deleteEventFn } from "../../app/event/deleteEventFn";
@@ -20,7 +19,7 @@ import { updateEventFn } from "../../app/event/updateEventFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   createCategoryBodySchema,
-  createEventInputSchema,
+  createEventBodySchema,
   updateEventInputSchema,
 } from "../../core";
 import {
@@ -98,7 +97,7 @@ export function registerEventRoutes(
   );
 
   app.post("/events", authenticate, requireScopes("manage:events"), async (c) => {
-    const parsed = createEventInputSchema.safeParse(
+    const parsed = createEventBodySchema.safeParse(
       await c.req.json().catch(() => null),
     );
     if (!parsed.success) {
@@ -111,9 +110,6 @@ export function registerEventRoutes(
       });
       return c.json({ event }, 201);
     } catch (error) {
-      if (error instanceof EventSlugConflictError) {
-        return c.json({ message: error.message }, 409);
-      }
       if (error instanceof EventTypeNotFoundError) {
         return c.json({ message: error.message }, 400);
       }
@@ -132,21 +128,14 @@ export function registerEventRoutes(
       if (!parsed.success) {
         return c.json({ message: "Invalid event", issues: parsed.error.issues }, 400);
       }
-      try {
-        const event = await updateEventFn(
-          { id: c.req.param("id"), input: parsed.data },
-          { eventRepository: dependencies.eventRepository },
-        );
-        if (!event) {
-          return c.json({ message: "Event not found" }, 404);
-        }
-        return c.json({ event });
-      } catch (error) {
-        if (error instanceof EventSlugConflictError) {
-          return c.json({ message: error.message }, 409);
-        }
-        throw error;
+      const event = await updateEventFn(
+        { id: c.req.param("id"), input: parsed.data },
+        { eventRepository: dependencies.eventRepository },
+      );
+      if (!event) {
+        return c.json({ message: "Event not found" }, 404);
       }
+      return c.json({ event });
     },
   );
 
