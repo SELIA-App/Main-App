@@ -13,18 +13,20 @@ import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+// Absolute `to` paths (not relative) so switching tabs replaces the last
+// segment instead of appending to it (e.g. .../participants/scoring).
 const TABS: {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
   exact?: boolean;
 }[] = [
-  { to: ".", label: "Overview", icon: LayoutDashboard, exact: true },
-  { to: "participants", label: "Participants", icon: Users },
-  { to: "admission", label: "Admission", icon: ClipboardCheck },
-  { to: "categories", label: "Categories", icon: ListChecks },
-  { to: "scoring", label: "Scoring", icon: SlidersHorizontal },
-  { to: "settings", label: "Settings", icon: Settings },
+  { to: "/admin/events/$eventId", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "/admin/events/$eventId/participants", label: "Participants", icon: Users },
+  { to: "/admin/events/$eventId/admission", label: "Admission", icon: ClipboardCheck },
+  { to: "/admin/events/$eventId/categories", label: "Categories", icon: ListChecks },
+  { to: "/admin/events/$eventId/scoring", label: "Scoring", icon: SlidersHorizontal },
+  { to: "/admin/events/$eventId/settings", label: "Settings", icon: Settings },
 ];
 
 /**
