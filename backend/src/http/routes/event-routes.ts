@@ -7,7 +7,11 @@ import {
 } from "../../app/category/copyTypeCategoriesToEventFn";
 import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEventFn";
 import { listOwnedCategoriesFn } from "../../app/category/listOwnedCategoriesFn";
-import { createEventFn } from "../../app/event/createEventFn";
+import {
+  createEventFn,
+  EventSlugConflictError,
+  EventTypeNotFoundError,
+} from "../../app/event/createEventFn";
 import { deleteEventFn } from "../../app/event/deleteEventFn";
 import { getEventFn } from "../../app/event/getEventFn";
 import { listEventsFn } from "../../app/event/listEventsFn";
@@ -100,10 +104,21 @@ export function registerEventRoutes(
     if (!parsed.success) {
       return c.json({ message: "Invalid event", issues: parsed.error.issues }, 400);
     }
-    const event = await createEventFn(parsed.data, {
-      eventRepository: dependencies.eventRepository,
-    });
-    return c.json({ event }, 201);
+    try {
+      const event = await createEventFn(parsed.data, {
+        eventRepository: dependencies.eventRepository,
+        eventTypeRepository: dependencies.eventTypeRepository,
+      });
+      return c.json({ event }, 201);
+    } catch (error) {
+      if (error instanceof EventSlugConflictError) {
+        return c.json({ message: error.message }, 409);
+      }
+      if (error instanceof EventTypeNotFoundError) {
+        return c.json({ message: error.message }, 400);
+      }
+      throw error;
+    }
   });
 
   app.patch(
@@ -117,14 +132,21 @@ export function registerEventRoutes(
       if (!parsed.success) {
         return c.json({ message: "Invalid event", issues: parsed.error.issues }, 400);
       }
-      const event = await updateEventFn(
-        { id: c.req.param("id"), input: parsed.data },
-        { eventRepository: dependencies.eventRepository },
-      );
-      if (!event) {
-        return c.json({ message: "Event not found" }, 404);
+      try {
+        const event = await updateEventFn(
+          { id: c.req.param("id"), input: parsed.data },
+          { eventRepository: dependencies.eventRepository },
+        );
+        if (!event) {
+          return c.json({ message: "Event not found" }, 404);
+        }
+        return c.json({ event });
+      } catch (error) {
+        if (error instanceof EventSlugConflictError) {
+          return c.json({ message: error.message }, 409);
+        }
+        throw error;
       }
-      return c.json({ event });
     },
   );
 
