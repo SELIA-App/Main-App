@@ -5,13 +5,18 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 import { AdminLayout } from "./components/AdminLayout";
+import { EventScopeLayout } from "./components/admin/EventScopeLayout";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
-import { OverviewPage } from "./pages/admin/OverviewPage";
 import { EventsPage } from "./pages/admin/EventsPage";
 import { CatalogPage } from "./pages/admin/CatalogPage";
+import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
 import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
+import { AdmissionPage } from "./pages/admin/AdmissionPage";
+import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
+import { EventScoringPage } from "./pages/admin/EventScoringPage";
+import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -29,35 +34,70 @@ const registerRoute = createRoute({
   component: RegisterPage,
 });
 
-// Admin console: a layout route (sidebar + gate) with child pages.
+// Admin console: a layout route (sidebar + gate) with child pages. The console
+// is scope-based — the landing is the event picker, and per-event work lives
+// under /admin/events/$eventId/*.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
   component: AdminLayout,
 });
 
+// Landing: pick (or create) an event to work in.
 const adminIndexRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/",
-  component: OverviewPage,
-});
-
-const adminEventsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "events",
   component: EventsPage,
 });
 
+// Global defaults/templates shared across events.
 const adminCatalogRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "catalog",
   component: CatalogPage,
 });
 
-const adminParticipantsRoute = createRoute({
+// Event scope: everything below is bound to one event.
+const eventScopeRoute = createRoute({
   getParentRoute: () => adminRoute,
+  path: "events/$eventId",
+  component: EventScopeLayout,
+});
+
+const eventOverviewRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "/",
+  component: EventOverviewPage,
+});
+
+const eventParticipantsRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
   path: "participants",
   component: ParticipantsPage,
+});
+
+const eventAdmissionRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "admission",
+  component: AdmissionPage,
+});
+
+const eventCategoriesRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "categories",
+  component: EventCategoriesPage,
+});
+
+const eventScoringRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "scoring",
+  component: EventScoringPage,
+});
+
+const eventSettingsRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "settings",
+  component: EventSettingsPage,
 });
 
 const callbackRoute = createRoute({
@@ -71,9 +111,15 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   adminRoute.addChildren([
     adminIndexRoute,
-    adminEventsRoute,
     adminCatalogRoute,
-    adminParticipantsRoute,
+    eventScopeRoute.addChildren([
+      eventOverviewRoute,
+      eventParticipantsRoute,
+      eventAdmissionRoute,
+      eventCategoriesRoute,
+      eventScoringRoute,
+      eventSettingsRoute,
+    ]),
   ]),
   callbackRoute,
 ]);

@@ -1,11 +1,16 @@
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useUpdateCategory } from "@/application/categories";
+import {
+  useCreateEventCategory,
+  useUpdateCategory,
+  useUpdateEventCategory,
+} from "@/application/categories";
 import { useCreateCategory } from "@/application/eventTypes";
-import type { CategoryDto } from "@/core/entities";
+import type { CategoryDto, ScoreTemplate } from "@/core/entities";
 import {
   Dialog,
   DialogContent,
@@ -17,43 +22,43 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "../ui/form";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
+
+const criterionSchema = z.object({
+  label: z.string().min(1, "Required"),
+  maxPoints: z.coerce.number().min(0, "≥ 0"),
+  computed: z.boolean(),
+  minScore: z
+    .union([z.coerce.number(), z.literal("")])
+    .optional()
+    .transform((v) => (v === "" || v === undefined ? null : v)),
+});
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
   slug: z.string().min(1, "Slug is required"),
-  scoreTemplate: z
-    .string()
-    .refine(
-      (v) => {
-        if (!v.trim()) return true;
-        try {
-          JSON.parse(v);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      { message: "Must be valid JSON" },
-    ),
+  criteria: z.array(criterionSchema),
 });
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.input<typeof schema>;
 
 function toDefaults(category?: CategoryDto | null): FormValues {
   return {
     name: category?.name ?? "",
     slug: category?.slug ?? "",
-    scoreTemplate: category?.scoreTemplate
-      ? JSON.stringify(category.scoreTemplate, null, 2)
-      : "",
+    criteria:
+      category?.scoreTemplate?.criteria?.map((c) => ({
+        label: c.label,
+        maxPoints: c.maxPoints,
+        computed: c.computed,
+        minScore: c.minScore ?? "",
+      })) ?? [],
   };
 }
 
@@ -61,30 +66,41 @@ export function CategoryFormDialog({
   open,
   onOpenChange,
   typeId,
+  eventId,
   category,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  typeId: string;
+  /** Owner of the category: a type (default template) or an event (per-event copy). */
+  typeId?: string;
+  eventId?: string;
   category?: CategoryDto | null;
 }) {
-  const create = useCreateCategory(typeId);
-  const update = useUpdateCategory(typeId);
+  const isEvent = Boolean(eventId);
+  // All hooks are instantiated (hooks can't be conditional); we use the pair
+  // matching the owner. The unused mutations are never fired.
+  const createType = useCreateCategory(typeId ?? "");
+  const updateType = useUpdateCategory(typeId ?? "");
+  const createEvent = useCreateEventCategory(eventId ?? "");
+  const updateEvent = useUpdateEventCategory(eventId ?? "");
+  const create = isEvent ? createEvent : createType;
+  const update = isEvent ? updateEvent : updateType;
   const editing = Boolean(category);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: toDefaults(category),
   });
+  const criteria = useFieldArray({ control: form.control, name: "criteria" });
 
   useEffect(() => {
     if (open) form.reset(toDefaults(category));
   }, [open, category, form]);
 
   function onSubmit(values: FormValues) {
-    const scoreTemplate = values.scoreTemplate.trim()
-      ? (JSON.parse(values.scoreTemplate) as Record<string, unknown>)
-      : null;
-    const payload = { name: values.name, slug: values.slug, scoreTemplate };
+    const parsed = schema.parse(values);
+    const scoreTemplate: ScoreTemplate | null =
+      parsed.criteria.length > 0 ? { criteria: parsed.criteria } : null;
+    const payload = { name: parsed.name, slug: parsed.slug, scoreTemplate };
     const onDone = () => {
       toast.success(editing ? "Category updated" : "Category created");
       onOpenChange(false);
@@ -102,11 +118,13 @@ export function CategoryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit category" : "New category"}</DialogTitle>
           <DialogDescription>
-            Categories belong to this event type and apply to all its editions.
+            {isEvent
+              ? "This category is specific to this event."
+              : "Categories belong to this event type and apply to all its editions."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -139,26 +157,86 @@ export function CategoryFormDialog({
                 )}
               />
             </div>
-            <FormField
-              control={form.control}
-              name="scoreTemplate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Score template</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      className="font-mono text-xs"
-                      placeholder='{"factors": {}}'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Optional JSON consumed by the scoring service.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <FormLabel>Scoring criteria</FormLabel>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    criteria.append({
+                      label: "",
+                      maxPoints: 0,
+                      computed: false,
+                      minScore: "",
+                    })
+                  }
+                >
+                  <Plus className="h-4 w-4" /> Add criterion
+                </Button>
+              </div>
+
+              {criteria.fields.length === 0 ? (
+                <p className="rounded-md border border-dashed py-4 text-center text-sm text-muted-foreground">
+                  No scoring — this category is not judged. Add criteria to score it.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
+                    <span>Criterion</span>
+                    <span>Max</span>
+                    <span>Min</span>
+                    <span className="whitespace-nowrap">Auto</span>
+                    <span />
+                  </div>
+                  {criteria.fields.map((f, i) => (
+                    <div
+                      key={f.id}
+                      className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2"
+                    >
+                      <Input
+                        placeholder="Correctness"
+                        {...form.register(`criteria.${i}.label`)}
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        {...form.register(`criteria.${i}.maxPoints`)}
+                      />
+                      <Input
+                        type="number"
+                        placeholder="—"
+                        {...form.register(`criteria.${i}.minScore`)}
+                      />
+                      <label className="flex justify-center" title="Auto-scored (no jury input)">
+                        <Checkbox
+                          checked={form.watch(`criteria.${i}.computed`)}
+                          onCheckedChange={(c) =>
+                            form.setValue(`criteria.${i}.computed`, c === true)
+                          }
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => criteria.remove(i)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                  <p className="text-xs text-muted-foreground">
+                    “Auto” criteria are scored automatically (e.g. correctness); the
+                    rest require manual jury input.
+                  </p>
+                </div>
               )}
-            />
+            </div>
+
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel

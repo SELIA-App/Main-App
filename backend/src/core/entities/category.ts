@@ -1,12 +1,29 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
 
-/** Opaque scoring config consumed by the scoring service; not interpreted here. */
-export const scoreTemplateSchema = z.record(z.string(), z.unknown());
+/**
+ * A single scoring criterion. `computed` criteria are filled automatically by
+ * the scoring service (e.g. correctness); non-computed ones require manual jury
+ * input. `minScore` is an optional threshold (e.g. a pass mark).
+ */
+export const scoreCriterionSchema = z.object({
+  label: z.string().min(1),
+  maxPoints: z.number().nonnegative(),
+  computed: z.boolean(),
+  minScore: z.number().nullish(),
+});
+export type ScoreCriterion = z.infer<typeof scoreCriterionSchema>;
+
+/** Structured scoring config for a category: a list of criteria (mixed auto/manual). */
+export const scoreTemplateSchema = z.object({
+  criteria: z.array(scoreCriterionSchema),
+});
 export type ScoreTemplate = z.infer<typeof scoreTemplateSchema>;
 
 export const categoryDataSchema = z.object({
-  eventTypeId: z.uuid(),
+  // A category is owned by a type (template) or an event (per-event copy).
+  eventTypeId: z.uuid().nullable(),
+  eventId: z.uuid().nullable(),
   name: z.string().min(1),
   slug: z.string().min(1),
   scoreTemplate: scoreTemplateSchema.nullable(),
@@ -17,16 +34,18 @@ export const categorySchema = baseEntitySchema.merge(categoryDataSchema);
 export type Category = z.infer<typeof categorySchema>;
 
 export const createCategoryInputSchema = z.object({
-  eventTypeId: z.uuid(),
+  eventTypeId: z.uuid().nullish(),
+  eventId: z.uuid().nullish(),
   name: z.string().min(1),
   slug: z.string().min(1),
   scoreTemplate: scoreTemplateSchema.nullish(),
 });
 export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
-/** Create-category request body: eventTypeId comes from the path. */
+/** Create-category request body: the owner (type or event) comes from the path. */
 export const createCategoryBodySchema = createCategoryInputSchema.omit({
   eventTypeId: true,
+  eventId: true,
 });
 export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 

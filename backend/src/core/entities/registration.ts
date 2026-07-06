@@ -2,7 +2,6 @@ import { z } from "zod";
 import { baseEntitySchema } from "./base";
 
 export const registrationStatusSchema = z.enum([
-  "pending",
   "confirmed",
   "cancelled",
   "waitlisted",
@@ -43,12 +42,15 @@ export const benefactorTypeSchema = z.enum([
 export type BenefactorType = z.infer<typeof benefactorTypeSchema>;
 
 export const registrationDataSchema = z.object({
+  /** Short human-facing participant code (5 digits), unique within an event. */
+  code: z.string(),
   /** Foreign reference to the Logto subject (the participant). */
   logtoSubject: z.string().min(1),
   eventId: z.uuid(),
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
+  grade: z.number().int().nullable(),
   schoolId: z.uuid().nullable(),
   region: z.string().nullable(),
   settlement: z.string().nullable(),
@@ -77,6 +79,7 @@ export const registrationFormBaseSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullish(),
   subcategoryId: z.uuid().nullish(),
+  grade: z.number().int().nullish(),
   schoolId: z.uuid().nullish(),
   region: z.string().nullish(),
   settlement: z.string().nullish(),

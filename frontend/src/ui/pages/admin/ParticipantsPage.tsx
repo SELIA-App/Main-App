@@ -1,33 +1,26 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { useAdminEvents, useCategories } from "@/application/events";
+import { useCategories } from "@/application/events";
 import {
   useAdminUpdateRegistration,
   useEventParticipants,
 } from "@/application/registrations";
 import {
   PARTICIPATION_ROLE_LABELS,
+  REGISTRATION_STATUS_LABELS,
+  REGISTRATION_STATUSES,
   type EventParticipant,
   type RegistrationStatus,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Card, CardContent } from "@/ui/components/ui/card";
 import { Checkbox } from "@/ui/components/ui/checkbox";
-import { DataTable } from "@/ui/components/ui/data-table";
-import { Field } from "@/ui/components/Field";
+import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
 import { Select } from "@/ui/components/ui/select";
-
-const STATUSES: RegistrationStatus[] = [
-  "pending",
-  "confirmed",
-  "cancelled",
-  "waitlisted",
-];
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function ParticipantsPage() {
-  const events = useAdminEvents();
-  const [eventId, setEventId] = useState("");
+  const { eventId } = useScopedEvent();
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
@@ -43,12 +36,30 @@ export function ParticipantsPage() {
   const columns = useMemo<ColumnDef<EventParticipant>[]>(
     () => [
       {
+        id: "code",
+        accessorFn: (p) => p.registration.code,
+        header: ({ column }) => (
+          <SortableHeader
+            label="ID"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ getValue }) => (
+          <span className="font-mono tabular-nums">{getValue<string>()}</span>
+        ),
+      },
+      {
         id: "name",
-        header: "Name",
         accessorFn: (p) =>
           p.participant?.name ??
           p.participant?.username ??
           p.registration.logtoSubject,
+        header: ({ column }) => (
+          <SortableHeader
+            label="Name"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
         cell: ({ getValue }) => (
           <span className="font-medium">{getValue<string>()}</span>
         ),
@@ -59,6 +70,16 @@ export function ParticipantsPage() {
         accessorFn: (p) => p.participant?.email ?? "—",
         cell: ({ getValue }) => (
           <span className="text-muted-foreground">{getValue<string>()}</span>
+        ),
+      },
+      {
+        id: "phone",
+        header: "Phone",
+        accessorFn: (p) => p.participant?.phone ?? "—",
+        cell: ({ getValue }) => (
+          <span className="text-muted-foreground tabular-nums">
+            {getValue<string>()}
+          </span>
         ),
       },
       {
@@ -89,9 +110,9 @@ export function ParticipantsPage() {
               )
             }
           >
-            {STATUSES.map((s) => (
+            {REGISTRATION_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {REGISTRATION_STATUS_LABELS[s]}
               </option>
             ))}
           </Select>
@@ -126,38 +147,13 @@ export function ParticipantsPage() {
         description="Review registrations and update status or attendance."
       />
 
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <Field label="Event" htmlFor="participants-event">
-            <Select
-              id="participants-event"
-              value={eventId}
-              onChange={(e) => setEventId(e.target.value)}
-            >
-              <option value="">Select an event…</option>
-              {(events.data ?? []).map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </CardContent>
-      </Card>
-
-      {eventId ? (
-        <DataTable
-          columns={columns}
-          data={participants.data ?? []}
-          loading={participants.isLoading}
-          searchPlaceholder="Search participants…"
-          emptyMessage="No registrations for this event yet."
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Pick an event to see who registered.
-        </p>
-      )}
+      <DataTable
+        columns={columns}
+        data={participants.data ?? []}
+        loading={participants.isLoading}
+        searchPlaceholder="Search by name, ID, phone…"
+        emptyMessage="No registrations for this event yet."
+      />
     </div>
   );
 }

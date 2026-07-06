@@ -52,6 +52,29 @@ export function createEventGateway(api: ApiClient): EventGateway {
         )
       ).categories;
     },
+    async listOwnedCategories(eventId) {
+      return (
+        await api.get<{ categories: CategoryDto[] }>(
+          `/events/${eventId}/categories?scope=own`,
+        )
+      ).categories;
+    },
+    async createCategory(eventId, input: CreateCategoryInput) {
+      return (
+        await api.post<{ category: CategoryDto }>(
+          `/events/${eventId}/categories`,
+          input,
+        )
+      ).category;
+    },
+    async copyDefaultCategories(eventId) {
+      return (
+        await api.post<{ categories: CategoryDto[] }>(
+          `/events/${eventId}/categories/copy-defaults`,
+          {},
+        )
+      ).categories;
+    },
   };
 }
 

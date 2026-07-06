@@ -19,7 +19,6 @@ import {
 export const eventStatus = pgEnum("event_status", ["draft", "open", "closed"]);
 
 export const registrationStatus = pgEnum("registration_status", [
-  "pending",
   "confirmed",
   "cancelled",
   "waitlisted",
@@ -138,13 +137,23 @@ export const events = pgTable("events", {
  * Reusable across editions. `score_template` is an opaque config blob consumed
  * by the scoring service — this service does not interpret it.
  */
+/**
+ * A category is owned by EITHER an event type (a reusable **default/template**,
+ * `eventTypeId` set, `eventId` null) OR a single event (a per-event copy,
+ * `eventId` set, `eventTypeId` null). An event with no own categories falls back
+ * to its type's templates; "customizing" copies the templates into event-owned
+ * rows. Exactly one owner is set (enforced in the app layer).
+ */
 export const categories = pgTable(
   "categories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    eventTypeId: uuid("event_type_id")
-      .notNull()
-      .references(() => eventTypes.id, { onDelete: "cascade" }),
+    eventTypeId: uuid("event_type_id").references(() => eventTypes.id, {
+      onDelete: "cascade",
+    }),
+    eventId: uuid("event_id").references(() => events.id, {
+      onDelete: "cascade",
+    }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     scoreTemplate: jsonb("score_template").$type<Record<string, unknown>>(),
@@ -156,7 +165,10 @@ export const categories = pgTable(
       .defaultNow(),
   },
   (table) => [
+    // Templates unique per type; event copies unique per event. NULL owners are
+    // excluded from the other index by Postgres's default NULL-distinct rule.
     uniqueIndex("categories_type_slug_unique").on(table.eventTypeId, table.slug),
+    uniqueIndex("categories_event_slug_unique").on(table.eventId, table.slug),
   ],
 );
 
@@ -236,6 +248,8 @@ export const registrations = pgTable(
   "registrations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Short human-facing participant code (5 digits), unique within an event. */
+    code: text("code").notNull(),
     logtoSubject: text("logto_subject").notNull(),
     eventId: uuid("event_id")
       .notNull()
@@ -247,6 +261,8 @@ export const registrations = pgTable(
     subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
       onDelete: "set null",
     }),
+    /** The student's school grade/class; the subcategory bracket is derived from it. */
+    grade: integer("grade"),
     schoolId: uuid("school_id").references(() => schools.id, {
       onDelete: "set null",
     }),
@@ -265,7 +281,7 @@ export const registrations = pgTable(
     /** Logto subject of the guardian/chaperone, when applicable. */
     guardianSubject: text("guardian_subject"),
     attended: boolean("attended").notNull().default(false),
-    status: registrationStatus("status").notNull().default("pending"),
+    status: registrationStatus("status").notNull().default("confirmed"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -277,6 +293,10 @@ export const registrations = pgTable(
     uniqueIndex("registrations_event_subject_unique").on(
       table.eventId,
       table.logtoSubject,
+    ),
+    uniqueIndex("registrations_event_code_unique").on(
+      table.eventId,
+      table.code,
     ),
     index("registrations_subject_idx").on(table.logtoSubject),
     index("registrations_event_idx").on(table.eventId),

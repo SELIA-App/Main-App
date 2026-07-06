@@ -24,12 +24,29 @@ export interface EventDto {
   updatedAt: string;
 }
 
+/**
+ * A scoring criterion. `computed` criteria are auto-scored (e.g. correctness);
+ * non-computed ones need manual jury input. `minScore` is an optional threshold.
+ */
+export interface ScoreCriterion {
+  label: string;
+  maxPoints: number;
+  computed: boolean;
+  minScore?: number | null;
+}
+
+export interface ScoreTemplate {
+  criteria: ScoreCriterion[];
+}
+
 export interface CategoryDto {
   id: string;
-  eventTypeId: string;
+  // Owned by a type (default template) or an event (per-event copy) — one is set.
+  eventTypeId: string | null;
+  eventId: string | null;
   name: string;
   slug: string;
-  scoreTemplate: Record<string, unknown> | null;
+  scoreTemplate: ScoreTemplate | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,19 +101,17 @@ export type TransportationType =
   | "organized_plovdiv";
 export type AccommodationType = "personal" | "organized";
 export type BenefactorType = "school" | "organization" | "personal" | "none";
-export type RegistrationStatus =
-  | "pending"
-  | "confirmed"
-  | "cancelled"
-  | "waitlisted";
+export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
 
 export interface RegistrationDto {
   id: string;
+  code: string;
   logtoSubject: string;
   eventId: string;
   participationRole: ParticipationRole;
   categoryId: string | null;
   subcategoryId: string | null;
+  grade: number | null;
   schoolId: string | null;
   region: string | null;
   settlement: string | null;
@@ -120,6 +135,7 @@ export interface RegistrationForm {
   participationRole: ParticipationRole;
   categoryId?: string | null;
   subcategoryId?: string | null;
+  grade?: number | null;
   schoolId?: string | null;
   region?: string | null;
   settlement?: string | null;
@@ -203,6 +219,30 @@ export const BENEFACTOR_LABELS: Record<BenefactorType, string> = {
   organization: "Организация",
   personal: "Лично",
   none: "Няма",
+};
+
+export const EVENT_STATUS_STYLES: Record<EventStatus, string> = {
+  draft: "bg-muted text-muted-foreground",
+  open: "bg-brand-green",
+  closed: "bg-destructive",
+};
+
+export const REGISTRATION_STATUSES: RegistrationStatus[] = [
+  "confirmed",
+  "cancelled",
+  "waitlisted",
+];
+
+export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
+  confirmed: "Потвърдена",
+  cancelled: "Отказана",
+  waitlisted: "Изчакваща",
+};
+
+export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
+  confirmed: "var(--brand-green)",
+  cancelled: "var(--brand-red)",
+  waitlisted: "var(--brand-purple)",
 };
 
 // Cycle categories through the five brand colors.

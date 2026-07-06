@@ -1,0 +1,86 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import {
+  ClipboardCheck,
+  LayoutDashboard,
+  ListChecks,
+  Settings,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
+import type { ComponentType } from "react";
+import { EVENT_STATUS_STYLES } from "@/core/entities";
+import { Badge } from "@/ui/components/ui/badge";
+import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+
+const TABS: {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  exact?: boolean;
+}[] = [
+  { to: ".", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "participants", label: "Participants", icon: Users },
+  { to: "admission", label: "Admission", icon: ClipboardCheck },
+  { to: "categories", label: "Categories", icon: ListChecks },
+  { to: "scoring", label: "Scoring", icon: SlidersHorizontal },
+  { to: "settings", label: "Settings", icon: Settings },
+];
+
+/**
+ * Scoped workspace for a single event. Everything under
+ * `/admin/events/$eventId` runs in this event's context — the child pages read
+ * the event from the route (via `useScopedEvent`), so none of them ask the
+ * admin to pick an event again.
+ */
+export function EventScopeLayout() {
+  const { eventId, event, isLoading } = useScopedEvent();
+
+  return (
+    <div>
+      <div className="mb-6">
+        <Link
+          to="/admin"
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← All events
+        </Link>
+        <div className="mt-2 flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">
+            {isLoading ? (
+              <Skeleton className="h-7 w-48" />
+            ) : (
+              (event?.name ?? "Unknown event")
+            )}
+          </h1>
+          {event ? (
+            <Badge className={EVENT_STATUS_STYLES[event.status]}>
+              {event.status}
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+
+      <nav className="mb-6 flex flex-wrap gap-1 border-b">
+        {TABS.map(({ to, label, icon: Icon, exact }) => (
+          <Link
+            key={to}
+            to={to}
+            params={{ eventId }}
+            activeOptions={{ exact: Boolean(exact) }}
+            className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{
+              className:
+                "flex items-center gap-2 border-b-2 border-primary px-3 py-2 text-sm font-medium text-primary",
+            }}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      <Outlet />
+    </div>
+  );
+}

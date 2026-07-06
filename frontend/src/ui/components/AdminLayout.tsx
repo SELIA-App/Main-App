@@ -1,14 +1,6 @@
 import type { ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Calendar,
-  Layers,
-  LayoutDashboard,
-  LogIn,
-  LogOut,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, Calendar, Layers, LogIn, LogOut } from "lucide-react";
 import { isAdmin, useMe } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
@@ -28,10 +20,8 @@ const NAV: {
   icon: ComponentType<{ className?: string }>;
   exact?: boolean;
 }[] = [
-  { to: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { to: "/admin/events", label: "Events", icon: Calendar },
-  { to: "/admin/catalog", label: "Catalog", icon: Layers },
-  { to: "/admin/participants", label: "Participants", icon: Users },
+  { to: "/admin", label: "Events", icon: Calendar, exact: true },
+  { to: "/admin/catalog", label: "Defaults", icon: Layers },
 ];
 
 export function AdminLayout() {

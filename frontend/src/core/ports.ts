@@ -9,6 +9,7 @@ import type {
   RegistrationForm,
   SchoolCityDto,
   SchoolDto,
+  ScoreTemplate,
   SubcategoryDto,
 } from "./entities";
 
@@ -44,12 +45,12 @@ export interface UpdateEventTypeInput {
 export interface CreateCategoryInput {
   name: string;
   slug: string;
-  scoreTemplate?: Record<string, unknown> | null;
+  scoreTemplate?: ScoreTemplate | null;
 }
 export interface UpdateCategoryInput {
   name?: string;
   slug?: string;
-  scoreTemplate?: Record<string, unknown> | null;
+  scoreTemplate?: ScoreTemplate | null;
 }
 
 export interface CreateSubcategoryInput {
@@ -80,8 +81,17 @@ export interface EventGateway {
   create(input: CreateEventInput): Promise<EventDto>;
   update(id: string, input: UpdateEventInput): Promise<EventDto>;
   remove(id: string): Promise<void>;
-  /** Categories available for an event (resolved via its type). */
+  /** Categories available for an event (its own, else resolved via its type). */
   listCategories(eventId: string): Promise<CategoryDto[]>;
+  /** Only the event's OWN categories — empty means "using type defaults". */
+  listOwnedCategories(eventId: string): Promise<CategoryDto[]>;
+  /** Create a category owned by this event. */
+  createCategory(
+    eventId: string,
+    input: CreateCategoryInput,
+  ): Promise<CategoryDto>;
+  /** Materialize the event's categories from its type's defaults. */
+  copyDefaultCategories(eventId: string): Promise<CategoryDto[]>;
 }
 
 export interface EventTypeGateway {

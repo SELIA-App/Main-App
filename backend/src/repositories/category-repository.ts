@@ -24,6 +24,11 @@ export function getCategoryRepository(
         ],
       });
     },
+    listByEvent(eventId: string) {
+      return base.getAll({
+        constraints: [{ field: "eventId", operator: "eq", value: eventId }],
+      });
+    },
     findByTypeAndSlug(eventTypeId: string, slug: string) {
       return base.findOne([
         { field: "eventTypeId", operator: "eq", value: eventTypeId },

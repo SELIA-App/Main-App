@@ -29,6 +29,27 @@
       "when": 1783088673596,
       "tag": "0003_add_invoice_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1783374505332,
+      "tag": "0004_slimy_maximus",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783374727647,
+      "tag": "0005_soft_rhodey",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1783376053150,
+      "tag": "0006_slippery_medusa",
+      "breakpoints": true
     }
   ]
 }

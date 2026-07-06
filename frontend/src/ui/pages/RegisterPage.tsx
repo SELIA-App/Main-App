@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LogIn, Mail, Phone } from "lucide-react";
 import { toast } from "sonner";
@@ -17,18 +17,20 @@ import {
   BENEFACTOR_LABELS,
   DIET_LABELS,
   PARTICIPATION_ROLE_LABELS,
+  REGISTRATION_STATUS_COLORS,
+  REGISTRATION_STATUS_LABELS,
   TRANSPORTATION_LABELS,
   TSHIRT_SIZES,
   type RegistrationDto,
   type RegistrationForm,
   type SchoolCityDto,
+  type SubcategoryDto,
 } from "@/core/entities";
 import { useAuth } from "../hooks/useAuth";
 import { RegistrationLayout } from "../components/RegistrationLayout";
 import { Stepper } from "../components/registration/Stepper";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Checkbox } from "../components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -50,26 +52,50 @@ import { Select } from "../components/ui/select";
 const SCHOOL_ROLES = ["student", "teacher", "director"];
 const STEP_LABELS = ["Вход", "Профил", "Детайли", "Плащане"];
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: "var(--brand-gold)",
-  confirmed: "var(--brand-green)",
-  cancelled: "var(--brand-red)",
-  waitlisted: "var(--brand-purple)",
-};
+/** Payers that produce an invoice — selecting one implies the invoice fields. */
+const INVOICE_PAYERS = ["school", "organization"];
+
+// --- Draft persistence (survives reload + the login redirect round-trip) ---
+
+const draftKey = (eventId: string) => `selia:reg-draft:${eventId}`;
+
+function loadDraft(eventId: string): Values | null {
+  try {
+    const raw = localStorage.getItem(draftKey(eventId));
+    return raw ? (JSON.parse(raw) as Values) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(eventId: string, values: Values): void {
+  try {
+    localStorage.setItem(draftKey(eventId), JSON.stringify(values));
+  } catch {
+    // Ignore quota / unavailable storage — drafting is best-effort.
+  }
+}
+
+function clearDraft(eventId: string): void {
+  try {
+    localStorage.removeItem(draftKey(eventId));
+  } catch {
+    // Ignore.
+  }
+}
 
 interface Values {
   participationRole: string;
   city: string;
   schoolId: string;
   categoryId: string;
-  subcategoryId: string;
+  grade: string;
   tshirtSize: string;
   accommodationType: string;
   transportationType: string;
   transportationDetails: string;
   diet: string;
   benefactorType: string;
-  wantsInvoice: boolean;
   benefactorEik: string;
   benefactorCompanyName: string;
 }
@@ -80,25 +106,49 @@ function toValues(r: RegistrationDto | null): Values {
     city: r?.settlement ?? "",
     schoolId: r?.schoolId ?? "",
     categoryId: r?.categoryId ?? "",
-    subcategoryId: r?.subcategoryId ?? "",
+    grade: r?.grade != null ? String(r.grade) : "",
     tshirtSize: r?.tshirtSize ?? "",
     accommodationType: r?.accommodationType ?? "",
     transportationType: r?.transportationType ?? "",
     transportationDetails: r?.transportationDetails ?? "",
     diet: r?.diet ?? "",
     benefactorType: r?.benefactorType ?? "",
-    wantsInvoice: Boolean(r?.benefactorEik || r?.benefactorCompanyName),
     benefactorEik: r?.benefactorEik ?? "",
     benefactorCompanyName: r?.benefactorCompanyName ?? "",
   };
 }
 
-function buildPayload(v: Values, cities: SchoolCityDto[]): RegistrationForm {
+/** The grade bracket (subcategory) whose [minGrade, maxGrade] contains `grade`. */
+function resolveSubcategory(
+  grade: number,
+  subcategories: SubcategoryDto[],
+): SubcategoryDto | null {
+  return (
+    subcategories.find(
+      (s) =>
+        (s.minGrade == null || grade >= s.minGrade) &&
+        (s.maxGrade == null || grade <= s.maxGrade),
+    ) ?? null
+  );
+}
+
+function buildPayload(
+  v: Values,
+  cities: SchoolCityDto[],
+  subcategories: SubcategoryDto[],
+): RegistrationForm {
   const isSchoolRole = SCHOOL_ROLES.includes(v.participationRole);
   const isStudent = v.participationRole === "student";
   const isHotel = v.accommodationType === "organized";
-  const wantsInvoice = v.benefactorType === "school" && v.wantsInvoice;
+  const wantsInvoice = INVOICE_PAYERS.includes(v.benefactorType);
   const region = cities.find((c) => c.settlement === v.city)?.region ?? null;
+  const grade = v.grade ? Number(v.grade) : null;
+  // Grade determines the competition bracket; we still persist the derived
+  // subcategory so grouping and scoring keep working off it.
+  const subcategoryId =
+    isStudent && grade != null
+      ? (resolveSubcategory(grade, subcategories)?.id ?? null)
+      : null;
   const s = <T,>(x: string) => (x ? (x as T) : null);
   return {
     participationRole: v.participationRole as RegistrationForm["participationRole"],
@@ -106,7 +156,8 @@ function buildPayload(v: Values, cities: SchoolCityDto[]): RegistrationForm {
     region,
     schoolId: isSchoolRole ? v.schoolId || null : null,
     categoryId: isStudent ? v.categoryId || null : null,
-    subcategoryId: isStudent ? v.subcategoryId || null : null,
+    subcategoryId,
+    grade: isStudent ? grade : null,
     tshirtSize: s<RegistrationForm["tshirtSize"]>(v.tshirtSize),
     accommodationType: s<RegistrationForm["accommodationType"]>(v.accommodationType),
     transportationType: s<RegistrationForm["transportationType"]>(v.transportationType),
@@ -118,6 +169,12 @@ function buildPayload(v: Values, cities: SchoolCityDto[]): RegistrationForm {
   };
 }
 
+/** Event id or slug passed as `?event=` — deep links land pre-selected. */
+function eventParamFromUrl(): string {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("event") ?? "";
+}
+
 export function RegisterPage() {
   const { isAuthenticated } = useAuth();
   const events = useEvents();
@@ -125,6 +182,17 @@ export function RegisterPage() {
   const [editing, setEditing] = useState(false);
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
   const cancelMine = useCancelMyRegistration(eventId);
+
+  // Pre-select from `?event=<id|slug>` once events resolve (matches either).
+  useEffect(() => {
+    if (eventId) return;
+    const param = eventParamFromUrl();
+    if (!param) return;
+    const match = (events.data ?? []).find(
+      (ev) => ev.id === param || ev.slug === param,
+    );
+    if (match) setEventId(match.id);
+  }, [eventId, events.data]);
 
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
 
@@ -166,8 +234,10 @@ export function RegisterPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-3">
                 Вие сте записани
-                <Badge style={{ background: STATUS_COLORS[existing.status] }}>
-                  {existing.status}
+                <Badge
+                  style={{ background: REGISTRATION_STATUS_COLORS[existing.status] }}
+                >
+                  {REGISTRATION_STATUS_LABELS[existing.status]}
                 </Badge>
               </CardTitle>
               <CardDescription>
@@ -274,7 +344,11 @@ function RegistrationWizard({
 }) {
   const { isAuthenticated, login } = useAuth();
   const [step, setStep] = useState(0);
-  const form = useForm<Values>({ defaultValues: toValues(existing) });
+  const form = useForm<Values>({
+    // Editing starts from the saved record; a fresh registration restores any
+    // in-progress draft for this event.
+    defaultValues: existing ? toValues(existing) : (loadDraft(eventId) ?? toValues(null)),
+  });
   const register = useRegisterForEvent(eventId);
   const updateMine = useUpdateMyRegistration(eventId);
 
@@ -284,7 +358,16 @@ function RegistrationWizard({
   const accommodation = form.watch("accommodationType");
   const benefactor = form.watch("benefactorType");
   const categoryId = form.watch("categoryId");
-  const wantsInvoice = form.watch("wantsInvoice");
+  const grade = form.watch("grade");
+
+  // Persist the in-progress form so a reload or the login round-trip doesn't
+  // discard what the participant already typed. Editing an existing
+  // registration is not drafted — it starts from the saved record.
+  useEffect(() => {
+    if (existing) return;
+    const sub = form.watch((values) => saveDraft(eventId, values as Values));
+    return () => sub.unsubscribe();
+  }, [existing, eventId, form]);
 
   const schools = useSchoolsByCity(
     SCHOOL_ROLES.includes(role) ? city || undefined : undefined,
@@ -296,11 +379,15 @@ function RegistrationWizard({
 
   const isHotel = accommodation === "organized";
   const isSchoolRole = SCHOOL_ROLES.includes(role);
-  const isSchoolPayer = benefactor === "school";
+  const isInvoicePayer = INVOICE_PAYERS.includes(benefactor);
+  const matchedGroup =
+    role === "student" && grade
+      ? resolveSubcategory(Number(grade), subcategories.data ?? [])
+      : null;
 
   const stepFields: (keyof Values)[][] = [
     [],
-    ["city", "participationRole", "schoolId", "categoryId", "subcategoryId"],
+    ["city", "participationRole", "schoolId", "categoryId", "grade"],
     ["tshirtSize", "accommodationType", "transportationType", "diet"],
     ["benefactorType", "benefactorEik", "benefactorCompanyName"],
   ];
@@ -311,7 +398,8 @@ function RegistrationWizard({
   }
 
   function submit(values: Values) {
-    const payload = buildPayload(values, cities.data ?? []);
+    const payload = buildPayload(values, cities.data ?? [], subcategories.data ?? []);
+    clearDraft(eventId);
     const onDone = () => {
       toast.success(existing ? "Регистрацията е обновена" : "Успешна регистрация");
       onSubmitted();
@@ -405,7 +493,7 @@ function RegistrationWizard({
                               form.setValue("schoolId", "");
                             if (v !== "student") {
                               form.setValue("categoryId", "");
-                              form.setValue("subcategoryId", "");
+                              form.setValue("grade", "");
                             }
                           }}
                         >
@@ -482,7 +570,9 @@ function RegistrationWizard({
                               disabled={categories.isLoading}
                               onChange={(e) => {
                                 field.onChange(e);
-                                form.setValue("subcategoryId", "");
+                                // Re-check the grade against the new category's brackets.
+                                if (form.getValues("grade"))
+                                  void form.trigger("grade");
                               }}
                             >
                               <option value="">Изберете категория…</option>
@@ -499,29 +589,43 @@ function RegistrationWizard({
                     />
                     <FormField
                       control={form.control}
-                      name="subcategoryId"
+                      name="grade"
                       rules={{
-                        validate: (v) =>
-                          form.getValues("participationRole") !== "student" ||
-                          !!v ||
-                          "Изберете възрастова група",
+                        validate: (v) => {
+                          if (form.getValues("participationRole") !== "student")
+                            return true;
+                          if (!v) return "Въведете клас";
+                          const n = Number(v);
+                          if (!Number.isInteger(n) || n < 1 || n > 12)
+                            return "Класът трябва да е между 1 и 12";
+                          if (
+                            categoryId &&
+                            !resolveSubcategory(n, subcategories.data ?? [])
+                          )
+                            return "Няма възрастова група за този клас";
+                          return true;
+                        },
                       }}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Възрастова група</FormLabel>
+                          <FormLabel>Клас</FormLabel>
                           <FormControl>
-                            <Select
+                            <Input
+                              type="number"
+                              min={1}
+                              max={12}
+                              placeholder="напр. 8"
                               {...field}
-                              disabled={!categoryId || subcategories.isLoading}
-                            >
-                              <option value="">Изберете група…</option>
-                              {(subcategories.data ?? []).map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name}
-                                </option>
-                              ))}
-                            </Select>
+                            />
                           </FormControl>
+                          {matchedGroup ? (
+                            <p className="text-xs text-muted-foreground">
+                              Възрастова група:{" "}
+                              <span className="font-medium">
+                                {matchedGroup.name}
+                              </span>
+                            </p>
+                          ) : null}
                           <FormMessage />
                         </FormItem>
                       )}
@@ -666,8 +770,7 @@ function RegistrationWizard({
                           {...field}
                           onChange={(e) => {
                             field.onChange(e);
-                            if (e.target.value !== "school") {
-                              form.setValue("wantsInvoice", false);
+                            if (!INVOICE_PAYERS.includes(e.target.value)) {
                               form.setValue("benefactorEik", "");
                               form.setValue("benefactorCompanyName", "");
                             }
@@ -688,71 +791,52 @@ function RegistrationWizard({
                   )}
                 />
 
-                {isSchoolPayer && (
-                  <div className="space-y-4 sm:col-span-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                      <Checkbox
-                        checked={wantsInvoice}
-                        onCheckedChange={(checked) => {
-                          const on = checked === true;
-                          form.setValue("wantsInvoice", on);
-                          if (!on) {
-                            form.setValue("benefactorEik", "");
-                            form.setValue("benefactorCompanyName", "");
-                          }
-                        }}
-                      />
-                      Искам фактура
-                    </label>
-
-                    {wantsInvoice && (
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                          control={form.control}
-                          name="benefactorEik"
-                          rules={{
-                            validate: (v) =>
-                              !(
-                                form.getValues("benefactorType") === "school" &&
-                                form.getValues("wantsInvoice")
-                              ) ||
-                              !!v ||
-                              "ЕИК е задължителен",
-                          }}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>ЕИК</FormLabel>
-                              <FormControl>
-                                <Input placeholder="напр. 123456789" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="benefactorCompanyName"
-                          rules={{
-                            validate: (v) =>
-                              !(
-                                form.getValues("benefactorType") === "school" &&
-                                form.getValues("wantsInvoice")
-                              ) ||
-                              !!v ||
-                              "Името на фирмата е задължително",
-                          }}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Име на фирма</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Фирма ООД" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                    )}
+                {/* Choosing an organization payer (school/organization) is the
+                    invoice request — no separate checkbox. */}
+                {isInvoicePayer && (
+                  <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                    <FormField
+                      control={form.control}
+                      name="benefactorEik"
+                      rules={{
+                        validate: (v) =>
+                          !INVOICE_PAYERS.includes(
+                            form.getValues("benefactorType"),
+                          ) ||
+                          !!v ||
+                          "ЕИК е задължителен",
+                      }}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>ЕИК</FormLabel>
+                          <FormControl>
+                            <Input placeholder="напр. 123456789" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="benefactorCompanyName"
+                      rules={{
+                        validate: (v) =>
+                          !INVOICE_PAYERS.includes(
+                            form.getValues("benefactorType"),
+                          ) ||
+                          !!v ||
+                          "Името на фирмата е задължително",
+                      }}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Име на фирма</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Фирма ООД" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </div>
                 )}
               </div>

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  CreateCategoryInput,
   CreateSubcategoryInput,
   UpdateCategoryInput,
   UpdateSubcategoryInput,
@@ -23,6 +24,59 @@ export function useDeleteCategory(typeId: string) {
     mutationFn: (id: string) => gateways.categories.remove(id),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.typeCategories(typeId) }),
+  });
+}
+
+// --- Event-scoped categories (per-event customization) ---
+
+function invalidateEventCategories(
+  qc: ReturnType<typeof useQueryClient>,
+  eventId: string,
+) {
+  qc.invalidateQueries({ queryKey: qk.categories(eventId) });
+  qc.invalidateQueries({ queryKey: qk.ownedCategories(eventId) });
+}
+
+/** The event's OWN categories only (empty = still using type defaults). */
+export function useEventOwnedCategories(eventId: string | undefined) {
+  return useQuery({
+    queryKey: qk.ownedCategories(eventId ?? ""),
+    queryFn: () => gateways.events.listOwnedCategories(eventId!),
+    enabled: Boolean(eventId),
+  });
+}
+
+export function useCreateEventCategory(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCategoryInput) =>
+      gateways.events.createCategory(eventId, input),
+    onSuccess: () => invalidateEventCategories(qc, eventId),
+  });
+}
+
+export function useCopyDefaultCategories(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => gateways.events.copyDefaultCategories(eventId),
+    onSuccess: () => invalidateEventCategories(qc, eventId),
+  });
+}
+
+export function useUpdateEventCategory(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; input: UpdateCategoryInput }) =>
+      gateways.categories.update(vars.id, vars.input),
+    onSuccess: () => invalidateEventCategories(qc, eventId),
+  });
+}
+
+export function useDeleteEventCategory(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => gateways.categories.remove(id),
+    onSuccess: () => invalidateEventCategories(qc, eventId),
   });
 }
 

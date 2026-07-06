@@ -2,6 +2,8 @@ export const qk = {
   events: ["events"] as const,
   event: (id: string) => ["events", id] as const,
   categories: (eventId: string) => ["events", eventId, "categories"] as const,
+  ownedCategories: (eventId: string) =>
+    ["events", eventId, "categories", "own"] as const,
   eventTypes: ["event-types"] as const,
   typeCategories: (typeId: string) =>
     ["event-types", typeId, "categories"] as const,

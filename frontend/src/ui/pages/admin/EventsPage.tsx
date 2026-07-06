@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { useAdminEvents, useDeleteEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import type { EventDto, EventStatus } from "@/core/entities";
+import { EVENT_STATUS_STYLES, type EventDto, type EventStatus } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
-import { EventCategoriesDialog } from "@/ui/components/admin/EventCategoriesDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
@@ -20,14 +20,8 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 import { toast } from "sonner";
 
-const STATUS_STYLES: Record<EventStatus, string> = {
-  draft: "bg-muted text-muted-foreground",
-  open: "bg-brand-green",
-  closed: "bg-destructive",
-};
-
 function StatusBadge({ status }: { status: EventStatus }) {
-  return <Badge className={STATUS_STYLES[status]}>{status}</Badge>;
+  return <Badge className={EVENT_STATUS_STYLES[status]}>{status}</Badge>;
 }
 
 export function EventsPage() {
@@ -38,7 +32,6 @@ export function EventsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editEvent, setEditEvent] = useState<EventDto | null>(null);
   const [deleteEvent, setDeleteEvent] = useState<EventDto | null>(null);
-  const [viewEvent, setViewEvent] = useState<EventDto | null>(null);
 
   const typeName = useMemo(() => {
     const map = new Map((types.data ?? []).map((t) => [t.id, t.name]));
@@ -56,7 +49,13 @@ export function EventsPage() {
           />
         ),
         cell: ({ row }) => (
-          <span className="font-medium">{row.original.name}</span>
+          <Link
+            to="/admin/events/$eventId"
+            params={{ eventId: row.original.id }}
+            className="font-medium text-primary hover:underline"
+          >
+            {row.original.name}
+          </Link>
         ),
       },
       {
@@ -104,11 +103,16 @@ export function EventsPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link
+                    to="/admin/events/$eventId"
+                    params={{ eventId: row.original.id }}
+                  >
+                    Open
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setEditEvent(row.original)}>
                   Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setViewEvent(row.original)}>
-                  View categories
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
@@ -129,7 +133,7 @@ export function EventsPage() {
     <div>
       <PageHeader
         title="Events"
-        description="Create and manage competition editions."
+        description="Select an event to manage its participants, admission, categories and scoring — or create a new one."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" /> New event
@@ -151,13 +155,6 @@ export function EventsPage() {
         onOpenChange={(o) => !o && setEditEvent(null)}
         event={editEvent}
       />
-      {viewEvent ? (
-        <EventCategoriesDialog
-          open={viewEvent !== null}
-          onOpenChange={(o) => !o && setViewEvent(null)}
-          event={viewEvent}
-        />
-      ) : null}
       <ConfirmDialog
         open={deleteEvent !== null}
         onOpenChange={(o) => !o && setDeleteEvent(null)}
