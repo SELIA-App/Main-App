@@ -8,6 +8,8 @@ export const API_SCOPES = [
   "write:registrations",
   "manage:events",
   "manage:registrations",
+  "read:scores",
+  "manage:scores",
 ];
 
 export const logtoConfig: LogtoConfig = {
