@@ -16,6 +16,8 @@ export const qk = {
     ["events", eventId, "participants"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
+  scoringContext: (registrationId: string) =>
+    ["registrations", registrationId, "scoring"] as const,
   me: ["me"] as const,
   myProfile: ["me", "profile"] as const,
 };

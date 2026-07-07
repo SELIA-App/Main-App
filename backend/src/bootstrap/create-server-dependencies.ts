@@ -1,11 +1,16 @@
 import type {
   CategoryRepository,
+  CriterionRepository,
   DatabaseService,
   EventRepository,
+  EventScoringConfigRepository,
   EventTypeRepository,
+  JuryAssignmentRepository,
   LoggerService,
   ParticipantDirectory,
+  ParticipantGroupRepository,
   ParticipantRepository,
+  PhaseRepository,
   RateLimitService,
   RegistrationRepository,
   RepositoryHost,
@@ -36,6 +41,11 @@ export interface ServerDependencies {
   schoolRepository: SchoolRepository;
   schoolTypeRepository: SchoolTypeRepository;
   scoreRepository: ScoreRepository;
+  criterionRepository: CriterionRepository;
+  phaseRepository: PhaseRepository;
+  eventScoringConfigRepository: EventScoringConfigRepository;
+  juryAssignmentRepository: JuryAssignmentRepository;
+  participantGroupRepository: ParticipantGroupRepository;
 }
 
 export function createServerDependencies(): ServerDependencies {
@@ -60,6 +70,15 @@ export function createServerDependencies(): ServerDependencies {
   const schoolTypeRepository =
     repositoryHost.getSchoolTypeRepository(databaseService);
   const scoreRepository = repositoryHost.getScoreRepository(databaseService);
+  const criterionRepository =
+    repositoryHost.getCriterionRepository(databaseService);
+  const phaseRepository = repositoryHost.getPhaseRepository(databaseService);
+  const eventScoringConfigRepository =
+    repositoryHost.getEventScoringConfigRepository(databaseService);
+  const juryAssignmentRepository =
+    repositoryHost.getJuryAssignmentRepository(databaseService);
+  const participantGroupRepository =
+    repositoryHost.getParticipantGroupRepository(databaseService);
 
   return {
     serviceHost,
@@ -78,5 +97,10 @@ export function createServerDependencies(): ServerDependencies {
     schoolRepository,
     schoolTypeRepository,
     scoreRepository,
+    criterionRepository,
+    phaseRepository,
+    eventScoringConfigRepository,
+    juryAssignmentRepository,
+    participantGroupRepository,
   };
 }

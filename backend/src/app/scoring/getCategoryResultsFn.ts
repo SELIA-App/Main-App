@@ -1,0 +1,135 @@
+import type {
+  CategoryRepository,
+  CategoryResults,
+  Criterion,
+  CriterionRepository,
+  EngineCriterion,
+  EngineScore,
+  EventScoringConfigRepository,
+  RegistrationRepository,
+  Score,
+  ScoreRepository,
+  SubcategoryRepository,
+} from "../../core";
+import { computeCategoryResults } from "./computeCategoryResults";
+import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+
+export class SubcategoryNotFoundError extends Error {
+  constructor(message = "Subcategory not found") {
+    super(message);
+    this.name = "SubcategoryNotFoundError";
+  }
+}
+
+interface Deps {
+  registrationRepository: RegistrationRepository;
+  categoryRepository: CategoryRepository;
+  criterionRepository: CriterionRepository;
+  scoreRepository: ScoreRepository;
+  eventScoringConfigRepository: EventScoringConfigRepository;
+  subcategoryRepository: SubcategoryRepository;
+}
+
+export interface ScopeResults {
+  scope: { eventId: string; categoryId: string; subcategoryId: string | null };
+  criteria: Criterion[];
+  results: CategoryResults;
+}
+
+const toEngineCriterion = (c: Criterion): EngineCriterion => ({
+  id: c.id,
+  phaseId: c.phaseId,
+  isAutomatic: c.isAutomatic,
+});
+
+const toEngineScore = (s: Score): EngineScore => ({
+  registrationId: s.registrationId,
+  criterionId: s.criterionId,
+  jurySubject: s.jurySubject,
+  value: s.value,
+  isFinished: s.isFinished,
+  source: s.source,
+});
+
+/** Loads a scope's criteria/registrations/scores/config and runs the engine. */
+async function computeScopeResults(
+  scope: { eventId: string; categoryId: string; subcategoryId: string | null },
+  deps: Deps,
+): Promise<ScopeResults> {
+  const { eventId, categoryId, subcategoryId } = scope;
+
+  // Bridge: reconcile criteria rows from the category's scoreTemplate first.
+  const all = await syncEventCategoryCriteriaFn({ eventId, categoryId }, deps);
+  let criteria = all.filter((c) => c.subcategoryId === null);
+  if (subcategoryId) {
+    const sub = all.filter((c) => c.subcategoryId === subcategoryId);
+    if (sub.length > 0) criteria = sub;
+  }
+
+  // Participants in scope.
+  const registrations = (
+    await deps.registrationRepository.listByEvent(eventId)
+  ).filter(
+    (r) =>
+      r.categoryId === categoryId &&
+      (subcategoryId ? r.subcategoryId === subcategoryId : true),
+  );
+  const registrationIds = registrations.map((r) => r.id);
+
+  const scores = await deps.scoreRepository.listByRegistrationIds(
+    registrationIds,
+  );
+
+  const scoped = await deps.eventScoringConfigRepository.findScope(
+    eventId,
+    categoryId,
+    subcategoryId,
+  );
+  const fallback =
+    !scoped && subcategoryId
+      ? await deps.eventScoringConfigRepository.findScope(
+          eventId,
+          categoryId,
+          null,
+        )
+      : null;
+  const config = scoped ?? fallback;
+
+  const results = computeCategoryResults({
+    registrationIds,
+    criteria: criteria.map(toEngineCriterion),
+    scores: scores.map(toEngineScore),
+    maxExaminers: config?.maxExaminers ?? 2,
+    topN: config?.topN ?? null,
+  });
+
+  return { scope, criteria, results };
+}
+
+export function getCategoryResultsFn(
+  payload: { eventId: string; categoryId: string },
+  deps: Deps,
+): Promise<ScopeResults> {
+  return computeScopeResults(
+    { eventId: payload.eventId, categoryId: payload.categoryId, subcategoryId: null },
+    deps,
+  );
+}
+
+export async function getSubcategoryResultsFn(
+  payload: { eventId: string; subcategoryId: string },
+  deps: Deps,
+): Promise<ScopeResults> {
+  const subcategory = await deps.subcategoryRepository.get(
+    payload.subcategoryId,
+  );
+  if (!subcategory) throw new SubcategoryNotFoundError();
+  return computeScopeResults(
+    {
+      eventId: payload.eventId,
+      categoryId: subcategory.categoryId,
+      subcategoryId: payload.subcategoryId,
+    },
+    deps,
+  );
+}

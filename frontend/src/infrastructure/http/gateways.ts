@@ -9,6 +9,8 @@ import type {
   RegistrationForm,
   SchoolCityDto,
   SchoolDto,
+  ScoreInput,
+  ScoringContextDto,
   SubcategoryDto,
 } from "@/core/entities";
 import type {
@@ -22,6 +24,7 @@ import type {
   MeGateway,
   RegistrationGateway,
   SchoolGateway,
+  ScoringGateway,
 } from "@/core/ports";
 import { ApiError, type ApiClient } from "./apiClient";
 
@@ -219,6 +222,22 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
           input,
         )
       ).registration;
+    },
+  };
+}
+
+export function createScoringGateway(api: ApiClient): ScoringGateway {
+  return {
+    async getContext(registrationId) {
+      return await api.get<ScoringContextDto>(
+        `/registrations/${registrationId}/scoring`,
+      );
+    },
+    async submit(registrationId, scores: ScoreInput[]) {
+      await api.post(`/registrations/${registrationId}/scores`, { scores });
+    },
+    async finish(registrationId) {
+      await api.post(`/registrations/${registrationId}/scores/finish`, {});
     },
   };
 }

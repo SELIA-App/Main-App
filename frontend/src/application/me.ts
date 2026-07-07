@@ -28,3 +28,8 @@ export function isAdmin(principal: Principal | undefined): boolean {
     principal.scopes.includes("manage:registrations")
   );
 }
+
+/** Jury members (and admins granted the scope) may score participants. */
+export function canScore(principal: Principal | undefined): boolean {
+  return principal?.scopes.includes("manage:scores") ?? false;
+}

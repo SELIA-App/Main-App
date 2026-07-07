@@ -6,6 +6,7 @@ import {
   createMeGateway,
   createRegistrationGateway,
   createSchoolGateway,
+  createScoringGateway,
 } from "@/infrastructure/http/gateways";
 
 // Composition root: single API client + gateway instances shared across hooks.
@@ -17,5 +18,6 @@ export const gateways = {
   categories: createCategoryGateway(apiClient),
   schools: createSchoolGateway(apiClient),
   registrations: createRegistrationGateway(apiClient),
+  scoring: createScoringGateway(apiClient),
   me: createMeGateway(apiClient),
 };
