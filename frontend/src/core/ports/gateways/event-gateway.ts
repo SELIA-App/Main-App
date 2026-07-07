@@ -1,0 +1,44 @@
+import type { CategoryDto, EventDto } from "../../entities";
+import type { CreateCategoryInput } from "./category-gateway";
+
+export interface CreateEventInput {
+  name: string;
+  eventTypeId?: string | null;
+  status?: EventDto["status"];
+  startsAt: string;
+  endsAt: string;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+}
+
+export interface UpdateEventInput {
+  name?: string;
+  eventTypeId?: string | null;
+  status?: EventDto["status"];
+  startsAt?: string;
+  endsAt?: string;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+}
+
+export interface EventGateway {
+  /** Public catalog: open events. */
+  list(): Promise<EventDto[]>;
+  /** Admin: all events regardless of status (requires manage:events). */
+  listAll(): Promise<EventDto[]>;
+  get(id: string): Promise<EventDto>;
+  create(input: CreateEventInput): Promise<EventDto>;
+  update(id: string, input: UpdateEventInput): Promise<EventDto>;
+  remove(id: string): Promise<void>;
+  /** Categories available for an event (its own, else resolved via its type). */
+  listCategories(eventId: string): Promise<CategoryDto[]>;
+  /** Only the event's OWN categories — empty means "using type defaults". */
+  listOwnedCategories(eventId: string): Promise<CategoryDto[]>;
+  /** Create a category owned by this event. */
+  createCategory(
+    eventId: string,
+    input: CreateCategoryInput,
+  ): Promise<CategoryDto>;
+  /** Materialize the event's categories from its type's defaults. */
+  copyDefaultCategories(eventId: string): Promise<CategoryDto[]>;
+}

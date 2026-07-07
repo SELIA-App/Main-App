@@ -1,90 +1,4 @@
-// Domain types mirroring the registration API's DTOs. Dates arrive as ISO
-// strings over JSON.
-
-export type EventStatus = "draft" | "open" | "closed";
-
-export interface EventTypeDto {
-  id: string;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface EventDto {
-  id: string;
-  name: string;
-  slug: string;
-  eventTypeId: string | null;
-  status: EventStatus;
-  startsAt: string | null;
-  endsAt: string | null;
-  registrationOpensAt: string | null;
-  registrationClosesAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
- * A scoring criterion. `computed` criteria are auto-scored (e.g. correctness);
- * non-computed ones need manual jury input. `minScore` is an optional threshold.
- */
-export interface ScoreCriterion {
-  label: string;
-  maxPoints: number;
-  computed: boolean;
-  minScore?: number | null;
-}
-
-export interface ScoreTemplate {
-  criteria: ScoreCriterion[];
-}
-
-export interface CategoryDto {
-  id: string;
-  // Owned by a type (default template) or an event (per-event copy) — one is set.
-  eventTypeId: string | null;
-  eventId: string | null;
-  name: string;
-  slug: string;
-  scoreTemplate: ScoreTemplate | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SubcategoryDto {
-  id: string;
-  categoryId: string;
-  name: string;
-  minGrade: number | null;
-  maxGrade: number | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type SchoolOwnership =
-  | "municipal"
-  | "state"
-  | "private"
-  | "spiritual"
-  | "international_contract";
-
-export type SchoolOperationStatus =
-  | "active"
-  | "temporarily_inactive"
-  | "inactive";
-
-export interface SchoolDto {
-  id: string;
-  fullName: string;
-  shortName: string | null;
-  region: string;
-  settlement: string;
-  ownership: SchoolOwnership;
-  operationStatus: SchoolOperationStatus;
-  typeId: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import type { ParticipantProfileDto } from "./participant";
 
 export type ParticipationRole =
   | "student"
@@ -151,41 +65,13 @@ export interface RegistrationForm {
   guardianSubject?: string | null;
 }
 
-export interface SchoolCityDto {
-  settlement: string;
-  region: string;
-}
-
-export interface ParticipantProfileDto {
-  id: string;
-  username: string | null;
-  email: string | null;
-  phone: string | null;
-  name: string | null;
-  givenName: string | null;
-  middleName: string | null;
-  familyName: string | null;
-  birthdate: string | null;
-  gender: string | null;
-  githubUsername: string | null;
-  discordId: string | null;
-  avatar: string | null;
-  customData: Record<string, unknown>;
-}
-
-export interface Principal {
-  type: "user" | "service";
-  subject: string;
-  scopes: string[];
-  clientId?: string;
-}
-
+/** Admin projection: a registration enriched with the participant's profile. */
 export interface EventParticipant {
   registration: RegistrationDto;
   participant: ParticipantProfileDto | null;
 }
 
-// ---- Select option metadata (labels + category color mapping) ----
+// ---- Select option metadata (labels + status color mapping) ----
 
 export const PARTICIPATION_ROLE_LABELS: Record<ParticipationRole, string> = {
   student: "Ученик",
@@ -221,12 +107,6 @@ export const BENEFACTOR_LABELS: Record<BenefactorType, string> = {
   none: "Няма",
 };
 
-export const EVENT_STATUS_STYLES: Record<EventStatus, string> = {
-  draft: "bg-muted text-muted-foreground",
-  open: "bg-brand-green",
-  closed: "bg-destructive",
-};
-
 export const REGISTRATION_STATUSES: RegistrationStatus[] = [
   "confirmed",
   "cancelled",
@@ -244,12 +124,3 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled: "var(--brand-red)",
   waitlisted: "var(--brand-purple)",
 };
-
-// Cycle categories through the five brand colors.
-export const CATEGORY_COLORS = [
-  "var(--brand-blue)",
-  "var(--brand-red)",
-  "var(--brand-green)",
-  "var(--brand-gold)",
-  "var(--brand-purple)",
-] as const;
