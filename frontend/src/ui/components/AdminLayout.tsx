@@ -1,9 +1,17 @@
 import type { ComponentType } from "react";
-import { Link, Outlet } from "@tanstack/react-router";
-import { ArrowLeft, Calendar, Layers, LogIn, LogOut } from "lucide-react";
-import { isAdmin, useMe } from "@/application/me";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  Calendar,
+  ChevronsUpDown,
+  Layers,
+  LogIn,
+  LogOut,
+} from "lucide-react";
+import { isAdmin, useMe, useMyProfile } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Button } from "./ui/button";
 import {
   Card,
@@ -12,104 +20,130 @@ import {
   CardHeader,
   CardTitle,
 } from "./ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { Separator } from "./ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "./ui/sidebar";
 import { Skeleton } from "./ui/skeleton";
 
 const NAV: {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
-  exact?: boolean;
+  match: (pathname: string) => boolean;
 }[] = [
-  { to: "/admin", label: "Events", icon: Calendar, exact: true },
-  { to: "/admin/catalog", label: "Defaults", icon: Layers },
+  {
+    to: "/admin",
+    label: "Events",
+    icon: Calendar,
+    match: (p) => p === "/admin" || p.startsWith("/admin/events"),
+  },
+  {
+    to: "/admin/catalog",
+    label: "Defaults",
+    icon: Layers,
+    match: (p) => p.startsWith("/admin/catalog"),
+  },
 ];
 
 export function AdminLayout() {
   const { isAuthenticated, login, logout } = useAuth();
   const me = useMe(isAuthenticated);
   const authorized = isAuthenticated && isAdmin(me.data);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
-    <div className="flex min-h-screen bg-muted/30 text-foreground">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-card md:flex">
-        <div className="flex items-center gap-2.5 border-b px-5 py-4">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary font-black text-primary-foreground">
-            A
-          </span>
-          <div className="leading-tight">
-            <div className="text-sm font-bold tracking-tight">SELIA</div>
-            <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Console
-            </div>
-          </div>
-        </div>
+    <SidebarProvider>
+      <Sidebar collapsible="icon">
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild>
+                <Link to="/admin">
+                  <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary font-black text-primary-foreground">
+                    A
+                  </span>
+                  <div className="grid flex-1 text-left leading-tight">
+                    <span className="truncate font-semibold">SELIA</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      Console
+                    </span>
+                  </div>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
 
-        {authorized ? (
-          <nav className="flex-1 space-y-1 p-3">
-            {NAV.map(({ to, label, icon: Icon, exact }) => (
-              <Link
-                key={to}
-                to={to}
-                activeOptions={{ exact: Boolean(exact) }}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                activeProps={{
-                  className:
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium bg-primary/10 text-primary",
-                }}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </Link>
-            ))}
-          </nav>
-        ) : (
-          <div className="flex-1" />
-        )}
+        <SidebarContent>
+          {authorized ? (
+            <SidebarGroup>
+              <SidebarGroupLabel>Platform</SidebarGroupLabel>
+              <SidebarMenu>
+                {NAV.map(({ to, label, icon: Icon, match }) => (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={match(pathname)}
+                      tooltip={label}
+                    >
+                      <Link to={to}>
+                        <Icon />
+                        <span>{label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ) : null}
+        </SidebarContent>
 
-        <div className="space-y-1 border-t p-3">
-          {isAuthenticated ? (
-            <button
-              onClick={() => logout()}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <LogOut className="h-4 w-4" /> Изход
-            </button>
-          ) : (
-            <button
-              onClick={() => login("/admin")}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <LogIn className="h-4 w-4" /> Вход
-            </button>
-          )}
-          <Link
-            to="/"
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" /> Изход към таблото
-          </Link>
-        </div>
-      </aside>
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <UserMenu
+                isAuthenticated={isAuthenticated}
+                onSignIn={() => login("/admin")}
+                onSignOut={() => logout()}
+              />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <span className="text-sm font-semibold">SELIA Console</span>
+        </header>
+
         <DemoBanner />
 
-        {/* Mobile brand strip */}
-        <div className="flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
-          <span className="text-sm font-bold">SELIA Console</span>
-          {isAuthenticated ? (
-            <button onClick={() => logout()} className="text-sm text-muted-foreground">
-              Изход
-            </button>
-          ) : (
-            <button onClick={() => login("/admin")} className="text-sm text-muted-foreground">
-              Вход
-            </button>
-          )}
-        </div>
-
-        <main className="flex-1 p-6 lg:p-8">
-          <div className="mx-auto max-w-5xl">
+        <main className="flex-1 p-4 lg:p-8">
+          <div className="mx-auto w-full max-w-6xl">
             <AdminGate
               authorized={authorized}
               loading={me.isLoading}
@@ -120,8 +154,84 @@ export function AdminLayout() {
             </AdminGate>
           </div>
         </main>
-      </div>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+/** Sidebar-footer account control: profile + sign out, or a sign-in button. */
+function UserMenu({
+  isAuthenticated,
+  onSignIn,
+  onSignOut,
+}: {
+  isAuthenticated: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
+}) {
+  const profile = useMyProfile(isAuthenticated);
+
+  if (!isAuthenticated) {
+    return (
+      <SidebarMenuButton tooltip="Вход" onClick={onSignIn}>
+        <LogIn />
+        <span>Вход</span>
+      </SidebarMenuButton>
+    );
+  }
+
+  const p = profile.data;
+  const name =
+    [p?.givenName, p?.familyName].filter(Boolean).join(" ") ||
+    p?.name ||
+    p?.username ||
+    "Организатор";
+  const initials = name.charAt(0).toUpperCase() || "?";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <SidebarMenuButton
+          size="lg"
+          className="data-[state=open]:bg-sidebar-accent"
+        >
+          <Avatar className="size-8 rounded-lg">
+            {p?.avatar ? <AvatarImage src={p.avatar} alt={name} /> : null}
+            <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="grid flex-1 text-left leading-tight">
+            <span className="truncate font-medium">{name}</span>
+            {p?.email ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {p.email}
+              </span>
+            ) : null}
+          </div>
+          <ChevronsUpDown className="ml-auto size-4" />
+        </SidebarMenuButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="grid leading-tight">
+            <span className="truncate font-medium">{name}</span>
+            {p?.email ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {p.email}
+              </span>
+            ) : null}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/">
+            <ArrowLeft /> Към таблото
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onSignOut}>
+          <LogOut /> Изход
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -150,7 +260,7 @@ function AdminGate({
         </CardHeader>
         <CardContent>
           <Button onClick={onSignIn}>
-            <LogIn className="h-4 w-4" /> Sign in
+            <LogIn /> Sign in
           </Button>
         </CardContent>
       </Card>

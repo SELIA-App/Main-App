@@ -19,7 +19,13 @@ import { ScoreParticipantDialog } from "@/ui/components/admin/ScoreParticipantDi
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
-import { Select } from "@/ui/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function ParticipantsPage() {
@@ -107,23 +113,27 @@ export function ParticipantsPage() {
         header: "Status",
         cell: ({ row }) => (
           <Select
-            className="h-8 w-32"
             value={row.original.registration.status}
-            onChange={(e) =>
+            onValueChange={(v) =>
               update.mutate(
                 {
                   id: row.original.registration.id,
-                  input: { status: e.target.value as RegistrationStatus },
+                  input: { status: v as RegistrationStatus },
                 },
                 { onError },
               )
             }
           >
-            {REGISTRATION_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {REGISTRATION_STATUS_LABELS[s]}
-              </option>
-            ))}
+            <SelectTrigger size="sm" className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REGISTRATION_STATUSES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {REGISTRATION_STATUS_LABELS[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         ),
       },

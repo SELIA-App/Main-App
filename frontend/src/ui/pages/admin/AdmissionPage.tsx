@@ -15,7 +15,13 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
-import { Select } from "@/ui/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { printBadge } from "@/ui/lib/printBadge";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
@@ -98,26 +104,29 @@ export function AdmissionPage() {
                 </div>
 
                 <Select
-                  className="h-9 w-32"
                   value={r.status}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     update.mutate(
                       {
                         id: r.id,
                         input: {
-                          status: e.target
-                            .value as (typeof REGISTRATION_STATUSES)[number],
+                          status: v as (typeof REGISTRATION_STATUSES)[number],
                         },
                       },
                       { onError },
                     )
                   }
                 >
-                  {REGISTRATION_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {REGISTRATION_STATUS_LABELS[s]}
-                    </option>
-                  ))}
+                  <SelectTrigger size="sm" className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REGISTRATION_STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {REGISTRATION_STATUS_LABELS[s]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
 
                 <label className="flex items-center gap-2 text-sm font-medium">

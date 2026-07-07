@@ -25,7 +25,16 @@ import {
 } from "../ui/form";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
+
+// Radix Select can't use "" as an item value; this sentinel represents "no type".
+const NO_TYPE = "__none__";
 
 const schema = z
   .object({
@@ -145,16 +154,26 @@ export function EventFormDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Event type</FormLabel>
-                  <FormControl>
-                    <Select {...field}>
-                      <option value="">— No type —</option>
+                  <Select
+                    value={field.value || NO_TYPE}
+                    onValueChange={(v) =>
+                      field.onChange(v === NO_TYPE ? "" : v)
+                    }
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={NO_TYPE}>— No type —</SelectItem>
                       {(types.data ?? []).map((t) => (
-                        <option key={t.id} value={t.id}>
+                        <SelectItem key={t.id} value={t.id}>
                           {t.name}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </Select>
-                  </FormControl>
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
@@ -165,13 +184,18 @@ export function EventFormDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
-                  <FormControl>
-                    <Select {...field}>
-                      <option value="draft">draft</option>
-                      <option value="open">open</option>
-                      <option value="closed">closed</option>
-                    </Select>
-                  </FormControl>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="draft">Draft</SelectItem>
+                      <SelectItem value="open">Open</SelectItem>
+                      <SelectItem value="closed">Closed</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

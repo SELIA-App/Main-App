@@ -47,7 +47,13 @@ import {
   FormMessage,
 } from "../components/ui/form";
 import { Input } from "../components/ui/input";
-import { Select } from "../components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 
 const SCHOOL_ROLES = ["student", "teacher", "director"];
 const STEP_LABELS = ["Вход", "Профил", "Детайли", "Плащане"];
@@ -214,17 +220,21 @@ export function RegisterPage() {
             <label className="mb-2 block text-sm font-medium">Събитие</label>
             <Select
               value={eventId}
-              onChange={(e) => {
-                setEventId(e.target.value);
+              onValueChange={(v) => {
+                setEventId(v);
                 setEditing(false);
               }}
             >
-              <option value="">Изберете събитие…</option>
-              {(events.data ?? []).map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.name}
-                </option>
-              ))}
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Изберете събитие…" />
+              </SelectTrigger>
+              <SelectContent>
+                {(events.data ?? []).map((ev) => (
+                  <SelectItem key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </CardContent>
         </Card>
@@ -452,25 +462,30 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Град</FormLabel>
-                      <FormControl>
-                        <Select
-                          {...field}
-                          disabled={cities.isLoading}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            form.setValue("schoolId", "");
-                          }}
-                        >
-                          <option value="">
-                            {cities.isLoading ? "Зареждане…" : "Изберете град…"}
-                          </option>
+                      <Select
+                        value={field.value}
+                        onValueChange={(v) => {
+                          field.onChange(v);
+                          form.setValue("schoolId", "");
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full" disabled={cities.isLoading}>
+                            <SelectValue
+                              placeholder={
+                                cities.isLoading ? "Зареждане…" : "Изберете град…"
+                              }
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {(cities.data ?? []).map((c) => (
-                            <option key={c.settlement} value={c.settlement}>
+                            <SelectItem key={c.settlement} value={c.settlement}>
                               {c.settlement}
-                            </option>
+                            </SelectItem>
                           ))}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -483,30 +498,33 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Роля</FormLabel>
-                      <FormControl>
-                        <Select
-                          {...field}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            field.onChange(e);
-                            if (!SCHOOL_ROLES.includes(v))
-                              form.setValue("schoolId", "");
-                            if (v !== "student") {
-                              form.setValue("categoryId", "");
-                              form.setValue("grade", "");
-                            }
-                          }}
-                        >
-                          <option value="">Изберете роля…</option>
+                      <Select
+                        value={field.value}
+                        onValueChange={(v) => {
+                          field.onChange(v);
+                          if (!SCHOOL_ROLES.includes(v))
+                            form.setValue("schoolId", "");
+                          if (v !== "student") {
+                            form.setValue("categoryId", "");
+                            form.setValue("grade", "");
+                          }
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Изберете роля…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {Object.entries(PARTICIPATION_ROLE_LABELS).map(
                             ([v, label]) => (
-                              <option key={v} value={v}>
+                              <SelectItem key={v} value={v}>
                                 {label}
-                              </option>
+                              </SelectItem>
                             ),
                           )}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -525,25 +543,31 @@ function RegistrationWizard({
                     render={({ field }) => (
                       <FormItem className="sm:col-span-2">
                         <FormLabel>Училище</FormLabel>
-                        <FormControl>
-                          <Select
-                            {...field}
-                            disabled={!city || schools.isLoading}
-                          >
-                            <option value="">
-                              {!city
-                                ? "Първо изберете град"
-                                : schools.isLoading
-                                  ? "Зареждане…"
-                                  : "Изберете училище…"}
-                            </option>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger
+                              className="w-full"
+                              disabled={!city || schools.isLoading}
+                            >
+                              <SelectValue
+                                placeholder={
+                                  !city
+                                    ? "Първо изберете град"
+                                    : schools.isLoading
+                                      ? "Зареждане…"
+                                      : "Изберете училище…"
+                                }
+                              />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
                             {(schools.data ?? []).map((sc) => (
-                              <option key={sc.id} value={sc.id}>
+                              <SelectItem key={sc.id} value={sc.id}>
                                 {sc.fullName}
-                              </option>
+                              </SelectItem>
                             ))}
-                          </Select>
-                        </FormControl>
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -564,25 +588,31 @@ function RegistrationWizard({
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Категория</FormLabel>
-                          <FormControl>
-                            <Select
-                              {...field}
-                              disabled={categories.isLoading}
-                              onChange={(e) => {
-                                field.onChange(e);
-                                // Re-check the grade against the new category's brackets.
-                                if (form.getValues("grade"))
-                                  void form.trigger("grade");
-                              }}
-                            >
-                              <option value="">Изберете категория…</option>
+                          <Select
+                            value={field.value}
+                            onValueChange={(v) => {
+                              field.onChange(v);
+                              // Re-check the grade against the new category's brackets.
+                              if (form.getValues("grade"))
+                                void form.trigger("grade");
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger
+                                className="w-full"
+                                disabled={categories.isLoading}
+                              >
+                                <SelectValue placeholder="Изберете категория…" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
                               {(categories.data ?? []).map((c) => (
-                                <option key={c.id} value={c.id}>
+                                <SelectItem key={c.id} value={c.id}>
                                   {c.name}
-                                </option>
+                                </SelectItem>
                               ))}
-                            </Select>
-                          </FormControl>
+                            </SelectContent>
+                          </Select>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -645,16 +675,20 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Тениска</FormLabel>
-                      <FormControl>
-                        <Select {...field}>
-                          <option value="">Изберете размер…</option>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Изберете размер…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {TSHIRT_SIZES.map((s) => (
-                            <option key={s} value={s}>
+                            <SelectItem key={s} value={s}>
                               {s.toUpperCase()}
-                            </option>
+                            </SelectItem>
                           ))}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -666,25 +700,28 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Настаняване</FormLabel>
-                      <FormControl>
-                        <Select
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            if (e.target.value !== "organized")
-                              form.setValue("diet", "");
-                          }}
-                        >
-                          <option value="">Изберете…</option>
+                      <Select
+                        value={field.value}
+                        onValueChange={(v) => {
+                          field.onChange(v);
+                          if (v !== "organized") form.setValue("diet", "");
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Изберете…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {Object.entries(ACCOMMODATION_LABELS).map(
                             ([v, label]) => (
-                              <option key={v} value={v}>
+                              <SelectItem key={v} value={v}>
                                 {label}
-                              </option>
+                              </SelectItem>
                             ),
                           )}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -696,18 +733,22 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Транспорт</FormLabel>
-                      <FormControl>
-                        <Select {...field}>
-                          <option value="">Изберете…</option>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Изберете…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {Object.entries(TRANSPORTATION_LABELS).map(
                             ([v, label]) => (
-                              <option key={v} value={v}>
+                              <SelectItem key={v} value={v}>
                                 {label}
-                              </option>
+                              </SelectItem>
                             ),
                           )}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -737,16 +778,20 @@ function RegistrationWizard({
                     render={({ field }) => (
                       <FormItem className="sm:col-span-2">
                         <FormLabel>Хранене</FormLabel>
-                        <FormControl>
-                          <Select {...field}>
-                            <option value="">Изберете…</option>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Изберете…" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
                             {Object.entries(DIET_LABELS).map(([v, label]) => (
-                              <option key={v} value={v}>
+                              <SelectItem key={v} value={v}>
                                 {label}
-                              </option>
+                              </SelectItem>
                             ))}
-                          </Select>
-                        </FormControl>
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -765,27 +810,31 @@ function RegistrationWizard({
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
                       <FormLabel>Кой плаща</FormLabel>
-                      <FormControl>
-                        <Select
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            if (!INVOICE_PAYERS.includes(e.target.value)) {
-                              form.setValue("benefactorEik", "");
-                              form.setValue("benefactorCompanyName", "");
-                            }
-                          }}
-                        >
-                          <option value="">Изберете…</option>
+                      <Select
+                        value={field.value}
+                        onValueChange={(v) => {
+                          field.onChange(v);
+                          if (!INVOICE_PAYERS.includes(v)) {
+                            form.setValue("benefactorEik", "");
+                            form.setValue("benefactorCompanyName", "");
+                          }
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Изберете…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
                           {Object.entries(BENEFACTOR_LABELS)
                             .filter(([v]) => v !== "none")
                             .map(([v, label]) => (
-                              <option key={v} value={v}>
+                              <SelectItem key={v} value={v}>
                                 {label}
-                              </option>
+                              </SelectItem>
                             ))}
-                        </Select>
-                      </FormControl>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
