@@ -181,6 +181,13 @@ function eventParamFromUrl(): string {
   return new URLSearchParams(window.location.search).get("event") ?? "";
 }
 
+/** Step to resume on, from `?step=` — set when returning from the login redirect. */
+function stepParamFromUrl(): number {
+  if (typeof window === "undefined") return 0;
+  const n = Number(new URLSearchParams(window.location.search).get("step"));
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
 export function RegisterPage() {
   const { isAuthenticated } = useAuth();
   const events = useEvents();
@@ -353,7 +360,19 @@ function RegistrationWizard({
   onSubmitted: () => void;
 }) {
   const { isAuthenticated, login } = useAuth();
-  const [step, setStep] = useState(0);
+  // Resume at the step encoded in the URL when returning from the login redirect.
+  const [step, setStep] = useState(() =>
+    Math.min(stepParamFromUrl(), STEP_LABELS.length - 1),
+  );
+
+  // Consume the one-shot `?step=` hint so a later reload doesn't re-jump.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("step")) {
+      url.searchParams.delete("step");
+      window.history.replaceState({}, "", url);
+    }
+  }, []);
   const form = useForm<Values>({
     // Editing starts from the saved record; a fresh registration restores any
     // in-progress draft for this event.
@@ -444,7 +463,18 @@ function RegistrationWizard({
                     <p className="text-sm text-muted-foreground">
                       Влезте или създайте акаунт, за да продължите.
                     </p>
-                    <Button type="button" onClick={() => login("/register")}>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        // Return to this event's form, resuming past the account
+                        // step (the draft restores what was already typed).
+                        const params = new URLSearchParams(
+                          window.location.search,
+                        );
+                        params.set("step", "1");
+                        login(`/register?${params.toString()}`);
+                      }}
+                    >
                       <LogIn className="h-4 w-4" /> Вход / Регистрация
                     </Button>
                   </div>

@@ -1,20 +1,21 @@
 import { useHandleSignInCallback } from "@logto/react";
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { takePostLoginRedirect } from "../hooks/useAuth";
 
+/**
+ * Only follow app-internal absolute paths, so the stashed redirect can't be
+ * turned into an open redirect (`//evil.com`, `https://…`, protocol-relative).
+ */
+function safeInternalPath(target: string): string {
+  return target.startsWith("/") && !target.startsWith("//") ? target : "/";
+}
+
 export function CallbackPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { isLoading } = useHandleSignInCallback(() => {
-    const target = takePostLoginRedirect();
-    // Allowlist to the app's routes (typed navigation).
-    navigate({
-      to:
-        target === "/admin"
-          ? "/admin"
-          : target === "/register"
-            ? "/register"
-            : "/",
-    });
+    // Return the user exactly where they triggered sign-in (path + query),
+    // e.g. /register?event=…&step=1 or /admin/events/$slug/participants.
+    router.history.push(safeInternalPath(takePostLoginRedirect()));
   });
 
   return (
