@@ -1,48 +1,298 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useCategories } from "@/application/events";
+import {
+  useCreatePhase,
+  useDeletePhase,
+  usePhases,
+  useScoringConfigs,
+  useUpsertScoringConfig,
+} from "@/application/scoringAdmin";
+import type { CategoryDto, EventScoringConfigDto } from "@/core/entities";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/card";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/ui/components/ui/card";
+import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
-/**
- * Read-only summary of how each category in this event is scored. The criteria
- * themselves are edited on the category under Defaults → Catalog.
- */
+const errMessage = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong";
+
 export function EventScoringPage() {
   const { eventId } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
 
-  if (categories.isLoading) return <Skeleton className="h-40 w-full" />;
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Scoring"
+        description="Configure how each category is scored — settings, phases, and criteria."
+      />
+
+      <ConfigCard
+        eventId={eventId}
+        scored={scored}
+        loading={categories.isLoading}
+      />
+      <PhasesCard eventId={eventId} />
+      <CriteriaSummaryCard scored={scored} loading={categories.isLoading} />
+    </div>
+  );
+}
+
+// ---- Per-category settings (pointStep / maxExaminers / topN) ----
+
+function ConfigCard({
+  eventId,
+  scored,
+  loading,
+}: {
+  eventId: string;
+  scored: CategoryDto[];
+  loading: boolean;
+}) {
+  const configs = useScoringConfigs(eventId || undefined);
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Scoring criteria are configured per category under{" "}
-        <Link to="/admin/catalog" className="text-primary hover:underline">
-          Defaults
-        </Link>
-        .
-      </p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Category settings</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        {loading || configs.isLoading ? (
+          <Skeleton className="m-6 h-24" />
+        ) : scored.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+            No scored categories in this event yet.
+          </p>
+        ) : (
+          <div className="divide-y">
+            <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
+              <span>Category</span>
+              <span className="text-right">Point step</span>
+              <span className="text-right">Max examiners</span>
+              <span className="text-right">Top-N</span>
+              <span />
+            </div>
+            {scored.map((c) => (
+              <CategoryConfigRow
+                key={c.id}
+                eventId={eventId}
+                category={c}
+                config={(configs.data ?? []).find(
+                  (cfg) =>
+                    cfg.categoryId === c.id && cfg.subcategoryId === null,
+                )}
+              />
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
-      {scored.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+function CategoryConfigRow({
+  eventId,
+  category,
+  config,
+}: {
+  eventId: string;
+  category: CategoryDto;
+  config: EventScoringConfigDto | undefined;
+}) {
+  const upsert = useUpsertScoringConfig(eventId);
+  const [pointStep, setPointStep] = useState(String(config?.pointStep ?? 0.5));
+  const [maxExaminers, setMaxExaminers] = useState(
+    String(config?.maxExaminers ?? 2),
+  );
+  const [topN, setTopN] = useState(
+    config?.topN != null ? String(config.topN) : "",
+  );
+
+  const onSave = () => {
+    upsert.mutate(
+      {
+        categoryId: category.id,
+        subcategoryId: null,
+        pointStep: Number(pointStep),
+        maxExaminers: Number(maxExaminers),
+        topN: topN.trim() === "" ? null : Number(topN),
+      },
+      {
+        onSuccess: () => toast.success(`Saved “${category.name}”`),
+        onError: (e) => toast.error(errMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-3">
+      <span className="font-medium">{category.name}</span>
+      <Input
+        type="number"
+        step="0.1"
+        min="0"
+        className="text-right tabular-nums"
+        value={pointStep}
+        onChange={(e) => setPointStep(e.target.value)}
+      />
+      <Input
+        type="number"
+        min="0"
+        className="text-right tabular-nums"
+        value={maxExaminers}
+        onChange={(e) => setMaxExaminers(e.target.value)}
+      />
+      <Input
+        type="number"
+        min="1"
+        placeholder="—"
+        className="text-right tabular-nums"
+        value={topN}
+        onChange={(e) => setTopN(e.target.value)}
+      />
+      <Button size="sm" onClick={onSave} disabled={upsert.isPending}>
+        Save
+      </Button>
+    </div>
+  );
+}
+
+// ---- Phases ----
+
+function PhasesCard({ eventId }: { eventId: string }) {
+  const phases = usePhases(eventId || undefined);
+  const create = useCreatePhase(eventId);
+  const del = useDeletePhase(eventId);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+
+  const onAdd = () => {
+    create.mutate(
+      { name, slug, order: (phases.data?.length ?? 0) + 1 },
+      {
+        onSuccess: () => {
+          toast.success("Phase added");
+          setName("");
+          setSlug("");
+        },
+        onError: (e) => toast.error(errMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Phases</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Input
+            placeholder="Name (e.g. Standard)"
+            className="w-48"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Input
+            placeholder="slug (e.g. standard)"
+            className="w-48"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+          />
+          <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
+            Add phase
+          </Button>
+        </div>
+
+        {phases.isLoading ? (
+          <Skeleton className="h-16" />
+        ) : (phases.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No phases. Criteria without a phase are grouped as “none”.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-md border">
+            {phases.data!.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center justify-between gap-4 px-4 py-2"
+              >
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="font-medium">{p.name}</span>
+                  <span className="text-muted-foreground">{p.slug}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete phase"
+                  onClick={() =>
+                    del.mutate(p.id, {
+                      onError: (e) => toast.error(errMessage(e)),
+                    })
+                  }
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---- Read-only criteria summary (edited via the category scoreTemplate) ----
+
+function CriteriaSummaryCard({
+  scored,
+  loading,
+}: {
+  scored: CategoryDto[];
+  loading: boolean;
+}) {
+  if (loading) return <Skeleton className="h-40 w-full" />;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Criteria</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Criteria are edited per category under{" "}
+          <Link to="/admin/catalog" className="text-primary hover:underline">
+            Defaults
+          </Link>
+          .
+        </p>
+        {scored.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
             No categories in this event are scored yet.
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {scored.map((c) => (
-            <Card key={c.id}>
-              <CardHeader>
-                <CardTitle className="text-base">{c.name}</CardTitle>
-              </CardHeader>
-              <CardContent>
+          </p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {scored.map((c) => (
+              <div key={c.id} className="rounded-md border p-4">
+                <div className="mb-2 font-medium">{c.name}</div>
                 <ul className="divide-y text-sm">
                   {c.scoreTemplate!.criteria.map((crit, i) => (
-                    <li key={i} className="flex items-center justify-between py-2">
+                    <li
+                      key={i}
+                      className="flex items-center justify-between py-2"
+                    >
                       <span className="flex items-center gap-2">
                         {crit.label}
                         <Badge
@@ -62,11 +312,11 @@ export function EventScoringPage() {
                     </li>
                   ))}
                 </ul>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

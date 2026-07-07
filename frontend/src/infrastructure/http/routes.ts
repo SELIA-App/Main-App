@@ -47,6 +47,21 @@ export const apiRoutes = {
       `/registrations/${registrationId}/scores`,
     finishScores: (registrationId: string) =>
       `/registrations/${registrationId}/scores/finish`,
+    queue: "/me/scoring-queue",
+  },
+  scoringAdmin: {
+    judges: "/judges",
+    jury: (eventId: string) => `/events/${eventId}/jury`,
+    juryById: (id: string) => `/jury/${id}`,
+    config: (eventId: string) => `/events/${eventId}/scoring-config`,
+    phases: (eventId: string) => `/events/${eventId}/phases`,
+    phaseById: (id: string) => `/phases/${id}`,
+  },
+  scoringResults: {
+    category: (eventId: string, categoryId: string) =>
+      `/events/${eventId}/categories/${categoryId}/results`,
+    subcategory: (eventId: string, subcategoryId: string) =>
+      `/events/${eventId}/subcategories/${subcategoryId}/results`,
   },
   me: {
     principal: "/me",

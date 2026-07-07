@@ -16,7 +16,10 @@ import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
 import { AdmissionPage } from "./pages/admin/AdmissionPage";
 import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
 import { EventScoringPage } from "./pages/admin/EventScoringPage";
+import { JuryAssignmentsPage } from "./pages/admin/JuryAssignmentsPage";
+import { ResultsPage } from "./pages/admin/ResultsPage";
 import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
+import { JudgeScoringPage } from "./pages/JudgeScoringPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -94,10 +97,29 @@ const eventScoringRoute = createRoute({
   component: EventScoringPage,
 });
 
+const eventJuryRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "jury",
+  component: JuryAssignmentsPage,
+});
+
+const eventResultsRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "results",
+  component: ResultsPage,
+});
+
 const eventSettingsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "settings",
   component: EventSettingsPage,
+});
+
+// Judge-facing scoring view (top-level; gated on manage:scores inside the page).
+const judgeScoringRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/scoring",
+  component: JudgeScoringPage,
 });
 
 const callbackRoute = createRoute({
@@ -109,6 +131,7 @@ const callbackRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
+  judgeScoringRoute,
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,
@@ -118,6 +141,8 @@ const routeTree = rootRoute.addChildren([
       eventAdmissionRoute,
       eventCategoriesRoute,
       eventScoringRoute,
+      eventJuryRoute,
+      eventResultsRoute,
       eventSettingsRoute,
     ]),
   ]),

@@ -4,4 +4,6 @@ export * from "./category-gateway";
 export * from "./school-gateway";
 export * from "./registration-gateway";
 export * from "./scoring-gateway";
+export * from "./scoring-admin-gateway";
+export * from "./scoring-results-gateway";
 export * from "./me-gateway";

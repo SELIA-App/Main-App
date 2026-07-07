@@ -14,6 +14,7 @@ export class ApiError extends Error {
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  put<T>(path: string, body?: unknown): Promise<T>;
   patch<T>(path: string, body?: unknown): Promise<T>;
   del<T>(path: string): Promise<T>;
   /** Wire the auth token source (bridged from the Logto SDK at runtime). */
@@ -43,7 +44,7 @@ export function createApiClient(baseUrl = "/api"): ApiClient {
   });
 
   async function request<T>(
-    method: "get" | "post" | "patch" | "delete",
+    method: "get" | "post" | "put" | "patch" | "delete",
     path: string,
     body?: unknown,
   ): Promise<T> {
@@ -60,6 +61,7 @@ export function createApiClient(baseUrl = "/api"): ApiClient {
   return {
     get: (path) => request("get", path),
     post: (path, body) => request("post", path, body),
+    put: (path, body) => request("put", path, body),
     patch: (path, body) => request("patch", path, body),
     del: (path) => request("delete", path),
     setTokenProvider: (provider) => {

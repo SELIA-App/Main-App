@@ -21,6 +21,7 @@ import {
   removeJuryAssignmentFn,
 } from "../../app/scoring/juryFns";
 import { copyScoringConfigFn } from "../../app/scoring/copyScoringConfigFn";
+import { listJudgesFn } from "../../app/scoring/listJudgesFn";
 import {
   assignRegistrationToGroupFn,
   createParticipantGroupFn,
@@ -61,6 +62,15 @@ export function registerScoringConfigRoutes(
     loggerService: dependencies.loggerService,
   });
   const admin = [authenticate, requireScopes("manage:events")] as const;
+
+  // --- Judge directory ------------------------------------------------------
+  // Users eligible to be assigned as jury (Logto role grants manage:scores).
+  app.get("/judges", ...admin, async (c) => {
+    const judges = await listJudgesFn({
+      participantDirectory: dependencies.participantDirectory,
+    });
+    return c.json({ judges });
+  });
 
   // --- Phases ---------------------------------------------------------------
   app.get("/events/:eventId/phases", ...admin, async (c) => {

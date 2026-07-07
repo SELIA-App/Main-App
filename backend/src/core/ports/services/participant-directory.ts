@@ -36,4 +36,9 @@ export interface ParticipantProfile {
  */
 export interface ParticipantDirectory {
   findById(subject: string): Promise<ParticipantProfile | null>;
+  /**
+   * All users whose roles grant the given API scope (e.g. `manage:scores` to
+   * list judges). Resolved via the Management API's roles → scopes → users.
+   */
+  listByScope(scopeName: string): Promise<ParticipantProfile[]>;
 }

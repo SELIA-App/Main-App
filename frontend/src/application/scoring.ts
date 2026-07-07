@@ -31,7 +31,18 @@ export function useFinishScores(registrationId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => gateways.scoring.finish(registrationId),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
+      qc.invalidateQueries({ queryKey: qk.scoringQueue });
+    },
+  });
+}
+
+/** The caller's own scoring queue (assigned participants, grouped by event). */
+export function useScoringQueue(enabled = true) {
+  return useQuery({
+    queryKey: qk.scoringQueue,
+    queryFn: () => gateways.scoring.getQueue(),
+    enabled,
   });
 }

@@ -71,10 +71,50 @@ function toProfile(user: LogtoUser): ParticipantProfile {
  * ParticipantDirectory backed by Logto's Management API, authenticated with the
  * service's own M2M token. Reads are on demand — nothing is persisted here.
  */
+interface LogtoRole {
+  id: string;
+  name: string;
+}
+
+interface LogtoScope {
+  id: string;
+  name: string;
+}
+
 export function createLogtoParticipantDirectory(
   config: LogtoParticipantDirectoryConfig,
 ): ParticipantDirectory {
-  const usersEndpoint = `${normalizeEndpoint(config.endpoint)}/api/users`;
+  const base = normalizeEndpoint(config.endpoint);
+  const usersEndpoint = `${base}/api/users`;
+
+  async function getJson<T>(path: string): Promise<T> {
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(`${base}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    return (await response.json()) as T;
+  }
+
+  // Logto caps page_size at 100 and validates the page params, so page through
+  // explicitly (page is 1-based) until a short page signals the end.
+  async function getAllPaged<T>(path: string): Promise<T[]> {
+    const pageSize = 100;
+    const out: T[] = [];
+    for (let page = 1; ; page += 1) {
+      const batch = await getJson<T[]>(
+        `${path}?page=${page}&page_size=${pageSize}`,
+      );
+      out.push(...batch);
+      if (batch.length < pageSize) break;
+    }
+    return out;
+  }
 
   return {
     async findById(subject: string): Promise<ParticipantProfile | null> {
@@ -96,6 +136,27 @@ export function createLogtoParticipantDirectory(
 
       const user = (await response.json()) as LogtoUser;
       return toProfile(user);
+    },
+
+    async listByScope(scopeName: string): Promise<ParticipantProfile[]> {
+      // Roles → their scopes → the roles that grant this scope → their users.
+      const roles = await getAllPaged<LogtoRole>("/api/roles");
+      const granting: string[] = [];
+      for (const role of roles) {
+        const scopes = await getAllPaged<LogtoScope>(
+          `/api/roles/${encodeURIComponent(role.id)}/scopes`,
+        );
+        if (scopes.some((s) => s.name === scopeName)) granting.push(role.id);
+      }
+
+      const byId = new Map<string, ParticipantProfile>();
+      for (const roleId of granting) {
+        const users = await getAllPaged<LogtoUser>(
+          `/api/roles/${encodeURIComponent(roleId)}/users`,
+        );
+        for (const user of users) byId.set(user.id, toProfile(user));
+      }
+      return [...byId.values()];
     },
   };
 }

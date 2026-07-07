@@ -30,5 +30,12 @@ export function getJuryAssignmentRepository(
         ],
       });
     },
+    listBySubject(jurySubject: string) {
+      return base.getAll({
+        constraints: [
+          { field: "jurySubject", operator: "eq", value: jurySubject },
+        ],
+      });
+    },
   };
 }

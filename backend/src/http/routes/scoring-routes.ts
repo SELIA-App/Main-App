@@ -11,6 +11,7 @@ import {
   ScoringAccessError,
   submitScoresFn,
 } from "../../app/scoring/juryScoringFns";
+import { getMyScoringQueueFn } from "../../app/scoring/scoringQueueFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { scoreSubmitSchema } from "../../core";
 import {
@@ -42,6 +43,15 @@ export function registerScoringRoutes(
     scoreRepository: dependencies.scoreRepository,
   };
 
+  const queueDeps = {
+    juryAssignmentRepository: dependencies.juryAssignmentRepository,
+    registrationRepository: dependencies.registrationRepository,
+    scoreRepository: dependencies.scoreRepository,
+    eventRepository: dependencies.eventRepository,
+    categoryRepository: dependencies.categoryRepository,
+    subcategoryRepository: dependencies.subcategoryRepository,
+  };
+
   // Map domain errors to HTTP. Rethrow unknown errors for the global handler.
   const toStatus = (error: unknown): 400 | 403 | 404 | 409 | null => {
     if (error instanceof RegistrationNotFoundError) return 404;
@@ -56,6 +66,21 @@ export function registerScoringRoutes(
     }
     return null;
   };
+
+  // A judge's own queue: every participant they're assigned to score, grouped
+  // by event, with their progress. The entry point for the judge-facing view.
+  app.get(
+    "/me/scoring-queue",
+    authenticate,
+    requireScopes("manage:scores"),
+    async (c) => {
+      const queue = await getMyScoringQueueFn(
+        { jurySubject: c.get("principal").subject },
+        queueDeps,
+      );
+      return c.json(queue);
+    },
+  );
 
   app.get(
     "/registrations/:registrationId/scoring",

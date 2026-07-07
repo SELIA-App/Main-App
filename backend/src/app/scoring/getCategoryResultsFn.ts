@@ -34,6 +34,8 @@ export interface ScopeResults {
   scope: { eventId: string; categoryId: string; subcategoryId: string | null };
   criteria: Criterion[];
   results: CategoryResults;
+  /** Registration id → code, so results can be displayed without a second call. */
+  registrations: { id: string; code: string }[];
 }
 
 const toEngineCriterion = (c: Criterion): EngineCriterion => ({
@@ -103,7 +105,12 @@ async function computeScopeResults(
     topN: config?.topN ?? null,
   });
 
-  return { scope, criteria, results };
+  return {
+    scope,
+    criteria,
+    results,
+    registrations: registrations.map((r) => ({ id: r.id, code: r.code })),
+  };
 }
 
 export function getCategoryResultsFn(

@@ -18,6 +18,16 @@ export const qk = {
     ["events", eventId, "registration", "me"] as const,
   scoringContext: (registrationId: string) =>
     ["registrations", registrationId, "scoring"] as const,
+  scoringQueue: ["me", "scoring-queue"] as const,
+  judges: ["judges"] as const,
+  jury: (eventId: string) => ["events", eventId, "jury"] as const,
+  scoringConfigs: (eventId: string) =>
+    ["events", eventId, "scoring-config"] as const,
+  phases: (eventId: string) => ["events", eventId, "phases"] as const,
+  categoryResults: (eventId: string, categoryId: string) =>
+    ["events", eventId, "results", "category", categoryId] as const,
+  subcategoryResults: (eventId: string, subcategoryId: string) =>
+    ["events", eventId, "results", "subcategory", subcategoryId] as const,
   me: ["me"] as const,
   myProfile: ["me", "profile"] as const,
 };
