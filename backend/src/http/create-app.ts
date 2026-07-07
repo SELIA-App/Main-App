@@ -13,6 +13,9 @@ import { registerMeRoutes } from "./routes/me-routes";
 import { registerRegistrationRoutes } from "./routes/registration-routes";
 import { registerSchoolRoutes } from "./routes/school-routes";
 import { registerScoringRoutes } from "./routes/scoring-routes";
+import { registerScoringConfigRoutes } from "./routes/scoring-config-routes";
+import { registerScoringResultsRoutes } from "./routes/scoring-results-routes";
+import { registerScoringIngestRoutes } from "./routes/scoring-ingest-routes";
 import type { AppEnv } from "./types";
 
 /** The REST API, mounted under /api. */
@@ -40,6 +43,9 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
   registerRegistrationRoutes(api, dependencies);
   registerSchoolRoutes(api, dependencies);
   registerScoringRoutes(api, dependencies);
+  registerScoringConfigRoutes(api, dependencies);
+  registerScoringResultsRoutes(api, dependencies);
+  registerScoringIngestRoutes(api, dependencies);
 
   return api;
 }

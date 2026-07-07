@@ -1,5 +1,6 @@
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -266,6 +267,11 @@ export const registrations = pgTable(
     schoolId: uuid("school_id").references(() => schools.id, {
       onDelete: "set null",
     }),
+    /** Team/group membership (e.g. an IT project team), for group scoring. */
+    participantGroupId: uuid("participant_group_id").references(
+      () => participantGroups.id,
+      { onDelete: "set null" },
+    ),
     region: text("region"),
     settlement: text("settlement"),
     diet: diet("diet"),
@@ -303,10 +309,16 @@ export const registrations = pgTable(
   ],
 );
 
+export const scoreSource = pgEnum("score_source", [
+  "jury",
+  "automatic",
+  "moodle",
+]);
+
 /**
- * A score for a registration (one-per-registration; enforced by the unique
- * index). SKELETON shape — see `core/entities/score.ts`. Extend with a rubric /
- * judge / lifecycle when the scoring domain is fleshed out.
+ * A single score: one jury member's (or external system's) value for one
+ * criterion of one registration. Totals/rankings are derived by the scoring
+ * engine — nothing aggregate is stored here.
  */
 export const scores = pgTable(
   "scores",
@@ -315,8 +327,14 @@ export const scores = pgTable(
     registrationId: uuid("registration_id")
       .notNull()
       .references(() => registrations.id, { onDelete: "cascade" }),
-    points: integer("points").notNull(),
-    notes: text("notes"),
+    criterionId: uuid("criterion_id")
+      .notNull()
+      .references(() => criteria.id, { onDelete: "cascade" }),
+    /** Logto subject of the jury member, or a system subject for external scores. */
+    jurySubject: text("jury_subject").notNull(),
+    value: doublePrecision("value").notNull(),
+    isFinished: boolean("is_finished").notNull().default(false),
+    source: scoreSource("source").notNull().default("jury"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -324,5 +342,184 @@ export const scores = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [uniqueIndex("scores_registration_unique").on(table.registrationId)],
+  (table) => [
+    uniqueIndex("scores_registration_criterion_jury_unique").on(
+      table.registrationId,
+      table.criterionId,
+      table.jurySubject,
+    ),
+    index("scores_registration_finished_criterion_idx").on(
+      table.registrationId,
+      table.isFinished,
+      table.criterionId,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Scoring domain — configuration for jury/criteria scoring per event.
+// An Event IS the edition (a competition run), so scoring config, criteria,
+// phases and jury assignments all attach to an event.
+// ---------------------------------------------------------------------------
+
+export const participantGroupSource = pgEnum("participant_group_source", [
+  "git_gate",
+  "excel",
+  "manual",
+]);
+
+/** A round within an event (e.g. "standard", "top-n"). Criteria belong to a phase. */
+export const phases = pgTable(
+  "phases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    order: integer("order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("phases_event_slug_unique").on(table.eventId, table.slug)],
+);
+
+/**
+ * A scored criterion, scoped to an event + category (optionally a subcategory
+ * and/or phase). `isAutomatic` criteria are filled by external services
+ * (Git Gate / Moodle) rather than jury.
+ */
+export const criteria = pgTable(
+  "criteria",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
+      onDelete: "set null",
+    }),
+    phaseId: uuid("phase_id").references(() => phases.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    maxPoints: doublePrecision("max_points").notNull(),
+    isAutomatic: boolean("is_automatic").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("criteria_event_category_idx").on(table.eventId, table.categoryId),
+  ],
+);
+
+/**
+ * Per-(event, category[, subcategory]) scoring settings. Typed columns (not a
+ * JSON blob) — how the score is bounded and how many jury make a result official.
+ */
+export const eventScoringConfigs = pgTable(
+  "event_scoring_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
+      onDelete: "set null",
+    }),
+    pointStep: doublePrecision("point_step").notNull().default(0.5),
+    maxExaminers: integer("max_examiners").notNull().default(2),
+    topN: integer("top_n"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_scoring_configs_scope_unique").on(
+      table.eventId,
+      table.categoryId,
+      table.subcategoryId,
+    ),
+  ],
+);
+
+/** Assigns a jury member (Logto subject) to score a scope within an event. */
+export const juryAssignments = pgTable(
+  "jury_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
+      onDelete: "set null",
+    }),
+    phaseId: uuid("phase_id").references(() => phases.id, {
+      onDelete: "set null",
+    }),
+    jurySubject: text("jury_subject").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("jury_assignments_event_subject_idx").on(
+      table.eventId,
+      table.jurySubject,
+    ),
+  ],
+);
+
+/** A team/group of registrations (e.g. an IT project team from Git Gate). */
+export const participantGroups = pgTable(
+  "participant_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    externalId: text("external_id"),
+    name: text("name").notNull(),
+    source: participantGroupSource("source").notNull().default("manual"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("participant_groups_event_category_idx").on(
+      table.eventId,
+      table.categoryId,
+    ),
+  ],
 );

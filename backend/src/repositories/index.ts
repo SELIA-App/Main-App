@@ -10,6 +10,11 @@ import {
 } from "./school-repository";
 import { getSubcategoryRepository } from "./subcategory-repository";
 import { getScoreRepository } from "./score-repository";
+import { getCriterionRepository } from "./criterion-repository";
+import { getPhaseRepository } from "./phase-repository";
+import { getEventScoringConfigRepository } from "./event-scoring-config-repository";
+import { getJuryAssignmentRepository } from "./jury-assignment-repository";
+import { getParticipantGroupRepository } from "./participant-group-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -38,5 +43,20 @@ export const repositoryHost: RepositoryHost = {
   },
   getScoreRepository(databaseService: DatabaseService) {
     return getScoreRepository(databaseService);
+  },
+  getCriterionRepository(databaseService: DatabaseService) {
+    return getCriterionRepository(databaseService);
+  },
+  getPhaseRepository(databaseService: DatabaseService) {
+    return getPhaseRepository(databaseService);
+  },
+  getEventScoringConfigRepository(databaseService: DatabaseService) {
+    return getEventScoringConfigRepository(databaseService);
+  },
+  getJuryAssignmentRepository(databaseService: DatabaseService) {
+    return getJuryAssignmentRepository(databaseService);
+  },
+  getParticipantGroupRepository(databaseService: DatabaseService) {
+    return getParticipantGroupRepository(databaseService);
   },
 };

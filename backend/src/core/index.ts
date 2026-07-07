@@ -7,6 +7,13 @@ export * from "./entities/subcategory";
 export * from "./entities/school";
 export * from "./entities/registration";
 export * from "./entities/score";
+export * from "./entities/scoring/criterion";
+export * from "./entities/scoring/phase";
+export * from "./entities/scoring/scoring-config";
+export * from "./entities/scoring/jury-assignment";
+export * from "./entities/scoring/participant-group";
+export * from "./entities/scoring/results";
+export * from "./entities/scoring/ingest";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -29,6 +36,11 @@ export * from "./ports/repositories/registration-repository";
 export * from "./ports/repositories/participant-repository";
 export * from "./ports/repositories/school-repository";
 export * from "./ports/repositories/score-repository";
+export * from "./ports/repositories/criterion-repository";
+export * from "./ports/repositories/phase-repository";
+export * from "./ports/repositories/event-scoring-config-repository";
+export * from "./ports/repositories/jury-assignment-repository";
+export * from "./ports/repositories/participant-group-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

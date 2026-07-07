@@ -1,12 +1,18 @@
 import type { Hono } from "hono";
 import {
-  createScoreFn,
+  finishScoresFn,
+  getMyScoresFn,
+  getScoringContextFn,
+  MaxExaminersReachedError,
   RegistrationNotFoundError,
-  ScoreConflictError,
-} from "../../app/scoring/createScoreFn";
-import { getScoreByRegistrationFn } from "../../app/scoring/getScoreByRegistrationFn";
+  RegistrationNotScorableError,
+  ScoreNotFinishableError,
+  ScoreValidationError,
+  ScoringAccessError,
+  submitScoresFn,
+} from "../../app/scoring/juryScoringFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { scoreFormSchema } from "../../core";
+import { scoreSubmitSchema } from "../../core";
 import {
   createAuthMiddleware,
   requireScopes,
@@ -14,9 +20,9 @@ import {
 import type { AppEnv } from "../types";
 
 /**
- * Scoring endpoints (admin/judge-only). A score is one-per-registration.
- * - `manage:scores` to create a score.
- * - `read:scores` to read a registration's score.
+ * Jury scoring of a registration (one score per criterion per jury member).
+ * `manage:scores` + being assigned to the participant's scope are both required;
+ * the assignment check lives in the use case.
  */
 export function registerScoringRoutes(
   app: Hono<AppEnv>,
@@ -27,57 +33,125 @@ export function registerScoringRoutes(
     loggerService: dependencies.loggerService,
   });
 
-  app.post(
-    "/registrations/:registrationId/scores",
+  const scoringDeps = {
+    registrationRepository: dependencies.registrationRepository,
+    categoryRepository: dependencies.categoryRepository,
+    criterionRepository: dependencies.criterionRepository,
+    eventScoringConfigRepository: dependencies.eventScoringConfigRepository,
+    juryAssignmentRepository: dependencies.juryAssignmentRepository,
+    scoreRepository: dependencies.scoreRepository,
+  };
+
+  // Map domain errors to HTTP. Rethrow unknown errors for the global handler.
+  const toStatus = (error: unknown): 400 | 403 | 404 | 409 | null => {
+    if (error instanceof RegistrationNotFoundError) return 404;
+    if (error instanceof ScoringAccessError) return 403;
+    if (error instanceof ScoreValidationError) return 400;
+    if (
+      error instanceof RegistrationNotScorableError ||
+      error instanceof ScoreNotFinishableError ||
+      error instanceof MaxExaminersReachedError
+    ) {
+      return 409;
+    }
+    return null;
+  };
+
+  app.get(
+    "/registrations/:registrationId/scoring",
     authenticate,
     requireScopes("manage:scores"),
     async (c) => {
-      const parsed = scoreFormSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json(
-          { message: "Invalid score", issues: parsed.error.issues },
-          400,
-        );
-      }
       try {
-        const score = await createScoreFn(
+        const context = await getScoringContextFn(
           {
             registrationId: c.req.param("registrationId"),
-            form: parsed.data,
+            jurySubject: c.get("principal").subject,
           },
-          {
-            scoreRepository: dependencies.scoreRepository,
-            registrationRepository: dependencies.registrationRepository,
-          },
+          scoringDeps,
         );
-        return c.json({ score }, 201);
+        return c.json(context);
       } catch (error) {
-        if (error instanceof RegistrationNotFoundError) {
-          return c.json({ message: error.message }, 404);
-        }
-        if (error instanceof ScoreConflictError) {
-          return c.json({ message: error.message }, 409);
-        }
+        const status = toStatus(error);
+        if (status) return c.json({ message: (error as Error).message }, status);
         throw error;
       }
     },
   );
 
   app.get(
-    "/registrations/:registrationId/score",
+    "/registrations/:registrationId/my-scores",
     authenticate,
-    requireScopes("read:scores"),
+    requireScopes("manage:scores"),
     async (c) => {
-      const score = await getScoreByRegistrationFn(
-        { registrationId: c.req.param("registrationId") },
-        { scoreRepository: dependencies.scoreRepository },
-      );
-      if (!score) {
-        return c.json({ message: "Score not found" }, 404);
+      try {
+        const scores = await getMyScoresFn(
+          {
+            registrationId: c.req.param("registrationId"),
+            jurySubject: c.get("principal").subject,
+          },
+          scoringDeps,
+        );
+        return c.json({ scores });
+      } catch (error) {
+        const status = toStatus(error);
+        if (status) return c.json({ message: (error as Error).message }, status);
+        throw error;
       }
-      return c.json({ score });
+    },
+  );
+
+  app.post(
+    "/registrations/:registrationId/scores",
+    authenticate,
+    requireScopes("manage:scores"),
+    async (c) => {
+      const parsed = scoreSubmitSchema.safeParse(
+        await c.req.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return c.json(
+          { message: "Invalid scores", issues: parsed.error.issues },
+          400,
+        );
+      }
+      try {
+        const scores = await submitScoresFn(
+          {
+            registrationId: c.req.param("registrationId"),
+            jurySubject: c.get("principal").subject,
+            items: parsed.data.scores,
+          },
+          scoringDeps,
+        );
+        return c.json({ scores });
+      } catch (error) {
+        const status = toStatus(error);
+        if (status) return c.json({ message: (error as Error).message }, status);
+        throw error;
+      }
+    },
+  );
+
+  app.post(
+    "/registrations/:registrationId/scores/finish",
+    authenticate,
+    requireScopes("manage:scores"),
+    async (c) => {
+      try {
+        const scores = await finishScoresFn(
+          {
+            registrationId: c.req.param("registrationId"),
+            jurySubject: c.get("principal").subject,
+          },
+          scoringDeps,
+        );
+        return c.json({ scores });
+      } catch (error) {
+        const status = toStatus(error);
+        if (status) return c.json({ message: (error as Error).message }, status);
+        throw error;
+      }
     },
   );
 }

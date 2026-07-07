@@ -52,6 +52,8 @@ export const registrationDataSchema = z.object({
   subcategoryId: z.uuid().nullable(),
   grade: z.number().int().nullable(),
   schoolId: z.uuid().nullable(),
+  /** Team/group membership, set by group management — not by self-registration. */
+  participantGroupId: z.uuid().nullable(),
   region: z.string().nullable(),
   settlement: z.string().nullable(),
   diet: dietSchema.nullable(),

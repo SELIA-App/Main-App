@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
 import { useCategories } from "@/application/events";
+import { canScore, useMe } from "@/application/me";
 import {
   useAdminUpdateRegistration,
   useEventParticipants,
@@ -14,6 +15,8 @@ import {
   type RegistrationStatus,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ScoreParticipantDialog } from "@/ui/components/admin/ScoreParticipantDialog";
+import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
 import { Select } from "@/ui/components/ui/select";
@@ -24,6 +27,12 @@ export function ParticipantsPage() {
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const me = useMe();
+  const showScoring = canScore(me.data);
+
+  // The registration currently open in the scoring dialog (null = closed).
+  const [scoringId, setScoringId] = useState<string | null>(null);
+  const [scoringLabel, setScoringLabel] = useState<string>();
 
   const categoryName = useMemo(() => {
     const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
@@ -136,8 +145,36 @@ export function ParticipantsPage() {
           />
         ),
       },
+      ...(showScoring
+        ? [
+            {
+              id: "score",
+              header: "",
+              cell: ({ row }) => {
+                const { registration, participant } = row.original;
+                return (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!registration.categoryId}
+                    onClick={() => {
+                      setScoringId(registration.id);
+                      setScoringLabel(
+                        participant?.name ??
+                          participant?.username ??
+                          registration.code,
+                      );
+                    }}
+                  >
+                    Score
+                  </Button>
+                );
+              },
+            } satisfies ColumnDef<EventParticipant>,
+          ]
+        : []),
     ],
-    [categoryName, update],
+    [categoryName, update, showScoring],
   );
 
   return (
@@ -154,6 +191,16 @@ export function ParticipantsPage() {
         searchPlaceholder="Search by name, ID, phone…"
         emptyMessage="No registrations for this event yet."
       />
+
+      {showScoring && (
+        <ScoreParticipantDialog
+          registrationId={scoringId}
+          participantLabel={scoringLabel}
+          onOpenChange={(open) => {
+            if (!open) setScoringId(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -8,4 +8,9 @@ export enum DatabaseTable {
   SCHOOLS = "schools",
   SCHOOL_TYPES = "school_types",
   SCORES = "scores",
+  PHASES = "phases",
+  CRITERIA = "criteria",
+  EVENT_SCORING_CONFIGS = "event_scoring_configs",
+  JURY_ASSIGNMENTS = "jury_assignments",
+  PARTICIPANT_GROUPS = "participant_groups",
 }

@@ -9,6 +9,8 @@ import type {
   RegistrationForm,
   SchoolCityDto,
   SchoolDto,
+  ScoreInput,
+  ScoringContextDto,
   ScoreTemplate,
   SubcategoryDto,
 } from "./entities";
@@ -136,6 +138,15 @@ export interface RegistrationGateway {
     id: string,
     input: AdminRegistrationUpdate,
   ): Promise<RegistrationDto>;
+}
+
+export interface ScoringGateway {
+  /** The jury member's scoring context for one registration. */
+  getContext(registrationId: string): Promise<ScoringContextDto>;
+  /** Save per-criterion values as a draft. */
+  submit(registrationId: string, scores: ScoreInput[]): Promise<void>;
+  /** Mark the caller's scoring of this registration complete. */
+  finish(registrationId: string): Promise<void>;
 }
 
 export interface MeGateway {

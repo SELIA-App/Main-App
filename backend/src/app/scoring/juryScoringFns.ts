@@ -1,0 +1,341 @@
+import type {
+  CategoryRepository,
+  Criterion,
+  CriterionRepository,
+  EventScoringConfigRepository,
+  JuryAssignmentRepository,
+  Registration,
+  RegistrationRepository,
+  Score,
+  ScoreRepository,
+  ScoreSubmitItem,
+} from "../../core";
+import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+
+// --- Errors ------------------------------------------------------------------
+
+export class RegistrationNotFoundError extends Error {
+  constructor(message = "Registration not found") {
+    super(message);
+    this.name = "RegistrationNotFoundError";
+  }
+}
+
+/** The registration has no category, so there is nothing to score against. */
+export class RegistrationNotScorableError extends Error {
+  constructor(message = "Registration has no category to score") {
+    super(message);
+    this.name = "RegistrationNotScorableError";
+  }
+}
+
+/** The jury member is not assigned to this participant's scope. */
+export class ScoringAccessError extends Error {
+  constructor(message = "Not assigned to score this participant") {
+    super(message);
+    this.name = "ScoringAccessError";
+  }
+}
+
+export class ScoreValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ScoreValidationError";
+  }
+}
+
+/** Cannot finish: not every applicable criterion has a score yet. */
+export class ScoreNotFinishableError extends Error {
+  constructor(message = "All criteria must be scored before finishing") {
+    super(message);
+    this.name = "ScoreNotFinishableError";
+  }
+}
+
+/** The maximum number of examiners have already finished this participant. */
+export class MaxExaminersReachedError extends Error {
+  constructor(message = "This participant has already been fully scored") {
+    super(message);
+    this.name = "MaxExaminersReachedError";
+  }
+}
+
+// --- Shared dependencies + scope resolution ----------------------------------
+
+interface Deps {
+  registrationRepository: RegistrationRepository;
+  categoryRepository: CategoryRepository;
+  criterionRepository: CriterionRepository;
+  eventScoringConfigRepository: EventScoringConfigRepository;
+  juryAssignmentRepository: JuryAssignmentRepository;
+  scoreRepository: ScoreRepository;
+}
+
+interface Scope {
+  juryCriteria: Criterion[];
+  pointStep: number;
+  maxExaminers: number;
+}
+
+/** Value lands on the point-step grid (tolerant of float noise). */
+function onGrid(value: number, step: number): boolean {
+  if (step <= 0) return true;
+  const q = value / step;
+  return Math.abs(q - Math.round(q)) < 1e-9;
+}
+
+/**
+ * Resolves the jury criteria + settings for a registration. Subcategory criteria
+ * take precedence over category criteria; config falls back category-level.
+ */
+async function resolveScope(
+  registration: Registration,
+  deps: Deps,
+): Promise<Scope> {
+  if (!registration.categoryId) {
+    throw new RegistrationNotScorableError();
+  }
+  // Bridge: reconcile the criteria rows from the category's scoreTemplate first.
+  const all = (
+    await syncEventCategoryCriteriaFn(
+      { eventId: registration.eventId, categoryId: registration.categoryId },
+      deps,
+    )
+  ).filter((c) => !c.isAutomatic);
+
+  let juryCriteria = all.filter((c) => c.subcategoryId === null);
+  if (registration.subcategoryId) {
+    const sub = all.filter(
+      (c) => c.subcategoryId === registration.subcategoryId,
+    );
+    if (sub.length > 0) juryCriteria = sub;
+  }
+
+  const scoped = await deps.eventScoringConfigRepository.findScope(
+    registration.eventId,
+    registration.categoryId,
+    registration.subcategoryId ?? null,
+  );
+  const fallback =
+    !scoped && registration.subcategoryId
+      ? await deps.eventScoringConfigRepository.findScope(
+          registration.eventId,
+          registration.categoryId,
+          null,
+        )
+      : null;
+  const config = scoped ?? fallback;
+
+  return {
+    juryCriteria,
+    pointStep: config?.pointStep ?? 0.5,
+    maxExaminers: config?.maxExaminers ?? 2,
+  };
+}
+
+async function loadScorable(
+  registrationId: string,
+  jurySubject: string,
+  deps: Deps,
+): Promise<{ registration: Registration; scope: Scope }> {
+  const registration = await deps.registrationRepository.get(registrationId);
+  if (!registration) throw new RegistrationNotFoundError();
+
+  const assignments = await deps.juryAssignmentRepository.listByJury(
+    registration.eventId,
+    jurySubject,
+  );
+  const allowed = assignments.some(
+    (a) =>
+      a.categoryId === registration.categoryId &&
+      (a.subcategoryId === null ||
+        a.subcategoryId === registration.subcategoryId),
+  );
+  if (!allowed) throw new ScoringAccessError();
+
+  return { registration, scope: await resolveScope(registration, deps) };
+}
+
+// --- Use cases ---------------------------------------------------------------
+
+export interface ScoringContext {
+  criteria: { id: string; name: string; maxPoints: number }[];
+  pointStep: number;
+  maxExaminers: number;
+  myScores: { criterionId: string; value: number; isFinished: boolean }[];
+  finishedByMe: boolean;
+}
+
+/**
+ * Everything a jury member needs to score a participant: the applicable jury
+ * criteria (with ids + max), the point step, and their own current values.
+ */
+export async function getScoringContextFn(
+  payload: { registrationId: string; jurySubject: string },
+  deps: Deps,
+): Promise<ScoringContext> {
+  const { scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  const all = await deps.scoreRepository.listByRegistration(
+    payload.registrationId,
+  );
+  const mine = new Map(
+    all
+      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .map((s) => [s.criterionId, s]),
+  );
+  return {
+    criteria: scope.juryCriteria.map((c) => ({
+      id: c.id,
+      name: c.name,
+      maxPoints: c.maxPoints,
+    })),
+    pointStep: scope.pointStep,
+    maxExaminers: scope.maxExaminers,
+    myScores: scope.juryCriteria.map((c) => {
+      const s = mine.get(c.id);
+      return {
+        criterionId: c.id,
+        value: s?.value ?? 0,
+        isFinished: s?.isFinished ?? false,
+      };
+    }),
+    finishedByMe:
+      scope.juryCriteria.length > 0 &&
+      scope.juryCriteria.every((c) => mine.get(c.id)?.isFinished),
+  };
+}
+
+/** Read the current jury member's own scores for a registration (resume). */
+export async function getMyScoresFn(
+  payload: { registrationId: string; jurySubject: string },
+  deps: Deps,
+): Promise<Score[]> {
+  await loadScorable(payload.registrationId, payload.jurySubject, deps);
+  const scores = await deps.scoreRepository.listByRegistration(
+    payload.registrationId,
+  );
+  return scores.filter((s) => s.jurySubject === payload.jurySubject);
+}
+
+/**
+ * Save (auto-save) a batch of per-criterion values as draft (`isFinished=false`).
+ * Validates every value against its criterion's max and the point-step grid
+ * before writing anything.
+ */
+export async function submitScoresFn(
+  payload: {
+    registrationId: string;
+    jurySubject: string;
+    items: ScoreSubmitItem[];
+  },
+  deps: Deps,
+): Promise<Score[]> {
+  const { registration, scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  const byId = new Map(scope.juryCriteria.map((c) => [c.id, c]));
+
+  for (const item of payload.items) {
+    const criterion = byId.get(item.criterionId);
+    if (!criterion) {
+      throw new ScoreValidationError(
+        `Criterion ${item.criterionId} does not apply to this participant`,
+      );
+    }
+    if (item.value < 0 || item.value > criterion.maxPoints) {
+      throw new ScoreValidationError(
+        `Score for "${criterion.name}" must be between 0 and ${criterion.maxPoints}`,
+      );
+    }
+    if (!onGrid(item.value, scope.pointStep)) {
+      throw new ScoreValidationError(
+        `Score for "${criterion.name}" must be in steps of ${scope.pointStep}`,
+      );
+    }
+  }
+
+  const saved: Score[] = [];
+  for (const item of payload.items) {
+    saved.push(
+      await deps.scoreRepository.upsertScore({
+        registrationId: registration.id,
+        criterionId: item.criterionId,
+        jurySubject: payload.jurySubject,
+        value: item.value,
+        isFinished: false,
+        source: "jury",
+      }),
+    );
+  }
+  return saved;
+}
+
+/**
+ * Mark this jury member's scoring of a registration complete. Requires a score
+ * for every applicable criterion, and blocks once `maxExaminers` other jury have
+ * already finished.
+ */
+export async function finishScoresFn(
+  payload: { registrationId: string; jurySubject: string },
+  deps: Deps,
+): Promise<Score[]> {
+  const { registration, scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  const criterionIds = scope.juryCriteria.map((c) => c.id);
+  const all = await deps.scoreRepository.listByRegistration(registration.id);
+
+  // This jury must have a value for every applicable criterion.
+  const mine = new Map(
+    all
+      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .map((s) => [s.criterionId, s]),
+  );
+  if (!criterionIds.every((id) => mine.has(id))) {
+    throw new ScoreNotFinishableError();
+  }
+
+  // Enforce the examiner cap (jury who already finished ALL criteria).
+  const finishedByJuror = new Map<string, Set<string>>();
+  for (const s of all) {
+    if (!s.isFinished || s.source !== "jury") continue;
+    const done = finishedByJuror.get(s.jurySubject) ?? new Set<string>();
+    done.add(s.criterionId);
+    finishedByJuror.set(s.jurySubject, done);
+  }
+  const finishedJurors = [...finishedByJuror.entries()]
+    .filter(([, done]) => criterionIds.every((id) => done.has(id)))
+    .map(([subject]) => subject);
+  const alreadyFinished = finishedJurors.includes(payload.jurySubject);
+  if (
+    !alreadyFinished &&
+    scope.maxExaminers > 0 &&
+    finishedJurors.length >= scope.maxExaminers
+  ) {
+    throw new MaxExaminersReachedError();
+  }
+
+  const finished: Score[] = [];
+  for (const id of criterionIds) {
+    const existing = mine.get(id)!;
+    finished.push(
+      await deps.scoreRepository.upsertScore({
+        registrationId: registration.id,
+        criterionId: id,
+        jurySubject: payload.jurySubject,
+        value: existing.value,
+        isFinished: true,
+        source: "jury",
+      }),
+    );
+  }
+  return finished;
+}
