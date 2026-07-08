@@ -7,3 +7,4 @@ export * from "./participant";
 export * from "./registration";
 export * from "./score";
 export * from "./scoring";
+export * from "./account";

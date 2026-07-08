@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { env } from "@/config/env";
 import { logtoConfig } from "@/infrastructure/auth/logtoConfig";
-import { apiClient } from "@/services/container";
+import { apiClient, logtoAccountClient } from "@/services/container";
 import { queryClient } from "@/services/queryClient";
 import { router } from "@/ui/router";
 import { Toaster } from "@/ui/components/ui/sonner";
@@ -19,6 +19,16 @@ function AuthBridge() {
       if (!isAuthenticated) return undefined;
       try {
         return await getAccessToken(env.apiResource);
+      } catch {
+        return undefined;
+      }
+    });
+    // Account API tokens carry no resource — they're minted for Logto's own
+    // OP (userinfo/account), distinct from the registration API resource above.
+    logtoAccountClient.setTokenProvider(async () => {
+      if (!isAuthenticated) return undefined;
+      try {
+        return await getAccessToken();
       } catch {
         return undefined;
       }
