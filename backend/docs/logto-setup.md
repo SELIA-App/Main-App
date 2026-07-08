@@ -149,14 +149,13 @@ then offered on Logto's hosted sign-in/register page.
 ## 6. Self-service account linking (Account API)
 
 The SPA has a **“Свързани профили” (Linked accounts)** section at `/account` where
-a signed-in user links/unlinks GitHub and Discord themselves. This uses Logto's
-**Account API** directly (client ↔ Logto); the backend is not involved and
-validates nothing new. Prerequisites, all in the Logto Console / SPA app:
+a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
+**Account API**. Prerequisites, in the Logto Console / SPA app:
 
 - **Account API on.** Console → **Sign-in & account → Account center**: toggle
   **Enable Account API** and set **Social identities** permission to **Edit**.
-  (The SPA reads `/.well-known/account-center`; if this is off it shows a
-  “not enabled” notice instead of link buttons.)
+  If either is off, the backend reports `available: false` and the SPA shows a
+  “not enabled” notice instead of link buttons.
 - **`Identities` user scope.** The SPA requests `UserScope.Identities` (plus
   `Profile`, `Email`, `Phone`) — see `frontend/src/infrastructure/auth/logtoConfig.ts`.
   These are OIDC **user** scopes, not API-resource scopes, so they're not in the
@@ -171,11 +170,28 @@ validates nothing new. Prerequisites, all in the Logto Console / SPA app:
   password path needs the user to have a password. The `/account` UI offers
   whichever the account supports.
 
-The three-step flow the SPA runs: `POST /verifications/{password|verification-code}`
-(prove identity) → `POST /verifications/social` (get authorization URI, redirect
-to the provider) → on return `POST /verifications/social/verify` then
-`POST /my-account/identities` with the `logto-verification-id` header. Unlink is
-`DELETE /my-account/identities/:target` with the same header.
+### Why one read is proxied through this backend
+
+The two operations split by CORS, so they hit Logto differently:
+
+- **Discovery** — *is linking enabled, and which connectors exist?* Logto exposes
+  this only on its `.well-known/{account-center,sign-in-exp}` endpoints, which are
+  **same-origin only** (no CORS headers). A browser SPA on another origin can't
+  read them. So this service reads them **server-to-server** and re-exposes the
+  reduced result at **`GET /me/account/linking`** → `{ available, connectors }`
+  (see `AccountCenterDirectory` + `me-routes.ts`). This is the one place the
+  backend is involved; it holds no secrets (the well-known endpoints are public)
+  and validates nothing new.
+- **The sensitive calls** — verify identity, link, unlink — go **client → Logto
+  directly**. That Account API surface (`/api/my-account`, `/api/verifications/*`)
+  *is* CORS-enabled for first-party origins, so the browser can call it.
+
+The client flow: read `GET /me/account/linking` (this backend) to render the
+section → `POST /verifications/{password|verification-code}` (prove identity) →
+`POST /verifications/social` (authorization URI, redirect to the provider) → on
+return `POST /verifications/social/verify` then `POST /my-account/identities` with
+the `logto-verification-id` header. Unlink is `DELETE /my-account/identities/:target`
+with the same header. Everything after the first step is direct to Logto.
 
 ## How validation works here
 

@@ -2,11 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, LogIn, Unlink } from "lucide-react";
 import { toast } from "sonner";
-import {
-  useAccount,
-  useAccountCenterConfig,
-  useSocialConnectors,
-} from "@/application/account";
+import { useAccount, useAccountLinking } from "@/application/account";
 import { qk } from "@/application/queryKeys";
 import type { SocialConnectorInfo } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
@@ -34,8 +30,7 @@ export function AccountPage() {
   const { isAuthenticated, isLoading, login } = useAuth();
   const queryClient = useQueryClient();
 
-  const config = useAccountCenterConfig(isAuthenticated);
-  const connectors = useSocialConnectors(isAuthenticated);
+  const linking = useAccountLinking(isAuthenticated);
   const account = useAccount(isAuthenticated);
 
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -62,7 +57,8 @@ export function AccountPage() {
     );
   }
 
-  const linkingAvailable = config.data?.enabled && config.data.social === "Edit";
+  const linkingAvailable = linking.data?.available ?? false;
+  const connectors = linking.data?.connectors ?? [];
   const linkedByTarget = new Map(
     (account.data?.identities ?? []).map((i) => [i.target, i]),
   );
@@ -127,20 +123,18 @@ export function AccountPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          {!linkingAvailable && !config.isLoading ? (
+          {linking.isLoading ? (
+            <p className="text-sm text-muted-foreground">Зареждане…</p>
+          ) : !linkingAvailable ? (
             <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
               Свързването на профили не е активирано за момента.
             </p>
-          ) : null}
-
-          {connectors.isLoading ? (
-            <p className="text-sm text-muted-foreground">Зареждане…</p>
-          ) : connectors.data && connectors.data.length === 0 ? (
+          ) : connectors.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Няма налични социални конектори.
             </p>
           ) : (
-            connectors.data?.map((connector) => {
+            connectors.map((connector) => {
               const linked = linkedByTarget.get(connector.target);
               return (
                 <div

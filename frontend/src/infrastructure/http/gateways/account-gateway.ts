@@ -1,29 +1,8 @@
-import type {
-  AccountCenterConfig,
-  AccountSummary,
-  FieldPermission,
-  LinkedIdentity,
-  SocialConnectorInfo,
-} from "@/core/entities";
+import type { AccountSummary, LinkedIdentity } from "@/core/entities";
 import type { AccountGateway, SocialVerification } from "@/core/ports";
 import type { LogtoAccountClient } from "../logtoAccountClient";
 
 // --- Raw Logto response shapes (only the fields we consume) ---
-
-interface RawAccountCenter {
-  enabled?: boolean;
-  fields?: { social?: FieldPermission };
-}
-
-interface RawSignInExp {
-  socialConnectors?: Array<{
-    id: string;
-    target: string;
-    name?: Record<string, string> | string;
-    logo?: string;
-    logoDark?: string;
-  }>;
-}
 
 interface RawAccount {
   primaryEmail?: string | null;
@@ -31,35 +10,8 @@ interface RawAccount {
   identities?: Record<string, { userId: string; details?: Record<string, unknown> }>;
 }
 
-/** Connector names are i18n maps ({ en: "GitHub", … }); pick a sensible label. */
-function connectorLabel(name: Record<string, string> | string | undefined, target: string): string {
-  if (typeof name === "string") return name;
-  if (name) return name.en ?? Object.values(name)[0] ?? target;
-  return target;
-}
-
 export function createAccountGateway(client: LogtoAccountClient): AccountGateway {
   return {
-    async getAccountCenterConfig() {
-      const raw = await client.get<RawAccountCenter>("/api/.well-known/account-center");
-      const config: AccountCenterConfig = {
-        enabled: raw.enabled ?? false,
-        social: raw.fields?.social ?? "Off",
-      };
-      return config;
-    },
-
-    async listSocialConnectors() {
-      const raw = await client.get<RawSignInExp>("/api/.well-known/sign-in-exp");
-      return (raw.socialConnectors ?? []).map<SocialConnectorInfo>((c) => ({
-        id: c.id,
-        target: c.target,
-        name: connectorLabel(c.name, c.target),
-        logo: c.logo ?? "",
-        logoDark: c.logoDark,
-      }));
-    },
-
     async getAccount() {
       const raw = await client.get<RawAccount>("/api/my-account");
       const identities = Object.entries(raw.identities ?? {}).map<LinkedIdentity>(

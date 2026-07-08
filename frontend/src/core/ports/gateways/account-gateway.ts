@@ -1,8 +1,4 @@
-import type {
-  AccountCenterConfig,
-  AccountSummary,
-  SocialConnectorInfo,
-} from "../../entities";
+import type { AccountSummary } from "../../entities";
 
 /** Result of kicking off a social link: where to send the user + the record to resume with. */
 export interface SocialVerification {
@@ -11,16 +7,17 @@ export interface SocialVerification {
 }
 
 /**
- * Self-service account management against Logto's Account API. All operations
- * that add/remove an identity are "sensitive" and require a prior identity
- * verification: obtain a `verificationRecordId` (password or email code), then
- * pass it as the `logto-verification-id` on the mutating call.
+ * Self-service account management against Logto's Account API (called directly,
+ * cross-origin — that surface is CORS-enabled). All operations that add/remove
+ * an identity are "sensitive" and require a prior identity verification: obtain
+ * a `verificationRecordId` (password or email code), then pass it as the
+ * `logto-verification-id` on the mutating call.
+ *
+ * Discovery of *whether* linking is enabled and *which* connectors exist is NOT
+ * here — that comes from the backend (see `MeGateway.getAccountLinking`),
+ * because Logto's `.well-known` config isn't CORS-readable from the browser.
  */
 export interface AccountGateway {
-  /** Whether the Account API + social editing are enabled for this tenant. */
-  getAccountCenterConfig(): Promise<AccountCenterConfig>;
-  /** Social connectors this tenant offers (id, target, name, logo). */
-  listSocialConnectors(): Promise<SocialConnectorInfo[]>;
   /** The current user's account summary (password/email presence + linked identities). */
   getAccount(): Promise<AccountSummary>;
 

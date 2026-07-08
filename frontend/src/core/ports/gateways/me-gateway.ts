@@ -1,7 +1,17 @@
-import type { ParticipantProfileDto, Principal } from "../../entities";
+import type {
+  AccountLinkingOptions,
+  ParticipantProfileDto,
+  Principal,
+} from "../../entities";
 
 export interface MeGateway {
   getPrincipal(): Promise<Principal>;
   /** Logto profile of the caller; null if not resolvable. */
   getProfile(): Promise<ParticipantProfileDto | null>;
+  /**
+   * Whether social linking is enabled + which connectors to offer. Served by
+   * the backend (same origin) since Logto's `.well-known` config isn't
+   * CORS-readable from the browser.
+   */
+  getAccountLinking(): Promise<AccountLinkingOptions>;
 }

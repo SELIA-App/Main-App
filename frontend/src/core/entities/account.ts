@@ -1,17 +1,3 @@
-/** Editability of an Account Center field, as reported by Logto. */
-export type FieldPermission = "Off" | "ReadOnly" | "Edit";
-
-/**
- * The subset of Logto's Account Center config the SPA cares about. Read from
- * the unauthenticated `/.well-known/account-center` endpoint to decide whether
- * self-service linking is available at all — if the Account API is disabled or
- * social identities aren't editable, the UI degrades to a read-only notice.
- */
-export interface AccountCenterConfig {
-  enabled: boolean;
-  social: FieldPermission;
-}
-
 /** A social connector offered by this Logto tenant (from the sign-in experience). */
 export interface SocialConnectorInfo {
   /** Connector instance id — what the link flow passes as `connectorId`. */
@@ -35,4 +21,14 @@ export interface AccountSummary {
   hasPassword: boolean;
   primaryEmail: string | null;
   identities: LinkedIdentity[];
+}
+
+/**
+ * Whether self-service linking is usable + the connectors to offer. Served by
+ * the registration backend (same origin) rather than read from Logto's
+ * non-CORS `.well-known` config directly.
+ */
+export interface AccountLinkingOptions {
+  available: boolean;
+  connectors: SocialConnectorInfo[];
 }

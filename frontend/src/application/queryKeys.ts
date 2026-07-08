@@ -31,6 +31,5 @@ export const qk = {
   me: ["me"] as const,
   myProfile: ["me", "profile"] as const,
   account: ["account"] as const,
-  accountCenter: ["account", "center-config"] as const,
-  socialConnectors: ["account", "social-connectors"] as const,
+  accountLinking: ["account", "linking-options"] as const,
 };

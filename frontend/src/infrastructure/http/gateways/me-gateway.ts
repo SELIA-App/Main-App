@@ -1,4 +1,8 @@
-import type { ParticipantProfileDto, Principal } from "@/core/entities";
+import type {
+  AccountLinkingOptions,
+  ParticipantProfileDto,
+  Principal,
+} from "@/core/entities";
 import type { MeGateway } from "@/core/ports";
 import { ApiError, type ApiClient } from "../apiClient";
 import { apiRoutes } from "../routes";
@@ -20,6 +24,11 @@ export function createMeGateway(api: ApiClient): MeGateway {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
       }
+    },
+    async getAccountLinking() {
+      return (
+        await api.get<{ linking: AccountLinkingOptions }>(routes.accountLinking)
+      ).linking;
     },
   };
 }

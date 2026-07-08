@@ -66,5 +66,6 @@ export const apiRoutes = {
   me: {
     principal: "/me",
     profile: "/me/profile",
+    accountLinking: "/me/account/linking",
   },
 } as const;
