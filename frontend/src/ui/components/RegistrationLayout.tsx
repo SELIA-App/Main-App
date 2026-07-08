@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, LogIn, LogOut } from "lucide-react";
+import { ArrowLeft, LogIn, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
@@ -30,10 +30,18 @@ export function RegistrationLayout({ children }: { children: ReactNode }) {
               </Link>
             </Button>
             {isAuthenticated ? (
-              <Button variant="outline" size="sm" onClick={() => logout()}>
-                <LogOut className="h-4 w-4" />
-                Изход
-              </Button>
+              <>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/account">
+                    <UserRound className="h-4 w-4" />
+                    <span className="hidden sm:inline">Профил</span>
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => logout()}>
+                  <LogOut className="h-4 w-4" />
+                  Изход
+                </Button>
+              </>
             ) : (
               <Button size="sm" onClick={() => login("/register")}>
                 <LogIn className="h-4 w-4" />

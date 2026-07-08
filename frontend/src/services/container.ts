@@ -1,5 +1,8 @@
+import { env } from "@/config/env";
 import { createApiClient } from "@/infrastructure/http/apiClient";
+import { createLogtoAccountClient } from "@/infrastructure/http/logtoAccountClient";
 import {
+  createAccountGateway,
   createCategoryGateway,
   createEventGateway,
   createEventTypeGateway,
@@ -14,6 +17,10 @@ import {
 // Composition root: single API client + gateway instances shared across hooks.
 export const apiClient = createApiClient("/api");
 
+// Separate client for Logto's Account API — different origin and token (the OP
+// access token rather than the registration API-resource token).
+export const logtoAccountClient = createLogtoAccountClient(env.logtoEndpoint);
+
 export const gateways = {
   events: createEventGateway(apiClient),
   eventTypes: createEventTypeGateway(apiClient),
@@ -24,4 +31,5 @@ export const gateways = {
   scoringAdmin: createScoringAdminGateway(apiClient),
   scoringResults: createScoringResultsGateway(apiClient),
   me: createMeGateway(apiClient),
+  account: createAccountGateway(logtoAccountClient),
 };

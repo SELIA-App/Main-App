@@ -22,7 +22,7 @@ export interface ApiClient {
 }
 
 /** Normalizes an axios failure into our domain-level {@link ApiError}. */
-function toApiError(error: unknown): ApiError {
+export function toApiError(error: unknown): ApiError {
   if (error instanceof AxiosError) {
     const status = error.response?.status ?? 0;
     const data = error.response?.data as { message?: string } | undefined;

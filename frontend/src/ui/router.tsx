@@ -9,6 +9,8 @@ import { EventScopeLayout } from "./components/admin/EventScopeLayout";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { AccountPage } from "./pages/AccountPage";
+import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/admin/EventsPage";
 import { CatalogPage } from "./pages/admin/CatalogPage";
 import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
@@ -122,6 +124,21 @@ const judgeScoringRoute = createRoute({
   component: JudgeScoringPage,
 });
 
+// Self-service account management (linked social accounts). Top-level; the page
+// renders its own shell and gates on auth internally.
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+  component: AccountPage,
+});
+
+// Return leg of the social-link redirect (GitHub/Discord → back to us).
+const linkCallbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account/link-callback",
+  component: LinkCallbackPage,
+});
+
 const callbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/callback",
@@ -131,6 +148,8 @@ const callbackRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
+  accountRoute,
+  linkCallbackRoute,
   judgeScoringRoute,
   adminRoute.addChildren([
     adminIndexRoute,

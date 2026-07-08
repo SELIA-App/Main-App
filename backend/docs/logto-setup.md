@@ -145,6 +145,37 @@ resulting tokens).
 Enable both connectors in the sign-in experience. Password + GitHub + Discord are
 then offered on Logto's hosted sign-in/register page.
 
+## 6. Self-service account linking (Account API)
+
+The SPA has a **“Свързани профили” (Linked accounts)** section at `/account` where
+a signed-in user links/unlinks GitHub and Discord themselves. This uses Logto's
+**Account API** directly (client ↔ Logto); the backend is not involved and
+validates nothing new. Prerequisites, all in the Logto Console / SPA app:
+
+- **Account API on.** Console → **Sign-in & account → Account center**: toggle
+  **Enable Account API** and set **Social identities** permission to **Edit**.
+  (The SPA reads `/.well-known/account-center`; if this is off it shows a
+  “not enabled” notice instead of link buttons.)
+- **`Identities` user scope.** The SPA requests `UserScope.Identities` (plus
+  `Profile`, `Email`, `Phone`) — see `frontend/src/infrastructure/auth/logtoConfig.ts`.
+  These are OIDC **user** scopes, not API-resource scopes, so they're not in the
+  scope table above. The Account API is called with the **no-resource** access
+  token (`getAccessToken()`), distinct from the registration API-resource token.
+- **Redirect URI.** The social-link handshake returns to the SPA at
+  `${origin}/account/link-callback` — add it to the SPA application's allowed
+  redirect URIs alongside `${origin}/callback`.
+- **Identity verification.** Linking/unlinking is a *sensitive* change: Logto
+  requires the user to re-verify (password, or an email code) to mint a
+  `logto-verification-id`. The email path needs a working email connector; the
+  password path needs the user to have a password. The `/account` UI offers
+  whichever the account supports.
+
+The three-step flow the SPA runs: `POST /verifications/{password|verification-code}`
+(prove identity) → `POST /verifications/social` (get authorization URI, redirect
+to the provider) → on return `POST /verifications/social/verify` then
+`POST /my-account/identities` with the `logto-verification-id` header. Unlink is
+`DELETE /my-account/identities/:target` with the same header.
+
 ## How validation works here
 
 `createLogtoTokenVerifier` (`src/infrastructure/auth/logto-token-verifier.ts`)

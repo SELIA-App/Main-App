@@ -16,5 +16,14 @@ export const logtoConfig: LogtoConfig = {
   endpoint: env.logtoEndpoint,
   appId: env.logtoAppId,
   resources: [env.apiResource],
-  scopes: [UserScope.Profile, UserScope.Email, ...API_SCOPES],
+  // `Identities` lets the SPA read/link/unlink social identities via the
+  // Account API (the "linked accounts" section). `Phone` is requested so email
+  // *or* SMS can serve as the identity-verification step linking requires.
+  scopes: [
+    UserScope.Profile,
+    UserScope.Email,
+    UserScope.Phone,
+    UserScope.Identities,
+    ...API_SCOPES,
+  ],
 };
