@@ -88,7 +88,14 @@ The API is served under `/api` (matching the co-shipped image).
 
 ```bash
 curl -i http://localhost:3000/api/health
-# 200 {"status":"ok"}
+# 200 {"status":"UP","commit":"dev",...}
+```
+
+**API docs (public):** browse the interactive reference at
+<http://localhost:3000/api/docs>, or fetch the raw spec:
+
+```bash
+curl -s http://localhost:3000/api/openapi.json | head -c 200
 ```
 
 **Rejected without a token:**

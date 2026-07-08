@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import {
   getCategoryResultsFn,
   getSubcategoryResultsFn,
@@ -9,7 +10,18 @@ import {
   createAuthMiddleware,
   requireScopes,
 } from "../middleware/auth-middleware";
+import {
+  bearer,
+  errors,
+  jsonResponse,
+  pathParam,
+  Tags,
+} from "../openapi/helpers";
+import { scopeResultsSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
+
+/** Read scope for the results endpoints. */
+const readScope = "Requires scope `read:scores`.";
 
 /**
  * Read-only scoring results: per-criterion averages, jury/external/total,
@@ -37,6 +49,21 @@ export function registerScoringResultsRoutes(
 
   app.get(
     "/events/:eventId/categories/:categoryId/results",
+    describeRoute({
+      tags: [Tags.scoringResults],
+      summary: "Category results",
+      description: `Computed ranking/averages/top-N for a category. ${readScope}`,
+      security: bearer,
+      parameters: [
+        pathParam("eventId", "Event id."),
+        pathParam("categoryId", "Category id."),
+      ],
+      responses: {
+        200: jsonResponse("Category results", scopeResultsSchema),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     ...view,
     async (c) => {
       const data = await getCategoryResultsFn(
@@ -52,6 +79,22 @@ export function registerScoringResultsRoutes(
 
   app.get(
     "/events/:eventId/subcategories/:subcategoryId/results",
+    describeRoute({
+      tags: [Tags.scoringResults],
+      summary: "Subcategory results",
+      description: `Computed ranking/averages/top-N for a subcategory. ${readScope}`,
+      security: bearer,
+      parameters: [
+        pathParam("eventId", "Event id."),
+        pathParam("subcategoryId", "Subcategory id."),
+      ],
+      responses: {
+        200: jsonResponse("Subcategory results", scopeResultsSchema),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Subcategory"),
+      },
+    }),
     ...view,
     async (c) => {
       try {

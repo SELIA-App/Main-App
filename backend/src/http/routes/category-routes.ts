@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { z } from "zod";
 import { deleteCategoryFn } from "../../app/category/deleteCategoryFn";
 import { updateCategoryFn } from "../../app/category/updateCategoryFn";
 import {
@@ -9,7 +11,9 @@ import {
 } from "../../app/subcategory/subcategoryFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  categorySchema,
   createSubcategoryBodySchema,
+  subcategorySchema,
   updateCategoryBodySchema,
   updateSubcategoryBodySchema,
 } from "../../core";
@@ -17,7 +21,19 @@ import {
   createAuthMiddleware,
   requireScopes,
 } from "../middleware/auth-middleware";
+import {
+  bearer,
+  envelope,
+  errors,
+  noContent,
+  pathParam,
+  Tags,
+  validateJson,
+} from "../openapi/helpers";
 import type { AppEnv } from "../types";
+
+/** Every write here needs the `manage:events` admin scope. */
+const adminScope = "Requires scope `manage:events`.";
 
 /**
  * Category edit/delete + subcategories (grade brackets).
@@ -35,17 +51,26 @@ export function registerCategoryRoutes(
 
   app.patch(
     "/categories/:id",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "Update a category",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Category id.")],
+      responses: {
+        200: envelope("Updated category", "category", categorySchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Category"),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(updateCategoryBodySchema, "Invalid category"),
     async (c) => {
-      const parsed = updateCategoryBodySchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid category", issues: parsed.error.issues }, 400);
-      }
       const category = await updateCategoryFn(
-        { id: c.req.param("id"), input: parsed.data },
+        { id: c.req.param("id"), input: c.req.valid("json") },
         { categoryRepository: dependencies.categoryRepository },
       );
       if (!category) {
@@ -57,6 +82,14 @@ export function registerCategoryRoutes(
 
   app.delete(
     "/categories/:id",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "Delete a category",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Category id.")],
+      responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+    }),
     authenticate,
     requireScopes("manage:events"),
     async (c) => {
@@ -68,27 +101,51 @@ export function registerCategoryRoutes(
     },
   );
 
-  app.get("/categories/:categoryId/subcategories", async (c) => {
-    const subcategories = await listSubcategoriesByCategoryFn(
-      { categoryId: c.req.param("categoryId") },
-      { subcategoryRepository: dependencies.subcategoryRepository },
-    );
-    return c.json({ subcategories });
-  });
+  app.get(
+    "/categories/:categoryId/subcategories",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "List a category's subcategories",
+      description: "Grade brackets used by the register flow. Public.",
+      parameters: [pathParam("categoryId", "Category id.")],
+      responses: {
+        200: envelope(
+          "Subcategories",
+          "subcategories",
+          z.array(subcategorySchema),
+        ),
+      },
+    }),
+    async (c) => {
+      const subcategories = await listSubcategoriesByCategoryFn(
+        { categoryId: c.req.param("categoryId") },
+        { subcategoryRepository: dependencies.subcategoryRepository },
+      );
+      return c.json({ subcategories });
+    },
+  );
 
   app.post(
     "/categories/:categoryId/subcategories",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "Create a subcategory",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("categoryId", "Category id.")],
+      responses: {
+        201: envelope("Created subcategory", "subcategory", subcategorySchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(createSubcategoryBodySchema, "Invalid subcategory"),
     async (c) => {
-      const parsed = createSubcategoryBodySchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid subcategory", issues: parsed.error.issues }, 400);
-      }
       const subcategory = await createSubcategoryFn(
-        { categoryId: c.req.param("categoryId"), ...parsed.data },
+        { categoryId: c.req.param("categoryId"), ...c.req.valid("json") },
         { subcategoryRepository: dependencies.subcategoryRepository },
       );
       return c.json({ subcategory }, 201);
@@ -97,17 +154,26 @@ export function registerCategoryRoutes(
 
   app.patch(
     "/subcategories/:id",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "Update a subcategory",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Subcategory id.")],
+      responses: {
+        200: envelope("Updated subcategory", "subcategory", subcategorySchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Subcategory"),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(updateSubcategoryBodySchema, "Invalid subcategory"),
     async (c) => {
-      const parsed = updateSubcategoryBodySchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid subcategory", issues: parsed.error.issues }, 400);
-      }
       const subcategory = await updateSubcategoryFn(
-        { id: c.req.param("id"), input: parsed.data },
+        { id: c.req.param("id"), input: c.req.valid("json") },
         { subcategoryRepository: dependencies.subcategoryRepository },
       );
       if (!subcategory) {
@@ -119,6 +185,14 @@ export function registerCategoryRoutes(
 
   app.delete(
     "/subcategories/:id",
+    describeRoute({
+      tags: [Tags.categories],
+      summary: "Delete a subcategory",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Subcategory id.")],
+      responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+    }),
     authenticate,
     requireScopes("manage:events"),
     async (c) => {
