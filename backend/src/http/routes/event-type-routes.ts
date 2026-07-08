@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { z } from "zod";
 import { createCategoryFn } from "../../app/category/createCategoryFn";
 import { listCategoriesByEventTypeFn } from "../../app/category/listCategoriesByEventTypeFn";
 import {
@@ -9,15 +11,29 @@ import {
 } from "../../app/event-type/eventTypeFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  categorySchema,
   createCategoryBodySchema,
   createEventTypeInputSchema,
+  eventTypeSchema,
   updateEventTypeInputSchema,
 } from "../../core";
 import {
   createAuthMiddleware,
   requireScopes,
 } from "../middleware/auth-middleware";
+import {
+  bearer,
+  envelope,
+  errors,
+  noContent,
+  pathParam,
+  Tags,
+  validateJson,
+} from "../openapi/helpers";
 import type { AppEnv } from "../types";
+
+/** Every write here needs the `manage:events` admin scope. */
+const adminScope = "Requires scope `manage:events`.";
 
 /**
  * Event types + their categories.
@@ -33,25 +49,44 @@ export function registerEventTypeRoutes(
     loggerService: dependencies.loggerService,
   });
 
-  app.get("/event-types", async (c) => {
-    const eventTypes = await listEventTypesFn({
-      eventTypeRepository: dependencies.eventTypeRepository,
-    });
-    return c.json({ eventTypes });
-  });
+  app.get(
+    "/event-types",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "List event types",
+      description:
+        "Reference data used by the admin and register flows. Public.",
+      responses: {
+        200: envelope("Event types", "eventTypes", z.array(eventTypeSchema)),
+      },
+    }),
+    async (c) => {
+      const eventTypes = await listEventTypesFn({
+        eventTypeRepository: dependencies.eventTypeRepository,
+      });
+      return c.json({ eventTypes });
+    },
+  );
 
   app.post(
     "/event-types",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "Create an event type",
+      description: adminScope,
+      security: bearer,
+      responses: {
+        201: envelope("Created event type", "eventType", eventTypeSchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(createEventTypeInputSchema, "Invalid event type"),
     async (c) => {
-      const parsed = createEventTypeInputSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid event type", issues: parsed.error.issues }, 400);
-      }
-      const eventType = await createEventTypeFn(parsed.data, {
+      const eventType = await createEventTypeFn(c.req.valid("json"), {
         eventTypeRepository: dependencies.eventTypeRepository,
       });
       return c.json({ eventType }, 201);
@@ -60,17 +95,26 @@ export function registerEventTypeRoutes(
 
   app.patch(
     "/event-types/:id",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "Update an event type",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Event type id.")],
+      responses: {
+        200: envelope("Updated event type", "eventType", eventTypeSchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Event type"),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(updateEventTypeInputSchema, "Invalid event type"),
     async (c) => {
-      const parsed = updateEventTypeInputSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid event type", issues: parsed.error.issues }, 400);
-      }
       const eventType = await updateEventTypeFn(
-        { id: c.req.param("id"), input: parsed.data },
+        { id: c.req.param("id"), input: c.req.valid("json") },
         { eventTypeRepository: dependencies.eventTypeRepository },
       );
       if (!eventType) {
@@ -82,6 +126,18 @@ export function registerEventTypeRoutes(
 
   app.delete(
     "/event-types/:id",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "Delete an event type",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("id", "Event type id.")],
+      responses: {
+        204: noContent,
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
     async (c) => {
@@ -93,27 +149,47 @@ export function registerEventTypeRoutes(
     },
   );
 
-  app.get("/event-types/:typeId/categories", async (c) => {
-    const categories = await listCategoriesByEventTypeFn(
-      { eventTypeId: c.req.param("typeId") },
-      { categoryRepository: dependencies.categoryRepository },
-    );
-    return c.json({ categories });
-  });
+  app.get(
+    "/event-types/:typeId/categories",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "List an event type's category templates",
+      description: "Reference data (register flow + admin). Public.",
+      parameters: [pathParam("typeId", "Event type id.")],
+      responses: {
+        200: envelope("Categories", "categories", z.array(categorySchema)),
+      },
+    }),
+    async (c) => {
+      const categories = await listCategoriesByEventTypeFn(
+        { eventTypeId: c.req.param("typeId") },
+        { categoryRepository: dependencies.categoryRepository },
+      );
+      return c.json({ categories });
+    },
+  );
 
   app.post(
     "/event-types/:typeId/categories",
+    describeRoute({
+      tags: [Tags.eventTypes],
+      summary: "Create a category template on an event type",
+      description: adminScope,
+      security: bearer,
+      parameters: [pathParam("typeId", "Event type id.")],
+      responses: {
+        201: envelope("Created category", "category", categorySchema),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("manage:events"),
+    validateJson(createCategoryBodySchema, "Invalid category"),
     async (c) => {
-      const parsed = createCategoryBodySchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid category", issues: parsed.error.issues }, 400);
-      }
       const category = await createCategoryFn(
-        { eventTypeId: c.req.param("typeId"), ...parsed.data },
+        { eventTypeId: c.req.param("typeId"), ...c.req.valid("json") },
         { categoryRepository: dependencies.categoryRepository },
       );
       return c.json({ category }, 201);

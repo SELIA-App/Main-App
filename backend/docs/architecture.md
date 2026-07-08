@@ -72,6 +72,16 @@ layer boundary, `no-restricted-imports` for frameworks). Run `bun run lint`. The
 lint rule is the load-bearing part of this ADR: it keeps every module
 _pre-shaped_ for extraction, because the seam is always a **port**, not a table.
 
+## API surface & documentation
+
+The HTTP surface is published as an **OpenAPI 3.1 document generated from the
+routes themselves** — each route carries a `describeRoute(...)` annotation and its
+request/response shapes are the Zod schemas from `core`, so the spec cannot drift
+from the code. Served publicly under `/api`: `GET /api/openapi.json` (the
+document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
+doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
+routes documented there as a published, additively-versioned contract (see below).
+
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:
@@ -83,6 +93,10 @@ Mirror the registration module as a vertical slice:
 4. `repositories/<domain>-repository.ts` — Drizzle-backed implementation.
 5. `http/routes/<domain>-routes.ts` — HTTP surface; wire deps in
    `bootstrap/create-server-dependencies.ts` and mount in `http/create-app.ts`.
+   Validate request bodies with `validateJson(...)` and annotate each route with
+   `describeRoute(...)` (both from `http/openapi/`) so it is validated at runtime
+   and shows up in the generated OpenAPI document from the same Zod schemas. See
+   the "Adding or changing an HTTP route" section in the repo-root `CLAUDE.md`.
 
 Reference another domain **by id** and read it **through its repository port** —
 never by joining across domain tables in `app/` code. Keep foreign keys within a

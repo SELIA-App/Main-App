@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { z } from "zod";
 import {
   createRegistrationFn,
   EventNotFoundError,
@@ -17,6 +19,7 @@ import { updateRegistrationFn } from "../../app/registration/updateRegistrationF
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   registrationFormSchema,
+  registrationSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
 } from "../../core";
@@ -26,6 +29,16 @@ import {
   requireUser,
 } from "../middleware/auth-middleware";
 import { createProvisioningMiddleware } from "../middleware/provisioning-middleware";
+import {
+  bearer,
+  envelope,
+  errors,
+  noContent,
+  pathParam,
+  Tags,
+  validateJson,
+} from "../openapi/helpers";
+import { eventParticipantSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 export function registerRegistrationRoutes(
@@ -45,25 +58,38 @@ export function registerRegistrationRoutes(
   // themselves. No scope required — being an authenticated participant is enough.
   app.post(
     "/events/:eventId/registrations",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Register yourself for an event",
+      description:
+        "Self-registration. Requires an authenticated user (not an M2M service); " +
+        "no scope needed. The subject comes from the token.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        201: envelope(
+          "Created registration",
+          "registration",
+          registrationSchema,
+        ),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403]("Caller is a service, not a user"),
+        404: errors[404]("Event"),
+        409: errors[409]("Already registered, or registration is closed"),
+      },
+    }),
     authenticate,
     requireUser(),
     provision,
+    validateJson(registrationFormSchema, "Invalid registration"),
     async (c) => {
-      const parsed = registrationFormSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json(
-          { message: "Invalid registration", issues: parsed.error.issues },
-          400,
-        );
-      }
       try {
         const registration = await createRegistrationFn(
           {
             subject: c.get("principal").subject,
             eventId: c.req.param("eventId"),
-            form: parsed.data,
+            form: c.req.valid("json"),
           },
           {
             registrationRepository: dependencies.registrationRepository,
@@ -90,11 +116,27 @@ export function registerRegistrationRoutes(
 
   app.get(
     "/events/:eventId/registrations/me",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Get your registration for an event",
+      description: "Requires an authenticated user.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        200: envelope("Your registration", "registration", registrationSchema),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Not registered"),
+      },
+    }),
     authenticate,
     requireUser(),
     async (c) => {
       const registration = await getMyRegistrationFn(
-        { subject: c.get("principal").subject, eventId: c.req.param("eventId") },
+        {
+          subject: c.get("principal").subject,
+          eventId: c.req.param("eventId"),
+        },
         { registrationRepository: dependencies.registrationRepository },
       );
       if (!registration) {
@@ -106,20 +148,33 @@ export function registerRegistrationRoutes(
 
   app.patch(
     "/events/:eventId/registrations/me",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Update your own registration",
+      description: "Requires an authenticated user. Enrollment fields only.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        200: envelope(
+          "Updated registration",
+          "registration",
+          registrationSchema,
+        ),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Not registered"),
+      },
+    }),
     authenticate,
     requireUser(),
+    validateJson(updateMyRegistrationSchema, "Invalid update"),
     async (c) => {
-      const parsed = updateMyRegistrationSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid update", issues: parsed.error.issues }, 400);
-      }
       const registration = await updateMyRegistrationFn(
         {
           subject: c.get("principal").subject,
           eventId: c.req.param("eventId"),
-          input: parsed.data,
+          input: c.req.valid("json"),
         },
         { registrationRepository: dependencies.registrationRepository },
       );
@@ -132,11 +187,27 @@ export function registerRegistrationRoutes(
 
   app.delete(
     "/events/:eventId/registrations/me",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Cancel your own registration",
+      description: "Requires an authenticated user.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        204: noContent,
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Not registered"),
+      },
+    }),
     authenticate,
     requireUser(),
     async (c) => {
       const cancelled = await cancelMyRegistrationFn(
-        { subject: c.get("principal").subject, eventId: c.req.param("eventId") },
+        {
+          subject: c.get("principal").subject,
+          eventId: c.req.param("eventId"),
+        },
         { registrationRepository: dependencies.registrationRepository },
       );
       if (!cancelled) {
@@ -150,6 +221,19 @@ export function registerRegistrationRoutes(
 
   app.get(
     "/registrations/:id",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Get a registration by id",
+      description: "Requires scope `read:registrations`.",
+      security: bearer,
+      parameters: [pathParam("id", "Registration id.")],
+      responses: {
+        200: envelope("The registration", "registration", registrationSchema),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Registration"),
+      },
+    }),
     authenticate,
     requireScopes("read:registrations"),
     async (c) => {
@@ -166,17 +250,31 @@ export function registerRegistrationRoutes(
 
   app.patch(
     "/registrations/:id",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "Admin-edit a registration",
+      description:
+        "Requires scope `manage:registrations`. Enrollment fields plus status/attendance.",
+      security: bearer,
+      parameters: [pathParam("id", "Registration id.")],
+      responses: {
+        200: envelope(
+          "Updated registration",
+          "registration",
+          registrationSchema,
+        ),
+        400: errors[400](),
+        401: errors[401](),
+        403: errors[403](),
+        404: errors[404]("Registration"),
+      },
+    }),
     authenticate,
     requireScopes("manage:registrations"),
+    validateJson(updateRegistrationSchema, "Invalid update"),
     async (c) => {
-      const parsed = updateRegistrationSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json({ message: "Invalid update", issues: parsed.error.issues }, 400);
-      }
       const registration = await updateRegistrationFn(
-        { id: c.req.param("id"), input: parsed.data },
+        { id: c.req.param("id"), input: c.req.valid("json") },
         { registrationRepository: dependencies.registrationRepository },
       );
       if (!registration) {
@@ -188,6 +286,22 @@ export function registerRegistrationRoutes(
 
   app.get(
     "/events/:eventId/registrations",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "List an event's registrations",
+      description: "Requires scope `read:registrations`.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        200: envelope(
+          "Registrations",
+          "registrations",
+          z.array(registrationSchema),
+        ),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("read:registrations"),
     async (c) => {
@@ -202,6 +316,24 @@ export function registerRegistrationRoutes(
   // Admin: registrations enriched with participant profiles (from Logto).
   app.get(
     "/events/:eventId/participants",
+    describeRoute({
+      tags: [Tags.registrations],
+      summary: "List an event's participants (enriched)",
+      description:
+        "Registrations enriched with each participant's Logto profile. " +
+        "Requires scope `manage:registrations`.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        200: envelope(
+          "Participants",
+          "participants",
+          z.array(eventParticipantSchema),
+        ),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("manage:registrations"),
     async (c) => {

@@ -54,6 +54,22 @@ bun run db:migrate        # applies schema + seeds the school catalog
 bun run dev               # http://localhost:3000
 ```
 
+## API documentation (OpenAPI)
+
+The HTTP API is self-documenting. The OpenAPI 3.1 document is **generated from the
+routes** — each route's `describeRoute(...)` annotation plus the Zod schemas in
+`core` — so it cannot drift from the code. Two endpoints (both public, mounted
+under `/api`):
+
+| Endpoint | What |
+|---|---|
+| `GET /api/openapi.json` | The OpenAPI 3.1 document |
+| `GET /api/docs` | Interactive reference UI (Scalar) |
+
+With the server running, open <http://localhost:3000/api/docs>. When you add or
+change a route, update its `describeRoute(...)` in the same edit; the annotation
+helpers live in [`src/http/openapi/`](./src/http/openapi).
+
 ## Scripts
 
 | Script | Purpose |

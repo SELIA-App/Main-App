@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import {
   ingestExternalScoresFn,
   IngestValidationError,
@@ -9,6 +10,15 @@ import {
   createAuthMiddleware,
   requireScopes,
 } from "../middleware/auth-middleware";
+import {
+  bearer,
+  errors,
+  jsonResponse,
+  pathParam,
+  Tags,
+  validateJson,
+} from "../openapi/helpers";
+import { ingestResultSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 /**
@@ -27,25 +37,33 @@ export function registerScoringIngestRoutes(
 
   app.post(
     "/events/:eventId/scores/ingest",
+    describeRoute({
+      tags: [Tags.scoringIngest],
+      summary: "Ingest external (automatic/Moodle) scores",
+      description:
+        "M2M-only. Idempotent upsert; a group target fans out to member " +
+        "registrations. Requires scope `write:scores:external`.",
+      security: bearer,
+      parameters: [pathParam("eventId", "Event id.")],
+      responses: {
+        200: jsonResponse("Ingest summary", ingestResultSchema),
+        400: errors[400]("Invalid ingest payload"),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
     authenticate,
     requireScopes("write:scores:external"),
+    validateJson(ingestScoresSchema, "Invalid ingest payload"),
     async (c) => {
-      const parsed = ingestScoresSchema.safeParse(
-        await c.req.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return c.json(
-          { message: "Invalid ingest payload", issues: parsed.error.issues },
-          400,
-        );
-      }
+      const body = c.req.valid("json");
       try {
         const result = await ingestExternalScoresFn(
           {
             eventId: c.req.param("eventId"),
             systemSubject: c.get("principal").subject,
-            source: parsed.data.source,
-            items: parsed.data.scores,
+            source: body.source,
+            items: body.scores,
           },
           {
             criterionRepository: dependencies.criterionRepository,
