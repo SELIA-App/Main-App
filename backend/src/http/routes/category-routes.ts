@@ -17,10 +17,7 @@ import {
   updateCategoryBodySchema,
   updateSubcategoryBodySchema,
 } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -44,11 +41,6 @@ export function registerCategoryRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-
   app.patch(
     "/categories/:id",
     describeRoute({
@@ -65,7 +57,6 @@ export function registerCategoryRoutes(
         404: errors[404]("Category"),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(updateCategoryBodySchema, "Invalid category"),
     async (c) => {
@@ -90,7 +81,6 @@ export function registerCategoryRoutes(
       parameters: [pathParam("id", "Category id.")],
       responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
       await deleteCategoryFn(
@@ -140,7 +130,6 @@ export function registerCategoryRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(createSubcategoryBodySchema, "Invalid subcategory"),
     async (c) => {
@@ -168,7 +157,6 @@ export function registerCategoryRoutes(
         404: errors[404]("Subcategory"),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(updateSubcategoryBodySchema, "Invalid subcategory"),
     async (c) => {
@@ -193,7 +181,6 @@ export function registerCategoryRoutes(
       parameters: [pathParam("id", "Subcategory id.")],
       responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
       await deleteSubcategoryFn(

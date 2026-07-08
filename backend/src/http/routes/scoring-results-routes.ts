@@ -3,13 +3,9 @@ import { describeRoute } from "hono-openapi";
 import {
   getCategoryResultsFn,
   getSubcategoryResultsFn,
-  SubcategoryNotFoundError,
 } from "../../app/scoring/getCategoryResultsFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   errors,
@@ -32,11 +28,7 @@ export function registerScoringResultsRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-  const view = [authenticate, requireScopes("read:scores")] as const;
+  const view = requireScopes("read:scores");
 
   const resultsDeps = {
     registrationRepository: dependencies.registrationRepository,
@@ -64,7 +56,7 @@ export function registerScoringResultsRoutes(
         403: errors[403](),
       },
     }),
-    ...view,
+    view,
     async (c) => {
       const data = await getCategoryResultsFn(
         {
@@ -95,23 +87,16 @@ export function registerScoringResultsRoutes(
         404: errors[404]("Subcategory"),
       },
     }),
-    ...view,
+    view,
     async (c) => {
-      try {
-        const data = await getSubcategoryResultsFn(
-          {
-            eventId: c.req.param("eventId"),
-            subcategoryId: c.req.param("subcategoryId"),
-          },
-          resultsDeps,
-        );
-        return c.json(data);
-      } catch (error) {
-        if (error instanceof SubcategoryNotFoundError) {
-          return c.json({ message: error.message }, 404);
-        }
-        throw error;
-      }
+      const data = await getSubcategoryResultsFn(
+        {
+          eventId: c.req.param("eventId"),
+          subcategoryId: c.req.param("subcategoryId"),
+        },
+        resultsDeps,
+      );
+      return c.json(data);
     },
   );
 }

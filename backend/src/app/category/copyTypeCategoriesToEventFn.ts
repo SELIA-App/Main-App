@@ -1,21 +1,22 @@
-import type {
-  Category,
-  CategoryRepository,
-  EventRepository,
-  SubcategoryRepository,
+import {
+  DomainError,
+  type Category,
+  type CategoryRepository,
+  type EventRepository,
+  type SubcategoryRepository,
 } from "../../core";
 
-export class EventTypeRequiredError extends Error {
+export class EventTypeRequiredError extends DomainError {
+  readonly status = 400 as const;
   constructor(message = "Event has no type to copy categories from") {
     super(message);
-    this.name = "EventTypeRequiredError";
   }
 }
 
-export class AlreadyCustomizedError extends Error {
+export class AlreadyCustomizedError extends DomainError {
+  readonly status = 409 as const;
   constructor(message = "Event already has its own categories") {
     super(message);
-    this.name = "AlreadyCustomizedError";
   }
 }
 

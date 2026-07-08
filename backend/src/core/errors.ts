@@ -1,0 +1,49 @@
+/**
+ * Framework-agnostic domain errors. Use cases throw these; the HTTP layer's
+ * single error handler (`app.onError`) maps any {@link DomainError} to its
+ * `status` and the standard `{ message }` envelope — so route handlers never
+ * need per-route try/catch to translate them.
+ */
+
+/** The HTTP statuses a domain error can carry. */
+export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 422;
+
+/**
+ * Base class for expected, caller-facing failures (validation, conflicts,
+ * missing resources, authorization). Each subclass fixes the HTTP `status` it
+ * maps to. Unexpected/programming errors should NOT extend this — they surface
+ * as 500s.
+ */
+export abstract class DomainError extends Error {
+  abstract readonly status: DomainErrorStatus;
+  /** Optional structured detail surfaced alongside `message` (e.g. Zod issues). */
+  readonly issues?: unknown;
+
+  constructor(message: string) {
+    super(message);
+    // Name each instance after its concrete subclass (for logs/serialization).
+    this.name = new.target.name;
+  }
+}
+
+/** Type guard for the HTTP error handler. */
+export function isDomainError(error: unknown): error is DomainError {
+  return error instanceof DomainError;
+}
+
+/**
+ * A unique-constraint violation surfaced by the persistence adapter (Postgres
+ * `23505`). Translated at the storage boundary so inner layers can react to a
+ * lost check-then-write race without knowing about driver error codes. Maps to
+ * 409. `constraint` is the violated index name, when the driver reports it.
+ */
+export class UniqueConstraintError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor(
+    readonly constraint?: string,
+    message = "Resource already exists",
+  ) {
+    super(message);
+  }
+}

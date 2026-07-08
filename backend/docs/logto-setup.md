@@ -79,10 +79,14 @@ you only assign roles to **admins** and **service** apps.
 
 (The event/category/school catalog is public — no `read:events` scope exists.)
 
-The service authorizes scoped routes by checking these against the token's
-`scope` claim (`requireScopes(...)`); self-registration uses `requireUser()`
-(any user) and the catalog uses no middleware. All in
-`src/http/middleware/auth-middleware.ts`.
+Authentication is **global and default-deny**: one middleware verifies the
+token once, then a gate rejects any route that is not on an explicit public
+allowlist unless a principal was resolved (401). Scoped routes then check the
+token's `scope` claim (`requireScopes(...)`) and self-registration uses
+`requireUser()` (any user); the public catalog is reachable because it is on
+the allowlist. So a newly-added route is protected unless it is deliberately
+listed as public. All in `src/http/middleware/auth-middleware.ts`
+(`createAuthentication`, `createAuthGate`, `requireScopes`, `requireUser`).
 
 ## 3. Roles → scope mapping
 
@@ -198,5 +202,9 @@ with the same header. Everything after the first step is direct to Logto.
 `createLogtoTokenVerifier` (`src/infrastructure/auth/logto-token-verifier.ts`)
 uses `jose` to fetch the JWKS and verify issuer/audience/expiry/signature,
 resolving a token to a typed `Principal { type, subject, scopes, clientId }`.
-The `auth` middleware puts the principal on the request context; `requireScopes`
-enforces authorization. Invalid/missing/expired → 401; under-scoped → 403.
+The global `createAuthentication` middleware puts the principal on the request
+context (invalid tokens are treated as anonymous), the default-deny gate blocks
+non-public routes without one, and `requireScopes`/`requireUser` enforce
+authorization. Invalid/missing/expired → 401; under-scoped or wrong principal
+type → 403. Unhandled domain errors are mapped to their HTTP status by a single
+`app.onError` handler in `src/http/create-app.ts` (which also logs them).

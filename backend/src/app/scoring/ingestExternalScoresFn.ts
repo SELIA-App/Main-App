@@ -1,17 +1,18 @@
-import type {
-  CriterionRepository,
-  IngestScoreItem,
-  IngestScoreSource,
-  ParticipantGroupRepository,
-  RegistrationRepository,
-  ScoreRepository,
+import {
+  DomainError,
+  type CriterionRepository,
+  type IngestScoreItem,
+  type IngestScoreSource,
+  type ParticipantGroupRepository,
+  type RegistrationRepository,
+  type ScoreRepository,
 } from "../../core";
 
 /** Bad ingest payload (unknown/foreign criterion, non-automatic, unknown group). */
-export class IngestValidationError extends Error {
+export class IngestValidationError extends DomainError {
+  readonly status = 400 as const;
   constructor(message: string) {
     super(message);
-    this.name = "IngestValidationError";
   }
 }
 

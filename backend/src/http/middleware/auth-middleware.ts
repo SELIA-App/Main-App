@@ -19,32 +19,76 @@ function getBearerToken(header: string | undefined): string | null {
 }
 
 /**
- * Authenticates a request by validating its Logto bearer token and exposing a
- * typed {@link Principal} on the context. Rejects missing/invalid/expired
- * tokens with 401. Stateless — no session lookup.
+ * Optional authentication, applied once for the whole API. If the request
+ * carries a valid Logto bearer token, the resolved {@link Principal} is exposed
+ * on the context; otherwise the request continues anonymously (an invalid token
+ * is logged at debug and treated as absent). It never rejects on its own — the
+ * {@link createAuthGate default-deny gate} decides which routes may proceed
+ * without a principal. Stateless: no session lookup.
  */
-export function createAuthMiddleware(dependencies: Dependencies) {
+export function createAuthentication(dependencies: Dependencies) {
   const { tokenVerifier, loggerService } = dependencies;
 
   return createMiddleware<AppEnv>(async (c, next) => {
     const token = getBearerToken(c.req.header("authorization"));
+    if (token) {
+      try {
+        c.set("principal", await tokenVerifier.verify(token));
+      } catch (error) {
+        loggerService.debug({
+          message: "Access token verification failed",
+          requestId: c.get("requestContext")?.requestId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return next();
+  });
+}
 
-    if (!token) {
+/**
+ * The explicit public allowlist: the ONLY routes reachable without a valid
+ * token. Everything else is denied by default (see {@link createAuthGate}), so
+ * a newly-added route is protected unless it is deliberately listed here.
+ * Paths are matched relative to the API mount (i.e. without the `/api` prefix).
+ */
+const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
+  { method: "GET", path: /^\/health$/ },
+  { method: "GET", path: /^\/openapi\.json$/ },
+  { method: "GET", path: /^\/docs$/ },
+  // Public catalog + reference data used by the (unauthenticated) register flow.
+  { method: "GET", path: /^\/events$/ },
+  { method: "GET", path: /^\/events\/[^/]+$/ },
+  { method: "GET", path: /^\/events\/[^/]+\/categories$/ },
+  { method: "GET", path: /^\/categories\/[^/]+\/subcategories$/ },
+  { method: "GET", path: /^\/schools$/ },
+  { method: "GET", path: /^\/schools\/cities$/ },
+  { method: "GET", path: /^\/event-types$/ },
+  { method: "GET", path: /^\/event-types\/[^/]+\/categories$/ },
+];
+
+function isPublicRoute(method: string, path: string): boolean {
+  return PUBLIC_ROUTES.some(
+    (route) => route.method === method && route.path.test(path),
+  );
+}
+
+/**
+ * Default-deny gate, applied once after {@link createAuthentication}. Public
+ * routes (the allowlist above) pass through; every other route requires an
+ * authenticated principal, returning 401 if none was resolved. Scope/role
+ * checks are layered on top per route via {@link requireScopes}/
+ * {@link requireUser} — the gate only guarantees "authenticated by default".
+ */
+export function createAuthGate() {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const path = c.req.path.replace(/^\/api(?=\/|$)/, "") || "/";
+    if (isPublicRoute(c.req.method, path)) {
+      return next();
+    }
+    if (!c.get("principal")) {
       return c.json({ message: "Unauthorized" }, 401);
     }
-
-    try {
-      const principal = await tokenVerifier.verify(token);
-      c.set("principal", principal);
-    } catch (error) {
-      loggerService.debug({
-        message: "Access token verification failed",
-        requestId: c.get("requestContext")?.requestId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return c.json({ message: "Unauthorized" }, 401);
-    }
-
     return next();
   });
 }
@@ -52,7 +96,7 @@ export function createAuthMiddleware(dependencies: Dependencies) {
 /**
  * Requires a USER principal (a logged-in human), not a service (M2M) token.
  * Used for self-service actions like registering yourself. No scope needed —
- * any authenticated user qualifies. Must run after {@link createAuthMiddleware}.
+ * any authenticated user qualifies. Runs after the global authentication/gate.
  */
 export function requireUser() {
   return createMiddleware<AppEnv>(async (c, next) => {
@@ -68,9 +112,9 @@ export function requireUser() {
 }
 
 /**
- * Authorizes a request against required scopes. Must run after
- * {@link createAuthMiddleware}. Returns 401 if unauthenticated, 403 if the
- * principal lacks any required scope.
+ * Authorizes a request against required scopes. Runs after the global
+ * authentication/gate. Returns 401 if unauthenticated, 403 if the principal
+ * lacks any required scope.
  */
 export function requireScopes(...required: string[]) {
   return createMiddleware<AppEnv>(async (c, next) => {

@@ -1,12 +1,7 @@
 import type { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
-import {
-  createRegistrationFn,
-  EventNotFoundError,
-  RegistrationClosedError,
-  RegistrationConflictError,
-} from "../../app/registration/createRegistrationFn";
+import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
@@ -23,12 +18,7 @@ import {
   updateMyRegistrationSchema,
   updateRegistrationSchema,
 } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-  requireUser,
-} from "../middleware/auth-middleware";
-import { createProvisioningMiddleware } from "../middleware/provisioning-middleware";
+import { requireScopes, requireUser } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -45,15 +35,6 @@ export function registerRegistrationRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-  const provision = createProvisioningMiddleware({
-    participantRepository: dependencies.participantRepository,
-    loggerService: dependencies.loggerService,
-  });
-
   // Self-registration: any logged-in user (not an M2M service) enrolls
   // themselves. No scope required — being an authenticated participant is enough.
   app.post(
@@ -79,36 +60,21 @@ export function registerRegistrationRoutes(
         409: errors[409]("Already registered, or registration is closed"),
       },
     }),
-    authenticate,
     requireUser(),
-    provision,
     validateJson(registrationFormSchema, "Invalid registration"),
     async (c) => {
-      try {
-        const registration = await createRegistrationFn(
-          {
-            subject: c.get("principal").subject,
-            eventId: c.req.param("eventId"),
-            form: c.req.valid("json"),
-          },
-          {
-            registrationRepository: dependencies.registrationRepository,
-            eventRepository: dependencies.eventRepository,
-          },
-        );
-        return c.json({ registration }, 201);
-      } catch (error) {
-        if (error instanceof EventNotFoundError) {
-          return c.json({ message: error.message }, 404);
-        }
-        if (
-          error instanceof RegistrationConflictError ||
-          error instanceof RegistrationClosedError
-        ) {
-          return c.json({ message: error.message }, 409);
-        }
-        throw error;
-      }
+      const registration = await createRegistrationFn(
+        {
+          subject: c.get("principal").subject,
+          eventId: c.req.param("eventId"),
+          form: c.req.valid("json"),
+        },
+        {
+          registrationRepository: dependencies.registrationRepository,
+          eventRepository: dependencies.eventRepository,
+        },
+      );
+      return c.json({ registration }, 201);
     },
   );
 
@@ -129,7 +95,6 @@ export function registerRegistrationRoutes(
         404: errors[404]("Not registered"),
       },
     }),
-    authenticate,
     requireUser(),
     async (c) => {
       const registration = await getMyRegistrationFn(
@@ -166,7 +131,6 @@ export function registerRegistrationRoutes(
         404: errors[404]("Not registered"),
       },
     }),
-    authenticate,
     requireUser(),
     validateJson(updateMyRegistrationSchema, "Invalid update"),
     async (c) => {
@@ -200,7 +164,6 @@ export function registerRegistrationRoutes(
         404: errors[404]("Not registered"),
       },
     }),
-    authenticate,
     requireUser(),
     async (c) => {
       const cancelled = await cancelMyRegistrationFn(
@@ -234,7 +197,6 @@ export function registerRegistrationRoutes(
         404: errors[404]("Registration"),
       },
     }),
-    authenticate,
     requireScopes("read:registrations"),
     async (c) => {
       const registration = await getRegistrationFn(
@@ -269,7 +231,6 @@ export function registerRegistrationRoutes(
         404: errors[404]("Registration"),
       },
     }),
-    authenticate,
     requireScopes("manage:registrations"),
     validateJson(updateRegistrationSchema, "Invalid update"),
     async (c) => {
@@ -302,7 +263,6 @@ export function registerRegistrationRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("read:registrations"),
     async (c) => {
       const registrations = await listRegistrationsByEventFn(
@@ -334,7 +294,6 @@ export function registerRegistrationRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:registrations"),
     async (c) => {
       const participants = await listEventParticipantsFn(

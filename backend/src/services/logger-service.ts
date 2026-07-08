@@ -1,3 +1,4 @@
+import { env } from "../config/env";
 import type { LoggerService } from "../core";
 
 /**
@@ -17,6 +18,9 @@ import type { LoggerService } from "../core";
  * Output format is controlled by LOG_FORMAT (json|pretty). Default: `pretty`
  * (colorized, human-readable) in local dev, `json` when NODE_ENV=production —
  * so aggregators get JSON in prod while developers get readable lines locally.
+ *
+ * Config comes from the validated {@link env} (LOG_LEVEL / LOG_FORMAT /
+ * NODE_ENV), so these are documented and checked alongside the rest.
  */
 
 type Level = "debug" | "info" | "warn" | "error";
@@ -30,20 +34,12 @@ const LEVEL_PRIORITY: Record<Level, number> = {
 
 const SERVICE = "registration";
 
-const configuredLevel: Level = ((): Level => {
-  const raw = process.env.LOG_LEVEL?.toLowerCase();
-  return raw === "debug" || raw === "info" || raw === "warn" || raw === "error"
-    ? raw
-    : "info";
-})();
+const configuredLevel: Level = env.LOG_LEVEL;
 
-const prettyOutput: boolean = ((): boolean => {
-  const raw = process.env.LOG_FORMAT?.toLowerCase();
-  if (raw === "pretty") return true;
-  if (raw === "json") return false;
-  // Default: readable in dev, JSON in production.
-  return process.env.NODE_ENV !== "production";
-})();
+// Default: readable in dev, JSON in production; LOG_FORMAT overrides.
+const prettyOutput: boolean = env.LOG_FORMAT
+  ? env.LOG_FORMAT === "pretty"
+  : env.NODE_ENV !== "production";
 
 function serializeError(error: Error): Record<string, unknown> {
   return { name: error.name, message: error.message, stack: error.stack };

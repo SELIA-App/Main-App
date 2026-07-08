@@ -46,21 +46,15 @@ export function getScoreRepository(
         ],
       });
     },
-    async upsertScore(input: CreateScoreInput) {
-      const existing = await findByKey(
-        input.registrationId,
-        input.criterionId,
-        input.jurySubject,
-      );
-      if (existing) {
-        const updated = await base.update(existing.id, {
-          value: input.value,
-          isFinished: input.isFinished,
-          source: input.source,
-        });
-        return updated ?? existing;
-      }
-      return base.create(input);
+    upsertScore(input: CreateScoreInput) {
+      // Atomic insert-or-update on the (registration, criterion, jury) unique
+      // key — race-free where the previous find-then-write was not, and safe for
+      // concurrent jury/ingest writes to the same cell.
+      return databaseService.upsertMerge<Score>(DatabaseTable.SCORES, input, [
+        "registrationId",
+        "criterionId",
+        "jurySubject",
+      ]);
     },
   };
 }

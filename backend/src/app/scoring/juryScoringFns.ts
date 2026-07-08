@@ -1,62 +1,63 @@
-import type {
-  CategoryRepository,
-  Criterion,
-  CriterionRepository,
-  EventScoringConfigRepository,
-  JuryAssignmentRepository,
-  Registration,
-  RegistrationRepository,
-  Score,
-  ScoreRepository,
-  ScoreSubmitItem,
+import {
+  DomainError,
+  type CategoryRepository,
+  type Criterion,
+  type CriterionRepository,
+  type EventScoringConfigRepository,
+  type JuryAssignmentRepository,
+  type Registration,
+  type RegistrationRepository,
+  type Score,
+  type ScoreRepository,
+  type ScoreSubmitItem,
 } from "../../core";
 import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 // --- Errors ------------------------------------------------------------------
 
-export class RegistrationNotFoundError extends Error {
+export class RegistrationNotFoundError extends DomainError {
+  readonly status = 404 as const;
   constructor(message = "Registration not found") {
     super(message);
-    this.name = "RegistrationNotFoundError";
   }
 }
 
 /** The registration has no category, so there is nothing to score against. */
-export class RegistrationNotScorableError extends Error {
+export class RegistrationNotScorableError extends DomainError {
+  readonly status = 409 as const;
   constructor(message = "Registration has no category to score") {
     super(message);
-    this.name = "RegistrationNotScorableError";
   }
 }
 
 /** The jury member is not assigned to this participant's scope. */
-export class ScoringAccessError extends Error {
+export class ScoringAccessError extends DomainError {
+  readonly status = 403 as const;
   constructor(message = "Not assigned to score this participant") {
     super(message);
-    this.name = "ScoringAccessError";
   }
 }
 
-export class ScoreValidationError extends Error {
+export class ScoreValidationError extends DomainError {
+  readonly status = 400 as const;
   constructor(message: string) {
     super(message);
-    this.name = "ScoreValidationError";
   }
 }
 
 /** Cannot finish: not every applicable criterion has a score yet. */
-export class ScoreNotFinishableError extends Error {
+export class ScoreNotFinishableError extends DomainError {
+  readonly status = 409 as const;
   constructor(message = "All criteria must be scored before finishing") {
     super(message);
-    this.name = "ScoreNotFinishableError";
   }
 }
 
 /** The maximum number of examiners have already finished this participant. */
-export class MaxExaminersReachedError extends Error {
+export class MaxExaminersReachedError extends DomainError {
+  readonly status = 409 as const;
   constructor(message = "This participant has already been fully scored") {
     super(message);
-    this.name = "MaxExaminersReachedError";
   }
 }
 

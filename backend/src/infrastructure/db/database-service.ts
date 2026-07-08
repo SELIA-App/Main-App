@@ -14,13 +14,61 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import type {
-  DatabaseService,
-  QueryConstraint,
-  QueryOptions,
+import {
+  UniqueConstraintError,
+  type DatabaseService,
+  type QueryConstraint,
+  type QueryOptions,
+  type TransactionOptions,
 } from "../../core";
 import type { Database } from "./client";
 import * as schema from "./schema";
+
+/**
+ * A transaction handle, derived from the driver so it can never drift from it.
+ * The generic {@link DatabaseService} is built over either the pool or a tx.
+ */
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Executor = Database | Transaction;
+
+/** How many times a serializable unit of work is retried on a serialization failure. */
+const SERIALIZABLE_MAX_ATTEMPTS = 3;
+
+/**
+ * Recognizes a Postgres error by SQLSTATE code without coupling to a driver
+ * type (postgres.js surfaces `code` on the thrown error).
+ */
+function pgErrorCode(error: unknown): string | undefined {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string") return code;
+  }
+  return undefined;
+}
+
+/** 40001 = serialization_failure, 40P01 = deadlock_detected — both retryable. */
+function isSerializationFailure(error: unknown): boolean {
+  const code = pgErrorCode(error);
+  return code === "40001" || code === "40P01";
+}
+
+/**
+ * Translate a Postgres unique-violation (23505) into a framework-agnostic
+ * {@link UniqueConstraintError} so inner layers can react without knowing pg
+ * codes. Any other error passes through unchanged.
+ */
+function translateWriteError(error: unknown): unknown {
+  if (pgErrorCode(error) === "23505") {
+    const constraint =
+      error && typeof error === "object" && "constraint_name" in error
+        ? (error as { constraint_name?: unknown }).constraint_name
+        : undefined;
+    return new UniqueConstraintError(
+      typeof constraint === "string" ? constraint : undefined,
+    );
+  }
+  return error;
+}
 
 // Logical table name -> Drizzle table. The generic DatabaseService is the only
 // place that knows about concrete tables; repositories address them by name.
@@ -110,7 +158,7 @@ function clean(data: Record<string, unknown>): Record<string, unknown> {
  * port. All Drizzle usage is contained here; nothing above the infrastructure
  * layer sees the driver.
  */
-export function createDatabaseService(db: Database): DatabaseService {
+export function createDatabaseService(db: Executor): DatabaseService {
   async function getAll<T>(table: string, options?: QueryOptions): Promise<T[]> {
     const t = resolveTable(table);
     let query = db.select().from(t).$dynamic();
@@ -164,11 +212,15 @@ export function createDatabaseService(db: Database): DatabaseService {
       data: Record<string, unknown>,
     ): Promise<T> {
       const t = resolveTable(table);
-      const [row] = await db
-        .insert(t)
-        .values(clean(data) as never)
-        .returning();
-      return row as T;
+      try {
+        const [row] = await db
+          .insert(t)
+          .values(clean(data) as never)
+          .returning();
+        return row as T;
+      } catch (error) {
+        throw translateWriteError(error);
+      }
     },
 
     async update<T>(
@@ -205,9 +257,64 @@ export function createDatabaseService(db: Database): DatabaseService {
       return (row ?? null) as T | null;
     },
 
+    async upsertMerge<T>(
+      table: string,
+      data: Record<string, unknown>,
+      conflictTarget: string[],
+    ): Promise<T> {
+      const t = resolveTable(table);
+      const cleaned = clean(data);
+      const target = conflictTarget.map((field) => columnOf(t, field));
+
+      // On conflict, update every supplied field except the conflict keys, and
+      // bump updatedAt when the table has it (mirrors update()).
+      const columns = getTableColumns(t) as Record<string, Column>;
+      const set: Record<string, unknown> = {};
+      for (const [field, value] of Object.entries(cleaned)) {
+        if (!conflictTarget.includes(field)) set[field] = value;
+      }
+      if ("updatedAt" in columns) set.updatedAt = new Date();
+
+      try {
+        const [row] = await db
+          .insert(t)
+          .values(cleaned as never)
+          .onConflictDoUpdate({ target: target as never, set: set as never })
+          .returning();
+        return row as T;
+      } catch (error) {
+        throw translateWriteError(error);
+      }
+    },
+
     async delete(table: string, id: string): Promise<void> {
       const t = resolveTable(table);
       await db.delete(t).where(eq(primaryKeyColumn(t), id));
+    },
+
+    async transaction<T>(
+      work: (tx: DatabaseService) => Promise<T>,
+      options?: TransactionOptions,
+    ): Promise<T> {
+      const config = options?.isolationLevel
+        ? { isolationLevel: options.isolationLevel }
+        : undefined;
+      const maxAttempts =
+        options?.isolationLevel === "serializable"
+          ? SERIALIZABLE_MAX_ATTEMPTS
+          : 1;
+
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await db.transaction(
+            (tx) => work(createDatabaseService(tx)),
+            config,
+          );
+        } catch (error) {
+          if (attempt < maxAttempts && isSerializationFailure(error)) continue;
+          throw error;
+        }
+      }
     },
   };
 }

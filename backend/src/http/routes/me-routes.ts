@@ -3,8 +3,6 @@ import { describeRoute } from "hono-openapi";
 import { getAccountLinkingOptionsFn } from "../../app/account/getAccountLinkingOptionsFn";
 import { getParticipantProfileFn } from "../../app/participant/getParticipantProfileFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { createAuthMiddleware } from "../middleware/auth-middleware";
-import { createProvisioningMiddleware } from "../middleware/provisioning-middleware";
 import { bearer, envelope, errors, Tags } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
@@ -23,15 +21,6 @@ export function registerMeRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-  const provision = createProvisioningMiddleware({
-    participantRepository: dependencies.participantRepository,
-    loggerService: dependencies.loggerService,
-  });
-
   app.get(
     "/me",
     describeRoute({
@@ -45,8 +34,6 @@ export function registerMeRoutes(
         401: errors[401](),
       },
     }),
-    authenticate,
-    provision,
     (c) => {
       return c.json({ principal: c.get("principal") });
     },
@@ -70,8 +57,6 @@ export function registerMeRoutes(
         404: errors[404]("Participant"),
       },
     }),
-    authenticate,
-    provision,
     async (c) => {
       const principal = c.get("principal");
       const profile = await getParticipantProfileFn(
@@ -107,7 +92,6 @@ export function registerMeRoutes(
         401: errors[401](),
       },
     }),
-    authenticate,
     async (c) => {
       const linking = await getAccountLinkingOptionsFn({
         accountCenterDirectory:

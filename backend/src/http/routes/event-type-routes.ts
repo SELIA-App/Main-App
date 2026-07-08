@@ -17,10 +17,7 @@ import {
   eventTypeSchema,
   updateEventTypeInputSchema,
 } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -44,11 +41,6 @@ export function registerEventTypeRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-
   app.get(
     "/event-types",
     describeRoute({
@@ -82,7 +74,6 @@ export function registerEventTypeRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(createEventTypeInputSchema, "Invalid event type"),
     async (c) => {
@@ -109,7 +100,6 @@ export function registerEventTypeRoutes(
         404: errors[404]("Event type"),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(updateEventTypeInputSchema, "Invalid event type"),
     async (c) => {
@@ -138,7 +128,6 @@ export function registerEventTypeRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
       await deleteEventTypeFn(
@@ -184,7 +173,6 @@ export function registerEventTypeRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(createCategoryBodySchema, "Invalid category"),
     async (c) => {

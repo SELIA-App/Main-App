@@ -1,15 +1,16 @@
-import type {
-  CreateEventBody,
-  Event,
-  EventRepository,
-  EventTypeRepository,
+import {
+  DomainError,
+  type CreateEventBody,
+  type Event,
+  type EventRepository,
+  type EventTypeRepository,
 } from "../../core";
 import { slugify, uniqueSlug } from "../../utils/slug";
 
-export class EventTypeNotFoundError extends Error {
+export class EventTypeNotFoundError extends DomainError {
+  readonly status = 400 as const;
   constructor(message = "The selected event type does not exist") {
     super(message);
-    this.name = "EventTypeNotFoundError";
   }
 }
 

@@ -89,7 +89,9 @@ Mirror the registration module as a vertical slice:
 1. `core/entities/<domain>.ts` — Zod entity + input schemas.
 2. `core/ports/repositories/<domain>-repository.ts` — the repository interface.
 3. `app/<domain>/*Fn.ts` — use-cases; take repositories/directories as injected
-   deps; throw domain errors.
+   deps; throw domain errors that extend `DomainError` (`core/errors.ts`) with a
+   fixed HTTP `status`, so the single `app.onError` handler maps them to
+   `{ message }` responses — no per-route try/catch needed.
 4. `repositories/<domain>-repository.ts` — Drizzle-backed implementation.
 5. `http/routes/<domain>-routes.ts` — HTTP surface; wire deps in
    `bootstrap/create-server-dependencies.ts` and mount in `http/create-app.ts`.
@@ -102,6 +104,21 @@ Reference another domain **by id** and read it **through its repository port** �
 never by joining across domain tables in `app/` code. Keep foreign keys within a
 domain. Later extraction then means swapping the in-process repository for an M2M
 REST client behind the same port, with no change to the use-cases.
+
+**Writing several rows atomically.** When a use-case makes more than one write
+(or a read-then-write invariant), run it inside the transaction port rather than
+issuing autocommitted statements. The route wraps the call in
+`dependencies.unitOfWork.run((scope) => useCaseFn(payload, scope))`: `scope` is a
+`TransactionScope` — every repository bound to one transaction — and because it
+is a structural superset of each use-case's own `Dependencies`, the use-case
+stays transaction-agnostic. Everything commits or rolls back together (including
+on a thrown domain error). Pass `{ isolationLevel: "serializable" }` for
+read-then-write invariants (e.g. an examiner cap); it is retried on serialization
+failures. The port lives at `core/ports/services/{database-service,unit-of-work}.ts`
+and is implemented in `bootstrap/create-unit-of-work.ts` +
+`infrastructure/db/database-service.ts`. For a single insert-or-update on a
+unique key, use the repository's atomic `upsertMerge`-backed method instead of a
+find-then-write.
 
 ## Adding an external satellite (M2M contract)
 

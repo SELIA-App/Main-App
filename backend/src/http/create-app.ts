@@ -1,12 +1,19 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
+import { HTTPException } from "hono/http-exception";
 import { openAPIRouteHandler } from "hono-openapi";
 import type { ServerDependencies } from "../bootstrap/create-server-dependencies";
 import { env } from "../config/env";
+import { isDomainError } from "../core";
 import { version } from "../version";
+import {
+  createAuthentication,
+  createAuthGate,
+} from "./middleware/auth-middleware";
 import { createLoggerMiddleware } from "./middleware/logger-middleware";
 import { Tags } from "./openapi/helpers";
+import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
 import { requestContextMiddleware } from "./middleware/request-context-middleware";
 import { registerCategoryRoutes } from "./routes/category-routes";
@@ -38,6 +45,65 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
     "*",
     createLoggerMiddleware({ loggerService: dependencies.loggerService }),
   );
+
+  // Authentication is global and default-deny: the token is verified once, then
+  // the gate rejects any non-public route without a principal. Individual routes
+  // add scope/role checks on top (requireScopes / requireUser). Lazy
+  // provisioning then runs for authenticated users (idempotent, non-blocking).
+  api.use(
+    "*",
+    createAuthentication({
+      tokenVerifier: dependencies.tokenVerifier,
+      loggerService: dependencies.loggerService,
+    }),
+  );
+  api.use("*", createAuthGate());
+  api.use(
+    "*",
+    createProvisioningMiddleware({
+      participantRepository: dependencies.participantRepository,
+      loggerService: dependencies.loggerService,
+    }),
+  );
+
+  // Single place unexpected/domain errors are turned into responses + logged.
+  api.onError((error, c) => {
+    const ctx = c.get("requestContext");
+    const meta = {
+      requestId: ctx?.requestId,
+      method: c.req.method,
+      path: c.req.path,
+      durationMs: ctx ? Date.now() - ctx.startedAt : undefined,
+    };
+
+    if (isDomainError(error)) {
+      dependencies.loggerService.debug({
+        message: "Request rejected",
+        ...meta,
+        status: error.status,
+        error: error.message,
+      });
+      const body =
+        error.issues !== undefined
+          ? { message: error.message, issues: error.issues }
+          : { message: error.message };
+      return c.json(body, error.status);
+    }
+
+    // Hono's own HTTP exceptions (e.g. body-parse failures) carry their status.
+    if (error instanceof HTTPException) {
+      return error.getResponse();
+    }
+
+    dependencies.loggerService.error({
+      message: "Unhandled error",
+      ...meta,
+      status: 500,
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    return c.json({ message: "Internal Server Error" }, 500);
+  });
 
   registerHealthRoutes(api);
   registerMeRoutes(api, dependencies);

@@ -1,23 +1,24 @@
-import type {
-  CategoryRepository,
-  CategoryResults,
-  Criterion,
-  CriterionRepository,
-  EngineCriterion,
-  EngineScore,
-  EventScoringConfigRepository,
-  RegistrationRepository,
-  Score,
-  ScoreRepository,
-  SubcategoryRepository,
+import {
+  DomainError,
+  type CategoryRepository,
+  type CategoryResults,
+  type Criterion,
+  type CriterionRepository,
+  type EngineCriterion,
+  type EngineScore,
+  type EventScoringConfigRepository,
+  type RegistrationRepository,
+  type Score,
+  type ScoreRepository,
+  type SubcategoryRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
-export class SubcategoryNotFoundError extends Error {
+export class SubcategoryNotFoundError extends DomainError {
+  readonly status = 404 as const;
   constructor(message = "Subcategory not found") {
     super(message);
-    this.name = "SubcategoryNotFoundError";
   }
 }
 

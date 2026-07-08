@@ -8,6 +8,14 @@ const boolFromString = z
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
 
+  // Deployment mode. Also decides the default log format (see LOG_FORMAT).
+  NODE_ENV: z.string().optional(),
+
+  // Logging. Level filters output (default info); format is `pretty` locally and
+  // `json` in production unless overridden.
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+
   // Static SPA co-serving (production image). When true, non-/api routes serve
   // the built frontend from STATIC_DIR with SPA fallback to index.html.
   SERVE_STATIC: boolFromString,

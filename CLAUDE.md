@@ -11,7 +11,7 @@ code is a bug.
 
 | If you change… | Also update… |
 |---|---|
-| Logto scopes, roles, or what a route requires (`requireScopes` / `requireUser` / public) | `backend/docs/logto-setup.md` — its scope table must match the scopes actually enforced in `backend/src/http/middleware/auth-middleware.ts` + the route files |
+| Logto scopes, roles, or what a route requires (`requireScopes` / `requireUser` / public) | `backend/docs/logto-setup.md` — its scope table must match the scopes actually enforced in `backend/src/http/middleware/auth-middleware.ts` + the route files. Auth is **default-deny**: a new route is protected unless its method+path is added to the `PUBLIC_ROUTES` allowlist in `auth-middleware.ts` (see "Authentication & authorization" below) |
 | Env vars or their meaning (`backend/src/config/env.ts`, logger `LOG_*`, etc.) | `.env.example`, `backend/.env.example`, `frontend/.env.example`, and any doc referencing them |
 | Run/deploy commands, ports, Docker/compose behavior | `backend/README.md`, `backend/docs/running-locally.md`, `docker-compose.yml` comments |
 | npm scripts (add/remove/rename) | the script table in `backend/README.md` |
@@ -46,8 +46,7 @@ code. When you add or change a route, keep all of this in one change:
    app.post(
      "/things",
      describeRoute({ /* see step 2 */ }),
-     authenticate,
-     requireScopes("manage:events"),        // or requireUser(), or nothing (public)
+     requireScopes("manage:events"),        // or requireUser(); NO per-route authenticate
      validateJson(createThingBodySchema, "Invalid thing"),  // 400 → { message, issues }
      async (c) => {
        const body = c.req.valid("json");     // typed, already-validated
@@ -55,6 +54,12 @@ code. When you add or change a route, keep all of this in one change:
      },
    );
    ```
+
+   Do **not** add a `createAuthMiddleware`/`authenticate` middleware to a route —
+   authentication is applied **once, globally** (see "Authentication &
+   authorization"). A route only adds `requireScopes(...)` / `requireUser()` for
+   its authorization tier; a public route adds neither **and** must be listed in
+   `PUBLIC_ROUTES`.
 
    `validateJson` is `hono-openapi`'s OpenAPI-aware validator: it enforces the
    schema at runtime **and** auto-populates the operation's `requestBody` in the
@@ -75,10 +80,74 @@ code. When you add or change a route, keep all of this in one change:
 3. **Reuse `core` Zod schemas** for request/response shapes — don't hand-write
    OpenAPI schema objects. This is what keeps the spec truthful.
 
-4. **Update the endpoint docs** per the table above (`architecture.md`,
+4. **Report failures by throwing a `DomainError`, not with per-route
+   try/catch.** Expected, caller-facing failures (validation, conflicts, missing
+   resources, authorization) are modeled as classes that extend `DomainError`
+   (`backend/src/core/errors.ts`), each fixing its HTTP `status`. The single
+   `app.onError` handler in `backend/src/http/create-app.ts` maps them to the
+   standard `{ message }` (or `{ message, issues }`) envelope and logs them; it
+   turns anything else into a logged 500. So:
+   - Throw domain errors from the use-case; let them propagate. Do **not** wrap
+     handlers in `try/catch` to translate errors to status codes — that's the
+     old pattern and is now dead weight.
+   - A genuinely new failure mode gets a new `DomainError` subclass (with its
+     `status`), colocated with the use-case that throws it — never a bare
+     `throw new Error(...)` for a caller-facing condition (that becomes a 500).
+   - The `describeRoute(...)` `responses` map still lists every status the route
+     can return — keep it in sync with the errors the use-case can throw.
+
+5. **Wrap multi-write use-cases in a transaction.** If a handler's use-case
+   performs more than one write (or a read-then-write invariant), run it through
+   the unit of work so it commits/rolls back atomically:
+
+   ```ts
+   const result = await dependencies.unitOfWork.run((scope) =>
+     someUseCaseFn(payload, scope),          // scope = all repos on one tx
+   );
+   ```
+
+   `scope` (`TransactionScope`) is a structural superset of any use-case's
+   `Dependencies`, so pass it straight through — the use-case stays
+   transaction-agnostic (don't inject `unitOfWork` into the use-case itself). For
+   a read-then-write invariant (e.g. a cap/uniqueness check), pass
+   `{ isolationLevel: "serializable" }` as the second arg (it is retried on
+   serialization failures). For a single insert-or-update on a unique key, use a
+   repository method backed by the atomic `upsertMerge` — never a
+   find-then-`create`/`update`. Ports: `core/ports/services/{database-service,
+   unit-of-work}.ts`; impl: `bootstrap/create-unit-of-work.ts` +
+   `infrastructure/db/database-service.ts`.
+
+6. **Update the endpoint docs** per the table above (`architecture.md`,
    `logto-setup.md` — especially the access-tier list and scope table if the auth
    tier changed).
 
 The helpers live in `backend/src/http/openapi/`. There should be **no**
 `schema.safeParse(await c.req.json())` in a route handler — that's the old
-pattern; use `validateJson` instead.
+pattern; use `validateJson` instead. There should be **no** per-route
+`try/catch` translating domain errors, and **no** per-route
+`createAuthMiddleware`/`authenticate` — both are handled globally.
+
+## Authentication & authorization
+
+Authentication is **global and default-deny**, wired once in
+`backend/src/http/create-app.ts`:
+
+1. `createAuthentication` verifies the bearer token once and, if valid, puts the
+   `Principal` on the context. An invalid/absent token is **not** rejected here —
+   the request simply continues anonymously.
+2. `createAuthGate` then **denies** any route whose method+path is not in the
+   `PUBLIC_ROUTES` allowlist (in `backend/src/http/middleware/auth-middleware.ts`)
+   unless a principal was resolved — returning 401.
+3. `requireScopes(...)` / `requireUser()` add the per-route authorization tier on
+   top (403 on failure).
+
+Consequences for changing routes:
+
+- **Never** re-instantiate `createAuthMiddleware`/`authenticate` in a route file
+  (the function no longer exists). Routes only add `requireScopes`/`requireUser`.
+- A **new route is protected by default.** To make one public, add its
+  method + path (relative to the `/api` mount) to `PUBLIC_ROUTES` — a deliberate,
+  reviewable one-liner — and give it no scope/user guard. Then update the
+  access-tier list in `backend/docs/logto-setup.md`.
+- The scope table in `logto-setup.md` must stay equal to the scopes actually
+  enforced by `requireScopes(...)` across the route files.

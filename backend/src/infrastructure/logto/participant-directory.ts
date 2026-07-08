@@ -5,6 +5,61 @@ export interface LogtoParticipantDirectoryConfig {
   /** Logto tenant endpoint; users are read from `${endpoint}/api/users/:id`. */
   endpoint: string;
   tokenProvider: ManagementTokenProvider;
+  /**
+   * How long resolved lookups are cached (ms). Collapses the per-registration
+   * N+1 of the admin participant list into far fewer Management API calls and
+   * dedupes concurrent lookups of the same key. Trade-off: a profile edited in
+   * Logto can read stale for up to this long. Default 30s; set 0 to disable.
+   */
+  cacheTtlMs?: number;
+}
+
+const DEFAULT_CACHE_TTL_MS = 30_000;
+/** Prune expired entries once a cache grows past this many keys. */
+const CACHE_PRUNE_THRESHOLD = 1000;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+/**
+ * A tiny time-bounded memoizer with single-flight: concurrent misses for the
+ * same key share one in-flight load, and expired entries are pruned lazily so
+ * the map cannot grow without bound.
+ */
+function createTtlCache<T>(ttlMs: number) {
+  const entries = new Map<string, CacheEntry<T>>();
+  const inFlight = new Map<string, Promise<T>>();
+
+  function prune(now: number): void {
+    for (const [key, entry] of entries) {
+      if (entry.expiresAt <= now) entries.delete(key);
+    }
+  }
+
+  return {
+    resolve(key: string, load: () => Promise<T>): Promise<T> {
+      if (ttlMs <= 0) return load();
+
+      const now = Date.now();
+      const cached = entries.get(key);
+      if (cached && cached.expiresAt > now) return Promise.resolve(cached.value);
+
+      const pending = inFlight.get(key);
+      if (pending) return pending;
+
+      const promise = load()
+        .then((value) => {
+          if (entries.size >= CACHE_PRUNE_THRESHOLD) prune(Date.now());
+          entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+          return value;
+        })
+        .finally(() => inFlight.delete(key));
+      inFlight.set(key, promise);
+      return promise;
+    },
+  };
 }
 
 interface LogtoIdentity {
@@ -86,6 +141,9 @@ export function createLogtoParticipantDirectory(
 ): ParticipantDirectory {
   const base = normalizeEndpoint(config.endpoint);
   const usersEndpoint = `${base}/api/users`;
+  const ttlMs = config.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+  const profileCache = createTtlCache<ParticipantProfile | null>(ttlMs);
+  const scopeCache = createTtlCache<ParticipantProfile[]>(ttlMs);
 
   async function getJson<T>(path: string): Promise<T> {
     const token = await config.tokenProvider.getToken();
@@ -116,47 +174,58 @@ export function createLogtoParticipantDirectory(
     return out;
   }
 
-  return {
-    async findById(subject: string): Promise<ParticipantProfile | null> {
-      const token = await config.tokenProvider.getToken();
-      const response = await fetch(
-        `${usersEndpoint}/${encodeURIComponent(subject)}`,
-        { headers: { authorization: `Bearer ${token}` } },
+  async function fetchById(
+    subject: string,
+  ): Promise<ParticipantProfile | null> {
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(
+      `${usersEndpoint}/${encodeURIComponent(subject)}`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
       );
+    }
 
-      if (response.status === 404) {
-        return null;
-      }
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-          `Logto Management API error (${response.status}): ${detail}`,
-        );
-      }
+    const user = (await response.json()) as LogtoUser;
+    return toProfile(user);
+  }
 
-      const user = (await response.json()) as LogtoUser;
-      return toProfile(user);
+  async function fetchByScope(
+    scopeName: string,
+  ): Promise<ParticipantProfile[]> {
+    // Roles → their scopes → the roles that grant this scope → their users.
+    const roles = await getAllPaged<LogtoRole>("/api/roles");
+    const granting: string[] = [];
+    for (const role of roles) {
+      const scopes = await getAllPaged<LogtoScope>(
+        `/api/roles/${encodeURIComponent(role.id)}/scopes`,
+      );
+      if (scopes.some((s) => s.name === scopeName)) granting.push(role.id);
+    }
+
+    const byId = new Map<string, ParticipantProfile>();
+    for (const roleId of granting) {
+      const users = await getAllPaged<LogtoUser>(
+        `/api/roles/${encodeURIComponent(roleId)}/users`,
+      );
+      for (const user of users) byId.set(user.id, toProfile(user));
+    }
+    return [...byId.values()];
+  }
+
+  return {
+    findById(subject: string): Promise<ParticipantProfile | null> {
+      return profileCache.resolve(subject, () => fetchById(subject));
     },
-
-    async listByScope(scopeName: string): Promise<ParticipantProfile[]> {
-      // Roles → their scopes → the roles that grant this scope → their users.
-      const roles = await getAllPaged<LogtoRole>("/api/roles");
-      const granting: string[] = [];
-      for (const role of roles) {
-        const scopes = await getAllPaged<LogtoScope>(
-          `/api/roles/${encodeURIComponent(role.id)}/scopes`,
-        );
-        if (scopes.some((s) => s.name === scopeName)) granting.push(role.id);
-      }
-
-      const byId = new Map<string, ParticipantProfile>();
-      for (const roleId of granting) {
-        const users = await getAllPaged<LogtoUser>(
-          `/api/roles/${encodeURIComponent(roleId)}/users`,
-        );
-        for (const user of users) byId.set(user.id, toProfile(user));
-      }
-      return [...byId.values()];
+    listByScope(scopeName: string): Promise<ParticipantProfile[]> {
+      return scopeCache.resolve(scopeName, () => fetchByScope(scopeName));
     },
   };
 }

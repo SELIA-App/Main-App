@@ -1,15 +1,9 @@
 import type { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import {
-  ingestExternalScoresFn,
-  IngestValidationError,
-} from "../../app/scoring/ingestExternalScoresFn";
+import { ingestExternalScoresFn } from "../../app/scoring/ingestExternalScoresFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { ingestScoresSchema } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   errors,
@@ -30,11 +24,6 @@ export function registerScoringIngestRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-
   app.post(
     "/events/:eventId/scores/ingest",
     describeRoute({
@@ -52,33 +41,24 @@ export function registerScoringIngestRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("write:scores:external"),
     validateJson(ingestScoresSchema, "Invalid ingest payload"),
     async (c) => {
       const body = c.req.valid("json");
-      try {
-        const result = await ingestExternalScoresFn(
+      // The whole batch (which may fan a group score out to many rows) commits
+      // atomically; a validation failure rolls back everything written so far.
+      const result = await dependencies.unitOfWork.run((scope) =>
+        ingestExternalScoresFn(
           {
             eventId: c.req.param("eventId"),
             systemSubject: c.get("principal").subject,
             source: body.source,
             items: body.scores,
           },
-          {
-            criterionRepository: dependencies.criterionRepository,
-            registrationRepository: dependencies.registrationRepository,
-            participantGroupRepository: dependencies.participantGroupRepository,
-            scoreRepository: dependencies.scoreRepository,
-          },
-        );
-        return c.json(result);
-      } catch (error) {
-        if (error instanceof IngestValidationError) {
-          return c.json({ message: error.message }, 400);
-        }
-        throw error;
-      }
+          scope,
+        ),
+      );
+      return c.json(result);
     },
   );
 }

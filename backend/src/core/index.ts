@@ -1,3 +1,6 @@
+// Errors
+export * from "./errors";
+
 // Entities
 export * from "./entities/base";
 export * from "./entities/event-type";
@@ -26,6 +29,9 @@ export * from "./ports/services/outbound-service-directory";
 
 // Service Host
 export * from "./ports/services/service-host";
+
+// Unit of Work
+export * from "./ports/services/unit-of-work";
 
 // Repository Ports
 export * from "./ports/repositories/generic-repository";

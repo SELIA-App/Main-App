@@ -80,8 +80,12 @@ helpers live in [`src/http/openapi/`](./src/http/openapi).
 | `bun run db:generate` | Generate a Drizzle migration from the schema |
 | `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school-catalog seed |
 | `bun run db:studio` | Open Drizzle Studio |
+| `bun test` | Run the test suite (uses `bun:test`) |
 
 ## Configuration
 
-All config is via environment variables (validated at startup) — see
-[`.env.example`](./.env.example). No secrets are committed.
+All config is via environment variables (validated at startup in
+`src/config/env.ts`) — see [`.env.example`](./.env.example). No secrets are
+committed. Logging is configured with `LOG_LEVEL` (`debug`|`info`|`warn`|`error`,
+default `info`) and `LOG_FORMAT` (`json`|`pretty`; defaults to `pretty` locally
+and `json` when `NODE_ENV=production`).

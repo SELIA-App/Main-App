@@ -47,10 +47,7 @@ import {
   updatePhaseBodySchema,
   upsertEventScoringConfigBodySchema,
 } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -82,11 +79,7 @@ export function registerScoringConfigRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-  const admin = [authenticate, requireScopes("manage:events")] as const;
+  const admin = requireScopes("manage:events");
 
   // --- Judge directory ------------------------------------------------------
   // Users eligible to be assigned as jury (Logto role grants manage:scores).
@@ -102,7 +95,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const judges = await listJudgesFn({
         participantDirectory: dependencies.participantDirectory,
@@ -125,7 +118,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const phases = await listPhasesFn(
         { eventId: c.req.param("eventId") },
@@ -149,7 +142,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     validateJson(createPhaseBodySchema, "Invalid request"),
     async (c) => {
       const phase = await createPhaseFn(
@@ -175,7 +168,7 @@ export function registerScoringConfigRoutes(
         404: errors[404]("Phase"),
       },
     }),
-    ...admin,
+    admin,
     validateJson(updatePhaseBodySchema, "Invalid request"),
     async (c) => {
       const phase = await updatePhaseFn(
@@ -197,7 +190,7 @@ export function registerScoringConfigRoutes(
       parameters: [pathParam("id", "Phase id.")],
       responses: { 204: noContent, ...authErrors },
     }),
-    ...admin,
+    admin,
     async (c) => {
       await deletePhaseFn(
         { id: c.req.param("id") },
@@ -224,7 +217,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const criteria = await listCriteriaFn(
         {
@@ -251,7 +244,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     validateJson(createCriterionBodySchema, "Invalid request"),
     async (c) => {
       const criterion = await createCriterionFn(
@@ -277,7 +270,7 @@ export function registerScoringConfigRoutes(
         404: errors[404]("Criterion"),
       },
     }),
-    ...admin,
+    admin,
     validateJson(updateCriterionBodySchema, "Invalid request"),
     async (c) => {
       const criterion = await updateCriterionFn(
@@ -299,7 +292,7 @@ export function registerScoringConfigRoutes(
       parameters: [pathParam("id", "Criterion id.")],
       responses: { 204: noContent, ...authErrors },
     }),
-    ...admin,
+    admin,
     async (c) => {
       await deleteCriterionFn(
         { id: c.req.param("id") },
@@ -323,7 +316,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const configs = await listScoringConfigsFn(
         { eventId: c.req.param("eventId") },
@@ -350,7 +343,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     validateJson(upsertEventScoringConfigBodySchema, "Invalid request"),
     async (c) => {
       const config = await upsertScoringConfigFn(
@@ -382,7 +375,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const assignments = await listJuryAssignmentsFn(
         { eventId: c.req.param("eventId") },
@@ -406,7 +399,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     validateJson(createJuryAssignmentBodySchema, "Invalid request"),
     async (c) => {
       const assignment = await assignJuryFn(
@@ -427,7 +420,7 @@ export function registerScoringConfigRoutes(
       parameters: [pathParam("id", "Jury assignment id.")],
       responses: { 204: noContent, ...authErrors },
     }),
-    ...admin,
+    admin,
     async (c) => {
       await removeJuryAssignmentFn(
         { id: c.req.param("id") },
@@ -454,19 +447,18 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
-      const result = await copyScoringConfigFn(
-        {
-          sourceEventId: c.req.param("sourceEventId"),
-          targetEventId: c.req.param("eventId"),
-        },
-        {
-          phaseRepository: dependencies.phaseRepository,
-          criterionRepository: dependencies.criterionRepository,
-          eventScoringConfigRepository:
-            dependencies.eventScoringConfigRepository,
-        },
+      // Clones phases, criteria and per-scope config in one transaction so a
+      // failure can't leave the target event with a partial scoring setup.
+      const result = await dependencies.unitOfWork.run((scope) =>
+        copyScoringConfigFn(
+          {
+            sourceEventId: c.req.param("sourceEventId"),
+            targetEventId: c.req.param("eventId"),
+          },
+          scope,
+        ),
       );
       return c.json({ copied: result });
     },
@@ -489,7 +481,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     async (c) => {
       const groups = await listParticipantGroupsFn(
         {
@@ -519,7 +511,7 @@ export function registerScoringConfigRoutes(
         ...authErrors,
       },
     }),
-    ...admin,
+    admin,
     validateJson(createParticipantGroupBodySchema, "Invalid request"),
     async (c) => {
       const group = await createParticipantGroupFn(
@@ -544,7 +536,7 @@ export function registerScoringConfigRoutes(
       parameters: [pathParam("id", "Participant group id.")],
       responses: { 204: noContent, ...authErrors },
     }),
-    ...admin,
+    admin,
     async (c) => {
       await deleteParticipantGroupFn(
         { id: c.req.param("id") },
@@ -573,7 +565,7 @@ export function registerScoringConfigRoutes(
         404: errors[404]("Registration"),
       },
     }),
-    ...admin,
+    admin,
     validateJson(assignParticipantGroupBodySchema, "Invalid request"),
     async (c) => {
       const registration = await assignRegistrationToGroupFn(

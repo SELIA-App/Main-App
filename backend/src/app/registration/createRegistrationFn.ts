@@ -1,28 +1,30 @@
-import type {
-  EventRepository,
-  Registration,
-  RegistrationForm,
-  RegistrationRepository,
+import {
+  DomainError,
+  UniqueConstraintError,
+  type EventRepository,
+  type Registration,
+  type RegistrationForm,
+  type RegistrationRepository,
 } from "../../core";
 
-export class RegistrationConflictError extends Error {
+export class RegistrationConflictError extends DomainError {
+  readonly status = 409 as const;
   constructor(message = "Participant already registered for this event") {
     super(message);
-    this.name = "RegistrationConflictError";
   }
 }
 
-export class EventNotFoundError extends Error {
+export class EventNotFoundError extends DomainError {
+  readonly status = 404 as const;
   constructor(message = "Event not found") {
     super(message);
-    this.name = "EventNotFoundError";
   }
 }
 
-export class RegistrationClosedError extends Error {
+export class RegistrationClosedError extends DomainError {
+  readonly status = 409 as const;
   constructor(message: string) {
     super(message);
-    this.name = "RegistrationClosedError";
   }
 }
 
@@ -72,9 +74,19 @@ export async function createRegistrationFn(
     throw new RegistrationConflictError();
   }
 
-  return registrationRepository.create({
-    ...form,
-    logtoSubject: subject,
-    eventId,
-  });
+  // The check above wins the common case; a concurrent duplicate can still slip
+  // past it and be rejected by the (event, subject) unique index. Translate that
+  // lost race into the same 409 instead of leaking a 500.
+  try {
+    return await registrationRepository.create({
+      ...form,
+      logtoSubject: subject,
+      eventId,
+    });
+  } catch (error) {
+    if (error instanceof UniqueConstraintError) {
+      throw new RegistrationConflictError();
+    }
+    throw error;
+  }
 }

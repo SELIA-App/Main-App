@@ -20,14 +20,17 @@ import type {
   ServiceHost,
   SubcategoryRepository,
   TokenVerifier,
+  UnitOfWork,
 } from "../core";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
+import { createUnitOfWork } from "./create-unit-of-work";
 
 export interface ServerDependencies {
   serviceHost: ServiceHost;
   repositoryHost: RepositoryHost;
   databaseService: DatabaseService;
+  unitOfWork: UnitOfWork;
   loggerService: LoggerService;
   rateLimitService: RateLimitService;
   tokenVerifier: TokenVerifier;
@@ -50,6 +53,7 @@ export interface ServerDependencies {
 
 export function createServerDependencies(): ServerDependencies {
   const databaseService = serviceHost.getDatabaseService();
+  const unitOfWork = createUnitOfWork(databaseService, repositoryHost);
   const loggerService = serviceHost.getLoggerService();
   const rateLimitService = serviceHost.getRateLimitService();
   const tokenVerifier = serviceHost.getTokenVerifier();
@@ -84,6 +88,7 @@ export function createServerDependencies(): ServerDependencies {
     serviceHost,
     repositoryHost,
     databaseService,
+    unitOfWork,
     loggerService,
     rateLimitService,
     tokenVerifier,

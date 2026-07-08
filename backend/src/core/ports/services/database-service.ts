@@ -39,6 +39,21 @@ export interface QueryOptions {
   orderBy?: OrderByOptions;
 }
 
+/** Transaction isolation levels (a subset the underlying store supports). */
+export type IsolationLevel =
+  | "read committed"
+  | "repeatable read"
+  | "serializable";
+
+export interface TransactionOptions {
+  /**
+   * When "serializable", the adapter also transparently retries the unit of
+   * work a few times on serialization failures — so callers can express a
+   * "check-then-write" invariant safely without hand-rolling retry loops.
+   */
+  isolationLevel?: IsolationLevel;
+}
+
 export interface DatabaseService {
   /** Fetch a single record by its primary key. */
   get<T>(table: string, id: string): Promise<T | null>;
@@ -70,6 +85,29 @@ export interface DatabaseService {
     conflictTarget: string[],
   ): Promise<T | null>;
 
+  /**
+   * Insert a record, or — on conflict against `conflictTarget` (entity field
+   * names) — UPDATE every other supplied field to the new values. A single
+   * atomic statement (`INSERT … ON CONFLICT DO UPDATE`), so it is race-free
+   * where a read-then-write would not be. Always returns the stored row.
+   */
+  upsertMerge<T>(
+    table: string,
+    data: Record<string, unknown>,
+    conflictTarget: string[],
+  ): Promise<T>;
+
   /** Delete a record by primary key. */
   delete(table: string, id: string): Promise<void>;
+
+  /**
+   * Run `work` inside a database transaction: all writes commit together or
+   * roll back together (including on a thrown error). The `tx` handed to `work`
+   * is a {@link DatabaseService} bound to the transaction — use it (and repos
+   * built on it) for every read/write that must be atomic.
+   */
+  transaction<T>(
+    work: (tx: DatabaseService) => Promise<T>,
+    options?: TransactionOptions,
+  ): Promise<T>;
 }

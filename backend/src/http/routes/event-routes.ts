@@ -2,17 +2,10 @@ import type { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { createCategoryFn } from "../../app/category/createCategoryFn";
-import {
-  AlreadyCustomizedError,
-  copyTypeCategoriesToEventFn,
-  EventTypeRequiredError,
-} from "../../app/category/copyTypeCategoriesToEventFn";
+import { copyTypeCategoriesToEventFn } from "../../app/category/copyTypeCategoriesToEventFn";
 import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEventFn";
 import { listOwnedCategoriesFn } from "../../app/category/listOwnedCategoriesFn";
-import {
-  createEventFn,
-  EventTypeNotFoundError,
-} from "../../app/event/createEventFn";
+import { createEventFn } from "../../app/event/createEventFn";
 import { deleteEventFn } from "../../app/event/deleteEventFn";
 import { getEventFn } from "../../app/event/getEventFn";
 import { listEventsFn } from "../../app/event/listEventsFn";
@@ -26,10 +19,7 @@ import {
   eventSchema,
   updateEventInputSchema,
 } from "../../core";
-import {
-  createAuthMiddleware,
-  requireScopes,
-} from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -54,11 +44,6 @@ export function registerEventRoutes(
   app: Hono<AppEnv>,
   dependencies: ServerDependencies,
 ): void {
-  const authenticate = createAuthMiddleware({
-    tokenVerifier: dependencies.tokenVerifier,
-    loggerService: dependencies.loggerService,
-  });
-
   // --- Public catalog ---
 
   app.get(
@@ -158,7 +143,6 @@ export function registerEventRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
       const events = await listEventsFn({
@@ -182,22 +166,14 @@ export function registerEventRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(createEventBodySchema, "Invalid event"),
     async (c) => {
-      try {
-        const event = await createEventFn(c.req.valid("json"), {
-          eventRepository: dependencies.eventRepository,
-          eventTypeRepository: dependencies.eventTypeRepository,
-        });
-        return c.json({ event }, 201);
-      } catch (error) {
-        if (error instanceof EventTypeNotFoundError) {
-          return c.json({ message: error.message }, 400);
-        }
-        throw error;
-      }
+      const event = await createEventFn(c.req.valid("json"), {
+        eventRepository: dependencies.eventRepository,
+        eventTypeRepository: dependencies.eventTypeRepository,
+      });
+      return c.json({ event }, 201);
     },
   );
 
@@ -217,7 +193,6 @@ export function registerEventRoutes(
         404: errors[404]("Event"),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(updateEventInputSchema, "Invalid event"),
     async (c) => {
@@ -242,7 +217,6 @@ export function registerEventRoutes(
       parameters: [pathParam("id", "Event id.")],
       responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
       await deleteEventFn(
@@ -269,7 +243,6 @@ export function registerEventRoutes(
         403: errors[403](),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     validateJson(createCategoryBodySchema, "Invalid category"),
     async (c) => {
@@ -302,28 +275,14 @@ export function registerEventRoutes(
         409: errors[409]("Event categories are already customized"),
       },
     }),
-    authenticate,
     requireScopes("manage:events"),
     async (c) => {
-      try {
-        const categories = await copyTypeCategoriesToEventFn(
-          { eventId: c.req.param("eventId") },
-          {
-            eventRepository: dependencies.eventRepository,
-            categoryRepository: dependencies.categoryRepository,
-            subcategoryRepository: dependencies.subcategoryRepository,
-          },
-        );
-        return c.json({ categories }, 201);
-      } catch (error) {
-        if (error instanceof EventTypeRequiredError) {
-          return c.json({ message: error.message }, 400);
-        }
-        if (error instanceof AlreadyCustomizedError) {
-          return c.json({ message: error.message }, 409);
-        }
-        throw error;
-      }
+      // Copies template categories + their grade groups; run atomically so a
+      // failure can't leave the event half-customized.
+      const categories = await dependencies.unitOfWork.run((scope) =>
+        copyTypeCategoriesToEventFn({ eventId: c.req.param("eventId") }, scope),
+      );
+      return c.json({ categories }, 201);
     },
   );
 }
