@@ -1,4 +1,5 @@
 import type { ServiceHost } from "../core";
+import { accountCenterDirectory } from "./account-center-directory";
 import { databaseService } from "./database-service";
 import { loggerService } from "./logger-service";
 import { participantDirectory } from "./participant-directory";
@@ -20,5 +21,8 @@ export const serviceHost: ServiceHost = {
   },
   getParticipantDirectory() {
     return participantDirectory;
+  },
+  getAccountCenterDirectory() {
+    return accountCenterDirectory;
   },
 };

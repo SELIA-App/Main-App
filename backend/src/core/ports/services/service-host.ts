@@ -1,3 +1,4 @@
+import type { AccountCenterDirectory } from "./account-center-directory";
 import type { DatabaseService } from "./database-service";
 import type { LoggerService } from "./logger-service";
 import type { ParticipantDirectory } from "./participant-directory";
@@ -10,4 +11,5 @@ export interface ServiceHost {
   getRateLimitService: () => RateLimitService;
   getTokenVerifier: () => TokenVerifier;
   getParticipantDirectory: () => ParticipantDirectory;
+  getAccountCenterDirectory: () => AccountCenterDirectory;
 }
