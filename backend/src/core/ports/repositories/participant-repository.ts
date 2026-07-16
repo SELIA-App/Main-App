@@ -8,6 +8,12 @@ import type { GenericRepository } from "./generic-repository";
  */
 export interface ParticipantReference {
   logtoSubject: string;
+  /**
+   * Global 5-digit participant id — unique across participants and stable for a
+   * person across every event. `null` until their first registration allocates
+   * one (see {@link ParticipantRepository.ensureCode}).
+   */
+  code: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,4 +28,11 @@ export interface ParticipantRepository
   ensure(logtoSubject: string): Promise<void>;
   exists(logtoSubject: string): Promise<boolean>;
   findBySubject(logtoSubject: string): Promise<ParticipantReference | null>;
+  /**
+   * Return the participant's global 5-digit code, allocating a unique one on
+   * first call (idempotent thereafter). The participant row must already exist
+   * (provisioning ensures it). Run inside a transaction when the caller also
+   * writes dependent rows (e.g. registration).
+   */
+  ensureCode(logtoSubject: string): Promise<string>;
 }

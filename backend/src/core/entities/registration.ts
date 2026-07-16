@@ -42,7 +42,10 @@ export const benefactorTypeSchema = z.enum([
 export type BenefactorType = z.infer<typeof benefactorTypeSchema>;
 
 export const registrationDataSchema = z.object({
-  /** Short human-facing participant code (5 digits), unique within an event. */
+  /**
+   * The participant's global 5-digit id — the SAME across every event they
+   * enter, and unique across participants (see `participants.code`).
+   */
   code: z.string(),
   /** Foreign reference to the Logto subject (the participant). */
   logtoSubject: z.string().min(1),
@@ -148,6 +151,8 @@ export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 export const createRegistrationInputSchema = registrationFormBaseSchema.extend({
   logtoSubject: z.string().min(1),
   eventId: z.uuid(),
+  // The participant's global id, resolved by the use case before insert.
+  code: z.string(),
 });
 export type CreateRegistrationInput = z.infer<
   typeof createRegistrationInputSchema

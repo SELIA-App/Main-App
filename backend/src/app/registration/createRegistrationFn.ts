@@ -2,6 +2,7 @@ import {
   DomainError,
   UniqueConstraintError,
   type EventRepository,
+  type ParticipantRepository,
   type Registration,
   type RegistrationForm,
   type RegistrationRepository,
@@ -38,6 +39,7 @@ interface Payload {
 interface Dependencies {
   registrationRepository: RegistrationRepository;
   eventRepository: EventRepository;
+  participantRepository: ParticipantRepository;
 }
 
 /**
@@ -50,7 +52,8 @@ export async function createRegistrationFn(
   dependencies: Dependencies,
 ): Promise<Registration> {
   const { subject, eventId, form, now = new Date() } = payload;
-  const { registrationRepository, eventRepository } = dependencies;
+  const { registrationRepository, eventRepository, participantRepository } =
+    dependencies;
 
   const event = await eventRepository.get(eventId);
   if (!event) {
@@ -74,6 +77,10 @@ export async function createRegistrationFn(
     throw new RegistrationConflictError();
   }
 
+  // Resolve the participant's global 5-digit id — allocated once, then the same
+  // for this person across every event. Reused as this registration's `code`.
+  const code = await participantRepository.ensureCode(subject);
+
   // The check above wins the common case; a concurrent duplicate can still slip
   // past it and be rejected by the (event, subject) unique index. Translate that
   // lost race into the same 409 instead of leaking a 500.
@@ -82,6 +89,7 @@ export async function createRegistrationFn(
       ...form,
       logtoSubject: subject,
       eventId,
+      code,
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) {

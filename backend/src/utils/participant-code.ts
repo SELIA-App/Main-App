@@ -1,7 +1,8 @@
 /**
  * Participant codes are short, human-facing identifiers printed on badges and
  * used for on-site check-in search. Five digits (10000–99999) — always exactly
- * five visible digits, no leading-zero ambiguity — unique within an event.
+ * five visible digits, no leading-zero ambiguity — unique across participants
+ * (one per person, stable across every event they enter).
  */
 export function generateParticipantCode(): string {
   return String(10000 + Math.floor(Math.random() * 90000));

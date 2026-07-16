@@ -62,16 +62,17 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         requireUser(),
         validateJson(registrationFormSchema, "Invalid registration"),
         async (c) => {
-          const registration = await createRegistrationFn(
-            {
-              subject: c.get("principal").subject,
-              eventId: c.req.param("eventId"),
-              form: c.req.valid("json"),
-            },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              eventRepository: dependencies.eventRepository,
-            },
+          const payload = {
+            subject: c.get("principal").subject,
+            eventId: c.req.param("eventId"),
+            form: c.req.valid("json"),
+          };
+          // Allocating the participant's code (read-then-write on `participants`)
+          // and inserting the registration must be atomic; serializable so a
+          // concurrent first-registration can't mint two codes for one person.
+          const registration = await dependencies.unitOfWork.run(
+            (scope) => createRegistrationFn(payload, scope),
+            { isolationLevel: "serializable" },
           );
           return c.json({ registration }, 201);
         },

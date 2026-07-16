@@ -88,6 +88,12 @@ export const schoolOperationStatus = pgEnum("school_operation_status", [
  */
 export const participants = pgTable("participants", {
   logtoSubject: text("logto_subject").primaryKey(),
+  /**
+   * Short human-facing participant id (5 digits), **globally unique** across
+   * participants and stable for a person across every event they enter.
+   * Allocated once, on first registration (null until then).
+   */
+  code: text("code").unique(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -249,7 +255,11 @@ export const registrations = pgTable(
   "registrations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Short human-facing participant code (5 digits), unique within an event. */
+    /**
+     * The participant's global 5-digit id (mirror of `participants.code`),
+     * denormalized here so per-event listings/badges/scoring read it without a
+     * join. Same value for a participant across every event they enter.
+     */
     code: text("code").notNull(),
     logtoSubject: text("logto_subject").notNull(),
     eventId: uuid("event_id")
