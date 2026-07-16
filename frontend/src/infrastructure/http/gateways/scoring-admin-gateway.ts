@@ -1,74 +1,71 @@
-import type {
-  CreateJuryAssignmentInput,
-  CreatePhaseInput,
-  EventScoringConfigDto,
-  Judge,
-  JuryAssignmentDto,
-  PhaseDto,
-  UpdatePhaseInput,
-  UpsertScoringConfigInput,
-} from "@/core/entities";
 import type { ScoringAdminGateway } from "@/core/ports";
-import type { ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import { type ApiClient, unwrap } from "../apiClient";
 
-export function createScoringAdminGateway(
-  api: ApiClient,
-): ScoringAdminGateway {
-  const routes = apiRoutes.scoringAdmin;
+export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
   return {
     async listJudges() {
-      return (await api.get<{ judges: Judge[] }>(routes.judges)).judges;
+      return (await unwrap(api.judges.$get())).judges;
     },
 
     async listJury(eventId) {
       return (
-        await api.get<{ assignments: JuryAssignmentDto[] }>(routes.jury(eventId))
+        await unwrap(api.events[":eventId"].jury.$get({ param: { eventId } }))
       ).assignments;
     },
-    async assignJury(eventId, input: CreateJuryAssignmentInput) {
+    async assignJury(eventId, input) {
       return (
-        await api.post<{ assignment: JuryAssignmentDto }>(
-          routes.jury(eventId),
-          input,
+        await unwrap(
+          api.events[":eventId"].jury.$post({
+            param: { eventId },
+            json: input,
+          }),
         )
       ).assignment;
     },
     async removeJury(id) {
-      await api.del(routes.juryById(id));
+      await unwrap(api.jury[":id"].$delete({ param: { id } }));
     },
 
     async listConfigs(eventId) {
       return (
-        await api.get<{ configs: EventScoringConfigDto[] }>(
-          routes.config(eventId),
+        await unwrap(
+          api.events[":eventId"]["scoring-config"].$get({ param: { eventId } }),
         )
       ).configs;
     },
-    async upsertConfig(eventId, input: UpsertScoringConfigInput) {
+    async upsertConfig(eventId, input) {
       return (
-        await api.put<{ config: EventScoringConfigDto }>(
-          routes.config(eventId),
-          input,
+        await unwrap(
+          api.events[":eventId"]["scoring-config"].$put({
+            param: { eventId },
+            json: input,
+          }),
         )
       ).config;
     },
 
     async listPhases(eventId) {
-      return (await api.get<{ phases: PhaseDto[] }>(routes.phases(eventId)))
-        .phases;
-    },
-    async createPhase(eventId, input: CreatePhaseInput) {
       return (
-        await api.post<{ phase: PhaseDto }>(routes.phases(eventId), input)
+        await unwrap(api.events[":eventId"].phases.$get({ param: { eventId } }))
+      ).phases;
+    },
+    async createPhase(eventId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].phases.$post({
+            param: { eventId },
+            json: input,
+          }),
+        )
       ).phase;
     },
-    async updatePhase(id, input: UpdatePhaseInput) {
-      return (await api.patch<{ phase: PhaseDto }>(routes.phaseById(id), input))
-        .phase;
+    async updatePhase(id, input) {
+      return (
+        await unwrap(api.phases[":id"].$patch({ param: { id }, json: input }))
+      ).phase;
     },
     async deletePhase(id) {
-      await api.del(routes.phaseById(id));
+      await unwrap(api.phases[":id"].$delete({ param: { id } }));
     },
   };
 }

@@ -4,7 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { env } from "@/config/env";
 import { logtoConfig } from "@/infrastructure/auth/logtoConfig";
-import { apiClient, logtoAccountClient } from "@/services/container";
+import { setApiTokenProvider } from "@/infrastructure/http/apiClient";
+import { logtoAccountClient } from "@/services/container";
 import { queryClient } from "@/services/queryClient";
 import { router } from "@/ui/router";
 import { Toaster } from "@/ui/components/ui/sonner";
@@ -15,7 +16,7 @@ function AuthBridge() {
   const { getAccessToken, isAuthenticated } = useLogto();
 
   useEffect(() => {
-    apiClient.setTokenProvider(async () => {
+    setApiTokenProvider(async () => {
       if (!isAuthenticated) return undefined;
       try {
         return await getAccessToken(env.apiResource);

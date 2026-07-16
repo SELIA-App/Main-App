@@ -1,26 +1,32 @@
-import type {
-  ScoreInput,
-  ScoringContextDto,
-  ScoringQueue,
-} from "@/core/entities";
 import type { ScoringGateway } from "@/core/ports";
-import type { ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import { type ApiClient, unwrap } from "../apiClient";
 
 export function createScoringGateway(api: ApiClient): ScoringGateway {
-  const routes = apiRoutes.scoring;
   return {
     async getContext(registrationId) {
-      return await api.get<ScoringContextDto>(routes.context(registrationId));
+      return await unwrap(
+        api.registrations[":registrationId"].scoring.$get({
+          param: { registrationId },
+        }),
+      );
     },
-    async submit(registrationId, scores: ScoreInput[]) {
-      await api.post(routes.scores(registrationId), { scores });
+    async submit(registrationId, scores) {
+      await unwrap(
+        api.registrations[":registrationId"].scores.$post({
+          param: { registrationId },
+          json: { scores },
+        }),
+      );
     },
     async finish(registrationId) {
-      await api.post(routes.finishScores(registrationId), {});
+      await unwrap(
+        api.registrations[":registrationId"].scores.finish.$post({
+          param: { registrationId },
+        }),
+      );
     },
     async getQueue() {
-      return await api.get<ScoringQueue>(routes.queue);
+      return await unwrap(api.me["scoring-queue"].$get());
     },
   };
 }

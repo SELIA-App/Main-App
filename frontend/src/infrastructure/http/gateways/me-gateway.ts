@@ -1,24 +1,14 @@
-import type {
-  AccountLinkingOptions,
-  ParticipantProfileDto,
-  Principal,
-} from "@/core/entities";
 import type { MeGateway } from "@/core/ports";
-import { ApiError, type ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import { ApiError, type ApiClient, unwrap } from "../apiClient";
 
 export function createMeGateway(api: ApiClient): MeGateway {
-  const routes = apiRoutes.me;
   return {
     async getPrincipal() {
-      return (await api.get<{ principal: Principal }>(routes.principal))
-        .principal;
+      return (await unwrap(api.me.$get())).principal;
     },
     async getProfile() {
       try {
-        return (
-          await api.get<{ profile: ParticipantProfileDto }>(routes.profile)
-        ).profile;
+        return (await unwrap(api.me.profile.$get())).profile;
       } catch (error) {
         // No profile resolvable (e.g. directory unavailable) — degrade gracefully.
         if (error instanceof ApiError && error.status === 404) return null;
@@ -26,9 +16,7 @@ export function createMeGateway(api: ApiClient): MeGateway {
       }
     },
     async getAccountLinking() {
-      return (
-        await api.get<{ linking: AccountLinkingOptions }>(routes.accountLinking)
-      ).linking;
+      return (await unwrap(api.me.account.linking.$get())).linking;
     },
   };
 }

@@ -1,6 +1,19 @@
-import axios, { type AxiosInstance } from "axios";
+import axios, { AxiosError, type AxiosInstance } from "axios";
 import type { TokenProvider } from "@/core/ports";
-import { toApiError } from "./apiClient";
+import { ApiError } from "./apiClient";
+
+/** Normalizes an axios failure into our domain-level {@link ApiError}. */
+function toApiError(error: unknown): ApiError {
+  if (error instanceof AxiosError) {
+    const status = error.response?.status ?? 0;
+    const data = error.response?.data as { message?: string } | undefined;
+    return new ApiError(status, data?.message ?? error.message);
+  }
+  return new ApiError(
+    0,
+    error instanceof Error ? error.message : "Request failed",
+  );
+}
 
 /**
  * Talks to **Logto directly** (not the registration backend): the Account API

@@ -36,23 +36,40 @@ code is a bug.
 Every route in `backend/src/http/routes/**` is both **runtime-validated** and
 **self-documented from the same Zod schemas**, so the OpenAPI document
 (`GET /api/openapi.json`, browsable at `GET /api/docs`) never drifts from the
-code. When you add or change a route, keep all of this in one change:
+code. The same route types are **also** consumed by the frontend's Hono RPC
+client, so the wire contract can't drift from the SPA either — which puts two
+constraints on how routes are written:
 
-1. **Validate request bodies with `
-`, not manual `safeParse`.** Use
-   the helper from `backend/src/http/openapi/helpers.ts`:
+- **Each route file exports a factory `xRoutes(deps)` that returns a single
+  _chained_ `new Hono<AppEnv>()…` expression** (never mutate a passed-in `app`
+  with separate `app.get(...)` statements — the chain's return type is what
+  carries the route types). `create-app.ts` composes the factories with chained
+  `.route()` and exports the resulting `ApiType`.
+- **After changing any route or schema, run `bun run gen:api-types`** (in
+  `backend/`) to refresh `frontend/src/generated/api-types.d.ts` and commit it.
+  `gen:api-types:check` gates freshness in CI.
+
+When you add or change a route, keep all of this in one change:
+
+1. **Validate request bodies with `validateJson` (and query params with
+   `validateQuery`), not manual `safeParse`/`c.req.query`.** Use the helpers from
+   `backend/src/http/openapi/helpers.ts`:
 
    ```ts
-   app.post(
-     "/things",
-     describeRoute({ /* see step 2 */ }),
-     requireScopes("manage:events"),        // or requireUser(); NO per-route authenticate
-     validateJson(createThingBodySchema, "Invalid thing"),  // 400 → { message, issues }
-     async (c) => {
-       const body = c.req.valid("json");     // typed, already-validated
-       // ...
-     },
-   );
+   export function thingRoutes(dependencies: ServerDependencies) {
+     return new Hono<AppEnv>()
+       .post(
+         "/things",
+         describeRoute({ /* see step 2 */ }),
+         requireScopes("manage:events"),      // or requireUser(); NO per-route authenticate
+         validateJson(createThingBodySchema, "Invalid thing"),  // 400 → { message, issues }
+         async (c) => {
+           const body = c.req.valid("json");   // typed, already-validated
+           // ...
+         },
+       );
+       // chain further .get(...)/.post(...) calls here — do not break the chain
+   }
    ```
 
    Do **not** add a `createAuthMiddleware`/`authenticate` middleware to a route —
@@ -70,9 +87,14 @@ code. When you add or change a route, keep all of this in one change:
 
 2. **Annotate every route with `describeRoute(...)`** (from `hono-openapi`) so it
    appears in the spec: a `tags` entry (use the `Tags` constants), a `summary`,
-   `parameters` for path/query (use `pathParam`/`queryParam`), `security: bearer`
+   `parameters` for path params (use `pathParam`), `security: bearer`
    for authenticated routes, and a `responses` map built with `jsonResponse` /
-   `envelope` / `errors[...]` / `noContent`. Response bodies reference the Zod
+   `envelope` / `errors[...]` / `noContent`. For **query params, prefer
+   `validateQuery(schema)`** — like `validateJson`, it validates at runtime, is
+   what makes the RPC client accept `{ query: … }`, and auto-populates the query
+   parameters in the spec, so don't also list them via `queryParam(...)`
+   (`queryParam` is only for a query you deliberately don't validate). Response
+   bodies reference the Zod
    entity schemas from `core`; shapes with no `core` counterpart get a doc-only
    schema in `backend/src/http/openapi/schemas.ts` (comment it with the TS type
    it mirrors).

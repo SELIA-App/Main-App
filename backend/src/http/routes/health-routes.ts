@@ -1,12 +1,12 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { getHealthFn } from "../../app/system/getHealthFn";
 import { jsonResponse, Tags } from "../openapi/helpers";
 import { healthSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
-export function registerHealthRoutes(app: Hono<AppEnv>): void {
-  app.get(
+export function healthRoutes() {
+  return new Hono<AppEnv>().get(
     "/health",
     describeRoute({
       tags: [Tags.system],

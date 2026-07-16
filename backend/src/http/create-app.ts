@@ -16,106 +16,123 @@ import { Tags } from "./openapi/helpers";
 import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
 import { requestContextMiddleware } from "./middleware/request-context-middleware";
-import { registerCategoryRoutes } from "./routes/category-routes";
-import { registerEventRoutes } from "./routes/event-routes";
-import { registerEventTypeRoutes } from "./routes/event-type-routes";
-import { registerHealthRoutes } from "./routes/health-routes";
-import { registerMeRoutes } from "./routes/me-routes";
-import { registerRegistrationRoutes } from "./routes/registration-routes";
-import { registerSchoolRoutes } from "./routes/school-routes";
-import { registerScoringRoutes } from "./routes/scoring-routes";
-import { registerScoringConfigRoutes } from "./routes/scoring-config-routes";
-import { registerScoringResultsRoutes } from "./routes/scoring-results-routes";
-import { registerScoringIngestRoutes } from "./routes/scoring-ingest-routes";
+import { categoryRoutes } from "./routes/category-routes";
+import { eventRoutes } from "./routes/event-routes";
+import { eventTypeRoutes } from "./routes/event-type-routes";
+import { healthRoutes } from "./routes/health-routes";
+import { meRoutes } from "./routes/me-routes";
+import { registrationRoutes } from "./routes/registration-routes";
+import { schoolRoutes } from "./routes/school-routes";
+import { scoringRoutes } from "./routes/scoring-routes";
+import { scoringConfigRoutes } from "./routes/scoring-config-routes";
+import { scoringResultsRoutes } from "./routes/scoring-results-routes";
+import { scoringIngestRoutes } from "./routes/scoring-ingest-routes";
 import type { AppEnv } from "./types";
+
+/**
+ * Builds the REST API sub-app as a single chained expression so its full route
+ * schema is captured in the return type. That inferred type is exported as
+ * {@link ApiType} and consumed by the frontend's Hono RPC client — chaining is
+ * what lets the client stay in sync with the routes here at the type level.
+ * (Global middleware is applied before the routes, exactly as at runtime.)
+ */
+function buildApiApp(dependencies: ServerDependencies) {
+  return (
+    new Hono<AppEnv>()
+      .use("*", requestContextMiddleware)
+      .use(
+        "*",
+        createRateLimitMiddleware({
+          loggerService: dependencies.loggerService,
+          rateLimitService: dependencies.rateLimitService,
+        }),
+      )
+      .use(
+        "*",
+        createLoggerMiddleware({ loggerService: dependencies.loggerService }),
+      )
+      // Authentication is global and default-deny: the token is verified once,
+      // then the gate rejects any non-public route without a principal.
+      // Individual routes add scope/role checks on top (requireScopes /
+      // requireUser). Lazy provisioning then runs for authenticated users
+      // (idempotent, non-blocking).
+      .use(
+        "*",
+        createAuthentication({
+          tokenVerifier: dependencies.tokenVerifier,
+          loggerService: dependencies.loggerService,
+        }),
+      )
+      .use("*", createAuthGate())
+      .use(
+        "*",
+        createProvisioningMiddleware({
+          participantRepository: dependencies.participantRepository,
+          loggerService: dependencies.loggerService,
+        }),
+      )
+      // Single place unexpected/domain errors are turned into responses + logged.
+      .onError((error, c) => {
+        const ctx = c.get("requestContext");
+        const meta = {
+          requestId: ctx?.requestId,
+          method: c.req.method,
+          path: c.req.path,
+          durationMs: ctx ? Date.now() - ctx.startedAt : undefined,
+        };
+
+        if (isDomainError(error)) {
+          dependencies.loggerService.debug({
+            message: "Request rejected",
+            ...meta,
+            status: error.status,
+            error: error.message,
+          });
+          const body =
+            error.issues !== undefined
+              ? { message: error.message, issues: error.issues }
+              : { message: error.message };
+          return c.json(body, error.status);
+        }
+
+        // Hono's own HTTP exceptions (e.g. body-parse failures) carry status.
+        if (error instanceof HTTPException) {
+          return error.getResponse();
+        }
+
+        dependencies.loggerService.error({
+          message: "Unhandled error",
+          ...meta,
+          status: 500,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        });
+        return c.json({ message: "Internal Server Error" }, 500);
+      })
+      .route("/", healthRoutes())
+      .route("/", meRoutes(dependencies))
+      .route("/", eventTypeRoutes(dependencies))
+      .route("/", eventRoutes(dependencies))
+      .route("/", categoryRoutes(dependencies))
+      .route("/", registrationRoutes(dependencies))
+      .route("/", schoolRoutes(dependencies))
+      .route("/", scoringRoutes(dependencies))
+      .route("/", scoringConfigRoutes(dependencies))
+      .route("/", scoringResultsRoutes(dependencies))
+      .route("/", scoringIngestRoutes(dependencies))
+  );
+}
+
+/**
+ * The end-to-end type of the `/api` sub-app, consumed by the frontend Hono RPC
+ * client (`hc<ApiType>`). Paths are relative to the `/api` mount (e.g.
+ * `/events`), so the client is created with that base URL.
+ */
+export type ApiType = ReturnType<typeof buildApiApp>;
 
 /** The REST API, mounted under /api. */
 function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
-  const api = new Hono<AppEnv>();
-
-  api.use("*", requestContextMiddleware);
-  api.use(
-    "*",
-    createRateLimitMiddleware({
-      loggerService: dependencies.loggerService,
-      rateLimitService: dependencies.rateLimitService,
-    }),
-  );
-  api.use(
-    "*",
-    createLoggerMiddleware({ loggerService: dependencies.loggerService }),
-  );
-
-  // Authentication is global and default-deny: the token is verified once, then
-  // the gate rejects any non-public route without a principal. Individual routes
-  // add scope/role checks on top (requireScopes / requireUser). Lazy
-  // provisioning then runs for authenticated users (idempotent, non-blocking).
-  api.use(
-    "*",
-    createAuthentication({
-      tokenVerifier: dependencies.tokenVerifier,
-      loggerService: dependencies.loggerService,
-    }),
-  );
-  api.use("*", createAuthGate());
-  api.use(
-    "*",
-    createProvisioningMiddleware({
-      participantRepository: dependencies.participantRepository,
-      loggerService: dependencies.loggerService,
-    }),
-  );
-
-  // Single place unexpected/domain errors are turned into responses + logged.
-  api.onError((error, c) => {
-    const ctx = c.get("requestContext");
-    const meta = {
-      requestId: ctx?.requestId,
-      method: c.req.method,
-      path: c.req.path,
-      durationMs: ctx ? Date.now() - ctx.startedAt : undefined,
-    };
-
-    if (isDomainError(error)) {
-      dependencies.loggerService.debug({
-        message: "Request rejected",
-        ...meta,
-        status: error.status,
-        error: error.message,
-      });
-      const body =
-        error.issues !== undefined
-          ? { message: error.message, issues: error.issues }
-          : { message: error.message };
-      return c.json(body, error.status);
-    }
-
-    // Hono's own HTTP exceptions (e.g. body-parse failures) carry their status.
-    if (error instanceof HTTPException) {
-      return error.getResponse();
-    }
-
-    dependencies.loggerService.error({
-      message: "Unhandled error",
-      ...meta,
-      status: 500,
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    return c.json({ message: "Internal Server Error" }, 500);
-  });
-
-  registerHealthRoutes(api);
-  registerMeRoutes(api, dependencies);
-  registerEventTypeRoutes(api, dependencies);
-  registerEventRoutes(api, dependencies);
-  registerCategoryRoutes(api, dependencies);
-  registerRegistrationRoutes(api, dependencies);
-  registerSchoolRoutes(api, dependencies);
-  registerScoringRoutes(api, dependencies);
-  registerScoringConfigRoutes(api, dependencies);
-  registerScoringResultsRoutes(api, dependencies);
-  registerScoringIngestRoutes(api, dependencies);
+  const api = buildApiApp(dependencies);
 
   // OpenAPI: the document is generated from the routes registered above (their
   // `describeRoute(...)` annotations + the Zod schemas), so it can't drift from

@@ -1,4 +1,4 @@
-import { resolver, validator } from "hono-openapi";
+import { resolver, type ResolverReturnType, validator } from "hono-openapi";
 import type { ZodType } from "zod";
 import { z } from "zod";
 import { errorSchema } from "./schemas";
@@ -28,8 +28,22 @@ export const Tags = {
 /** Bearer (Logto access token) security requirement for protected routes. */
 export const bearer = [{ bearerAuth: [] as string[] }];
 
-/** A JSON response with a body described by `schema`. */
-export function jsonResponse(description: string, schema: ZodType) {
+/**
+ * A JSON response with a body described by `schema`.
+ *
+ * The return type is annotated explicitly (rather than inferred) so declaration
+ * emit references hono-openapi's exported {@link ResolverReturnType} by name
+ * instead of leaking its internal `StandardSchemaV1` types — which would break
+ * the bundled `ApiType` d.ts the frontend RPC client consumes. This value only
+ * feeds `describeRoute` metadata, so it never appears in `ApiType` itself.
+ */
+export function jsonResponse(
+  description: string,
+  schema: ZodType,
+): {
+  description: string;
+  content: { "application/json": { schema: ResolverReturnType } };
+} {
   return {
     description,
     content: { "application/json": { schema: resolver(schema) } },
@@ -57,6 +71,25 @@ export function validateJson<T extends ZodType>(
   message = "Invalid request body",
 ) {
   return validator("json", schema, (result, c) => {
+    if (result.success) return undefined;
+    return c.json({ message, issues: result.error }, 400);
+  });
+}
+
+/**
+ * Validate query parameters against `schema` AND document them in OpenAPI.
+ *
+ * The query counterpart of {@link validateJson}: `hono-openapi`'s validator runs
+ * the schema at runtime (read with `c.req.valid("query")`) and adds the query
+ * parameters to the generated spec — so, as with `validateJson`, don't also list
+ * them via `queryParam(...)` in `describeRoute`. Typing the query here is also
+ * what lets the frontend Hono RPC client pass `{ query: … }`.
+ */
+export function validateQuery<T extends ZodType>(
+  schema: T,
+  message = "Invalid query parameters",
+) {
+  return validator("query", schema, (result, c) => {
     if (result.success) return undefined;
     return c.json({ message, issues: result.error }, 400);
   });

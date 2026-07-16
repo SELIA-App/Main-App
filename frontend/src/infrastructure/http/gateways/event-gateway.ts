@@ -1,58 +1,64 @@
-import type { CategoryDto, EventDto } from "@/core/entities";
-import type {
-  CreateCategoryInput,
-  CreateEventInput,
-  EventGateway,
-} from "@/core/ports";
-import type { ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import type { EventGateway } from "@/core/ports";
+import { type ApiClient, unwrap } from "../apiClient";
 
 export function createEventGateway(api: ApiClient): EventGateway {
-  const routes = apiRoutes.events;
   return {
     async list() {
-      return (await api.get<{ events: EventDto[] }>(routes.list)).events;
+      return (await unwrap(api.events.$get())).events;
     },
     async listAll() {
-      return (await api.get<{ events: EventDto[] }>(routes.all)).events;
+      return (await unwrap(api.admin.events.$get())).events;
     },
     async get(id) {
-      return (await api.get<{ event: EventDto }>(routes.byId(id))).event;
+      return (await unwrap(api.events[":id"].$get({ param: { id } }))).event;
     },
-    async create(input: CreateEventInput) {
-      return (await api.post<{ event: EventDto }>(routes.list, input)).event;
+    async create(input) {
+      return (await unwrap(api.events.$post({ json: input }))).event;
     },
     async update(id, input) {
-      return (await api.patch<{ event: EventDto }>(routes.byId(id), input)).event;
+      return (
+        await unwrap(api.events[":id"].$patch({ param: { id }, json: input }))
+      ).event;
     },
     async remove(id) {
-      await api.del(routes.byId(id));
+      await unwrap(api.events[":id"].$delete({ param: { id } }));
     },
     async listCategories(eventId) {
       return (
-        await api.get<{ categories: CategoryDto[] }>(routes.categories(eventId))
+        await unwrap(
+          api.events[":eventId"].categories.$get({
+            param: { eventId },
+            query: {},
+          }),
+        )
       ).categories;
     },
     async listOwnedCategories(eventId) {
       return (
-        await api.get<{ categories: CategoryDto[] }>(
-          routes.ownedCategories(eventId),
+        await unwrap(
+          api.events[":eventId"].categories.$get({
+            param: { eventId },
+            query: { scope: "own" },
+          }),
         )
       ).categories;
     },
-    async createCategory(eventId, input: CreateCategoryInput) {
+    async createCategory(eventId, input) {
       return (
-        await api.post<{ category: CategoryDto }>(
-          routes.categories(eventId),
-          input,
+        await unwrap(
+          api.events[":eventId"].categories.$post({
+            param: { eventId },
+            json: input,
+          }),
         )
       ).category;
     },
     async copyDefaultCategories(eventId) {
       return (
-        await api.post<{ categories: CategoryDto[] }>(
-          routes.copyDefaultCategories(eventId),
-          {},
+        await unwrap(
+          api.events[":eventId"].categories["copy-defaults"].$post({
+            param: { eventId },
+          }),
         )
       ).categories;
     },

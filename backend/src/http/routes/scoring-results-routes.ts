@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import {
   getCategoryResultsFn,
@@ -24,10 +24,7 @@ const readScope = "Requires scope `read:scores`.";
  * dense ranking, tie-inclusive top-N, and duplicate-total groups — all from the
  * single scoring engine. Guarded by `read:scores`.
  */
-export function registerScoringResultsRoutes(
-  app: Hono<AppEnv>,
-  dependencies: ServerDependencies,
-): void {
+export function scoringResultsRoutes(dependencies: ServerDependencies) {
   const view = requireScopes("read:scores");
 
   const resultsDeps = {
@@ -39,64 +36,65 @@ export function registerScoringResultsRoutes(
     subcategoryRepository: dependencies.subcategoryRepository,
   };
 
-  app.get(
-    "/events/:eventId/categories/:categoryId/results",
-    describeRoute({
-      tags: [Tags.scoringResults],
-      summary: "Category results",
-      description: `Computed ranking/averages/top-N for a category. ${readScope}`,
-      security: bearer,
-      parameters: [
-        pathParam("eventId", "Event id."),
-        pathParam("categoryId", "Category id."),
-      ],
-      responses: {
-        200: jsonResponse("Category results", scopeResultsSchema),
-        401: errors[401](),
-        403: errors[403](),
-      },
-    }),
-    view,
-    async (c) => {
-      const data = await getCategoryResultsFn(
-        {
-          eventId: c.req.param("eventId"),
-          categoryId: c.req.param("categoryId"),
+  return new Hono<AppEnv>()
+    .get(
+      "/events/:eventId/categories/:categoryId/results",
+      describeRoute({
+        tags: [Tags.scoringResults],
+        summary: "Category results",
+        description: `Computed ranking/averages/top-N for a category. ${readScope}`,
+        security: bearer,
+        parameters: [
+          pathParam("eventId", "Event id."),
+          pathParam("categoryId", "Category id."),
+        ],
+        responses: {
+          200: jsonResponse("Category results", scopeResultsSchema),
+          401: errors[401](),
+          403: errors[403](),
         },
-        resultsDeps,
-      );
-      return c.json(data);
-    },
-  );
+      }),
+      view,
+      async (c) => {
+        const data = await getCategoryResultsFn(
+          {
+            eventId: c.req.param("eventId"),
+            categoryId: c.req.param("categoryId"),
+          },
+          resultsDeps,
+        );
+        return c.json(data);
+      },
+    )
 
-  app.get(
-    "/events/:eventId/subcategories/:subcategoryId/results",
-    describeRoute({
-      tags: [Tags.scoringResults],
-      summary: "Subcategory results",
-      description: `Computed ranking/averages/top-N for a subcategory. ${readScope}`,
-      security: bearer,
-      parameters: [
-        pathParam("eventId", "Event id."),
-        pathParam("subcategoryId", "Subcategory id."),
-      ],
-      responses: {
-        200: jsonResponse("Subcategory results", scopeResultsSchema),
-        401: errors[401](),
-        403: errors[403](),
-        404: errors[404]("Subcategory"),
-      },
-    }),
-    view,
-    async (c) => {
-      const data = await getSubcategoryResultsFn(
-        {
-          eventId: c.req.param("eventId"),
-          subcategoryId: c.req.param("subcategoryId"),
+    .get(
+      "/events/:eventId/subcategories/:subcategoryId/results",
+      describeRoute({
+        tags: [Tags.scoringResults],
+        summary: "Subcategory results",
+        description: `Computed ranking/averages/top-N for a subcategory. ${readScope}`,
+        security: bearer,
+        parameters: [
+          pathParam("eventId", "Event id."),
+          pathParam("subcategoryId", "Subcategory id."),
+        ],
+        responses: {
+          200: jsonResponse("Subcategory results", scopeResultsSchema),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("Subcategory"),
         },
-        resultsDeps,
-      );
-      return c.json(data);
-    },
-  );
+      }),
+      view,
+      async (c) => {
+        const data = await getSubcategoryResultsFn(
+          {
+            eventId: c.req.param("eventId"),
+            subcategoryId: c.req.param("subcategoryId"),
+          },
+          resultsDeps,
+        );
+        return c.json(data);
+      },
+    );
 }

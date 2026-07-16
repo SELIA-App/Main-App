@@ -14,7 +14,8 @@ import {
   createScoringResultsGateway,
 } from "@/infrastructure/http/gateways";
 
-// Composition root: single API client + gateway instances shared across hooks.
+// Composition root: single typed Hono RPC client + gateway instances shared
+// across hooks. (Auth token is bridged via setApiTokenProvider in App.tsx.)
 export const apiClient = createApiClient("/api");
 
 // Separate client for Logto's Account API — different origin and token (the OP

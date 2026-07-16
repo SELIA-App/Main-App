@@ -1,6 +1,14 @@
-import axios, { AxiosError, type AxiosInstance } from "axios";
+import { hc } from "hono/client";
+import type { ClientResponse } from "hono/client";
+import type { ApiType } from "@/generated/api-types";
 import type { TokenProvider } from "@/core/ports";
 
+/**
+ * Domain-level HTTP failure. Unlike axios, `fetch`/the Hono client does NOT
+ * throw on non-2xx — {@link unwrap} inspects the response and raises this so
+ * gateways keep their `catch (e) { if (e instanceof ApiError && e.status === …)`
+ * behavior unchanged.
+ */
 export class ApiError extends Error {
   readonly status: number;
 
@@ -11,61 +19,71 @@ export class ApiError extends Error {
   }
 }
 
-export interface ApiClient {
-  get<T>(path: string): Promise<T>;
-  post<T>(path: string, body?: unknown): Promise<T>;
-  put<T>(path: string, body?: unknown): Promise<T>;
-  patch<T>(path: string, body?: unknown): Promise<T>;
-  del<T>(path: string): Promise<T>;
-  /** Wire the auth token source (bridged from the Logto SDK at runtime). */
-  setTokenProvider(provider: TokenProvider): void;
+// Bearer token source, bridged from the Logto SDK at runtime (see App.tsx). Read
+// lazily per request by the client's `headers` hook.
+let tokenProvider: TokenProvider = async () => undefined;
+
+/** Wire the auth token source (bridged from the Logto SDK at runtime). */
+export function setApiTokenProvider(provider: TokenProvider): void {
+  tokenProvider = provider;
 }
 
-/** Normalizes an axios failure into our domain-level {@link ApiError}. */
-export function toApiError(error: unknown): ApiError {
-  if (error instanceof AxiosError) {
-    const status = error.response?.status ?? 0;
-    const data = error.response?.data as { message?: string } | undefined;
-    return new ApiError(status, data?.message ?? error.message);
-  }
-  return new ApiError(0, error instanceof Error ? error.message : "Request failed");
-}
-
-export function createApiClient(baseUrl = "/api"): ApiClient {
-  let tokenProvider: TokenProvider = async () => undefined;
-
-  const http: AxiosInstance = axios.create({ baseURL: baseUrl });
-
-  // Attach the bearer token (resolved lazily from the Logto SDK) per request.
-  http.interceptors.request.use(async (config) => {
-    const token = await tokenProvider();
-    if (token) config.headers.set("Authorization", `Bearer ${token}`);
-    return config;
-  });
-
-  async function request<T>(
-    method: "get" | "post" | "put" | "patch" | "delete",
-    path: string,
-    body?: unknown,
-  ): Promise<T> {
-    try {
-      const response = await http.request<T>({ method, url: path, data: body });
-      // 204 No Content carries no body — mirror the void-returning endpoints.
-      if (response.status === 204) return undefined as T;
-      return response.data;
-    } catch (error) {
-      throw toApiError(error);
-    }
-  }
-
-  return {
-    get: (path) => request("get", path),
-    post: (path, body) => request("post", path, body),
-    put: (path, body) => request("put", path, body),
-    patch: (path, body) => request("patch", path, body),
-    del: (path) => request("delete", path),
-    setTokenProvider: (provider) => {
-      tokenProvider = provider;
+/**
+ * The typed Hono RPC client for the registration API (mounted at `/api`). Route
+ * shapes are inferred from the backend's exported `ApiType` (a generated,
+ * committed declaration — see `frontend/src/generated/api-types.d.ts`), so calls
+ * like `client.events.$get()` are fully type-checked against the server.
+ */
+export function createApiClient(baseUrl = "/api") {
+  return hc<ApiType>(baseUrl, {
+    headers: async () => {
+      const token = await tokenProvider();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      return headers;
     },
-  };
+  });
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+// Extract the success (2xx) JSON body from a Hono client response union, so
+// `unwrap` returns exactly the body the route emits on success (204 → undefined).
+type SuccessBody<R> = R extends ClientResponse<infer O, infer S, infer F>
+  ? S extends 200 | 201
+    ? F extends "json"
+      ? O
+      : undefined
+    : S extends 204
+      ? undefined
+      : never
+  : never;
+
+/**
+ * Await a Hono client call, throwing {@link ApiError} on any non-2xx response
+ * (mirroring the API's `{ message }` error envelope) and otherwise returning the
+ * typed success body. `204 No Content` resolves to `undefined`.
+ */
+export async function unwrap<R extends ClientResponse<unknown, number, string>>(
+  call: Promise<R>,
+): Promise<SuccessBody<R>> {
+  const res = await call;
+  if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as SuccessBody<R>;
+  return (await res.json()) as SuccessBody<R>;
+}
+
+async function toApiError(res: {
+  status: number;
+  statusText?: string;
+  json: () => Promise<unknown>;
+}): Promise<ApiError> {
+  let message = res.statusText || "Request failed";
+  try {
+    const data = (await res.json()) as { message?: string } | undefined;
+    if (data?.message) message = data.message;
+  } catch {
+    // Non-JSON error body — keep the status text.
+  }
+  return new ApiError(res.status, message);
 }

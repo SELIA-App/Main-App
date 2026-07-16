@@ -70,6 +70,18 @@ With the server running, open <http://localhost:3000/api/docs>. When you add or
 change a route, update its `describeRoute(...)` in the same edit; the annotation
 helpers live in [`src/http/openapi/`](./src/http/openapi).
 
+## Frontend types (Hono RPC)
+
+Route files export `xRoutes(deps)` factories that return a **chained**
+`new Hono<AppEnv>()…`; [`create-app.ts`](./src/http/create-app.ts) composes them
+with chained `.route()` and exports the resulting `ApiType`. That type is bundled
+into a single committed declaration the SPA consumes via its Hono RPC client
+(`hc<ApiType>`), so frontend calls are type-checked against these routes.
+
+After changing any route or schema, run `bun run gen:api-types` to refresh
+[`frontend/src/generated/api-types.d.ts`](../frontend/src/generated/api-types.d.ts)
+and commit it; `bun run gen:api-types:check` gates freshness in CI.
+
 ## Scripts
 
 | Script | Purpose |
@@ -77,6 +89,8 @@ helpers live in [`src/http/openapi/`](./src/http/openapi).
 | `bun run dev` | Start with hot reload |
 | `bun run start` | Start the server |
 | `bun run build` | Typecheck the whole project (`tsc --noEmit`) |
+| `bun run gen:api-types` | Regenerate the frontend Hono RPC types (`frontend/src/generated/api-types.d.ts`) from the routes — run after changing any route/schema |
+| `bun run gen:api-types:check` | CI freshness gate: fails if the committed RPC types are stale |
 | `bun run db:generate` | Generate a Drizzle migration from the schema |
 | `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school-catalog seed |
 | `bun run db:studio` | Open Drizzle Studio |

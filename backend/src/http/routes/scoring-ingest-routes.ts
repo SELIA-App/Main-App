@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { ingestExternalScoresFn } from "../../app/scoring/ingestExternalScoresFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -20,11 +20,8 @@ import type { AppEnv } from "../types";
  * Moodle). M2M-only via the `write:scores:external` scope. Idempotent; a group
  * target fans out to its member registrations.
  */
-export function registerScoringIngestRoutes(
-  app: Hono<AppEnv>,
-  dependencies: ServerDependencies,
-): void {
-  app.post(
+export function scoringIngestRoutes(dependencies: ServerDependencies) {
+  return new Hono<AppEnv>().post(
     "/events/:eventId/scores/ingest",
     describeRoute({
       tags: [Tags.scoringIngest],

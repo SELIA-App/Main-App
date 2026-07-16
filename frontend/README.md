@@ -19,16 +19,21 @@ frame, five brand/category colors.
 ```
 src/
   core/            entities + ports (gateway interfaces) — no framework code
-  infrastructure/  REST gateway impls (apiClient) + Logto config
+  infrastructure/  gateway impls over the Hono RPC client + Logto config
   services/        composition root (apiClient, gateways, query client)
   application/     TanStack Query hooks over the ports
   ui/              shadcn components, pages, router, layout, theme
+  generated/       api-types.d.ts — backend ApiType for the RPC client (generated)
   config/          env validation
 ```
 
-Data access goes through gateway ports; the API client's bearer token is bridged
-from the Logto SDK at runtime (`AuthBridge` in `App.tsx`), so the domain/data
-layers stay framework-agnostic.
+Data access goes through gateway ports; the gateways call a typed **Hono RPC
+client** (`hc<ApiType>`, `infrastructure/http/apiClient.ts`) whose route shapes
+come from the backend's exported `ApiType` — a committed declaration in
+`src/generated/api-types.d.ts`, regenerated with `bun run gen:api-types` in
+`backend/`. The bearer token is bridged from the Logto SDK at runtime
+(`AuthBridge` in `App.tsx`), so the domain/data layers stay framework-agnostic.
+(Logto's own Account API is reached separately via `logtoAccountClient`.)
 
 ## Run
 

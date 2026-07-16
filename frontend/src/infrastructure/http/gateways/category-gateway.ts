@@ -1,44 +1,46 @@
-import type { CategoryDto, SubcategoryDto } from "@/core/entities";
-import type { CategoryGateway, CreateSubcategoryInput } from "@/core/ports";
-import type { ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import type { CategoryGateway } from "@/core/ports";
+import { type ApiClient, unwrap } from "../apiClient";
 
 export function createCategoryGateway(api: ApiClient): CategoryGateway {
-  const routes = apiRoutes.categories;
   return {
     async update(id, input) {
       return (
-        await api.patch<{ category: CategoryDto }>(routes.byId(id), input)
+        await unwrap(
+          api.categories[":id"].$patch({ param: { id }, json: input }),
+        )
       ).category;
     },
     async remove(id) {
-      await api.del(routes.byId(id));
+      await unwrap(api.categories[":id"].$delete({ param: { id } }));
     },
     async listSubcategories(categoryId) {
       return (
-        await api.get<{ subcategories: SubcategoryDto[] }>(
-          routes.subcategories(categoryId),
+        await unwrap(
+          api.categories[":categoryId"].subcategories.$get({
+            param: { categoryId },
+          }),
         )
       ).subcategories;
     },
-    async createSubcategory(categoryId, input: CreateSubcategoryInput) {
+    async createSubcategory(categoryId, input) {
       return (
-        await api.post<{ subcategory: SubcategoryDto }>(
-          routes.subcategories(categoryId),
-          input,
+        await unwrap(
+          api.categories[":categoryId"].subcategories.$post({
+            param: { categoryId },
+            json: input,
+          }),
         )
       ).subcategory;
     },
     async updateSubcategory(id, input) {
       return (
-        await api.patch<{ subcategory: SubcategoryDto }>(
-          apiRoutes.subcategories.byId(id),
-          input,
+        await unwrap(
+          api.subcategories[":id"].$patch({ param: { id }, json: input }),
         )
       ).subcategory;
     },
     async removeSubcategory(id) {
-      await api.del(apiRoutes.subcategories.byId(id));
+      await unwrap(api.subcategories[":id"].$delete({ param: { id } }));
     },
   };
 }

@@ -1,34 +1,31 @@
-import type {
-  EventParticipant,
-  RegistrationDto,
-  RegistrationForm,
-} from "@/core/entities";
 import type { RegistrationGateway } from "@/core/ports";
-import { ApiError, type ApiClient } from "../apiClient";
-import { apiRoutes } from "../routes";
+import { ApiError, type ApiClient, unwrap } from "../apiClient";
 
 export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
-  const routes = apiRoutes.registrations;
   return {
-    async register(eventId, form: RegistrationForm) {
+    async register(eventId, form) {
       return (
-        await api.post<{ registration: RegistrationDto }>(
-          routes.forEvent(eventId),
-          form,
+        await unwrap(
+          api.events[":eventId"].registrations.$post({
+            param: { eventId },
+            json: form,
+          }),
         )
       ).registration;
     },
     async listParticipants(eventId) {
       return (
-        await api.get<{ participants: EventParticipant[] }>(
-          routes.participants(eventId),
+        await unwrap(
+          api.events[":eventId"].participants.$get({ param: { eventId } }),
         )
       ).participants;
     },
     async getMine(eventId) {
       try {
         return (
-          await api.get<{ registration: RegistrationDto }>(routes.mine(eventId))
+          await unwrap(
+            api.events[":eventId"].registrations.me.$get({ param: { eventId } }),
+          )
         ).registration;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
@@ -37,20 +34,23 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
     },
     async updateMine(eventId, input) {
       return (
-        await api.patch<{ registration: RegistrationDto }>(
-          routes.mine(eventId),
-          input,
+        await unwrap(
+          api.events[":eventId"].registrations.me.$patch({
+            param: { eventId },
+            json: input,
+          }),
         )
       ).registration;
     },
     async cancelMine(eventId) {
-      await api.del(routes.mine(eventId));
+      await unwrap(
+        api.events[":eventId"].registrations.me.$delete({ param: { eventId } }),
+      );
     },
     async adminUpdate(id, input) {
       return (
-        await api.patch<{ registration: RegistrationDto }>(
-          routes.byId(id),
-          input,
+        await unwrap(
+          api.registrations[":id"].$patch({ param: { id }, json: input }),
         )
       ).registration;
     },

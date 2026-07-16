@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { deleteCategoryFn } from "../../app/category/deleteCategoryFn";
@@ -37,157 +37,163 @@ const adminScope = "Requires scope `manage:events`.";
  * - Public: list a category's subcategories (register flow).
  * - Admin (`manage:events`): edit/delete categories, manage subcategories.
  */
-export function registerCategoryRoutes(
-  app: Hono<AppEnv>,
-  dependencies: ServerDependencies,
-): void {
-  app.patch(
-    "/categories/:id",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "Update a category",
-      description: adminScope,
-      security: bearer,
-      parameters: [pathParam("id", "Category id.")],
-      responses: {
-        200: envelope("Updated category", "category", categorySchema),
-        400: errors[400](),
-        401: errors[401](),
-        403: errors[403](),
-        404: errors[404]("Category"),
+export function categoryRoutes(dependencies: ServerDependencies) {
+  return new Hono<AppEnv>()
+    .patch(
+      "/categories/:id",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Update a category",
+        description: adminScope,
+        security: bearer,
+        parameters: [pathParam("id", "Category id.")],
+        responses: {
+          200: envelope("Updated category", "category", categorySchema),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("Category"),
+        },
+      }),
+      requireScopes("manage:events"),
+      validateJson(updateCategoryBodySchema, "Invalid category"),
+      async (c) => {
+        const category = await updateCategoryFn(
+          { id: c.req.param("id"), input: c.req.valid("json") },
+          { categoryRepository: dependencies.categoryRepository },
+        );
+        if (!category) {
+          return c.json({ message: "Category not found" }, 404);
+        }
+        return c.json({ category });
       },
-    }),
-    requireScopes("manage:events"),
-    validateJson(updateCategoryBodySchema, "Invalid category"),
-    async (c) => {
-      const category = await updateCategoryFn(
-        { id: c.req.param("id"), input: c.req.valid("json") },
-        { categoryRepository: dependencies.categoryRepository },
-      );
-      if (!category) {
-        return c.json({ message: "Category not found" }, 404);
-      }
-      return c.json({ category });
-    },
-  );
+    )
 
-  app.delete(
-    "/categories/:id",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "Delete a category",
-      description: adminScope,
-      security: bearer,
-      parameters: [pathParam("id", "Category id.")],
-      responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
-    }),
-    requireScopes("manage:events"),
-    async (c) => {
-      await deleteCategoryFn(
-        { id: c.req.param("id") },
-        { categoryRepository: dependencies.categoryRepository },
-      );
-      return c.body(null, 204);
-    },
-  );
-
-  app.get(
-    "/categories/:categoryId/subcategories",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "List a category's subcategories",
-      description: "Grade brackets used by the register flow. Public.",
-      parameters: [pathParam("categoryId", "Category id.")],
-      responses: {
-        200: envelope(
-          "Subcategories",
-          "subcategories",
-          z.array(subcategorySchema),
-        ),
+    .delete(
+      "/categories/:id",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Delete a category",
+        description: adminScope,
+        security: bearer,
+        parameters: [pathParam("id", "Category id.")],
+        responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+      }),
+      requireScopes("manage:events"),
+      async (c) => {
+        await deleteCategoryFn(
+          { id: c.req.param("id") },
+          { categoryRepository: dependencies.categoryRepository },
+        );
+        return c.body(null, 204);
       },
-    }),
-    async (c) => {
-      const subcategories = await listSubcategoriesByCategoryFn(
-        { categoryId: c.req.param("categoryId") },
-        { subcategoryRepository: dependencies.subcategoryRepository },
-      );
-      return c.json({ subcategories });
-    },
-  );
+    )
 
-  app.post(
-    "/categories/:categoryId/subcategories",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "Create a subcategory",
-      description: adminScope,
-      security: bearer,
-      parameters: [pathParam("categoryId", "Category id.")],
-      responses: {
-        201: envelope("Created subcategory", "subcategory", subcategorySchema),
-        400: errors[400](),
-        401: errors[401](),
-        403: errors[403](),
+    .get(
+      "/categories/:categoryId/subcategories",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "List a category's subcategories",
+        description: "Grade brackets used by the register flow. Public.",
+        parameters: [pathParam("categoryId", "Category id.")],
+        responses: {
+          200: envelope(
+            "Subcategories",
+            "subcategories",
+            z.array(subcategorySchema),
+          ),
+        },
+      }),
+      async (c) => {
+        const subcategories = await listSubcategoriesByCategoryFn(
+          { categoryId: c.req.param("categoryId") },
+          { subcategoryRepository: dependencies.subcategoryRepository },
+        );
+        return c.json({ subcategories });
       },
-    }),
-    requireScopes("manage:events"),
-    validateJson(createSubcategoryBodySchema, "Invalid subcategory"),
-    async (c) => {
-      const subcategory = await createSubcategoryFn(
-        { categoryId: c.req.param("categoryId"), ...c.req.valid("json") },
-        { subcategoryRepository: dependencies.subcategoryRepository },
-      );
-      return c.json({ subcategory }, 201);
-    },
-  );
+    )
 
-  app.patch(
-    "/subcategories/:id",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "Update a subcategory",
-      description: adminScope,
-      security: bearer,
-      parameters: [pathParam("id", "Subcategory id.")],
-      responses: {
-        200: envelope("Updated subcategory", "subcategory", subcategorySchema),
-        400: errors[400](),
-        401: errors[401](),
-        403: errors[403](),
-        404: errors[404]("Subcategory"),
+    .post(
+      "/categories/:categoryId/subcategories",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Create a subcategory",
+        description: adminScope,
+        security: bearer,
+        parameters: [pathParam("categoryId", "Category id.")],
+        responses: {
+          201: envelope(
+            "Created subcategory",
+            "subcategory",
+            subcategorySchema,
+          ),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireScopes("manage:events"),
+      validateJson(createSubcategoryBodySchema, "Invalid subcategory"),
+      async (c) => {
+        const subcategory = await createSubcategoryFn(
+          { categoryId: c.req.param("categoryId"), ...c.req.valid("json") },
+          { subcategoryRepository: dependencies.subcategoryRepository },
+        );
+        return c.json({ subcategory }, 201);
       },
-    }),
-    requireScopes("manage:events"),
-    validateJson(updateSubcategoryBodySchema, "Invalid subcategory"),
-    async (c) => {
-      const subcategory = await updateSubcategoryFn(
-        { id: c.req.param("id"), input: c.req.valid("json") },
-        { subcategoryRepository: dependencies.subcategoryRepository },
-      );
-      if (!subcategory) {
-        return c.json({ message: "Subcategory not found" }, 404);
-      }
-      return c.json({ subcategory });
-    },
-  );
+    )
 
-  app.delete(
-    "/subcategories/:id",
-    describeRoute({
-      tags: [Tags.categories],
-      summary: "Delete a subcategory",
-      description: adminScope,
-      security: bearer,
-      parameters: [pathParam("id", "Subcategory id.")],
-      responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
-    }),
-    requireScopes("manage:events"),
-    async (c) => {
-      await deleteSubcategoryFn(
-        { id: c.req.param("id") },
-        { subcategoryRepository: dependencies.subcategoryRepository },
-      );
-      return c.body(null, 204);
-    },
-  );
+    .patch(
+      "/subcategories/:id",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Update a subcategory",
+        description: adminScope,
+        security: bearer,
+        parameters: [pathParam("id", "Subcategory id.")],
+        responses: {
+          200: envelope(
+            "Updated subcategory",
+            "subcategory",
+            subcategorySchema,
+          ),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("Subcategory"),
+        },
+      }),
+      requireScopes("manage:events"),
+      validateJson(updateSubcategoryBodySchema, "Invalid subcategory"),
+      async (c) => {
+        const subcategory = await updateSubcategoryFn(
+          { id: c.req.param("id"), input: c.req.valid("json") },
+          { subcategoryRepository: dependencies.subcategoryRepository },
+        );
+        if (!subcategory) {
+          return c.json({ message: "Subcategory not found" }, 404);
+        }
+        return c.json({ subcategory });
+      },
+    )
+
+    .delete(
+      "/subcategories/:id",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Delete a subcategory",
+        description: adminScope,
+        security: bearer,
+        parameters: [pathParam("id", "Subcategory id.")],
+        responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+      }),
+      requireScopes("manage:events"),
+      async (c) => {
+        await deleteSubcategoryFn(
+          { id: c.req.param("id") },
+          { subcategoryRepository: dependencies.subcategoryRepository },
+        );
+        return c.body(null, 204);
+      },
+    );
 }
