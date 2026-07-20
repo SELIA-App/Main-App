@@ -74,10 +74,10 @@ const SAMPLE_SECTIONS: DetailSection[] = [
 ];
 
 const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
-  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", status: "confirmed", attended: true },
-  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", status: "waitlisted", attended: false },
-  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", status: "confirmed", attended: false },
-  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "Математика", role: "Ученик", status: "cancelled", attended: false },
+  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", status: "confirmed", attended: true, scorable: true },
+  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", status: "waitlisted", attended: false, scorable: true },
+  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", status: "confirmed", attended: false, scorable: true },
+  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "Математика", role: "Ученик", status: "cancelled", attended: false, scorable: false },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [
@@ -115,6 +115,7 @@ const SAMPLE_CATS: CatalogCategory[] = [
 export function PreviewPage() {
   const [screen, setScreen] = useState<ScreenKey>("dashboard");
   const [selPart, setSelPart] = useState<string | null>("p1");
+  const [partQuery, setPartQuery] = useState("");
   const [selType, setSelType] = useState<string | null>("t1");
   const [selCat, setSelCat] = useState<string | null>("c1");
 
@@ -168,6 +169,9 @@ export function PreviewPage() {
           participants={SAMPLE_PARTICIPANTS}
           selectedId={selPart}
           onSelect={setSelPart}
+          query={partQuery}
+          onQueryChange={setPartQuery}
+          showScore
         />
       )}
 

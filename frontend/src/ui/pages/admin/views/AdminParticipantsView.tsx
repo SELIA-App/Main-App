@@ -1,6 +1,9 @@
 import { Check, Mail, Phone, Search, Star } from "lucide-react";
 import type { RegistrationStatus } from "@/core/entities";
-import { REGISTRATION_STATUS_LABELS } from "@/core/entities";
+import {
+  REGISTRATION_STATUS_LABELS,
+  REGISTRATION_STATUSES,
+} from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -18,6 +21,7 @@ export interface AdminParticipant {
   role: string;
   status: RegistrationStatus;
   attended: boolean;
+  scorable: boolean;
 }
 
 /**
@@ -29,10 +33,24 @@ export function AdminParticipantsView({
   participants,
   selectedId,
   onSelect,
+  query,
+  onQueryChange,
+  loading,
+  showScore,
+  onStatusChange,
+  onToggleAttended,
+  onScore,
 }: {
   participants: AdminParticipant[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  query: string;
+  onQueryChange: (q: string) => void;
+  loading?: boolean;
+  showScore?: boolean;
+  onStatusChange?: (id: string, status: RegistrationStatus) => void;
+  onToggleAttended?: (id: string, attended: boolean) => void;
+  onScore?: (id: string) => void;
 }) {
   const selected = participants.find((p) => p.id === selectedId) ?? null;
 
@@ -53,43 +71,51 @@ export function AdminParticipantsView({
               <Input
                 className="pl-9"
                 placeholder="Search by name, ID, phone…"
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
               />
             </div>
           </div>
-          <ul className="max-h-[520px] overflow-y-auto">
-            {participants.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(p.id)}
-                  className={cn(
-                    "flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
-                    p.id === selectedId
-                      ? "bg-accent"
-                      : "hover:bg-accent/50",
-                  )}
-                >
-                  <span
+          {loading ? (
+            <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+          ) : participants.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">
+              No registrations for this event yet.
+            </p>
+          ) : (
+            <ul className="max-h-[560px] overflow-y-auto">
+              {participants.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(p.id)}
                     className={cn(
-                      "size-2 shrink-0 rounded-full",
-                      p.status === "confirmed" && "bg-[var(--success)]",
-                      p.status === "waitlisted" && "bg-[var(--warning)]",
-                      p.status === "cancelled" && "bg-[var(--destructive)]",
+                      "flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
+                      p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
                     )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">{p.name}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {p.category} · {p.role}
+                  >
+                    <span
+                      className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        p.status === "confirmed" && "bg-[var(--success)]",
+                        p.status === "waitlisted" && "bg-[var(--warning)]",
+                        p.status === "cancelled" && "bg-[var(--destructive)]",
+                      )}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{p.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {p.category} · {p.role}
+                      </span>
                     </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                    {p.code}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                      {p.code}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Detail panel */}
@@ -128,7 +154,6 @@ export function AdminParticipantsView({
                 <Row label="Role" value={selected.role} />
               </dl>
 
-              {/* Actions grouped in one place */}
               <div className="space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                   Actions
@@ -137,25 +162,34 @@ export function AdminParticipantsView({
                   <Button
                     variant={selected.attended ? "default" : "outline"}
                     size="sm"
+                    onClick={() =>
+                      onToggleAttended?.(selected.id, !selected.attended)
+                    }
                   >
                     <Check /> {selected.attended ? "Checked in" : "Check in"}
                   </Button>
-                  <Button variant="outline" size="sm">
-                    <Star /> Score
-                  </Button>
+                  {showScore && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!selected.scorable}
+                      onClick={() => onScore?.(selected.id)}
+                    >
+                      <Star /> Score
+                    </Button>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {(["confirmed", "waitlisted", "cancelled"] as const).map(
-                    (s) => (
-                      <Button
-                        key={s}
-                        size="sm"
-                        variant={selected.status === s ? "secondary" : "ghost"}
-                      >
-                        {REGISTRATION_STATUS_LABELS[s]}
-                      </Button>
-                    ),
-                  )}
+                  {REGISTRATION_STATUSES.map((s) => (
+                    <Button
+                      key={s}
+                      size="sm"
+                      variant={selected.status === s ? "secondary" : "ghost"}
+                      onClick={() => onStatusChange?.(selected.id, s)}
+                    >
+                      {REGISTRATION_STATUS_LABELS[s]}
+                    </Button>
+                  ))}
                 </div>
               </div>
             </div>
