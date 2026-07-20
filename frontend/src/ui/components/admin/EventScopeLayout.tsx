@@ -13,6 +13,7 @@ import type { ComponentType } from "react";
 import { EVENT_STATUS_STYLES } from "@/core/entities";
 import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { PageTitle } from "@/ui/components/ui/typography";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 // Absolute `to` paths (not relative) so switching tabs replaces the last
@@ -52,13 +53,11 @@ export function EventScopeLayout() {
           ← All events
         </Link>
         <div className="mt-2 flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">
-            {isLoading ? (
-              <Skeleton className="h-7 w-48" />
-            ) : (
-              (event?.name ?? "Unknown event")
-            )}
-          </h1>
+          {isLoading ? (
+            <Skeleton className="h-8 w-48" />
+          ) : (
+            <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
+          )}
           {event ? (
             <Badge className={EVENT_STATUS_STYLES[event.status]}>
               {event.status}

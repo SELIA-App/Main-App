@@ -190,6 +190,7 @@ export function ParticipantsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Event"
         title="Participants"
         description="Review registrations and update status or attendance."
       />

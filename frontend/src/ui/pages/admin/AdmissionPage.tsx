@@ -62,6 +62,7 @@ export function AdmissionPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Event"
         title="Admission"
         description="On-site check-in: find a participant, toggle their status, and print a badge."
       />

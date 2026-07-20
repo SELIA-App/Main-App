@@ -132,6 +132,7 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Platform"
         title="Events"
         description="Select an event to manage its participants, admission, categories and scoring — or create a new one."
         actions={

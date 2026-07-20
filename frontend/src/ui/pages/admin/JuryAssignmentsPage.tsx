@@ -85,6 +85,7 @@ export function JuryAssignmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Event"
         title="Jury"
         description="Assign judges to the categories (and subcategories) they score."
       />

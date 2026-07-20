@@ -35,6 +35,7 @@ export function EventScoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Event"
         title="Scoring"
         description="Configure how each category is scored — settings, phases, and criteria."
       />

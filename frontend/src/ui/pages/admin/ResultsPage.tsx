@@ -54,6 +54,7 @@ export function ResultsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Event"
         title="Results"
         description="Ranked results per category, with per-criterion breakdown."
       />
@@ -184,7 +185,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 key={r.registrationId}
                 className={
                   topN.has(r.registrationId)
-                    ? "border-b bg-emerald-500/10"
+                    ? "border-b bg-[color-mix(in_oklab,var(--success)_12%,transparent)]"
                     : "border-b"
                 }
               >
@@ -223,7 +224,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
 
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
   if (participant.status === "official") {
-    return <Badge className="bg-emerald-600">Official</Badge>;
+    return <Badge variant="success">Official</Badge>;
   }
   return (
     <Badge className="bg-muted text-muted-foreground">

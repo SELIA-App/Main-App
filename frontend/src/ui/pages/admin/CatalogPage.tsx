@@ -39,6 +39,7 @@ export function CatalogPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Platform"
         title="Catalog"
         description="Event types own their categories; categories own their grade groups. Registrations pick from these."
       />
