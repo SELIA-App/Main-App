@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ClipboardList, ShieldCheck } from "lucide-react";
 import { DemoBanner } from "../components/DemoBanner";
 import { Logo } from "../components/Logo";
+import { Display, Eyebrow } from "../components/ui/typography";
 
 export function HomePage() {
   return (
@@ -14,10 +15,11 @@ export function HomePage() {
           <div className="mb-6 flex justify-center">
             <Logo />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            SELIA · Демо на регистрационната платформа
-          </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
+          <Eyebrow className="mb-3">SELIA · Платформа за регистрации</Eyebrow>
+          <Display className="mx-auto max-w-3xl">
+            Демо на регистрационната платформа
+          </Display>
+          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
             Изберете кой поток искате да разгледате. Двата модула са отделни
             приложения — участнически и административен.
           </p>

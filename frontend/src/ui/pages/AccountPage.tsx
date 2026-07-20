@@ -19,6 +19,8 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
+import { PageHeader } from "../components/admin/PageHeader";
+import { SectionCard } from "../components/ui/section-card";
 import {
   LINK_CALLBACK_PATH,
   stashPendingLink,
@@ -115,14 +117,13 @@ export function AccountPage() {
 
   return (
     <RegistrationLayout>
-      <Card>
-        <CardHeader>
-          <CardTitle>Свързани профили</CardTitle>
-          <CardDescription>
-            Свържете GitHub и Discord профилите си, за да влизате с тях.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+      <PageHeader
+        eyebrow="Профил"
+        title="Свързани профили"
+        description="Свържете GitHub и Discord профилите си, за да влизате с тях."
+      />
+      <SectionCard>
+        <div className="grid gap-4">
           {linking.isLoading ? (
             <p className="text-sm text-muted-foreground">Зареждане…</p>
           ) : !linkingAvailable ? (
@@ -187,8 +188,8 @@ export function AccountPage() {
               );
             })
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
 
       {account.data ? (
         <IdentityVerifyDialog
