@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
+import { Inbox } from "lucide-react";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { EmptyState } from "@/ui/components/ui/empty-state";
+import { SectionCard } from "@/ui/components/ui/section-card";
+import { StatTile } from "@/ui/components/ui/stat-tile";
 import {
   Display,
   Eyebrow,
@@ -101,6 +105,36 @@ export function StyleguidePage() {
             <Badge variant="secondary">Secondary</Badge>
             <Badge variant="outline">Outline</Badge>
           </div>
+        </Demo>
+
+        <Demo title="Stat tiles">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatTile label="Registrations" value="128" />
+            <StatTile label="Confirmed" value="97" tone="success" />
+            <StatTile label="Checked in" value="0" tone="muted" />
+          </div>
+        </Demo>
+
+        <Demo title="Section card">
+          <SectionCard
+            title="Категории"
+            actions={
+              <Button variant="outline" size="sm">
+                Нова
+              </Button>
+            }
+          >
+            <Muted>Съдържание на панела.</Muted>
+          </SectionCard>
+        </Demo>
+
+        <Demo title="Empty state">
+          <EmptyState
+            icon={Inbox}
+            title="Няма регистрации"
+            description="Когато се запишете за събитие, то ще се появи тук."
+            action={<Button>Нова регистрация</Button>}
+          />
         </Demo>
       </div>
     </div>
