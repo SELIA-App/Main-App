@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { Banknote, Inbox, Landmark } from "lucide-react";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { Combobox } from "@/ui/components/ui/combobox";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { RadioCardGroup } from "@/ui/components/ui/radio-card-group";
 import { SectionCard } from "@/ui/components/ui/section-card";
@@ -31,6 +32,7 @@ function Demo({ title, children }: { title: string; children: React.ReactNode })
 export function StyleguidePage() {
   const [accent, setAccent] = useState<Accent>("blue");
   const [pay, setPay] = useState("bank");
+  const [school, setSchool] = useState("");
 
   function pickAccent(a: Accent) {
     setAccent(a);
@@ -158,6 +160,24 @@ export function StyleguidePage() {
               },
             ]}
           />
+        </Demo>
+
+        <Demo title="Combobox (searchable)">
+          <div className="max-w-sm">
+            <Combobox
+              value={school}
+              onChange={setSchool}
+              placeholder="Изберете училище…"
+              searchPlaceholder="Търсене на училище…"
+              options={[
+                { value: "1", label: 'СУ "Христо Ботев"' },
+                { value: "2", label: 'ПМГ "Акад. Иван Ценов"' },
+                { value: "3", label: '135 СУ "Ян Амос Коменски"' },
+                { value: "4", label: 'НПГ "Димитър Талев"' },
+                { value: "5", label: 'ГПЧЕ "Йордан Радичков"' },
+              ]}
+            />
+          </div>
         </Demo>
       </div>
     </div>
