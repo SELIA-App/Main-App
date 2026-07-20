@@ -16,11 +16,9 @@ import {
   BENEFACTOR_LABELS,
   DIET_LABELS,
   PARTICIPATION_ROLE_LABELS,
-  REGISTRATION_STATUS_LABELS,
   TRANSPORTATION_LABELS,
   type RegistrationDto,
 } from "@/core/entities";
-import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
 import { BillingFields } from "@/ui/components/registration/fields/BillingFields";
 import { LogisticsFields } from "@/ui/components/registration/fields/LogisticsFields";
@@ -30,23 +28,13 @@ import {
   toValues,
   type Values,
 } from "@/ui/components/registration/registrationForm";
-import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/ui/components/ui/alert-dialog";
-import { Badge } from "@/ui/components/ui/badge";
+  RegistrationDetailView,
+  type DetailSection,
+} from "@/ui/pages/participant/RegistrationDetailView";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Form } from "@/ui/components/ui/form";
-import { SectionCard } from "@/ui/components/ui/section-card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useAuth } from "@/ui/hooks/useAuth";
 
@@ -57,7 +45,6 @@ export function RegistrationDetailPage() {
   const events = useEvents();
   const event = (events.data ?? []).find((e) => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
-  const [editing, setEditing] = useState(false);
 
   if (!isAuthenticated) {
     return (
@@ -66,9 +53,7 @@ export function RegistrationDetailPage() {
           icon={LogIn}
           title="Влезте в акаунта си"
           description="Влезте, за да видите тази регистрация."
-          action={
-            <Button onClick={() => login(`/me/${eventId}`)}>Вход</Button>
-          }
+          action={<Button onClick={() => login(`/me/${eventId}`)}>Вход</Button>}
         />
       </RegistrationLayout>
     );
@@ -78,8 +63,8 @@ export function RegistrationDetailPage() {
     return (
       <RegistrationLayout>
         <div className="space-y-4">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
       </RegistrationLayout>
     );
@@ -102,169 +87,32 @@ export function RegistrationDetailPage() {
     );
   }
 
-  const r = reg.data;
-
   return (
     <RegistrationLayout>
-      <Link
-        to="/me"
-        className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" /> Обратно към таблото
-      </Link>
-
-      <PageHeader
-        eyebrow="Регистрация"
-        title={event?.name ?? "Събитие"}
-        actions={
-          <Badge variant={registrationStatusBadgeVariant(r.status)}>
-            {REGISTRATION_STATUS_LABELS[r.status]}
-          </Badge>
-        }
+      <DetailContent
+        eventId={eventId}
+        eventName={event?.name ?? "Събитие"}
+        registration={reg.data}
       />
-
-      <div className="mb-6 flex items-center gap-3 rounded-xl border bg-card px-5 py-4">
-        <span className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-          Референтен №
-        </span>
-        <span className="text-lg font-black tracking-wide">{r.code}</span>
-      </div>
-
-      {editing ? (
-        <EditForm
-          eventId={eventId}
-          registration={r}
-          onDone={() => setEditing(false)}
-        />
-      ) : (
-        <DetailView
-          eventId={eventId}
-          registration={r}
-          onEdit={() => setEditing(true)}
-        />
-      )}
     </RegistrationLayout>
   );
 }
 
-function DetailView({
+function DetailContent({
   eventId,
+  eventName,
   registration: r,
-  onEdit,
 }: {
   eventId: string;
+  eventName: string;
   registration: RegistrationDto;
-  onEdit: () => void;
 }) {
   const navigate = useNavigate();
-  const cancelMine = useCancelMyRegistration(eventId);
-  const schools = useSchoolsByCity(r.settlement || undefined);
-  const categories = useCategories(r.categoryId ? eventId : undefined);
+  const [editingSection, setEditingSection] = useState<string | null>(null);
 
-  const schoolName =
-    (schools.data ?? []).find((s) => s.id === r.schoolId)?.fullName ?? null;
-  const categoryName =
-    (categories.data ?? []).find((c) => c.id === r.categoryId)?.name ?? null;
-
-  const rows: { label: string; value: string | null }[] = [
-    { label: "Роля", value: PARTICIPATION_ROLE_LABELS[r.participationRole] },
-    { label: "Град", value: r.settlement },
-    { label: "Училище", value: schoolName ?? (r.schoolId ? "—" : null) },
-    { label: "Категория", value: categoryName ?? (r.categoryId ? "—" : null) },
-    { label: "Клас", value: r.grade != null ? String(r.grade) : null },
-    { label: "Тениска", value: r.tshirtSize?.toUpperCase() ?? null },
-    {
-      label: "Настаняване",
-      value: r.accommodationType
-        ? ACCOMMODATION_LABELS[r.accommodationType]
-        : null,
-    },
-    {
-      label: "Транспорт",
-      value: r.transportationType
-        ? TRANSPORTATION_LABELS[r.transportationType]
-        : null,
-    },
-    { label: "Детайли за транспорта", value: r.transportationDetails },
-    { label: "Хранене", value: r.diet ? DIET_LABELS[r.diet] : null },
-    {
-      label: "Кой плаща",
-      value: r.benefactorType ? BENEFACTOR_LABELS[r.benefactorType] : null,
-    },
-    { label: "ЕИК", value: r.benefactorEik },
-    { label: "Фирма", value: r.benefactorCompanyName },
-  ];
-
-  return (
-    <div className="space-y-5">
-      <SectionCard title="Данни за регистрацията">
-        <dl className="divide-y">
-          {rows
-            .filter((row) => row.value)
-            .map((row) => (
-              <div
-                key={row.label}
-                className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
-              >
-                <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                <dd className="text-right font-medium">{row.value}</dd>
-              </div>
-            ))}
-        </dl>
-      </SectionCard>
-
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onEdit}>Редактиране</Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="outline" disabled={cancelMine.isPending}>
-              {cancelMine.isPending ? "Отказване…" : "Откажи регистрацията"}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Да откажем ли регистрацията?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Това действие ще откаже участието ви в събитието.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Назад</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() =>
-                  cancelMine.mutate(undefined, {
-                    onSuccess: () => {
-                      toast.success("Регистрацията е отказана");
-                      navigate({ to: "/me" });
-                    },
-                    onError: (e: unknown) =>
-                      toast.error(
-                        e instanceof Error ? e.message : "Възникна грешка",
-                      ),
-                  })
-                }
-              >
-                Откажи регистрацията
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-    </div>
-  );
-}
-
-function EditForm({
-  eventId,
-  registration,
-  onDone,
-}: {
-  eventId: string;
-  registration: RegistrationDto;
-  onDone: () => void;
-}) {
-  const form = useForm<Values>({ defaultValues: toValues(registration) });
-  const updateMine = useUpdateMyRegistration(eventId);
+  const form = useForm<Values>({ defaultValues: toValues(r) });
+  const update = useUpdateMyRegistration(eventId);
+  const cancel = useCancelMyRegistration(eventId);
   const cities = useSchoolCities();
   const categoryId = form.watch("categoryId");
   const role = form.watch("participationRole");
@@ -272,42 +120,134 @@ function EditForm({
     role === "student" ? categoryId || undefined : undefined,
   );
 
-  function save(values: Values) {
+  // Resolve ids → names for the read-mode rows.
+  const schools = useSchoolsByCity(r.settlement || undefined);
+  const categories = useCategories(r.categoryId ? eventId : undefined);
+  const schoolName =
+    (schools.data ?? []).find((s) => s.id === r.schoolId)?.fullName ?? null;
+  const categoryName =
+    (categories.data ?? []).find((c) => c.id === r.categoryId)?.name ?? null;
+
+  const sections: DetailSection[] = [
+    {
+      key: "participant",
+      title: "Участник",
+      rows: [
+        { label: "Роля", value: PARTICIPATION_ROLE_LABELS[r.participationRole] },
+        { label: "Град", value: r.settlement },
+        { label: "Училище", value: schoolName ?? (r.schoolId ? "—" : null) },
+        { label: "Категория", value: categoryName ?? (r.categoryId ? "—" : null) },
+        { label: "Клас", value: r.grade != null ? String(r.grade) : null },
+      ],
+    },
+    {
+      key: "logistics",
+      title: "Логистика",
+      rows: [
+        { label: "Тениска", value: r.tshirtSize?.toUpperCase() ?? null },
+        {
+          label: "Настаняване",
+          value: r.accommodationType
+            ? ACCOMMODATION_LABELS[r.accommodationType]
+            : null,
+        },
+        {
+          label: "Транспорт",
+          value: r.transportationType
+            ? TRANSPORTATION_LABELS[r.transportationType]
+            : null,
+        },
+        { label: "Детайли за транспорта", value: r.transportationDetails },
+        { label: "Хранене", value: r.diet ? DIET_LABELS[r.diet] : null },
+      ],
+    },
+    {
+      key: "billing",
+      title: "Плащане",
+      rows: [
+        {
+          label: "Кой плаща",
+          value: r.benefactorType ? BENEFACTOR_LABELS[r.benefactorType] : null,
+        },
+        { label: "ЕИК", value: r.benefactorEik },
+        { label: "Фирма", value: r.benefactorCompanyName },
+      ],
+    },
+  ];
+
+  function save() {
     const payload = buildPayload(
-      values,
+      form.getValues(),
       cities.data ?? [],
       subcategories.data ?? [],
     );
-    updateMine.mutate(payload, {
+    update.mutate(payload, {
       onSuccess: () => {
         toast.success("Регистрацията е обновена");
-        onDone();
+        setEditingSection(null);
       },
       onError: (e: unknown) =>
         toast.error(e instanceof Error ? e.message : "Възникна грешка"),
     });
   }
 
-  return (
-    <div className="rounded-xl border bg-card p-6">
-      <div className="mb-5 text-xs font-extrabold uppercase tracking-[0.06em] text-primary">
-        Редактиране на данните
-      </div>
+  function cancelEdit() {
+    form.reset(toValues(r));
+    setEditingSection(null);
+  }
+
+  function renderEdit(key: string) {
+    return (
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(save)} className="space-y-8">
-          <ProfileFields form={form} eventId={eventId} />
-          <LogisticsFields form={form} />
-          <BillingFields form={form} />
+        <form onSubmit={form.handleSubmit(save)} className="space-y-6">
+          {key === "participant" && (
+            <ProfileFields form={form} eventId={eventId} />
+          )}
+          {key === "logistics" && <LogisticsFields form={form} />}
+          {key === "billing" && <BillingFields form={form} />}
           <div className="flex items-center gap-2 border-t pt-4">
-            <Button type="submit" disabled={updateMine.isPending}>
-              {updateMine.isPending ? "Запазване…" : "Запази промените"}
+            <Button type="submit" disabled={update.isPending}>
+              {update.isPending ? "Запазване…" : "Запази"}
             </Button>
-            <Button type="button" variant="outline" onClick={onDone}>
+            <Button type="button" variant="outline" onClick={cancelEdit}>
               Отказ
             </Button>
           </div>
         </form>
       </Form>
-    </div>
+    );
+  }
+
+  return (
+    <RegistrationDetailView
+      eventName={eventName}
+      code={r.code}
+      status={r.status}
+      attended={r.attended}
+      sections={sections}
+      editingKey={editingSection}
+      onEditSection={setEditingSection}
+      renderEdit={renderEdit}
+      onCancel={() => {
+        if (window.confirm("Да откажем ли регистрацията?")) {
+          cancel.mutate(undefined, {
+            onSuccess: () => {
+              toast.success("Регистрацията е отказана");
+              navigate({ to: "/me" });
+            },
+            onError: (e: unknown) =>
+              toast.error(e instanceof Error ? e.message : "Възникна грешка"),
+          });
+        }
+      }}
+      back={
+        <Link
+          to="/me"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" /> Обратно към таблото
+        </Link>
+      }
+    />
   );
 }

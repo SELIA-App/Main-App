@@ -26,6 +26,10 @@ export interface RegistrationDetailViewProps {
   back?: ReactNode;
   onEditSection?: (key: string) => void;
   onCancel?: () => void;
+  /** Section key currently in edit mode (its rows are replaced by `renderEdit`). */
+  editingKey?: string | null;
+  /** Rendered in place of a section's rows while it is being edited. */
+  renderEdit?: (key: string) => ReactNode;
 }
 
 export function RegistrationDetailView({
@@ -37,6 +41,8 @@ export function RegistrationDetailView({
   back,
   onEditSection,
   onCancel,
+  editingKey,
+  renderEdit,
 }: RegistrationDetailViewProps) {
   return (
     <div className="space-y-6">
@@ -64,35 +70,46 @@ export function RegistrationDetailView({
       </header>
 
       {/* Per-section panels, each independently editable */}
-      {sections.map((section) => (
-        <SectionCard
-          key={section.key}
-          title={section.title}
-          actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onEditSection?.(section.key)}
-            >
-              <Pencil /> Редактирай
-            </Button>
-          }
-        >
-          <dl className="divide-y">
-            {section.rows
-              .filter((r) => r.value)
-              .map((r) => (
-                <div
-                  key={r.label}
-                  className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
+      {sections.map((section) => {
+        const editing = editingKey === section.key;
+        return (
+          <SectionCard
+            key={section.key}
+            title={section.title}
+            actions={
+              editing ? undefined : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEditSection?.(section.key)}
                 >
-                  <dt className="text-sm text-muted-foreground">{r.label}</dt>
-                  <dd className="text-right font-medium">{r.value}</dd>
-                </div>
-              ))}
-          </dl>
-        </SectionCard>
-      ))}
+                  <Pencil /> Редактирай
+                </Button>
+              )
+            }
+          >
+            {editing && renderEdit ? (
+              renderEdit(section.key)
+            ) : (
+              <dl className="divide-y">
+                {section.rows
+                  .filter((r) => r.value)
+                  .map((r) => (
+                    <div
+                      key={r.label}
+                      className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
+                    >
+                      <dt className="text-sm text-muted-foreground">
+                        {r.label}
+                      </dt>
+                      <dd className="text-right font-medium">{r.value}</dd>
+                    </div>
+                  ))}
+              </dl>
+            )}
+          </SectionCard>
+        );
+      })}
 
       {status !== "cancelled" && (
         <div className="pt-2">
