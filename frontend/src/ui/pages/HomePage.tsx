@@ -5,7 +5,7 @@ import { Logo } from "../components/Logo";
 
 export function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-background">
       <div className="h-1.5 w-full bg-destructive" />
       <DemoBanner />
 
@@ -27,7 +27,7 @@ export function HomePage() {
           {/* Registration demo — light / participant */}
           <Link
             to="/register"
-            className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
           >
             <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />
             <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-accent text-primary">
@@ -49,16 +49,16 @@ export function HomePage() {
           {/* Admin demo — dark / console */}
           <Link
             to="/admin"
-            className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-8 text-slate-300 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border border-transparent bg-[#12100e] p-8 text-white/70 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
           >
             <span className="absolute inset-x-0 top-0 h-1.5 bg-destructive" />
-            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-800 text-white">
+            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white/10 text-white">
               <ShieldCheck className="h-7 w-7" />
             </span>
             <h2 className="mt-5 text-2xl font-bold tracking-tight text-white">
               Административен панел
             </h2>
-            <p className="mt-2 flex-1 text-sm text-slate-400">
+            <p className="mt-2 flex-1 text-sm text-white/60">
               Конзолата на организатора: типове събития, категории, управление
               на събития и преглед на участници. Изисква администраторски вход.
             </p>

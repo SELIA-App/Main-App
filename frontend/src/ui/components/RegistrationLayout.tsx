@@ -17,7 +17,7 @@ export function RegistrationLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background">
       <div className="h-1.5 w-full bg-destructive" />
 
-      <header className="border-b bg-white">
+      <header className="border-b bg-card">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
           <Link to="/" className="flex items-center">
             <Logo />
