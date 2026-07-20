@@ -3,7 +3,7 @@ import { LogIn, LogOut } from "lucide-react";
 import { canScore, useMe } from "@/application/me";
 import { useScoringQueue } from "@/application/scoring";
 import type { ScoringQueueParticipant, ScoringState } from "@/core/entities";
-import { ScoreParticipantDialog } from "@/ui/components/admin/ScoreParticipantDialog";
+import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -127,7 +127,7 @@ export function JudgeScoringPage() {
         </Card>
       )}
 
-      <ScoreParticipantDialog
+      <ScoreParticipantSheet
         registrationId={scoring?.id ?? null}
         participantLabel={scoring?.label}
         onOpenChange={(open) => {

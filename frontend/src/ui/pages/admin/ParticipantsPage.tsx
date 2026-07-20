@@ -15,7 +15,7 @@ import {
   type RegistrationStatus,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { ScoreParticipantDialog } from "@/ui/components/admin/ScoreParticipantDialog";
+import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
@@ -203,7 +203,7 @@ export function ParticipantsPage() {
       />
 
       {showScoring && (
-        <ScoreParticipantDialog
+        <ScoreParticipantSheet
           registrationId={scoringId}
           participantLabel={scoringLabel}
           onOpenChange={(open) => {
