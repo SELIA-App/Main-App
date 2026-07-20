@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Pencil, Plus } from "lucide-react";
+import { ArrowRight, Pencil, Plus } from "lucide-react";
 import type { EventDto, RegistrationStatus } from "@/core/entities";
-import { REGISTRATION_STATUS_LABELS } from "@/core/entities";
 import { Display, Eyebrow, SectionLabel } from "@/ui/components/ui/typography";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
+import { StatusTrack } from "@/ui/pages/participant/StatusTrack";
 import { cn } from "@/lib/utils";
 
 /**
@@ -158,74 +158,5 @@ function RegistrationCard({ reg }: { reg: DashboardRegItem }) {
         )}
       </div>
     </div>
-  );
-}
-
-/** Horizontal progress track: Подадена → Потвърдена → Чек-ин. */
-function StatusTrack({
-  status,
-  attended,
-}: {
-  status: RegistrationStatus;
-  attended: boolean;
-}) {
-  if (status === "cancelled") {
-    return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--destructive)_12%,transparent)] px-3 py-1 text-sm font-bold text-[var(--destructive)]">
-        {REGISTRATION_STATUS_LABELS.cancelled}
-      </span>
-    );
-  }
-
-  const confirmed = status === "confirmed";
-  const steps = [
-    { label: "Подадена", done: true },
-    {
-      label: confirmed ? "Потвърдена" : "В изчакване",
-      done: confirmed,
-      current: !confirmed,
-    },
-    { label: "Чек-ин", done: attended, current: confirmed && !attended },
-  ];
-
-  return (
-    <ol className="flex items-center">
-      {steps.map((s, i) => (
-        <li key={s.label} className="flex flex-1 items-center last:flex-none">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                s.done && "bg-primary text-primary-foreground",
-                s.current &&
-                  !s.done &&
-                  "border-2 border-primary text-primary",
-                !s.done && !s.current && "bg-muted text-muted-foreground",
-              )}
-            >
-              {s.done ? <Check className="size-3.5" /> : i + 1}
-            </span>
-            <span
-              className={cn(
-                "text-xs font-semibold",
-                s.done || s.current
-                  ? "text-foreground"
-                  : "text-muted-foreground",
-              )}
-            >
-              {s.label}
-            </span>
-          </div>
-          {i < steps.length - 1 && (
-            <span
-              className={cn(
-                "mx-3 h-px flex-1",
-                s.done ? "bg-primary/40" : "bg-border",
-              )}
-            />
-          )}
-        </li>
-      ))}
-    </ol>
   );
 }
