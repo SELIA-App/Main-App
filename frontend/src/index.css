@@ -1,63 +1,85 @@
-@import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800;900&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* example.org brand palette */
+/* example.org brand palette — warm paper (light) */
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
 
-  --background: #ffffff;
-  --foreground: #212529;
+  --background: #f6f3ea;
+  --foreground: #1a1714;
 
-  --card: #ffffff;
-  --card-foreground: #212529;
-  --popover: #ffffff;
-  --popover-foreground: #212529;
+  --card: #fffdfa;
+  --card-foreground: #1a1714;
+  --popover: #fffdfa;
+  --popover-foreground: #1a1714;
 
-  /* "мога" blue */
-  --primary: #0d6efd;
+  /* Accent — deeper editorial blue */
+  --primary: #1b6bb2;
   --primary-foreground: #ffffff;
 
-  --secondary: #f1f3f5;
-  --secondary-foreground: #212529;
-  --muted: #f1f3f5;
-  --muted-foreground: #6b7280;
-  --accent: #eef4ff;
-  --accent-foreground: #0d6efd;
+  --secondary: #efeade;
+  --secondary-foreground: #2b2822;
+  --muted: #f1ede3;
+  --muted-foreground: #6f6a62;
+  --accent: #efeade;            /* warm-neutral hover fill */
+  --accent-foreground: #1a1714;
 
-  /* "Аз" red — also the page frame */
+  /* "Аз" red — errors + destructive */
   --destructive: #da222c;
   --destructive-foreground: #ffffff;
 
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: #0d6efd;
+  /* Status */
+  --success: #1f7a3f;
+  --success-foreground: #ffffff;
+  --warning: #b3791a;
+  --warning-foreground: #ffffff;
 
-  /* Brand / category colors (the five logo bubbles) */
-  --brand-blue: #0d6efd;
+  --border: #e7e1d3;
+  --input: #e0dcd3;
+  --ring: #1b6bb2;
+
+  /* Brand / category bubbles (retuned to the editorial palette) */
+  --brand-blue: #1b6bb2;
   --brand-red: #da222c;
-  --brand-green: #349a47;
-  --brand-gold: #eda826;
-  --brand-purple: #7d59a3;
+  --brand-green: #2d9746;
+  --brand-gold: #e0a11a;
+  --brand-purple: #7e5ea4;
 
-  /* Sidebar — selia branded: light surface, blue active/accent. */
-  --sidebar: #f8f9fb;
-  --sidebar-foreground: #212529;
-  --sidebar-primary: #0d6efd;
+  /* Sidebar — warm surface, accent-tinted active state */
+  --sidebar: #f1ede3;
+  --sidebar-foreground: #1a1714;
+  --sidebar-primary: #1b6bb2;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef4ff;
-  --sidebar-accent-foreground: #0d6efd;
-  --sidebar-border: #e5e7eb;
-  --sidebar-ring: #0d6efd;
+  --sidebar-accent: #eae4d7;
+  --sidebar-accent-foreground: #1b6bb2;
+  --sidebar-border: #e7e1d3;
+  --sidebar-ring: #1b6bb2;
 
   /* Chart series = the five brand colors. */
-  --chart-1: #0d6efd;
+  --chart-1: #1b6bb2;
   --chart-2: #da222c;
-  --chart-3: #349a47;
-  --chart-4: #eda826;
-  --chart-5: #7d59a3;
+  --chart-3: #2d9746;
+  --chart-4: #e0a11a;
+  --chart-5: #7e5ea4;
+}
+
+/* Accent switch — re-scopes the accent for any subtree it is set on. */
+[data-accent="green"] {
+  --primary: #2d9746;
+  --ring: #2d9746;
+  --sidebar-primary: #2d9746;
+  --sidebar-ring: #2d9746;
+  --sidebar-accent-foreground: #2d9746;
+}
+[data-accent="purple"] {
+  --primary: #7e5ea4;
+  --ring: #7e5ea4;
+  --sidebar-primary: #7e5ea4;
+  --sidebar-ring: #7e5ea4;
+  --sidebar-accent-foreground: #7e5ea4;
 }
 
 @theme inline {
@@ -79,6 +101,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -121,12 +147,64 @@ body {
 }
 
 .dark {
-  --sidebar: hsl(240 5.9% 10%);
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: hsl(224.3 76.3% 48%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(240 3.7% 15.9%);
-  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-border: hsl(240 3.7% 15.9%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  --background: #14110d;
+  --foreground: #f2ede3;
+
+  --card: #1c1916;
+  --card-foreground: #f2ede3;
+  --popover: #1c1916;
+  --popover-foreground: #f2ede3;
+
+  --primary: #4a97dd;
+  --primary-foreground: #0c1116;
+
+  --secondary: #262019;
+  --secondary-foreground: #f2ede3;
+  --muted: #221e19;
+  --muted-foreground: #a8a094;
+  --accent: #262019;
+  --accent-foreground: #f2ede3;
+
+  --destructive: #f0555d;
+  --destructive-foreground: #1a0f10;
+
+  --success: #3fae67;
+  --success-foreground: #0c1116;
+  --warning: #d8a53a;
+  --warning-foreground: #1a1206;
+
+  --border: #2b2620;
+  --input: #322c25;
+  --ring: #4a97dd;
+
+  --brand-blue: #4a97dd;
+  --brand-red: #f0555d;
+  --brand-green: #3fae67;
+  --brand-gold: #d8a53a;
+  --brand-purple: #a688c9;
+
+  --sidebar: #181410;
+  --sidebar-foreground: #f2ede3;
+  --sidebar-primary: #4a97dd;
+  --sidebar-primary-foreground: #0c1116;
+  --sidebar-accent: #262019;
+  --sidebar-accent-foreground: #cfe1f2;
+  --sidebar-border: #2b2620;
+  --sidebar-ring: #4a97dd;
+
+  --chart-1: #4a97dd;
+  --chart-2: #f0555d;
+  --chart-3: #3fae67;
+  --chart-4: #d8a53a;
+  --chart-5: #a688c9;
+}
+
+/* Dark accent overrides (lifted for contrast on dark surfaces). */
+.dark[data-accent="green"], .dark [data-accent="green"] {
+  --primary: #4bbf6a;
+  --ring: #4bbf6a;
+}
+.dark[data-accent="purple"], .dark [data-accent="purple"] {
+  --primary: #a688c9;
+  --ring: #a688c9;
 }
