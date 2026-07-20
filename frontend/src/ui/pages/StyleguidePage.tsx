@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { Banknote, Inbox, Landmark } from "lucide-react";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { Stepper } from "@/ui/components/registration/Stepper";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
@@ -176,6 +178,35 @@ export function StyleguidePage() {
                 { value: "4", label: 'НПГ "Димитър Талев"' },
                 { value: "5", label: 'ГПЧЕ "Йордан Радичков"' },
               ]}
+            />
+          </div>
+        </Demo>
+
+        <Demo title="Page header">
+          <PageHeader
+            eyebrow="Нова регистрация"
+            title="Регистрация за събитие"
+            description="Изберете събитие, за да започнете."
+            actions={<Button>Действие</Button>}
+          />
+        </Demo>
+
+        <Demo title="Stepper — vertical / horizontal">
+          <div className="grid gap-10 sm:grid-cols-2">
+            <Stepper
+              orientation="vertical"
+              current={1}
+              steps={["Акаунт", "Профил", "Логистика", "Преглед"]}
+              descriptions={[
+                "Влизане",
+                "Училище и категория",
+                "Тениска, транспорт",
+                "Такси и плащане",
+              ]}
+            />
+            <Stepper
+              current={1}
+              steps={["Акаунт", "Профил", "Логистика", "Преглед"]}
             />
           </div>
         </Demo>
