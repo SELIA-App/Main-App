@@ -25,6 +25,7 @@ import { ResultsPage } from "./pages/admin/ResultsPage";
 import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
 import { JudgeScoringPage } from "./pages/JudgeScoringPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
+import { PreviewPage } from "./pages/PreviewPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -169,6 +170,13 @@ const styleguideRoute = createRoute({
   component: StyleguidePage,
 });
 
+// Dev-only showcase of redesigned authenticated screens (sample data).
+const previewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/preview",
+  component: PreviewPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
@@ -192,7 +200,7 @@ const routeTree = rootRoute.addChildren([
     ]),
   ]),
   callbackRoute,
-  ...(import.meta.env.DEV ? [styleguideRoute] : []),
+  ...(import.meta.env.DEV ? [styleguideRoute, previewRoute] : []),
 ]);
 
 export const router = createRouter({ routeTree });
