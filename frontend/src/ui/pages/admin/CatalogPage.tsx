@@ -1,29 +1,24 @@
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useDeleteCategory, useDeleteSubcategory } from "@/application/categories";
+import {
+  useDeleteCategory,
+  useDeleteSubcategory,
+  useSubcategories,
+} from "@/application/categories";
 import {
   useDeleteEventType,
   useEventTypes,
   useTypeCategories,
 } from "@/application/eventTypes";
-import { useSubcategories } from "@/application/categories";
 import type { CategoryDto, EventTypeDto, SubcategoryDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { CategoryFormDialog } from "@/ui/components/admin/CategoryFormDialog";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { EventTypeFormDialog } from "@/ui/components/admin/EventTypeFormDialog";
 import { GradeGroupFormDialog } from "@/ui/components/admin/GradeGroupFormDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/ui/components/ui/card";
-import { DataTable } from "@/ui/components/ui/data-table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +27,11 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
+/**
+ * Catalog as a 3-column master-detail: event types → categories → grade groups.
+ * Selecting a column narrows the next; each column owns its own create/edit/
+ * delete. The ownership hierarchy made spatial.
+ */
 export function CatalogPage() {
   const [typeId, setTypeId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -43,48 +43,118 @@ export function CatalogPage() {
         title="Catalog"
         description="Event types own their categories; categories own their grade groups. Registrations pick from these."
       />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <EventTypesPanel
+
+      <div className="grid min-h-[460px] gap-4 lg:grid-cols-3">
+        <TypesColumn
           selectedId={typeId}
           onSelect={(id) => {
             setTypeId(id);
             setCategoryId(null);
           }}
         />
-        <div className="space-y-6 lg:col-span-2">
-          {typeId ? (
-            <>
-              <CategoriesPanel
-                typeId={typeId}
-                selectedCategoryId={categoryId}
-                onSelectCategory={setCategoryId}
-              />
-              {categoryId ? (
-                <GradeGroupsPanel categoryId={categoryId} />
-              ) : (
-                <Card>
-                  <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                    Select a category to manage its grade groups.
-                  </CardContent>
-                </Card>
-              )}
-            </>
-          ) : (
-            <Card>
-              <CardContent className="py-16 text-center text-sm text-muted-foreground">
-                Select an event type to manage its categories.
-              </CardContent>
-            </Card>
-          )}
-        </div>
+        <CategoriesColumn
+          typeId={typeId}
+          selectedId={categoryId}
+          onSelect={setCategoryId}
+        />
+        <GradeGroupsColumn categoryId={categoryId} />
       </div>
     </div>
   );
 }
 
-// --- Event types (master navigator) ------------------------------------------
+// --- Column shell ------------------------------------------------------------
 
-function EventTypesPanel({
+function Column({
+  title,
+  onAdd,
+  children,
+}: {
+  title: string;
+  onAdd?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-xl border bg-card">
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <span className="font-extrabold">{title}</span>
+        {onAdd ? (
+          <Button variant="outline" size="sm" onClick={onAdd}>
+            <Plus /> New
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex-1 overflow-y-auto">{children}</div>
+    </div>
+  );
+}
+
+function Row({
+  active,
+  onClick,
+  title,
+  meta,
+  badge,
+  chevron,
+  onEdit,
+  onDelete,
+}: {
+  active?: boolean;
+  onClick?: () => void;
+  title: string;
+  meta?: string;
+  badge?: React.ReactNode;
+  chevron?: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2 border-b px-3 py-2.5 transition-colors last:border-b-0",
+        active ? "bg-accent" : "hover:bg-accent/50",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        <span className="min-w-0 flex-1 truncate font-bold">{title}</span>
+        {badge}
+        {meta ? (
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+            {meta}
+          </span>
+        ) : null}
+        {chevron ? (
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        ) : null}
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-7 shrink-0">
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p className="p-4 text-sm text-muted-foreground">{children}</p>;
+}
+
+// --- Event types -------------------------------------------------------------
+
+function TypesColumn({
   selectedId,
   onSelect,
 }: {
@@ -98,55 +168,24 @@ function EventTypesPanel({
   const [del, setDel] = useState<EventTypeDto | null>(null);
 
   return (
-    <Card className="lg:col-span-1">
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">Event types</CardTitle>
-        <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> New
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-1">
-        {types.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : (types.data ?? []).length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">No types yet.</p>
-        ) : (
-          (types.data ?? []).map((t) => (
-            <div
-              key={t.id}
-              className={cn(
-                "flex items-center gap-1 rounded-md",
-                selectedId === t.id && "bg-primary/10",
-              )}
-            >
-              <button
-                onClick={() => onSelect(t.id)}
-                className={cn(
-                  "flex-1 rounded-md px-3 py-2 text-left text-sm font-medium hover:bg-accent",
-                  selectedId === t.id && "text-primary hover:bg-transparent",
-                )}
-              >
-                {t.name}
-              </button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setEdit(t)}>
-                    Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => setDel(t)}>
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ))
-        )}
-      </CardContent>
+    <Column title="Event types" onAdd={() => setCreateOpen(true)}>
+      {types.isLoading ? (
+        <Hint>Loading…</Hint>
+      ) : (types.data ?? []).length === 0 ? (
+        <Hint>No types yet.</Hint>
+      ) : (
+        (types.data ?? []).map((t) => (
+          <Row
+            key={t.id}
+            active={selectedId === t.id}
+            onClick={() => onSelect(t.id)}
+            title={t.name}
+            chevron
+            onEdit={() => setEdit(t)}
+            onDelete={() => setDel(t)}
+          />
+        ))
+      )}
 
       <EventTypeFormDialog open={createOpen} onOpenChange={setCreateOpen} />
       <EventTypeFormDialog
@@ -172,111 +211,61 @@ function EventTypesPanel({
           });
         }}
       />
-    </Card>
+    </Column>
   );
 }
 
-// --- Categories of the selected type -----------------------------------------
+// --- Categories --------------------------------------------------------------
 
-function CategoriesPanel({
+function CategoriesColumn({
   typeId,
-  selectedCategoryId,
-  onSelectCategory,
+  selectedId,
+  onSelect,
 }: {
-  typeId: string;
-  selectedCategoryId: string | null;
-  onSelectCategory: (id: string) => void;
+  typeId: string | null;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
 }) {
-  const categories = useTypeCategories(typeId);
-  const remove = useDeleteCategory(typeId);
+  const categories = useTypeCategories(typeId ?? "");
+  const remove = useDeleteCategory(typeId ?? "");
   const [createOpen, setCreateOpen] = useState(false);
   const [edit, setEdit] = useState<CategoryDto | null>(null);
   const [del, setDel] = useState<CategoryDto | null>(null);
 
-  const columns = useMemo<ColumnDef<CategoryDto>[]>(
-    () => [
-      {
-        accessorKey: "name",
-        header: "Name",
-        cell: ({ row }) => (
-          <button
-            onClick={() => onSelectCategory(row.original.id)}
-            className={cn(
-              "font-medium hover:underline",
-              selectedCategoryId === row.original.id && "text-primary",
-            )}
-          >
-            {row.original.name}
-          </button>
-        ),
-      },
-      {
-        accessorKey: "slug",
-        header: "Slug",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.slug}</span>
-        ),
-      },
-      {
-        id: "scored",
-        header: "Scored",
-        cell: ({ row }) =>
-          row.original.scoreTemplate ? (
-            <Badge className="bg-brand-purple">scored</Badge>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
-      {
-        id: "actions",
-        header: "",
-        cell: ({ row }) => (
-          <div className="text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onSelectCategory(row.original.id)}>
-                  Grade groups
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEdit(row.original)}>
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDel(row.original)}
-                >
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
-      },
-    ],
-    [onSelectCategory, selectedCategoryId],
-  );
+  if (!typeId) {
+    return (
+      <Column title="Categories">
+        <Hint>Select an event type</Hint>
+      </Column>
+    );
+  }
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">Categories</CardTitle>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> New category
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <DataTable
-          columns={columns}
-          data={categories.data ?? []}
-          loading={categories.isLoading}
-          emptyMessage="No categories in this type yet."
-          pageSize={5}
-        />
-      </CardContent>
+    <Column title="Categories" onAdd={() => setCreateOpen(true)}>
+      {categories.isLoading ? (
+        <Hint>Loading…</Hint>
+      ) : (categories.data ?? []).length === 0 ? (
+        <Hint>No categories yet.</Hint>
+      ) : (
+        (categories.data ?? []).map((c) => (
+          <Row
+            key={c.id}
+            active={selectedId === c.id}
+            onClick={() => onSelect(c.id)}
+            title={c.name}
+            badge={
+              c.scoreTemplate ? (
+                <Badge variant="neutral" className="shrink-0">
+                  scored
+                </Badge>
+              ) : undefined
+            }
+            chevron
+            onEdit={() => setEdit(c)}
+            onDelete={() => setDel(c)}
+          />
+        ))
+      )}
 
       <CategoryFormDialog
         open={createOpen}
@@ -307,83 +296,49 @@ function CategoriesPanel({
           });
         }}
       />
-    </Card>
+    </Column>
   );
 }
 
-// --- Grade groups of the selected category -----------------------------------
+// --- Grade groups ------------------------------------------------------------
 
-function GradeGroupsPanel({ categoryId }: { categoryId: string }) {
-  const groups = useSubcategories(categoryId);
-  const remove = useDeleteSubcategory(categoryId);
+function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
+  const groups = useSubcategories(categoryId ?? undefined);
+  const remove = useDeleteSubcategory(categoryId ?? "");
   const [createOpen, setCreateOpen] = useState(false);
   const [edit, setEdit] = useState<SubcategoryDto | null>(null);
   const [del, setDel] = useState<SubcategoryDto | null>(null);
 
-  const columns = useMemo<ColumnDef<SubcategoryDto>[]>(
-    () => [
-      { accessorKey: "name", header: "Name" },
-      {
-        id: "range",
-        header: "Grades",
-        cell: ({ row }) => {
-          const { minGrade, maxGrade } = row.original;
-          if (minGrade == null && maxGrade == null)
-            return <span className="text-muted-foreground">—</span>;
-          return (
-            <span className="text-muted-foreground">
-              {minGrade ?? "?"}–{maxGrade ?? "?"}
-            </span>
-          );
-        },
-      },
-      {
-        id: "actions",
-        header: "",
-        cell: ({ row }) => (
-          <div className="text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setEdit(row.original)}>
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDel(row.original)}
-                >
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
-      },
-    ],
-    [],
-  );
+  if (!categoryId) {
+    return (
+      <Column title="Grade groups">
+        <Hint>Select a category</Hint>
+      </Column>
+    );
+  }
+
+  const range = (g: SubcategoryDto) => {
+    if (g.minGrade == null && g.maxGrade == null) return undefined;
+    return `${g.minGrade ?? "?"}–${g.maxGrade ?? "?"}`;
+  };
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">Grade groups</CardTitle>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> New grade group
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <DataTable
-          columns={columns}
-          data={groups.data ?? []}
-          loading={groups.isLoading}
-          emptyMessage="No grade groups in this category yet."
-          pageSize={5}
-        />
-      </CardContent>
+    <Column title="Grade groups" onAdd={() => setCreateOpen(true)}>
+      {groups.isLoading ? (
+        <Hint>Loading…</Hint>
+      ) : (groups.data ?? []).length === 0 ? (
+        <Hint>No grade groups yet.</Hint>
+      ) : (
+        (groups.data ?? []).map((g) => (
+          <Row
+            key={g.id}
+            title={g.name}
+            meta={range(g)}
+            onEdit={() => setEdit(g)}
+            onDelete={() => setDel(g)}
+          />
+        ))
+      )}
 
       <GradeGroupFormDialog
         open={createOpen}
@@ -413,6 +368,6 @@ function GradeGroupsPanel({ categoryId }: { categoryId: string }) {
           });
         }}
       />
-    </Card>
+    </Column>
   );
 }

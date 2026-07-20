@@ -20,11 +20,6 @@ import {
   type ChecklistItem,
   type OverviewStat,
 } from "@/ui/pages/admin/views/AdminOverviewView";
-import {
-  AdminCatalogView,
-  type CatalogCategory,
-  type CatalogType,
-} from "@/ui/pages/admin/views/AdminCatalogView";
 
 /**
  * Dev-only showcase of redesigned screens, rendered with sample data so the
@@ -36,7 +31,6 @@ const SCREENS = [
   { key: "detail", label: "Детайл" },
   { key: "adminOverview", label: "Admin · Overview" },
   { key: "adminParticipants", label: "Admin · Participants" },
-  { key: "adminCatalog", label: "Admin · Catalog" },
 ] as const;
 
 type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -100,24 +94,10 @@ const SAMPLE_ACTIVITY = [
   { text: "Мария Георгиева waitlisted", when: "1h" },
 ];
 
-const SAMPLE_TYPES: CatalogType[] = [
-  { id: "t1", name: "Състезание", categoryCount: 3 },
-  { id: "t2", name: "Олимпиада", categoryCount: 2 },
-];
-const SAMPLE_CATS: CatalogCategory[] = [
-  { id: "c1", typeId: "t1", name: "Математика", groups: ["1–4 клас", "5–7 клас", "8–12 клас"] },
-  { id: "c2", typeId: "t1", name: "Информатика", groups: ["5–7 клас", "8–12 клас"] },
-  { id: "c3", typeId: "t1", name: "Физика", groups: ["8–12 клас"] },
-  { id: "c4", typeId: "t2", name: "Химия", groups: ["8–12 клас"] },
-  { id: "c5", typeId: "t2", name: "Биология", groups: ["8–12 клас"] },
-];
-
 export function PreviewPage() {
   const [screen, setScreen] = useState<ScreenKey>("dashboard");
   const [selPart, setSelPart] = useState<string | null>("p1");
   const [partQuery, setPartQuery] = useState("");
-  const [selType, setSelType] = useState<string | null>("t1");
-  const [selCat, setSelCat] = useState<string | null>("c1");
 
   return (
     <RegistrationLayout wide>
@@ -172,20 +152,6 @@ export function PreviewPage() {
           query={partQuery}
           onQueryChange={setPartQuery}
           showScore
-        />
-      )}
-
-      {screen === "adminCatalog" && (
-        <AdminCatalogView
-          types={SAMPLE_TYPES}
-          categories={SAMPLE_CATS}
-          selectedTypeId={selType}
-          selectedCategoryId={selCat}
-          onSelectType={(id) => {
-            setSelType(id);
-            setSelCat(null);
-          }}
-          onSelectCategory={setSelCat}
         />
       )}
     </RegistrationLayout>
