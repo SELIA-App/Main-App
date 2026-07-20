@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
+import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
 import {
   Display,
   Eyebrow,
@@ -73,6 +75,31 @@ export function StyleguidePage() {
               модул са отделни приложения.
             </Lead>
             <Muted>Плащането се извършва офлайн.</Muted>
+          </div>
+        </Demo>
+
+        <Demo title="Buttons">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="xl">Нова регистрация</Button>
+            <Button>Запази</Button>
+            <Button variant="secondary">Вторичен</Button>
+            <Button variant="outline">Контур</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="destructive">Изтрий</Button>
+            <Button variant="link">Връзка</Button>
+            <Button size="sm">Малък</Button>
+          </div>
+        </Demo>
+
+        <Demo title="Badges">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge>Default</Badge>
+            <Badge variant="success">Потвърдена</Badge>
+            <Badge variant="warning">Чакаща</Badge>
+            <Badge variant="destructive">Отхвърлена</Badge>
+            <Badge variant="neutral">Чек-ин</Badge>
+            <Badge variant="secondary">Secondary</Badge>
+            <Badge variant="outline">Outline</Badge>
           </div>
         </Demo>
       </div>
