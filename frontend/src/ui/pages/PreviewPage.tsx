@@ -16,10 +16,6 @@ import {
   type AdminParticipant,
 } from "@/ui/pages/admin/views/AdminParticipantsView";
 import {
-  AdminAdmissionView,
-  type AdmissionItem,
-} from "@/ui/pages/admin/views/AdminAdmissionView";
-import {
   AdminOverviewView,
   type ChecklistItem,
   type OverviewStat,
@@ -40,7 +36,6 @@ const SCREENS = [
   { key: "detail", label: "Детайл" },
   { key: "adminOverview", label: "Admin · Overview" },
   { key: "adminParticipants", label: "Admin · Participants" },
-  { key: "adminAdmission", label: "Admin · Admission" },
   { key: "adminCatalog", label: "Admin · Catalog" },
 ] as const;
 
@@ -83,12 +78,6 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
   { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", status: "waitlisted", attended: false },
   { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", status: "confirmed", attended: false },
   { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "Математика", role: "Ученик", status: "cancelled", attended: false },
-];
-
-const SAMPLE_PENDING: AdmissionItem[] = [
-  { id: "a1", name: "Никола Иванов", category: "Информатика", role: "Ученик", submitted: "12.03, 14:20" },
-  { id: "a2", name: "Виктория Тодорова", category: "Математика", role: "Ученик", submitted: "12.03, 15:05" },
-  { id: "a3", name: "Александър Колев", category: "Физика", role: "Ученик", submitted: "13.03, 09:41" },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [
@@ -180,10 +169,6 @@ export function PreviewPage() {
           selectedId={selPart}
           onSelect={setSelPart}
         />
-      )}
-
-      {screen === "adminAdmission" && (
-        <AdminAdmissionView pending={SAMPLE_PENDING} />
       )}
 
       {screen === "adminCatalog" && (
