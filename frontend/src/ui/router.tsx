@@ -9,6 +9,8 @@ import { EventScopeLayout } from "./components/admin/EventScopeLayout";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
 import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/admin/EventsPage";
@@ -38,6 +40,20 @@ const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
   component: RegisterPage,
+});
+
+// Participant dashboard — the signed-in user's registrations.
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me",
+  component: DashboardPage,
+});
+
+// A single registration's detail + inline edit, scoped to one event.
+const registrationDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me/$eventId",
+  component: RegistrationDetailPage,
 });
 
 // Admin console: a layout route (sidebar + gate) with child pages. The console
@@ -156,6 +172,8 @@ const styleguideRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
+  dashboardRoute,
+  registrationDetailRoute,
   accountRoute,
   linkCallbackRoute,
   judgeScoringRoute,

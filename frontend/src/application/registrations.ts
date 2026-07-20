@@ -1,7 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RegistrationForm } from "@/core/entities";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type {
+  EventDto,
+  RegistrationDto,
+  RegistrationForm,
+} from "@/core/entities";
 import type { AdminRegistrationUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
+import { useEvents } from "./events";
 import { qk } from "./queryKeys";
 
 export function useRegisterForEvent(eventId: string) {
@@ -12,6 +22,32 @@ export function useRegisterForEvent(eventId: string) {
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) }),
   });
+}
+
+/**
+ * All of the signed-in user's registrations, gathered by querying each event's
+ * `getMine` (there is no list-all endpoint). N is the event count; `getMine`
+ * 404-maps to null. Reuses `qk.myRegistration` keys so edits/cancels invalidate
+ * the dashboard for free.
+ */
+export function useMyRegistrations(enabled = true) {
+  const events = useEvents();
+  const list = events.data ?? [];
+  const results = useQueries({
+    queries: list.map((event) => ({
+      queryKey: qk.myRegistration(event.id),
+      queryFn: () => gateways.registrations.getMine(event.id),
+      enabled: enabled && Boolean(event.id),
+    })),
+  });
+  const data = list
+    .map((event, i) => ({ event, registration: results[i]?.data ?? null }))
+    .filter((x) => x.registration != null) as {
+    event: EventDto;
+    registration: RegistrationDto;
+  }[];
+  const isLoading = events.isLoading || results.some((r) => r.isLoading);
+  return { data, isLoading };
 }
 
 export function useMyRegistration(eventId: string | undefined, enabled = true) {

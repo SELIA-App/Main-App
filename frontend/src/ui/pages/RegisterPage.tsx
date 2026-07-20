@@ -1,23 +1,16 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { ChevronRight, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useEvents } from "@/application/events";
 import {
-  useCancelMyRegistration,
   useMyRegistration,
   useRegisterForEvent,
-  useUpdateMyRegistration,
 } from "@/application/registrations";
 import { useSchoolCities } from "@/application/schools";
-import {
-  EVENT_STATUS_STYLES,
-  PARTICIPATION_ROLE_LABELS,
-  REGISTRATION_STATUS_COLORS,
-  REGISTRATION_STATUS_LABELS,
-  type RegistrationDto,
-} from "@/core/entities";
+import { EVENT_STATUS_STYLES } from "@/core/entities";
 import { useAuth } from "../hooks/useAuth";
 import { PageHeader } from "../components/admin/PageHeader";
 import { RegistrationLayout } from "../components/RegistrationLayout";
@@ -54,11 +47,10 @@ function stepParamFromUrl(): number {
 
 export function RegisterPage() {
   const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const events = useEvents();
   const [eventId, setEventId] = useState("");
-  const [editing, setEditing] = useState(false);
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
-  const cancelMine = useCancelMyRegistration(eventId);
 
   // Pre-select from `?event=<id|slug>` once events resolve (matches either).
   useEffect(() => {
@@ -71,8 +63,16 @@ export function RegisterPage() {
     if (match) setEventId(match.id);
   }, [eventId, events.data]);
 
+  // Already registered for the chosen event → view/edit it on the detail page.
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
+  useEffect(() => {
+    if (eventId && existing) {
+      navigate({ to: "/me/$eventId", params: { eventId }, replace: true });
+    }
+  }, [eventId, existing, navigate]);
+
   const selectedEvent = (events.data ?? []).find((ev) => ev.id === eventId);
+  const showWizard = eventId && !existing;
 
   return (
     <RegistrationLayout>
@@ -94,10 +94,7 @@ export function RegisterPage() {
                 <button
                   key={ev.id}
                   type="button"
-                  onClick={() => {
-                    setEventId(ev.id);
-                    setEditing(false);
-                  }}
+                  onClick={() => setEventId(ev.id)}
                   className="flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent"
                 >
                   <div className="min-w-0 flex-1">
@@ -111,50 +108,14 @@ export function RegisterPage() {
               ))
             )}
           </div>
-        ) : existing && !editing ? (
-          <div className="rounded-xl border bg-card p-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-extrabold">Вие сте записани</h2>
-              <Badge
-                style={{ background: REGISTRATION_STATUS_COLORS[existing.status] }}
-              >
-                {REGISTRATION_STATUS_LABELS[existing.status]}
-              </Badge>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {PARTICIPATION_ROLE_LABELS[existing.participationRole]}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button onClick={() => setEditing(true)}>Редактиране</Button>
-              <Button
-                variant="outline"
-                disabled={cancelMine.isPending}
-                onClick={() => {
-                  if (window.confirm("Да откажем ли регистрацията?")) {
-                    cancelMine.mutate();
-                  }
-                }}
-              >
-                {cancelMine.isPending ? "Отказване…" : "Откажи регистрацията"}
-              </Button>
-              <Button variant="ghost" onClick={() => setEventId("")}>
-                Смени събитие
-              </Button>
-            </div>
-          </div>
-        ) : (
+        ) : showWizard ? (
           <RegistrationWizard
-            key={eventId + (editing ? "-edit" : "")}
+            key={eventId}
             eventId={eventId}
             eventName={selectedEvent?.name ?? "Събитие"}
-            existing={editing ? existing : null}
-            onSubmitted={() => setEditing(false)}
-            onChangeEvent={() => {
-              setEditing(false);
-              setEventId("");
-            }}
+            onChangeEvent={() => setEventId("")}
           />
-        )}
+        ) : null}
       </div>
     </RegistrationLayout>
   );
@@ -163,17 +124,14 @@ export function RegisterPage() {
 function RegistrationWizard({
   eventId,
   eventName,
-  existing,
-  onSubmitted,
   onChangeEvent,
 }: {
   eventId: string;
   eventName: string;
-  existing: RegistrationDto | null;
-  onSubmitted: () => void;
   onChangeEvent: () => void;
 }) {
   const { isAuthenticated, login } = useAuth();
+  const navigate = useNavigate();
   // Resume at the step encoded in the URL when returning from the login redirect.
   const [step, setStep] = useState(() =>
     Math.min(stepParamFromUrl(), STEP_LABELS.length - 1),
@@ -188,15 +146,11 @@ function RegistrationWizard({
     }
   }, []);
 
+  // A fresh registration restores any in-progress draft for this event.
   const form = useForm<Values>({
-    // Editing starts from the saved record; a fresh registration restores any
-    // in-progress draft for this event.
-    defaultValues: existing
-      ? toValues(existing)
-      : (loadDraft(eventId) ?? toValues(null)),
+    defaultValues: loadDraft(eventId) ?? toValues(null),
   });
   const register = useRegisterForEvent(eventId);
-  const updateMine = useUpdateMyRegistration(eventId);
 
   // buildPayload needs the city→region map and the category's grade brackets.
   const cities = useSchoolCities();
@@ -207,13 +161,11 @@ function RegistrationWizard({
   );
 
   // Persist the in-progress form so a reload or the login round-trip doesn't
-  // discard what the participant already typed. Editing an existing
-  // registration is not drafted — it starts from the saved record.
+  // discard what the participant already typed.
   useEffect(() => {
-    if (existing) return;
     const sub = form.watch((values) => saveDraft(eventId, values as Values));
     return () => sub.unsubscribe();
-  }, [existing, eventId, form]);
+  }, [eventId, form]);
 
   const stepFields: (keyof Values)[][] = [
     [],
@@ -233,21 +185,16 @@ function RegistrationWizard({
       cities.data ?? [],
       subcategories.data ?? [],
     );
-    clearDraft(eventId);
-    const onDone = () => {
-      toast.success(existing ? "Регистрацията е обновена" : "Успешна регистрация");
-      onSubmitted();
-    };
-    const onError = (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Възникна грешка");
-    if (existing) {
-      updateMine.mutate(payload, { onSuccess: onDone, onError });
-    } else {
-      register.mutate(payload, { onSuccess: onDone, onError });
-    }
+    register.mutate(payload, {
+      onSuccess: () => {
+        clearDraft(eventId);
+        toast.success("Успешна регистрация");
+        navigate({ to: "/me/$eventId", params: { eventId } });
+      },
+      onError: (e: unknown) =>
+        toast.error(e instanceof Error ? e.message : "Възникна грешка"),
+    });
   }
-
-  const pending = register.isPending || updateMine.isPending;
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
@@ -327,12 +274,8 @@ function RegistrationWizard({
                     Напред
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={pending}>
-                    {pending
-                      ? "Изпращане…"
-                      : existing
-                        ? "Запази промените"
-                        : "Завърши регистрацията"}
+                  <Button type="submit" disabled={register.isPending}>
+                    {register.isPending ? "Изпращане…" : "Завърши регистрацията"}
                   </Button>
                 )}
               </div>

@@ -24,7 +24,7 @@ export function RegistrationLayout({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm">
-              <Link to="/">
+              <Link to="/me">
                 <ArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">Табло</span>
               </Link>
