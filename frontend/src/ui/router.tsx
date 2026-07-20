@@ -22,6 +22,7 @@ import { JuryAssignmentsPage } from "./pages/admin/JuryAssignmentsPage";
 import { ResultsPage } from "./pages/admin/ResultsPage";
 import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
 import { JudgeScoringPage } from "./pages/JudgeScoringPage";
+import { StyleguidePage } from "./pages/StyleguidePage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -145,6 +146,13 @@ const callbackRoute = createRoute({
   component: CallbackPage,
 });
 
+// Dev-only design-system reference.
+const styleguideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/styleguide",
+  component: StyleguidePage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
@@ -166,6 +174,7 @@ const routeTree = rootRoute.addChildren([
     ]),
   ]),
   callbackRoute,
+  ...(import.meta.env.DEV ? [styleguideRoute] : []),
 ]);
 
 export const router = createRouter({ routeTree });
