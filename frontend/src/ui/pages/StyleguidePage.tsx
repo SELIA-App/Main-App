@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
-import { Inbox } from "lucide-react";
+import { Banknote, Inbox, Landmark } from "lucide-react";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
+import { RadioCardGroup } from "@/ui/components/ui/radio-card-group";
 import { SectionCard } from "@/ui/components/ui/section-card";
 import { StatTile } from "@/ui/components/ui/stat-tile";
 import {
@@ -29,6 +30,7 @@ function Demo({ title, children }: { title: string; children: React.ReactNode })
 
 export function StyleguidePage() {
   const [accent, setAccent] = useState<Accent>("blue");
+  const [pay, setPay] = useState("bank");
 
   function pickAccent(a: Accent) {
     setAccent(a);
@@ -134,6 +136,27 @@ export function StyleguidePage() {
             title="Няма регистрации"
             description="Когато се запишете за събитие, то ще се появи тук."
             action={<Button>Нова регистрация</Button>}
+          />
+        </Demo>
+
+        <Demo title="Radio cards">
+          <RadioCardGroup
+            value={pay}
+            onChange={setPay}
+            options={[
+              {
+                value: "bank",
+                label: "Банков превод",
+                description: "По проформа фактура",
+                icon: Landmark,
+              },
+              {
+                value: "cash",
+                label: "В брой",
+                description: "Плащане на място",
+                icon: Banknote,
+              },
+            ]}
           />
         </Demo>
       </div>
