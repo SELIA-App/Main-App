@@ -1,87 +1,60 @@
-import { Link } from "@tanstack/react-router";
-import { ClipboardCheck, Users } from "lucide-react";
+import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
-import { REGISTRATION_STATUS_LABELS } from "@/core/entities";
+import { useJuryAssignments, useScoringConfigs } from "@/application/scoringAdmin";
 import { formatDateTime } from "@/lib/datetime";
-import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Button } from "@/ui/components/ui/button";
-import { SectionCard } from "@/ui/components/ui/section-card";
-import { StatTile } from "@/ui/components/ui/stat-tile";
+import {
+  AdminOverviewView,
+  type ChecklistItem,
+  type OverviewStat,
+} from "@/ui/pages/admin/views/AdminOverviewView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function EventOverviewPage() {
-  const { eventId, eventSlug, event } = useScopedEvent();
+  const { eventId, event } = useScopedEvent();
   const participants = useEventParticipants(eventId || undefined);
+  const categories = useCategories(eventId || undefined);
+  const scoring = useScoringConfigs(eventId || undefined);
+  const jury = useJuryAssignments(eventId || undefined);
+
   const rows = participants.data ?? [];
-  const loading = participants.isLoading;
-
-  const confirmed = rows.filter(
-    (p) => p.registration.status === "confirmed",
-  ).length;
+  const confirmed = rows.filter((p) => p.registration.status === "confirmed").length;
+  const waitlisted = rows.filter((p) => p.registration.status === "waitlisted").length;
   const attended = rows.filter((p) => p.registration.attended).length;
+  const dash = participants.isLoading ? "…" : undefined;
+
+  const stats: OverviewStat[] = [
+    { key: "regs", label: "Registrations", value: dash ?? rows.length },
+    { key: "confirmed", label: "Confirmed", value: dash ?? confirmed, tone: "success" },
+    {
+      key: "pending",
+      label: "Pending admission",
+      value: dash ?? waitlisted,
+      tone: "warning",
+      hint: waitlisted > 0 ? "Review →" : undefined,
+    },
+    { key: "checkedin", label: "Checked in", value: dash ?? attended },
+  ];
+
+  const checklist: ChecklistItem[] = [
+    { label: "Categories configured", done: (categories.data?.length ?? 0) > 0 },
+    { label: "Scoring criteria set", done: (scoring.data?.length ?? 0) > 0 },
+    { label: "Jury assigned", done: (jury.data?.length ?? 0) > 0 },
+    { label: "Registration opened", done: event?.status === "open" },
+  ];
+
+  const activity = [...rows]
+    .sort((a, b) =>
+      b.registration.createdAt.localeCompare(a.registration.createdAt),
+    )
+    .slice(0, 5)
+    .map((p) => ({
+      text: `${
+        p.participant?.name ?? p.participant?.username ?? p.registration.code
+      } · registered`,
+      when: formatDateTime(p.registration.createdAt),
+    }));
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow="Event" title="Overview" />
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Registrations" value={loading ? "…" : rows.length} />
-        <StatTile
-          label={REGISTRATION_STATUS_LABELS.confirmed}
-          value={loading ? "…" : confirmed}
-          tone="success"
-        />
-        <StatTile
-          label="Checked in"
-          value={loading ? "…" : attended}
-          tone="muted"
-        />
-      </div>
-
-      <SectionCard title="Schedule">
-        <div className="grid gap-4 text-sm sm:grid-cols-2">
-          <Detail
-            label="Runs"
-            value={`${formatDateTime(event?.startsAt ?? null)} → ${formatDateTime(event?.endsAt ?? null)}`}
-          />
-          <Detail
-            label="Registration"
-            value={`${formatDateTime(event?.registrationOpensAt ?? null)} → ${formatDateTime(event?.registrationClosesAt ?? null)}`}
-          />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Quick actions">
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link
-              to="/admin/events/$eventSlug/participants"
-              params={{ eventSlug }}
-            >
-              <Users className="h-4 w-4" /> Participants
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link
-              to="/admin/events/$eventSlug/admission"
-              params={{ eventSlug }}
-            >
-              <ClipboardCheck className="h-4 w-4" /> Admission
-            </Link>
-          </Button>
-        </div>
-      </SectionCard>
-    </div>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-1 font-medium">{value}</p>
-    </div>
+    <AdminOverviewView stats={stats} checklist={checklist} activity={activity} />
   );
 }
