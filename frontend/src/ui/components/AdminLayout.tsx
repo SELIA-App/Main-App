@@ -11,6 +11,7 @@ import {
 import { isAdmin, useMe, useMyProfile } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
+import { ThemeToggle } from "./ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Button } from "./ui/button";
 import {
@@ -138,6 +139,9 @@ export function AdminLayout() {
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <span className="text-sm font-semibold">SELIA Console</span>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </header>
 
         <DemoBanner />

@@ -7,7 +7,7 @@ export function ThemeToggle() {
   return (
     <Button
       variant="outline"
-      size="icon"
+      size="icon-sm"
       onClick={toggle}
       aria-label={theme === "dark" ? "Светла тема" : "Тъмна тема"}
     >

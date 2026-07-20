@@ -5,6 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
 import { DemoBanner } from "./DemoBanner";
+import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Participant-facing shell: light, friendly, "SELIA" brand.
@@ -33,6 +34,7 @@ export function RegistrationLayout({
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button asChild variant="ghost" size="sm">
               <Link to="/me">
                 <ArrowLeft className="h-4 w-4" />
