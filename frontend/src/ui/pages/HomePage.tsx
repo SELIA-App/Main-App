@@ -31,9 +31,9 @@ export function HomePage() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Registration demo — light / participant */}
+          {/* Participant demo — light. Enters at the dashboard (home). */}
           <Link
-            to="/register"
+            to="/me"
             className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
           >
             <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />

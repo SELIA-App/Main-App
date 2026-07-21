@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, LogIn, LogOut, UserRound } from "lucide-react";
+import { LogIn, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
 import { Logo } from "./Logo";
@@ -30,17 +30,11 @@ export function RegistrationLayout({
         <div
           className={`mx-auto flex h-16 ${width} items-center justify-between px-4`}
         >
-          <Link to="/" className="flex items-center">
+          <Link to="/me" className="flex items-center" aria-label="Табло">
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/me">
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Табло</span>
-              </Link>
-            </Button>
             {isAuthenticated ? (
               <>
                 <Button asChild variant="ghost" size="sm">
