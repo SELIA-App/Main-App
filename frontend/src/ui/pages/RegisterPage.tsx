@@ -7,10 +7,14 @@ import { useSubcategories } from "@/application/categories";
 import { useEvents } from "@/application/events";
 import {
   useMyRegistration,
+  useMyRegistrations,
   useRegisterForEvent,
 } from "@/application/registrations";
 import { useSchoolCities } from "@/application/schools";
-import { EVENT_STATUS_STYLES } from "@/core/entities";
+import {
+  EVENT_STATUS_STYLES,
+  REGISTRATION_STATUS_LABELS,
+} from "@/core/entities";
 import { useAuth } from "../hooks/useAuth";
 import { PageHeader } from "../components/admin/PageHeader";
 import { RegistrationLayout } from "../components/RegistrationLayout";
@@ -27,6 +31,7 @@ import {
   toValues,
   type Values,
 } from "../components/registration/registrationForm";
+import { registrationStatusBadgeVariant } from "../components/registration/statusBadge";
 import { Stepper } from "../components/registration/Stepper";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -51,6 +56,10 @@ export function RegisterPage() {
   const events = useEvents();
   const [eventId, setEventId] = useState("");
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
+  const myRegs = useMyRegistrations(isAuthenticated);
+  const regByEvent = new Map(
+    myRegs.data.map(({ event, registration }) => [event.id, registration]),
+  );
 
   // Pre-select from `?event=<id|slug>` once events resolve (matches either).
   useEffect(() => {
@@ -90,22 +99,50 @@ export function RegisterPage() {
                 {events.isLoading ? "Зареждане…" : "Няма отворени събития."}
               </p>
             ) : (
-              (events.data ?? []).map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setEventId(ev.id)}
-                  className="flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-lg font-bold">{ev.name}</div>
-                  </div>
-                  <Badge className={EVENT_STATUS_STYLES[ev.status]}>
-                    {ev.status}
-                  </Badge>
-                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                </button>
-              ))
+              // Events you can still register for come first; ones you're
+              // already registered for sink to the bottom, clearly marked.
+              [...(events.data ?? [])]
+                .sort(
+                  (a, b) =>
+                    Number(regByEvent.has(a.id)) - Number(regByEvent.has(b.id)),
+                )
+                .map((ev) => {
+                  const reg = regByEvent.get(ev.id);
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() =>
+                        reg
+                          ? navigate({
+                              to: "/me/$eventId",
+                              params: { eventId: ev.id },
+                            })
+                          : setEventId(ev.id)
+                      }
+                      className="flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-lg font-bold">{ev.name}</div>
+                        {reg ? (
+                          <div className="mt-0.5 text-sm text-muted-foreground">
+                            Вече сте записан(а) — вижте регистрацията
+                          </div>
+                        ) : null}
+                      </div>
+                      {reg ? (
+                        <Badge variant={registrationStatusBadgeVariant(reg.status)}>
+                          {REGISTRATION_STATUS_LABELS[reg.status]}
+                        </Badge>
+                      ) : (
+                        <Badge className={EVENT_STATUS_STYLES[ev.status]}>
+                          {ev.status}
+                        </Badge>
+                      )}
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                    </button>
+                  );
+                })
             )}
           </div>
         ) : showWizard ? (
