@@ -11,25 +11,15 @@ import { ThemeToggle } from "./ThemeToggle";
  * Participant-facing shell: light, friendly, "SELIA" brand.
  * Auth lives inside this flow — sign-in returns to /register.
  */
-export function RegistrationLayout({
-  children,
-  wide = false,
-}: {
-  children: ReactNode;
-  /** Widen the content column for dashboards/hubs (forms stay narrow). */
-  wide?: boolean;
-}) {
+export function RegistrationLayout({ children }: { children: ReactNode }) {
   const { isAuthenticated, login, logout } = useAuth();
-  const width = wide ? "max-w-5xl" : "max-w-3xl";
 
   return (
     <div className="min-h-screen bg-background">
       <div className="h-1.5 w-full bg-destructive" />
 
       <header className="border-b bg-card">
-        <div
-          className={`mx-auto flex h-16 ${width} items-center justify-between px-4`}
-        >
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <Link to="/me" className="flex items-center" aria-label="Табло">
             <Logo />
           </Link>
@@ -60,7 +50,7 @@ export function RegistrationLayout({
 
       <DemoBanner />
 
-      <main className={`mx-auto ${width} px-4 py-10`}>{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-10">{children}</main>
     </div>
   );
 }

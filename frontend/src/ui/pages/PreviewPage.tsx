@@ -100,7 +100,7 @@ export function PreviewPage() {
   const [partQuery, setPartQuery] = useState("");
 
   return (
-    <RegistrationLayout wide>
+    <RegistrationLayout>
       <div className="mb-8 flex flex-wrap gap-2 rounded-xl border border-dashed bg-card/50 p-2">
         {SCREENS.map((s) => (
           <Button

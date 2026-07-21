@@ -22,7 +22,7 @@ export function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <RegistrationLayout wide>
+      <RegistrationLayout>
         <EmptyState
           icon={LogIn}
           title="Влезте в акаунта си"
@@ -35,7 +35,7 @@ export function DashboardPage() {
 
   if (regs.isLoading) {
     return (
-      <RegistrationLayout wide>
+      <RegistrationLayout>
         <div className="space-y-3">
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
@@ -61,7 +61,7 @@ export function DashboardPage() {
   );
 
   return (
-    <RegistrationLayout wide>
+    <RegistrationLayout>
       <DashboardView
         name={firstName}
         registrations={items}
