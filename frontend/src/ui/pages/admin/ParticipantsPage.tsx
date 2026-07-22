@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useCategories } from "@/application/events";
 import { canScore, useMe } from "@/application/me";
@@ -27,9 +27,18 @@ function displayName(p: EventParticipant): string {
   );
 }
 
+/** Labels for the drilldown filter arriving from the Overview KPIs. */
+const FILTER_LABELS: Record<string, string> = {
+  confirmed: "Confirmed",
+  waitlisted: "Pending admission",
+  cancelled: "Cancelled",
+  attended: "Checked in",
+};
+
 export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
+  const { filter } = useSearch({ strict: false }) as { filter?: string };
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const jury = useJuryAssignments(eventId || undefined);
@@ -81,12 +90,17 @@ export function ParticipantsPage() {
   }, [participants.data, categoryName, jury.data, mySubject]);
 
   const filtered = useMemo(() => {
+    let list = rows;
+    if (filter === "attended") list = list.filter((r) => r.attended);
+    else if (filter) list = list.filter((r) => r.status === filter);
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [r.code, r.name, r.phone, r.email].join(" ").toLowerCase().includes(q),
-    );
-  }, [rows, query]);
+    if (q) {
+      list = list.filter((r) =>
+        [r.code, r.name, r.phone, r.email].join(" ").toLowerCase().includes(q),
+      );
+    }
+    return list;
+  }, [rows, query, filter]);
 
   return (
     <div>
@@ -97,6 +111,14 @@ export function ParticipantsPage() {
         query={query}
         onQueryChange={setQuery}
         loading={participants.isLoading}
+        filterLabel={filter ? (FILTER_LABELS[filter] ?? filter) : undefined}
+        onClearFilter={() =>
+          navigate({
+            to: "/admin/events/$eventSlug/participants",
+            params: { eventSlug },
+            search: {},
+          })
+        }
         showScore={showScore}
         onStatusChange={(id, status: RegistrationStatus) =>
           update.mutate({ id, input: { status } }, { onError })

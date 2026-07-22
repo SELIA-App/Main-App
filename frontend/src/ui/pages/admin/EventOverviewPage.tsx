@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
 import { useJuryAssignments, useScoringConfigs } from "@/application/scoringAdmin";
@@ -9,8 +10,17 @@ import {
 } from "@/ui/pages/admin/views/AdminOverviewView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+/** Each KPI drills into the Participants roster, pre-filtered to match. */
+const STAT_FILTER: Record<string, string | undefined> = {
+  regs: undefined,
+  confirmed: "confirmed",
+  pending: "waitlisted",
+  checkedin: "attended",
+};
+
 export function EventOverviewPage() {
-  const { eventId, event } = useScopedEvent();
+  const { eventId, eventSlug, event } = useScopedEvent();
+  const navigate = useNavigate();
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const scoring = useScoringConfigs(eventId || undefined);
@@ -55,6 +65,17 @@ export function EventOverviewPage() {
     }));
 
   return (
-    <AdminOverviewView stats={stats} checklist={checklist} activity={activity} />
+    <AdminOverviewView
+      stats={stats}
+      checklist={checklist}
+      activity={activity}
+      onSelectStat={(key) =>
+        navigate({
+          to: "/admin/events/$eventSlug/participants",
+          params: { eventSlug },
+          search: { filter: STAT_FILTER[key] },
+        })
+      }
+    />
   );
 }

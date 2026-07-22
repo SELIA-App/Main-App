@@ -26,10 +26,12 @@ export function AdminOverviewView({
   stats,
   checklist,
   activity,
+  onSelectStat,
 }: {
   stats: OverviewStat[];
   checklist: ChecklistItem[];
   activity: { text: string; when: string }[];
+  onSelectStat?: (key: string) => void;
 }) {
   const remaining = checklist.filter((c) => !c.done).length;
 
@@ -43,6 +45,7 @@ export function AdminOverviewView({
           <button
             key={s.key}
             type="button"
+            onClick={() => onSelectStat?.(s.key)}
             className="group rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary/50"
           >
             <div className="flex items-center justify-between">

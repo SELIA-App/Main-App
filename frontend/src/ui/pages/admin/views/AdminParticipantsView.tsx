@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Lock, Mail, Phone, Search, Star } from "lucide-react";
+import { ArrowRight, Check, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
 import type { RegistrationStatus } from "@/core/entities";
 import {
   REGISTRATION_STATUS_LABELS,
@@ -50,6 +50,8 @@ export function AdminParticipantsView({
   onQueryChange,
   loading,
   showScore,
+  filterLabel,
+  onClearFilter,
   onStatusChange,
   onToggleAttended,
   onScore,
@@ -62,6 +64,8 @@ export function AdminParticipantsView({
   onQueryChange: (q: string) => void;
   loading?: boolean;
   showScore?: boolean;
+  filterLabel?: string;
+  onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
   onScore?: (id: string) => void;
@@ -80,7 +84,7 @@ export function AdminParticipantsView({
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* Roster */}
         <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="border-b p-3">
+          <div className="space-y-2 border-b p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -90,6 +94,16 @@ export function AdminParticipantsView({
                 onChange={(e) => onQueryChange(e.target.value)}
               />
             </div>
+            {filterLabel ? (
+              <button
+                type="button"
+                onClick={onClearFilter}
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-accent/70"
+              >
+                {filterLabel}
+                <X className="size-3" />
+              </button>
+            ) : null}
           </div>
           {loading ? (
             <p className="p-6 text-sm text-muted-foreground">Loading…</p>

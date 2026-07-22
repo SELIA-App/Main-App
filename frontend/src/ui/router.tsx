@@ -97,6 +97,10 @@ const eventParticipantsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "participants",
   component: ParticipantsPage,
+  // Optional drilldown filter set by the Overview KPI tiles.
+  validateSearch: (search: Record<string, unknown>): { filter?: string } => ({
+    filter: typeof search.filter === "string" ? search.filter : undefined,
+  }),
 });
 
 const eventAdmissionRoute = createRoute({

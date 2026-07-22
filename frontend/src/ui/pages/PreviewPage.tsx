@@ -94,10 +94,31 @@ const SAMPLE_ACTIVITY = [
   { text: "Мария Георгиева waitlisted", when: "1h" },
 ];
 
+const STAT_FILTER: Record<string, string | null> = {
+  regs: null,
+  confirmed: "confirmed",
+  pending: "waitlisted",
+  checkedin: "attended",
+};
+const FILTER_LABELS: Record<string, string> = {
+  confirmed: "Confirmed",
+  waitlisted: "Pending admission",
+  attended: "Checked in",
+};
+
 export function PreviewPage() {
   const [screen, setScreen] = useState<ScreenKey>("dashboard");
   const [selPart, setSelPart] = useState<string | null>("p1");
   const [partQuery, setPartQuery] = useState("");
+  const [statFilter, setStatFilter] = useState<string | null>(null);
+
+  const shownParticipants = SAMPLE_PARTICIPANTS.filter((p) =>
+    !statFilter
+      ? true
+      : statFilter === "attended"
+        ? p.attended
+        : p.status === statFilter,
+  );
 
   return (
     <RegistrationLayout>
@@ -141,16 +162,24 @@ export function PreviewPage() {
           stats={SAMPLE_STATS}
           checklist={SAMPLE_CHECKLIST}
           activity={SAMPLE_ACTIVITY}
+          onSelectStat={(key) => {
+            setStatFilter(STAT_FILTER[key] ?? null);
+            setScreen("adminParticipants");
+          }}
         />
       )}
 
       {screen === "adminParticipants" && (
         <AdminParticipantsView
-          participants={SAMPLE_PARTICIPANTS}
+          participants={shownParticipants}
           selectedId={selPart}
           onSelect={setSelPart}
           query={partQuery}
           onQueryChange={setPartQuery}
+          filterLabel={
+            statFilter ? (FILTER_LABELS[statFilter] ?? statFilter) : undefined
+          }
+          onClearFilter={() => setStatFilter(null)}
           showScore
           onOpenJury={() => {}}
         />
