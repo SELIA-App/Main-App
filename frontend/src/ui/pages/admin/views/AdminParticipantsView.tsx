@@ -1,4 +1,4 @@
-import { Check, Mail, Phone, Search, Star } from "lucide-react";
+import { ArrowRight, Check, Lock, Mail, Phone, Search, Star } from "lucide-react";
 import type { RegistrationStatus } from "@/core/entities";
 import {
   REGISTRATION_STATUS_LABELS,
@@ -8,8 +8,21 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/ui/components/ui/tooltip";
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { cn } from "@/lib/utils";
+
+/**
+ * Whether the current juror/admin may score this participant:
+ *  - "assignable"  → they have a jury assignment covering the category
+ *  - "unassigned"  → scorable, but the viewer isn't an assigned juror for it
+ *  - "no-category" → nothing to score (registration has no category)
+ */
+export type ScoreState = "assignable" | "unassigned" | "no-category";
 
 export interface AdminParticipant {
   id: string;
@@ -21,7 +34,7 @@ export interface AdminParticipant {
   role: string;
   status: RegistrationStatus;
   attended: boolean;
-  scorable: boolean;
+  scoreState: ScoreState;
 }
 
 /**
@@ -40,6 +53,7 @@ export function AdminParticipantsView({
   onStatusChange,
   onToggleAttended,
   onScore,
+  onOpenJury,
 }: {
   participants: AdminParticipant[];
   selectedId: string | null;
@@ -51,6 +65,7 @@ export function AdminParticipantsView({
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
   onScore?: (id: string) => void;
+  onOpenJury?: () => void;
 }) {
   const selected = participants.find((p) => p.id === selectedId) ?? null;
 
@@ -158,7 +173,7 @@ export function AdminParticipantsView({
                 <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                   Actions
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant={selected.attended ? "default" : "outline"}
                     size="sm"
@@ -168,15 +183,44 @@ export function AdminParticipantsView({
                   >
                     <Check /> {selected.attended ? "Checked in" : "Check in"}
                   </Button>
-                  {showScore && (
+
+                  {showScore && selected.scoreState === "assignable" && (
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={!selected.scorable}
                       onClick={() => onScore?.(selected.id)}
                     >
                       <Star /> Score
                     </Button>
+                  )}
+
+                  {showScore && selected.scoreState === "unassigned" && (
+                    <>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+                            <Lock className="size-3.5" /> Can't score
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                          You're not assigned as a juror for{" "}
+                          <span className="font-semibold">
+                            {selected.category}
+                          </span>
+                          . Scoring is limited to assigned jurors — add an
+                          assignment in the Jury tab to score this participant.
+                        </TooltipContent>
+                      </Tooltip>
+                      <Button variant="ghost" size="sm" onClick={onOpenJury}>
+                        Assign in Jury <ArrowRight />
+                      </Button>
+                    </>
+                  )}
+
+                  {showScore && selected.scoreState === "no-category" && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Lock className="size-3.5" /> No category to score
+                    </span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">

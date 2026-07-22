@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useCategories } from "@/application/events";
 import { canScore, useMe } from "@/application/me";
@@ -6,6 +7,7 @@ import {
   useAdminUpdateRegistration,
   useEventParticipants,
 } from "@/application/registrations";
+import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
   PARTICIPATION_ROLE_LABELS,
   type EventParticipant,
@@ -15,6 +17,7 @@ import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantShe
 import {
   AdminParticipantsView,
   type AdminParticipant,
+  type ScoreState,
 } from "@/ui/pages/admin/views/AdminParticipantsView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -25,12 +28,15 @@ function displayName(p: EventParticipant): string {
 }
 
 export function ParticipantsPage() {
-  const { eventId } = useScopedEvent();
+  const { eventId, eventSlug } = useScopedEvent();
+  const navigate = useNavigate();
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
+  const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
   const me = useMe();
   const showScore = canScore(me.data);
+  const mySubject = me.data?.subject;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -45,22 +51,34 @@ export function ParticipantsPage() {
     return (id: string | null) => (id ? (map.get(id) ?? "—") : "—");
   }, [categories.data]);
 
-  const rows: AdminParticipant[] = useMemo(
-    () =>
-      (participants.data ?? []).map((p) => ({
-        id: p.registration.id,
-        code: p.registration.code,
-        name: displayName(p),
-        email: p.participant?.email ?? "—",
-        phone: p.participant?.phone ?? "—",
-        category: categoryName(p.registration.categoryId),
-        role: PARTICIPATION_ROLE_LABELS[p.registration.participationRole],
-        status: p.registration.status,
-        attended: p.registration.attended,
-        scorable: Boolean(p.registration.categoryId),
-      })),
-    [participants.data, categoryName],
-  );
+  const rows: AdminParticipant[] = useMemo(() => {
+    // The viewer's own jury assignments decide who they may score — mirrors the
+    // backend's `loadScorable` check (category, with a category-wide assignment
+    // covering all its subcategories).
+    const mine = (jury.data ?? []).filter((a) => a.jurySubject === mySubject);
+    const scoreStateFor = (r: EventParticipant["registration"]): ScoreState => {
+      if (!r.categoryId) return "no-category";
+      const assigned = mine.some(
+        (a) =>
+          a.categoryId === r.categoryId &&
+          (a.subcategoryId === null || a.subcategoryId === r.subcategoryId),
+      );
+      return assigned ? "assignable" : "unassigned";
+    };
+
+    return (participants.data ?? []).map((p) => ({
+      id: p.registration.id,
+      code: p.registration.code,
+      name: displayName(p),
+      email: p.participant?.email ?? "—",
+      phone: p.participant?.phone ?? "—",
+      category: categoryName(p.registration.categoryId),
+      role: PARTICIPATION_ROLE_LABELS[p.registration.participationRole],
+      status: p.registration.status,
+      attended: p.registration.attended,
+      scoreState: scoreStateFor(p.registration),
+    }));
+  }, [participants.data, categoryName, jury.data, mySubject]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -93,6 +111,12 @@ export function ParticipantsPage() {
           setScoringId(id);
           setScoringLabel(p ? displayName(p) : undefined);
         }}
+        onOpenJury={() =>
+          navigate({
+            to: "/admin/events/$eventSlug/jury",
+            params: { eventSlug },
+          })
+        }
       />
 
       {showScore && (
