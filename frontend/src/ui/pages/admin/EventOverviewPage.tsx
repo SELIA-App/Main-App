@@ -46,10 +46,22 @@ export function EventOverviewPage() {
   ];
 
   const checklist: ChecklistItem[] = [
-    { label: "Categories configured", done: (categories.data?.length ?? 0) > 0 },
-    { label: "Scoring criteria set", done: (scoring.data?.length ?? 0) > 0 },
-    { label: "Jury assigned", done: (jury.data?.length ?? 0) > 0 },
-    { label: "Registration opened", done: event?.status === "open" },
+    {
+      key: "categories",
+      label: "Categories configured",
+      done: (categories.data?.length ?? 0) > 0,
+    },
+    {
+      key: "scoring",
+      label: "Scoring criteria set",
+      done: (scoring.data?.length ?? 0) > 0,
+    },
+    { key: "jury", label: "Jury assigned", done: (jury.data?.length ?? 0) > 0 },
+    {
+      key: "registration",
+      label: "Registration opened",
+      done: event?.status === "open",
+    },
   ];
 
   const activity = [...rows]
@@ -76,6 +88,34 @@ export function EventOverviewPage() {
           search: { filter: STAT_FILTER[key] },
         })
       }
+      onSetup={(key) => {
+        switch (key) {
+          case "categories":
+            navigate({
+              to: "/admin/events/$eventSlug/categories",
+              params: { eventSlug },
+            });
+            break;
+          case "scoring":
+            navigate({
+              to: "/admin/events/$eventSlug/scoring",
+              params: { eventSlug },
+            });
+            break;
+          case "jury":
+            navigate({
+              to: "/admin/events/$eventSlug/jury",
+              params: { eventSlug },
+            });
+            break;
+          case "registration":
+            navigate({
+              to: "/admin/events/$eventSlug/settings",
+              params: { eventSlug },
+            });
+            break;
+        }
+      }}
     />
   );
 }

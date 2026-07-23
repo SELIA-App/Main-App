@@ -13,6 +13,7 @@ export interface OverviewStat {
 }
 
 export interface ChecklistItem {
+  key: string;
   label: string;
   done: boolean;
 }
@@ -27,11 +28,13 @@ export function AdminOverviewView({
   checklist,
   activity,
   onSelectStat,
+  onSetup,
 }: {
   stats: OverviewStat[];
   checklist: ChecklistItem[];
   activity: { text: string; when: string }[];
   onSelectStat?: (key: string) => void;
+  onSetup?: (key: string) => void;
 }) {
   const remaining = checklist.filter((c) => !c.done).length;
 
@@ -116,7 +119,12 @@ export function AdminOverviewView({
                   {c.label}
                 </span>
                 {!c.done && (
-                  <Button variant="ghost" size="sm" className="ml-auto">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => onSetup?.(c.key)}
+                  >
                     Setup
                   </Button>
                 )}

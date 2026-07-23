@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import type { EventStatus } from "@/core/entities";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
 import { Button } from "@/ui/components/ui/button";
@@ -82,10 +83,10 @@ const SAMPLE_STATS: OverviewStat[] = [
 ];
 
 const SAMPLE_CHECKLIST: ChecklistItem[] = [
-  { label: "Categories configured", done: true },
-  { label: "Scoring criteria set", done: true },
-  { label: "Jury assigned", done: false },
-  { label: "Registration opened", done: true },
+  { key: "categories", label: "Categories configured", done: true },
+  { key: "scoring", label: "Scoring criteria set", done: true },
+  { key: "jury", label: "Jury assigned", done: false },
+  { key: "registration", label: "Registration opened", done: true },
 ];
 
 const SAMPLE_ACTIVITY = [
@@ -166,6 +167,9 @@ export function PreviewPage() {
             setStatFilter(STAT_FILTER[key] ?? null);
             setScreen("adminParticipants");
           }}
+          onSetup={(key) =>
+            toast(`In the app this opens the “${key}” setup tab.`)
+          }
         />
       )}
 
@@ -181,7 +185,7 @@ export function PreviewPage() {
           }
           onClearFilter={() => setStatFilter(null)}
           showScore
-          onOpenJury={() => {}}
+          onOpenJury={() => toast("In the app this opens the Jury tab.")}
         />
       )}
     </RegistrationLayout>
