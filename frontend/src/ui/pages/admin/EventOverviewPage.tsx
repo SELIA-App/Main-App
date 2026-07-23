@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
-import { useJuryAssignments, useScoringConfigs } from "@/application/scoringAdmin";
+import { useJuryAssignments } from "@/application/scoringAdmin";
 import { formatDateTime } from "@/lib/datetime";
 import {
   AdminOverviewView,
@@ -23,7 +23,6 @@ export function EventOverviewPage() {
   const navigate = useNavigate();
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
-  const scoring = useScoringConfigs(eventId || undefined);
   const jury = useJuryAssignments(eventId || undefined);
 
   const rows = participants.data ?? [];
@@ -54,7 +53,11 @@ export function EventOverviewPage() {
     {
       key: "scoring",
       label: "Scoring criteria set",
-      done: (scoring.data?.length ?? 0) > 0,
+      // A category is "scored" when it has a scoreTemplate with criteria — the
+      // same source the Scoring tab lists under "Criteria".
+      done: (categories.data ?? []).some(
+        (c) => (c.scoreTemplate?.criteria?.length ?? 0) > 0,
+      ),
     },
     { key: "jury", label: "Jury assigned", done: (jury.data?.length ?? 0) > 0 },
     {
