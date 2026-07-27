@@ -87,6 +87,19 @@ const TABLES: Record<string, PgTable> = {
   event_scoring_configs: schema.eventScoringConfigs,
   jury_assignments: schema.juryAssignments,
   participant_groups: schema.participantGroups,
+  // Accommodation & logistics
+  hotels: schema.hotels,
+  event_hotels: schema.eventHotels,
+  rooms: schema.rooms,
+  travel_groups: schema.travelGroups,
+  travel_group_overrides: schema.travelGroupOverrides,
+  placement_runs: schema.placementRuns,
+  group_placements: schema.groupPlacements,
+  room_assignments: schema.roomAssignments,
+  buses: schema.buses,
+  bus_assignments: schema.busAssignments,
+  participant_logistics: schema.participantLogistics,
+  participant_payments: schema.participantPayments,
 };
 
 function resolveTable(table: string): PgTable {

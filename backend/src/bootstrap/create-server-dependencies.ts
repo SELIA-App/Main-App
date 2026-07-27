@@ -1,7 +1,19 @@
 import type {
+  BusAssignmentRepository,
+  BusRepository,
   CategoryRepository,
   CriterionRepository,
   DatabaseService,
+  EventHotelRepository,
+  GroupPlacementRepository,
+  HotelRepository,
+  ParticipantLogisticsRepository,
+  ParticipantPaymentRepository,
+  PlacementRunRepository,
+  RoomAssignmentRepository,
+  RoomRepository,
+  TravelGroupOverrideRepository,
+  TravelGroupRepository,
   EventRepository,
   EventScoringConfigRepository,
   EventTypeRepository,
@@ -49,6 +61,18 @@ export interface ServerDependencies {
   eventScoringConfigRepository: EventScoringConfigRepository;
   juryAssignmentRepository: JuryAssignmentRepository;
   participantGroupRepository: ParticipantGroupRepository;
+  hotelRepository: HotelRepository;
+  eventHotelRepository: EventHotelRepository;
+  roomRepository: RoomRepository;
+  roomAssignmentRepository: RoomAssignmentRepository;
+  travelGroupRepository: TravelGroupRepository;
+  travelGroupOverrideRepository: TravelGroupOverrideRepository;
+  groupPlacementRepository: GroupPlacementRepository;
+  placementRunRepository: PlacementRunRepository;
+  busRepository: BusRepository;
+  busAssignmentRepository: BusAssignmentRepository;
+  participantLogisticsRepository: ParticipantLogisticsRepository;
+  participantPaymentRepository: ParticipantPaymentRepository;
 }
 
 export function createServerDependencies(): ServerDependencies {
@@ -83,6 +107,27 @@ export function createServerDependencies(): ServerDependencies {
     repositoryHost.getJuryAssignmentRepository(databaseService);
   const participantGroupRepository =
     repositoryHost.getParticipantGroupRepository(databaseService);
+  const hotelRepository = repositoryHost.getHotelRepository(databaseService);
+  const eventHotelRepository =
+    repositoryHost.getEventHotelRepository(databaseService);
+  const roomRepository = repositoryHost.getRoomRepository(databaseService);
+  const roomAssignmentRepository =
+    repositoryHost.getRoomAssignmentRepository(databaseService);
+  const travelGroupRepository =
+    repositoryHost.getTravelGroupRepository(databaseService);
+  const travelGroupOverrideRepository =
+    repositoryHost.getTravelGroupOverrideRepository(databaseService);
+  const groupPlacementRepository =
+    repositoryHost.getGroupPlacementRepository(databaseService);
+  const placementRunRepository =
+    repositoryHost.getPlacementRunRepository(databaseService);
+  const busRepository = repositoryHost.getBusRepository(databaseService);
+  const busAssignmentRepository =
+    repositoryHost.getBusAssignmentRepository(databaseService);
+  const participantLogisticsRepository =
+    repositoryHost.getParticipantLogisticsRepository(databaseService);
+  const participantPaymentRepository =
+    repositoryHost.getParticipantPaymentRepository(databaseService);
 
   return {
     serviceHost,
@@ -107,5 +152,17 @@ export function createServerDependencies(): ServerDependencies {
     eventScoringConfigRepository,
     juryAssignmentRepository,
     participantGroupRepository,
+    hotelRepository,
+    eventHotelRepository,
+    roomRepository,
+    roomAssignmentRepository,
+    travelGroupRepository,
+    travelGroupOverrideRepository,
+    groupPlacementRepository,
+    placementRunRepository,
+    busRepository,
+    busAssignmentRepository,
+    participantLogisticsRepository,
+    participantPaymentRepository,
   };
 }

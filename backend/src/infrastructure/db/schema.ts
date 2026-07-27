@@ -505,7 +505,12 @@ export const juryAssignments = pgTable(
   ],
 );
 
-/** A team/group of registrations (e.g. an IT project team from Git Gate). */
+/**
+ * A team/group of registrations (e.g. an IT project team from Git Gate).
+ *
+ * NOT the accommodation domain's travel group — this is a **scoring** team,
+ * scoped to one category. School travel groups are {@link travelGroups}.
+ */
 export const participantGroups = pgTable(
   "participant_groups",
   {
@@ -531,5 +536,482 @@ export const participantGroups = pgTable(
       table.eventId,
       table.categoryId,
     ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Accommodation & logistics domain — hotels/rooms, travel groups, placement,
+// buses/boarding, presence/badges, payment state.
+//
+// Placement works on **travel groups** (a school's people), never on individual
+// participants: a group is placed into one hotel as a unit. Rooms inside a hotel
+// are created and filled by hand — the algorithm does not assign them.
+// See docs/accommodation-phase0.md for the decisions behind this shape.
+// ---------------------------------------------------------------------------
+
+/** Who set a placement: the algorithm, or a human overriding it. */
+export const placementSource = pgEnum("placement_source", [
+  "algorithm",
+  "manual",
+]);
+
+/** Lifecycle of a placement run: proposed (a dry run) → committed | discarded. */
+export const placementRunStatus = pgEnum("placement_run_status", [
+  "proposed",
+  "committed",
+  "discarded",
+]);
+
+/**
+ * How a run treats existing placements. `incremental` (the default) keeps
+ * manual/pinned placements as fixed input and only (re)assigns the rest;
+ * `reset` additionally clears pins — destructive, always explicit.
+ */
+export const placementRunMode = pgEnum("placement_run_mode", [
+  "incremental",
+  "reset",
+]);
+
+/**
+ * How a participant settled a fee. Mirrors the legacy dropdown; a NULL column
+ * means "not set" (the legacy "Изберете статус"). `paid_outbound`/`paid_return`
+ * are only meaningful for transport (a one-way traveller).
+ *
+ * Payment is tracked here because the bus and hotel views need it, but it is
+ * finance state, not accommodation state — kept in its own table
+ * ({@link participantPayments}) so it can be extracted if a finance domain
+ * ever appears.
+ */
+export const paymentStatus = pgEnum("payment_status", [
+  "cash",
+  "cash_invoice",
+  "bank_transfer",
+  "proforma",
+  "scholarship",
+  "paid_outbound",
+  "paid_return",
+]);
+
+/** Hotel catalog (admin-managed reference data, reused across editions). */
+export const hotels = pgTable("hotels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  shortName: text("short_name"),
+  address: text("address"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * A hotel's allotment for one event. `capacity` is the single number the
+ * placement algorithm respects (NULL = unbounded, as the legacy tool treated
+ * Alpha); a *manual* placement may exceed it, so an operator can deliberately
+ * overbook. Room capacities are separate and advisory.
+ */
+export const eventHotels = pgTable(
+  "event_hotels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    // Restrict: removing a hotel that still holds placements must be deliberate.
+    hotelId: uuid("hotel_id")
+      .notNull()
+      .references(() => hotels.id, { onDelete: "restrict" }),
+    capacity: integer("capacity"),
+    /** Display order in the hotel pickers/columns. */
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_hotels_event_hotel_unique").on(
+      table.eventId,
+      table.hotelId,
+    ),
+  ],
+);
+
+/**
+ * A room in a hotel, for one event. Created by hand (labels are ad-hoc and
+ * change year to year: "210", "5//2", "Къща 11-хол"), so this hangs off the
+ * per-event allotment rather than the hotel catalog. `capacity` is nullable and
+ * advisory — exceeding it is a warning, never a rejection.
+ */
+export const rooms = pgTable(
+  "rooms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventHotelId: uuid("event_hotel_id")
+      .notNull()
+      .references(() => eventHotels.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    capacity: integer("capacity"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("rooms_event_hotel_label_unique").on(
+      table.eventHotelId,
+      table.label,
+    ),
+  ],
+);
+
+/**
+ * A school's travelling party for one event — students, teachers, parents and
+ * drivers together. **The unit of hotel and bus placement.**
+ *
+ * Membership is NOT stored: it is derived from `registrations.school_id` at read
+ * time, so a participant editing their school can't leave a stale copy behind.
+ * The only exception is {@link travelGroupOverrides}.
+ *
+ * A participant with no school gets a **singleton** group instead of being
+ * lumped in with every other school-less registration (which would room
+ * strangers together): `schoolId` NULL + `ownerRegistrationId` set. Postgres
+ * treats NULLs as distinct, so the `(event_id, school_id)` unique index permits
+ * many singletons per event while still allowing only one group per school.
+ */
+export const travelGroups = pgTable(
+  "travel_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    schoolId: uuid("school_id").references(() => schools.id, {
+      onDelete: "set null",
+    }),
+    /** Set only for singleton (no-school) groups; NULL for school groups. */
+    ownerRegistrationId: uuid("owner_registration_id").references(
+      () => registrations.id,
+      { onDelete: "cascade" },
+    ),
+    /** Display label, derived as "<school short name> - <settlement>". */
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("travel_groups_event_school_unique").on(
+      table.eventId,
+      table.schoolId,
+    ),
+    uniqueIndex("travel_groups_owner_registration_unique").on(
+      table.ownerRegistrationId,
+    ),
+  ],
+);
+
+/**
+ * Moves one registration out of its derived (school-based) group into another.
+ * The single place to look for "why isn't this person with their school" — e.g.
+ * a parent with no school of their own joining their child's group.
+ */
+export const travelGroupOverrides = pgTable(
+  "travel_group_overrides",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    travelGroupId: uuid("travel_group_id")
+      .notNull()
+      .references(() => travelGroups.id, { onDelete: "cascade" }),
+    /** Logto subject of the staff member who moved them. */
+    assignedBy: text("assigned_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("travel_group_overrides_registration_unique").on(
+      table.registrationId,
+    ),
+  ],
+);
+
+/**
+ * An algorithm run over one event's placements. A run is first a **dry run**:
+ * it stores its `params` and the resulting `diff` with status `proposed` and
+ * writes no placements. Committing it applies the diff; discarding drops it.
+ * This is what makes re-running safe, and it doubles as the audit trail.
+ */
+export const placementRuns = pgTable(
+  "placement_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    status: placementRunStatus("status").notNull().default("proposed"),
+    mode: placementRunMode("mode").notNull().default("incremental"),
+    /** `PlacementRunParams` — src/core/entities/accommodation/placement.ts */
+    params: jsonb("params").$type<Record<string, unknown>>(),
+    /** `PlacementDiff` — src/core/entities/accommodation/placement.ts */
+    diff: jsonb("diff").$type<Record<string, unknown>>(),
+    /** Logto subject of the operator who started the run. */
+    createdBy: text("created_by"),
+    committedAt: timestamp("committed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("placement_runs_event_status_idx").on(table.eventId, table.status),
+  ],
+);
+
+/**
+ * Which hotel a travel group is staying in. One row per group (a group is never
+ * split across hotels). `source = "manual"` and/or `pinned` mark it as
+ * operator-owned, so an `incremental` re-run treats it as fixed input that
+ * still consumes the hotel's capacity.
+ */
+export const groupPlacements = pgTable(
+  "group_placements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    travelGroupId: uuid("travel_group_id")
+      .notNull()
+      .references(() => travelGroups.id, { onDelete: "cascade" }),
+    // Restrict: dropping a hotel from an event would silently unplace everyone
+    // in it, so its placements must be cleared deliberately first. Deleting the
+    // whole EVENT still works — this row cascades away via `eventId` before the
+    // restrict on `eventHotelId` can bite. That relies on Postgres firing the
+    // cascade first; if event deletion ever starts failing here, clear
+    // accommodation rows explicitly in the delete-event use-case.
+    eventHotelId: uuid("event_hotel_id")
+      .notNull()
+      .references(() => eventHotels.id, { onDelete: "restrict" }),
+    source: placementSource("source").notNull().default("algorithm"),
+    pinned: boolean("pinned").notNull().default(false),
+    /** The run that produced this placement, when it wasn't set by hand. */
+    runId: uuid("run_id").references(() => placementRuns.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("group_placements_travel_group_unique").on(table.travelGroupId),
+    index("group_placements_event_hotel_idx").on(
+      table.eventId,
+      table.eventHotelId,
+    ),
+  ],
+);
+
+/**
+ * Which room a participant sleeps in — set by hand in the hotel view, one room
+ * per registration. Deleting a room frees its occupants (cascade). A group
+ * moved to a different hotel has these cleared on commit, since they point at
+ * rooms in the old hotel; the count is surfaced in the run diff beforehand.
+ */
+export const roomAssignments = pgTable(
+  "room_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    /** Logto subject of the staff member who placed them. */
+    assignedBy: text("assigned_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("room_assignments_registration_unique").on(
+      table.registrationId,
+    ),
+    index("room_assignments_room_idx").on(table.roomId),
+  ],
+);
+
+/**
+ * An organised coach for one event. `transportationType` reuses the
+ * registration enum so a bus is matched to the participants who chose that
+ * route (only the `organized_*` values are meaningful here — `personal` means
+ * the participant needs no coach at all).
+ */
+export const buses = pgTable(
+  "buses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Operator/vehicle name as the staff know it, e.g. "ТрансКостя". */
+    name: text("name").notNull(),
+    operator: text("operator"),
+    capacity: integer("capacity"),
+    transportationType: transportationType("transportation_type").notNull(),
+    departurePoint: text("departure_point"),
+    departsAt: timestamp("departs_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("buses_event_name_unique").on(table.eventId, table.name)],
+);
+
+/**
+ * Which coach a participant travels on. Unlike hotel placement this is
+ * per-participant (a group can legitimately split across coaches), but the
+ * algorithm proposes it group-first so a school travels together where it can.
+ */
+export const busAssignments = pgTable(
+  "bus_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    // Restrict, as for hotels: deleting a coach that still has passengers
+    // must be a deliberate two-step.
+    busId: uuid("bus_id")
+      .notNull()
+      .references(() => buses.id, { onDelete: "restrict" }),
+    source: placementSource("source").notNull().default("algorithm"),
+    pinned: boolean("pinned").notNull().default(false),
+    runId: uuid("run_id").references(() => placementRuns.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("bus_assignments_registration_unique").on(table.registrationId),
+    index("bus_assignments_event_bus_idx").on(table.eventId, table.busId),
+  ],
+);
+
+/**
+ * Day-of operational state for one registration: whether they're still
+ * expected, whether they boarded, whether they arrived, whether they collected
+ * a badge. These are **orthogonal facts, not one status enum** — a participant
+ * on their own transport arrives without ever boarding, which a single enum
+ * could not express.
+ *
+ * The legacy 4-state dropdown maps on as: `Няма да дойде` → `willAttend =
+ * false`; `Качен` → `boardedAt` set; `Дошъл` → `arrivedAt` set; `Не е качен` →
+ * neither. `willAttend = false` is a **staff-set logistics flag** and is
+ * deliberately NOT `registrations.status = "cancelled"`: the participant did
+ * not cancel, and they keep their group/room slot until that's confirmed.
+ * `registrations.attended` stays the event-level "checked in" boolean.
+ */
+export const participantLogistics = pgTable(
+  "participant_logistics",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    willAttend: boolean("will_attend").notNull().default(true),
+    boardedAt: timestamp("boarded_at", { withTimezone: true }),
+    /** Logto subject of the bus staff who marked them aboard. */
+    boardedBy: text("boarded_by"),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+    /** Logto subject of the admissioner who marked them present. */
+    arrivedBy: text("arrived_by"),
+    badgeIssuedAt: timestamp("badge_issued_at", { withTimezone: true }),
+    /** Logto subject of the admissioner who handed over the badge. */
+    badgeIssuedBy: text("badge_issued_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("participant_logistics_registration_unique").on(
+      table.registrationId,
+    ),
+    index("participant_logistics_event_idx").on(table.eventId),
+  ],
+);
+
+/**
+ * How a participant settled their accommodation and transport fees, as recorded
+ * by the staff collecting them (the bus conductor, the hotel desk). NULL means
+ * "not set". See {@link paymentStatus} on why this lives in its own table.
+ */
+export const participantPayments = pgTable(
+  "participant_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    accommodationStatus: paymentStatus("accommodation_status"),
+    transportStatus: paymentStatus("transport_status"),
+    /** Logto subject of the staff member who last recorded a payment. */
+    recordedBy: text("recorded_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("participant_payments_registration_unique").on(
+      table.registrationId,
+    ),
+    index("participant_payments_event_idx").on(table.eventId),
   ],
 );

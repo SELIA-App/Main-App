@@ -15,6 +15,20 @@ import { getPhaseRepository } from "./phase-repository";
 import { getEventScoringConfigRepository } from "./event-scoring-config-repository";
 import { getJuryAssignmentRepository } from "./jury-assignment-repository";
 import { getParticipantGroupRepository } from "./participant-group-repository";
+import {
+  getBusAssignmentRepository,
+  getBusRepository,
+  getEventHotelRepository,
+  getGroupPlacementRepository,
+  getHotelRepository,
+  getParticipantLogisticsRepository,
+  getParticipantPaymentRepository,
+  getPlacementRunRepository,
+  getRoomAssignmentRepository,
+  getRoomRepository,
+  getTravelGroupOverrideRepository,
+  getTravelGroupRepository,
+} from "./accommodation-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -58,5 +72,41 @@ export const repositoryHost: RepositoryHost = {
   },
   getParticipantGroupRepository(databaseService: DatabaseService) {
     return getParticipantGroupRepository(databaseService);
+  },
+  getHotelRepository(databaseService: DatabaseService) {
+    return getHotelRepository(databaseService);
+  },
+  getEventHotelRepository(databaseService: DatabaseService) {
+    return getEventHotelRepository(databaseService);
+  },
+  getRoomRepository(databaseService: DatabaseService) {
+    return getRoomRepository(databaseService);
+  },
+  getRoomAssignmentRepository(databaseService: DatabaseService) {
+    return getRoomAssignmentRepository(databaseService);
+  },
+  getTravelGroupRepository(databaseService: DatabaseService) {
+    return getTravelGroupRepository(databaseService);
+  },
+  getTravelGroupOverrideRepository(databaseService: DatabaseService) {
+    return getTravelGroupOverrideRepository(databaseService);
+  },
+  getGroupPlacementRepository(databaseService: DatabaseService) {
+    return getGroupPlacementRepository(databaseService);
+  },
+  getPlacementRunRepository(databaseService: DatabaseService) {
+    return getPlacementRunRepository(databaseService);
+  },
+  getBusRepository(databaseService: DatabaseService) {
+    return getBusRepository(databaseService);
+  },
+  getBusAssignmentRepository(databaseService: DatabaseService) {
+    return getBusAssignmentRepository(databaseService);
+  },
+  getParticipantLogisticsRepository(databaseService: DatabaseService) {
+    return getParticipantLogisticsRepository(databaseService);
+  },
+  getParticipantPaymentRepository(databaseService: DatabaseService) {
+    return getParticipantPaymentRepository(databaseService);
   },
 };

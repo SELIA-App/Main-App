@@ -4,9 +4,9 @@
 
 import * as hono_hono_base from 'hono/hono-base';
 import * as hono_utils_types from 'hono/utils/types';
+import { z } from 'zod';
 import * as hono_utils_http_status from 'hono/utils/http-status';
 import * as hono_types from 'hono/types';
-import { z } from 'zod';
 
 declare const eventTypeSchema: z.ZodObject<{
     id: z.ZodString;
@@ -428,6 +428,456 @@ type CreateParticipantGroupInput = z.infer<typeof createParticipantGroupInputSch
 
 type ResultStatus = "official" | "pending";
 
+declare const hotelSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    name: z.ZodString;
+    shortName: z.ZodNullable<z.ZodString>;
+    address: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type Hotel = z.infer<typeof hotelSchema>;
+declare const createHotelInputSchema: z.ZodObject<{
+    name: z.ZodString;
+    shortName: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    address: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type CreateHotelInput = z.infer<typeof createHotelInputSchema>;
+declare const eventHotelSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    hotelId: z.ZodUUID;
+    capacity: z.ZodNullable<z.ZodNumber>;
+    position: z.ZodNumber;
+}, z.core.$strip>;
+type EventHotel = z.infer<typeof eventHotelSchema>;
+declare const createEventHotelInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    hotelId: z.ZodUUID;
+    capacity: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    position: z.ZodDefault<z.ZodNumber>;
+}, z.core.$strip>;
+type CreateEventHotelInput = z.infer<typeof createEventHotelInputSchema>;
+declare const roomSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventHotelId: z.ZodUUID;
+    label: z.ZodString;
+    capacity: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+type Room = z.infer<typeof roomSchema>;
+declare const createRoomInputSchema: z.ZodObject<{
+    eventHotelId: z.ZodUUID;
+    label: z.ZodString;
+    capacity: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+}, z.core.$strip>;
+type CreateRoomInput = z.infer<typeof createRoomInputSchema>;
+declare const roomAssignmentSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    roomId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    assignedBy: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type RoomAssignment = z.infer<typeof roomAssignmentSchema>;
+declare const createRoomAssignmentInputSchema: z.ZodObject<{
+    roomId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    assignedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type CreateRoomAssignmentInput = z.infer<typeof createRoomAssignmentInputSchema>;
+
+declare const travelGroupSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    schoolId: z.ZodNullable<z.ZodUUID>;
+    ownerRegistrationId: z.ZodNullable<z.ZodUUID>;
+    name: z.ZodString;
+}, z.core.$strip>;
+type TravelGroup = z.infer<typeof travelGroupSchema>;
+declare const createTravelGroupInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    schoolId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+    ownerRegistrationId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+    name: z.ZodString;
+}, z.core.$strip>;
+type CreateTravelGroupInput = z.infer<typeof createTravelGroupInputSchema>;
+declare const travelGroupOverrideSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    registrationId: z.ZodUUID;
+    travelGroupId: z.ZodUUID;
+    assignedBy: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type TravelGroupOverride = z.infer<typeof travelGroupOverrideSchema>;
+declare const createTravelGroupOverrideInputSchema: z.ZodObject<{
+    registrationId: z.ZodUUID;
+    travelGroupId: z.ZodUUID;
+    assignedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type CreateTravelGroupOverrideInput = z.infer<typeof createTravelGroupOverrideInputSchema>;
+
+declare const groupPlacementSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    travelGroupId: z.ZodUUID;
+    eventHotelId: z.ZodUUID;
+    source: z.ZodEnum<{
+        manual: "manual";
+        algorithm: "algorithm";
+    }>;
+    pinned: z.ZodBoolean;
+    runId: z.ZodNullable<z.ZodUUID>;
+}, z.core.$strip>;
+type GroupPlacement = z.infer<typeof groupPlacementSchema>;
+declare const createGroupPlacementInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    travelGroupId: z.ZodUUID;
+    eventHotelId: z.ZodUUID;
+    source: z.ZodDefault<z.ZodEnum<{
+        manual: "manual";
+        algorithm: "algorithm";
+    }>>;
+    pinned: z.ZodDefault<z.ZodBoolean>;
+    runId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+}, z.core.$strip>;
+type CreateGroupPlacementInput = z.infer<typeof createGroupPlacementInputSchema>;
+declare const placementRunSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    status: z.ZodEnum<{
+        proposed: "proposed";
+        committed: "committed";
+        discarded: "discarded";
+    }>;
+    mode: z.ZodEnum<{
+        incremental: "incremental";
+        reset: "reset";
+    }>;
+    params: z.ZodNullable<z.ZodObject<{
+        mode: z.ZodDefault<z.ZodEnum<{
+            incremental: "incremental";
+            reset: "reset";
+        }>>;
+        assignBuses: z.ZodDefault<z.ZodBoolean>;
+        respectBusCohesion: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strip>>;
+    diff: z.ZodNullable<z.ZodObject<{
+        hotelChanges: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            size: z.ZodNumber;
+            fromEventHotelId: z.ZodNullable<z.ZodUUID>;
+            toEventHotelId: z.ZodUUID;
+            clearedRoomAssignments: z.ZodNumber;
+        }, z.core.$strip>>;
+        hotelRemovals: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            clearedRoomAssignments: z.ZodNumber;
+        }, z.core.$strip>>;
+        unplaceableGroups: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            size: z.ZodNumber;
+            reason: z.ZodString;
+        }, z.core.$strip>>;
+        hotelOccupancy: z.ZodArray<z.ZodObject<{
+            eventHotelId: z.ZodUUID;
+            hotelName: z.ZodString;
+            capacity: z.ZodNullable<z.ZodNumber>;
+            before: z.ZodNumber;
+            after: z.ZodNumber;
+        }, z.core.$strip>>;
+        busChanges: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            fromBusId: z.ZodNullable<z.ZodUUID>;
+            toBusId: z.ZodUUID;
+            registrationIds: z.ZodArray<z.ZodUUID>;
+        }, z.core.$strip>>;
+        busRemovals: z.ZodArray<z.ZodUUID>;
+        diagnostics: z.ZodObject<{
+            studentOnlyGroups: z.ZodArray<z.ZodObject<{
+                travelGroupId: z.ZodUUID;
+                travelGroupName: z.ZodString;
+                size: z.ZodNumber;
+            }, z.core.$strip>>;
+            crossBusGroups: z.ZodArray<z.ZodObject<{
+                travelGroupId: z.ZodUUID;
+                travelGroupName: z.ZodString;
+                busIds: z.ZodArray<z.ZodUUID>;
+            }, z.core.$strip>>;
+            unseatedRegistrationIds: z.ZodArray<z.ZodUUID>;
+        }, z.core.$strip>;
+        summary: z.ZodObject<{
+            groupsPlaced: z.ZodNumber;
+            groupsMoved: z.ZodNumber;
+            groupsUnchanged: z.ZodNumber;
+            groupsPinned: z.ZodNumber;
+            roomAssignmentsCleared: z.ZodNumber;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+    createdBy: z.ZodNullable<z.ZodString>;
+    committedAt: z.ZodNullable<z.ZodDate>;
+}, z.core.$strip>;
+type PlacementRun = z.infer<typeof placementRunSchema>;
+declare const createPlacementRunInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    status: z.ZodDefault<z.ZodEnum<{
+        proposed: "proposed";
+        committed: "committed";
+        discarded: "discarded";
+    }>>;
+    mode: z.ZodDefault<z.ZodEnum<{
+        incremental: "incremental";
+        reset: "reset";
+    }>>;
+    params: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        mode: z.ZodDefault<z.ZodEnum<{
+            incremental: "incremental";
+            reset: "reset";
+        }>>;
+        assignBuses: z.ZodDefault<z.ZodBoolean>;
+        respectBusCohesion: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strip>>>;
+    diff: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        hotelChanges: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            size: z.ZodNumber;
+            fromEventHotelId: z.ZodNullable<z.ZodUUID>;
+            toEventHotelId: z.ZodUUID;
+            clearedRoomAssignments: z.ZodNumber;
+        }, z.core.$strip>>;
+        hotelRemovals: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            clearedRoomAssignments: z.ZodNumber;
+        }, z.core.$strip>>;
+        unplaceableGroups: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            size: z.ZodNumber;
+            reason: z.ZodString;
+        }, z.core.$strip>>;
+        hotelOccupancy: z.ZodArray<z.ZodObject<{
+            eventHotelId: z.ZodUUID;
+            hotelName: z.ZodString;
+            capacity: z.ZodNullable<z.ZodNumber>;
+            before: z.ZodNumber;
+            after: z.ZodNumber;
+        }, z.core.$strip>>;
+        busChanges: z.ZodArray<z.ZodObject<{
+            travelGroupId: z.ZodUUID;
+            travelGroupName: z.ZodString;
+            fromBusId: z.ZodNullable<z.ZodUUID>;
+            toBusId: z.ZodUUID;
+            registrationIds: z.ZodArray<z.ZodUUID>;
+        }, z.core.$strip>>;
+        busRemovals: z.ZodArray<z.ZodUUID>;
+        diagnostics: z.ZodObject<{
+            studentOnlyGroups: z.ZodArray<z.ZodObject<{
+                travelGroupId: z.ZodUUID;
+                travelGroupName: z.ZodString;
+                size: z.ZodNumber;
+            }, z.core.$strip>>;
+            crossBusGroups: z.ZodArray<z.ZodObject<{
+                travelGroupId: z.ZodUUID;
+                travelGroupName: z.ZodString;
+                busIds: z.ZodArray<z.ZodUUID>;
+            }, z.core.$strip>>;
+            unseatedRegistrationIds: z.ZodArray<z.ZodUUID>;
+        }, z.core.$strip>;
+        summary: z.ZodObject<{
+            groupsPlaced: z.ZodNumber;
+            groupsMoved: z.ZodNumber;
+            groupsUnchanged: z.ZodNumber;
+            groupsPinned: z.ZodNumber;
+            roomAssignmentsCleared: z.ZodNumber;
+        }, z.core.$strip>;
+    }, z.core.$strip>>>;
+    createdBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type CreatePlacementRunInput = z.infer<typeof createPlacementRunInputSchema>;
+
+declare const busSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    name: z.ZodString;
+    operator: z.ZodNullable<z.ZodString>;
+    capacity: z.ZodNullable<z.ZodNumber>;
+    transportationType: z.ZodEnum<{
+        personal: "personal";
+        organized_sofia: "organized_sofia";
+        organized_plovdiv: "organized_plovdiv";
+    }>;
+    departurePoint: z.ZodNullable<z.ZodString>;
+    departsAt: z.ZodNullable<z.ZodDate>;
+}, z.core.$strip>;
+type Bus = z.infer<typeof busSchema>;
+declare const createBusInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    name: z.ZodString;
+    operator: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    capacity: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    transportationType: z.ZodEnum<{
+        personal: "personal";
+        organized_sofia: "organized_sofia";
+        organized_plovdiv: "organized_plovdiv";
+    }>;
+    departurePoint: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    departsAt: z.ZodOptional<z.ZodNullable<z.ZodCoercedDate<unknown>>>;
+}, z.core.$strip>;
+type CreateBusInput = z.infer<typeof createBusInputSchema>;
+declare const busAssignmentSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    busId: z.ZodUUID;
+    source: z.ZodEnum<{
+        manual: "manual";
+        algorithm: "algorithm";
+    }>;
+    pinned: z.ZodBoolean;
+    runId: z.ZodNullable<z.ZodUUID>;
+}, z.core.$strip>;
+type BusAssignment = z.infer<typeof busAssignmentSchema>;
+declare const createBusAssignmentInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    busId: z.ZodUUID;
+    source: z.ZodDefault<z.ZodEnum<{
+        manual: "manual";
+        algorithm: "algorithm";
+    }>>;
+    pinned: z.ZodDefault<z.ZodBoolean>;
+    runId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+}, z.core.$strip>;
+type CreateBusAssignmentInput = z.infer<typeof createBusAssignmentInputSchema>;
+
+declare const participantLogisticsSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    willAttend: z.ZodBoolean;
+    boardedAt: z.ZodNullable<z.ZodDate>;
+    boardedBy: z.ZodNullable<z.ZodString>;
+    arrivedAt: z.ZodNullable<z.ZodDate>;
+    arrivedBy: z.ZodNullable<z.ZodString>;
+    badgeIssuedAt: z.ZodNullable<z.ZodDate>;
+    badgeIssuedBy: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type ParticipantLogistics = z.infer<typeof participantLogisticsSchema>;
+declare const upsertParticipantLogisticsInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    willAttend: z.ZodOptional<z.ZodBoolean>;
+    boardedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>;
+    boardedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    arrivedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>;
+    arrivedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    badgeIssuedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>;
+    badgeIssuedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type UpsertParticipantLogisticsInput = z.infer<typeof upsertParticipantLogisticsInputSchema>;
+/**
+ * The single status the admissioner's dropdown works in, projected from the
+ * orthogonal facts above. Mirrors the legacy four states: `Не е качен`,
+ * `Качен`, `Дошъл`, `Няма да дойде`.
+ */
+declare const arrivalStatusSchema: z.ZodEnum<{
+    not_boarded: "not_boarded";
+    boarded: "boarded";
+    arrived: "arrived";
+    not_coming: "not_coming";
+}>;
+type ArrivalStatus = z.infer<typeof arrivalStatusSchema>;
+
+/**
+ * How a participant settled a fee. Mirrors the legacy dropdown; `null` on a
+ * column means "not set" (the legacy "Изберете статус"). `paid_outbound` /
+ * `paid_return` are only meaningful for transport (a one-way traveller).
+ */
+declare const paymentStatusSchema: z.ZodEnum<{
+    cash: "cash";
+    cash_invoice: "cash_invoice";
+    bank_transfer: "bank_transfer";
+    proforma: "proforma";
+    scholarship: "scholarship";
+    paid_outbound: "paid_outbound";
+    paid_return: "paid_return";
+}>;
+type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+declare const participantPaymentSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    accommodationStatus: z.ZodNullable<z.ZodEnum<{
+        cash: "cash";
+        cash_invoice: "cash_invoice";
+        bank_transfer: "bank_transfer";
+        proforma: "proforma";
+        scholarship: "scholarship";
+        paid_outbound: "paid_outbound";
+        paid_return: "paid_return";
+    }>>;
+    transportStatus: z.ZodNullable<z.ZodEnum<{
+        cash: "cash";
+        cash_invoice: "cash_invoice";
+        bank_transfer: "bank_transfer";
+        proforma: "proforma";
+        scholarship: "scholarship";
+        paid_outbound: "paid_outbound";
+        paid_return: "paid_return";
+    }>>;
+    recordedBy: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type ParticipantPayment = z.infer<typeof participantPaymentSchema>;
+declare const upsertParticipantPaymentInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    registrationId: z.ZodUUID;
+    accommodationStatus: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        cash: "cash";
+        cash_invoice: "cash_invoice";
+        bank_transfer: "bank_transfer";
+        proforma: "proforma";
+        scholarship: "scholarship";
+        paid_outbound: "paid_outbound";
+        paid_return: "paid_return";
+    }>>>;
+    transportStatus: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        cash: "cash";
+        cash_invoice: "cash_invoice";
+        bank_transfer: "bank_transfer";
+        proforma: "proforma";
+        scholarship: "scholarship";
+        paid_outbound: "paid_outbound";
+        paid_return: "paid_return";
+    }>>>;
+    recordedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+type UpsertParticipantPaymentInput = z.infer<typeof upsertParticipantPaymentInputSchema>;
+
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
@@ -767,6 +1217,92 @@ interface SubcategoryRepository extends GenericRepository<Subcategory, CreateSub
 }
 
 /**
+ * Repository ports for the accommodation & logistics module. Grouped in one file
+ * because they are one bounded context read and written together; each is still
+ * its own interface so the seam stays per-aggregate.
+ */
+interface HotelRepository extends GenericRepository<Hotel, CreateHotelInput> {
+    listAll(): Promise<Hotel[]>;
+    findByName(name: string): Promise<Hotel | null>;
+}
+interface EventHotelRepository extends GenericRepository<EventHotel, CreateEventHotelInput> {
+    listByEvent(eventId: string): Promise<EventHotel[]>;
+    findByEventAndHotel(eventId: string, hotelId: string): Promise<EventHotel | null>;
+}
+interface RoomRepository extends GenericRepository<Room, CreateRoomInput> {
+    listByEventHotel(eventHotelId: string): Promise<Room[]>;
+    listByEventHotels(eventHotelIds: string[]): Promise<Room[]>;
+}
+interface RoomAssignmentRepository extends GenericRepository<RoomAssignment, CreateRoomAssignmentInput> {
+    listByRooms(roomIds: string[]): Promise<RoomAssignment[]>;
+    listByRegistrations(registrationIds: string[]): Promise<RoomAssignment[]>;
+    findByRegistration(registrationId: string): Promise<RoomAssignment | null>;
+    deleteByRegistrations(registrationIds: string[]): Promise<void>;
+    /** Moves a participant into a room, replacing any room they already had. */
+    assign(input: CreateRoomAssignmentInput): Promise<RoomAssignment>;
+}
+interface TravelGroupRepository extends GenericRepository<TravelGroup, CreateTravelGroupInput> {
+    listByEvent(eventId: string): Promise<TravelGroup[]>;
+    findByEventAndSchool(eventId: string, schoolId: string): Promise<TravelGroup | null>;
+    findByOwnerRegistration(registrationId: string): Promise<TravelGroup | null>;
+    /**
+     * Insert-or-return for a school's group, atomic on `(eventId, schoolId)` — so
+     * two concurrent syncs can't mint two groups for one school.
+     */
+    ensureForSchool(input: CreateTravelGroupInput): Promise<TravelGroup>;
+    /** Same, keyed on the owning registration (singleton, no-school groups). */
+    ensureForOwner(input: CreateTravelGroupInput): Promise<TravelGroup>;
+}
+interface TravelGroupOverrideRepository extends GenericRepository<TravelGroupOverride, CreateTravelGroupOverrideInput> {
+    listByGroups(travelGroupIds: string[]): Promise<TravelGroupOverride[]>;
+    listByRegistrations(registrationIds: string[]): Promise<TravelGroupOverride[]>;
+    findByRegistration(registrationId: string): Promise<TravelGroupOverride | null>;
+    /** Sets (or replaces) where a registration is forced to sit. */
+    set(input: CreateTravelGroupOverrideInput): Promise<TravelGroupOverride>;
+    clearForRegistration(registrationId: string): Promise<void>;
+}
+interface GroupPlacementRepository extends GenericRepository<GroupPlacement, CreateGroupPlacementInput> {
+    listByEvent(eventId: string): Promise<GroupPlacement[]>;
+    listByEventHotel(eventHotelId: string): Promise<GroupPlacement[]>;
+    findByTravelGroup(travelGroupId: string): Promise<GroupPlacement | null>;
+    /** Atomic insert-or-update on the `travelGroupId` unique key. */
+    place(input: CreateGroupPlacementInput): Promise<GroupPlacement>;
+    deleteByTravelGroup(travelGroupId: string): Promise<void>;
+}
+interface PlacementRunRepository extends GenericRepository<PlacementRun, CreatePlacementRunInput> {
+    listByEvent(eventId: string): Promise<PlacementRun[]>;
+    findLatestProposed(eventId: string): Promise<PlacementRun | null>;
+}
+interface BusRepository extends GenericRepository<Bus, CreateBusInput> {
+    listByEvent(eventId: string): Promise<Bus[]>;
+    findByEventAndName(eventId: string, name: string): Promise<Bus | null>;
+}
+interface BusAssignmentRepository extends GenericRepository<BusAssignment, CreateBusAssignmentInput> {
+    listByEvent(eventId: string): Promise<BusAssignment[]>;
+    listByBus(busId: string): Promise<BusAssignment[]>;
+    findByRegistration(registrationId: string): Promise<BusAssignment | null>;
+    /** Atomic insert-or-update on the `registrationId` unique key. */
+    assign(input: CreateBusAssignmentInput): Promise<BusAssignment>;
+    deleteByRegistrations(registrationIds: string[]): Promise<void>;
+}
+interface ParticipantLogisticsRepository extends GenericRepository<ParticipantLogistics, UpsertParticipantLogisticsInput> {
+    listByEvent(eventId: string): Promise<ParticipantLogistics[]>;
+    findByRegistration(registrationId: string): Promise<ParticipantLogistics | null>;
+    /**
+     * Atomic insert-or-update on `registrationId`. Only the supplied fields are
+     * written, so the bus view can set boarding without clobbering the
+     * admissioner's arrival stamp.
+     */
+    upsertState(input: UpsertParticipantLogisticsInput): Promise<ParticipantLogistics>;
+}
+interface ParticipantPaymentRepository extends GenericRepository<ParticipantPayment, UpsertParticipantPaymentInput> {
+    listByEvent(eventId: string): Promise<ParticipantPayment[]>;
+    findByRegistration(registrationId: string): Promise<ParticipantPayment | null>;
+    /** Atomic insert-or-update on `registrationId`, supplied fields only. */
+    upsertState(input: UpsertParticipantPaymentInput): Promise<ParticipantPayment>;
+}
+
+/**
  * The full set of repositories, all bound to the SAME transaction. A use case
  * that must write several rows atomically receives one of these (via
  * {@link UnitOfWork.run}) instead of individually-injected repositories.
@@ -790,6 +1326,18 @@ interface TransactionScope {
     eventScoringConfigRepository: EventScoringConfigRepository;
     juryAssignmentRepository: JuryAssignmentRepository;
     participantGroupRepository: ParticipantGroupRepository;
+    hotelRepository: HotelRepository;
+    eventHotelRepository: EventHotelRepository;
+    roomRepository: RoomRepository;
+    roomAssignmentRepository: RoomAssignmentRepository;
+    travelGroupRepository: TravelGroupRepository;
+    travelGroupOverrideRepository: TravelGroupOverrideRepository;
+    groupPlacementRepository: GroupPlacementRepository;
+    placementRunRepository: PlacementRunRepository;
+    busRepository: BusRepository;
+    busAssignmentRepository: BusAssignmentRepository;
+    participantLogisticsRepository: ParticipantLogisticsRepository;
+    participantPaymentRepository: ParticipantPaymentRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -818,6 +1366,18 @@ interface RepositoryHost {
     getEventScoringConfigRepository(databaseService: DatabaseService): EventScoringConfigRepository;
     getJuryAssignmentRepository(databaseService: DatabaseService): JuryAssignmentRepository;
     getParticipantGroupRepository(databaseService: DatabaseService): ParticipantGroupRepository;
+    getHotelRepository(databaseService: DatabaseService): HotelRepository;
+    getEventHotelRepository(databaseService: DatabaseService): EventHotelRepository;
+    getRoomRepository(databaseService: DatabaseService): RoomRepository;
+    getRoomAssignmentRepository(databaseService: DatabaseService): RoomAssignmentRepository;
+    getTravelGroupRepository(databaseService: DatabaseService): TravelGroupRepository;
+    getTravelGroupOverrideRepository(databaseService: DatabaseService): TravelGroupOverrideRepository;
+    getGroupPlacementRepository(databaseService: DatabaseService): GroupPlacementRepository;
+    getPlacementRunRepository(databaseService: DatabaseService): PlacementRunRepository;
+    getBusRepository(databaseService: DatabaseService): BusRepository;
+    getBusAssignmentRepository(databaseService: DatabaseService): BusAssignmentRepository;
+    getParticipantLogisticsRepository(databaseService: DatabaseService): ParticipantLogisticsRepository;
+    getParticipantPaymentRepository(databaseService: DatabaseService): ParticipantPaymentRepository;
 }
 
 /** Where the caller stands on a participant: nothing, a draft, or finished. */
@@ -846,6 +1406,18 @@ interface ServerDependencies {
     eventScoringConfigRepository: EventScoringConfigRepository;
     juryAssignmentRepository: JuryAssignmentRepository;
     participantGroupRepository: ParticipantGroupRepository;
+    hotelRepository: HotelRepository;
+    eventHotelRepository: EventHotelRepository;
+    roomRepository: RoomRepository;
+    roomAssignmentRepository: RoomAssignmentRepository;
+    travelGroupRepository: TravelGroupRepository;
+    travelGroupOverrideRepository: TravelGroupOverrideRepository;
+    groupPlacementRepository: GroupPlacementRepository;
+    placementRunRepository: PlacementRunRepository;
+    busRepository: BusRepository;
+    busAssignmentRepository: BusAssignmentRepository;
+    participantLogisticsRepository: ParticipantLogisticsRepository;
+    participantPaymentRepository: ParticipantPaymentRepository;
 }
 
 interface RequestContext {
@@ -2673,9 +3245,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $get: {
             input: {
                 param: {
-                    categoryId: string;
-                } & {
                     eventId: string;
+                } & {
+                    categoryId: string;
                 };
             };
             output: {
@@ -2705,9 +3277,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
             } & {
                 param: {
-                    categoryId: string;
-                } & {
                     eventId: string;
+                } & {
+                    categoryId: string;
                 };
             };
             output: {
@@ -2805,9 +3377,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $get: {
             input: {
                 param: {
-                    categoryId: string;
-                } & {
                     eventId: string;
+                } & {
+                    categoryId: string;
                 };
             };
             output: {
@@ -2971,6 +3543,1405 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 written: number;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/hotels": {
+        $get: {
+            input: {};
+            output: {
+                hotels: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    shortName: string | null;
+                    address: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/hotels": {
+        $post: {
+            input: {
+                json: {
+                    name: string;
+                    shortName?: string | null | undefined;
+                    address?: string | null | undefined;
+                };
+            };
+            output: {
+                hotel: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    shortName: string | null;
+                    address: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/hotels/:hotelId": {
+        $patch: {
+            input: {
+                json: {
+                    name?: string | undefined;
+                    shortName?: string | null | undefined;
+                    address?: string | null | undefined;
+                };
+            } & {
+                param: {
+                    hotelId: string;
+                };
+            };
+            output: {
+                hotel: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    shortName: string | null;
+                    address: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/hotels": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                eventHotels: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    hotelId: string;
+                    capacity: number | null;
+                    position: number;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/hotels": {
+        $post: {
+            input: {
+                json: {
+                    hotelId: string;
+                    position?: number | undefined;
+                    capacity?: number | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                eventHotel: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    hotelId: string;
+                    capacity: number | null;
+                    position: number;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/hotels/:eventHotelId": {
+        $patch: {
+            input: {
+                json: {
+                    capacity?: number | null | undefined;
+                    position?: number | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    eventHotelId: string;
+                };
+            };
+            output: {
+                eventHotel: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    hotelId: string;
+                    capacity: number | null;
+                    position: number;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/hotels/:eventHotelId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    eventHotelId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/buses": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                buses: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    name: string;
+                    operator: string | null;
+                    capacity: number | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    departurePoint: string | null;
+                    departsAt: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/buses": {
+        $post: {
+            input: {
+                json: {
+                    name: string;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    capacity?: number | null | undefined;
+                    operator?: string | null | undefined;
+                    departurePoint?: string | null | undefined;
+                    departsAt?: unknown;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                bus: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    name: string;
+                    operator: string | null;
+                    capacity: number | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    departurePoint: string | null;
+                    departsAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/buses/:busId": {
+        $patch: {
+            input: {
+                json: {
+                    name?: string | undefined;
+                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | undefined;
+                    capacity?: number | null | undefined;
+                    operator?: string | null | undefined;
+                    departurePoint?: string | null | undefined;
+                    departsAt?: unknown;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    busId: string;
+                };
+            };
+            output: {
+                bus: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    name: string;
+                    operator: string | null;
+                    capacity: number | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    departurePoint: string | null;
+                    departsAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/buses/:busId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    busId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/bus": {
+        $patch: {
+            input: {
+                json: {
+                    busId: string | null;
+                    pinned?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/travel-groups": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                travelGroups: {
+                    group: {
+                        id: string;
+                        createdAt: string;
+                        updatedAt: string;
+                        eventId: string;
+                        schoolId: string | null;
+                        ownerRegistrationId: string | null;
+                        name: string;
+                    };
+                    members: {
+                        id: string;
+                        createdAt: string;
+                        updatedAt: string;
+                        code: string;
+                        logtoSubject: string;
+                        eventId: string;
+                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                        categoryId: string | null;
+                        subcategoryId: string | null;
+                        grade: number | null;
+                        schoolId: string | null;
+                        participantGroupId: string | null;
+                        region: string | null;
+                        settlement: string | null;
+                        diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                        tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                        transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                        transportationDetails: string | null;
+                        accommodationType: "personal" | "organized" | null;
+                        benefactorType: "personal" | "school" | "organization" | "none" | null;
+                        benefactorDetails: string | null;
+                        benefactorEik: string | null;
+                        benefactorCompanyName: string | null;
+                        guardianSubject: string | null;
+                        attended: boolean;
+                        status: "confirmed" | "cancelled" | "waitlisted";
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/travel-group": {
+        $patch: {
+            input: {
+                json: {
+                    travelGroupId: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/board": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                board: {
+                    eventHotelId: string;
+                    hotelId: string;
+                    capacity: number | null;
+                    groups: {
+                        group: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventId: string;
+                            schoolId: string | null;
+                            ownerRegistrationId: string | null;
+                            name: string;
+                        };
+                        members: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            code: string;
+                            logtoSubject: string;
+                            eventId: string;
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            categoryId: string | null;
+                            subcategoryId: string | null;
+                            grade: number | null;
+                            schoolId: string | null;
+                            participantGroupId: string | null;
+                            region: string | null;
+                            settlement: string | null;
+                            diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                            tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                            transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                            transportationDetails: string | null;
+                            accommodationType: "personal" | "organized" | null;
+                            benefactorType: "personal" | "school" | "organization" | "none" | null;
+                            benefactorDetails: string | null;
+                            benefactorEik: string | null;
+                            benefactorCompanyName: string | null;
+                            guardianSubject: string | null;
+                            attended: boolean;
+                            status: "confirmed" | "cancelled" | "waitlisted";
+                        }[];
+                        placement: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventId: string;
+                            travelGroupId: string;
+                            eventHotelId: string;
+                            source: "manual" | "algorithm";
+                            pinned: boolean;
+                            runId: string | null;
+                        };
+                    }[];
+                    rooms: {
+                        room: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventHotelId: string;
+                            label: string;
+                            capacity: number | null;
+                        };
+                        occupants: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            roomId: string;
+                            registrationId: string;
+                            assignedBy: string | null;
+                        }[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placement-preview": {
+        $post: {
+            input: {
+                json: {
+                    mode?: "incremental" | "reset" | undefined;
+                    assignBuses?: boolean | undefined;
+                    respectBusCohesion?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                diff: {
+                    hotelChanges: {
+                        travelGroupId: string;
+                        travelGroupName: string;
+                        size: number;
+                        fromEventHotelId: string | null;
+                        toEventHotelId: string;
+                        clearedRoomAssignments: number;
+                    }[];
+                    hotelRemovals: {
+                        travelGroupId: string;
+                        travelGroupName: string;
+                        clearedRoomAssignments: number;
+                    }[];
+                    unplaceableGroups: {
+                        travelGroupId: string;
+                        travelGroupName: string;
+                        size: number;
+                        reason: string;
+                    }[];
+                    hotelOccupancy: {
+                        eventHotelId: string;
+                        hotelName: string;
+                        capacity: number | null;
+                        before: number;
+                        after: number;
+                    }[];
+                    busChanges: {
+                        travelGroupId: string;
+                        travelGroupName: string;
+                        fromBusId: string | null;
+                        toBusId: string;
+                        registrationIds: string[];
+                    }[];
+                    busRemovals: string[];
+                    diagnostics: {
+                        studentOnlyGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                        }[];
+                        crossBusGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            busIds: string[];
+                        }[];
+                        unseatedRegistrationIds: string[];
+                    };
+                    summary: {
+                        groupsPlaced: number;
+                        groupsMoved: number;
+                        groupsUnchanged: number;
+                        groupsPinned: number;
+                        roomAssignmentsCleared: number;
+                    };
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placement-runs": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                runs: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    status: "proposed" | "committed" | "discarded";
+                    mode: "incremental" | "reset";
+                    params: {
+                        mode: "incremental" | "reset";
+                        assignBuses: boolean;
+                        respectBusCohesion: boolean;
+                    } | null;
+                    diff: {
+                        hotelChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            fromEventHotelId: string | null;
+                            toEventHotelId: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        hotelRemovals: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        unplaceableGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            reason: string;
+                        }[];
+                        hotelOccupancy: {
+                            eventHotelId: string;
+                            hotelName: string;
+                            capacity: number | null;
+                            before: number;
+                            after: number;
+                        }[];
+                        busChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            fromBusId: string | null;
+                            toBusId: string;
+                            registrationIds: string[];
+                        }[];
+                        busRemovals: string[];
+                        diagnostics: {
+                            studentOnlyGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                size: number;
+                            }[];
+                            crossBusGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                busIds: string[];
+                            }[];
+                            unseatedRegistrationIds: string[];
+                        };
+                        summary: {
+                            groupsPlaced: number;
+                            groupsMoved: number;
+                            groupsUnchanged: number;
+                            groupsPinned: number;
+                            roomAssignmentsCleared: number;
+                        };
+                    } | null;
+                    createdBy: string | null;
+                    committedAt: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placement-runs": {
+        $post: {
+            input: {
+                json: {
+                    mode?: "incremental" | "reset" | undefined;
+                    assignBuses?: boolean | undefined;
+                    respectBusCohesion?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                run: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    status: "proposed" | "committed" | "discarded";
+                    mode: "incremental" | "reset";
+                    params: {
+                        mode: "incremental" | "reset";
+                        assignBuses: boolean;
+                        respectBusCohesion: boolean;
+                    } | null;
+                    diff: {
+                        hotelChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            fromEventHotelId: string | null;
+                            toEventHotelId: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        hotelRemovals: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        unplaceableGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            reason: string;
+                        }[];
+                        hotelOccupancy: {
+                            eventHotelId: string;
+                            hotelName: string;
+                            capacity: number | null;
+                            before: number;
+                            after: number;
+                        }[];
+                        busChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            fromBusId: string | null;
+                            toBusId: string;
+                            registrationIds: string[];
+                        }[];
+                        busRemovals: string[];
+                        diagnostics: {
+                            studentOnlyGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                size: number;
+                            }[];
+                            crossBusGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                busIds: string[];
+                            }[];
+                            unseatedRegistrationIds: string[];
+                        };
+                        summary: {
+                            groupsPlaced: number;
+                            groupsMoved: number;
+                            groupsUnchanged: number;
+                            groupsPinned: number;
+                            roomAssignmentsCleared: number;
+                        };
+                    } | null;
+                    createdBy: string | null;
+                    committedAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placement-runs/:runId/commit": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    runId: string;
+                };
+            };
+            output: {
+                run: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    status: "proposed" | "committed" | "discarded";
+                    mode: "incremental" | "reset";
+                    params: {
+                        mode: "incremental" | "reset";
+                        assignBuses: boolean;
+                        respectBusCohesion: boolean;
+                    } | null;
+                    diff: {
+                        hotelChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            fromEventHotelId: string | null;
+                            toEventHotelId: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        hotelRemovals: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        unplaceableGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            reason: string;
+                        }[];
+                        hotelOccupancy: {
+                            eventHotelId: string;
+                            hotelName: string;
+                            capacity: number | null;
+                            before: number;
+                            after: number;
+                        }[];
+                        busChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            fromBusId: string | null;
+                            toBusId: string;
+                            registrationIds: string[];
+                        }[];
+                        busRemovals: string[];
+                        diagnostics: {
+                            studentOnlyGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                size: number;
+                            }[];
+                            crossBusGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                busIds: string[];
+                            }[];
+                            unseatedRegistrationIds: string[];
+                        };
+                        summary: {
+                            groupsPlaced: number;
+                            groupsMoved: number;
+                            groupsUnchanged: number;
+                            groupsPinned: number;
+                            roomAssignmentsCleared: number;
+                        };
+                    } | null;
+                    createdBy: string | null;
+                    committedAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placement-runs/:runId/discard": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    runId: string;
+                };
+            };
+            output: {
+                run: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    status: "proposed" | "committed" | "discarded";
+                    mode: "incremental" | "reset";
+                    params: {
+                        mode: "incremental" | "reset";
+                        assignBuses: boolean;
+                        respectBusCohesion: boolean;
+                    } | null;
+                    diff: {
+                        hotelChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            fromEventHotelId: string | null;
+                            toEventHotelId: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        hotelRemovals: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            clearedRoomAssignments: number;
+                        }[];
+                        unplaceableGroups: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            size: number;
+                            reason: string;
+                        }[];
+                        hotelOccupancy: {
+                            eventHotelId: string;
+                            hotelName: string;
+                            capacity: number | null;
+                            before: number;
+                            after: number;
+                        }[];
+                        busChanges: {
+                            travelGroupId: string;
+                            travelGroupName: string;
+                            fromBusId: string | null;
+                            toBusId: string;
+                            registrationIds: string[];
+                        }[];
+                        busRemovals: string[];
+                        diagnostics: {
+                            studentOnlyGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                size: number;
+                            }[];
+                            crossBusGroups: {
+                                travelGroupId: string;
+                                travelGroupName: string;
+                                busIds: string[];
+                            }[];
+                            unseatedRegistrationIds: string[];
+                        };
+                        summary: {
+                            groupsPlaced: number;
+                            groupsMoved: number;
+                            groupsUnchanged: number;
+                            groupsPinned: number;
+                            roomAssignmentsCleared: number;
+                        };
+                    } | null;
+                    createdBy: string | null;
+                    committedAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/accommodation/placements/:travelGroupId": {
+        $patch: {
+            input: {
+                json: {
+                    eventHotelId: string;
+                    pinned?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    travelGroupId: string;
+                };
+            };
+            output: {
+                placement: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    travelGroupId: string;
+                    eventHotelId: string;
+                    source: "manual" | "algorithm";
+                    pinned: boolean;
+                    runId: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/hotels/:eventHotelId/board": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    eventHotelId: string;
+                };
+            };
+            output: {
+                board: {
+                    eventHotelId: string;
+                    hotelId: string;
+                    capacity: number | null;
+                    groups: {
+                        group: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventId: string;
+                            schoolId: string | null;
+                            ownerRegistrationId: string | null;
+                            name: string;
+                        };
+                        members: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            code: string;
+                            logtoSubject: string;
+                            eventId: string;
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            categoryId: string | null;
+                            subcategoryId: string | null;
+                            grade: number | null;
+                            schoolId: string | null;
+                            participantGroupId: string | null;
+                            region: string | null;
+                            settlement: string | null;
+                            diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                            tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                            transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                            transportationDetails: string | null;
+                            accommodationType: "personal" | "organized" | null;
+                            benefactorType: "personal" | "school" | "organization" | "none" | null;
+                            benefactorDetails: string | null;
+                            benefactorEik: string | null;
+                            benefactorCompanyName: string | null;
+                            guardianSubject: string | null;
+                            attended: boolean;
+                            status: "confirmed" | "cancelled" | "waitlisted";
+                        }[];
+                        placement: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventId: string;
+                            travelGroupId: string;
+                            eventHotelId: string;
+                            source: "manual" | "algorithm";
+                            pinned: boolean;
+                            runId: string | null;
+                        };
+                    }[];
+                    rooms: {
+                        room: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            eventHotelId: string;
+                            label: string;
+                            capacity: number | null;
+                        };
+                        occupants: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            roomId: string;
+                            registrationId: string;
+                            assignedBy: string | null;
+                        }[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/hotels/:eventHotelId/rooms": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    eventHotelId: string;
+                };
+            };
+            output: {
+                rooms: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventHotelId: string;
+                    label: string;
+                    capacity: number | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/hotels/:eventHotelId/rooms": {
+        $post: {
+            input: {
+                json: {
+                    label: string;
+                    capacity?: number | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    eventHotelId: string;
+                };
+            };
+            output: {
+                room: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventHotelId: string;
+                    label: string;
+                    capacity: number | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/rooms/:roomId": {
+        $patch: {
+            input: {
+                json: {
+                    label?: string | undefined;
+                    capacity?: number | null | undefined;
+                };
+            } & {
+                param: {
+                    roomId: string;
+                };
+            };
+            output: {
+                room: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventHotelId: string;
+                    label: string;
+                    capacity: number | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/rooms/:roomId": {
+        $delete: {
+            input: {
+                param: {
+                    roomId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/rooms/:roomId/occupants": {
+        $put: {
+            input: {
+                json: {
+                    registrationIds: string[];
+                };
+            } & {
+                param: {
+                    roomId: string;
+                };
+            };
+            output: {
+                result: {
+                    occupants: number;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/accommodation/participants": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                view: {
+                    participants: {
+                        registration: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            code: string;
+                            logtoSubject: string;
+                            eventId: string;
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            categoryId: string | null;
+                            subcategoryId: string | null;
+                            grade: number | null;
+                            schoolId: string | null;
+                            participantGroupId: string | null;
+                            region: string | null;
+                            settlement: string | null;
+                            diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                            tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                            transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                            transportationDetails: string | null;
+                            accommodationType: "personal" | "organized" | null;
+                            benefactorType: "personal" | "school" | "organization" | "none" | null;
+                            benefactorDetails: string | null;
+                            benefactorEik: string | null;
+                            benefactorCompanyName: string | null;
+                            guardianSubject: string | null;
+                            attended: boolean;
+                            status: "confirmed" | "cancelled" | "waitlisted";
+                        };
+                        participant: {
+                            id: string;
+                            username: string | null;
+                            email: string | null;
+                            phone: string | null;
+                            name: string | null;
+                            givenName: string | null;
+                            middleName: string | null;
+                            familyName: string | null;
+                            birthdate: string | null;
+                            gender: string | null;
+                            githubUsername: string | null;
+                            discordId: string | null;
+                            avatar: string | null;
+                            customData: {
+                                [x: string]: hono_utils_types.JSONValue;
+                            };
+                        } | null;
+                        guardian: {
+                            subject: string;
+                            name: string | null;
+                            phone: string | null;
+                        } | null;
+                        school: {
+                            id: string;
+                            name: string;
+                            settlement: string;
+                        } | null;
+                        travelGroup: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        hotel: {
+                            eventHotelId: string;
+                            hotelId: string;
+                            name: string;
+                        } | null;
+                        room: {
+                            id: string;
+                            label: string;
+                        } | null;
+                        bus: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        logistics: {
+                            willAttend: boolean;
+                            boardedAt: string | null;
+                            arrivedAt: string | null;
+                            badgeIssuedAt: string | null;
+                            status: ArrivalStatus;
+                        };
+                        payment: {
+                            accommodationStatus: PaymentStatus | null;
+                            transportStatus: PaymentStatus | null;
+                        };
+                    }[];
+                    totals: {
+                        total: number;
+                        willAttend: number;
+                        notComing: number;
+                        boarded: number;
+                        arrived: number;
+                        badgesIssued: number;
+                        needAccommodation: number;
+                        organisedTransport: number;
+                    };
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/arrival": {
+        $post: {
+            input: {
+                json: {
+                    status: "not_boarded" | "boarded" | "arrived" | "not_coming";
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/badge": {
+        $post: {
+            input: {
+                json: {
+                    issued?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/boarding": {
+        $post: {
+            input: {
+                json: {
+                    boarded: boolean;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/attendance-intent": {
+        $patch: {
+            input: {
+                json: {
+                    willAttend: boolean;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/payment": {
+        $patch: {
+            input: {
+                json: {
+                    accommodationStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
+                    transportStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                payment: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    accommodationStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                    transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                    recordedBy: string | null;
+                };
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

@@ -13,4 +13,17 @@ export enum DatabaseTable {
   EVENT_SCORING_CONFIGS = "event_scoring_configs",
   JURY_ASSIGNMENTS = "jury_assignments",
   PARTICIPANT_GROUPS = "participant_groups",
+  // Accommodation & logistics
+  HOTELS = "hotels",
+  EVENT_HOTELS = "event_hotels",
+  ROOMS = "rooms",
+  TRAVEL_GROUPS = "travel_groups",
+  TRAVEL_GROUP_OVERRIDES = "travel_group_overrides",
+  PLACEMENT_RUNS = "placement_runs",
+  GROUP_PLACEMENTS = "group_placements",
+  ROOM_ASSIGNMENTS = "room_assignments",
+  BUSES = "buses",
+  BUS_ASSIGNMENTS = "bus_assignments",
+  PARTICIPANT_LOGISTICS = "participant_logistics",
+  PARTICIPANT_PAYMENTS = "participant_payments",
 }

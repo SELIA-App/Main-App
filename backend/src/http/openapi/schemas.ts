@@ -173,6 +173,121 @@ export const ingestResultSchema = z.object({
   written: z.number().int().nonnegative(),
 });
 
+// ---------------------------------------------------------------------------
+// Accommodation & logistics read models
+// ---------------------------------------------------------------------------
+
+/** `TravelGroupWithMembers` — src/app/accommodation/travelGroupFns.ts */
+export const travelGroupWithMembersSchema = z.object({
+  group: z.object({
+    id: z.string(),
+    eventId: z.string(),
+    schoolId: z.string().nullable(),
+    ownerRegistrationId: z.string().nullable(),
+    name: z.string(),
+  }),
+  members: z.array(registrationSchema),
+});
+
+/** `HotelGroupsView` — src/app/accommodation/travelGroupFns.ts */
+export const hotelGroupsViewSchema = z.object({
+  eventHotelId: z.string(),
+  hotelId: z.string(),
+  capacity: z.number().nullable(),
+  groups: z.array(
+    z.object({
+      group: z.record(z.string(), z.unknown()),
+      members: z.array(registrationSchema),
+      placement: z.record(z.string(), z.unknown()),
+    }),
+  ),
+  rooms: z.array(
+    z.object({
+      room: z.object({
+        id: z.string(),
+        eventHotelId: z.string(),
+        label: z.string(),
+        capacity: z.number().nullable(),
+      }),
+      occupants: z.array(
+        z.object({
+          id: z.string(),
+          roomId: z.string(),
+          registrationId: z.string(),
+          assignedBy: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** `OperationalParticipant` — src/app/accommodation/viewFns.ts */
+export const operationalParticipantSchema = z.object({
+  registration: registrationSchema,
+  participant: participantProfileSchema.nullable(),
+  guardian: z
+    .object({
+      subject: z.string(),
+      name: z.string().nullable(),
+      phone: z.string().nullable(),
+    })
+    .nullable(),
+  school: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      settlement: z.string(),
+    })
+    .nullable(),
+  travelGroup: z.object({ id: z.string(), name: z.string() }).nullable(),
+  hotel: z
+    .object({
+      eventHotelId: z.string(),
+      hotelId: z.string(),
+      name: z.string(),
+    })
+    .nullable(),
+  room: z.object({ id: z.string(), label: z.string() }).nullable(),
+  bus: z.object({ id: z.string(), name: z.string() }).nullable(),
+  logistics: z.object({
+    willAttend: z.boolean(),
+    boardedAt: z.date().nullable(),
+    arrivedAt: z.date().nullable(),
+    badgeIssuedAt: z.date().nullable(),
+    status: z.enum(["not_boarded", "boarded", "arrived", "not_coming"]),
+  }),
+  payment: z.object({
+    accommodationStatus: z.string().nullable(),
+    transportStatus: z.string().nullable(),
+  }),
+});
+
+/** `OperationalView` — src/app/accommodation/viewFns.ts */
+export const operationalViewSchema = z.object({
+  participants: z.array(operationalParticipantSchema),
+  totals: z.object({
+    total: z.number().int(),
+    willAttend: z.number().int(),
+    notComing: z.number().int(),
+    boarded: z.number().int(),
+    arrived: z.number().int(),
+    badgesIssued: z.number().int(),
+    needAccommodation: z.number().int(),
+    organisedTransport: z.number().int(),
+  }),
+});
+
+/** Result of `setRoomOccupantsFn` — src/app/accommodation/inventoryFns.ts */
+export const roomOccupantsResultSchema = z.object({
+  occupants: z.number().int().nonnegative(),
+});
+
+/** Result of `syncTravelGroupsFn` — src/app/accommodation/travelGroupFns.ts */
+export const travelGroupSyncResultSchema = z.object({
+  groups: z.array(z.record(z.string(), z.unknown())),
+  created: z.number().int().nonnegative(),
+});
+
 /** `CopyScoringConfigResult` — src/app/scoring/copyScoringConfigFn.ts */
 export const copyScoringConfigResultSchema = z.object({
   phases: z.number().int().nonnegative(),

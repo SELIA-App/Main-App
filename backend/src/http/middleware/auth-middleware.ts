@@ -112,6 +112,31 @@ export function requireUser() {
 }
 
 /**
+ * Authorizes a request against ANY ONE of the given scopes (`requireScopes` is
+ * all-of; this is one-of). Needed where several roles legitimately read the same
+ * resource — e.g. the accommodation participant projection, which the admin,
+ * hotel, bus and admissioner views all render with different columns.
+ *
+ * Prefer `requireScopes` for writes: a route that any of four roles may *change*
+ * usually wants its own narrower scope instead.
+ */
+export function requireAnyScope(...allowed: string[]) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const principal = c.get("principal");
+
+    if (!principal) {
+      return c.json({ message: "Unauthorized" }, 401);
+    }
+
+    if (!allowed.some((scope) => principal.scopes.includes(scope))) {
+      return c.json({ message: "Forbidden" }, 403);
+    }
+
+    return next();
+  });
+}
+
+/**
  * Authorizes a request against required scopes. Runs after the global
  * authentication/gate. Returns 401 if unauthenticated, 403 if the principal
  * lacks any required scope.

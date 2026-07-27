@@ -1,0 +1,726 @@
+import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { z } from "zod";
+import {
+  addEventHotelFn,
+  createBusFn,
+  createHotelFn,
+  deleteBusFn,
+  listBusesFn,
+  listEventHotelsFn,
+  listHotelsFn,
+  removeEventHotelFn,
+  updateBusFn,
+  updateEventHotelFn,
+  updateHotelFn,
+} from "../../app/accommodation/inventoryFns";
+import {
+  assignBusFn,
+  commitPlacementRunFn,
+  discardPlacementRunFn,
+  listPlacementRunsFn,
+  moveGroupPlacementFn,
+  previewPlacementFn,
+  startPlacementRunFn,
+} from "../../app/accommodation/placementFns";
+import {
+  assignTravelGroupFn,
+  listHotelGroupsFn,
+  listTravelGroupsFn,
+} from "../../app/accommodation/travelGroupFns";
+import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
+import {
+  assignBusBodySchema,
+  assignTravelGroupBodySchema,
+  busSchema,
+  createBusBodySchema,
+  createEventHotelBodySchema,
+  createHotelInputSchema,
+  eventHotelSchema,
+  groupPlacementSchema,
+  hotelSchema,
+  moveGroupPlacementBodySchema,
+  placementDiffSchema,
+  placementRunSchema,
+  startPlacementRunBodySchema,
+  updateBusSchema,
+  updateEventHotelSchema,
+  updateHotelSchema,
+} from "../../core";
+import { requireScopes } from "../middleware/auth-middleware";
+import {
+  bearer,
+  envelope,
+  errors,
+  noContent,
+  pathParam,
+  Tags,
+  validateJson,
+} from "../openapi/helpers";
+import {
+  hotelGroupsViewSchema,
+  travelGroupWithMembersSchema,
+} from "../openapi/schemas";
+import type { AppEnv } from "../types";
+
+/**
+ * Admin surface for accommodation & logistics: hotel/room/coach inventory, travel
+ * groups, and the placement run lifecycle. All under `manage:accommodation`.
+ *
+ * The placement flow is deliberately two-step — `POST …/placement-runs` computes
+ * and stores a proposal without touching anything, and `…/commit` applies it — so
+ * a re-run can never silently reshuffle a half-organised event. See
+ * docs/accommodation-phase0.md.
+ */
+export function accommodationRoutes(dependencies: ServerDependencies) {
+  return (
+    new Hono<AppEnv>()
+      // --- Hotel catalog ---------------------------------------------------
+      .get(
+        "/hotels",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List the hotel catalog",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          responses: {
+            200: envelope("Hotels", "hotels", z.array(hotelSchema)),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => c.json({ hotels: await listHotelsFn(dependencies) }),
+      )
+
+      .post(
+        "/hotels",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Add a hotel to the catalog",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          responses: {
+            201: envelope("Created hotel", "hotel", hotelSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            409: errors[409]("A hotel with that name already exists"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(createHotelInputSchema, "Invalid hotel"),
+        async (c) => {
+          const hotel = await createHotelFn(c.req.valid("json"), dependencies);
+          return c.json({ hotel }, 201);
+        },
+      )
+
+      .patch(
+        "/hotels/:hotelId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Update a catalog hotel",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [pathParam("hotelId", "Hotel id.")],
+          responses: {
+            200: envelope("Updated hotel", "hotel", hotelSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Hotel"),
+            409: errors[409]("A hotel with that name already exists"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(updateHotelSchema, "Invalid update"),
+        async (c) => {
+          const hotel = await updateHotelFn(
+            { id: c.req.param("hotelId"), input: c.req.valid("json") },
+            dependencies,
+          );
+          return c.json({ hotel });
+        },
+      )
+
+      // --- Per-event hotels ------------------------------------------------
+      .get(
+        "/events/:eventId/hotels",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List an event's hotels and their capacity",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("Event hotels", "eventHotels", z.array(eventHotelSchema)),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) =>
+          c.json({
+            eventHotels: await listEventHotelsFn(
+              { eventId: c.req.param("eventId") },
+              dependencies,
+            ),
+          }),
+      )
+
+      .post(
+        "/events/:eventId/hotels",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Add a hotel to an event, with its allotment",
+          description:
+            "Requires scope `manage:accommodation`. A null capacity means unbounded.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            201: envelope("Added hotel", "eventHotel", eventHotelSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Hotel"),
+            409: errors[409]("Hotel is already part of this event"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(createEventHotelBodySchema, "Invalid event hotel"),
+        async (c) => {
+          const eventHotel = await addEventHotelFn(
+            { eventId: c.req.param("eventId"), input: c.req.valid("json") },
+            dependencies,
+          );
+          return c.json({ eventHotel }, 201);
+        },
+      )
+
+      .patch(
+        "/events/:eventId/hotels/:eventHotelId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Change a hotel's allotment or display order",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("eventHotelId", "Event-hotel id."),
+          ],
+          responses: {
+            200: envelope("Updated", "eventHotel", eventHotelSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Event hotel"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(updateEventHotelSchema, "Invalid update"),
+        async (c) => {
+          const eventHotel = await updateEventHotelFn(
+            {
+              eventId: c.req.param("eventId"),
+              eventHotelId: c.req.param("eventHotelId"),
+              input: c.req.valid("json"),
+            },
+            dependencies,
+          );
+          return c.json({ eventHotel });
+        },
+      )
+
+      .delete(
+        "/events/:eventId/hotels/:eventHotelId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Remove a hotel from an event",
+          description:
+            "Requires scope `manage:accommodation`. Refused with 409 while groups " +
+            "are still placed there — move them first so nobody is silently unplaced.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("eventHotelId", "Event-hotel id."),
+          ],
+          responses: {
+            204: noContent,
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Event hotel"),
+            409: errors[409]("Groups are still placed in this hotel"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          await removeEventHotelFn(
+            {
+              eventId: c.req.param("eventId"),
+              eventHotelId: c.req.param("eventHotelId"),
+            },
+            dependencies,
+          );
+          return c.body(null, 204);
+        },
+      )
+
+      // --- Coaches ---------------------------------------------------------
+      .get(
+        "/events/:eventId/buses",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List an event's coaches",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("Buses", "buses", z.array(busSchema)),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) =>
+          c.json({
+            buses: await listBusesFn(
+              { eventId: c.req.param("eventId") },
+              dependencies,
+            ),
+          }),
+      )
+
+      .post(
+        "/events/:eventId/buses",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Add a coach to an event",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            201: envelope("Created bus", "bus", busSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            409: errors[409]("A coach with that name already exists"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(createBusBodySchema, "Invalid bus"),
+        async (c) => {
+          const bus = await createBusFn(
+            { eventId: c.req.param("eventId"), input: c.req.valid("json") },
+            dependencies,
+          );
+          return c.json({ bus }, 201);
+        },
+      )
+
+      .patch(
+        "/events/:eventId/buses/:busId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Update a coach",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("busId", "Bus id."),
+          ],
+          responses: {
+            200: envelope("Updated bus", "bus", busSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Bus"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(updateBusSchema, "Invalid update"),
+        async (c) => {
+          const bus = await updateBusFn(
+            {
+              eventId: c.req.param("eventId"),
+              busId: c.req.param("busId"),
+              input: c.req.valid("json"),
+            },
+            dependencies,
+          );
+          return c.json({ bus });
+        },
+      )
+
+      .delete(
+        "/events/:eventId/buses/:busId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Delete a coach",
+          description:
+            "Requires scope `manage:accommodation`. Refused with 409 while " +
+            "passengers are still assigned.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("busId", "Bus id."),
+          ],
+          responses: {
+            204: noContent,
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Bus"),
+            409: errors[409]("Passengers are still assigned to this coach"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          await deleteBusFn(
+            { eventId: c.req.param("eventId"), busId: c.req.param("busId") },
+            dependencies,
+          );
+          return c.body(null, 204);
+        },
+      )
+
+      .patch(
+        "/events/:eventId/participants/:registrationId/bus",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Put a participant on a coach by hand (or take them off)",
+          description:
+            "Requires scope `manage:accommodation`. Recorded as a manual, pinned " +
+            "assignment so the next incremental run honours it. Send `busId: null` " +
+            "to release the seat.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            204: noContent,
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration or bus"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(assignBusBodySchema, "Invalid bus assignment"),
+        async (c) => {
+          const body = c.req.valid("json");
+          await assignBusFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              busId: body.busId,
+              pinned: body.pinned,
+            },
+            dependencies,
+          );
+          return c.body(null, 204);
+        },
+      )
+
+      // --- Travel groups ---------------------------------------------------
+      .get(
+        "/events/:eventId/travel-groups",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List travel groups with their members",
+          description:
+            "Requires scope `manage:accommodation`. Group rows are synced from " +
+            "the event's registrations on read, so late registrations always appear. " +
+            "Membership is derived from each registration's school (with overrides).",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope(
+              "Travel groups",
+              "travelGroups",
+              z.array(travelGroupWithMembersSchema),
+            ),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) =>
+          c.json({
+            travelGroups: await listTravelGroupsFn(
+              { eventId: c.req.param("eventId") },
+              dependencies,
+            ),
+          }),
+      )
+
+      .patch(
+        "/events/:eventId/participants/:registrationId/travel-group",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Move a participant into a specific travel group",
+          description:
+            "Requires scope `manage:accommodation`. Send `travelGroupId: null` to " +
+            "drop the override and fall back to the derived (school-based) group.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            204: noContent,
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration or travel group"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(assignTravelGroupBodySchema, "Invalid group assignment"),
+        async (c) => {
+          await assignTravelGroupFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              travelGroupId: c.req.valid("json").travelGroupId,
+              assignedBy: c.get("principal").subject,
+            },
+            dependencies,
+          );
+          return c.body(null, 204);
+        },
+      )
+
+      // --- The placement board + run lifecycle -----------------------------
+      .get(
+        "/events/:eventId/accommodation/board",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Hotels with their placed groups and rooms",
+          description:
+            "Requires scope `manage:accommodation`. Backs the admin " +
+            "'hotels & groups' board.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("Board", "board", z.array(hotelGroupsViewSchema)),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) =>
+          c.json({
+            board: await listHotelGroupsFn(
+              { eventId: c.req.param("eventId") },
+              dependencies,
+            ),
+          }),
+      )
+
+      .post(
+        "/events/:eventId/accommodation/placement-preview",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Compute a placement proposal without storing it",
+          description:
+            "Requires scope `manage:accommodation`. Writes nothing at all — not " +
+            "even a run record. Use `placement-runs` when the proposal should be " +
+            "reviewable and committable.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("Proposal", "diff", placementDiffSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(startPlacementRunBodySchema, "Invalid placement params"),
+        async (c) =>
+          c.json({
+            diff: await previewPlacementFn(
+              {
+                eventId: c.req.param("eventId"),
+                params: c.req.valid("json"),
+              },
+              dependencies,
+            ),
+          }),
+      )
+
+      .get(
+        "/events/:eventId/accommodation/placement-runs",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List placement runs (newest first)",
+          description: "Requires scope `manage:accommodation`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("Runs", "runs", z.array(placementRunSchema)),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) =>
+          c.json({
+            runs: await listPlacementRunsFn(
+              { eventId: c.req.param("eventId") },
+              dependencies,
+            ),
+          }),
+      )
+
+      .post(
+        "/events/:eventId/accommodation/placement-runs",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Start a placement run (dry run)",
+          description:
+            "Requires scope `manage:accommodation`. Computes a proposal and stores " +
+            "it as `proposed` — **no placements are written**. Review the diff, then " +
+            "commit or discard it.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            201: envelope("Proposed run", "run", placementRunSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(startPlacementRunBodySchema, "Invalid placement params"),
+        async (c) => {
+          const run = await startPlacementRunFn(
+            {
+              eventId: c.req.param("eventId"),
+              params: c.req.valid("json"),
+              createdBy: c.get("principal").subject,
+            },
+            dependencies,
+          );
+          return c.json({ run }, 201);
+        },
+      )
+
+      .post(
+        "/events/:eventId/accommodation/placement-runs/:runId/commit",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Apply a proposed run",
+          description:
+            "Requires scope `manage:accommodation`. Applies the stored proposal " +
+            "verbatim — what was reviewed is what is written — inside one " +
+            "transaction. Room assignments invalidated by a hotel move are cleared.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("runId", "Placement run id."),
+          ],
+          responses: {
+            200: envelope("Committed run", "run", placementRunSchema),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Placement run"),
+            409: errors[409]("Run is no longer proposed"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          // Multi-write: placements, coach seats and room deletions must land
+          // together, or a half-applied proposal would leave the event
+          // inconsistent with the run record.
+          const { run } = await dependencies.unitOfWork.run((scope) =>
+            commitPlacementRunFn(
+              {
+                eventId: c.req.param("eventId"),
+                runId: c.req.param("runId"),
+                committedAt: new Date(),
+              },
+              scope,
+            ),
+          );
+          return c.json({ run });
+        },
+      )
+
+      .post(
+        "/events/:eventId/accommodation/placement-runs/:runId/discard",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Discard a proposed run",
+          description:
+            "Requires scope `manage:accommodation`. Leaves placements untouched.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("runId", "Placement run id."),
+          ],
+          responses: {
+            200: envelope("Discarded run", "run", placementRunSchema),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Placement run"),
+            409: errors[409]("Run is no longer proposed"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          const run = await discardPlacementRunFn(
+            {
+              eventId: c.req.param("eventId"),
+              runId: c.req.param("runId"),
+            },
+            dependencies,
+          );
+          return c.json({ run });
+        },
+      )
+
+      .patch(
+        "/events/:eventId/accommodation/placements/:travelGroupId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Move a group to another hotel by hand",
+          description:
+            "Requires scope `manage:accommodation`. Recorded as manual and pinned " +
+            "by default, so the next incremental run treats it as fixed input. The " +
+            "group's room assignments in the old hotel are cleared.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("travelGroupId", "Travel group id."),
+          ],
+          responses: {
+            200: envelope("Placement", "placement", groupPlacementSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Hotel is not part of this event"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(moveGroupPlacementBodySchema, "Invalid move"),
+        async (c) => {
+          const body = c.req.valid("json");
+          // Read-then-write across two tables (rooms cleared + placement set).
+          const placement = await dependencies.unitOfWork.run((scope) =>
+            moveGroupPlacementFn(
+              {
+                eventId: c.req.param("eventId"),
+                travelGroupId: c.req.param("travelGroupId"),
+                eventHotelId: body.eventHotelId,
+                pinned: body.pinned,
+              },
+              scope,
+            ),
+          );
+          return c.json({ placement });
+        },
+      )
+  );
+}

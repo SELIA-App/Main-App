@@ -62,7 +62,28 @@ Not everything is scope-gated. The endpoints fall into three tiers:
 - **Any logged-in user (no scope):** self-registration
   (`POST /events/:id/registrations`). Being an authenticated **user** principal
   is enough (service/M2M tokens are rejected). **Participants need no Logto role.**
-- **Scoped (roles required):** admins and other services only — see below.
+- **Scoped (roles required):** admins, operational staff and other services only — see below.
+
+### Accommodation & logistics: capability scoping, not row scoping
+
+The four operational views (admin / hotel / bus / admissioner) get **four
+separate scopes**, but **none of them is restricted to a particular hotel or
+coach**. A hotel account can read and edit rooms in *every* hotel of the event;
+the hotel selector in the UI is a filter, not a permission boundary. There is
+deliberately no user→hotel binding table.
+
+What the scopes do separate is *capability*: a coach conductor cannot mark people
+arrived, an admissioner cannot rewrite rooms, and neither can run the placement
+algorithm. The one shared read is
+`GET /events/:eventId/accommodation/participants`, which all four roles reach via
+`requireAnyScope(...)` (one-of) rather than `requireScopes(...)` (all-of) — the
+views render the same population with different columns.
+
+Two writes are intentionally shared, because more than one desk legitimately
+performs them: `…/attendance-intent` (admin, hotel, admissioner) and `…/payment`
+(admin, hotel, bus).
+
+See `docs/accommodation-phase0.md` for the reasoning and the open questions.
 
 So a brand-new Logto user can browse events and register themselves immediately;
 you only assign roles to **admins** and **service** apps.
@@ -76,6 +97,12 @@ you only assign roles to **admins** and **service** apps.
 | `manage:events` | Administer events + categories, list all events. |
 | `manage:registrations` | Browse event participants (admin). |
 | `manage:scores` | Create/update scores (judges). |
+| `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
+| `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory, travel groups, run and commit placement. |
+| `manage:accommodation:rooms` | Hotel reception: create rooms and set who sleeps in them. |
+| `manage:boarding` | Bus staff: mark participants aboard a coach. |
+| `manage:arrivals` | Admissioner desk: set arrival status and record badge handovers. |
+| `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
 
 (The event/category/school catalog is public — no `read:events` scope exists.)
 
@@ -94,9 +121,18 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores` (+ `read:registrations`, `read:scores` if desired) |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
-| Service consumer (other microservice, M2M) | `read:registrations`, `read:scores` |
+| Hotel reception | `manage:accommodation:rooms` |
+| Bus staff | `manage:boarding` |
+| Admissioner (arrivals desk) | `manage:arrivals` |
+| Service consumer (other microservice, M2M) | `read:registrations`, `read:scores`, `read:accommodation` |
+| Automatic scoring service (Git Gate / Moodle, M2M) | `write:scores:external` |
+
+The three operational roles are expected to be **shared accounts** (one login per
+desk, as the legacy system used), but nothing in the model assumes it — assigning
+the same role to individual staff users works unchanged and gives better audit
+trails, since every write records the acting subject.
 
 Assign the admin role to your organizers in the Logto console. The mapping lives
 in Logto, not in code.

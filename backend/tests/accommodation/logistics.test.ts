@@ -1,0 +1,276 @@
+import { describe, expect, test } from "bun:test";
+import {
+  issueBadgeFn,
+  setArrivalStatusFn,
+  setAttendanceIntentFn,
+  setBoardingFn,
+  setParticipantPaymentFn,
+} from "../../src/app/accommodation/logisticsFns";
+import { deriveArrivalStatus } from "../../src/core";
+import { makeAccommodationDeps, registration } from "./fakes";
+
+/**
+ * Presence is stored as orthogonal facts and projected onto the UI's single
+ * status (docs/accommodation-phase0.md Q16/Q17). These specs pin the projection
+ * in both directions, and the isolation between the views that share the row.
+ */
+
+const EVENT = "event-1";
+const AT = new Date("2026-08-01T08:00:00Z");
+
+const setup = () =>
+  makeAccommodationDeps({
+    registrations: [
+      registration({ id: "r1" }),
+      registration({ id: "r2", eventId: "other-event" }),
+    ],
+  });
+
+describe("deriveArrivalStatus", () => {
+  test("projects the four legacy states", () => {
+    expect(
+      deriveArrivalStatus({ willAttend: true, boardedAt: null, arrivedAt: null }),
+    ).toBe("not_boarded");
+    expect(
+      deriveArrivalStatus({ willAttend: true, boardedAt: AT, arrivedAt: null }),
+    ).toBe("boarded");
+    expect(
+      deriveArrivalStatus({ willAttend: true, boardedAt: AT, arrivedAt: AT }),
+    ).toBe("arrived");
+    expect(
+      deriveArrivalStatus({ willAttend: false, boardedAt: null, arrivedAt: null }),
+    ).toBe("not_coming");
+  });
+
+  test("not-coming outranks any stamp, arrival outranks boarding", () => {
+    expect(
+      deriveArrivalStatus({ willAttend: false, boardedAt: AT, arrivedAt: AT }),
+    ).toBe("not_coming");
+    expect(
+      deriveArrivalStatus({ willAttend: true, boardedAt: null, arrivedAt: AT }),
+    ).toBe("arrived");
+  });
+});
+
+describe("setArrivalStatusFn", () => {
+  const cases = [
+    "not_boarded",
+    "boarded",
+    "arrived",
+    "not_coming",
+  ] as const;
+
+  for (const status of cases) {
+    test(`round-trips "${status}" through the stored facts`, async () => {
+      const { dependencies } = setup();
+      const state = await setArrivalStatusFn(
+        {
+          eventId: EVENT,
+          registrationId: "r1",
+          status,
+          actor: "desk",
+          at: AT,
+        },
+        dependencies,
+      );
+
+      expect(deriveArrivalStatus(state)).toBe(status);
+    });
+  }
+
+  test("marking arrived keeps an earlier boarding stamp", async () => {
+    // Someone who boarded a coach and then arrived is both.
+    const { dependencies } = setup();
+    await setBoardingFn(
+      { eventId: EVENT, registrationId: "r1", boarded: true, actor: "bus", at: AT },
+      dependencies,
+    );
+    const state = await setArrivalStatusFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        status: "arrived",
+        actor: "desk",
+        at: AT,
+      },
+      dependencies,
+    );
+
+    expect(state.boardedAt).toEqual(AT);
+    expect(state.boardedBy).toBe("bus");
+    expect(state.arrivedAt).toEqual(AT);
+  });
+
+  test("not_boarded undoes a mis-scan", async () => {
+    const { dependencies } = setup();
+    await setBoardingFn(
+      { eventId: EVENT, registrationId: "r1", boarded: true, actor: "bus", at: AT },
+      dependencies,
+    );
+    const state = await setArrivalStatusFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        status: "not_boarded",
+        actor: "desk",
+        at: AT,
+      },
+      dependencies,
+    );
+
+    expect(state.boardedAt).toBeNull();
+    expect(state.arrivedAt).toBeNull();
+  });
+
+  test("a registration from another event is rejected", async () => {
+    const { dependencies } = setup();
+    await expect(
+      setArrivalStatusFn(
+        {
+          eventId: EVENT,
+          registrationId: "r2",
+          status: "arrived",
+          actor: "desk",
+          at: AT,
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(/not found in this event/i);
+  });
+});
+
+describe("view isolation on the shared row", () => {
+  test("boarding does not clobber an arrival recorded at the desk", async () => {
+    // Both views write one participant_logistics row; the partial upsert is what
+    // keeps them from overwriting each other.
+    const { dependencies } = setup();
+
+    await setArrivalStatusFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        status: "arrived",
+        actor: "desk",
+        at: AT,
+      },
+      dependencies,
+    );
+    const state = await setBoardingFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        boarded: true,
+        actor: "bus",
+        at: AT,
+      },
+      dependencies,
+    );
+
+    expect(state.arrivedAt).toEqual(AT);
+    expect(state.arrivedBy).toBe("desk");
+    expect(state.boardedAt).toEqual(AT);
+  });
+
+  test("the attendance toggle leaves presence stamps alone", async () => {
+    const { dependencies } = setup();
+    await setBoardingFn(
+      { eventId: EVENT, registrationId: "r1", boarded: true, actor: "bus", at: AT },
+      dependencies,
+    );
+    const state = await setAttendanceIntentFn(
+      { eventId: EVENT, registrationId: "r1", willAttend: false },
+      dependencies,
+    );
+
+    expect(state.willAttend).toBe(false);
+    expect(state.boardedAt).toEqual(AT);
+  });
+});
+
+describe("issueBadgeFn", () => {
+  test("issuing a badge also marks the participant arrived", async () => {
+    // You cannot collect a badge without being there.
+    const { dependencies } = setup();
+    const state = await issueBadgeFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        issued: true,
+        actor: "desk",
+        at: AT,
+      },
+      dependencies,
+    );
+
+    expect(state.badgeIssuedAt).toEqual(AT);
+    expect(state.badgeIssuedBy).toBe("desk");
+    expect(deriveArrivalStatus(state)).toBe("arrived");
+  });
+
+  test("un-issuing clears only the badge, not the arrival", async () => {
+    const { dependencies } = setup();
+    await issueBadgeFn(
+      { eventId: EVENT, registrationId: "r1", issued: true, actor: "desk", at: AT },
+      dependencies,
+    );
+    const state = await issueBadgeFn(
+      { eventId: EVENT, registrationId: "r1", issued: false, actor: "desk", at: AT },
+      dependencies,
+    );
+
+    expect(state.badgeIssuedAt).toBeNull();
+    expect(deriveArrivalStatus(state)).toBe("arrived");
+  });
+});
+
+describe("setParticipantPaymentFn", () => {
+  test("the coach conductor's write leaves the hotel desk's alone", async () => {
+    const { dependencies } = setup();
+
+    await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { accommodationStatus: "bank_transfer" },
+        actor: "hotel",
+      },
+      dependencies,
+    );
+    const payment = await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { transportStatus: "cash" },
+        actor: "bus",
+      },
+      dependencies,
+    );
+
+    expect(payment.accommodationStatus).toBe("bank_transfer");
+    expect(payment.transportStatus).toBe("cash");
+  });
+
+  test("an explicit null clears a status back to not-set", async () => {
+    const { dependencies } = setup();
+    await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { transportStatus: "cash" },
+        actor: "bus",
+      },
+      dependencies,
+    );
+    const payment = await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { transportStatus: null },
+        actor: "bus",
+      },
+      dependencies,
+    );
+
+    expect(payment.transportStatus).toBeNull();
+  });
+});

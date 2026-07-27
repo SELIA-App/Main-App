@@ -100,6 +100,55 @@ Mirror the registration module as a vertical slice:
    and shows up in the generated OpenAPI document from the same Zod schemas. See
    the "Adding or changing an HTTP route" section in the repo-root `CLAUDE.md`.
 
+### The accommodation & logistics module
+
+Built from migration `0009` onward. It owns hotel/room inventory, the placement
+of school groups into hotels, coaches and boarding, day-of presence/badges, and
+(pragmatically — see below) payment state. Its tables: `hotels`, `event_hotels`,
+`rooms`, `travel_groups`, `travel_group_overrides`, `placement_runs`,
+`group_placements`, `room_assignments`, `buses`, `bus_assignments`,
+`participant_logistics`, `participant_payments`. Entities live in
+`core/entities/accommodation/`.
+
+Three shape decisions worth knowing before touching it — the full reasoning and
+the still-open questions are in
+[accommodation-phase0.md](./accommodation-phase0.md):
+
+- **A `travel_group` is a school's whole travelling party** (students, teachers,
+  parents, drivers) and is the **unit of placement** — never split across hotels.
+  Its *membership is derived* from `registrations.school_id` at read time rather
+  than stored, so it cannot go stale; `travel_group_overrides` is the single
+  documented exception. Do not confuse it with `participant_groups`, which is a
+  **scoring** team scoped to one category.
+- **Placement is a dry run first.** A `placement_run` stores its params and the
+  resulting diff with status `proposed` and writes nothing; committing applies it.
+  Manual/pinned placements are fixed input to an `incremental` re-run and still
+  consume capacity. This is what makes re-running safe.
+- **Presence is orthogonal facts, not a status enum** (`will_attend`,
+  `boarded_at`, `arrived_at`), projected onto the UI's single status by
+  `deriveArrivalStatus`. `will_attend = false` is a staff-set logistics flag and
+  is deliberately **not** `registrations.status = "cancelled"`.
+
+`participant_payments` is finance state, not accommodation state. It lives here
+only because the bus and hotel views cannot function without it, and it is
+isolated in its own table so it can be extracted wholesale if a finance domain
+appears.
+
+Its HTTP surface is three route files, split by the role that uses them rather
+than by aggregate — `accommodation-routes.ts` (admin: inventory, travel groups,
+the run lifecycle), `accommodation-hotel-routes.ts` (rooms and occupancy), and
+`accommodation-ops-routes.ts` (the shared participant projection plus the day-of
+writes). Scopes separate **capability, not rows**: no role is restricted to one
+hotel or coach. The shared read uses `requireAnyScope(...)` (one-of) instead of
+`requireScopes(...)` (all-of), because all four views render the same population
+with different columns. See `docs/logto-setup.md` for the scope table.
+
+The placement engine itself (`app/accommodation/computePlacement.ts`) and the
+group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no
+I/O**, mirroring `computeCategoryResults` in the scoring module — snapshot in,
+proposal out, no clock and no randomness, so the same input always yields the
+same diff. That is what makes a dry run trustworthy.
+
 Reference another domain **by id** and read it **through its repository port** —
 never by joining across domain tables in `app/` code. Keep foreign keys within a
 domain. Later extraction then means swapping the in-process repository for an M2M

@@ -1,0 +1,82 @@
+import { z } from "zod";
+import { baseEntitySchema } from "../base";
+import { transportationTypeSchema } from "../registration";
+import { placementSourceSchema } from "./placement";
+
+/**
+ * An organised coach for one event. `transportationType` reuses the registration
+ * enum so a coach is matched to the participants who chose that route; only the
+ * `organized_*` values are meaningful here (`personal` means the participant
+ * needs no coach at all).
+ */
+export const busDataSchema = z.object({
+  eventId: z.uuid(),
+  /** Operator/vehicle name as the staff know it, e.g. "ТрансКостя". */
+  name: z.string().min(1),
+  operator: z.string().nullable(),
+  capacity: z.number().int().positive().nullable(),
+  transportationType: transportationTypeSchema,
+  departurePoint: z.string().nullable(),
+  departsAt: z.date().nullable(),
+});
+export type BusData = z.infer<typeof busDataSchema>;
+
+export const busSchema = baseEntitySchema.merge(busDataSchema);
+export type Bus = z.infer<typeof busSchema>;
+
+export const createBusInputSchema = z.object({
+  eventId: z.uuid(),
+  name: z.string().min(1),
+  operator: z.string().nullish(),
+  capacity: z.number().int().positive().nullish(),
+  transportationType: transportationTypeSchema,
+  departurePoint: z.string().nullish(),
+  departsAt: z.coerce.date().nullish(),
+});
+export type CreateBusInput = z.infer<typeof createBusInputSchema>;
+
+/** Create-bus body: `eventId` comes from the path. */
+export const createBusBodySchema = createBusInputSchema.omit({ eventId: true });
+export type CreateBusBody = z.infer<typeof createBusBodySchema>;
+
+export const updateBusSchema = createBusBodySchema.partial();
+export type UpdateBus = z.infer<typeof updateBusSchema>;
+
+/**
+ * Which coach a participant travels on. Per-participant (a group can legitimately
+ * split across coaches), though the algorithm proposes it group-first so a school
+ * travels together where it can.
+ */
+export const busAssignmentDataSchema = z.object({
+  eventId: z.uuid(),
+  registrationId: z.uuid(),
+  busId: z.uuid(),
+  source: placementSourceSchema,
+  pinned: z.boolean(),
+  runId: z.uuid().nullable(),
+});
+export type BusAssignmentData = z.infer<typeof busAssignmentDataSchema>;
+
+export const busAssignmentSchema = baseEntitySchema.merge(
+  busAssignmentDataSchema,
+);
+export type BusAssignment = z.infer<typeof busAssignmentSchema>;
+
+export const createBusAssignmentInputSchema = z.object({
+  eventId: z.uuid(),
+  registrationId: z.uuid(),
+  busId: z.uuid(),
+  source: placementSourceSchema.default("algorithm"),
+  pinned: z.boolean().default(false),
+  runId: z.uuid().nullish(),
+});
+export type CreateBusAssignmentInput = z.infer<
+  typeof createBusAssignmentInputSchema
+>;
+
+/** Operator putting a participant on a coach by hand, or taking them off. */
+export const assignBusBodySchema = z.object({
+  busId: z.uuid().nullable(),
+  pinned: z.boolean().default(true),
+});
+export type AssignBusBody = z.infer<typeof assignBusBodySchema>;

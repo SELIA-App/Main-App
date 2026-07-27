@@ -16,6 +16,9 @@ import { Tags } from "./openapi/helpers";
 import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
 import { requestContextMiddleware } from "./middleware/request-context-middleware";
+import { accommodationHotelRoutes } from "./routes/accommodation-hotel-routes";
+import { accommodationOpsRoutes } from "./routes/accommodation-ops-routes";
+import { accommodationRoutes } from "./routes/accommodation-routes";
 import { categoryRoutes } from "./routes/category-routes";
 import { eventRoutes } from "./routes/event-routes";
 import { eventTypeRoutes } from "./routes/event-type-routes";
@@ -120,6 +123,9 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", scoringConfigRoutes(dependencies))
       .route("/", scoringResultsRoutes(dependencies))
       .route("/", scoringIngestRoutes(dependencies))
+      .route("/", accommodationRoutes(dependencies))
+      .route("/", accommodationHotelRoutes(dependencies))
+      .route("/", accommodationOpsRoutes(dependencies))
   );
 }
 

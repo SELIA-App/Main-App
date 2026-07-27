@@ -14,6 +14,20 @@ import type {
 } from "../repositories/school-repository";
 import type { ScoreRepository } from "../repositories/score-repository";
 import type { SubcategoryRepository } from "../repositories/subcategory-repository";
+import type {
+  BusAssignmentRepository,
+  BusRepository,
+  EventHotelRepository,
+  GroupPlacementRepository,
+  HotelRepository,
+  ParticipantLogisticsRepository,
+  ParticipantPaymentRepository,
+  PlacementRunRepository,
+  RoomAssignmentRepository,
+  RoomRepository,
+  TravelGroupOverrideRepository,
+  TravelGroupRepository,
+} from "../repositories/accommodation-repository";
 import type { TransactionOptions } from "./database-service";
 
 /**
@@ -40,6 +54,19 @@ export interface TransactionScope {
   eventScoringConfigRepository: EventScoringConfigRepository;
   juryAssignmentRepository: JuryAssignmentRepository;
   participantGroupRepository: ParticipantGroupRepository;
+  // Accommodation & logistics
+  hotelRepository: HotelRepository;
+  eventHotelRepository: EventHotelRepository;
+  roomRepository: RoomRepository;
+  roomAssignmentRepository: RoomAssignmentRepository;
+  travelGroupRepository: TravelGroupRepository;
+  travelGroupOverrideRepository: TravelGroupOverrideRepository;
+  groupPlacementRepository: GroupPlacementRepository;
+  placementRunRepository: PlacementRunRepository;
+  busRepository: BusRepository;
+  busAssignmentRepository: BusAssignmentRepository;
+  participantLogisticsRepository: ParticipantLogisticsRepository;
+  participantPaymentRepository: ParticipantPaymentRepository;
 }
 
 /**

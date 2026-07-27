@@ -1,0 +1,228 @@
+import {
+  DomainError,
+  deriveArrivalStatus,
+  type ArrivalStatus,
+  type ParticipantLogistics,
+  type ParticipantLogisticsRepository,
+  type ParticipantPayment,
+  type ParticipantPaymentRepository,
+  type RegistrationRepository,
+  type SetParticipantPaymentBody,
+  type UpsertParticipantLogisticsInput,
+} from "../../core";
+
+/** The registration isn't part of the event whose view is writing to it. */
+export class LogisticsRegistrationNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor(message = "Registration not found in this event") {
+    super(message);
+  }
+}
+
+interface LogisticsDeps {
+  registrationRepository: RegistrationRepository;
+  participantLogisticsRepository: ParticipantLogisticsRepository;
+}
+
+async function assertRegistrationInEvent(
+  eventId: string,
+  registrationId: string,
+  dependencies: { registrationRepository: RegistrationRepository },
+): Promise<void> {
+  const registration =
+    await dependencies.registrationRepository.get(registrationId);
+  if (!registration || registration.eventId !== eventId) {
+    throw new LogisticsRegistrationNotFoundError();
+  }
+}
+
+/**
+ * Writes only the fields it is given. Every operational view shares one
+ * `participant_logistics` row, so a partial upsert is what keeps the bus staff's
+ * boarding stamp from clobbering the admissioner's arrival stamp.
+ */
+async function writeState(
+  payload: { eventId: string; registrationId: string },
+  state: Omit<UpsertParticipantLogisticsInput, "eventId" | "registrationId">,
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  await assertRegistrationInEvent(
+    payload.eventId,
+    payload.registrationId,
+    dependencies,
+  );
+  return dependencies.participantLogisticsRepository.upsertState({
+    eventId: payload.eventId,
+    registrationId: payload.registrationId,
+    ...state,
+  });
+}
+
+export function listLogisticsFn(
+  payload: { eventId: string },
+  dependencies: {
+    participantLogisticsRepository: ParticipantLogisticsRepository;
+  },
+): Promise<ParticipantLogistics[]> {
+  return dependencies.participantLogisticsRepository.listByEvent(payload.eventId);
+}
+
+/**
+ * The admissioner's dropdown. Projects the single UI status back onto the
+ * orthogonal facts — the inverse of {@link deriveArrivalStatus}, and the only
+ * place that inverse exists.
+ *
+ * `not_boarded` clears both stamps (it is the "undo" of a mis-scan);
+ * `arrived` deliberately leaves `boardedAt` alone, because someone who boarded
+ * and then arrived is both, and someone on their own transport is only arrived.
+ */
+export function setArrivalStatusFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    status: ArrivalStatus;
+    actor: string | null;
+    at: Date;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  const { status, actor, at } = payload;
+  switch (status) {
+    case "not_coming":
+      return writeState(payload, { willAttend: false }, dependencies);
+    case "arrived":
+      return writeState(
+        payload,
+        { willAttend: true, arrivedAt: at, arrivedBy: actor },
+        dependencies,
+      );
+    case "boarded":
+      return writeState(
+        payload,
+        {
+          willAttend: true,
+          boardedAt: at,
+          boardedBy: actor,
+          arrivedAt: null,
+          arrivedBy: null,
+        },
+        dependencies,
+      );
+    case "not_boarded":
+      return writeState(
+        payload,
+        {
+          willAttend: true,
+          boardedAt: null,
+          boardedBy: null,
+          arrivedAt: null,
+          arrivedBy: null,
+        },
+        dependencies,
+      );
+  }
+}
+
+/** The bus view marking someone aboard, or correcting a mis-scan. */
+export function setBoardingFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    boarded: boolean;
+    actor: string | null;
+    at: Date;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  return writeState(
+    payload,
+    payload.boarded
+      ? { boardedAt: payload.at, boardedBy: payload.actor }
+      : { boardedAt: null, boardedBy: null },
+    dependencies,
+  );
+}
+
+/** The hotel view's "ЩЕ ДОЙДЕ?" toggle. Not a registration cancellation. */
+export function setAttendanceIntentFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    willAttend: boolean;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  return writeState(payload, { willAttend: payload.willAttend }, dependencies);
+}
+
+/**
+ * Badge handover at the admissioner's desk. Issuing a badge also marks the
+ * participant arrived — you cannot collect one without being there — which is
+ * why the two are set together rather than left to the caller to remember.
+ */
+export function issueBadgeFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    issued: boolean;
+    actor: string | null;
+    at: Date;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  return writeState(
+    payload,
+    payload.issued
+      ? {
+          willAttend: true,
+          badgeIssuedAt: payload.at,
+          badgeIssuedBy: payload.actor,
+          arrivedAt: payload.at,
+          arrivedBy: payload.actor,
+        }
+      : { badgeIssuedAt: null, badgeIssuedBy: null },
+    dependencies,
+  );
+}
+
+// --- Payments --------------------------------------------------------------
+
+export function listPaymentsFn(
+  payload: { eventId: string },
+  dependencies: { participantPaymentRepository: ParticipantPaymentRepository },
+): Promise<ParticipantPayment[]> {
+  return dependencies.participantPaymentRepository.listByEvent(payload.eventId);
+}
+
+/**
+ * Records how a fee was settled. Fields are independent so the bus conductor can
+ * set transport without touching what the hotel desk recorded.
+ */
+export async function setParticipantPaymentFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    input: SetParticipantPaymentBody;
+    actor: string | null;
+  },
+  dependencies: {
+    registrationRepository: RegistrationRepository;
+    participantPaymentRepository: ParticipantPaymentRepository;
+  },
+): Promise<ParticipantPayment> {
+  await assertRegistrationInEvent(
+    payload.eventId,
+    payload.registrationId,
+    dependencies,
+  );
+  return dependencies.participantPaymentRepository.upsertState({
+    eventId: payload.eventId,
+    registrationId: payload.registrationId,
+    accommodationStatus: payload.input.accommodationStatus,
+    transportStatus: payload.input.transportStatus,
+    recordedBy: payload.actor,
+  });
+}
+
+/** Re-exported so views project status through the one canonical mapping. */
+export { deriveArrivalStatus };

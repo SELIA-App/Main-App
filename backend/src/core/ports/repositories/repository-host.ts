@@ -15,6 +15,20 @@ import type { PhaseRepository } from "./phase-repository";
 import type { EventScoringConfigRepository } from "./event-scoring-config-repository";
 import type { JuryAssignmentRepository } from "./jury-assignment-repository";
 import type { ParticipantGroupRepository } from "./participant-group-repository";
+import type {
+  BusAssignmentRepository,
+  BusRepository,
+  EventHotelRepository,
+  GroupPlacementRepository,
+  HotelRepository,
+  ParticipantLogisticsRepository,
+  ParticipantPaymentRepository,
+  PlacementRunRepository,
+  RoomAssignmentRepository,
+  RoomRepository,
+  TravelGroupOverrideRepository,
+  TravelGroupRepository,
+} from "./accommodation-repository";
 
 export interface RepositoryHost {
   getEventTypeRepository(databaseService: DatabaseService): EventTypeRepository;
@@ -45,4 +59,35 @@ export interface RepositoryHost {
   getParticipantGroupRepository(
     databaseService: DatabaseService,
   ): ParticipantGroupRepository;
+  // Accommodation & logistics
+  getHotelRepository(databaseService: DatabaseService): HotelRepository;
+  getEventHotelRepository(
+    databaseService: DatabaseService,
+  ): EventHotelRepository;
+  getRoomRepository(databaseService: DatabaseService): RoomRepository;
+  getRoomAssignmentRepository(
+    databaseService: DatabaseService,
+  ): RoomAssignmentRepository;
+  getTravelGroupRepository(
+    databaseService: DatabaseService,
+  ): TravelGroupRepository;
+  getTravelGroupOverrideRepository(
+    databaseService: DatabaseService,
+  ): TravelGroupOverrideRepository;
+  getGroupPlacementRepository(
+    databaseService: DatabaseService,
+  ): GroupPlacementRepository;
+  getPlacementRunRepository(
+    databaseService: DatabaseService,
+  ): PlacementRunRepository;
+  getBusRepository(databaseService: DatabaseService): BusRepository;
+  getBusAssignmentRepository(
+    databaseService: DatabaseService,
+  ): BusAssignmentRepository;
+  getParticipantLogisticsRepository(
+    databaseService: DatabaseService,
+  ): ParticipantLogisticsRepository;
+  getParticipantPaymentRepository(
+    databaseService: DatabaseService,
+  ): ParticipantPaymentRepository;
 }

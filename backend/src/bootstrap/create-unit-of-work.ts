@@ -34,6 +34,21 @@ export function createUnitOfWork(
       juryAssignmentRepository: repositoryHost.getJuryAssignmentRepository(tx),
       participantGroupRepository:
         repositoryHost.getParticipantGroupRepository(tx),
+      hotelRepository: repositoryHost.getHotelRepository(tx),
+      eventHotelRepository: repositoryHost.getEventHotelRepository(tx),
+      roomRepository: repositoryHost.getRoomRepository(tx),
+      roomAssignmentRepository: repositoryHost.getRoomAssignmentRepository(tx),
+      travelGroupRepository: repositoryHost.getTravelGroupRepository(tx),
+      travelGroupOverrideRepository:
+        repositoryHost.getTravelGroupOverrideRepository(tx),
+      groupPlacementRepository: repositoryHost.getGroupPlacementRepository(tx),
+      placementRunRepository: repositoryHost.getPlacementRunRepository(tx),
+      busRepository: repositoryHost.getBusRepository(tx),
+      busAssignmentRepository: repositoryHost.getBusAssignmentRepository(tx),
+      participantLogisticsRepository:
+        repositoryHost.getParticipantLogisticsRepository(tx),
+      participantPaymentRepository:
+        repositoryHost.getParticipantPaymentRepository(tx),
     };
   }
 

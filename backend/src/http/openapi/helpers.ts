@@ -23,6 +23,9 @@ export const Tags = {
   scoringConfig: "Scoring config",
   scoringResults: "Scoring results",
   scoringIngest: "Scoring ingest",
+  accommodation: "Accommodation (admin)",
+  accommodationHotel: "Accommodation (hotel)",
+  accommodationOps: "Accommodation (bus & arrivals)",
 } as const;
 
 /** Bearer (Logto access token) security requirement for protected routes. */
