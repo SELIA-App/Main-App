@@ -56,7 +56,12 @@ export function AccommodationLayout() {
               Начало
             </NavLink>
 
-            {canManageRooms(p) ? (
+            {/* Hotel desk's screen, but an admin holds manage:accommodation
+                without the rooms scope and must still reach it (spec §6: admin
+                sees everything). The backing projection accepts any operational
+                scope, so gating on rooms alone denied admins a screen the API
+                would have served. */}
+            {canManageRooms(p) || canManageAccommodation(p) ? (
               <NavDropdown label="Участници">
                 <DropdownMenuItem asChild>
                   <Link
@@ -95,7 +100,11 @@ export function AccommodationLayout() {
               </NavLink>
             ) : null}
 
-            {canManageRooms(p) ? (
+            {/* Same reasoning: the per-hotel board and rooms GETs are
+                requireAnyScope("manage:accommodation:rooms",
+                "manage:accommodation"), so an admin may view the room manager.
+                Only the room writes are rooms-only, and those gate themselves. */}
+            {canManageRooms(p) || canManageAccommodation(p) ? (
               <NavDropdown label="Настаняване">
                 {(hotels.data ?? []).map((h) => (
                   <DropdownMenuItem key={h.id} asChild>
