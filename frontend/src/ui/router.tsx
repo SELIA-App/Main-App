@@ -26,6 +26,10 @@ import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
 import { JudgeScoringPage } from "./pages/JudgeScoringPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
+import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
+import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
+import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
+import { ComingSoonPage as AccommodationComingSoon } from "./pages/accommodation/ComingSoonPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -181,6 +185,92 @@ const previewRoute = createRoute({
   component: PreviewPage,
 });
 
+// Operational console for accommodation & logistics. A separate module from the
+// admin console: its own shell, its own top-nav IA mirroring the legacy system.
+const accommodationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accommodation",
+  component: Outlet,
+});
+
+const accommodationIndexRoute = createRoute({
+  getParentRoute: () => accommodationRoute,
+  path: "/",
+  component: EventPickerPage,
+});
+
+const accommodationEventRoute = createRoute({
+  getParentRoute: () => accommodationRoute,
+  path: "$eventSlug",
+  component: AccommodationLayout,
+});
+
+const accommodationHomeRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "/",
+  component: AccommodationHomePage,
+});
+
+// --- Placeholder routes for the six screens Tasks 5–10 implement ---------
+//
+// AccommodationLayout's nav already links to all of these paths (matching the
+// legacy IA verbatim, per this task's brief). TanStack Router's `Link` needs a
+// registered route for every `to=` it typechecks against, so each target gets
+// a route here now, pointed at the shared `ComingSoonPage`. Tasks 5–10 each
+// swap their own route's `component` for the real page — nothing about the
+// route registration below needs to change when they do.
+const accommodationParticipantsRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "participants",
+  component: AccommodationComingSoon,
+  // Set by the nav's per-hotel dropdown entries (Task 7 reads it as a filter).
+  validateSearch: (search: Record<string, unknown>): { hotel?: string } => ({
+    hotel: typeof search.hotel === "string" ? search.hotel : undefined,
+  }),
+});
+
+const accommodationHotelsGroupsRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "hotels-groups",
+  component: AccommodationComingSoon,
+});
+
+const accommodationRoomsRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "rooms/$eventHotelId",
+  component: AccommodationComingSoon,
+});
+
+const accommodationBusBoardingRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "bus-boarding",
+  component: AccommodationComingSoon,
+});
+
+const accommodationInBusRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "in-bus",
+  component: AccommodationComingSoon,
+});
+
+const accommodationRegistryRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "registry",
+  component: AccommodationComingSoon,
+});
+
+const accommodationAllDataRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "all-data",
+  component: AccommodationComingSoon,
+});
+
+const accommodationStatisticsRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "statistics",
+  component: AccommodationComingSoon,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
@@ -201,6 +291,20 @@ const routeTree = rootRoute.addChildren([
       eventJuryRoute,
       eventResultsRoute,
       eventSettingsRoute,
+    ]),
+  ]),
+  accommodationRoute.addChildren([
+    accommodationIndexRoute,
+    accommodationEventRoute.addChildren([
+      accommodationHomeRoute,
+      accommodationParticipantsRoute,
+      accommodationHotelsGroupsRoute,
+      accommodationRoomsRoute,
+      accommodationBusBoardingRoute,
+      accommodationInBusRoute,
+      accommodationRegistryRoute,
+      accommodationAllDataRoute,
+      accommodationStatisticsRoute,
     ]),
   ]),
   callbackRoute,
