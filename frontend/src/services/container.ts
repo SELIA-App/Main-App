@@ -2,6 +2,7 @@ import { env } from "@/config/env";
 import { createApiClient } from "@/infrastructure/http/apiClient";
 import { createLogtoAccountClient } from "@/infrastructure/http/logtoAccountClient";
 import {
+  createAccommodationGateway,
   createAccountGateway,
   createCategoryGateway,
   createEventGateway,
@@ -33,4 +34,5 @@ export const gateways = {
   scoringResults: createScoringResultsGateway(apiClient),
   me: createMeGateway(apiClient),
   account: createAccountGateway(logtoAccountClient),
+  accommodation: createAccommodationGateway(apiClient),
 };

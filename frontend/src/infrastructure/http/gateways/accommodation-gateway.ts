@@ -1,0 +1,226 @@
+import type { AccommodationGateway } from "@/core/ports";
+import type { HotelBoardDto } from "@/core/entities/accommodation";
+import { type ApiClient, unwrap } from "../apiClient";
+
+/**
+ * Reshapes one raw `{ group, members, placement }[] + { room, occupants }[]`
+ * board entry (what `GET .../accommodation/board` and
+ * `GET .../hotels/:eventHotelId/board` actually return) into the flat
+ * `HotelBoardDto` the port promises. The raw shape carries full `Registration`
+ * rows per member and no hotel display name — see `HotelBoardDto`'s doc
+ * comments for what's deliberately dropped.
+ */
+function toHotelBoardDto(raw: {
+  eventHotelId: string;
+  hotelId: string;
+  capacity: number | null;
+  groups: {
+    group: { id: string; name: string };
+    members: { id: string; participationRole: string }[];
+    placement: { source: string; pinned: boolean };
+  }[];
+  rooms: {
+    room: { id: string; label: string; capacity: number | null };
+    occupants: { registrationId: string }[];
+  }[];
+}): HotelBoardDto {
+  return {
+    eventHotelId: raw.eventHotelId,
+    hotelId: raw.hotelId,
+    capacity: raw.capacity,
+    groups: raw.groups.map((entry) => ({
+      group: {
+        id: entry.group.id,
+        name: entry.group.name,
+        members: entry.members.map((member) => ({
+          registrationId: member.id,
+          participationRole: member.participationRole,
+        })),
+      },
+      members: entry.members.map((member) => ({
+        registrationId: member.id,
+        participationRole: member.participationRole,
+      })),
+      placement: {
+        source: entry.placement.source,
+        pinned: entry.placement.pinned,
+      },
+    })),
+    rooms: raw.rooms.map((entry) => ({
+      id: entry.room.id,
+      label: entry.room.label,
+      capacity: entry.room.capacity,
+      occupants: entry.occupants.map((occupant) => ({
+        registrationId: occupant.registrationId,
+      })),
+    })),
+  };
+}
+
+export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
+  return {
+    async listParticipants(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].accommodation.participants.$get({
+            param: { eventId },
+          }),
+        )
+      ).view;
+    },
+    async listEventHotels(eventId) {
+      return (
+        await unwrap(api.events[":eventId"].hotels.$get({ param: { eventId } }))
+      ).eventHotels;
+    },
+    async listBuses(eventId) {
+      return (
+        await unwrap(api.events[":eventId"].buses.$get({ param: { eventId } }))
+      ).buses;
+    },
+    async listTravelGroups(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"]["travel-groups"].$get({ param: { eventId } }),
+        )
+      ).travelGroups.map(({ group, members }) => ({
+        id: group.id,
+        name: group.name,
+        members: members.map((member) => ({
+          registrationId: member.id,
+          participationRole: member.participationRole,
+        })),
+      }));
+    },
+    async listBoard(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].accommodation.board.$get({ param: { eventId } }),
+        )
+      ).board.map(toHotelBoardDto);
+    },
+    async getHotelBoard(eventId, eventHotelId) {
+      const { board } = await unwrap(
+        api.events[":eventId"].hotels[":eventHotelId"].board.$get({
+          param: { eventId, eventHotelId },
+        }),
+      );
+      return toHotelBoardDto(board[0]);
+    },
+    async listRooms(eventId, eventHotelId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels[":eventHotelId"].rooms.$get({
+            param: { eventId, eventHotelId },
+          }),
+        )
+      ).rooms;
+    },
+    async createRoom(eventId, eventHotelId, label) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels[":eventHotelId"].rooms.$post({
+            param: { eventId, eventHotelId },
+            json: { label },
+          }),
+        )
+      ).room;
+    },
+    async deleteRoom(roomId) {
+      await unwrap(api.rooms[":roomId"].$delete({ param: { roomId } }));
+    },
+    async setRoomOccupants(roomId, registrationIds) {
+      return (
+        await unwrap(
+          api.rooms[":roomId"].occupants.$put({
+            param: { roomId },
+            json: { registrationIds },
+          }),
+        )
+      ).result;
+    },
+    async setArrivalStatus(eventId, registrationId, status) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"].arrival.$post({
+            param: { eventId, registrationId },
+            json: { status },
+          }),
+        )
+      ).logistics;
+    },
+    async setBoarding(eventId, registrationId, boarded) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"].boarding.$post({
+            param: { eventId, registrationId },
+            json: { boarded },
+          }),
+        )
+      ).logistics;
+    },
+    async setAttendanceIntent(eventId, registrationId, willAttend) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"][
+            "attendance-intent"
+          ].$patch({
+            param: { eventId, registrationId },
+            json: { willAttend },
+          }),
+        )
+      ).logistics;
+    },
+    async setPayment(eventId, registrationId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"].payment.$patch({
+            param: { eventId, registrationId },
+            json: input,
+          }),
+        )
+      ).payment;
+    },
+    async movePlacement(eventId, travelGroupId, input) {
+      await unwrap(
+        api.events[":eventId"].accommodation.placements[":travelGroupId"].$patch({
+          param: { eventId, travelGroupId },
+          json: input,
+        }),
+      );
+    },
+    async createPlacementRun(eventId, params) {
+      return (
+        await unwrap(
+          api.events[":eventId"].accommodation["placement-runs"].$post({
+            param: { eventId },
+            json: params,
+          }),
+        )
+      ).run;
+    },
+    async commitPlacementRun(eventId, runId) {
+      await unwrap(
+        api.events[":eventId"].accommodation["placement-runs"][":runId"].commit.$post(
+          { param: { eventId, runId } },
+        ),
+      );
+    },
+    async discardPlacementRun(eventId, runId) {
+      await unwrap(
+        api.events[":eventId"].accommodation["placement-runs"][":runId"].discard.$post(
+          { param: { eventId, runId } },
+        ),
+      );
+    },
+    async listPlacementRuns(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].accommodation["placement-runs"].$get({
+            param: { eventId },
+          }),
+        )
+      ).runs;
+    },
+  };
+}

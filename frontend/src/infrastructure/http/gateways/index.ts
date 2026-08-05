@@ -8,3 +8,4 @@ export * from "./scoring-admin-gateway";
 export * from "./scoring-results-gateway";
 export * from "./me-gateway";
 export * from "./account-gateway";
+export * from "./accommodation-gateway";
