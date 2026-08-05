@@ -33,6 +33,8 @@ import { ComingSoonPage as AccommodationComingSoon } from "./pages/accommodation
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
 import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
 import { InBusPage } from "./pages/accommodation/InBusPage";
+// Aliased to avoid colliding with the admin console's own ParticipantsPage import.
+import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -225,8 +227,8 @@ const accommodationHomeRoute = createRoute({
 const accommodationParticipantsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "participants",
-  component: AccommodationComingSoon,
-  // Set by the nav's per-hotel dropdown entries (Task 7 reads it as a filter).
+  component: AccommodationParticipantsPage,
+  // Set by the nav's per-hotel dropdown entries; ParticipantsPage reads it as a filter.
   validateSearch: (search: Record<string, unknown>): { hotel?: string } => ({
     hotel: typeof search.hotel === "string" ? search.hotel : undefined,
   }),
