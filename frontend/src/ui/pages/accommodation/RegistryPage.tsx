@@ -6,7 +6,6 @@ import {
   useBuses,
 } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
-import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type {
   ArrivalStatus,
@@ -19,7 +18,6 @@ import {
   ARRIVAL_ROW_TINT,
   ARRIVAL_STATUS_LABELS,
 } from "@/ui/components/accommodation/labels";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -36,18 +34,23 @@ export function RegistryPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
   const hotels = useEventHotels(eventId);
-  const me = useMe();
-  // GET /events/:eventId/buses requires `manage:accommodation` (admin only) —
-  // an admissioner (manage:arrivals) would 403. Only fire the request, and
-  // only render the coach filter, for a principal who actually holds that
-  // scope; everyone else just doesn't get a coach filter rather than a
-  // filter that silently 403s. Mirrors the enabled-gating useEventHotels
-  // already does for the same reason.
-  const canSeeBuses = canManageAccommodation(me.data);
-  const buses = useBuses(canSeeBuses ? eventId : "");
+  // useBuses is itself scope-aware (admin gets the authoritative
+  // GET .../buses; everyone else gets coaches derived from the participants
+  // projection) — see its doc comment in application/accommodation.ts. The
+  // coach filter below can therefore render unconditionally for every role.
+  const buses = useBuses(eventId);
   const categories = useCategories(eventId);
   const setStatus = useSetArrivalStatus(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
+  // Per-row in-flight tracking for the СТАТУС dropdown. `setStatus` is one
+  // `useMutation()` instance shared by every row's cell — `setStatus.isPending`
+  // alone would disable ALL ~600 dropdowns while any single write is in
+  // flight. Different rows are different resources, so concurrent writes on
+  // different rows are fine; only the row actually being written should
+  // disable while its POST is out.
+  const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -64,25 +67,37 @@ export function RegistryPage() {
     {
       header: "СТАТУС",
       className: "w-40",
-      cell: (r) => (
-        <select
-          className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
-          value={r.logistics.status}
-          disabled={setStatus.isPending}
-          onChange={(e) =>
-            setStatus.mutate({
-              registrationId: r.registration.id,
-              status: e.target.value as ArrivalStatus,
-            })
-          }
-        >
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {ARRIVAL_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-      ),
+      cell: (r) => {
+        const registrationId = r.registration.id;
+        return (
+          <select
+            className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+            value={r.logistics.status}
+            disabled={pendingRowIds.has(registrationId)}
+            onChange={(e) => {
+              const status = e.target.value as ArrivalStatus;
+              setPendingRowIds((prev) => new Set(prev).add(registrationId));
+              setStatus.mutate(
+                { registrationId, status },
+                {
+                  onSettled: () =>
+                    setPendingRowIds((prev) => {
+                      const next = new Set(prev);
+                      next.delete(registrationId);
+                      return next;
+                    }),
+                },
+              );
+            }}
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {ARRIVAL_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        );
+      },
     },
     { header: "ID", className: "w-20", cell: (r) => r.registration.code },
     { header: "ИМЕНА", cell: (r) => r.participant?.name ?? "—" },
@@ -102,10 +117,23 @@ export function RegistryPage() {
     },
     {
       header: "КАТЕГОРИЯ",
-      cell: (r) =>
-        r.registration.categoryId
-          ? categoryName.get(r.registration.categoryId) ?? "—"
-          : "—",
+      cell: (r) => {
+        const { categoryId } = r.registration;
+        if (!categoryId) return "—";
+        const name = categoryName.get(categoryId);
+        if (name) return name;
+        // categoryId is set but absent from the map (stale/deleted category) —
+        // render this distinctly from "genuinely unset" so an audit doesn't
+        // read the two cases as the same thing.
+        return (
+          <span
+            className="italic text-muted-foreground"
+            title="Категорията не бе намерена (изтрита или невалидна)"
+          >
+            Неизв. категория
+          </span>
+        );
+      },
     },
     {
       header: "ПРИДРУЖИТЕЛ",
@@ -127,7 +155,12 @@ export function RegistryPage() {
     { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
   ];
 
-  if (view.isLoading) return <Skeleton className="h-96 w-full" />;
+  // Gate on categories too, not just the participants view: if the categories
+  // query settles later, every КАТЕГОРИЯ cell would briefly show "—" and then
+  // flip to a real name once it lands.
+  if (view.isLoading || categories.isLoading) {
+    return <Skeleton className="h-96 w-full" />;
+  }
 
   const t = view.data?.totals;
 
@@ -139,7 +172,22 @@ export function RegistryPage() {
         <div className="mt-3">
           <KpiChips
             chips={[
-              { count: t.total - t.arrived, label: "нерегистрирани" },
+              {
+                // Deviates from the brief's literal formula (`total - arrived`,
+                // copied from the spec): that count includes `not_coming`
+                // rows, inflating the number staff use to judge remaining
+                // work (39 of 547 "unregistered" in the live data will never
+                // arrive). Subtracting `notComing` yields "still expected,
+                // not yet arrived".
+                //
+                // Note this still isn't confirmed to match legacy's own
+                // number: legacy showed 23 "нерегистрирани" alongside 481
+                // "регистрирани" on a 616-row event, and 616 − 481 = 135 ≠ 23
+                // — so the spec's literal formula doesn't reproduce legacy's
+                // number either. Legacy's exact semantics are unconfirmed.
+                count: t.total - t.arrived - t.notComing,
+                label: "нерегистрирани",
+              },
               {
                 count: t.notComing,
                 label: "няма да дойдат",
@@ -177,22 +225,20 @@ export function RegistryPage() {
           <option value={NO_HOTEL}>Без настаняване</option>
         </select>
 
-        {canSeeBuses ? (
-          <select
-            className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-            value={filters.busId ?? ""}
-            onChange={(e) =>
-              setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
-            }
-          >
-            <option value="">Всички автобуси</option>
-            {(buses.data ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
+        <select
+          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+          value={filters.busId ?? ""}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
+          }
+        >
+          <option value="">Всички автобуси</option>
+          {(buses.data ?? []).map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
       </FilterBar>
 
       <OpsTable

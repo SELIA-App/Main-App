@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   deriveArrivalStatus,
   type ArrivalStatus,
@@ -9,10 +10,26 @@ import {
   type PaymentStatus,
 } from "@/core/entities/accommodation";
 import type { OperationalParticipantLogistics } from "@/core/ports";
+import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { qk } from "./queryKeys";
+
+/**
+ * Surface a failed write immediately. These screens patch the cache
+ * optimistically-looking (see {@link patchRow}'s doc) from the mutation
+ * response, so a failure that goes unreported leaves the row showing its old
+ * value while the operator believes the write went through — on an arrivals
+ * desk that means staff think someone is checked in when they are not.
+ * Mirrors the toast convention already used in
+ * `frontend/src/ui/pages/admin/AdmissionPage.tsx`.
+ */
+function reportMutationError(error: unknown): void {
+  toast.error(
+    error instanceof ApiError ? error.message : "Действието не бе изпълнено. Опитайте отново.",
+  );
+}
 
 export function useOperationalParticipants(eventId: string) {
   return useQuery({
@@ -155,12 +172,89 @@ export function useEventHotels(eventId: string): {
   };
 }
 
-export function useBuses(eventId: string) {
-  return useQuery({
+/**
+ * One event's coach, shaped identically regardless of which path (admin or
+ * derived) produced it. `capacity` is only known on the admin path — see
+ * {@link EventHotelSummary}'s doc for why the derived path leaves it
+ * `undefined` rather than guessing.
+ */
+export interface BusSummary {
+  id: string;
+  name: string;
+  capacity: number | null | undefined;
+}
+
+/**
+ * The event's coaches, scope-aware for the same reason {@link useEventHotels}
+ * is: `GET /events/:eventId/buses`
+ * (backend/src/http/routes/accommodation-routes.ts) requires
+ * `manage:accommodation` — admin only. The admissioner (`manage:arrivals`,
+ * the scope the registry desk is actually built for) would get a 403 and see
+ * an empty coach menu, even though the legacy screen always had this filter.
+ *
+ * - Admin (`manage:accommodation`): keep the authoritative endpoint — it's
+ *   the only source that includes a coach with nobody assigned to it yet.
+ * - Everyone else: derive the distinct `{ id, name }` pairs from the shared
+ *   participants projection they already load for their own screens
+ *   (`OperationalParticipantDto.bus`). This can't know `capacity` and omits
+ *   a coach with zero passengers, but it's the only cross-role source of
+ *   coach identity that exists today.
+ *
+ * The admin-only endpoint is gated with `enabled`, never fired-and-caught —
+ * doing that would reproduce the exact 403 this hook exists to avoid.
+ */
+export function useBuses(eventId: string): {
+  data: BusSummary[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+} {
+  const me = useMe();
+  const isAdmin = canManageAccommodation(me.data);
+  const knowsRole = me.isSuccess;
+
+  const adminBuses = useQuery({
     queryKey: qk.buses(eventId),
     queryFn: () => gateways.accommodation.listBuses(eventId),
-    enabled: Boolean(eventId),
+    enabled: knowsRole && isAdmin && Boolean(eventId),
   });
+
+  // Non-admin path: the same query the operational screens themselves use
+  // (shared cache key), so this rarely fires a fetch of its own.
+  const participants = useQuery({
+    queryKey: qk.accommodationParticipants(eventId),
+    queryFn: () => gateways.accommodation.listParticipants(eventId),
+    enabled: knowsRole && !isAdmin && Boolean(eventId),
+  });
+
+  const derivedBuses = useMemo<BusSummary[] | undefined>(() => {
+    if (!participants.data) return undefined;
+    const byId = new Map<string, BusSummary>();
+    for (const row of participants.data.participants) {
+      if (!row.bus || byId.has(row.bus.id)) continue;
+      // The projection carries no capacity — leave it unknown, don't fake it.
+      byId.set(row.bus.id, { id: row.bus.id, name: row.bus.name, capacity: undefined });
+    }
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "bg"));
+  }, [participants.data]);
+
+  if (isAdmin) {
+    return {
+      data: adminBuses.data?.map(
+        (b): BusSummary => ({ id: b.id, name: b.name, capacity: b.capacity }),
+      ),
+      isLoading: adminBuses.isLoading,
+      isError: adminBuses.isError,
+      error: adminBuses.error,
+    };
+  }
+
+  return {
+    data: derivedBuses,
+    isLoading: participants.isLoading,
+    isError: participants.isError,
+    error: participants.error,
+  };
 }
 
 /**
@@ -247,6 +341,7 @@ export function useSetArrivalStatus(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
   });
 }
 
@@ -264,6 +359,7 @@ export function useSetBoarding(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
   });
 }
 
@@ -281,6 +377,7 @@ export function useSetAttendanceIntent(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
   });
 }
 
@@ -302,5 +399,6 @@ export function useSetPayment(eventId: string) {
     },
     onSuccess: (payment, vars) =>
       patchRow(qc, eventId, vars.registrationId, (row) => ({ ...row, payment })),
+    onError: reportMutationError,
   });
 }
