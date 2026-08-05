@@ -446,3 +446,81 @@ export function useMovePlacement(eventId: string) {
     onError: reportMutationError,
   });
 }
+
+/** One hotel's board — `Настаняване → {hotel}` (rooms manager). Names/roles are
+ * joined from `useOperationalParticipants` by the caller, same as `useBoard`. */
+export function useHotelBoard(eventId: string, eventHotelId: string) {
+  return useQuery({
+    queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
+    queryFn: () => gateways.accommodation.getHotelBoard(eventId, eventHotelId),
+    enabled: Boolean(eventId && eventHotelId),
+  });
+}
+
+/**
+ * One hotel's rooms, WITHOUT occupants (Task 1 correction: `listRooms` never
+ * carries an occupant list, not even an empty one — see `RoomDto`'s doc). Kept
+ * for parity with the interface this task produces; the room manager itself
+ * renders occupancy from {@link useHotelBoard}, whose rooms always carry a
+ * (possibly empty) `occupants` array.
+ */
+export function useRooms(eventId: string, eventHotelId: string) {
+  return useQuery({
+    queryKey: qk.accommodationRooms(eventId, eventHotelId),
+    queryFn: () => gateways.accommodation.listRooms(eventId, eventHotelId),
+    enabled: Boolean(eventId && eventHotelId),
+  });
+}
+
+function invalidateRooms(
+  qc: QueryClient,
+  eventId: string,
+  eventHotelId: string,
+): void {
+  qc.invalidateQueries({ queryKey: qk.accommodationRooms(eventId, eventHotelId) });
+  qc.invalidateQueries({
+    queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
+  });
+  // `СТАЯ` is a column on Участници, so that projection is stale too.
+  qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) });
+}
+
+export function useCreateRoom(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (label: string) =>
+      gateways.accommodation.createRoom(eventId, eventHotelId, label),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}
+
+export function useDeleteRoom(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (roomId: string) => gateways.accommodation.deleteRoom(roomId),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Set a room's occupants. `PUT` REPLACES the list, so callers send the room's
+ * RESULTING membership, never a diff.
+ *
+ * A participant occupies at most one room, so adding someone who is already
+ * roomed elsewhere moves them — the server removes them from the old room. That
+ * is why this invalidates rather than patching a single room: one write can
+ * change two rooms. The mutation resolves to `{ occupants: number }` only (Task
+ * 1 correction) — never read a `RoomDto` off it; the invalidation above is what
+ * refreshes the actual occupant lists.
+ */
+export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { roomId: string; registrationIds: string[] }) =>
+      gateways.accommodation.setRoomOccupants(vars.roomId, vars.registrationIds),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}

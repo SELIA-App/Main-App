@@ -1,0 +1,427 @@
+import { useMemo, useState } from "react";
+import { useParams } from "@tanstack/react-router";
+import {
+  useCreateRoom,
+  useDeleteRoom,
+  useEventHotels,
+  useHotelBoard,
+  useOperationalParticipants,
+  useRooms,
+  useSetRoomOccupants,
+} from "@/application/accommodation";
+import { useMe } from "@/application/me";
+import { useOperationalEvent } from "@/application/useOperationalEvent";
+import type {
+  OperationalParticipantDto,
+  RoomDto,
+} from "@/core/entities/accommodation";
+import { canManageRooms } from "@/ui/components/accommodation/scopes";
+import { roleLabel } from "@/ui/components/accommodation/labels";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/components/ui/dialog";
+import { Input } from "@/ui/components/ui/input";
+import { Label } from "@/ui/components/ui/label";
+import { PageTitle } from "@/ui/components/ui/typography";
+import { Skeleton } from "@/ui/components/ui/skeleton";
+import { toast } from "sonner";
+
+const DRAG_TYPE = "application/x-registration-id";
+
+/**
+ * A group member joined against the participants projection, same pattern as
+ * `HotelsGroupsPage`'s `BoardMember` (Task 8) — the board endpoint gives only
+ * `{ registrationId, participationRole }` per member, so name/room/etc. come
+ * from `useOperationalParticipants`, joined by `registrationId`. `undefined`
+ * when the projection has no matching row, which renders as `—`.
+ */
+interface GroupMember {
+  registrationId: string;
+  participationRole: string;
+  row: OperationalParticipantDto | undefined;
+}
+
+/**
+ * `Настаняване → {hotel}` — manual room assignment by drag and drop.
+ *
+ * `PUT /rooms/:roomId/occupants` REPLACES a room's occupant list, so every
+ * write below sends the room's RESULTING membership (current occupants ± the
+ * one person being moved), never a diff. A participant occupies at most one
+ * room, so dropping someone already roomed elsewhere moves them — the server
+ * clears their old room as part of the same write, which is why this screen
+ * invalidates and refetches rather than patching a single room's cache entry
+ * (see `useSetRoomOccupants`'s doc in `application/accommodation.ts`).
+ *
+ * Two divergences from a naive reading of the brief, both forced by the actual
+ * wire shapes (mirroring Task 1's corrections):
+ * - The right pane renders rooms from `useHotelBoard`, not `useRooms`.
+ *   `listRooms` (what `useRooms` calls) never carries an `occupants` field at
+ *   all — not even an empty array — while `getHotelBoard`'s rooms always do
+ *   (mapped explicitly in the gateway). Rendering occupancy off `useRooms`
+ *   would dereference `undefined` on every room. `useRooms` is still produced
+ *   here (per this task's interface) but isn't the render source.
+ * - The hotel's display name comes from `useEventHotels`, keyed by
+ *   `eventHotelId` (== `EventHotelSummary.id`) — `HotelBoardDto` itself has no
+ *   name field at all, only `eventHotelId`/`hotelId`.
+ *
+ * Room writes (create/delete/occupant changes) require `manage:accommodation:rooms`
+ * specifically — an admin holding only `manage:accommodation` can view this
+ * board (the GETs accept either scope) but would 403 on a write. `mayWrite`
+ * gates every write affordance for that reason, matching the discipline
+ * `HotelsGroupsPage` already applies to its own move control.
+ */
+export function RoomManagerPage() {
+  const { eventHotelId } = useParams({ strict: false }) as {
+    eventHotelId?: string;
+  };
+  const resolvedEventHotelId = eventHotelId ?? "";
+  const { eventId } = useOperationalEvent();
+  const board = useHotelBoard(eventId, resolvedEventHotelId);
+  const rooms = useRooms(eventId, resolvedEventHotelId);
+  const hotels = useEventHotels(eventId);
+  const participants = useOperationalParticipants(eventId);
+  const me = useMe();
+  const createRoom = useCreateRoom(eventId, resolvedEventHotelId);
+  const deleteRoom = useDeleteRoom(eventId, resolvedEventHotelId);
+  const setOccupants = useSetRoomOccupants(eventId, resolvedEventHotelId);
+  const mayWrite = canManageRooms(me.data);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [label, setLabel] = useState("");
+  const [dragOverRoom, setDragOverRoom] = useState<string | null>(null);
+  // Per-room in-flight tracking for the delete control — one `useDeleteRoom()`
+  // instance is shared by every room's ✕, so `deleteRoom.isPending` alone would
+  // disable every room's button while any single delete is out.
+  const [pendingRoomIds, setPendingRoomIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  // Per-participant in-flight tracking for drag/remove. A single write can
+  // touch two rooms (see the module doc comment), so the resource this tracks
+  // is the PERSON being moved, not either room — that is what a second drag of
+  // the same person, or a race between drag and remove, must be serialized on.
+  const [pendingParticipantIds, setPendingParticipantIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+
+  const hotelName =
+    hotels.data?.find((h) => h.id === resolvedEventHotelId)?.name ??
+    board.data?.hotelId ??
+    "";
+
+  const participantByRegistrationId = useMemo(() => {
+    const map = new Map<string, OperationalParticipantDto>();
+    for (const row of participants.data?.participants ?? []) {
+      map.set(row.registration.id, row);
+    }
+    return map;
+  }, [participants.data]);
+
+  const participantCount = useMemo(
+    () => (board.data?.groups ?? []).reduce((n, g) => n + g.members.length, 0),
+    [board.data],
+  );
+
+  function markParticipantPending(registrationId: string): void {
+    setPendingParticipantIds((prev) => new Set(prev).add(registrationId));
+  }
+
+  function clearParticipantPending(registrationId: string): void {
+    setPendingParticipantIds((prev) => {
+      const next = new Set(prev);
+      next.delete(registrationId);
+      return next;
+    });
+  }
+
+  /**
+   * Handle a drop. `PUT` replaces the destination room's list, so we send its
+   * current occupants plus the dropped person — never just the new person
+   * alone, which would silently unroom everyone else already there. If they
+   * were in another room the server moves them out of it as part of this same
+   * write, which is why the source room is never touched here.
+   */
+  function handleDrop(room: RoomDto, registrationId: string): void {
+    setDragOverRoom(null);
+    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+    const occupants = room.occupants ?? [];
+    // Already in this room: no membership change, so no request should fire.
+    if (occupants.some((o) => o.registrationId === registrationId)) return;
+
+    const next = [...occupants.map((o) => o.registrationId), registrationId];
+    if (room.capacity !== null && next.length >= room.capacity) {
+      // Capacity is advisory — warn, never block.
+      toast.warning(
+        `Стая ${room.label}: ${next.length} от ${room.capacity} места.`,
+      );
+    }
+    markParticipantPending(registrationId);
+    setOccupants.mutate(
+      { roomId: room.id, registrationIds: next },
+      { onSettled: () => clearParticipantPending(registrationId) },
+    );
+  }
+
+  /** Remove one occupant: send the room's remaining membership. */
+  function removeOccupant(room: RoomDto, registrationId: string): void {
+    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+    markParticipantPending(registrationId);
+    setOccupants.mutate(
+      {
+        roomId: room.id,
+        registrationIds: (room.occupants ?? [])
+          .map((o) => o.registrationId)
+          .filter((id) => id !== registrationId),
+      },
+      { onSettled: () => clearParticipantPending(registrationId) },
+    );
+  }
+
+  function handleDeleteRoom(room: RoomDto): void {
+    if (!mayWrite || pendingRoomIds.has(room.id)) return;
+    if (
+      !window.confirm(
+        `Изтриване на стая ${room.label}? Настанените ще останат без стая.`,
+      )
+    ) {
+      return;
+    }
+    setPendingRoomIds((prev) => new Set(prev).add(room.id));
+    deleteRoom.mutate(room.id, {
+      onSettled: () =>
+        setPendingRoomIds((prev) => {
+          const next = new Set(prev);
+          next.delete(room.id);
+          return next;
+        }),
+    });
+  }
+
+  if (board.isLoading || rooms.isLoading || participants.isLoading) {
+    return <Skeleton className="h-96 w-full" />;
+  }
+
+  return (
+    <div>
+      <PageTitle>Настаняване: {hotelName}</PageTitle>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        {/* Left: the hotel's groups, draggable. */}
+        <section className="rounded-lg border border-border bg-card p-3">
+          <header className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold">Участници</h2>
+            <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+              {participantCount} участници
+            </span>
+          </header>
+
+          <div className="max-h-[70vh] space-y-3 overflow-auto">
+            {(board.data?.groups ?? []).map(({ group, members: rawMembers }) => {
+              const members: GroupMember[] = rawMembers.map((m) => ({
+                registrationId: m.registrationId,
+                participationRole: m.participationRole,
+                row: participantByRegistrationId.get(m.registrationId),
+              }));
+
+              return (
+                <article
+                  key={group.id}
+                  className="rounded-md border border-border bg-background p-3"
+                >
+                  <h3 className="text-sm font-semibold">
+                    Група {group.name} - ({members.length} участника)
+                  </h3>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {members.map((m) => {
+                      const room = m.row?.room ?? null;
+                      const isPending = pendingParticipantIds.has(
+                        m.registrationId,
+                      );
+                      return (
+                        <span
+                          key={m.registrationId}
+                          draggable={mayWrite && !isPending}
+                          onDragStart={(e) =>
+                            e.dataTransfer.setData(DRAG_TYPE, m.registrationId)
+                          }
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            mayWrite && !isPending ? "cursor-grab" : "cursor-default"
+                          } ${
+                            room
+                              ? "bg-muted text-muted-foreground"
+                              : "bg-secondary text-secondary-foreground"
+                          } ${isPending ? "opacity-50" : ""}`}
+                          title={
+                            room
+                              ? `Стая ${room.label} · ${roleLabel(m.participationRole)}`
+                              : roleLabel(m.participationRole)
+                          }
+                        >
+                          {m.row?.participant?.name ?? "—"}
+                          {room ? ` · ${room.label}` : ""}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+
+            {(board.data?.groups ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Няма групи.</p>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Right: rooms as drop targets. Rendered from the board (occupants
+            always populated), not `useRooms` — see the module doc comment. */}
+        <section className="rounded-lg border border-border bg-card p-3">
+          <header className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold">Управление на стаи</h2>
+            {mayWrite ? (
+              <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+                + Стая
+              </Button>
+            ) : null}
+          </header>
+
+          <div className="max-h-[70vh] space-y-3 overflow-auto">
+            {(board.data?.rooms ?? []).map((room) => {
+              const occupants = room.occupants ?? [];
+              const isDeleting = pendingRoomIds.has(room.id);
+              return (
+                <article
+                  key={room.id}
+                  onDragOver={(e) => {
+                    if (!mayWrite) return;
+                    e.preventDefault();
+                    setDragOverRoom(room.id);
+                  }}
+                  onDragLeave={() => setDragOverRoom(null)}
+                  onDrop={(e) => {
+                    if (!mayWrite) return;
+                    e.preventDefault();
+                    const id = e.dataTransfer.getData(DRAG_TYPE);
+                    if (id) handleDrop(room, id);
+                  }}
+                  className={`rounded-md border p-3 transition-colors ${
+                    dragOverRoom === room.id
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-background"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold">Стая {room.label}</h3>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {occupants.length}
+                        {room.capacity !== null ? ` / ${room.capacity}` : ""}
+                      </span>
+                      {mayWrite ? (
+                        <button
+                          type="button"
+                          title="Изтрий стаята"
+                          disabled={isDeleting}
+                          className="text-destructive hover:opacity-80 disabled:opacity-50"
+                          onClick={() => handleDeleteRoom(room)}
+                        >
+                          ✕
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="mt-2 space-y-1">
+                    {occupants.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Плъзнете участник тук.
+                      </p>
+                    ) : (
+                      occupants.map((o) => {
+                        const isPending = pendingParticipantIds.has(
+                          o.registrationId,
+                        );
+                        return (
+                          <div
+                            key={o.registrationId}
+                            className={`flex items-center justify-between rounded bg-muted px-2 py-1 text-xs ${
+                              isPending ? "opacity-50" : ""
+                            }`}
+                          >
+                            <span>
+                              {participantByRegistrationId.get(o.registrationId)
+                                ?.participant?.name ?? "—"}
+                            </span>
+                            {mayWrite ? (
+                              <button
+                                type="button"
+                                title="Премахни от стаята"
+                                disabled={isPending}
+                                className="text-destructive hover:opacity-80 disabled:opacity-50"
+                                onClick={() => removeOccupant(room, o.registrationId)}
+                              >
+                                ✕
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+
+            {(board.data?.rooms ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Няма създадени стаи.</p>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Нова стая</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="room-label">Номер на стая:</Label>
+            <Input
+              id="room-label"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="напр. 210"
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>
+              Затвори
+            </Button>
+            <Button
+              type="button"
+              disabled={!label.trim() || createRoom.isPending}
+              onClick={() => {
+                createRoom.mutate(label.trim(), {
+                  onSuccess: () => {
+                    setLabel("");
+                    setAddOpen(false);
+                  },
+                  // Duplicate label (409) is already surfaced as a toast by
+                  // `useCreateRoom`'s own `onError` — the dialog just stays
+                  // open with the label still in the field so the operator
+                  // can correct it, rather than failing silently.
+                });
+              }}
+            >
+              Запази
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
