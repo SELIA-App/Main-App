@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -9,6 +10,8 @@ import {
 } from "@/core/entities/accommodation";
 import type { OperationalParticipantLogistics } from "@/core/ports";
 import { gateways } from "@/services/container";
+import { useMe } from "./me";
+import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { qk } from "./queryKeys";
 
 export function useOperationalParticipants(eventId: string) {
@@ -20,20 +23,67 @@ export function useOperationalParticipants(eventId: string) {
 }
 
 /**
+ * One event's hotel, shaped for nav/board/room-manager consumers regardless of
+ * which path (admin or derived) produced it.
+ *
+ * `capacity` is only known on the admin path (it comes straight off
+ * `EventHotelDto`). The derived path (see {@link useEventHotels}) has no
+ * source for it at all, so it is `undefined` there rather than a guessed
+ * value — check for that instead of assuming a number.
+ */
+export interface EventHotelSummary {
+  id: string;
+  hotelId: string;
+  name: string;
+  capacity: number | null | undefined;
+}
+
+/**
  * The event's hotels, each already carrying its display name.
  *
- * `GET /events/:eventId/hotels` returns only `hotelId`, so this joins the global
- * catalog to resolve names. Every consumer (nav, board, room manager) needs the
- * name, so the join happens once here rather than at each call site.
+ * Scope-aware because there is no operational-scoped endpoint that lists an
+ * event's hotels: both `GET /hotels` and `GET /events/:eventId/hotels`
+ * (backend/src/http/routes/accommodation-routes.ts) require
+ * `manage:accommodation` — admin only. A hotel-desk/bus/registry principal
+ * (holding one of the other three operational scopes) would get a 403 from
+ * both and see an empty hotel menu, even though their own per-hotel
+ * board/room endpoints work fine.
+ *
+ * - Admin (`manage:accommodation`): unchanged — join the two admin endpoints
+ *   for names. This is the authoritative source and the only one that
+ *   includes hotels with zero participants.
+ * - Everyone else: reconstruct the hotel list from the shared participants
+ *   projection (`GET /events/:eventId/accommodation/participants`, readable by
+ *   any operational scope) they already need for their own screens — collect
+ *   the distinct non-null `row.hotel` values. This necessarily omits hotels
+ *   with no participants yet and can't know `capacity`, but it is the only
+ *   cross-role source of hotel identity that exists today.
+ *
+ * The admin-only endpoints are gated with `enabled`, not try/catch — firing
+ * them and swallowing the 403 would be the same bug this hook exists to fix.
+ * Do not "simplify" this back into a single unconditional fetch: for three of
+ * the four operational roles, that fetch 403s.
  */
-export function useEventHotels(eventId: string) {
+export function useEventHotels(eventId: string): {
+  data: EventHotelSummary[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+} {
+  const me = useMe();
+  const isAdmin = canManageAccommodation(me.data);
+  // Only decide once the principal is known — before that we can't tell which
+  // of the two paths below is even safe to fire.
+  const knowsRole = me.isSuccess;
+
   const catalog = useQuery({
     queryKey: qk.hotelCatalog,
     queryFn: () => gateways.accommodation.listHotels(),
     staleTime: 5 * 60_000, // The catalog changes rarely.
+    enabled: knowsRole && isAdmin,
   });
 
-  return useQuery({
+  const adminEventHotels = useQuery({
     queryKey: qk.eventHotels(eventId),
     queryFn: async () => {
       // The catalog query is `enabled` alongside this one below, so if it has
@@ -44,17 +94,65 @@ export function useEventHotels(eventId: string) {
       const names = new Map(
         (catalog.data ?? []).map((h) => [h.id, h.name] as const),
       );
-      return eventHotels.map((eh) => ({
-        ...eh,
-        // Fall back to the id so a catalog miss is visible, never blank.
-        name: names.get(eh.hotelId) ?? eh.hotelId,
-      }));
+      return eventHotels.map(
+        (eh): EventHotelSummary => ({
+          id: eh.id,
+          hotelId: eh.hotelId,
+          // Fall back to the id so a catalog miss is visible, never blank.
+          name: names.get(eh.hotelId) ?? eh.hotelId,
+          capacity: eh.capacity,
+        }),
+      );
     },
     // Wait for the catalog to settle (success OR error) before running —
     // otherwise a catalog failure would leave this query `enabled: false`
     // forever, stuck in `isLoading` with no error ever surfacing.
-    enabled: Boolean(eventId) && (catalog.isSuccess || catalog.isError),
+    enabled:
+      knowsRole && isAdmin && Boolean(eventId) && (catalog.isSuccess || catalog.isError),
   });
+
+  // Non-admin path: the same query the operational screens themselves use
+  // (shared cache key), so this rarely fires a fetch of its own — it mostly
+  // reads what a sibling screen already loaded.
+  const participants = useQuery({
+    queryKey: qk.accommodationParticipants(eventId),
+    queryFn: () => gateways.accommodation.listParticipants(eventId),
+    enabled: knowsRole && !isAdmin && Boolean(eventId),
+  });
+
+  const derivedHotels = useMemo<EventHotelSummary[] | undefined>(() => {
+    if (!participants.data) return undefined;
+    const byEventHotelId = new Map<string, EventHotelSummary>();
+    for (const row of participants.data.participants) {
+      if (!row.hotel || byEventHotelId.has(row.hotel.eventHotelId)) continue;
+      byEventHotelId.set(row.hotel.eventHotelId, {
+        id: row.hotel.eventHotelId,
+        hotelId: row.hotel.hotelId,
+        name: row.hotel.name,
+        // The projection carries no capacity — leave it unknown, don't fake it.
+        capacity: undefined,
+      });
+    }
+    return [...byEventHotelId.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, "bg"),
+    );
+  }, [participants.data]);
+
+  if (isAdmin) {
+    return {
+      data: adminEventHotels.data,
+      isLoading: adminEventHotels.isLoading,
+      isError: adminEventHotels.isError,
+      error: adminEventHotels.error,
+    };
+  }
+
+  return {
+    data: derivedHotels,
+    isLoading: participants.isLoading,
+    isError: participants.isError,
+    error: participants.error,
+  };
 }
 
 export function useBuses(eventId: string) {

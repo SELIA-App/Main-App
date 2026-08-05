@@ -211,7 +211,7 @@ const accommodationHomeRoute = createRoute({
   component: AccommodationHomePage,
 });
 
-// --- Placeholder routes for the six screens Tasks 5–10 implement ---------
+// --- Placeholder routes for the eight screens Tasks 5–10 implement -------
 //
 // AccommodationLayout's nav already links to all of these paths (matching the
 // legacy IA verbatim, per this task's brief). TanStack Router's `Link` needs a

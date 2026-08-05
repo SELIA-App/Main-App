@@ -80,7 +80,13 @@ export function AccommodationLayout() {
               </NavDropdown>
             ) : null}
 
-            {canManageRooms(p) ? (
+            {canManageAccommodation(p) ? (
+              // GET /events/:eventId/accommodation/board (the board this link
+              // opens) is `manage:accommodation` only — admin, not
+              // `manage:accommodation:rooms` (accommodation-routes.ts). Gating
+              // on `canManageRooms` here would hide the link from the admin
+              // account that can actually use it and show it to the hotel
+              // desk account that would 403 on load.
               <NavLink
                 to="/accommodation/$eventSlug/hotels-groups"
                 params={{ eventSlug }}

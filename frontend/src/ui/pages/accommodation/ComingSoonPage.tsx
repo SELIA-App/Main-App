@@ -1,5 +1,5 @@
 /**
- * Shared placeholder for the six operational screens Tasks 5–10 implement.
+ * Shared placeholder for the eight operational screens Tasks 5–10 implement.
  *
  * AccommodationLayout's nav (Task 4) already links to every one of those
  * screens' paths, matching the legacy IA verbatim — so each needs a registered
