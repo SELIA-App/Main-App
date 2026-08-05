@@ -31,6 +31,8 @@ import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
 import { ComingSoonPage as AccommodationComingSoon } from "./pages/accommodation/ComingSoonPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
+import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
+import { InBusPage } from "./pages/accommodation/InBusPage";
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -245,13 +247,13 @@ const accommodationRoomsRoute = createRoute({
 const accommodationBusBoardingRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "bus-boarding",
-  component: AccommodationComingSoon,
+  component: BusBoardingPage,
 });
 
 const accommodationInBusRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "in-bus",
-  component: AccommodationComingSoon,
+  component: InBusPage,
 });
 
 const accommodationRegistryRoute = createRoute({
