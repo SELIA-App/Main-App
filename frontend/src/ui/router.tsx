@@ -30,6 +30,7 @@ import { AccommodationLayout } from "./components/accommodation/AccommodationLay
 import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
 import { ComingSoonPage as AccommodationComingSoon } from "./pages/accommodation/ComingSoonPage";
+import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
 import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
 import { InBusPage } from "./pages/accommodation/InBusPage";
@@ -237,7 +238,7 @@ const accommodationParticipantsRoute = createRoute({
 const accommodationHotelsGroupsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "hotels-groups",
-  component: AccommodationComingSoon,
+  component: HotelsGroupsPage,
 });
 
 const accommodationRoomsRoute = createRoute({

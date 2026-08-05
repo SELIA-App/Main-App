@@ -402,3 +402,47 @@ export function useSetPayment(eventId: string) {
     onError: reportMutationError,
   });
 }
+
+/** All hotels' board for `Хотели и групи` (admin scope: manage:accommodation). */
+export function useBoard(eventId: string) {
+  return useQuery({
+    queryKey: qk.accommodationBoard(eventId),
+    queryFn: () => gateways.accommodation.listBoard(eventId),
+    enabled: Boolean(eventId),
+  });
+}
+
+/**
+ * Move a travel group to another hotel.
+ *
+ * Committing this CLEARS the group members' room assignments in the old
+ * hotel, so callers must confirm first and show the count. `eventHotelId` is
+ * required and non-null on the wire — this endpoint cannot unassign a hotel
+ * (Task 1 correction #3), so there is no "Без настаняване" variant of this
+ * call.
+ *
+ * Invalidates both the board and the participants projection, since rooms
+ * change on many rows at once — this is the one place in the module a full
+ * refetch (rather than the usual cache patch) is correct.
+ */
+export function useMovePlacement(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      travelGroupId: string;
+      eventHotelId: string;
+      pinned: boolean;
+    }) =>
+      gateways.accommodation.movePlacement(eventId, vars.travelGroupId, {
+        eventHotelId: vars.eventHotelId,
+        pinned: vars.pinned,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) });
+      qc.invalidateQueries({
+        queryKey: qk.accommodationParticipants(eventId),
+      });
+    },
+    onError: reportMutationError,
+  });
+}
