@@ -1,5 +1,5 @@
 import type { AccommodationGateway } from "@/core/ports";
-import type { HotelBoardDto } from "@/core/entities/accommodation";
+import type { HotelBoardDto, HotelDto } from "@/core/entities/accommodation";
 import { type ApiClient, unwrap } from "../apiClient";
 
 /**
@@ -67,6 +67,18 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           }),
         )
       ).view;
+    },
+    async listHotels() {
+      const { hotels } = await unwrap(api.hotels.$get());
+      // The wire also carries `createdAt`/`updatedAt`/`shortName`, which this
+      // module has no use for — map explicitly rather than widen `HotelDto`.
+      return hotels.map(
+        (hotel): HotelDto => ({
+          id: hotel.id,
+          name: hotel.name,
+          address: hotel.address,
+        }),
+      );
     },
     async listEventHotels(eventId) {
       return (

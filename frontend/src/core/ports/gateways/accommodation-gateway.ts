@@ -2,6 +2,7 @@ import type {
   BusDto,
   EventHotelDto,
   HotelBoardDto,
+  HotelDto,
   OperationalViewDto,
   PaymentStatus,
   PlacementRunDto,
@@ -13,6 +14,9 @@ import type {
 export interface AccommodationGateway {
   /** The shared projection backing Регистратура, both bus screens, Участници and Всички данни. */
   listParticipants(eventId: string): Promise<OperationalViewDto>;
+
+  /** The global hotel catalog — the only place a hotel's display name lives. */
+  listHotels(): Promise<HotelDto[]>;
 
   listEventHotels(eventId: string): Promise<EventHotelDto[]>;
   listBuses(eventId: string): Promise<BusDto[]>;

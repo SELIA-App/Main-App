@@ -32,4 +32,19 @@ export const qk = {
   myProfile: ["me", "profile"] as const,
   account: ["account"] as const,
   accountLinking: ["account", "linking-options"] as const,
+  hotelCatalog: ["hotels"] as const,
+  accommodationParticipants: (eventId: string) =>
+    ["events", eventId, "accommodation", "participants"] as const,
+  accommodationBoard: (eventId: string) =>
+    ["events", eventId, "accommodation", "board"] as const,
+  accommodationHotelBoard: (eventId: string, eventHotelId: string) =>
+    ["events", eventId, "accommodation", "board", eventHotelId] as const,
+  accommodationRooms: (eventId: string, eventHotelId: string) =>
+    ["events", eventId, "hotels", eventHotelId, "rooms"] as const,
+  eventHotels: (eventId: string) => ["events", eventId, "hotels"] as const,
+  buses: (eventId: string) => ["events", eventId, "buses"] as const,
+  travelGroups: (eventId: string) =>
+    ["events", eventId, "travel-groups"] as const,
+  placementRuns: (eventId: string) =>
+    ["events", eventId, "accommodation", "placement-runs"] as const,
 };

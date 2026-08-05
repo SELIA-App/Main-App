@@ -214,3 +214,35 @@ export interface PlacementRunDto {
     };
   } | null;
 }
+
+/** The global hotel catalog entry — where a hotel's display name lives. */
+export interface HotelDto {
+  id: string;
+  name: string;
+  address: string | null;
+}
+
+/**
+ * Project the stored presence facts onto the UI's single status.
+ *
+ * A deliberate mirror of the backend's `deriveArrivalStatus`
+ * (backend/src/core/entities/accommodation/logistics.ts), which is the source of
+ * truth for this ordering: not_coming > arrived > boarded > not_boarded.
+ *
+ * It exists here only because the presence mutation endpoints return the raw
+ * facts without a derived status, and refetching the whole projection after
+ * every desk scan is the cost the cache-patching rule exists to avoid. This is
+ * the ONLY place in the frontend allowed to compute a status — everywhere else
+ * reads `logistics.status` off the row. If the backend's ordering ever changes,
+ * this must change with it.
+ */
+export function deriveArrivalStatus(facts: {
+  willAttend: boolean;
+  boardedAt: string | null;
+  arrivedAt: string | null;
+}): ArrivalStatus {
+  if (!facts.willAttend) return "not_coming";
+  if (facts.arrivedAt) return "arrived";
+  if (facts.boardedAt) return "boarded";
+  return "not_boarded";
+}
