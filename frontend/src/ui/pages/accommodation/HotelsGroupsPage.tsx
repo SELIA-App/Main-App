@@ -78,7 +78,7 @@ interface Pending {
  *   `useOperationalParticipants`, joined by `registrationId`.
  *
  * The move menu's targets come from `useEventHotels`, not from the board's
- * own hotel list — that keeps a "Без настаняование" pseudo-entry (or any
+ * own hotel list — that keeps a "Без настаняване" pseudo-entry (or any
  * board entry that isn't a real event hotel) out of the target list, which
  * matters because `movePlacement` cannot unassign a hotel at all (Task 1
  * correction #3: `eventHotelId` is required and non-null on the wire).
@@ -161,7 +161,12 @@ export function HotelsGroupsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Отказ</AlertDialogCancel>
+            {/* Disabled while the move is in flight: this is the module's one
+                destructive action, and a double-click would fire a second PATCH
+                that re-releases rooms already cleared. Matches ConfirmDialog's
+                existing `disabled={loading}` convention. */}
             <AlertDialogAction
+              disabled={move.isPending}
               onClick={() => {
                 if (!pending) return;
                 move.mutate({
