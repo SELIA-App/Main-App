@@ -28,24 +28,24 @@ function toHotelBoardDto(raw: {
     eventHotelId: raw.eventHotelId,
     hotelId: raw.hotelId,
     capacity: raw.capacity,
-    groups: raw.groups.map((entry) => ({
-      group: {
-        id: entry.group.id,
-        name: entry.group.name,
-        members: entry.members.map((member) => ({
-          registrationId: member.id,
-          participationRole: member.participationRole,
-        })),
-      },
-      members: entry.members.map((member) => ({
+    groups: raw.groups.map((entry) => {
+      const mappedMembers = entry.members.map((member) => ({
         registrationId: member.id,
         participationRole: member.participationRole,
-      })),
-      placement: {
-        source: entry.placement.source,
-        pinned: entry.placement.pinned,
-      },
-    })),
+      }));
+      return {
+        group: {
+          id: entry.group.id,
+          name: entry.group.name,
+          members: mappedMembers,
+        },
+        members: mappedMembers,
+        placement: {
+          source: entry.placement.source,
+          pinned: entry.placement.pinned,
+        },
+      };
+    }),
     rooms: raw.rooms.map((entry) => ({
       id: entry.room.id,
       label: entry.room.label,
@@ -105,6 +105,9 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           param: { eventId, eventHotelId },
         }),
       );
+      if (board.length === 0) {
+        throw new Error(`Hotel board not found for eventHotelId: ${eventHotelId}`);
+      }
       return toHotelBoardDto(board[0]);
     },
     async listRooms(eventId, eventHotelId) {
