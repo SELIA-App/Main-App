@@ -7,8 +7,23 @@ export interface OpsColumn<T> {
   header: string;
   /** Cell renderer. Return `—` for empty values, never an empty cell. */
   cell: (row: T) => ReactNode;
-  /** Optional fixed width class, e.g. "w-32". */
+  /**
+   * Optional class applied to both the header and body cells, e.g. "w-32" or
+   * "w-32 text-right". Only the unprefixed `w-<n>` form (Tailwind's spacing
+   * scale, e.g. `w-32`) is parsed to size the CSS grid column track — forms
+   * like `w-1/2`, `w-[7rem]`, `w-full`, or a responsive variant such as
+   * `sm:w-32` are not recognized by the track parser and fall back to
+   * `minmax(0, 1fr)` for sizing. Regardless of whether it affects sizing, the
+   * whole class string is always passed through to the DOM on both cells.
+   */
   className?: string;
+  /**
+   * Opt in to single-line clipping (`truncate`) for this column. Omit (or set
+   * false) to let the cell grow to fit multi-line content — required for
+   * columns like a two-line guardian name/phone or grade/role cell, where
+   * forcing a single line would silently clip content.
+   */
+  truncate?: boolean;
 }
 
 interface OpsTableProps<T> {
@@ -23,7 +38,14 @@ interface OpsTableProps<T> {
 
 const ROW_HEIGHT = 56;
 
-/** Extracts a Tailwind `w-<n>` value (in rem) for a fixed-width column track. */
+/**
+ * Derives a CSS grid track size from a column's `className`. Only recognizes
+ * the unprefixed Tailwind `w-<n>` form (e.g. `w-32`, spacing scale ×0.25rem);
+ * anything else — `w-1/2`, `w-[7rem]`, `w-full`, `sm:w-32`, etc. — is not
+ * parsed and falls back to `minmax(0, 1fr)`. The full `className` is still
+ * applied to the DOM cells regardless (see `OpsColumn.className`), so those
+ * other forms just don't size the column.
+ */
 function widthTrack(className: string | undefined): string {
   const match = className?.match(/(?:^|\s)w-(\d+)(?:\s|$)/);
   return match ? `${Number(match[1]) * 0.25}rem` : "minmax(0, 1fr)";
@@ -76,17 +98,19 @@ export function OpsTable<T>({
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <div ref={scrollRef} className="max-h-[70vh] overflow-auto">
-        <div role="table" className="w-full text-sm">
+        <div role="table" aria-rowcount={rows.length} className="w-full text-sm">
           <div
             role="row"
+            aria-rowindex={1}
             className="sticky top-0 z-10 grid bg-muted"
             style={{ gridTemplateColumns }}
           >
-            {columns.map((c) => (
+            {columns.map((c, i) => (
               <div
                 role="columnheader"
                 key={c.header}
-                className="truncate px-3 py-2 text-left text-xs font-semibold tracking-wide text-muted-foreground"
+                aria-colindex={i + 1}
+                className={`truncate px-3 py-2 text-left text-xs font-semibold tracking-wide text-muted-foreground ${c.className ?? ""}`}
               >
                 {c.header}
               </div>
@@ -101,18 +125,21 @@ export function OpsTable<T>({
                 <div
                   role="row"
                   key={rowKey(row)}
+                  data-index={v.index}
+                  ref={virtualizer.measureElement}
+                  aria-rowindex={v.index + 2}
                   className={`absolute left-0 grid w-full items-center border-b border-border ${rowTint?.(row) ?? ""}`}
                   style={{
-                    height: `${v.size}px`,
                     transform: `translateY(${v.start}px)`,
                     gridTemplateColumns,
                   }}
                 >
-                  {columns.map((c) => (
+                  {columns.map((c, i) => (
                     <div
                       role="cell"
                       key={c.header}
-                      className="truncate px-3 py-2 align-middle"
+                      aria-colindex={i + 1}
+                      className={`px-3 py-2 align-middle ${c.truncate ? "truncate" : ""} ${c.className ?? ""}`}
                     >
                       {c.cell(row)}
                     </div>

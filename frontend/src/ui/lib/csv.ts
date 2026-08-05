@@ -23,5 +23,7 @@ export function downloadCsv(filename: string, csv: string): void {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Deferred: revoking synchronously right after click() has historically
+  // broken the download in some WebKit versions.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

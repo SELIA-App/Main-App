@@ -34,10 +34,7 @@ export function FilterBar({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Button
-          type="button"
-          onClick={(e) => (e.currentTarget as HTMLButtonElement).blur()}
-        >
+        <Button type="button" onClick={(e) => e.currentTarget.blur()}>
           ФИЛТРИРАЙ
         </Button>
         <Button type="button" variant="secondary" onClick={onClear}>

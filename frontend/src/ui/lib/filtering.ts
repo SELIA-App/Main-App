@@ -50,8 +50,11 @@ export function matchesSearch(
 ): boolean {
   const t = term.trim().toLowerCase();
   if (!t) return true;
+  // Built once per row, then tested against every token — O(rows), not
+  // O(rows × tokens).
+  const h = haystack(row);
   // Every whitespace-separated token must appear, so "иван софия" narrows.
-  return t.split(/\s+/).every((token) => haystack(row).includes(token));
+  return t.split(/\s+/).every((token) => h.includes(token));
 }
 
 export function applyFilters(
