@@ -98,7 +98,13 @@ export function OpsTable<T>({
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <div ref={scrollRef} className="max-h-[70vh] overflow-auto">
-        <div role="table" aria-rowcount={rows.length} className="w-full text-sm">
+        {/* `+ 1` counts the header row, which carries aria-rowindex={1} and so
+            participates in the same index sequence as the data rows below. */}
+        <div
+          role="table"
+          aria-rowcount={rows.length + 1}
+          className="w-full text-sm"
+        >
           <div
             role="row"
             aria-rowindex={1}
