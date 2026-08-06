@@ -1,5 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useOperationalParticipants } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
@@ -179,13 +187,17 @@ export function StatisticsPage() {
     return map;
   }, [categories.data]);
 
+  // Objects rather than tuples: `CityStatsTable` sorts via TanStack Table's
+  // `accessorKey`, which needs named fields to key off. No longer pre-sorted
+  // here — the table's own `initialState.sorting` (desc by count) reproduces
+  // the old default order, and the user can re-sort by clicking a header.
   const cities = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of all) {
       const c = r.school?.settlement ?? UNKNOWN_CITY;
       map.set(c, (map.get(c) ?? 0) + 1);
     }
-    return [...map].sort((a, b) => b[1] - a[1]);
+    return [...map].map(([city, count]) => ({ city, count }));
   }, [all]);
 
   // Gate on categories and the joined registrations too, not just the
@@ -274,29 +286,109 @@ export function StatisticsPage() {
       <section>
         <SectionLabel>Статистика по градове</SectionLabel>
         <div className="mt-3 overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-muted">
-              <tr>
-                <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-                  Град
-                </th>
-                <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-                  Брой участници
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {cities.map(([city, count]) => (
-                <tr key={city} className="border-t border-border">
-                  <td className="px-3 py-2">{city}</td>
-                  <td className="px-3 py-2">{count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CityStatsTable data={cities} />
         </div>
       </section>
     </div>
+  );
+}
+
+interface CityStat {
+  city: string;
+  count: number;
+}
+
+const CITY_STATS_COLUMNS: ColumnDef<CityStat>[] = [
+  { header: "Град", accessorKey: "city" },
+  { header: "Брой участници", accessorKey: "count" },
+];
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  if (direction === "asc") return <ArrowUp aria-hidden="true" className="size-3.5" />;
+  if (direction === "desc")
+    return <ArrowDown aria-hidden="true" className="size-3.5" />;
+  return <ArrowUpDown aria-hidden="true" className="size-3.5 opacity-50" />;
+}
+
+/**
+ * The `Статистика по градове` table — small and unvirtualized, so it goes
+ * straight through TanStack Table's headless core with plain `<table>`
+ * markup rather than through `OpsTable` (that component's CSS grid +
+ * `@tanstack/react-virtual` wiring is built for the ~600-row operational
+ * lists; this table never has more rows than there are distinct cities).
+ * Defaults to descending by count (legacy's order); the user can re-sort by
+ * clicking either header.
+ */
+function CityStatsTable({ data }: { data: CityStat[] }) {
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: "count", desc: true },
+  ]);
+
+  const table = useReactTable({
+    data,
+    columns: CITY_STATS_COLUMNS,
+    state: { sorting },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+
+  return (
+    <table className="w-full text-sm">
+      <thead className="bg-muted">
+        {table.getHeaderGroups().map((headerGroup) => (
+          <tr key={headerGroup.id}>
+            {headerGroup.headers.map((header) => {
+              const canSort = header.column.getCanSort();
+              const direction = header.column.getIsSorted();
+              const label = flexRender(
+                header.column.columnDef.header,
+                header.getContext(),
+              );
+              return (
+                <th
+                  key={header.id}
+                  aria-sort={
+                    !canSort
+                      ? undefined
+                      : direction === "asc"
+                        ? "ascending"
+                        : direction === "desc"
+                          ? "descending"
+                          : "none"
+                  }
+                  className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground"
+                >
+                  {canSort ? (
+                    <button
+                      type="button"
+                      onClick={header.column.getToggleSortingHandler()}
+                      className="inline-flex items-center gap-1 hover:text-foreground"
+                    >
+                      <span>{label}</span>
+                      <SortIcon direction={direction} />
+                    </button>
+                  ) : (
+                    label
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        ))}
+      </thead>
+      <tbody>
+        {table.getRowModel().rows.map((row) => (
+          <tr key={row.id} className="border-t border-border">
+            {row.getVisibleCells().map((cell) => (
+              <td key={cell.id} className="px-3 py-2">
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

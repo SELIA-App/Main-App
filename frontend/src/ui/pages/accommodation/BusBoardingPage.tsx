@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   useBuses,
   useOperationalParticipants,
@@ -9,7 +10,7 @@ import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { canManageBoarding } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
@@ -59,11 +60,13 @@ export function BusBoardingPage() {
 
   const boardedCount = onCoach.filter((p) => p.logistics.boardedAt !== null).length;
 
-  const columns: OpsColumn<OperationalParticipantDto>[] = [
+  const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
       header: "СТАТУС",
-      className: "w-36",
-      cell: (r) => {
+      accessorFn: (r) => r.logistics.boardedAt !== null,
+      size: 144,
+      cell: ({ row }) => {
+        const r = row.original;
         const registrationId = r.registration.id;
         const boarded = r.logistics.boardedAt !== null;
         return (
@@ -95,17 +98,36 @@ export function BusBoardingPage() {
         );
       },
     },
-    { header: "ID", className: "w-20", cell: (r) => r.registration.code },
-    { header: "ИМЕНА", cell: (r) => r.participant?.name ?? "—" },
-    { header: "УЧИЛИЩЕ", cell: (r) => r.school?.name ?? "—" },
-    { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
+    {
+      header: "ID",
+      accessorFn: (r) => r.registration.code,
+      size: 80,
+      cell: ({ row }) => row.original.registration.code,
+    },
+    {
+      header: "ИМЕНА",
+      accessorFn: (r) => r.participant?.name ?? null,
+      cell: ({ row }) => row.original.participant?.name ?? "—",
+    },
+    {
+      header: "УЧИЛИЩЕ",
+      accessorFn: (r) => r.school?.name ?? null,
+      cell: ({ row }) => row.original.school?.name ?? "—",
+    },
+    {
+      header: "ГРАД",
+      accessorFn: (r) => r.school?.settlement ?? null,
+      cell: ({ row }) => row.original.school?.settlement ?? "—",
+    },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
+      accessorFn: (r) => r.participant?.phone ?? null,
+      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
     },
     {
       header: "ПРИДРУЖИТЕЛ",
-      cell: (r) => r.guardian?.name ?? "—",
+      accessorFn: (r) => r.guardian?.name ?? null,
+      cell: ({ row }) => row.original.guardian?.name ?? "—",
     },
     actionsColumn,
   ];

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   useOperationalParticipants,
   useSetArrivalStatus,
@@ -14,7 +15,7 @@ import type {
 } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
   ARRIVAL_ROW_TINT,
@@ -75,11 +76,13 @@ export function RegistryPage() {
     [view.data, filters],
   );
 
-  const columns: OpsColumn<OperationalParticipantDto>[] = [
+  const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
       header: "СТАТУС",
-      className: "w-40",
-      cell: (r) => {
+      accessorFn: (r) => r.logistics.status,
+      size: 160,
+      cell: ({ row }) => {
+        const r = row.original;
         const registrationId = r.registration.id;
         return (
           <select
@@ -111,19 +114,46 @@ export function RegistryPage() {
         );
       },
     },
-    { header: "ID", className: "w-20", cell: (r) => r.registration.code },
-    { header: "ИМЕНА", cell: (r) => r.participant?.name ?? "—" },
-    { header: "УЧИЛИЩЕ", cell: (r) => r.school?.name ?? "—" },
-    { header: "КЛАС", className: "w-16", cell: (r) => r.registration.grade ?? "—" },
-    { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
+    {
+      header: "ID",
+      accessorFn: (r) => r.registration.code,
+      size: 80,
+      cell: ({ row }) => row.original.registration.code,
+    },
+    {
+      header: "ИМЕНА",
+      accessorFn: (r) => r.participant?.name ?? null,
+      cell: ({ row }) => row.original.participant?.name ?? "—",
+    },
+    {
+      header: "УЧИЛИЩЕ",
+      accessorFn: (r) => r.school?.name ?? null,
+      cell: ({ row }) => row.original.school?.name ?? "—",
+    },
+    {
+      header: "КЛАС",
+      accessorFn: (r) => r.registration.grade,
+      size: 64,
+      cell: ({ row }) => row.original.registration.grade ?? "—",
+    },
+    {
+      header: "ГРАД",
+      accessorFn: (r) => r.school?.settlement ?? null,
+      cell: ({ row }) => row.original.school?.settlement ?? "—",
+    },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
+      accessorFn: (r) => r.participant?.phone ?? null,
+      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
     },
     {
       header: "КАТЕГОРИЯ",
-      cell: (r) => {
-        const { categoryId } = r.registration;
+      accessorFn: (r) =>
+        r.registration.categoryId
+          ? categoryName.get(r.registration.categoryId) ?? "Неизв. категория"
+          : null,
+      cell: ({ row }) => {
+        const { categoryId } = row.original.registration;
         if (!categoryId) return "—";
         const name = categoryName.get(categoryId);
         if (name) return name;
@@ -142,18 +172,29 @@ export function RegistryPage() {
     },
     {
       header: "ПРИДРУЖИТЕЛ",
-      cell: (r) =>
-        r.guardian ? (
+      accessorFn: (r) => r.guardian?.name ?? null,
+      cell: ({ row }) => {
+        const { guardian } = row.original;
+        return guardian ? (
           <div className="text-xs">
-            <div>{r.guardian.name ?? "—"}</div>
-            <PhoneCell phone={r.guardian.phone} fallback={null} />
+            <div>{guardian.name ?? "—"}</div>
+            <PhoneCell phone={guardian.phone} fallback={null} />
           </div>
         ) : (
           "—"
-        ),
+        );
+      },
     },
-    { header: "АВТОБУС", cell: (r) => r.bus?.name ?? "—" },
-    { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
+    {
+      header: "АВТОБУС",
+      accessorFn: (r) => r.bus?.name ?? null,
+      cell: ({ row }) => row.original.bus?.name ?? "—",
+    },
+    {
+      header: "ХОТЕЛ",
+      accessorFn: (r) => r.hotel?.name ?? null,
+      cell: ({ row }) => row.original.hotel?.name ?? "—",
+    },
     actionsColumn,
   ];
 

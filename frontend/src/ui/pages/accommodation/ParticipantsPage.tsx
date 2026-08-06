@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   useEventHotels,
   useOperationalParticipants,
@@ -10,7 +11,7 @@ import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
@@ -90,51 +91,68 @@ export function ParticipantsPage() {
     [all],
   );
 
-  const columns: OpsColumn<OperationalParticipantDto>[] = [
+  const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
       header: "КЛАС",
-      className: "w-28",
-      cell: (r) => (
-        <div className="text-xs">
-          <div>{r.registration.grade ?? "—"}</div>
-          <div className="text-muted-foreground">
-            {roleLabel(r.registration.participationRole)}
+      accessorFn: (r) => r.registration.grade,
+      size: 112,
+      cell: ({ row }) => {
+        const r = row.original;
+        return (
+          <div className="text-xs">
+            <div>{r.registration.grade ?? "—"}</div>
+            <div className="text-muted-foreground">
+              {roleLabel(r.registration.participationRole)}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       header: "ИМЕ",
-      cell: (r) => (
+      accessorFn: (r) => r.participant?.name ?? null,
+      cell: ({ row }) => (
         <span className="font-semibold text-primary">
-          {r.participant?.name ?? "—"}
+          {row.original.participant?.name ?? "—"}
         </span>
       ),
     },
     {
       header: "ПОЛ",
-      className: "w-16",
-      cell: (r) => genderLabel(r.participant?.gender ?? null),
+      accessorFn: (r) => r.participant?.gender ?? null,
+      size: 64,
+      cell: ({ row }) => genderLabel(row.original.participant?.gender ?? null),
     },
     {
       header: "УЧИЛИЩЕ - ГРАД",
-      cell: (r) =>
-        r.school ? `${r.school.name} - ${r.school.settlement}` : "—",
+      accessorFn: (r) =>
+        r.school ? `${r.school.name} - ${r.school.settlement}` : null,
+      cell: ({ row }) => {
+        const { school } = row.original;
+        return school ? `${school.name} - ${school.settlement}` : "—";
+      },
     },
-    { header: "СТАЯ", className: "w-24", cell: (r) => r.room?.label ?? "—" },
+    {
+      header: "СТАЯ",
+      accessorFn: (r) => r.room?.label ?? null,
+      size: 96,
+      cell: ({ row }) => row.original.room?.label ?? "—",
+    },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
+      accessorFn: (r) => r.participant?.phone ?? null,
+      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
     },
     {
       header: "ПЛАЩАНЕ",
-      className: "w-44",
-      cell: (r) => (
+      accessorFn: (r) => r.payment.accommodationStatus,
+      size: 176,
+      cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
-          registrationId={r.registration.id}
+          registrationId={row.original.registration.id}
           field="accommodationStatus"
-          value={r.payment.accommodationStatus}
+          value={row.original.payment.accommodationStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),
@@ -143,20 +161,22 @@ export function ParticipantsPage() {
       // Read-only: no accommodation endpoint writes transportationType
       // (spec §7 gap 11). Legacy edited this inline; we cannot.
       header: "ТРАНСПОРТ",
-      cell: (r) =>
-        r.registration.transportationType
-          ? TRANSPORT_LABELS[r.registration.transportationType]
-          : "—",
+      accessorFn: (r) => r.registration.transportationType,
+      cell: ({ row }) => {
+        const { transportationType } = row.original.registration;
+        return transportationType ? TRANSPORT_LABELS[transportationType] : "—";
+      },
     },
     {
       header: "ПЛАЩАНЕ - ТРАНСПОРТ",
-      className: "w-44",
-      cell: (r) => (
+      accessorFn: (r) => r.payment.transportStatus,
+      size: 176,
+      cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
-          registrationId={r.registration.id}
+          registrationId={row.original.registration.id}
           field="transportStatus"
-          value={r.payment.transportStatus}
+          value={row.original.payment.transportStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),
@@ -165,13 +185,16 @@ export function ParticipantsPage() {
       // Read-only: legacy's round toggle here was a call-status flag with no
       // backend counterpart (spec §7 gap 1). Render the arrival status as text.
       header: "СТАТУС",
-      className: "w-32",
-      cell: (r) => ARRIVAL_STATUS_LABELS[r.logistics.status],
+      accessorFn: (r) => r.logistics.status,
+      size: 128,
+      cell: ({ row }) => ARRIVAL_STATUS_LABELS[row.original.logistics.status],
     },
     {
       header: "ЩЕ ДОЙДЕ?",
-      className: "w-28",
-      cell: (r) => {
+      accessorFn: (r) => r.logistics.willAttend,
+      size: 112,
+      cell: ({ row }) => {
+        const r = row.original;
         const registrationId = r.registration.id;
         return (
           <button

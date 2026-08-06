@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { useOperationalParticipants } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
@@ -6,7 +7,7 @@ import { useEventParticipants } from "@/application/registrations";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { EventParticipant } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
-import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import {
   ARRIVAL_STATUS_LABELS,
   BENEFACTOR_LABELS,
@@ -25,6 +26,38 @@ import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+/**
+ * Reads a column's declared header. Every column below uses a plain string
+ * header, but `ColumnDef.header` also admits a render function — narrowed
+ * rather than cast so a future function header degrades to `""` instead of
+ * type-erroring.
+ */
+function headerText(column: ColumnDef<OperationalParticipantDto>): string {
+  return typeof column.header === "string" ? column.header : "";
+}
+
+/**
+ * Reads a column's value via its `accessorFn` directly (never via `cell` —
+ * see the file docblock). `row.getValue(columnId)` would work too once the
+ * row is materialized by a `Table` instance; calling the accessor directly
+ * is equivalent here since this file builds the CSV from the same `rows`
+ * array it hands to `OpsTable`, not from that table's own row model.
+ *
+ * The `"accessorFn" in column` guard is required, not decorative: `accessorFn`
+ * only exists on the accessor-column branch of the `ColumnDef` union (a pure
+ * display column, like `ДЕЙСТВИЯ` elsewhere in this module, has no such
+ * property at all), so TypeScript won't allow reading it without first
+ * narrowing to that branch.
+ */
+function accessorText(
+  column: ColumnDef<OperationalParticipantDto>,
+  row: OperationalParticipantDto,
+): string {
+  if (!("accessorFn" in column)) return "";
+  const value = column.accessorFn(row, 0);
+  return typeof value === "string" ? value : "";
+}
 
 /**
  * `Всички данни` — the flat read-only table.
@@ -65,11 +98,14 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
  * four restored columns degrade to `—` per row rather than breaking if a
  * principal ever lacks it.
  *
- * IMPORTANT: the CSV export below reuses every column's `cell` renderer
- * directly, which only works because each one returns a plain string/number.
- * If a future column returns JSX, `toCsv` will silently coerce it to an empty
- * string and that column will export blank — keep every cell here
- * string-returning.
+ * CSV contract: every column below declares an `accessorFn` returning the
+ * plain string that both the cell and the export show. The cell renders it
+ * via `info.getValue<string>()` (so rendering is free to diverge from the
+ * accessor later — a richer cell wouldn't blank the export), and the CSV
+ * export reads the same accessor directly (`accessorText` below), never the
+ * `cell` renderer. That is what makes the export immune to a future column
+ * whose `cell` renders JSX — unlike the old scheme, where the export called
+ * `cell` and would have silently exported an empty string for such a column.
  */
 export function AllDataPage() {
   const { eventId } = useOperationalEvent();
@@ -143,42 +179,114 @@ export function AllDataPage() {
     return full.registration.guardianSubject ? "Родител" : "Самостоятелно";
   };
 
-  const columns: OpsColumn<OperationalParticipantDto>[] = [
-    { header: "ID", cell: (r) => r.registration.code },
-    { header: "ИМЕ", cell: (r) => r.participant?.givenName ?? "—" },
-    { header: "ПРЕЗИМЕ", cell: (r) => r.participant?.middleName ?? "—" },
-    { header: "ФАМИЛИЯ", cell: (r) => r.participant?.familyName ?? "—" },
-    { header: "УЧИЛИЩЕ", cell: (r) => r.school?.name ?? "—" },
-    { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
-    { header: "ТЕЛЕФОН", cell: (r) => r.participant?.phone ?? "—" },
-    { header: "ИМЕЙЛ", cell: (r) => r.participant?.email ?? "—" },
-    { header: "КАТЕГОРИЯ", cell: (r) => cat(r) },
-    { header: "КЛАС", cell: (r) => r.registration.grade ?? "—" },
-    { header: "ПОЛ", cell: (r) => genderLabel(r.participant?.gender ?? null) },
-    { header: "ДАТА НА РАЖДАНЕ", cell: (r) => r.participant?.birthdate ?? "—" },
-    { header: "ХРАНА", cell: (r) => diet(r) },
-    { header: "ТЕНИСКА", cell: (r) => tshirt(r) },
-    { header: "РОЛЯ", cell: (r) => roleLabel(r.registration.participationRole) },
-    { header: "ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.name ?? "—" },
-    { header: "ТИП ПРИДРУЖИТЕЛ", cell: (r) => escortType(r) },
-    { header: "ТЕЛЕФОН НА ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.phone ?? "—" },
-    { header: "ТИП ТРАНСПОРТ", cell: (r) => transport(r) },
-    { header: "АВТОБУС", cell: (r) => r.bus?.name ?? "—" },
+  // Every column's `cell` renders `info.getValue<string>()` — the exact value
+  // its own `accessorFn` produced — so the two can never disagree; see the
+  // file docblock for why that matters for the CSV export below.
+  const asText = (info: CellContext<OperationalParticipantDto, unknown>) =>
+    info.getValue<string>();
+
+  const columns: ColumnDef<OperationalParticipantDto>[] = [
+    { header: "ID", accessorFn: (r) => r.registration.code, cell: asText },
+    {
+      header: "ИМЕ",
+      accessorFn: (r) => r.participant?.givenName ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ПРЕЗИМЕ",
+      accessorFn: (r) => r.participant?.middleName ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ФАМИЛИЯ",
+      accessorFn: (r) => r.participant?.familyName ?? "—",
+      cell: asText,
+    },
+    { header: "УЧИЛИЩЕ", accessorFn: (r) => r.school?.name ?? "—", cell: asText },
+    {
+      header: "ГРАД",
+      accessorFn: (r) => r.school?.settlement ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ТЕЛЕФОН",
+      accessorFn: (r) => r.participant?.phone ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ИМЕЙЛ",
+      accessorFn: (r) => r.participant?.email ?? "—",
+      cell: asText,
+    },
+    { header: "КАТЕГОРИЯ", accessorFn: (r) => cat(r), cell: asText },
+    {
+      header: "КЛАС",
+      accessorFn: (r) => String(r.registration.grade ?? "—"),
+      cell: asText,
+    },
+    {
+      header: "ПОЛ",
+      accessorFn: (r) => genderLabel(r.participant?.gender ?? null),
+      cell: asText,
+    },
+    {
+      header: "ДАТА НА РАЖДАНЕ",
+      accessorFn: (r) => r.participant?.birthdate ?? "—",
+      cell: asText,
+    },
+    { header: "ХРАНА", accessorFn: (r) => diet(r), cell: asText },
+    { header: "ТЕНИСКА", accessorFn: (r) => tshirt(r), cell: asText },
+    {
+      header: "РОЛЯ",
+      accessorFn: (r) => roleLabel(r.registration.participationRole),
+      cell: asText,
+    },
+    {
+      header: "ПРИДРУЖИТЕЛ",
+      accessorFn: (r) => r.guardian?.name ?? "—",
+      cell: asText,
+    },
+    { header: "ТИП ПРИДРУЖИТЕЛ", accessorFn: (r) => escortType(r), cell: asText },
+    {
+      header: "ТЕЛЕФОН НА ПРИДРУЖИТЕЛ",
+      accessorFn: (r) => r.guardian?.phone ?? "—",
+      cell: asText,
+    },
+    { header: "ТИП ТРАНСПОРТ", accessorFn: (r) => transport(r), cell: asText },
+    { header: "АВТОБУС", accessorFn: (r) => r.bus?.name ?? "—", cell: asText },
     {
       header: "НАСТАНЯВАНЕ",
-      cell: (r) => accommodationLabel(r.registration.accommodationType),
+      accessorFn: (r) => accommodationLabel(r.registration.accommodationType),
+      cell: asText,
     },
-    { header: "КОЙ ПЛАЩА", cell: (r) => benefactor(r) },
-    { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
-    { header: "СТАЯ", cell: (r) => r.room?.label ?? "—" },
-    { header: "ГРУПА", cell: (r) => r.travelGroup?.name ?? "—" },
-    { header: "ТИП ПЛАЩАНЕ", cell: (r) => paymentLabel(r.payment.accommodationStatus) },
+    { header: "КОЙ ПЛАЩА", accessorFn: (r) => benefactor(r), cell: asText },
+    { header: "ХОТЕЛ", accessorFn: (r) => r.hotel?.name ?? "—", cell: asText },
+    { header: "СТАЯ", accessorFn: (r) => r.room?.label ?? "—", cell: asText },
+    {
+      header: "ГРУПА",
+      accessorFn: (r) => r.travelGroup?.name ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ТИП ПЛАЩАНЕ",
+      accessorFn: (r) => paymentLabel(r.payment.accommodationStatus),
+      cell: asText,
+    },
     {
       header: "ТИП ПЛАЩАНЕ ЗА ТРАНСПОРТ",
-      cell: (r) => paymentLabel(r.payment.transportStatus),
+      accessorFn: (r) => paymentLabel(r.payment.transportStatus),
+      cell: asText,
     },
-    { header: "ЩЕ ДОЙДЕ", cell: (r) => (r.logistics.willAttend ? "Да" : "Не") },
-    { header: "СТАТУС", cell: (r) => ARRIVAL_STATUS_LABELS[r.logistics.status] },
+    {
+      header: "ЩЕ ДОЙДЕ",
+      accessorFn: (r) => (r.logistics.willAttend ? "Да" : "Не"),
+      cell: asText,
+    },
+    {
+      header: "СТАТУС",
+      accessorFn: (r) => ARRIVAL_STATUS_LABELS[r.logistics.status],
+      cell: asText,
+    },
   ];
 
   // Gate on categories and the joined registrations too, not just the
@@ -201,13 +309,8 @@ export function AllDataPage() {
             downloadCsv(
               "vsichki-danni.csv",
               toCsv(
-                columns.map((c) => c.header),
-                rows.map((r) =>
-                  columns.map((c) => {
-                    const v = c.cell(r);
-                    return typeof v === "string" || typeof v === "number" ? v : "";
-                  }),
-                ),
+                columns.map(headerText),
+                rows.map((r) => columns.map((c) => accessorText(c, r))),
               ),
             )
           }

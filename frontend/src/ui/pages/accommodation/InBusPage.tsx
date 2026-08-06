@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useBuses, useOperationalParticipants } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -8,7 +9,7 @@ import type {
 } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
@@ -48,31 +49,63 @@ export function InBusPage() {
   const rows = useMemo(() => applyFilters(onCoach, filters), [onCoach, filters]);
   const boardedCount = onCoach.filter((p) => p.logistics.boardedAt !== null).length;
 
-  const columns: OpsColumn<OperationalParticipantDto>[] = [
+  const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
       header: "СТАТУС НА ПЛАЩАНЕ",
-      className: "w-52",
-      cell: (r) => (
+      accessorFn: (r) => r.payment.transportStatus,
+      size: 208,
+      cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
-          registrationId={r.registration.id}
+          registrationId={row.original.registration.id}
           field="transportStatus"
-          value={r.payment.transportStatus}
+          value={row.original.payment.transportStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),
     },
-    { header: "ID", className: "w-20", cell: (r) => r.registration.code },
-    { header: "ИМЕНА", cell: (r) => r.participant?.name ?? "—" },
-    { header: "УЧИЛИЩЕ", cell: (r) => r.school?.name ?? "—" },
-    { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
-    { header: "КЛАС", className: "w-16", cell: (r) => r.registration.grade ?? "—" },
+    {
+      header: "ID",
+      accessorFn: (r) => r.registration.code,
+      size: 80,
+      cell: ({ row }) => row.original.registration.code,
+    },
+    {
+      header: "ИМЕНА",
+      accessorFn: (r) => r.participant?.name ?? null,
+      cell: ({ row }) => row.original.participant?.name ?? "—",
+    },
+    {
+      header: "УЧИЛИЩЕ",
+      accessorFn: (r) => r.school?.name ?? null,
+      cell: ({ row }) => row.original.school?.name ?? "—",
+    },
+    {
+      header: "ГРАД",
+      accessorFn: (r) => r.school?.settlement ?? null,
+      cell: ({ row }) => row.original.school?.settlement ?? "—",
+    },
+    {
+      header: "КЛАС",
+      accessorFn: (r) => r.registration.grade,
+      size: 64,
+      cell: ({ row }) => row.original.registration.grade ?? "—",
+    },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
+      accessorFn: (r) => r.participant?.phone ?? null,
+      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
     },
-    { header: "ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.name ?? "—" },
-    { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
+    {
+      header: "ПРИДРУЖИТЕЛ",
+      accessorFn: (r) => r.guardian?.name ?? null,
+      cell: ({ row }) => row.original.guardian?.name ?? "—",
+    },
+    {
+      header: "ХОТЕЛ",
+      accessorFn: (r) => r.hotel?.name ?? null,
+      cell: ({ row }) => row.original.hotel?.name ?? "—",
+    },
     actionsColumn,
   ];
 

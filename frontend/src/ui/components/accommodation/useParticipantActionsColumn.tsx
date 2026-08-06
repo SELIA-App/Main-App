@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { EventParticipant } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { ActionsCell } from "./ActionsCell";
-import type { OpsColumn } from "./OpsTable";
 import { ParticipantCardSheet } from "./ParticipantCardSheet";
 import { ParticipantEditSheet } from "./ParticipantEditSheet";
 import { canManageRegistrations } from "./scopes";
@@ -25,7 +25,7 @@ import { canManageRegistrations } from "./scopes";
  * - the open/close state for both sheets.
  *
  * Each of the four pages calls this once, appends `column` as its LAST
- * `OpsColumn`, and renders `sheets` once alongside its `<OpsTable>`.
+ * `ColumnDef`, and renders `sheets` once alongside its `<OpsTable>`.
  */
 export function useParticipantActionsColumn(eventId: string) {
   const me = useMe();
@@ -52,14 +52,19 @@ export function useParticipantActionsColumn(eventId: string) {
     return (id: string | null) => (id ? map.get(id) ?? "—" : "—");
   }, [categories.data]);
 
-  const column: OpsColumn<OperationalParticipantDto> = {
+  // No `accessorFn`: this is a pure action column with nothing to sort by,
+  // and `enableSorting: false` keeps it that way explicitly (TanStack already
+  // requires an `accessorFn` to allow sorting, but the flag documents intent
+  // rather than relying on that as an implicit side effect).
+  const column: ColumnDef<OperationalParticipantDto> = {
     header: "ДЕЙСТВИЯ",
-    className: "w-20",
-    cell: (row) => (
+    size: 80,
+    enableSorting: false,
+    cell: ({ row }) => (
       <ActionsCell
         disabled={!mayManage}
-        onView={() => setViewingRow(row)}
-        onEdit={() => setEditingRow(row)}
+        onView={() => setViewingRow(row.original)}
+        onEdit={() => setEditingRow(row.original)}
       />
     ),
   };
