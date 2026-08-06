@@ -390,3 +390,83 @@ WHERE a.seat <= coalesce(a.capacity, 3)
 ON CONFLICT (registration_id) DO NOTHING;
 
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Pass 2: fill the detail fields the first pass left null.
+--
+-- Added after the UI surfaced them: ТИП ПРИДРУЖИТЕЛ, КОЙ ПЛАЩА and the invoice
+-- block all read fields that pass 1 never populated, so those columns rendered
+-- as em-dashes for every row and the screens looked broken rather than empty.
+--
+-- Deliberately NOT seeded here: names, phones, gender, birthdate. Those live in
+-- Logto, not this database (see backend/src/core/ports/services/
+-- participant-directory.ts) -- no amount of SQL will make them render.
+-- Idempotent, like the rest of this file.
+-- ---------------------------------------------------------------------------
+
+BEGIN;
+
+-- Invoice details for the payers that would actually issue one. A Bulgarian
+-- EIK is 9 digits; derived from the row id so re-runs are stable.
+UPDATE registrations r
+SET benefactor_company_name = coalesce(
+      r.benefactor_company_name,
+      CASE r.benefactor_type
+        WHEN 'school' THEN coalesce(s.short_name, s.full_name)
+        ELSE (ARRAY[
+          'Примерна организация ЕООД',
+          'Технологика ЕАД',
+          'Смарт Едюкейшън ООД',
+          'Фондация "Образование и бъдеще"',
+          'Дигитал Академи ООД'
+        ])[1 + (('x' || substr(md5(r.id::text), 1, 8))::bit(32)::bigint % 5)]
+      END
+    ),
+    benefactor_eik = coalesce(
+      r.benefactor_eik,
+      lpad((('x' || substr(md5(r.id::text || 'eik'), 1, 8))::bit(32)::bigint % 1000000000)::text, 9, '0')
+    )
+FROM schools s
+WHERE s.id = r.school_id
+  AND r.benefactor_type IN ('school', 'organization')
+  AND (r.benefactor_company_name IS NULL OR r.benefactor_eik IS NULL);
+
+-- Organizations with no school on the registration still need a payer name.
+UPDATE registrations r
+SET benefactor_company_name = coalesce(r.benefactor_company_name, 'Технологика ЕАД'),
+    benefactor_eik = coalesce(
+      r.benefactor_eik,
+      lpad((('x' || substr(md5(r.id::text || 'eik'), 1, 8))::bit(32)::bigint % 1000000000)::text, 9, '0')
+    )
+WHERE r.benefactor_type IN ('school', 'organization')
+  AND (r.benefactor_company_name IS NULL OR r.benefactor_eik IS NULL);
+
+-- Pickup point, which is what the legacy free-text transport note carried.
+UPDATE registrations
+SET transportation_details = CASE transportation_type
+      WHEN 'organized_sofia'   THEN 'Сборен пункт: НДК, 07:00'
+      WHEN 'organized_plovdiv' THEN 'Сборен пункт: Гранд Хотел Пловдив, 07:30'
+    END
+WHERE transportation_type IN ('organized_sofia', 'organized_plovdiv')
+  AND transportation_details IS NULL;
+
+-- Guardian links: every student is accompanied by an adult from their own
+-- school. This is load-bearing beyond the ПРИДРУЖИТЕЛ column -- travel-group
+-- membership resolves guardian links over connected components, so with none
+-- set, no guardian is ever pulled into their child's group.
+WITH adult AS (
+  SELECT DISTINCT ON (r.school_id)
+         r.school_id, r.logto_subject
+  FROM registrations r
+  WHERE r.participation_role <> 'student'
+    AND r.school_id IS NOT NULL
+  ORDER BY r.school_id, r.created_at
+)
+UPDATE registrations r
+SET guardian_subject = a.logto_subject
+FROM adult a
+WHERE a.school_id = r.school_id
+  AND r.participation_role = 'student'
+  AND r.guardian_subject IS NULL;
+
+COMMIT;
