@@ -1,0 +1,96 @@
+import type {
+  BusDto,
+  EventHotelDto,
+  HotelBoardDto,
+  HotelDto,
+  OperationalViewDto,
+  PaymentStatus,
+  PlacementRunDto,
+  RoomDto,
+  TravelGroupDto,
+  ArrivalStatus,
+} from "@/core/entities/accommodation";
+
+export interface AccommodationGateway {
+  /** The shared projection backing Регистратура, both bus screens, Участници and Всички данни. */
+  listParticipants(eventId: string): Promise<OperationalViewDto>;
+
+  /** The global hotel catalog — the only place a hotel's display name lives. */
+  listHotels(): Promise<HotelDto[]>;
+
+  listEventHotels(eventId: string): Promise<EventHotelDto[]>;
+  listBuses(eventId: string): Promise<BusDto[]>;
+  listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
+
+  /** All hotels' board in one call (admin scope). */
+  listBoard(eventId: string): Promise<HotelBoardDto[]>;
+  /** One hotel's board (hotel scope). */
+  getHotelBoard(eventId: string, eventHotelId: string): Promise<HotelBoardDto>;
+
+  listRooms(eventId: string, eventHotelId: string): Promise<RoomDto[]>;
+  createRoom(eventId: string, eventHotelId: string, label: string): Promise<RoomDto>;
+  deleteRoom(roomId: string): Promise<void>;
+  /**
+   * REPLACES the room's occupant list. Send the resulting membership, not a
+   * diff. NOTE: the endpoint returns only the resulting occupant count, not
+   * the room — refetch `listRooms`/`listBoard` for the updated occupant list.
+   */
+  setRoomOccupants(
+    roomId: string,
+    registrationIds: string[],
+  ): Promise<{ occupants: number }>;
+
+  setArrivalStatus(
+    eventId: string,
+    registrationId: string,
+    status: ArrivalStatus,
+  ): Promise<OperationalParticipantLogistics>;
+  setBoarding(
+    eventId: string,
+    registrationId: string,
+    boarded: boolean,
+  ): Promise<OperationalParticipantLogistics>;
+  setAttendanceIntent(
+    eventId: string,
+    registrationId: string,
+    willAttend: boolean,
+  ): Promise<OperationalParticipantLogistics>;
+  /** Send ONLY the field the calling screen owns. Omitted = untouched; null = cleared. */
+  setPayment(
+    eventId: string,
+    registrationId: string,
+    input: { accommodationStatus?: PaymentStatus | null; transportStatus?: PaymentStatus | null },
+  ): Promise<{ accommodationStatus: PaymentStatus | null; transportStatus: PaymentStatus | null }>;
+
+  /**
+   * NOTE: `eventHotelId` cannot be null on the wire — there is no
+   * "unassign from hotel" via this endpoint.
+   */
+  movePlacement(
+    eventId: string,
+    travelGroupId: string,
+    input: { eventHotelId: string; pinned: boolean },
+  ): Promise<void>;
+
+  createPlacementRun(
+    eventId: string,
+    params: { mode: "incremental" | "reset"; assignBuses: boolean; respectBusCohesion: boolean },
+  ): Promise<PlacementRunDto>;
+  commitPlacementRun(eventId: string, runId: string): Promise<void>;
+  discardPlacementRun(eventId: string, runId: string): Promise<void>;
+  listPlacementRuns(eventId: string): Promise<PlacementRunDto[]>;
+}
+
+/**
+ * The `logistics` block every presence mutation returns. This is the raw
+ * `ParticipantLogistics` row — the wire does NOT include a derived
+ * `ArrivalStatus` here (that's only computed by `listParticipants`'s
+ * enrichment). Callers that need the derived status after a mutation must
+ * refetch `listParticipants`.
+ */
+export interface OperationalParticipantLogistics {
+  willAttend: boolean;
+  boardedAt: string | null;
+  arrivedAt: string | null;
+  badgeIssuedAt: string | null;
+}

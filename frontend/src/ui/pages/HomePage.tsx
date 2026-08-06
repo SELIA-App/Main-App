@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ClipboardList, ShieldCheck } from "lucide-react";
+import { ArrowRight, BedDouble, ClipboardList, ShieldCheck } from "lucide-react";
 import { DemoBanner } from "../components/DemoBanner";
 import { Logo } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
@@ -25,8 +25,8 @@ export function HomePage() {
             Демо на регистрационната платформа
           </Display>
           <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
-            Изберете кой поток искате да разгледате. Двата модула са отделни
-            приложения — участнически и административен.
+            Изберете кой поток искате да разгледате. Модулите са отделни
+            приложения — участнически, административен и оперативен.
           </p>
         </div>
 
@@ -71,6 +71,41 @@ export function HomePage() {
             </p>
             <span className="mt-6 inline-flex items-center gap-2 font-semibold text-white">
               Отвори конзолата
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </span>
+          </Link>
+
+          {/*
+            Accommodation & logistics — the day-of operational console. Spans
+            both columns rather than becoming a third narrow card: its audience
+            is neither participants nor organizers but hotel, bus and desk staff
+            working the event live, so it reads as its own thing.
+
+            `data-accent="green"` re-scopes --primary for this subtree (see
+            index.css), giving the module its own identity through the existing
+            token system instead of hardcoded colours.
+          */}
+          <Link
+            to="/accommodation"
+            data-accent="green"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl sm:flex-row sm:items-center sm:gap-8 md:col-span-2"
+          >
+            <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+              <BedDouble className="h-7 w-7" />
+            </span>
+            <div className="mt-5 flex-1 sm:mt-0">
+              <h2 className="text-2xl font-bold tracking-tight">
+                Настаняване и логистика
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Оперативната конзола за деня на събитието: регистратура,
+                качване в автобусите, хотели, групи и стаи. Изисква оперативна
+                роля.
+              </p>
+            </div>
+            <span className="mt-6 inline-flex shrink-0 items-center gap-2 font-semibold text-primary sm:mt-0">
+              Отвори модула
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </span>
           </Link>

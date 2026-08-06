@@ -1,0 +1,587 @@
+import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  deriveArrivalStatus,
+  type ArrivalStatus,
+  type OperationalParticipantDto,
+  type OperationalViewDto,
+  type PaymentStatus,
+} from "@/core/entities/accommodation";
+import type { OperationalParticipantLogistics } from "@/core/ports";
+import { ApiError } from "@/infrastructure/http/apiClient";
+import { gateways } from "@/services/container";
+import { useMe } from "./me";
+import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { qk } from "./queryKeys";
+
+/**
+ * Surface a failed write immediately. These screens patch the cache
+ * optimistically-looking (see {@link patchRow}'s doc) from the mutation
+ * response, so a failure that goes unreported leaves the row showing its old
+ * value while the operator believes the write went through — on an arrivals
+ * desk that means staff think someone is checked in when they are not.
+ * Mirrors the toast convention already used in
+ * `frontend/src/ui/pages/admin/AdmissionPage.tsx`.
+ */
+function reportMutationError(error: unknown): void {
+  toast.error(
+    error instanceof ApiError ? error.message : "Действието не бе изпълнено. Опитайте отново.",
+  );
+}
+
+export function useOperationalParticipants(eventId: string) {
+  return useQuery({
+    queryKey: qk.accommodationParticipants(eventId),
+    queryFn: () => gateways.accommodation.listParticipants(eventId),
+    enabled: Boolean(eventId),
+  });
+}
+
+/**
+ * One event's hotel, shaped for nav/board/room-manager consumers regardless of
+ * which path (admin or derived) produced it.
+ *
+ * `capacity` is only known on the admin path (it comes straight off
+ * `EventHotelDto`). The derived path (see {@link useEventHotels}) has no
+ * source for it at all, so it is `undefined` there rather than a guessed
+ * value — check for that instead of assuming a number.
+ */
+export interface EventHotelSummary {
+  id: string;
+  hotelId: string;
+  name: string;
+  capacity: number | null | undefined;
+}
+
+/**
+ * The event's hotels, each already carrying its display name.
+ *
+ * Scope-aware because there is no operational-scoped endpoint that lists an
+ * event's hotels: both `GET /hotels` and `GET /events/:eventId/hotels`
+ * (backend/src/http/routes/accommodation-routes.ts) require
+ * `manage:accommodation` — admin only. A hotel-desk/bus/registry principal
+ * (holding one of the other three operational scopes) would get a 403 from
+ * both and see an empty hotel menu, even though their own per-hotel
+ * board/room endpoints work fine.
+ *
+ * - Admin (`manage:accommodation`): unchanged — join the two admin endpoints
+ *   for names. This is the authoritative source and the only one that
+ *   includes hotels with zero participants.
+ * - Everyone else: reconstruct the hotel list from the shared participants
+ *   projection (`GET /events/:eventId/accommodation/participants`, readable by
+ *   any operational scope) they already need for their own screens — collect
+ *   the distinct non-null `row.hotel` values. This necessarily omits hotels
+ *   with no participants yet and can't know `capacity`, but it is the only
+ *   cross-role source of hotel identity that exists today.
+ *
+ * The admin-only endpoints are gated with `enabled`, not try/catch — firing
+ * them and swallowing the 403 would be the same bug this hook exists to fix.
+ * Do not "simplify" this back into a single unconditional fetch: for three of
+ * the four operational roles, that fetch 403s.
+ */
+export function useEventHotels(eventId: string): {
+  data: EventHotelSummary[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+} {
+  const me = useMe();
+  const isAdmin = canManageAccommodation(me.data);
+  // Only decide once the principal is known — before that we can't tell which
+  // of the two paths below is even safe to fire.
+  const knowsRole = me.isSuccess;
+
+  const catalog = useQuery({
+    queryKey: qk.hotelCatalog,
+    queryFn: () => gateways.accommodation.listHotels(),
+    staleTime: 5 * 60_000, // The catalog changes rarely.
+    enabled: knowsRole && isAdmin,
+  });
+
+  const adminEventHotels = useQuery({
+    queryKey: qk.eventHotels(eventId),
+    queryFn: async () => {
+      // The catalog query is `enabled` alongside this one below, so if it has
+      // failed we surface that failure here rather than silently falling back
+      // to raw ids for every row and leaving the caller none the wiser.
+      if (catalog.isError) throw catalog.error;
+      const eventHotels = await gateways.accommodation.listEventHotels(eventId);
+      const names = new Map(
+        (catalog.data ?? []).map((h) => [h.id, h.name] as const),
+      );
+      return eventHotels.map(
+        (eh): EventHotelSummary => ({
+          id: eh.id,
+          hotelId: eh.hotelId,
+          // Fall back to the id so a catalog miss is visible, never blank.
+          name: names.get(eh.hotelId) ?? eh.hotelId,
+          capacity: eh.capacity,
+        }),
+      );
+    },
+    // Wait for the catalog to settle (success OR error) before running —
+    // otherwise a catalog failure would leave this query `enabled: false`
+    // forever, stuck in `isLoading` with no error ever surfacing.
+    enabled:
+      knowsRole && isAdmin && Boolean(eventId) && (catalog.isSuccess || catalog.isError),
+  });
+
+  // Non-admin path: the same query the operational screens themselves use
+  // (shared cache key), so this rarely fires a fetch of its own — it mostly
+  // reads what a sibling screen already loaded.
+  const participants = useQuery({
+    queryKey: qk.accommodationParticipants(eventId),
+    queryFn: () => gateways.accommodation.listParticipants(eventId),
+    enabled: knowsRole && !isAdmin && Boolean(eventId),
+  });
+
+  const derivedHotels = useMemo<EventHotelSummary[] | undefined>(() => {
+    if (!participants.data) return undefined;
+    const byEventHotelId = new Map<string, EventHotelSummary>();
+    for (const row of participants.data.participants) {
+      if (!row.hotel || byEventHotelId.has(row.hotel.eventHotelId)) continue;
+      byEventHotelId.set(row.hotel.eventHotelId, {
+        id: row.hotel.eventHotelId,
+        hotelId: row.hotel.hotelId,
+        name: row.hotel.name,
+        // The projection carries no capacity — leave it unknown, don't fake it.
+        capacity: undefined,
+      });
+    }
+    return [...byEventHotelId.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, "bg"),
+    );
+  }, [participants.data]);
+
+  if (isAdmin) {
+    return {
+      data: adminEventHotels.data,
+      isLoading: adminEventHotels.isLoading,
+      isError: adminEventHotels.isError,
+      error: adminEventHotels.error,
+    };
+  }
+
+  return {
+    data: derivedHotels,
+    isLoading: participants.isLoading,
+    isError: participants.isError,
+    error: participants.error,
+  };
+}
+
+/**
+ * One event's coach, shaped identically regardless of which path (admin or
+ * derived) produced it. `capacity` is only known on the admin path — see
+ * {@link EventHotelSummary}'s doc for why the derived path leaves it
+ * `undefined` rather than guessing.
+ */
+export interface BusSummary {
+  id: string;
+  name: string;
+  capacity: number | null | undefined;
+}
+
+/**
+ * The event's coaches, scope-aware for the same reason {@link useEventHotels}
+ * is: `GET /events/:eventId/buses`
+ * (backend/src/http/routes/accommodation-routes.ts) requires
+ * `manage:accommodation` — admin only. The admissioner (`manage:arrivals`,
+ * the scope the registry desk is actually built for) would get a 403 and see
+ * an empty coach menu, even though the legacy screen always had this filter.
+ *
+ * - Admin (`manage:accommodation`): keep the authoritative endpoint — it's
+ *   the only source that includes a coach with nobody assigned to it yet.
+ * - Everyone else: derive the distinct `{ id, name }` pairs from the shared
+ *   participants projection they already load for their own screens
+ *   (`OperationalParticipantDto.bus`). This can't know `capacity` and omits
+ *   a coach with zero passengers, but it's the only cross-role source of
+ *   coach identity that exists today.
+ *
+ * The admin-only endpoint is gated with `enabled`, never fired-and-caught —
+ * doing that would reproduce the exact 403 this hook exists to avoid.
+ */
+export function useBuses(eventId: string): {
+  data: BusSummary[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+} {
+  const me = useMe();
+  const isAdmin = canManageAccommodation(me.data);
+  const knowsRole = me.isSuccess;
+
+  const adminBuses = useQuery({
+    queryKey: qk.buses(eventId),
+    queryFn: () => gateways.accommodation.listBuses(eventId),
+    enabled: knowsRole && isAdmin && Boolean(eventId),
+  });
+
+  // Non-admin path: the same query the operational screens themselves use
+  // (shared cache key), so this rarely fires a fetch of its own.
+  const participants = useQuery({
+    queryKey: qk.accommodationParticipants(eventId),
+    queryFn: () => gateways.accommodation.listParticipants(eventId),
+    enabled: knowsRole && !isAdmin && Boolean(eventId),
+  });
+
+  const derivedBuses = useMemo<BusSummary[] | undefined>(() => {
+    if (!participants.data) return undefined;
+    const byId = new Map<string, BusSummary>();
+    for (const row of participants.data.participants) {
+      if (!row.bus || byId.has(row.bus.id)) continue;
+      // The projection carries no capacity — leave it unknown, don't fake it.
+      byId.set(row.bus.id, { id: row.bus.id, name: row.bus.name, capacity: undefined });
+    }
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "bg"));
+  }, [participants.data]);
+
+  if (isAdmin) {
+    return {
+      data: adminBuses.data?.map(
+        (b): BusSummary => ({ id: b.id, name: b.name, capacity: b.capacity }),
+      ),
+      isLoading: adminBuses.isLoading,
+      isError: adminBuses.isError,
+      error: adminBuses.error,
+    };
+  }
+
+  return {
+    data: derivedBuses,
+    isLoading: participants.isLoading,
+    isError: participants.isError,
+    error: participants.error,
+  };
+}
+
+/**
+ * Patch one row in the cached projection.
+ *
+ * These are high-frequency, one-row-at-a-time screens: a desk processing 500
+ * people must not refetch 500 times. Every presence/payment endpoint returns the
+ * updated block, so we write it into the cache instead of invalidating.
+ *
+ * `totals` is recomputed from the patched rows, because the chips above the
+ * table must move when a row does.
+ */
+function patchRow(
+  qc: QueryClient,
+  eventId: string,
+  registrationId: string,
+  update: (row: OperationalViewDto["participants"][number]) => OperationalViewDto["participants"][number],
+): void {
+  qc.setQueryData<OperationalViewDto>(
+    qk.accommodationParticipants(eventId),
+    (prev) => {
+      if (!prev) return prev;
+      const participants = prev.participants.map((row) =>
+        row.registration.id === registrationId ? update(row) : row,
+      );
+      return { participants, totals: recomputeTotals(participants, prev.totals) };
+    },
+  );
+}
+
+/**
+ * Recompute the chip counts the mutations can move. `needAccommodation` and
+ * `organisedTransport` depend on registration fields these screens never write,
+ * so they are carried over from the server's own count.
+ */
+function recomputeTotals(
+  participants: OperationalViewDto["participants"],
+  previous: OperationalViewDto["totals"],
+): OperationalViewDto["totals"] {
+  return {
+    ...previous,
+    total: participants.length,
+    willAttend: participants.filter((p) => p.logistics.willAttend).length,
+    notComing: participants.filter((p) => !p.logistics.willAttend).length,
+    boarded: participants.filter((p) => p.logistics.boardedAt !== null).length,
+    arrived: participants.filter((p) => p.logistics.arrivedAt !== null).length,
+    badgesIssued: participants.filter((p) => p.logistics.badgeIssuedAt !== null)
+      .length,
+  };
+}
+
+/**
+ * Fold a mutation's returned raw facts into a row's `logistics`, re-deriving the
+ * status.
+ *
+ * The presence endpoints return `ParticipantLogistics` WITHOUT a `status` field
+ * (Task 1 correction #8), so the projected status has to be recomputed here from
+ * the facts the server just confirmed. `deriveArrivalStatus` is the single
+ * sanctioned place for that — do not inline the ordering.
+ */
+function foldLogistics(
+  raw: OperationalParticipantLogistics,
+): OperationalParticipantDto["logistics"] {
+  return {
+    willAttend: raw.willAttend,
+    boardedAt: raw.boardedAt,
+    arrivedAt: raw.arrivedAt,
+    badgeIssuedAt: raw.badgeIssuedAt,
+    status: deriveArrivalStatus(raw),
+  };
+}
+
+export function useSetArrivalStatus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; status: ArrivalStatus }) =>
+      gateways.accommodation.setArrivalStatus(
+        eventId,
+        vars.registrationId,
+        vars.status,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+export function useSetBoarding(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; boarded: boolean }) =>
+      gateways.accommodation.setBoarding(
+        eventId,
+        vars.registrationId,
+        vars.boarded,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+export function useSetAttendanceIntent(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; willAttend: boolean }) =>
+      gateways.accommodation.setAttendanceIntent(
+        eventId,
+        vars.registrationId,
+        vars.willAttend,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Set payment. Callers pass ONLY the field their screen owns — the bus screen
+ * sends `transportStatus`, the hotel screen `accommodationStatus`. Omitting the
+ * other leaves it untouched server-side; sending `null` clears it.
+ *
+ * `onSuccess` applies ONLY the field(s) THIS call actually sent, taking their
+ * confirmed post-write value from the response — it does not spread the whole
+ * response object over the cached `payment`. The response is the server's full
+ * payment row (both fields) regardless of which one this call wrote, so a
+ * naive `{ ...row, payment }` replace is a race: because these screens never
+ * refetch, if two racing writes touch the two different fields (one from
+ * ParticipantsPage's ПЛАЩАНЕ column, one from InBusPage's transport dropdown)
+ * and their responses land out of commit order, the later-arriving response
+ * can carry a stale value for the field IT didn't intend to change and wipe
+ * out the sibling write's already-cached result — invisible until reload.
+ * Merging only the field(s) named in `vars` leaves whatever is already in the
+ * cache for the other field alone, so a concurrent write to it (in flight or
+ * already landed) is never clobbered.
+ */
+export function useSetPayment(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      accommodationStatus?: PaymentStatus | null;
+      transportStatus?: PaymentStatus | null;
+    }) => {
+      const { registrationId, ...input } = vars;
+      return gateways.accommodation.setPayment(eventId, registrationId, input);
+    },
+    onSuccess: (payment, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        payment: {
+          ...row.payment,
+          ...(vars.accommodationStatus !== undefined
+            ? { accommodationStatus: payment.accommodationStatus }
+            : {}),
+          ...(vars.transportStatus !== undefined
+            ? { transportStatus: payment.transportStatus }
+            : {}),
+        },
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/** All hotels' board for `Хотели и групи` (admin scope: manage:accommodation). */
+export function useBoard(eventId: string) {
+  return useQuery({
+    queryKey: qk.accommodationBoard(eventId),
+    queryFn: () => gateways.accommodation.listBoard(eventId),
+    enabled: Boolean(eventId),
+  });
+}
+
+/**
+ * Move a travel group to another hotel.
+ *
+ * Committing this CLEARS the group members' room assignments in the old
+ * hotel, so callers must confirm first and show the count. `eventHotelId` is
+ * required and non-null on the wire — this endpoint cannot unassign a hotel
+ * (Task 1 correction #3), so there is no "Без настаняване" variant of this
+ * call.
+ *
+ * Invalidates both the board and the participants projection, since rooms
+ * change on many rows at once — this is the one place in the module a full
+ * refetch (rather than the usual cache patch) is correct.
+ */
+export function useMovePlacement(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      travelGroupId: string;
+      eventHotelId: string;
+      pinned: boolean;
+    }) =>
+      gateways.accommodation.movePlacement(eventId, vars.travelGroupId, {
+        eventHotelId: vars.eventHotelId,
+        pinned: vars.pinned,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) });
+      qc.invalidateQueries({
+        queryKey: qk.accommodationParticipants(eventId),
+      });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/** One hotel's board — `Настаняване → {hotel}` (rooms manager). Names/roles are
+ * joined from `useOperationalParticipants` by the caller, same as `useBoard`. */
+export function useHotelBoard(eventId: string, eventHotelId: string) {
+  return useQuery({
+    queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
+    queryFn: () => gateways.accommodation.getHotelBoard(eventId, eventHotelId),
+    enabled: Boolean(eventId && eventHotelId),
+  });
+}
+
+/**
+ * One hotel's rooms, WITHOUT occupants (Task 1 correction: `listRooms` never
+ * carries an occupant list, not even an empty one — see `RoomDto`'s doc). Kept
+ * for parity with the interface this task produces; the room manager itself
+ * renders occupancy from {@link useHotelBoard}, whose rooms always carry a
+ * (possibly empty) `occupants` array.
+ */
+export function useRooms(eventId: string, eventHotelId: string) {
+  return useQuery({
+    queryKey: qk.accommodationRooms(eventId, eventHotelId),
+    queryFn: () => gateways.accommodation.listRooms(eventId, eventHotelId),
+    enabled: Boolean(eventId && eventHotelId),
+  });
+}
+
+/**
+ * Invalidate every projection a room write can affect, and — critically —
+ * return the combined promise so the caller's `onSuccess` can `await` it.
+ *
+ * `invalidateQueries` on an actively-mounted query doesn't just mark it
+ * stale, it also refetches it, and the promise it returns resolves only once
+ * that refetch has landed in the cache. TanStack Query's mutation machinery
+ * (`@tanstack/query-core`'s `Mutation.execute`) `await`s whatever
+ * `options.onSuccess` returns *before* dispatching the "success" state that
+ * clears `isPending` and runs `onSettled` — confirmed against
+ * `@tanstack/react-query@5.101.2` (`frontend/package.json`) by reading
+ * `node_modules/@tanstack/query-core/build/modern/mutation.js`. So returning
+ * this promise (instead of the previous `: void` — which discarded it) is
+ * what makes a write's pending state span the full refetch, not just the
+ * network round-trip.
+ *
+ * This matters specifically for `useSetRoomOccupants`: its payload is built
+ * from the room's *rendered* occupant snapshot, and `PUT` REPLACES the room's
+ * list. Without this, a second write to the same room could read a snapshot
+ * that predates the first write's refetch and silently resend a payload that
+ * omits the first write's addition — see `RoomManagerPage`'s per-room lock,
+ * which relies on this promise settling before it releases the lock.
+ */
+function invalidateRooms(
+  qc: QueryClient,
+  eventId: string,
+  eventHotelId: string,
+): Promise<void> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: qk.accommodationRooms(eventId, eventHotelId) }),
+    qc.invalidateQueries({
+      queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
+    }),
+    // `СТАЯ` is a column on Участници, so that projection is stale too.
+    qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+  ]).then(() => undefined);
+}
+
+export function useCreateRoom(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (label: string) =>
+      gateways.accommodation.createRoom(eventId, eventHotelId, label),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}
+
+export function useDeleteRoom(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (roomId: string) => gateways.accommodation.deleteRoom(roomId),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Set a room's occupants. `PUT` REPLACES the list, so callers send the room's
+ * RESULTING membership, never a diff.
+ *
+ * A participant occupies at most one room, so adding someone who is already
+ * roomed elsewhere moves them — the server removes them from the old room. That
+ * is why this invalidates rather than patching a single room: one write can
+ * change two rooms. The mutation resolves to `{ occupants: number }` only (Task
+ * 1 correction) — never read a `RoomDto` off it; the invalidation above is what
+ * refreshes the actual occupant lists.
+ *
+ * Because the caller (`RoomManagerPage`) builds every payload from the room's
+ * *rendered* occupant snapshot, `onSuccess` here MUST stay awaited by the
+ * mutation (see {@link invalidateRooms}'s doc) — otherwise a second write to
+ * the same room, fired while the first write's refetch is still in flight,
+ * would read a stale snapshot and silently drop the first write's addition.
+ * That alone isn't sufficient, though: it serializes *this hook's* two calls,
+ * but does nothing about two *different* `useSetRoomOccupants` callers (e.g.
+ * two people dropped on the same room in quick succession, each going through
+ * its own `mutate` call) racing each other — that half of the fix is the
+ * per-destination-room lock in `RoomManagerPage`.
+ */
+export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { roomId: string; registrationIds: string[] }) =>
+      gateways.accommodation.setRoomOccupants(vars.roomId, vars.registrationIds),
+    onSuccess: () => invalidateRooms(qc, eventId, eventHotelId),
+    onError: reportMutationError,
+  });
+}

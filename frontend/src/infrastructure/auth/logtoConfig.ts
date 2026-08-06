@@ -10,6 +10,13 @@ export const API_SCOPES = [
   "manage:registrations",
   "read:scores",
   "manage:scores",
+  // Accommodation & logistics module. Requested for every session; whether a
+  // given operator actually receives them is still decided by their Logto role,
+  // which is what the module's nav and controls gate on.
+  "manage:accommodation",
+  "manage:accommodation:rooms",
+  "manage:boarding",
+  "manage:arrivals",
 ];
 
 export const logtoConfig: LogtoConfig = {

@@ -1,0 +1,248 @@
+/**
+ * Wire shapes for the accommodation & logistics module.
+ *
+ * Mirrors the backend's `OperationalParticipant` (see
+ * backend/src/app/accommodation/viewFns.ts) with one deliberate difference:
+ * timestamps are ISO strings here, because that is what JSON delivers. Do not
+ * import the backend types — this module owns its wire contract.
+ *
+ * These shapes were verified against `frontend/src/generated/api-types.d.ts`
+ * (the generated Hono RPC client types) — see the gateway implementation for
+ * the corrections that came out of that verification (wrapper keys, nesting,
+ * fields the wire genuinely doesn't carry).
+ */
+
+/** The single status the admissioner's dropdown works in. */
+export type ArrivalStatus = "not_boarded" | "boarded" | "arrived" | "not_coming";
+
+/** How a fee was settled. `null` = not set (legacy "Изберете статус"). */
+export type PaymentStatus =
+  | "cash"
+  | "cash_invoice"
+  | "bank_transfer"
+  | "proforma"
+  | "scholarship"
+  | "paid_outbound"
+  | "paid_return";
+
+export type TransportationType =
+  | "personal"
+  | "organized_sofia"
+  | "organized_plovdiv";
+
+export interface OperationalParticipantDto {
+  registration: {
+    id: string;
+    code: string;
+    /** Numeric grade level (e.g. 8th grade), not a letter/string grade. */
+    grade: number | null;
+    participationRole: string;
+    categoryId: string | null;
+    transportationType: TransportationType | null;
+    accommodationType: string | null;
+    status: string;
+  };
+  /** Logto profile. Null when the directory lookup fails. */
+  participant: {
+    name: string | null;
+    /** Logto's split OIDC name parts — there is no combined "firstName"/"lastName" on the wire. */
+    givenName: string | null;
+    middleName: string | null;
+    familyName: string | null;
+    phone: string | null;
+    gender: string | null;
+    birthdate: string | null;
+    email: string | null;
+  } | null;
+  guardian: { subject: string; name: string | null; phone: string | null } | null;
+  school: { id: string; name: string; settlement: string } | null;
+  travelGroup: { id: string; name: string } | null;
+  hotel: { eventHotelId: string; hotelId: string; name: string } | null;
+  room: { id: string; label: string } | null;
+  bus: { id: string; name: string } | null;
+  logistics: {
+    willAttend: boolean;
+    boardedAt: string | null;
+    arrivedAt: string | null;
+    badgeIssuedAt: string | null;
+    status: ArrivalStatus;
+  };
+  payment: {
+    accommodationStatus: PaymentStatus | null;
+    transportStatus: PaymentStatus | null;
+  };
+}
+
+export interface OperationalTotalsDto {
+  total: number;
+  willAttend: number;
+  notComing: number;
+  boarded: number;
+  arrived: number;
+  badgesIssued: number;
+  needAccommodation: number;
+  organisedTransport: number;
+}
+
+export interface OperationalViewDto {
+  participants: OperationalParticipantDto[];
+  totals: OperationalTotalsDto;
+}
+
+/**
+ * The event/hotel association. NOTE: the wire has no hotel display name here —
+ * only `hotelId`. The hotel's name lives in the global hotel catalog
+ * (`GET /hotels`), which this gateway does not expose (out of this task's
+ * scope); a later task needs to add that lookup to resolve a display name.
+ */
+export interface EventHotelDto {
+  id: string;
+  hotelId: string;
+  capacity: number | null;
+}
+
+export interface BusDto {
+  id: string;
+  name: string;
+  capacity: number | null;
+}
+
+export interface RoomDto {
+  id: string;
+  label: string;
+  capacity: number | null;
+  /**
+   * Populated only when the room comes from `listBoard`/`getHotelBoard`;
+   * absent from `listRooms`/`createRoom`/`setRoomOccupants`. No participant
+   * name is available from any accommodation endpoint — join against
+   * `listParticipants` by `registrationId` for a display name.
+   */
+  occupants?: { registrationId: string }[];
+}
+
+export interface TravelGroupDto {
+  id: string;
+  name: string;
+  members: { registrationId: string; participationRole: string }[];
+}
+
+/** One hotel's column on the `Хотели и групи` board. */
+export interface HotelBoardDto {
+  eventHotelId: string;
+  hotelId: string;
+  capacity: number | null;
+  groups: {
+    group: TravelGroupDto;
+    /**
+     * Raw member summaries — the board endpoint does not run the
+     * Logto/school/logistics/payment enrichment `listParticipants` does, so
+     * this is NOT `OperationalParticipantDto[]`. Join against
+     * `listParticipants` by `registrationId` for names/logistics/payment.
+     */
+    members: { registrationId: string; participationRole: string }[];
+    placement: { source: string; pinned: boolean } | null;
+  }[];
+  rooms: RoomDto[];
+}
+
+export interface PlacementRunDto {
+  id: string;
+  status: "proposed" | "committed" | "discarded";
+  createdAt: string;
+  /** Null on legacy/aborted runs — the wire does not guarantee this is set. */
+  params: {
+    mode: string;
+    assignBuses: boolean;
+    respectBusCohesion: boolean;
+  } | null;
+  /** Null until the run has been diffed. */
+  diff: {
+    summary: {
+      groupsPlaced: number;
+      groupsMoved: number;
+      groupsUnchanged: number;
+      groupsPinned: number;
+      roomAssignmentsCleared: number;
+    };
+    hotelOccupancy: {
+      eventHotelId: string;
+      hotelName: string;
+      before: number;
+      after: number;
+      capacity: number | null;
+    }[];
+    hotelChanges: {
+      travelGroupId: string;
+      travelGroupName: string;
+      size: number;
+      fromEventHotelId: string | null;
+      toEventHotelId: string;
+      clearedRoomAssignments: number;
+    }[];
+    hotelRemovals: {
+      travelGroupId: string;
+      travelGroupName: string;
+      clearedRoomAssignments: number;
+    }[];
+    unplaceableGroups: {
+      travelGroupId: string;
+      travelGroupName: string;
+      size: number;
+      reason: string;
+    }[];
+    busChanges: {
+      travelGroupId: string;
+      travelGroupName: string;
+      fromBusId: string | null;
+      toBusId: string;
+      registrationIds: string[];
+    }[];
+    /** IDs only — the wire does not carry a group/travel-group name here. */
+    busRemovals: string[];
+    diagnostics: {
+      studentOnlyGroups: {
+        travelGroupId: string;
+        travelGroupName: string;
+        size: number;
+      }[];
+      crossBusGroups: {
+        travelGroupId: string;
+        travelGroupName: string;
+        busIds: string[];
+      }[];
+      unseatedRegistrationIds: string[];
+    };
+  } | null;
+}
+
+/** The global hotel catalog entry — where a hotel's display name lives. */
+export interface HotelDto {
+  id: string;
+  name: string;
+  address: string | null;
+}
+
+/**
+ * Project the stored presence facts onto the UI's single status.
+ *
+ * A deliberate mirror of the backend's `deriveArrivalStatus`
+ * (backend/src/core/entities/accommodation/logistics.ts), which is the source of
+ * truth for this ordering: not_coming > arrived > boarded > not_boarded.
+ *
+ * It exists here only because the presence mutation endpoints return the raw
+ * facts without a derived status, and refetching the whole projection after
+ * every desk scan is the cost the cache-patching rule exists to avoid. This is
+ * the ONLY place in the frontend allowed to compute a status — everywhere else
+ * reads `logistics.status` off the row. If the backend's ordering ever changes,
+ * this must change with it.
+ */
+export function deriveArrivalStatus(facts: {
+  willAttend: boolean;
+  boardedAt: string | null;
+  arrivedAt: string | null;
+}): ArrivalStatus {
+  if (!facts.willAttend) return "not_coming";
+  if (facts.arrivedAt) return "arrived";
+  if (facts.boardedAt) return "boarded";
+  return "not_boarded";
+}
