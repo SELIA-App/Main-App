@@ -225,6 +225,7 @@ export function AccommodationLayout() {
           authorized={authorized}
           loading={me.isLoading}
           onSignIn={() => login()}
+          onSignOut={() => logout()}
         >
           <Outlet />
         </AccommodationGate>
@@ -245,12 +246,14 @@ function AccommodationGate({
   authorized,
   loading,
   onSignIn,
+  onSignOut,
   children,
 }: {
   authenticated: boolean;
   authorized: boolean;
   loading: boolean;
   onSignIn: () => void;
+  onSignOut: () => void;
   children: ReactNode;
 }) {
   if (!authenticated) {
@@ -288,16 +291,28 @@ function AccommodationGate({
         <CardHeader>
           <CardTitle>Нямате оперативни права</CardTitle>
           <CardDescription>
-            Акаунтът Ви е удостоверен, но няма нито една от ролите за този
-            модул (настаняване, стаи, автобус, регистратура). Повторен вход
-            няма да помогне — правата се задават в Logto.
+            Акаунтът Ви е удостоверен, но в текущата сесия няма нито една от
+            ролите за този модул (настаняване, стаи, автобус, регистратура).
+            <br />
+            <br />
+            <strong>Ако правата Ви са били добавени току-що</strong>, излезте и
+            влезте отново — правата се вписват в токена при вход, така че
+            текущата сесия още не ги вижда. Ако и след това виждате това
+            съобщение, ролята Ви трябва да бъде зададена в Logto.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Link
-            to="/"
-            className="text-sm text-primary hover:underline"
-          >
+        <CardContent className="flex flex-wrap items-center gap-4">
+          {/*
+            Sign-out is the actionable control here, not an afterthought: the
+            most common cause of this screen is a token minted before the role
+            was granted, and only a fresh sign-in re-mints it. A refresh-token
+            grant cannot add scopes the original authorization never requested.
+          */}
+          <Button type="button" onClick={onSignOut}>
+            <LogOut className="mr-2 h-4 w-4" />
+            Излез и влез отново
+          </Button>
+          <Link to="/" className="text-sm text-primary hover:underline">
             Към началната страница
           </Link>
         </CardContent>
