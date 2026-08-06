@@ -4,8 +4,16 @@ import { useOperationalParticipants } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { GENDER_LABELS } from "@/ui/components/accommodation/labels";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+/** Unspecified-settlement bucket, matching the sibling cards' convention of
+ * an explicit unknown bucket (`Без автобус`, `Неуточнен`) rather than
+ * silently dropping the row. */
+const UNKNOWN_CITY = "Неуточнен";
+/** Column label for a row with no numeric `registration.grade`. */
+const UNKNOWN_GRADE = "—";
 
 /**
  * `Статистики` — partial by design.
@@ -65,24 +73,32 @@ export function StatisticsPage() {
   const cities = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of all) {
-      const c = r.school?.settlement;
-      if (c) map.set(c, (map.get(c) ?? 0) + 1);
+      const c = r.school?.settlement ?? UNKNOWN_CITY;
+      map.set(c, (map.get(c) ?? 0) + 1);
     }
     return [...map].sort((a, b) => b[1] - a[1]);
   }, [all]);
 
-  if (view.isLoading) return <Skeleton className="h-96 w-full" />;
+  // Gate on categories too, not just the participants view (matches
+  // RegistryPage's/AllDataPage's convention): otherwise the category × grade
+  // matrix below would briefly render with every category as its raw id
+  // (falling back to "—") and flip to real names once this query settles.
+  if (view.isLoading || categories.isLoading) {
+    return <Skeleton className="h-96 w-full" />;
+  }
 
   return (
     <div className="space-y-8">
       <PageTitle>Статистики</PageTitle>
 
       {hotelGroups.map(([name, rows]) => {
-        // OIDC's `gender` claim (as Logto passes it through) uses "male" /
-        // "female" — confirmed against `GET /accommodation/.../participants`
-        // in the browser (see task-10-report.md). Anything else (including
-        // null, which is what the local seed's Logto-less synthetic subjects
-        // resolve to) falls into "Неуточнен".
+        // `participant.gender` is the OIDC `gender` claim, passed through by
+        // Logto unmodified — NOT verified against local data (Task 11 finding
+        // #4/#6): every row in the local seed has `participant: null` (no
+        // Logto directory lookup ran), so "male"/"female" have never actually
+        // been observed here, only assumed from the OIDC convention. Anything
+        // else (including the null every seeded row resolves to) falls into
+        // "Неуточнен".
         const male = rows.filter((r) => r.participant?.gender === "male").length;
         const female = rows.filter((r) => r.participant?.gender === "female").length;
 
@@ -90,14 +106,6 @@ export function StatisticsPage() {
         for (const r of rows) {
           const k = r.bus?.name ?? "Без автобус";
           buses.set(k, (buses.get(k) ?? 0) + 1);
-        }
-
-        const byCategory = new Map<string, number>();
-        for (const r of rows) {
-          const k = r.registration.categoryId
-            ? categoryName.get(r.registration.categoryId) ?? "—"
-            : "—";
-          byCategory.set(k, (byCategory.get(k) ?? 0) + 1);
         }
 
         return (
@@ -110,8 +118,8 @@ export function StatisticsPage() {
 
               <StatCard title="По пол">
                 <dl className="space-y-1 text-sm">
-                  <Row label="Мъж" value={male} />
-                  <Row label="Жена" value={female} />
+                  <Row label={GENDER_LABELS.male} value={male} />
+                  <Row label={GENDER_LABELS.female} value={female} />
                   <Row label="Неуточнен" value={rows.length - male - female} />
                 </dl>
               </StatCard>
@@ -124,14 +132,8 @@ export function StatisticsPage() {
                 </dl>
               </StatCard>
 
-              <StatCard title="Категории">
-                <dl className="space-y-1 text-sm">
-                  {[...byCategory]
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => (
-                      <Row key={k} label={k} value={v} />
-                    ))}
-                </dl>
+              <StatCard title="Категории и класове">
+                <CategoryGradeMatrix rows={rows} categoryName={categoryName} />
               </StatCard>
             </div>
           </section>
@@ -174,6 +176,91 @@ function StatCard({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </h3>
       {children}
+    </div>
+  );
+}
+
+/**
+ * `Категории и класове` — a category × grade matrix (spec §4.8), replacing
+ * what used to be a flat per-category count. `registration.grade` (a numeric
+ * grade level, or `null`) is the column axis; category name (joined from
+ * `useCategories`, same as the rest of this page) is the row axis. Both axes
+ * get an explicit unknown bucket (`—`) rather than dropping rows with no
+ * category or no grade — consistent with this page's other tables (`Без
+ * автобус`, city's `Неуточнен`).
+ */
+function CategoryGradeMatrix({
+  rows,
+  categoryName,
+}: {
+  rows: OperationalParticipantDto[];
+  categoryName: Map<string, string>;
+}) {
+  const counts = new Map<string, Map<string, number>>();
+  const grades = new Set<string>();
+
+  for (const r of rows) {
+    const category = r.registration.categoryId
+      ? categoryName.get(r.registration.categoryId) ?? "—"
+      : "—";
+    const grade =
+      r.registration.grade !== null ? String(r.registration.grade) : UNKNOWN_GRADE;
+    grades.add(grade);
+    const byGrade = counts.get(category) ?? new Map<string, number>();
+    byGrade.set(grade, (byGrade.get(grade) ?? 0) + 1);
+    counts.set(category, byGrade);
+  }
+
+  const categories = [...counts.keys()].sort((a, b) => a.localeCompare(b, "bg"));
+  const gradeColumns = [...grades].sort((a, b) => {
+    if (a === UNKNOWN_GRADE) return 1;
+    if (b === UNKNOWN_GRADE) return -1;
+    return Number(a) - Number(b);
+  });
+
+  if (categories.length === 0) {
+    return <p className="text-sm text-muted-foreground">Няма данни.</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-sm">
+        <thead>
+          <tr>
+            <th className="pr-3 text-left text-xs font-semibold text-muted-foreground">
+              Категория
+            </th>
+            {gradeColumns.map((g) => (
+              <th
+                key={g}
+                className="px-2 text-right text-xs font-semibold text-muted-foreground"
+              >
+                {g === UNKNOWN_GRADE ? g : `${g} клас`}
+              </th>
+            ))}
+            <th className="pl-2 text-right text-xs font-semibold text-muted-foreground">
+              Общо
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {categories.map((category) => {
+            const byGrade = counts.get(category) ?? new Map<string, number>();
+            const total = [...byGrade.values()].reduce((a, b) => a + b, 0);
+            return (
+              <tr key={category} className="border-t border-border">
+                <td className="whitespace-nowrap pr-3 py-1">{category}</td>
+                {gradeColumns.map((g) => (
+                  <td key={g} className="px-2 py-1 text-right text-muted-foreground">
+                    {byGrade.get(g) ?? ""}
+                  </td>
+                ))}
+                <td className="pl-2 py-1 text-right font-medium">{total}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

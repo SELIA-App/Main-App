@@ -59,6 +59,27 @@ export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
 }
 
+/**
+ * `participant.gender` is the OIDC `gender` claim, passed through by Logto
+ * unmodified — NOT verified against local data (Task 11 finding #4/#6): every
+ * row in the local seed has `participant: null` (no Logto directory lookup),
+ * so only "male"/"female" have ever actually been observed rendered, in a
+ * live event, not this seed. Anything else (a value the claim carries that
+ * isn't one of these two, or absent) falls through to the raw value or `—`.
+ */
+export const GENDER_LABELS: Record<string, string> = {
+  male: "Мъж",
+  female: "Жена",
+};
+
+/** `null`/unset renders as the legacy placeholder; an unrecognized non-null
+ * value renders as-is rather than silently as `—`, since that would hide a
+ * genuine (if unexpected) claim value from an operator auditing the data. */
+export function genderLabel(value: string | null): string {
+  if (value === null) return "—";
+  return GENDER_LABELS[value] ?? value;
+}
+
 function isAccommodationType(value: string): value is AccommodationType {
   return value === "personal" || value === "organized";
 }

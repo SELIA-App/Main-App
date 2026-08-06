@@ -1,9 +1,6 @@
 import { useMemo, useState } from "react";
-import {
-  useBuses,
-  useOperationalParticipants,
-  useSetPayment,
-} from "@/application/accommodation";
+import { useBuses, useOperationalParticipants } from "@/application/accommodation";
+import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type {
   OperationalParticipantDto,
@@ -12,10 +9,10 @@ import type {
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
-import {
-  PAYMENT_STATUS_LABELS,
-  PAYMENT_UNSET_LABEL,
-} from "@/ui/components/accommodation/labels";
+import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
+import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
+import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
+import { canWritePayment } from "@/ui/components/accommodation/scopes";
 import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -33,15 +30,13 @@ export function InBusPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
   const buses = useBuses(eventId);
-  const setPayment = useSetPayment(eventId);
+  const me = useMe();
+  // `PATCH …/payment` accepts manage:accommodation | manage:accommodation:rooms
+  // | manage:boarding (accommodation-ops-routes.ts) — gate on the endpoint's
+  // scope, not on whatever nav item got the operator here (Task 11 finding
+  // #2), so a bookmarked URL renders the control disabled instead of live.
+  const mayWritePayment = canWritePayment(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
-  // Per-row in-flight tracking, same reasoning as RegistryPage/BusBoardingPage:
-  // `setPayment` is one `useMutation()` shared by every row's dropdown, so
-  // `setPayment.isPending` alone would disable every row while any single
-  // write is in flight.
-  const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
 
   const onCoach = useMemo(
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
@@ -54,43 +49,15 @@ export function InBusPage() {
     {
       header: "СТАТУС НА ПЛАЩАНЕ",
       className: "w-52",
-      cell: (r) => {
-        const registrationId = r.registration.id;
-        return (
-          <select
-            className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
-            value={r.payment.transportStatus ?? ""}
-            disabled={pendingRowIds.has(registrationId)}
-            onChange={(e) => {
-              setPendingRowIds((prev) => new Set(prev).add(registrationId));
-              // Send ONLY transportStatus — omitting accommodationStatus
-              // leaves the hotel desk's value untouched server-side. Sending
-              // the empty option sends `transportStatus: null`, clearing it.
-              setPayment.mutate(
-                {
-                  registrationId,
-                  transportStatus: (e.target.value || null) as PaymentStatus | null,
-                },
-                {
-                  onSettled: () =>
-                    setPendingRowIds((prev) => {
-                      const next = new Set(prev);
-                      next.delete(registrationId);
-                      return next;
-                    }),
-                },
-              );
-            }}
-          >
-            <option value="">{PAYMENT_UNSET_LABEL}</option>
-            {PAYMENTS.map((p) => (
-              <option key={p} value={p}>
-                {PAYMENT_STATUS_LABELS[p]}
-              </option>
-            ))}
-          </select>
-        );
-      },
+      cell: (r) => (
+        <PaymentSelect
+          eventId={eventId}
+          registrationId={r.registration.id}
+          field="transportStatus"
+          value={r.payment.transportStatus}
+          scopeDisabled={!mayWritePayment}
+        />
+      ),
     },
     { header: "ID", className: "w-20", cell: (r) => r.registration.code },
     { header: "ИМЕНА", cell: (r) => r.participant?.name ?? "—" },
@@ -99,14 +66,7 @@ export function InBusPage() {
     { header: "КЛАС", className: "w-16", cell: (r) => r.registration.grade ?? "—" },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) =>
-        r.participant?.phone ? (
-          <a className="text-primary hover:underline" href={`tel:${r.participant.phone}`}>
-            {r.participant.phone}
-          </a>
-        ) : (
-          "—"
-        ),
+      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
     },
     { header: "ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.name ?? "—" },
     { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },

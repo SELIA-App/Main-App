@@ -1,8 +1,18 @@
 import type { ReactNode } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
+import { LogIn, LogOut } from "lucide-react";
 import { useMe, useMyProfile } from "@/application/me";
 import { useEventHotels } from "@/application/accommodation";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import { useAuth } from "@/ui/hooks/useAuth";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/ui/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +27,7 @@ import {
   canManageArrivals,
   canManageBoarding,
   canManageRooms,
+  canSeeAccommodation,
 } from "./scopes";
 import { NO_HOTEL } from "@/ui/lib/filtering";
 
@@ -30,13 +41,22 @@ import { NO_HOTEL } from "@/ui/lib/filtering";
  *
  * Every item is scope-gated: an affordance the principal cannot use is not
  * rendered, because a 403 here would be a bug in the UI, not a server decision.
+ *
+ * The whole nav + `Outlet` is additionally gated behind `authorized`
+ * (authenticated AND holding at least one operational scope, `canSeeAccommodation`)
+ * — mirrors `AdminLayout`'s `authorized = isAuthenticated && isAdmin(me.data)`
+ * pattern. Without this, `GET /events` (public) lets the picker forward into
+ * this shell for anyone, signed in or not, and they'd see an empty nav with no
+ * way to sign in — this module has no other auth gate anywhere.
  */
 export function AccommodationLayout() {
+  const { isAuthenticated, login, logout } = useAuth();
   const { eventSlug, event, isLoading } = useOperationalEvent();
-  const me = useMe();
-  const profile = useMyProfile();
+  const me = useMe(isAuthenticated);
+  const profile = useMyProfile(isAuthenticated);
   const hotels = useEventHotels(event?.id ?? "");
   const p = me.data;
+  const authorized = isAuthenticated && canSeeAccommodation(p);
 
   const hotelItems = [
     ...(hotels.data ?? []).map((h) => ({ id: h.id, name: h.name })),
@@ -51,139 +71,241 @@ export function AccommodationLayout() {
             <Logo />
           </Link>
 
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
-            <NavLink to="/accommodation/$eventSlug" params={{ eventSlug }} exact>
-              Начало
-            </NavLink>
+          {authorized ? (
+            <nav className="flex flex-wrap items-center gap-1 text-sm">
+              <NavLink to="/accommodation/$eventSlug" params={{ eventSlug }} exact>
+                Начало
+              </NavLink>
 
-            {/* Hotel desk's screen, but an admin holds manage:accommodation
-                without the rooms scope and must still reach it (spec §6: admin
-                sees everything). The backing projection accepts any operational
-                scope, so gating on rooms alone denied admins a screen the API
-                would have served. */}
-            {canManageRooms(p) || canManageAccommodation(p) ? (
-              <NavDropdown label="Участници">
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/accommodation/$eventSlug/participants"
-                    params={{ eventSlug }}
-                  >
-                    Всички
-                  </Link>
-                </DropdownMenuItem>
-                {hotelItems.map((h) => (
-                  <DropdownMenuItem key={h.id} asChild>
+              {/* Hotel desk's screen, but an admin holds manage:accommodation
+                  without the rooms scope and must still reach it (spec §6: admin
+                  sees everything). The backing projection accepts any operational
+                  scope, so gating on rooms alone denied admins a screen the API
+                  would have served. */}
+              {canManageRooms(p) || canManageAccommodation(p) ? (
+                <NavDropdown label="Участници">
+                  <DropdownMenuItem asChild>
                     <Link
                       to="/accommodation/$eventSlug/participants"
                       params={{ eventSlug }}
-                      search={{ hotel: h.id }}
                     >
-                      {h.name}
+                      Всички
                     </Link>
                   </DropdownMenuItem>
-                ))}
-              </NavDropdown>
-            ) : null}
+                  {hotelItems.map((h) => (
+                    <DropdownMenuItem key={h.id} asChild>
+                      <Link
+                        to="/accommodation/$eventSlug/participants"
+                        params={{ eventSlug }}
+                        search={{ hotel: h.id }}
+                      >
+                        {h.name}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </NavDropdown>
+              ) : null}
 
-            {canManageAccommodation(p) ? (
-              // GET /events/:eventId/accommodation/board (the board this link
-              // opens) is `manage:accommodation` only — admin, not
-              // `manage:accommodation:rooms` (accommodation-routes.ts). Gating
-              // on `canManageRooms` here would hide the link from the admin
-              // account that can actually use it and show it to the hotel
-              // desk account that would 403 on load.
-              <NavLink
-                to="/accommodation/$eventSlug/hotels-groups"
-                params={{ eventSlug }}
-              >
-                Хотели и групи
-              </NavLink>
-            ) : null}
+              {canManageAccommodation(p) ? (
+                // GET /events/:eventId/accommodation/board (the board this link
+                // opens) is `manage:accommodation` only — admin, not
+                // `manage:accommodation:rooms` (accommodation-routes.ts). Gating
+                // on `canManageRooms` here would hide the link from the admin
+                // account that can actually use it and show it to the hotel
+                // desk account that would 403 on load.
+                <NavLink
+                  to="/accommodation/$eventSlug/hotels-groups"
+                  params={{ eventSlug }}
+                >
+                  Хотели и групи
+                </NavLink>
+              ) : null}
 
-            {/* Same reasoning: the per-hotel board and rooms GETs are
-                requireAnyScope("manage:accommodation:rooms",
-                "manage:accommodation"), so an admin may view the room manager.
-                Only the room writes are rooms-only, and those gate themselves. */}
-            {canManageRooms(p) || canManageAccommodation(p) ? (
-              <NavDropdown label="Настаняване">
-                {(hotels.data ?? []).map((h) => (
-                  <DropdownMenuItem key={h.id} asChild>
+              {/* Same reasoning: the per-hotel board and rooms GETs are
+                  requireAnyScope("manage:accommodation:rooms",
+                  "manage:accommodation"), so an admin may view the room manager.
+                  Only the room writes are rooms-only, and those gate themselves. */}
+              {canManageRooms(p) || canManageAccommodation(p) ? (
+                <NavDropdown label="Настаняване">
+                  {(hotels.data ?? []).map((h) => (
+                    <DropdownMenuItem key={h.id} asChild>
+                      <Link
+                        to="/accommodation/$eventSlug/rooms/$eventHotelId"
+                        params={{ eventSlug, eventHotelId: h.id }}
+                      >
+                        {h.name}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </NavDropdown>
+              ) : null}
+
+              {canManageBoarding(p) ? (
+                <NavDropdown label="Автобуси">
+                  <DropdownMenuItem asChild>
                     <Link
-                      to="/accommodation/$eventSlug/rooms/$eventHotelId"
-                      params={{ eventSlug, eventHotelId: h.id }}
+                      to="/accommodation/$eventSlug/bus-boarding"
+                      params={{ eventSlug }}
                     >
-                      {h.name}
+                      Качване в автобуса
                     </Link>
                   </DropdownMenuItem>
-                ))}
-              </NavDropdown>
-            ) : null}
+                  <DropdownMenuItem asChild>
+                    <Link to="/accommodation/$eventSlug/in-bus" params={{ eventSlug }}>
+                      В автобуса
+                    </Link>
+                  </DropdownMenuItem>
+                </NavDropdown>
+              ) : null}
 
-            {canManageBoarding(p) ? (
-              <NavDropdown label="Автобуси">
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/accommodation/$eventSlug/bus-boarding"
-                    params={{ eventSlug }}
-                  >
-                    Качване в автобуса
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/accommodation/$eventSlug/in-bus" params={{ eventSlug }}>
-                    В автобуса
-                  </Link>
-                </DropdownMenuItem>
-              </NavDropdown>
-            ) : null}
+              {canManageArrivals(p) ? (
+                <NavLink to="/accommodation/$eventSlug/registry" params={{ eventSlug }}>
+                  Регистратура
+                </NavLink>
+              ) : null}
 
-            {canManageArrivals(p) ? (
-              <NavLink to="/accommodation/$eventSlug/registry" params={{ eventSlug }}>
-                Регистратура
-              </NavLink>
-            ) : null}
+              {canManageAccommodation(p) ? (
+                <NavLink to="/accommodation/$eventSlug/all-data" params={{ eventSlug }}>
+                  Всички данни
+                </NavLink>
+              ) : null}
 
-            {canManageAccommodation(p) ? (
-              <NavLink to="/accommodation/$eventSlug/all-data" params={{ eventSlug }}>
-                Всички данни
-              </NavLink>
-            ) : null}
-
-            {canManageAccommodation(p) ? (
-              <NavLink
-                to="/accommodation/$eventSlug/statistics"
-                params={{ eventSlug }}
-              >
-                Статистики
-              </NavLink>
-            ) : null}
-          </nav>
+              {canManageAccommodation(p) ? (
+                <NavLink
+                  to="/accommodation/$eventSlug/statistics"
+                  params={{ eventSlug }}
+                >
+                  Статистики
+                </NavLink>
+              ) : null}
+            </nav>
+          ) : null}
 
           <div className="ml-auto flex items-center gap-3">
-            {isLoading ? (
-              <Skeleton className="h-5 w-32" />
-            ) : (
-              <Link
-                to="/accommodation"
-                className="text-sm text-muted-foreground hover:text-foreground"
-                title="Смени събитие"
-              >
-                {event?.name ?? "—"}
-              </Link>
-            )}
+            {authorized ? (
+              isLoading ? (
+                <Skeleton className="h-5 w-32" />
+              ) : (
+                <Link
+                  to="/accommodation"
+                  className="text-sm text-muted-foreground hover:text-foreground"
+                  title="Смени събитие"
+                >
+                  {event?.name ?? "—"}
+                </Link>
+              )
+            ) : null}
             <ThemeToggle />
-            <span className="text-sm text-muted-foreground">
-              {profile.data?.name ?? ""}
-            </span>
+            {isAuthenticated ? (
+              <>
+                <span className="text-sm text-muted-foreground">
+                  {profile.data?.name ?? ""}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => logout()}
+                >
+                  <LogOut /> Изход
+                </Button>
+              </>
+            ) : (
+              <Button type="button" size="sm" onClick={() => login()}>
+                <LogIn /> Вход
+              </Button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1600px] px-4 py-6">
-        <Outlet />
+        <AccommodationGate
+          authenticated={isAuthenticated}
+          authorized={authorized}
+          loading={me.isLoading}
+          onSignIn={() => login()}
+        >
+          <Outlet />
+        </AccommodationGate>
       </main>
     </div>
   );
+}
+
+/**
+ * Gates the module's content on auth, distinguishing the two failure states
+ * honestly (spec/Task 11 finding #1):
+ * - not signed in at all — offer sign-in;
+ * - signed in but holding none of the four operational scopes — say so,
+ *   because signing in again changes nothing; the role is assigned in Logto.
+ */
+function AccommodationGate({
+  authenticated,
+  authorized,
+  loading,
+  onSignIn,
+  children,
+}: {
+  authenticated: boolean;
+  authorized: boolean;
+  loading: boolean;
+  onSignIn: () => void;
+  children: ReactNode;
+}) {
+  if (!authenticated) {
+    return (
+      <Card className="mx-auto max-w-md">
+        <CardHeader>
+          <CardTitle>Вход за оператори</CardTitle>
+          <CardDescription>
+            Този раздел е достъпен само за служители с оперативна роля —
+            настаняване, стаи, автобус или регистратура. Влезте с работния си
+            акаунт, за да продължите.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button type="button" onClick={onSignIn}>
+            <LogIn /> Вход
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <Card className="mx-auto max-w-md border-destructive">
+        <CardHeader>
+          <CardTitle>Нямате оперативни права</CardTitle>
+          <CardDescription>
+            Акаунтът Ви е удостоверен, но няма нито една от ролите за този
+            модул (настаняване, стаи, автобус, регистратура). Повторен вход
+            няма да помогне — правата се задават в Logto.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link
+            to="/"
+            className="text-sm text-primary hover:underline"
+          >
+            Към началната страница
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return <>{children}</>;
 }
 
 function NavLink({

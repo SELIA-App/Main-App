@@ -5,6 +5,7 @@ import {
   useEventHotels,
   useBuses,
 } from "@/application/accommodation";
+import { useMe } from "@/application/me";
 import { useCategories } from "@/application/events";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type {
@@ -14,10 +15,12 @@ import type {
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
   ARRIVAL_ROW_TINT,
   ARRIVAL_STATUS_LABELS,
 } from "@/ui/components/accommodation/labels";
+import { canManageArrivals } from "@/ui/components/accommodation/scopes";
 import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -41,6 +44,12 @@ export function RegistryPage() {
   const buses = useBuses(eventId);
   const categories = useCategories(eventId);
   const setStatus = useSetArrivalStatus(eventId);
+  const me = useMe();
+  // `POST …/arrival` requires `manage:arrivals` exactly
+  // (accommodation-ops-routes.ts) — gate the СТАТУС dropdown on it directly
+  // (Task 11 finding #2), not on however the operator reached this page, so a
+  // bookmarked URL renders it disabled rather than live-and-403ing.
+  const mayWrite = canManageArrivals(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
   // Per-row in-flight tracking for the СТАТУС dropdown. `setStatus` is one
   // `useMutation()` instance shared by every row's cell — `setStatus.isPending`
@@ -71,9 +80,9 @@ export function RegistryPage() {
         const registrationId = r.registration.id;
         return (
           <select
-            className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+            className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
             value={r.logistics.status}
-            disabled={pendingRowIds.has(registrationId)}
+            disabled={!mayWrite || pendingRowIds.has(registrationId)}
             onChange={(e) => {
               const status = e.target.value as ArrivalStatus;
               setPendingRowIds((prev) => new Set(prev).add(registrationId));
@@ -106,14 +115,7 @@ export function RegistryPage() {
     { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) =>
-        r.participant?.phone ? (
-          <a className="text-primary hover:underline" href={`tel:${r.participant.phone}`}>
-            {r.participant.phone}
-          </a>
-        ) : (
-          "—"
-        ),
+      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
     },
     {
       header: "КАТЕГОРИЯ",
@@ -141,11 +143,7 @@ export function RegistryPage() {
         r.guardian ? (
           <div className="text-xs">
             <div>{r.guardian.name ?? "—"}</div>
-            {r.guardian.phone ? (
-              <a className="text-primary hover:underline" href={`tel:${r.guardian.phone}`}>
-                {r.guardian.phone}
-              </a>
-            ) : null}
+            <PhoneCell phone={r.guardian.phone} fallback={null} />
           </div>
         ) : (
           "—"

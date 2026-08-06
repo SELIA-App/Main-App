@@ -25,3 +25,25 @@ export const canSeeAccommodation = (p: Principal | undefined): boolean =>
   canManageRooms(p) ||
   canManageBoarding(p) ||
   canManageArrivals(p);
+
+/**
+ * `PATCH …/participants/:registrationId/payment` — requireAnyScope(
+ * "manage:accommodation", "manage:accommodation:rooms", "manage:boarding")
+ * (backend/src/http/routes/accommodation-ops-routes.ts). Both payment
+ * controls (accommodation fee, transport fee) share this one endpoint, so
+ * they share this one predicate — gate each dropdown on it, not on the page's
+ * own nav-visibility scope, so a bookmarked URL held by a principal without
+ * any of these three scopes renders the control disabled instead of live-and-403ing.
+ */
+export const canWritePayment = (p: Principal | undefined): boolean =>
+  canManageAccommodation(p) || canManageRooms(p) || canManageBoarding(p);
+
+/**
+ * `PATCH …/participants/:registrationId/attendance-intent` — requireAnyScope(
+ * "manage:accommodation", "manage:accommodation:rooms", "manage:arrivals")
+ * (backend/src/http/routes/accommodation-ops-routes.ts). Note this is a
+ * different set than {@link canWritePayment} (arrivals instead of boarding) —
+ * the two controls must not share one predicate.
+ */
+export const canWriteAttendanceIntent = (p: Principal | undefined): boolean =>
+  canManageAccommodation(p) || canManageRooms(p) || canManageArrivals(p);

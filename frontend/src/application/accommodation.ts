@@ -385,6 +385,20 @@ export function useSetAttendanceIntent(eventId: string) {
  * Set payment. Callers pass ONLY the field their screen owns — the bus screen
  * sends `transportStatus`, the hotel screen `accommodationStatus`. Omitting the
  * other leaves it untouched server-side; sending `null` clears it.
+ *
+ * `onSuccess` applies ONLY the field(s) THIS call actually sent, taking their
+ * confirmed post-write value from the response — it does not spread the whole
+ * response object over the cached `payment`. The response is the server's full
+ * payment row (both fields) regardless of which one this call wrote, so a
+ * naive `{ ...row, payment }` replace is a race: because these screens never
+ * refetch, if two racing writes touch the two different fields (one from
+ * ParticipantsPage's ПЛАЩАНЕ column, one from InBusPage's transport dropdown)
+ * and their responses land out of commit order, the later-arriving response
+ * can carry a stale value for the field IT didn't intend to change and wipe
+ * out the sibling write's already-cached result — invisible until reload.
+ * Merging only the field(s) named in `vars` leaves whatever is already in the
+ * cache for the other field alone, so a concurrent write to it (in flight or
+ * already landed) is never clobbered.
  */
 export function useSetPayment(eventId: string) {
   const qc = useQueryClient();
@@ -398,7 +412,18 @@ export function useSetPayment(eventId: string) {
       return gateways.accommodation.setPayment(eventId, registrationId, input);
     },
     onSuccess: (payment, vars) =>
-      patchRow(qc, eventId, vars.registrationId, (row) => ({ ...row, payment })),
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        payment: {
+          ...row.payment,
+          ...(vars.accommodationStatus !== undefined
+            ? { accommodationStatus: payment.accommodationStatus }
+            : {}),
+          ...(vars.transportStatus !== undefined
+            ? { transportStatus: payment.transportStatus }
+            : {}),
+        },
+      })),
     onError: reportMutationError,
   });
 }

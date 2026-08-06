@@ -8,6 +8,7 @@ import {
   ARRIVAL_STATUS_LABELS,
   TRANSPORT_LABELS,
   accommodationLabel,
+  genderLabel,
   paymentLabel,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
@@ -75,7 +76,7 @@ export function AllDataPage() {
     { header: "ИМЕЙЛ", cell: (r) => r.participant?.email ?? "—" },
     { header: "КАТЕГОРИЯ", cell: (r) => cat(r) },
     { header: "КЛАС", cell: (r) => r.registration.grade ?? "—" },
-    { header: "ПОЛ", cell: (r) => r.participant?.gender ?? "—" },
+    { header: "ПОЛ", cell: (r) => genderLabel(r.participant?.gender ?? null) },
     { header: "ДАТА НА РАЖДАНЕ", cell: (r) => r.participant?.birthdate ?? "—" },
     { header: "РОЛЯ", cell: (r) => roleLabel(r.registration.participationRole) },
     { header: "ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.name ?? "—" },
@@ -98,7 +99,13 @@ export function AllDataPage() {
     { header: "СТАТУС", cell: (r) => ARRIVAL_STATUS_LABELS[r.logistics.status] },
   ];
 
-  if (view.isLoading) return <Skeleton className="h-96 w-full" />;
+  // Gate on categories too, not just the participants view (matches
+  // RegistryPage's convention): otherwise every КАТЕГОРИЯ cell (and, in the
+  // CSV export, every category value) would briefly show "—" and flip to a
+  // real name once the categories query settles later.
+  if (view.isLoading || categories.isLoading) {
+    return <Skeleton className="h-96 w-full" />;
+  }
 
   return (
     <div>

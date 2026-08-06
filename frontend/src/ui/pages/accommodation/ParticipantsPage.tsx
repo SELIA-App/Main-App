@@ -4,28 +4,28 @@ import {
   useEventHotels,
   useOperationalParticipants,
   useSetAttendanceIntent,
-  useSetPayment,
 } from "@/application/accommodation";
+import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
-import type {
-  OperationalParticipantDto,
-  PaymentStatus,
-} from "@/core/entities/accommodation";
+import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
+import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
   ARRIVAL_STATUS_LABELS,
-  PAYMENT_STATUS_LABELS,
-  PAYMENT_UNSET_LABEL,
+  genderLabel,
   TRANSPORT_LABELS,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
+import {
+  canWriteAttendanceIntent,
+  canWritePayment,
+} from "@/ui/components/accommodation/scopes";
 import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-
-const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 
 /** `Участници` — the hotel desk's master table. Scope: manage:accommodation:rooms. */
 export function ParticipantsPage() {
@@ -33,9 +33,17 @@ export function ParticipantsPage() {
   const search = useSearch({ strict: false }) as { hotel?: string };
   const view = useOperationalParticipants(eventId);
   const hotels = useEventHotels(eventId);
-  const setPayment = useSetPayment(eventId);
+  const me = useMe();
   const setIntent = useSetAttendanceIntent(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
+  // Endpoint scope gates (Task 11 finding #2): the nav only gets this page in
+  // front of `manage:accommodation` / `manage:accommodation:rooms` principals,
+  // but a bookmarked URL bypasses the nav. Gate each write control on the
+  // scope ITS endpoint actually requires (accommodation-ops-routes.ts), not on
+  // whatever got the operator onto this page, and render disabled rather than
+  // remove the column so the table still matches legacy's layout.
+  const mayWritePayment = canWritePayment(me.data);
+  const mayWriteAttendance = canWriteAttendanceIntent(me.data);
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
   // on every change (not just mount), so navigating Beta -> Alpha -> Без
@@ -45,19 +53,11 @@ export function ParticipantsPage() {
     setFilters((f) => ({ ...f, hotel: search.hotel }));
   }, [search.hotel]);
 
-  // `setPayment` and `setIntent` are each ONE `useMutation()` instance shared
-  // by every row's controls — `.isPending` alone would disable all ~600 rows'
-  // controls while any single write is in flight. This screen additionally has
-  // TWO independently mutable payment columns per row, so a single per-row
-  // Set is not enough either: writing ПЛАЩАНЕ must not disable ПЛАЩАНЕ -
-  // ТРАНСПОРТ on the same row, and vice versa. Track each control's in-flight
-  // rows separately.
-  const [pendingAccommodation, setPendingAccommodation] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
-  const [pendingTransport, setPendingTransport] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  // `setIntent` is ONE `useMutation()` instance shared by every row's ЩЕ
+  // ДОЙДЕ? button — `.isPending` alone would disable all ~600 rows' buttons
+  // while any single write is in flight. The payment columns no longer need
+  // an equivalent Set: `PaymentSelect` (below) owns its own `useSetPayment`
+  // instance per rendered cell, so its own `.isPending` is already per-row.
   const [pendingAttendance, setPendingAttendance] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -87,54 +87,6 @@ export function ParticipantsPage() {
     [all],
   );
 
-  const paymentSelect = (
-    r: OperationalParticipantDto,
-    field: "accommodationStatus" | "transportStatus",
-  ) => {
-    const registrationId = r.registration.id;
-    const pending =
-      field === "accommodationStatus" ? pendingAccommodation : pendingTransport;
-    const setPending =
-      field === "accommodationStatus"
-        ? setPendingAccommodation
-        : setPendingTransport;
-    return (
-      <select
-        className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
-        value={r.payment[field] ?? ""}
-        disabled={pending.has(registrationId)}
-        onChange={(e) => {
-          setPending((prev) => new Set(prev).add(registrationId));
-          // Send ONLY the one field this dropdown owns — omitting the other
-          // field leaves it untouched server-side (the same guarantee InBusPage
-          // relies on for transportStatus). Sending the empty option sends
-          // `null`, clearing that field only.
-          setPayment.mutate(
-            {
-              registrationId,
-              [field]: (e.target.value || null) as PaymentStatus | null,
-            },
-            {
-              onSettled: () =>
-                setPending((prev) => {
-                  const next = new Set(prev);
-                  next.delete(registrationId);
-                  return next;
-                }),
-            },
-          );
-        }}
-      >
-        <option value="">{PAYMENT_UNSET_LABEL}</option>
-        {PAYMENTS.map((p) => (
-          <option key={p} value={p}>
-            {PAYMENT_STATUS_LABELS[p]}
-          </option>
-        ))}
-      </select>
-    );
-  };
-
   const columns: OpsColumn<OperationalParticipantDto>[] = [
     {
       header: "КЛАС",
@@ -156,7 +108,11 @@ export function ParticipantsPage() {
         </span>
       ),
     },
-    { header: "ПОЛ", className: "w-16", cell: (r) => r.participant?.gender ?? "—" },
+    {
+      header: "ПОЛ",
+      className: "w-16",
+      cell: (r) => genderLabel(r.participant?.gender ?? null),
+    },
     {
       header: "УЧИЛИЩЕ - ГРАД",
       cell: (r) =>
@@ -165,19 +121,20 @@ export function ParticipantsPage() {
     { header: "СТАЯ", className: "w-24", cell: (r) => r.room?.label ?? "—" },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) =>
-        r.participant?.phone ? (
-          <a className="text-primary hover:underline" href={`tel:${r.participant.phone}`}>
-            {r.participant.phone}
-          </a>
-        ) : (
-          "—"
-        ),
+      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
     },
     {
       header: "ПЛАЩАНЕ",
       className: "w-44",
-      cell: (r) => paymentSelect(r, "accommodationStatus"),
+      cell: (r) => (
+        <PaymentSelect
+          eventId={eventId}
+          registrationId={r.registration.id}
+          field="accommodationStatus"
+          value={r.payment.accommodationStatus}
+          scopeDisabled={!mayWritePayment}
+        />
+      ),
     },
     {
       // Read-only: no accommodation endpoint writes transportationType
@@ -191,7 +148,15 @@ export function ParticipantsPage() {
     {
       header: "ПЛАЩАНЕ - ТРАНСПОРТ",
       className: "w-44",
-      cell: (r) => paymentSelect(r, "transportStatus"),
+      cell: (r) => (
+        <PaymentSelect
+          eventId={eventId}
+          registrationId={r.registration.id}
+          field="transportStatus"
+          value={r.payment.transportStatus}
+          scopeDisabled={!mayWritePayment}
+        />
+      ),
     },
     {
       // Read-only: legacy's round toggle here was a call-status flag with no
@@ -208,7 +173,7 @@ export function ParticipantsPage() {
         return (
           <button
             type="button"
-            disabled={pendingAttendance.has(registrationId)}
+            disabled={!mayWriteAttendance || pendingAttendance.has(registrationId)}
             title={r.logistics.willAttend ? "Ще дойде" : "Няма да дойде"}
             onClick={() => {
               setPendingAttendance((prev) => new Set(prev).add(registrationId));
@@ -224,10 +189,10 @@ export function ParticipantsPage() {
                 },
               );
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white transition-colors ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               r.logistics.willAttend
-                ? "bg-success hover:opacity-90"
-                : "bg-destructive hover:opacity-90"
+                ? "bg-success text-success-foreground hover:opacity-90"
+                : "bg-destructive text-destructive-foreground hover:opacity-90"
             }`}
           >
             {r.logistics.willAttend ? "✓" : "✕"}

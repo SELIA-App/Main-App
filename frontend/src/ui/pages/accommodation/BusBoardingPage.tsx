@@ -4,11 +4,14 @@ import {
   useOperationalParticipants,
   useSetBoarding,
 } from "@/application/accommodation";
+import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
+import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
+import { canManageBoarding } from "@/ui/components/accommodation/scopes";
 import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -28,6 +31,12 @@ export function BusBoardingPage() {
   const view = useOperationalParticipants(eventId);
   const buses = useBuses(eventId);
   const setBoarding = useSetBoarding(eventId);
+  const me = useMe();
+  // `POST …/boarding` requires `manage:boarding` exactly
+  // (accommodation-ops-routes.ts) — gate the toggle on it directly (Task 11
+  // finding #2) rather than on however the operator reached this page, so a
+  // bookmarked URL renders it disabled instead of live-and-403ing.
+  const mayWrite = canManageBoarding(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
   // Per-row in-flight tracking, same reasoning as RegistryPage's СТАТУС
   // dropdown: `setBoarding` is one `useMutation()` shared by every row's
@@ -57,7 +66,7 @@ export function BusBoardingPage() {
         return (
           <button
             type="button"
-            disabled={pendingRowIds.has(registrationId)}
+            disabled={!mayWrite || pendingRowIds.has(registrationId)}
             onClick={() => {
               setPendingRowIds((prev) => new Set(prev).add(registrationId));
               setBoarding.mutate(
@@ -72,7 +81,7 @@ export function BusBoardingPage() {
                 },
               );
             }}
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
               boarded
                 ? "bg-success/15 text-success"
                 : "bg-destructive/15 text-destructive"
@@ -89,14 +98,7 @@ export function BusBoardingPage() {
     { header: "ГРАД", cell: (r) => r.school?.settlement ?? "—" },
     {
       header: "ТЕЛЕФОН",
-      cell: (r) =>
-        r.participant?.phone ? (
-          <a className="text-primary hover:underline" href={`tel:${r.participant.phone}`}>
-            {r.participant.phone}
-          </a>
-        ) : (
-          "—"
-        ),
+      cell: (r) => <PhoneCell phone={r.participant?.phone} />,
     },
     {
       header: "ПРИДРУЖИТЕЛ",

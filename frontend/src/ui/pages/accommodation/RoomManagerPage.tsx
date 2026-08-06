@@ -16,7 +16,7 @@ import type {
   RoomDto,
 } from "@/core/entities/accommodation";
 import { canManageRooms } from "@/ui/components/accommodation/scopes";
-import { roleLabel } from "@/ui/components/accommodation/labels";
+import { genderLabel, roleLabel } from "@/ui/components/accommodation/labels";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -473,23 +473,51 @@ export function RoomManagerPage() {
                         const isPending =
                           pendingParticipantIds.has(o.registrationId) ||
                           isRoomLocked;
+                        // Spec §4.4: name, gender badge, role badge, school
+                        // line, per-occupant controls — all data the joined
+                        // projection already carries (Task 11 finding #5), not
+                        // a reduction; only the remove control shipped before.
+                        const occupantRow = participantByRegistrationId.get(
+                          o.registrationId,
+                        );
                         return (
                           <div
                             key={o.registrationId}
-                            className={`flex items-center justify-between rounded bg-muted px-2 py-1 text-xs ${
+                            className={`flex items-center justify-between gap-2 rounded bg-muted px-2 py-1 text-xs ${
                               isPending ? "opacity-50" : ""
                             }`}
                           >
-                            <span>
-                              {participantByRegistrationId.get(o.registrationId)
-                                ?.participant?.name ?? "—"}
-                            </span>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="truncate font-medium">
+                                  {occupantRow?.participant?.name ?? "—"}
+                                </span>
+                                <span className="shrink-0 rounded-full bg-background px-1.5 py-0 text-[10px] text-muted-foreground">
+                                  {genderLabel(
+                                    occupantRow?.participant?.gender ?? null,
+                                  )}
+                                </span>
+                                <span className="shrink-0 rounded-full bg-background px-1.5 py-0 text-[10px] text-muted-foreground">
+                                  {occupantRow
+                                    ? roleLabel(
+                                        occupantRow.registration.participationRole,
+                                      )
+                                    : "—"}
+                                </span>
+                              </div>
+                              {occupantRow?.school ? (
+                                <div className="truncate text-[10px] text-muted-foreground">
+                                  {occupantRow.school.name} -{" "}
+                                  {occupantRow.school.settlement}
+                                </div>
+                              ) : null}
+                            </div>
                             {mayWrite ? (
                               <button
                                 type="button"
                                 title="Премахни от стаята"
                                 disabled={isPending}
-                                className="text-destructive hover:opacity-80 disabled:opacity-50"
+                                className="shrink-0 text-destructive hover:opacity-80 disabled:opacity-50"
                                 onClick={() => removeOccupant(room, o.registrationId)}
                               >
                                 ✕
