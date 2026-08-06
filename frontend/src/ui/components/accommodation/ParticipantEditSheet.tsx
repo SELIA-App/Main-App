@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { qk } from "@/application/queryKeys";
 import { useCategories } from "@/application/events";
 import { useAdminUpdateRegistration } from "@/application/registrations";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
@@ -153,6 +155,7 @@ export function ParticipantEditSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const open = row !== null;
+  const queryClient = useQueryClient();
   const update = useAdminUpdateRegistration(eventId);
   const categories = useCategories(eventId);
   const cities = useSchoolCities();
@@ -175,6 +178,15 @@ export function ParticipantEditSheet({
       { id: row.registration.id, input: toPayload(values) },
       {
         onSuccess: () => {
+          // The shared mutation refreshes `qk.participants` (the admin list it
+          // was written for), but several editable fields — КЛАС, ТРАНСПОРТ,
+          // НАСТАНЯВАНЕ — are also columns of the accommodation projection,
+          // which is a different cache entry. Without this the save succeeds
+          // and the table silently keeps showing the old value, which reads as
+          // the edit having failed.
+          queryClient.invalidateQueries({
+            queryKey: qk.accommodationParticipants(eventId),
+          });
           toast.success("Регистрацията е обновена");
           onOpenChange(false);
         },
