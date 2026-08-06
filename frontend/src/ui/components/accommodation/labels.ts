@@ -3,7 +3,13 @@ import type {
   PaymentStatus,
   TransportationType,
 } from "@/core/entities/accommodation";
-import { ACCOMMODATION_LABELS, type AccommodationType } from "@/core/entities/registration";
+import {
+  ACCOMMODATION_LABELS,
+  type AccommodationType,
+  type BenefactorType,
+  type Diet,
+  type TshirtSize,
+} from "@/core/entities/registration";
 
 export const ARRIVAL_STATUS_LABELS: Record<ArrivalStatus, string> = {
   not_boarded: "Не е качен",
@@ -96,4 +102,54 @@ export function accommodationLabel(value: string | null): string {
   return value !== null && isAccommodationType(value)
     ? ACCOMMODATION_LABELS[value]
     : "—";
+}
+
+/**
+ * Staff-facing diet labels for the participant card/edit sheet (Task 19) —
+ * deliberately distinct wording from the participant-facing `DIET_LABELS` in
+ * core/entities/registration.ts (that one says "Всеяден"/"Вегетарианско";
+ * legacy's own staff-facing card used this shorter phrasing).
+ */
+export const DIET_LABELS: Record<Diet, string> = {
+  omnivore: "Месоядец",
+  no_pork: "Без свинско",
+  vegetarian: "Вегетарианец",
+};
+
+/** T-shirt size, passed through uppercased (xs -> XS … xxl -> XXL). */
+export const TSHIRT_LABELS: Record<TshirtSize, string> = {
+  xs: "XS",
+  s: "S",
+  m: "M",
+  l: "L",
+  xl: "XL",
+  xxl: "XXL",
+};
+
+/**
+ * Staff-facing "who pays" labels for the participant card/edit sheet —
+ * deliberately distinct wording from the participant-facing `BENEFACTOR_LABELS`
+ * in core/entities/registration.ts (that one says "Лично"/"Няма" etc.).
+ */
+export const BENEFACTOR_LABELS: Record<BenefactorType, string> = {
+  personal: "Аз / родителите ми",
+  school: "Училището",
+  organization: "Организация",
+  none: "Без",
+};
+
+/**
+ * Staff-facing accommodation-type labels for the participant card/edit sheet —
+ * distinct wording from `ACCOMMODATION_LABELS` (core/entities/registration.ts),
+ * which this module's own `accommodationLabel()` above already uses for the
+ * Всички данни НАСТАНЯВАНЕ column ("Собствено"/"Организирано (хотел)").
+ */
+export const ACCOMMODATION_TYPE_LABELS: Record<AccommodationType, string> = {
+  personal: "БЕЗ настаняване",
+  organized: "Настаняване",
+};
+
+/** Legacy's empty-value placeholder, for any field with no bespoke formatter above. */
+export function dash(value: string | number | null | undefined): string {
+  return value === null || value === undefined || value === "" ? "—" : String(value);
 }

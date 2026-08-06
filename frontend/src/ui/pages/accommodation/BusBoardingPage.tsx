@@ -12,6 +12,7 @@ import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { canManageBoarding } from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -46,6 +47,8 @@ export function BusBoardingPage() {
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const { column: actionsColumn, sheets: participantActionSheets } =
+    useParticipantActionsColumn(eventId);
 
   // Only participants actually on a coach appear on this screen.
   const onCoach = useMemo(
@@ -104,6 +107,7 @@ export function BusBoardingPage() {
       header: "ПРИДРУЖИТЕЛ",
       cell: (r) => r.guardian?.name ?? "—",
     },
+    actionsColumn,
   ];
 
   if (view.isLoading) return <Skeleton className="h-96 w-full" />;
@@ -192,6 +196,7 @@ export function BusBoardingPage() {
           r.logistics.boardedAt !== null ? "bg-success/10" : "bg-destructive/10"
         }
       />
+      {participantActionSheets}
     </div>
   );
 }

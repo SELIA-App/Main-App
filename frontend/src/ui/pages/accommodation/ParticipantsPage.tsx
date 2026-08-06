@@ -23,6 +23,7 @@ import {
   canWriteAttendanceIntent,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -44,6 +45,8 @@ export function ParticipantsPage() {
   // remove the column so the table still matches legacy's layout.
   const mayWritePayment = canWritePayment(me.data);
   const mayWriteAttendance = canWriteAttendanceIntent(me.data);
+  const { column: actionsColumn, sheets: participantActionSheets } =
+    useParticipantActionsColumn(eventId);
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
   // on every change (not just mount), so navigating Beta -> Alpha -> Без
@@ -200,6 +203,7 @@ export function ParticipantsPage() {
         );
       },
     },
+    actionsColumn,
   ];
 
   if (view.isLoading) return <Skeleton className="h-96 w-full" />;
@@ -325,6 +329,7 @@ export function ParticipantsPage() {
         rows={rows}
         rowKey={(r) => r.registration.id}
       />
+      {participantActionSheets}
     </div>
   );
 }

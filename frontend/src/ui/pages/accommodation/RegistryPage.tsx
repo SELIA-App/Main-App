@@ -21,6 +21,7 @@ import {
   ARRIVAL_STATUS_LABELS,
 } from "@/ui/components/accommodation/labels";
 import { canManageArrivals } from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -60,6 +61,8 @@ export function RegistryPage() {
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const { column: actionsColumn, sheets: participantActionSheets } =
+    useParticipantActionsColumn(eventId);
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -151,6 +154,7 @@ export function RegistryPage() {
     },
     { header: "АВТОБУС", cell: (r) => r.bus?.name ?? "—" },
     { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
+    actionsColumn,
   ];
 
   // Gate on categories too, not just the participants view: if the categories
@@ -245,6 +249,7 @@ export function RegistryPage() {
         rowKey={(r) => r.registration.id}
         rowTint={(r) => ARRIVAL_ROW_TINT[r.logistics.status]}
       />
+      {participantActionSheets}
     </div>
   );
 }

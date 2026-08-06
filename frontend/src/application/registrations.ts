@@ -77,11 +77,14 @@ export function useCancelMyRegistration(eventId: string) {
   });
 }
 
-export function useEventParticipants(eventId: string | undefined) {
+export function useEventParticipants(
+  eventId: string | undefined,
+  enabled = true,
+) {
   return useQuery({
     queryKey: qk.participants(eventId ?? ""),
     queryFn: () => gateways.registrations.listParticipants(eventId!),
-    enabled: Boolean(eventId),
+    enabled: Boolean(eventId) && enabled,
   });
 }
 

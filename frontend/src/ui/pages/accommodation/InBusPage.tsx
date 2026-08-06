@@ -13,6 +13,7 @@ import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
 import { canWritePayment } from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -37,6 +38,8 @@ export function InBusPage() {
   // #2), so a bookmarked URL renders the control disabled instead of live.
   const mayWritePayment = canWritePayment(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
+  const { column: actionsColumn, sheets: participantActionSheets } =
+    useParticipantActionsColumn(eventId);
 
   const onCoach = useMemo(
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
@@ -70,6 +73,7 @@ export function InBusPage() {
     },
     { header: "ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.name ?? "—" },
     { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
+    actionsColumn,
   ];
 
   if (view.isLoading) return <Skeleton className="h-96 w-full" />;
@@ -137,6 +141,7 @@ export function InBusPage() {
         rowKey={(r) => r.registration.id}
         rowTint={(r) => (r.logistics.boardedAt !== null ? "bg-success/10" : "")}
       />
+      {participantActionSheets}
     </div>
   );
 }

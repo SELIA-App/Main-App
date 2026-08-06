@@ -47,3 +47,15 @@ export const canWritePayment = (p: Principal | undefined): boolean =>
  */
 export const canWriteAttendanceIntent = (p: Principal | undefined): boolean =>
   canManageAccommodation(p) || canManageRooms(p) || canManageArrivals(p);
+
+/**
+ * `GET /events/:eventId/participants` and `PATCH /registrations/:id` —
+ * requireScopes("manage:registrations") (backend/src/http/routes/
+ * registration-routes.ts). Gates the ДЕЙСТВИЯ column's Детайли/Редактирай
+ * buttons on the four row screens. Every operational role holds this scope
+ * today, but gate on the endpoint's own scope rather than
+ * `canSeeAccommodation` (the module's nav-visibility scope) so a future
+ * narrowing of roles renders the buttons disabled instead of live-and-403ing.
+ */
+export const canManageRegistrations = (p: Principal | undefined): boolean =>
+  has(p, "manage:registrations");
