@@ -2,11 +2,25 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { useOperationalParticipants } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
+import { useMe } from "@/application/me";
+import { useEventParticipants } from "@/application/registrations";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import type { EventParticipant } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
-import { GENDER_LABELS } from "@/ui/components/accommodation/labels";
+import { TSHIRT_SIZES, type Diet, type TshirtSize } from "@/core/entities/registration";
+import {
+  DIET_LABELS,
+  GENDER_LABELS,
+  TSHIRT_LABELS,
+} from "@/ui/components/accommodation/labels";
+import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+/** Explicit unknown buckets, matching the page's existing convention (`Без
+ * автобус`, city's `Неуточнен`) rather than silently dropping a row. */
+const NO_SIZE = "Без размер";
+const NO_DIET = "Неуточнена";
 
 /** Unspecified-settlement bucket, matching the sibling cards' convention of
  * an explicit unknown bucket (`Без автобус`, `Неуточнен`) rather than
@@ -15,14 +29,100 @@ const UNKNOWN_CITY = "Неуточнен";
 /** Column label for a row with no numeric `registration.grade`. */
 const UNKNOWN_GRADE = "—";
 
+function tshirtSizeOf(
+  fullById: Map<string, EventParticipant>,
+  r: OperationalParticipantDto,
+): TshirtSize | null {
+  return fullById.get(r.registration.id)?.registration.tshirtSize ?? null;
+}
+
+function dietOf(
+  fullById: Map<string, EventParticipant>,
+  r: OperationalParticipantDto,
+): Diet | null {
+  return fullById.get(r.registration.id)?.registration.diet ?? null;
+}
+
+type SizeBucket = { total: number; male: number; female: number; unspecified: number };
+
+function emptySizeBucket(): SizeBucket {
+  return { total: 0, male: 0, female: 0, unspecified: 0 };
+}
+
 /**
- * `Статистики` — partial by design.
+ * Per-size, per-gender counts for the `По размери` card (spec §4.8): legacy
+ * shows a count plus a gender split per size, e.g. `XS: 21 (М: 2, Ж: 19)`.
+ * All three gender buckets are always present (even at 0) so `total` always
+ * equals `male + female + unspecified` — a row with no Logto gender claim
+ * (every seeded row locally, per Task 11 finding #4/#6) still counts toward
+ * the section's `Общо`; it just lands in `unspecified` instead of vanishing
+ * from the split.
+ */
+function tshirtBreakdown(
+  rows: OperationalParticipantDto[],
+  fullById: Map<string, EventParticipant>,
+): Record<TshirtSize | "unspecified", SizeBucket> {
+  const counts: Record<TshirtSize | "unspecified", SizeBucket> = {
+    xs: emptySizeBucket(),
+    s: emptySizeBucket(),
+    m: emptySizeBucket(),
+    l: emptySizeBucket(),
+    xl: emptySizeBucket(),
+    xxl: emptySizeBucket(),
+    unspecified: emptySizeBucket(),
+  };
+  for (const r of rows) {
+    const bucket = counts[tshirtSizeOf(fullById, r) ?? "unspecified"];
+    bucket.total += 1;
+    const gender = r.participant?.gender;
+    if (gender === "male") bucket.male += 1;
+    else if (gender === "female") bucket.female += 1;
+    else bucket.unspecified += 1;
+  }
+  return counts;
+}
+
+/**
+ * Per-diet counts for the `По тип храна` card, with an explicit unrecorded
+ * bucket (`NO_DIET`) consistent with this page's other unknown buckets
+ * (`Без автобус`, city's `Неуточнен`).
+ */
+function dietBreakdown(
+  rows: OperationalParticipantDto[],
+  fullById: Map<string, EventParticipant>,
+): Record<Diet | "unspecified", number> {
+  const counts: Record<Diet | "unspecified", number> = {
+    omnivore: 0,
+    no_pork: 0,
+    vegetarian: 0,
+    unspecified: 0,
+  };
+  for (const r of rows) {
+    counts[dietOf(fullById, r) ?? "unspecified"] += 1;
+  }
+  return counts;
+}
+
+/**
+ * `Статистики`.
  *
- * Legacy also shows t-shirt-size and diet breakdowns and a registration
- * timeline; none of those fields are exposed by this API (spec §7 gaps 5–6),
- * so those sections are omitted rather than faked. Only the sections that
- * resolve from the shared `useOperationalParticipants` projection are built:
- * Общо, По пол, Автобуси, Категории, and the city table.
+ * An earlier pass omitted legacy's `По размери` and `По тип храна` sections
+ * as unbuildable, reading only the accommodation projection
+ * (`useOperationalParticipants`). That was wrong: `GET
+ * /events/:eventId/participants` (`useEventParticipants`) returns the full
+ * registration entity, which carries `tshirtSize` and `diet`. Joined here by
+ * registration id (`fullById`) — the same join `ParticipantCardSheet`/
+ * `useParticipantActionsColumn`/`AllDataPage` already do. Gender, unlike
+ * size/diet, was never one of the omitted fields — it comes straight off the
+ * accommodation projection's own `participant.gender` and needed no join.
+ * The registration timeline is still genuinely not exposed by this API
+ * (spec §7) and stays omitted.
+ *
+ * The joined data needs `manage:registrations` (`canManageRegistrations`);
+ * every operational role holds it today, but `По размери`/`По тип храна`
+ * degrade to an all-"Без размер"/all-"Неуточнена" reading rather than
+ * breaking if a principal ever lacks it (same "—"-on-missing-data contract
+ * as the rest of this module).
  *
  * The per-hotel breakdown (`hotelGroups` below) splits the `hotel === null`
  * bucket in two rather than lumping it under one "Без настаняване" label —
@@ -35,6 +135,15 @@ export function StatisticsPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
   const categories = useCategories(eventId);
+  const me = useMe();
+  const mayManage = canManageRegistrations(me.data);
+  const participants = useEventParticipants(eventId, mayManage);
+
+  const fullById = useMemo(() => {
+    const map = new Map<string, EventParticipant>();
+    for (const p of participants.data ?? []) map.set(p.registration.id, p);
+    return map;
+  }, [participants.data]);
 
   // Memoized (not a plain `?? []`) so it's a stable reference across renders —
   // otherwise `hotelGroups`/`cities` below would recompute on every render
@@ -79,11 +188,12 @@ export function StatisticsPage() {
     return [...map].sort((a, b) => b[1] - a[1]);
   }, [all]);
 
-  // Gate on categories too, not just the participants view (matches
-  // RegistryPage's/AllDataPage's convention): otherwise the category × grade
-  // matrix below would briefly render with every category as its raw id
-  // (falling back to "—") and flip to real names once this query settles.
-  if (view.isLoading || categories.isLoading) {
+  // Gate on categories and the joined registrations too, not just the
+  // accommodation view (matches RegistryPage's/AllDataPage's convention):
+  // otherwise the category × grade matrix (and, now, По размери/По тип
+  // храна) would briefly render with every value falling back to its
+  // unknown bucket and flip to real data once the slower query settles.
+  if (view.isLoading || categories.isLoading || participants.isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
 
@@ -108,6 +218,9 @@ export function StatisticsPage() {
           buses.set(k, (buses.get(k) ?? 0) + 1);
         }
 
+        const sizes = tshirtBreakdown(rows, fullById);
+        const diets = dietBreakdown(rows, fullById);
+
         return (
           <section key={name}>
             <SectionLabel>{name}</SectionLabel>
@@ -121,6 +234,24 @@ export function StatisticsPage() {
                   <Row label={GENDER_LABELS.male} value={male} />
                   <Row label={GENDER_LABELS.female} value={female} />
                   <Row label="Неуточнен" value={rows.length - male - female} />
+                </dl>
+              </StatCard>
+
+              <StatCard title="По размери">
+                <dl className="space-y-1 text-sm">
+                  {TSHIRT_SIZES.map((size) => (
+                    <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
+                  ))}
+                  <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
+                </dl>
+              </StatCard>
+
+              <StatCard title="По тип храна">
+                <dl className="space-y-1 text-sm">
+                  <Row label={DIET_LABELS.omnivore} value={diets.omnivore} />
+                  <Row label={DIET_LABELS.no_pork} value={diets.no_pork} />
+                  <Row label={DIET_LABELS.vegetarian} value={diets.vegetarian} />
+                  <Row label={NO_DIET} value={diets.unspecified} />
                 </dl>
               </StatCard>
 
@@ -270,6 +401,26 @@ function Row({ label, value }: { label: string; value: number }) {
     <div className="flex justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * One `По размери` line: total plus the per-gender split legacy shows inline
+ * (`XS: 21 (М: 2, Ж: 19)`), extended with an explicit `Неуточнен` figure so
+ * the three parenthesized numbers always sum to the leading total — even
+ * when every row's gender is unspecified (see `tshirtBreakdown`'s comment).
+ */
+function SizeRow({ label, bucket }: { label: string; bucket: SizeBucket }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">
+        {bucket.total}{" "}
+        <span className="font-normal text-muted-foreground">
+          (М: {bucket.male}, Ж: {bucket.female}, Неуточнен: {bucket.unspecified})
+        </span>
+      </dd>
     </div>
   );
 }
