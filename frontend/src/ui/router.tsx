@@ -29,12 +29,13 @@ import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
 import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
-import { ComingSoonPage as AccommodationComingSoon } from "./pages/accommodation/ComingSoonPage";
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
 import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
 import { InBusPage } from "./pages/accommodation/InBusPage";
+import { AllDataPage } from "./pages/accommodation/AllDataPage";
+import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
@@ -218,14 +219,12 @@ const accommodationHomeRoute = createRoute({
   component: AccommodationHomePage,
 });
 
-// --- Placeholder routes for the eight screens Tasks 5–10 implement -------
+// --- The eight screens Tasks 5–10 implement -------------------------------
 //
-// AccommodationLayout's nav already links to all of these paths (matching the
-// legacy IA verbatim, per this task's brief). TanStack Router's `Link` needs a
-// registered route for every `to=` it typechecks against, so each target gets
-// a route here now, pointed at the shared `ComingSoonPage`. Tasks 5–10 each
-// swap their own route's `component` for the real page — nothing about the
-// route registration below needs to change when they do.
+// AccommodationLayout's nav (Task 4) already links to every one of these
+// paths, matching the legacy IA verbatim. Each of Tasks 5–10 wired its own
+// route's `component` to the real page as it landed; as of Task 10 (the
+// last), none of these point at the shared `ComingSoonPage` anymore.
 const accommodationParticipantsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "participants",
@@ -269,13 +268,13 @@ const accommodationRegistryRoute = createRoute({
 const accommodationAllDataRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "all-data",
-  component: AccommodationComingSoon,
+  component: AllDataPage,
 });
 
 const accommodationStatisticsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "statistics",
-  component: AccommodationComingSoon,
+  component: StatisticsPage,
 });
 
 const routeTree = rootRoute.addChildren([
