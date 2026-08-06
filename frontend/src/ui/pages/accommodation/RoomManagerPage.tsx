@@ -80,20 +80,35 @@ interface GroupMember {
  * writes targeting the SAME room whose in-flight windows overlap can each
  * read a snapshot that predates the other's refetch — the second write then
  * silently omits whatever the first one just added. Closing that window took
- * two changes, either alone leaves it open:
+ * three changes, any one missing leaves it open:
  * 1. `invalidateRooms` (in `application/accommodation.ts`) now returns the
  *    combined invalidation promise instead of discarding it, so a write's
  *    `isPending` (and thus this page's `pendingParticipantIds` /
  *    `pendingRoomWriteIds`, both cleared from the mutation's `onSettled`)
  *    stays true until the refetched board/rooms/participants data has
  *    actually landed — not just until the network PUT resolves.
- * 2. `pendingRoomWriteIds` below is a lock keyed by the DESTINATION room,
- *    not the participant. `pendingParticipantIds` alone cannot serialize two
+ * 2. `pendingRoomWriteIds` below is a lock keyed by room, not the
+ *    participant. `pendingParticipantIds` alone cannot serialize two
  *    DIFFERENT people dropped on the same room in quick succession — those
  *    are two different registrationIds and never collide in that set. While
  *    a room is locked it refuses further drops and disables its remove
  *    buttons, with a visible "Записва…" badge (never a silent no-op that
  *    would look like a failed drag).
+ * 3. A drop moves a participant OUT of whatever room they currently occupy —
+ *    `PUT /rooms/:roomId/occupants` is keyed on `registrationId` alone and
+ *    upserts their assignment, so a write to their OLD room built from a
+ *    stale snapshot re-asserts them there and silently reverses the move.
+ *    `handleDrop` below therefore looks up the dragged participant's current
+ *    room (`participantByRegistrationId`, the same projection the group list
+ *    already reads for the "Стая X" hint) and locks it exactly like the
+ *    destination for the duration of the write — point 2's guards then apply
+ *    to it automatically, because they key off `pendingRoomWriteIds`, not off
+ *    "destination" as a distinct concept. Without this, dropping/removing
+ *    against the SOURCE room while the move is in flight reads a snapshot
+ *    that still lists the person who has already left, and the resulting
+ *    write silently drags them back — see the fix history for the exact
+ *    repro (Room A `[P1, P2]` → drag P2 onto Room B → before B's refetch
+ *    lands, remove P1 from A → P2 reappears in A, B refetches empty).
  */
 export function RoomManagerPage() {
   const { eventHotelId } = useParams({ strict: false }) as {
@@ -190,20 +205,32 @@ export function RoomManagerPage() {
    * Handle a drop. `PUT` replaces the destination room's list, so we send its
    * current occupants plus the dropped person — never just the new person
    * alone, which would silently unroom everyone else already there. If they
-   * were in another room the server moves them out of it as part of this same
-   * write, which is why the source room is never touched here.
+   * were in another room the SERVER moves them out of it as part of this same
+   * write — but this page must not leave that other room's rendered snapshot
+   * stale while the move is in flight (see the module doc's point 3), so the
+   * source room is looked up and locked here too, even though no write is
+   * sent to it directly.
    *
-   * Guarded on `pendingRoomWriteIds` (not just `pendingParticipantIds`): a
-   * second drop onto the SAME room while its first write is still in flight
-   * must not fire, because its `occupants` snapshot may still be the
-   * pre-write one — see the state's doc comment above.
+   * Guarded on `pendingRoomWriteIds` for BOTH destination and source (not
+   * just `pendingParticipantIds`): a second write touching either room while
+   * this drop's write is still in flight must not fire, because its
+   * `occupants`/participants snapshot may still be the pre-write one — see
+   * the state's doc comment above.
    */
   function handleDrop(room: RoomDto, registrationId: string): void {
     setDragOverRoom(null);
+    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+
+    // The room this participant currently occupies, per the shared
+    // participants projection — the same field the group list already reads
+    // for the "Стая X" hint on the drag chip. `null` when they have no room.
+    const sourceRoomId = participantByRegistrationId.get(registrationId)?.room
+      ?.id ?? null;
+    const movesRoom = sourceRoomId !== null && sourceRoomId !== room.id;
+
     if (
-      !mayWrite ||
-      pendingParticipantIds.has(registrationId) ||
-      pendingRoomWriteIds.has(room.id)
+      pendingRoomWriteIds.has(room.id) ||
+      (movesRoom && pendingRoomWriteIds.has(sourceRoomId))
     ) {
       return;
     }
@@ -220,12 +247,14 @@ export function RoomManagerPage() {
     }
     markParticipantPending(registrationId);
     markRoomWritePending(room.id);
+    if (movesRoom) markRoomWritePending(sourceRoomId);
     setOccupants.mutate(
       { roomId: room.id, registrationIds: next },
       {
         onSettled: () => {
           clearParticipantPending(registrationId);
           clearRoomWritePending(room.id);
+          if (movesRoom) clearRoomWritePending(sourceRoomId);
         },
       },
     );
@@ -259,7 +288,15 @@ export function RoomManagerPage() {
   }
 
   function handleDeleteRoom(room: RoomDto): void {
-    if (!mayWrite || pendingRoomIds.has(room.id)) return;
+    // Gate on BOTH the delete-specific lock and the occupant-write lock: an
+    // occupant write (drop/remove) targeting this room — as either its
+    // destination or, per the module doc's point 3, the SOURCE of a move —
+    // may still be building its payload from this room's pre-delete
+    // snapshot; deleting underneath it would resurrect the room via the
+    // write's own upsert.
+    if (!mayWrite || pendingRoomIds.has(room.id) || pendingRoomWriteIds.has(room.id)) {
+      return;
+    }
     if (
       !window.confirm(
         `Изтриване на стая ${room.label}? Настанените ще останат без стая.`,
@@ -370,10 +407,13 @@ export function RoomManagerPage() {
             {(board.data?.rooms ?? []).map((room) => {
               const occupants = room.occupants ?? [];
               const isDeleting = pendingRoomIds.has(room.id);
-              // The per-destination-room lock (see the state's doc comment):
-              // while this room has an occupant write outstanding, it must
-              // neither accept a drop nor allow another remove — surfaced
-              // below as a visible "Записва…" busy state, not a silent no-op.
+              // The per-room occupant-write lock (see the state's doc
+              // comment): keyed by room, so it covers a room whether it is
+              // the DESTINATION of a drop or the SOURCE a participant is
+              // being moved out of (module doc's point 3). While set, the
+              // room must neither accept a drop nor allow a remove/delete —
+              // surfaced below as a visible "Записва…" busy state, not a
+              // silent no-op.
               const isRoomLocked = pendingRoomWriteIds.has(room.id);
               return (
                 <article
@@ -413,7 +453,7 @@ export function RoomManagerPage() {
                         <button
                           type="button"
                           title="Изтрий стаята"
-                          disabled={isDeleting}
+                          disabled={isDeleting || isRoomLocked}
                           className="text-destructive hover:opacity-80 disabled:opacity-50"
                           onClick={() => handleDeleteRoom(room)}
                         >

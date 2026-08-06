@@ -3,6 +3,7 @@ import type {
   PaymentStatus,
   TransportationType,
 } from "@/core/entities/accommodation";
+import { ACCOMMODATION_LABELS, type AccommodationType } from "@/core/entities/registration";
 
 export const ARRIVAL_STATUS_LABELS: Record<ArrivalStatus, string> = {
   not_boarded: "Не е качен",
@@ -56,4 +57,22 @@ export const ROLE_LABELS: Record<string, string> = {
 
 export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
+}
+
+function isAccommodationType(value: string): value is AccommodationType {
+  return value === "personal" || value === "organized";
+}
+
+/**
+ * `registration.accommodationType` — the ONLY field that distinguishes "wants
+ * no accommodation" from "not yet placed" once `hotel === null` (spec §4.2):
+ * `personal` means the former, `null`/anything else (group simply unplaced)
+ * renders as `—`. `OperationalParticipantDto.registration.accommodationType`
+ * is typed `string | null` on the wire DTO (Task 1's deliberate widening), so
+ * this narrows before indexing `ACCOMMODATION_LABELS`.
+ */
+export function accommodationLabel(value: string | null): string {
+  return value !== null && isAccommodationType(value)
+    ? ACCOMMODATION_LABELS[value]
+    : "—";
 }

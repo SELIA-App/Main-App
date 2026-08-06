@@ -7,6 +7,7 @@ import { OpsTable, type OpsColumn } from "@/ui/components/accommodation/OpsTable
 import {
   ARRIVAL_STATUS_LABELS,
   TRANSPORT_LABELS,
+  accommodationLabel,
   paymentLabel,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
@@ -22,7 +23,10 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
  *
  * Legacy has 28 columns; five have no backing field in this API and are
  * omitted rather than rendered empty (spec §4.7): ХРАНА, ТЕНИСКА,
- * КОЙ ПЛАЩА, ТИП ПРИДРУЖИТЕЛ, СТАТУС НА ОБАЖДАНЕ. Legacy's ТИП ПРИДРУЖИТЕЛ
+ * КОЙ ПЛАЩА, ТИП ПРИДРУЖИТЕЛ, СТАТУС НА ОБАЖДАНЕ. `НАСТАНЯВАНЕ` is NOT among
+ * those five — it has a real backing field (`registration.accommodationType`)
+ * and is rendered in its legacy position, between АВТОБУС and ХОТЕЛ (legacy's
+ * intervening КОЙ ПЛАЩА is one of the five omitted). Legacy's ТИП ПРИДРУЖИТЕЛ
  * (родител / ръководител / самостоятелно) has no equivalent field here, so
  * this table shows the participant's own РОЛЯ instead — a different fact,
  * deliberately relabelled rather than mislabelled.
@@ -78,6 +82,10 @@ export function AllDataPage() {
     { header: "ТЕЛЕФОН НА ПРИДРУЖИТЕЛ", cell: (r) => r.guardian?.phone ?? "—" },
     { header: "ТИП ТРАНСПОРТ", cell: (r) => transport(r) },
     { header: "АВТОБУС", cell: (r) => r.bus?.name ?? "—" },
+    {
+      header: "НАСТАНЯВАНЕ",
+      cell: (r) => accommodationLabel(r.registration.accommodationType),
+    },
     { header: "ХОТЕЛ", cell: (r) => r.hotel?.name ?? "—" },
     { header: "СТАЯ", cell: (r) => r.room?.label ?? "—" },
     { header: "ГРУПА", cell: (r) => r.travelGroup?.name ?? "—" },

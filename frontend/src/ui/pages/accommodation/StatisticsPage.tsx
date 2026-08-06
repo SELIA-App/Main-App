@@ -15,6 +15,13 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
  * so those sections are omitted rather than faked. Only the sections that
  * resolve from the shared `useOperationalParticipants` projection are built:
  * Общо, По пол, Автобуси, Категории, and the city table.
+ *
+ * The per-hotel breakdown (`hotelGroups` below) splits the `hotel === null`
+ * bucket in two rather than lumping it under one "Без настаняване" label —
+ * `registration.accommodationType === "organized"` with no hotel means the
+ * group hasn't been placed yet (the operator needs to see this); anything
+ * else means they never wanted organized accommodation. See `hotelGroups`'s
+ * own comment.
  */
 export function StatisticsPage() {
   const { eventId } = useOperationalEvent();
@@ -31,7 +38,17 @@ export function StatisticsPage() {
     const map = new Map<string, OperationalParticipantDto[]>();
     map.set("Общо за всички хотели", all);
     for (const r of all) {
-      const key = r.hotel?.name ?? "Без настаняване";
+      // `hotel === null` conflates two different situations (spec §4.2 /
+      // §4.7): someone who wants no organized accommodation, versus someone
+      // whose group simply hasn't been placed in a room yet.
+      // `registration.accommodationType` is the only field that tells them
+      // apart — `"organized"` with no hotel means unplaced and needs the
+      // operator's attention; anything else means they never needed one.
+      const key =
+        r.hotel?.name ??
+        (r.registration.accommodationType === "organized"
+          ? "Не са настанени (чакат стая)"
+          : "Без настаняване (собствено)");
       const list = map.get(key) ?? [];
       list.push(r);
       map.set(key, list);
