@@ -472,17 +472,42 @@ export function useRooms(eventId: string, eventHotelId: string) {
   });
 }
 
+/**
+ * Invalidate every projection a room write can affect, and — critically —
+ * return the combined promise so the caller's `onSuccess` can `await` it.
+ *
+ * `invalidateQueries` on an actively-mounted query doesn't just mark it
+ * stale, it also refetches it, and the promise it returns resolves only once
+ * that refetch has landed in the cache. TanStack Query's mutation machinery
+ * (`@tanstack/query-core`'s `Mutation.execute`) `await`s whatever
+ * `options.onSuccess` returns *before* dispatching the "success" state that
+ * clears `isPending` and runs `onSettled` — confirmed against
+ * `@tanstack/react-query@5.101.2` (`frontend/package.json`) by reading
+ * `node_modules/@tanstack/query-core/build/modern/mutation.js`. So returning
+ * this promise (instead of the previous `: void` — which discarded it) is
+ * what makes a write's pending state span the full refetch, not just the
+ * network round-trip.
+ *
+ * This matters specifically for `useSetRoomOccupants`: its payload is built
+ * from the room's *rendered* occupant snapshot, and `PUT` REPLACES the room's
+ * list. Without this, a second write to the same room could read a snapshot
+ * that predates the first write's refetch and silently resend a payload that
+ * omits the first write's addition — see `RoomManagerPage`'s per-room lock,
+ * which relies on this promise settling before it releases the lock.
+ */
 function invalidateRooms(
   qc: QueryClient,
   eventId: string,
   eventHotelId: string,
-): void {
-  qc.invalidateQueries({ queryKey: qk.accommodationRooms(eventId, eventHotelId) });
-  qc.invalidateQueries({
-    queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
-  });
-  // `СТАЯ` is a column on Участници, so that projection is stale too.
-  qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) });
+): Promise<void> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: qk.accommodationRooms(eventId, eventHotelId) }),
+    qc.invalidateQueries({
+      queryKey: qk.accommodationHotelBoard(eventId, eventHotelId),
+    }),
+    // `СТАЯ` is a column on Участници, so that projection is stale too.
+    qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+  ]).then(() => undefined);
 }
 
 export function useCreateRoom(eventId: string, eventHotelId: string) {
@@ -514,6 +539,17 @@ export function useDeleteRoom(eventId: string, eventHotelId: string) {
  * change two rooms. The mutation resolves to `{ occupants: number }` only (Task
  * 1 correction) — never read a `RoomDto` off it; the invalidation above is what
  * refreshes the actual occupant lists.
+ *
+ * Because the caller (`RoomManagerPage`) builds every payload from the room's
+ * *rendered* occupant snapshot, `onSuccess` here MUST stay awaited by the
+ * mutation (see {@link invalidateRooms}'s doc) — otherwise a second write to
+ * the same room, fired while the first write's refetch is still in flight,
+ * would read a stale snapshot and silently drop the first write's addition.
+ * That alone isn't sufficient, though: it serializes *this hook's* two calls,
+ * but does nothing about two *different* `useSetRoomOccupants` callers (e.g.
+ * two people dropped on the same room in quick succession, each going through
+ * its own `mutate` call) racing each other — that half of the fix is the
+ * per-destination-room lock in `RoomManagerPage`.
  */
 export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
   const qc = useQueryClient();

@@ -74,6 +74,26 @@ interface GroupMember {
  * board (the GETs accept either scope) but would 403 on a write. `mayWrite`
  * gates every write affordance for that reason, matching the discipline
  * `HotelsGroupsPage` already applies to its own move control.
+ *
+ * DATA-LOSS RACE (fixed): because every write here sends the room's full
+ * RESULTING membership built from the rendered `occupants` snapshot, two
+ * writes targeting the SAME room whose in-flight windows overlap can each
+ * read a snapshot that predates the other's refetch — the second write then
+ * silently omits whatever the first one just added. Closing that window took
+ * two changes, either alone leaves it open:
+ * 1. `invalidateRooms` (in `application/accommodation.ts`) now returns the
+ *    combined invalidation promise instead of discarding it, so a write's
+ *    `isPending` (and thus this page's `pendingParticipantIds` /
+ *    `pendingRoomWriteIds`, both cleared from the mutation's `onSettled`)
+ *    stays true until the refetched board/rooms/participants data has
+ *    actually landed — not just until the network PUT resolves.
+ * 2. `pendingRoomWriteIds` below is a lock keyed by the DESTINATION room,
+ *    not the participant. `pendingParticipantIds` alone cannot serialize two
+ *    DIFFERENT people dropped on the same room in quick succession — those
+ *    are two different registrationIds and never collide in that set. While
+ *    a room is locked it refuses further drops and disables its remove
+ *    buttons, with a visible "Записва…" badge (never a silent no-op that
+ *    would look like a failed drag).
  */
 export function RoomManagerPage() {
   const { eventHotelId } = useParams({ strict: false }) as {
@@ -107,6 +127,22 @@ export function RoomManagerPage() {
   const [pendingParticipantIds, setPendingParticipantIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
+  // Per-DESTINATION-room in-flight tracking for occupant writes (add/remove),
+  // separate from `pendingParticipantIds` above. That set alone cannot prevent
+  // the data-loss race this page is built to avoid: `PUT` replaces a room's
+  // whole occupant list, and the payload is built from the room's rendered
+  // `occupants` snapshot. Two DIFFERENT people dropped onto the SAME room in
+  // quick succession are two different registrationIds — `pendingParticipantIds`
+  // never collides between them — yet the second write's snapshot can still
+  // predate the first write's refetch and silently omit the first person. This
+  // set locks the room itself: while a write targeting a room is outstanding
+  // (its own mutation's `onSuccess` is still awaiting `invalidateRooms`, see
+  // `application/accommodation.ts`), that room refuses further drops and its
+  // remove buttons disable, with a visible "Записва…" affordance rather than a
+  // silent no-op that would look like a failed drag.
+  const [pendingRoomWriteIds, setPendingRoomWriteIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
 
   const hotelName =
     hotels.data?.find((h) => h.id === resolvedEventHotelId)?.name ??
@@ -138,16 +174,39 @@ export function RoomManagerPage() {
     });
   }
 
+  function markRoomWritePending(roomId: string): void {
+    setPendingRoomWriteIds((prev) => new Set(prev).add(roomId));
+  }
+
+  function clearRoomWritePending(roomId: string): void {
+    setPendingRoomWriteIds((prev) => {
+      const next = new Set(prev);
+      next.delete(roomId);
+      return next;
+    });
+  }
+
   /**
    * Handle a drop. `PUT` replaces the destination room's list, so we send its
    * current occupants plus the dropped person — never just the new person
    * alone, which would silently unroom everyone else already there. If they
    * were in another room the server moves them out of it as part of this same
    * write, which is why the source room is never touched here.
+   *
+   * Guarded on `pendingRoomWriteIds` (not just `pendingParticipantIds`): a
+   * second drop onto the SAME room while its first write is still in flight
+   * must not fire, because its `occupants` snapshot may still be the
+   * pre-write one — see the state's doc comment above.
    */
   function handleDrop(room: RoomDto, registrationId: string): void {
     setDragOverRoom(null);
-    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+    if (
+      !mayWrite ||
+      pendingParticipantIds.has(registrationId) ||
+      pendingRoomWriteIds.has(room.id)
+    ) {
+      return;
+    }
     const occupants = room.occupants ?? [];
     // Already in this room: no membership change, so no request should fire.
     if (occupants.some((o) => o.registrationId === registrationId)) return;
@@ -160,16 +219,29 @@ export function RoomManagerPage() {
       );
     }
     markParticipantPending(registrationId);
+    markRoomWritePending(room.id);
     setOccupants.mutate(
       { roomId: room.id, registrationIds: next },
-      { onSettled: () => clearParticipantPending(registrationId) },
+      {
+        onSettled: () => {
+          clearParticipantPending(registrationId);
+          clearRoomWritePending(room.id);
+        },
+      },
     );
   }
 
   /** Remove one occupant: send the room's remaining membership. */
   function removeOccupant(room: RoomDto, registrationId: string): void {
-    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+    if (
+      !mayWrite ||
+      pendingParticipantIds.has(registrationId) ||
+      pendingRoomWriteIds.has(room.id)
+    ) {
+      return;
+    }
     markParticipantPending(registrationId);
+    markRoomWritePending(room.id);
     setOccupants.mutate(
       {
         roomId: room.id,
@@ -177,7 +249,12 @@ export function RoomManagerPage() {
           .map((o) => o.registrationId)
           .filter((id) => id !== registrationId),
       },
-      { onSettled: () => clearParticipantPending(registrationId) },
+      {
+        onSettled: () => {
+          clearParticipantPending(registrationId);
+          clearRoomWritePending(room.id);
+        },
+      },
     );
   }
 
@@ -293,30 +370,41 @@ export function RoomManagerPage() {
             {(board.data?.rooms ?? []).map((room) => {
               const occupants = room.occupants ?? [];
               const isDeleting = pendingRoomIds.has(room.id);
+              // The per-destination-room lock (see the state's doc comment):
+              // while this room has an occupant write outstanding, it must
+              // neither accept a drop nor allow another remove — surfaced
+              // below as a visible "Записва…" busy state, not a silent no-op.
+              const isRoomLocked = pendingRoomWriteIds.has(room.id);
               return (
                 <article
                   key={room.id}
                   onDragOver={(e) => {
-                    if (!mayWrite) return;
+                    if (!mayWrite || isRoomLocked) return;
                     e.preventDefault();
                     setDragOverRoom(room.id);
                   }}
                   onDragLeave={() => setDragOverRoom(null)}
                   onDrop={(e) => {
-                    if (!mayWrite) return;
+                    if (!mayWrite || isRoomLocked) return;
                     e.preventDefault();
                     const id = e.dataTransfer.getData(DRAG_TYPE);
                     if (id) handleDrop(room, id);
                   }}
+                  aria-busy={isRoomLocked}
                   className={`rounded-md border p-3 transition-colors ${
                     dragOverRoom === room.id
                       ? "border-primary bg-primary/5"
                       : "border-border bg-background"
-                  }`}
+                  } ${isRoomLocked ? "opacity-60 cursor-not-allowed" : ""}`}
                 >
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold">Стая {room.label}</h3>
                     <div className="flex items-center gap-2">
+                      {isRoomLocked ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Записва…
+                        </span>
+                      ) : null}
                       <span className="text-xs text-muted-foreground">
                         {occupants.length}
                         {room.capacity !== null ? ` / ${room.capacity}` : ""}
@@ -342,9 +430,9 @@ export function RoomManagerPage() {
                       </p>
                     ) : (
                       occupants.map((o) => {
-                        const isPending = pendingParticipantIds.has(
-                          o.registrationId,
-                        );
+                        const isPending =
+                          pendingParticipantIds.has(o.registrationId) ||
+                          isRoomLocked;
                         return (
                           <div
                             key={o.registrationId}
