@@ -24,6 +24,17 @@ import { cn } from "@/lib/utils";
  */
 export type ScoreState = "assignable" | "unassigned" | "no-category";
 
+/**
+ * The colour of the dot in front of every roster row. It encodes registration
+ * status and nothing else — the legend above the list spells that out, since a
+ * bare coloured dot is not self-explanatory.
+ */
+const STATUS_DOT: Record<RegistrationStatus, string> = {
+  confirmed: "bg-[var(--success)]",
+  waitlisted: "bg-[var(--warning)]",
+  cancelled: "bg-[var(--destructive)]",
+};
+
 export interface AdminParticipant {
   id: string;
   code: string;
@@ -94,6 +105,15 @@ export function AdminParticipantsView({
                 onChange={(e) => onQueryChange(e.target.value)}
               />
             </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span className="font-semibold">Status:</span>
+              {REGISTRATION_STATUSES.map((st) => (
+                <span key={st} className="inline-flex items-center gap-1.5">
+                  <span className={cn("size-2 rounded-full", STATUS_DOT[st])} />
+                  {REGISTRATION_STATUS_LABELS[st]}
+                </span>
+              ))}
+            </div>
             {filterLabel ? (
               <button
                 type="button"
@@ -124,11 +144,10 @@ export function AdminParticipantsView({
                     )}
                   >
                     <span
+                      title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
                       className={cn(
                         "size-2 shrink-0 rounded-full",
-                        p.status === "confirmed" && "bg-[var(--success)]",
-                        p.status === "waitlisted" && "bg-[var(--warning)]",
-                        p.status === "cancelled" && "bg-[var(--destructive)]",
+                        STATUS_DOT[p.status],
                       )}
                     />
                     <span className="min-w-0 flex-1">

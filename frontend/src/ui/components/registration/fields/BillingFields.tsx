@@ -10,11 +10,14 @@ import {
 } from "@/ui/components/ui/form";
 import { Input } from "@/ui/components/ui/input";
 import { RadioCardGroup } from "@/ui/components/ui/radio-card-group";
-import { INVOICE_PAYERS, type Values } from "../registrationForm";
+import { needsInvoiceFields, type Values } from "../registrationForm";
 
 export function BillingFields({ form }: { form: UseFormReturn<Values> }) {
   const benefactor = form.watch("benefactorType");
-  const isInvoicePayer = INVOICE_PAYERS.includes(benefactor);
+  const role = form.watch("participationRole");
+  const isInvoicePayer = needsInvoiceFields(benefactor, role);
+  // A student's school pays against the school already on the registration.
+  const schoolPaysForStudent = benefactor === "school" && role === "student";
 
   return (
     <div className="grid gap-4">
@@ -30,7 +33,7 @@ export function BillingFields({ form }: { form: UseFormReturn<Values> }) {
                 value={field.value}
                 onChange={(v) => {
                   field.onChange(v);
-                  if (!INVOICE_PAYERS.includes(v)) {
+                  if (!needsInvoiceFields(v, role)) {
                     form.setValue("benefactorEik", "");
                     form.setValue("benefactorCompanyName", "");
                   }
@@ -52,6 +55,13 @@ export function BillingFields({ form }: { form: UseFormReturn<Values> }) {
         )}
       />
 
+      {schoolPaysForStudent && (
+        <p className="text-sm text-muted-foreground">
+          Фактурата се издава на училището, което избрахте в стъпка „Профил“ —
+          няма нужда да въвеждате нищо повече.
+        </p>
+      )}
+
       {isInvoicePayer && (
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
@@ -59,7 +69,10 @@ export function BillingFields({ form }: { form: UseFormReturn<Values> }) {
             name="benefactorEik"
             rules={{
               validate: (v) =>
-                !INVOICE_PAYERS.includes(form.getValues("benefactorType")) ||
+                !needsInvoiceFields(
+                  form.getValues("benefactorType"),
+                  form.getValues("participationRole"),
+                ) ||
                 !!v ||
                 "ЕИК е задължителен",
             }}
@@ -78,7 +91,10 @@ export function BillingFields({ form }: { form: UseFormReturn<Values> }) {
             name="benefactorCompanyName"
             rules={{
               validate: (v) =>
-                !INVOICE_PAYERS.includes(form.getValues("benefactorType")) ||
+                !needsInvoiceFields(
+                  form.getValues("benefactorType"),
+                  form.getValues("participationRole"),
+                ) ||
                 !!v ||
                 "Името на фирмата е задължително",
             }}

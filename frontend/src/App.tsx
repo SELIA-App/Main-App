@@ -8,6 +8,7 @@ import { setApiTokenProvider } from "@/infrastructure/http/apiClient";
 import { logtoAccountClient } from "@/services/container";
 import { queryClient } from "@/services/queryClient";
 import { router } from "@/ui/router";
+import { OfflineOverlay } from "@/ui/components/OfflineOverlay";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { TooltipProvider } from "@/ui/components/ui/tooltip";
 
@@ -46,6 +47,7 @@ export default function App() {
         <TooltipProvider>
           <AuthBridge />
           <RouterProvider router={router} />
+          <OfflineOverlay />
           <Toaster position="top-right" richColors />
         </TooltipProvider>
       </QueryClientProvider>

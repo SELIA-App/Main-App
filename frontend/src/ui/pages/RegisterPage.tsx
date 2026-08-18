@@ -24,8 +24,10 @@ import { LogisticsFields } from "../components/registration/fields/LogisticsFiel
 import { ProfileFields } from "../components/registration/fields/ProfileFields";
 import {
   buildPayload,
+  buildSteps,
   clearDraft,
   loadDraft,
+  PAYMENT_STEP_LABEL,
   saveDraft,
   STEP_LABELS,
   toValues,
@@ -193,9 +195,21 @@ function RegistrationWizard({
   const cities = useSchoolCities();
   const categoryId = form.watch("categoryId");
   const role = form.watch("participationRole");
+  const accommodation = form.watch("accommodationType");
   const subcategories = useSubcategories(
     role === "student" ? categoryId || undefined : undefined,
   );
+
+  // Own-accommodation registrations have nothing to pay, so the payment step
+  // drops out of the wizard entirely rather than showing an empty form.
+  const steps = buildSteps(accommodation);
+  const lastStep = steps.length - 1;
+
+  // Switching to own accommodation while standing on the payment step would
+  // leave `step` past the end of the (now shorter) wizard.
+  useEffect(() => {
+    setStep((s) => Math.min(s, steps.length - 1));
+  }, [steps.length]);
 
   // Persist the in-progress form so a reload or the login round-trip doesn't
   // discard what the participant already typed.
@@ -204,16 +218,20 @@ function RegistrationWizard({
     return () => sub.unsubscribe();
   }, [eventId, form]);
 
-  const stepFields: (keyof Values)[][] = [
-    [],
-    ["city", "participationRole", "schoolId", "categoryId", "grade"],
-    ["tshirtSize", "accommodationType", "transportationType", "diet"],
-    ["benefactorType", "benefactorEik", "benefactorCompanyName"],
-  ];
+  const fieldsByStep: Record<string, (keyof Values)[]> = {
+    Вход: [],
+    Профил: ["city", "participationRole", "schoolId", "categoryId", "grade"],
+    Детайли: ["tshirtSize", "accommodationType", "transportationType", "diet"],
+    [PAYMENT_STEP_LABEL]: [
+      "benefactorType",
+      "benefactorEik",
+      "benefactorCompanyName",
+    ],
+  };
 
   async function next() {
-    const ok = await form.trigger(stepFields[step]);
-    if (ok) setStep((s) => Math.min(s + 1, STEP_LABELS.length - 1));
+    const ok = await form.trigger(fieldsByStep[steps[step]] ?? []);
+    if (ok) setStep((s) => Math.min(s + 1, lastStep));
   }
 
   function submit(values: Values) {
@@ -250,14 +268,14 @@ function RegistrationWizard({
               Смени събитие
             </button>
           </div>
-          <Stepper orientation="vertical" current={step} steps={STEP_LABELS} />
+          <Stepper orientation="vertical" current={step} steps={steps} />
         </aside>
 
         <section className="min-w-0 flex-1 p-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
               <div className="text-xs font-extrabold uppercase tracking-[0.06em] text-primary">
-                Стъпка {step + 1} от {STEP_LABELS.length}
+                Стъпка {step + 1} от {steps.length}
               </div>
 
               {step === 0 && (
@@ -302,7 +320,7 @@ function RegistrationWizard({
                 >
                   Назад
                 </Button>
-                {step < STEP_LABELS.length - 1 ? (
+                {step < lastStep ? (
                   <Button
                     type="button"
                     onClick={next}

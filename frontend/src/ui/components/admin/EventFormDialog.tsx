@@ -5,7 +5,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useCreateEvent, useUpdateEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import type { EventDto } from "@/core/entities";
+import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
 import {
   Dialog,
@@ -19,6 +19,7 @@ import {
   Form,
   FormControl,
   FormField,
+  FormDescription,
   FormItem,
   FormLabel,
   FormMessage,
@@ -209,6 +210,7 @@ export function EventFormDialog({
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
+                  <FormDescription>{EVENT_DATE_HINTS.startsAt}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -222,6 +224,7 @@ export function EventFormDialog({
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
+                  <FormDescription>{EVENT_DATE_HINTS.endsAt}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -235,6 +238,9 @@ export function EventFormDialog({
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
+                  <FormDescription>
+                    {EVENT_DATE_HINTS.registrationOpensAt}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -248,6 +254,9 @@ export function EventFormDialog({
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
+                  <FormDescription>
+                    {EVENT_DATE_HINTS.registrationClosesAt}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

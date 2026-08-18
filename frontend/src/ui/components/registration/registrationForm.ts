@@ -6,10 +6,45 @@ import type {
 } from "@/core/entities";
 
 export const SCHOOL_ROLES = ["student", "teacher", "director"];
-export const STEP_LABELS = ["Вход", "Профил", "Детайли", "Плащане"];
+
+/** Steps every registration walks; "Плащане" is appended only when it applies. */
+const BASE_STEP_LABELS = ["Вход", "Профил", "Детайли"];
+export const PAYMENT_STEP_LABEL = "Плащане";
+export const STEP_LABELS = [...BASE_STEP_LABELS, PAYMENT_STEP_LABEL];
+
+/** School grades a participant can compete in — the "Клас" dropdown's options. */
+export const GRADES = Array.from({ length: 12 }, (_, i) => i + 1);
 
 /** Payers that produce an invoice — selecting one implies the invoice fields. */
 export const INVOICE_PAYERS = ["school", "organization"];
+
+/**
+ * Only participants the organiser accommodates owe it anything, so the payment
+ * step exists only for them — own-accommodation registrations end at "Детайли".
+ */
+export function needsPayment(accommodationType: string): boolean {
+  return accommodationType === "organized";
+}
+
+/** The wizard's steps for the current answers (see `needsPayment`). */
+export function buildSteps(accommodationType: string): string[] {
+  return needsPayment(accommodationType)
+    ? [...BASE_STEP_LABELS, PAYMENT_STEP_LABEL]
+    : [...BASE_STEP_LABELS];
+}
+
+/**
+ * Whether the payer's invoice details still have to be typed in. A student paid
+ * by their school supplies nothing further — the invoice is raised against the
+ * school already on the registration.
+ */
+export function needsInvoiceFields(
+  benefactorType: string,
+  participationRole: string,
+): boolean {
+  if (!INVOICE_PAYERS.includes(benefactorType)) return false;
+  return !(benefactorType === "school" && participationRole === "student");
+}
 
 // --- Draft persistence (survives reload + the login redirect round-trip) ---
 
@@ -95,8 +130,11 @@ export function buildPayload(
 ): RegistrationForm {
   const isSchoolRole = SCHOOL_ROLES.includes(v.participationRole);
   const isStudent = v.participationRole === "student";
-  const isHotel = v.accommodationType === "organized";
-  const wantsInvoice = INVOICE_PAYERS.includes(v.benefactorType);
+  const isHotel = needsPayment(v.accommodationType);
+  // Own-accommodation registrations never reach the payment step, so nothing
+  // they may have typed there before switching is carried into the payload.
+  const wantsInvoice =
+    isHotel && needsInvoiceFields(v.benefactorType, v.participationRole);
   const region = cities.find((c) => c.settlement === v.city)?.region ?? null;
   const grade = v.grade ? Number(v.grade) : null;
   // Grade determines the competition bracket; we still persist the derived
@@ -119,7 +157,9 @@ export function buildPayload(
     transportationType: s<RegistrationForm["transportationType"]>(v.transportationType),
     transportationDetails: v.transportationDetails || null,
     diet: isHotel ? s<RegistrationForm["diet"]>(v.diet) : null,
-    benefactorType: s<RegistrationForm["benefactorType"]>(v.benefactorType),
+    benefactorType: isHotel
+      ? s<RegistrationForm["benefactorType"]>(v.benefactorType)
+      : null,
     benefactorEik: wantsInvoice ? v.benefactorEik || null : null,
     benefactorCompanyName: wantsInvoice ? v.benefactorCompanyName || null : null,
   };

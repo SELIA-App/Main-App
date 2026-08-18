@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useDeleteEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import { EVENT_STATUS_STYLES } from "@/core/entities";
+import { EVENT_DATE_HINTS, EVENT_STATUS_STYLES } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
@@ -48,15 +48,25 @@ export function EventSettingsPage() {
               )
             }
           />
-          <Detail label="Starts" value={formatDateTime(event?.startsAt ?? null)} />
-          <Detail label="Ends" value={formatDateTime(event?.endsAt ?? null)} />
+          <Detail
+            label="Starts"
+            value={formatDateTime(event?.startsAt ?? null)}
+            hint={EVENT_DATE_HINTS.startsAt}
+          />
+          <Detail
+            label="Ends"
+            value={formatDateTime(event?.endsAt ?? null)}
+            hint={EVENT_DATE_HINTS.endsAt}
+          />
           <Detail
             label="Registration opens"
             value={formatDateTime(event?.registrationOpensAt ?? null)}
+            hint={EVENT_DATE_HINTS.registrationOpensAt}
           />
           <Detail
             label="Registration closes"
             value={formatDateTime(event?.registrationClosesAt ?? null)}
+            hint={EVENT_DATE_HINTS.registrationClosesAt}
           />
         </CardContent>
       </Card>
@@ -95,11 +105,22 @@ export function EventSettingsPage() {
   );
 }
 
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+function Detail({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div>
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <div className="mt-0.5">{value}</div>
+      {hint ? (
+        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   );
 }

@@ -25,6 +25,8 @@ import { LogisticsFields } from "@/ui/components/registration/fields/LogisticsFi
 import { ProfileFields } from "@/ui/components/registration/fields/ProfileFields";
 import {
   buildPayload,
+  needsPayment,
+  PAYMENT_STEP_LABEL,
   toValues,
   type Values,
 } from "@/ui/components/registration/registrationForm";
@@ -161,9 +163,14 @@ function DetailContent({
         { label: "Хранене", value: r.diet ? DIET_LABELS[r.diet] : null },
       ],
     },
-    {
+  ];
+
+  // Nothing is owed on an own-accommodation registration, so it carries no
+  // payment section at all (mirrors the wizard skipping the payment step).
+  if (needsPayment(r.accommodationType ?? "")) {
+    sections.push({
       key: "billing",
-      title: "Плащане",
+      title: PAYMENT_STEP_LABEL,
       rows: [
         {
           label: "Кой плаща",
@@ -172,8 +179,8 @@ function DetailContent({
         { label: "ЕИК", value: r.benefactorEik },
         { label: "Фирма", value: r.benefactorCompanyName },
       ],
-    },
-  ];
+    });
+  }
 
   function save() {
     const payload = buildPayload(

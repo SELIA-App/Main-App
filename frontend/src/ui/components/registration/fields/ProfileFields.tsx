@@ -11,7 +11,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/ui/components/ui/form";
-import { Input } from "@/ui/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -20,6 +19,7 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import {
+  GRADES,
   resolveSubcategory,
   SCHOOL_ROLES,
   type Values,
@@ -201,13 +201,10 @@ export function ProfileFields({
               validate: (v) => {
                 if (form.getValues("participationRole") !== "student")
                   return true;
-                if (!v) return "Въведете клас";
-                const n = Number(v);
-                if (!Number.isInteger(n) || n < 1 || n > 12)
-                  return "Класът трябва да е между 1 и 12";
+                if (!v) return "Изберете клас";
                 if (
                   categoryId &&
-                  !resolveSubcategory(n, subcategories.data ?? [])
+                  !resolveSubcategory(Number(v), subcategories.data ?? [])
                 )
                   return "Няма възрастова група за този клас";
                 return true;
@@ -216,15 +213,20 @@ export function ProfileFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Клас</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={12}
-                    placeholder="напр. 8"
-                    {...field}
-                  />
-                </FormControl>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Изберете клас…" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {GRADES.map((g) => (
+                      <SelectItem key={g} value={String(g)}>
+                        {g}. клас
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {matchedGroup ? (
                   <p className="text-xs text-muted-foreground">
                     Възрастова група:{" "}
