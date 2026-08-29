@@ -20,7 +20,11 @@ export function Logo() {
       </div>
       <span className="text-lg font-extrabold tracking-tight">
         SELIA{" "}
-        <span className="font-semibold text-muted-foreground">
+        {/* The qualifier is the first thing to go on a phone: the wordmark
+            plus the dots already identify the app, and holding on to
+            "· Регистрации" costs ~95px that the header's nav trigger and
+            theme toggle need at 390px. */}
+        <span className="hidden font-semibold text-muted-foreground sm:inline">
           · Регистрации
         </span>
       </span>

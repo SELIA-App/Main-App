@@ -129,6 +129,22 @@ export function RoomManagerPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [dragOverRoom, setDragOverRoom] = useState<string | null>(null);
+  /**
+   * The participant picked for tap-to-assign, if any.
+   *
+   * Drag-and-drop is the desktop interaction and stays exactly as it was, but
+   * HTML5 drag events never fire on touch — no `dragstart`, no `drop` — so on
+   * a phone or tablet dragging is not merely awkward, it is inert, and
+   * dragging was the only way to put a participant in a room. Selecting then
+   * placing gives touch a real path and, because it is built from buttons,
+   * makes the same operation keyboard-reachable for the first time.
+   *
+   * Both paths converge on `handleDrop`, so the capacity warning and the
+   * source/destination room locking below apply identically to either.
+   */
+  const [selectedParticipantId, setSelectedParticipantId] = useState<
+    string | null
+  >(null);
   // Per-room in-flight tracking for the delete control — one `useDeleteRoom()`
   // instance is shared by every room's ✕, so `deleteRoom.isPending` alone would
   // disable every room's button while any single delete is out.
@@ -219,6 +235,7 @@ export function RoomManagerPage() {
    */
   function handleDrop(room: RoomDto, registrationId: string): void {
     setDragOverRoom(null);
+    setSelectedParticipantId(null);
     if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
 
     // The room this participant currently occupies, per the shared
@@ -323,6 +340,37 @@ export function RoomManagerPage() {
     <div>
       <PageTitle>Настаняване: {hotelName}</PageTitle>
 
+      {/* Sticky, because on a phone the two panes stack: the participant is
+          picked at the top of the page and the rooms are a long scroll below,
+          so without this the only indication of what is selected scrolls out
+          of sight before the target is reached.
+          `bg-muted`, not a tinted `bg-primary/10`: a sticky bar has the page
+          moving underneath it, and at 10% alpha the participant chips read
+          straight through the text. */}
+      {selectedParticipantId ? (
+        <div className="sticky top-0 z-20 mt-4 flex items-center justify-between gap-3 rounded-lg border border-primary bg-muted px-3 py-2">
+          <p className="min-w-0 text-sm">
+            <span className="text-muted-foreground">Избран: </span>
+            <span className="font-semibold break-words">
+              {participantByRegistrationId.get(selectedParticipantId)
+                ?.participant?.name ?? "—"}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              Изберете стая по-долу.
+            </span>
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-11 shrink-0"
+            onClick={() => setSelectedParticipantId(null)}
+          >
+            Откажи
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         {/* Left: the hotel's groups, draggable. */}
         <section className="rounded-lg border border-border bg-card p-3">
@@ -333,7 +381,11 @@ export function RoomManagerPage() {
             </span>
           </header>
 
-          <div className="max-h-[70vh] space-y-3 overflow-auto">
+          {/* Capped and independently scrollable only from `lg`, where the two
+              panes sit side by side and each needs its own scroll. Stacked on
+              a phone they are just sections of the page, and a 70vh box inside
+              a page that also scrolls means two competing scroll surfaces. */}
+          <div className="space-y-3 lg:max-h-[70vh] lg:overflow-auto">
             {(board.data?.groups ?? []).map(({ group, members: rawMembers }) => {
               const members: GroupMember[] = rawMembers.map((m) => ({
                 registrationId: m.registrationId,
@@ -355,19 +407,39 @@ export function RoomManagerPage() {
                       const isPending = pendingParticipantIds.has(
                         m.registrationId,
                       );
+                      const isSelected =
+                        selectedParticipantId === m.registrationId;
                       return (
-                        <span
+                        <button
+                          type="button"
                           key={m.registrationId}
+                          // Still draggable — the desktop interaction is
+                          // unchanged. A button can carry both, so the two
+                          // paths share one element rather than one being a
+                          // touch-only duplicate that drifts.
                           draggable={mayWrite && !isPending}
                           onDragStart={(e) =>
                             e.dataTransfer.setData(DRAG_TYPE, m.registrationId)
                           }
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                            mayWrite && !isPending ? "cursor-grab" : "cursor-default"
+                          disabled={!mayWrite || isPending}
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            setSelectedParticipantId((prev) =>
+                              prev === m.registrationId
+                                ? null
+                                : m.registrationId,
+                            )
+                          }
+                          className={`inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
+                            mayWrite && !isPending
+                              ? "cursor-grab"
+                              : "cursor-default"
                           } ${
-                            room
-                              ? "bg-muted text-muted-foreground"
-                              : "bg-secondary text-secondary-foreground"
+                            isSelected
+                              ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1 ring-offset-background"
+                              : room
+                                ? "bg-muted text-muted-foreground"
+                                : "bg-secondary text-secondary-foreground"
                           } ${isPending ? "opacity-50" : ""}`}
                           title={
                             room
@@ -377,7 +449,7 @@ export function RoomManagerPage() {
                         >
                           {m.row?.participant?.name ?? "—"}
                           {room ? ` · ${room.label}` : ""}
-                        </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -403,7 +475,11 @@ export function RoomManagerPage() {
             ) : null}
           </header>
 
-          <div className="max-h-[70vh] space-y-3 overflow-auto">
+          {/* Capped and independently scrollable only from `lg`, where the two
+              panes sit side by side and each needs its own scroll. Stacked on
+              a phone they are just sections of the page, and a 70vh box inside
+              a page that also scrolls means two competing scroll surfaces. */}
+          <div className="space-y-3 lg:max-h-[70vh] lg:overflow-auto">
             {(board.data?.rooms ?? []).map((room) => {
               const occupants = room.occupants ?? [];
               const isDeleting = pendingRoomIds.has(room.id);
@@ -415,6 +491,16 @@ export function RoomManagerPage() {
               // surfaced below as a visible "Записва…" busy state, not a
               // silent no-op.
               const isRoomLocked = pendingRoomWriteIds.has(room.id);
+              // A selected participant makes every room a candidate — except
+              // the one they already occupy, where placing is a no-op that
+              // `handleDrop` would drop on the floor anyway.
+              const alreadyHere =
+                selectedParticipantId !== null &&
+                occupants.some(
+                  (o) => o.registrationId === selectedParticipantId,
+                );
+              const isPlacementTarget =
+                mayWrite && selectedParticipantId !== null && !alreadyHere;
               return (
                 <article
                   key={room.id}
@@ -432,7 +518,8 @@ export function RoomManagerPage() {
                   }}
                   aria-busy={isRoomLocked}
                   className={`rounded-md border p-3 transition-colors ${
-                    dragOverRoom === room.id
+                    dragOverRoom === room.id ||
+                    (isPlacementTarget && !isRoomLocked)
                       ? "border-primary bg-primary/5"
                       : "border-border bg-background"
                   } ${isRoomLocked ? "opacity-60 cursor-not-allowed" : ""}`}
@@ -463,10 +550,34 @@ export function RoomManagerPage() {
                     </div>
                   </div>
 
+                  {/* Explicit button rather than a click handler on the card:
+                      the card already contains the delete-room ✕ and a remove
+                      control per occupant, so a card-wide tap target would
+                      have to guess which taps were meant for it. */}
+                  {isPlacementTarget ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="mt-2 min-h-11 w-full"
+                      disabled={isRoomLocked}
+                      onClick={() =>
+                        handleDrop(room, selectedParticipantId)
+                      }
+                    >
+                      Настани тук
+                    </Button>
+                  ) : null}
+                  {alreadyHere ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Вече е в тази стая.
+                    </p>
+                  ) : null}
+
                   <div className="mt-2 space-y-1">
                     {occupants.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
-                        Плъзнете участник тук.
+                        Изберете участник, после „Настани тук“ — или го
+                        плъзнете.
                       </p>
                     ) : (
                       occupants.map((o) => {

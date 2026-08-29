@@ -15,7 +15,7 @@ import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
 import { canWritePayment } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
+import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
@@ -129,6 +129,7 @@ export function InBusPage() {
       </div>
 
       <FilterBar
+        activeFilterCount={countActiveFilters(filters)}
         search={filters.search ?? ""}
         searchPlaceholder="Търси..."
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}

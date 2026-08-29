@@ -14,7 +14,7 @@ import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { canManageBoarding } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { applyFilters, type OpsFilters } from "@/ui/lib/filtering";
+import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -136,7 +136,11 @@ export function BusBoardingPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      {/* `flex-wrap`: below ~340px the title and the export button no
+          longer fit on one line, and without wrapping the row pushed the
+          whole page into horizontal scroll — the table has its own
+          scroller and must be the only thing that scrolls sideways. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>Качване в автобус</PageTitle>
         <Button
           type="button"
@@ -177,6 +181,7 @@ export function BusBoardingPage() {
       </div>
 
       <FilterBar
+        activeFilterCount={countActiveFilters(filters)}
         search={filters.search ?? ""}
         searchPlaceholder="Търси..."
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}

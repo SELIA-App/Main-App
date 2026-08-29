@@ -25,7 +25,7 @@ import {
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
+import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
@@ -109,6 +109,10 @@ export function ParticipantsPage() {
       },
     },
     {
+      // Explicit `id` so `primaryColumnId` below does not depend on the
+      // Bulgarian header string, which TanStack would otherwise derive the id
+      // from — renaming the header would silently move the card heading.
+      id: "name",
       header: "ИМЕ",
       accessorFn: (r) => r.participant?.name ?? null,
       cell: ({ row }) => (
@@ -277,6 +281,7 @@ export function ParticipantsPage() {
       ) : null}
 
       <FilterBar
+        activeFilterCount={countActiveFilters(filters)}
         search={filters.search ?? ""}
         searchPlaceholder="Търси..."
         onSearchChange={(s) => setFilters((f) => ({ ...f, search: s }))}
@@ -348,6 +353,11 @@ export function ParticipantsPage() {
       </FilterBar>
 
       <OpsTable
+        // The phone card is headed by the participant's name, not by КЛАС —
+        // this screen's leading column is a fact about the row, not its
+        // identity, and a card titled "11 · Ученик" names nobody. Desktop
+        // column order is unchanged.
+        primaryColumnId="name"
         columns={columns}
         rows={rows}
         rowKey={(r) => r.registration.id}

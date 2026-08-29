@@ -17,6 +17,20 @@ export interface OpsFilters {
 /** Sentinel used by the hotel filter for "Без настаняване" (`hotel === null`). */
 export const NO_HOTEL = "none";
 
+/**
+ * How many select-style filters currently hold a value.
+ *
+ * `search` is excluded on purpose: it has its own always-visible field, while
+ * this count labels the phone `Филтри` disclosure — which only ever hides the
+ * selects. Counting search there would badge the toggle for a filter the user
+ * can already see.
+ */
+export function countActiveFilters(filters: OpsFilters): number {
+  return Object.entries(filters).filter(
+    ([key, value]) => key !== "search" && value !== undefined && value !== "",
+  ).length;
+}
+
 function haystack(row: OperationalParticipantDto): string {
   return [
     row.registration.code,

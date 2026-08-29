@@ -23,7 +23,7 @@ import {
 } from "@/ui/components/accommodation/labels";
 import { canManageArrivals } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { applyFilters, NO_HOTEL, type OpsFilters } from "@/ui/lib/filtering";
+import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
@@ -121,6 +121,9 @@ export function RegistryPage() {
       cell: ({ row }) => row.original.registration.code,
     },
     {
+      // See ParticipantsPage: explicit id so the card heading is not tied to
+      // the header string.
+      id: "name",
       header: "ИМЕНА",
       accessorFn: (r) => r.participant?.name ?? null,
       cell: ({ row }) => row.original.participant?.name ?? "—",
@@ -248,6 +251,7 @@ export function RegistryPage() {
       ) : null}
 
       <FilterBar
+        activeFilterCount={countActiveFilters(filters)}
         search={filters.search ?? ""}
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
         onClear={() => setFilters({})}
@@ -285,6 +289,9 @@ export function RegistryPage() {
       </FilterBar>
 
       <OpsTable
+        // Leading column here is СТАТУС — a dropdown, not a name. The card is
+        // headed by the participant instead.
+        primaryColumnId="name"
         columns={columns}
         rows={rows}
         rowKey={(r) => r.registration.id}

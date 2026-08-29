@@ -300,7 +300,11 @@ export function AllDataPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      {/* `flex-wrap`: below ~340px the title and the export button no
+          longer fit on one line, and without wrapping the row pushed the
+          whole page into horizontal scroll — the table has its own
+          scroller and must be the only thing that scrolls sideways. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>Всички данни за участниците</PageTitle>
         <Button
           type="button"
