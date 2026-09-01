@@ -1,76 +1,61 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
-import { ChevronRight, LogIn } from "lucide-react";
-import { toast } from "sonner";
-import { useSubcategories } from "@/application/categories";
-import { useEvents } from "@/application/events";
-import {
-  useMyRegistration,
-  useMyRegistrations,
-  useRegisterForEvent,
-} from "@/application/registrations";
-import { useSchoolCities } from "@/application/schools";
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useCategories, useEvents } from '@/application/events';
+import { useMyRegistration, useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
 import {
   EVENT_STATUS_STYLES,
   REGISTRATION_STATUS_LABELS,
-} from "@/core/entities";
-import { useAuth } from "../hooks/useAuth";
-import { PageHeader } from "../components/admin/PageHeader";
-import { RegistrationLayout } from "../components/RegistrationLayout";
-import { AccountSummary } from "../components/registration/AccountSummary";
-import { BillingFields } from "../components/registration/fields/BillingFields";
-import { LogisticsFields } from "../components/registration/fields/LogisticsFields";
-import { ProfileFields } from "../components/registration/fields/ProfileFields";
+  type RegistrationForm,
+  type SchoolCityDto,
+  type SubcategoryDto
+} from '@/core/entities';
+import { useAuth } from '../hooks/useAuth';
+import { PageHeader } from '../components/admin/PageHeader';
+import { RegistrationLayout } from '../components/RegistrationLayout';
+import { registrationStatusBadgeVariant } from '../components/registration/statusBadge';
+import { Stepper } from '../components/registration/Stepper';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Form } from '../components/ui/form';
 import {
-  buildPayload,
-  buildSteps,
-  clearDraft,
-  loadDraft,
-  PAYMENT_STEP_LABEL,
-  saveDraft,
-  STEP_LABELS,
-  toValues,
-  type Values,
-} from "../components/registration/registrationForm";
-import { registrationStatusBadgeVariant } from "../components/registration/statusBadge";
-import { Stepper } from "../components/registration/Stepper";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { Form } from "../components/ui/form";
+  getRegistrationFormFields,
+  resolveSubcategory,
+  type RegistrationFormStep,
+  type RegistrationFormValue
+} from './register/registerForm';
+import { FormFromField } from '@/lib/form';
+import { useForm, useWatch } from 'react-hook-form';
+import { useSchoolCities, useSchoolsByCity } from '@/application/schools';
+import { useSubcategories } from '@/application/categories';
+import { toast } from 'sonner';
+import { ChevronRight } from 'lucide-react';
 
 /** Event id or slug passed as `?event=` — deep links land pre-selected. */
 function eventParamFromUrl(): string {
-  if (typeof window === "undefined") return "";
-  return new URLSearchParams(window.location.search).get("event") ?? "";
-}
-
-/** Step to resume on, from `?step=` — set when returning from the login redirect. */
-function stepParamFromUrl(): number {
-  if (typeof window === "undefined") return 0;
-  const n = Number(new URLSearchParams(window.location.search).get("step"));
-  return Number.isInteger(n) && n > 0 ? n : 0;
+  if (typeof window === 'undefined') return '';
+  return new URLSearchParams(window.location.search).get('event') ?? '';
 }
 
 export function RegisterPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
   const events = useEvents();
-  const [eventId, setEventId] = useState("");
+  const [eventId, setEventId] = useState('');
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
   const myRegs = useMyRegistrations(isAuthenticated);
-  const regByEvent = new Map(
-    myRegs.data.map(({ event, registration }) => [event.id, registration]),
-  );
+  const regByEvent = new Map(myRegs.data.map(({ event, registration }) => [event.id, registration]));
+
+  useEffect(() => {
+    if (isAuthLoading || isAuthenticated) return;
+    login();
+  }, [isAuthLoading, isAuthenticated]);
 
   // Pre-select from `?event=<id|slug>` once events resolve (matches either).
   useEffect(() => {
     if (eventId) return;
     const param = eventParamFromUrl();
     if (!param) return;
-    const match = (events.data ?? []).find(
-      (ev) => ev.id === param || ev.slug === param,
-    );
+    const match = (events.data ?? []).find(ev => ev.id === param || ev.slug === param);
     if (match) setEventId(match.id);
   }, [eventId, events.data]);
 
@@ -78,56 +63,52 @@ export function RegisterPage() {
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
   useEffect(() => {
     if (eventId && existing) {
-      navigate({ to: "/me/$eventId", params: { eventId }, replace: true });
+      navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
     }
   }, [eventId, existing, navigate]);
 
-  const selectedEvent = (events.data ?? []).find((ev) => ev.id === eventId);
+  const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
   const showWizard = eventId && !existing;
 
   return (
     <RegistrationLayout>
-      <div className="space-y-6">
+      <div className='space-y-6'>
         <PageHeader
-          eyebrow="Нова регистрация"
-          title="Регистрация за събитие"
-          description="Изберете събитие и попълнете стъпките. Можете да се върнете назад без да губите въведеното."
+          eyebrow='Нова регистрация'
+          title='Регистрация за събитие'
+          description='Изберете събитие и попълнете стъпките. Можете да се върнете назад без да губите въведеното.'
         />
 
         {!eventId ? (
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className='overflow-hidden rounded-xl border bg-card'>
             {(events.data ?? []).length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">
-                {events.isLoading ? "Зареждане…" : "Няма отворени събития."}
+              <p className='p-6 text-sm text-muted-foreground'>
+                {events.isLoading ? 'Зареждане…' : 'Няма отворени събития.'}
               </p>
             ) : (
               // Events you can still register for come first; ones you're
               // already registered for sink to the bottom, clearly marked.
               [...(events.data ?? [])]
-                .sort(
-                  (a, b) =>
-                    Number(regByEvent.has(a.id)) - Number(regByEvent.has(b.id)),
-                )
-                .map((ev) => {
+                .sort((a, b) => Number(regByEvent.has(a.id)) - Number(regByEvent.has(b.id)))
+                .map(ev => {
                   const reg = regByEvent.get(ev.id);
                   return (
                     <button
                       key={ev.id}
-                      type="button"
+                      type='button'
                       onClick={() =>
                         reg
                           ? navigate({
-                              to: "/me/$eventId",
-                              params: { eventId: ev.id },
+                              to: '/me/$eventId',
+                              params: { eventId: ev.id }
                             })
                           : setEventId(ev.id)
                       }
-                      className="flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-lg font-bold">{ev.name}</div>
+                      className='flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent'>
+                      <div className='min-w-0 flex-1'>
+                        <div className='text-lg font-bold'>{ev.name}</div>
                         {reg ? (
-                          <div className="mt-0.5 text-sm text-muted-foreground">
+                          <div className='mt-0.5 text-sm text-muted-foreground'>
                             Вече сте записан(а) — вижте регистрацията
                           </div>
                         ) : null}
@@ -137,11 +118,9 @@ export function RegisterPage() {
                           {REGISTRATION_STATUS_LABELS[reg.status]}
                         </Badge>
                       ) : (
-                        <Badge className={EVENT_STATUS_STYLES[ev.status]}>
-                          {ev.status}
-                        </Badge>
+                        <Badge className={EVENT_STATUS_STYLES[ev.status]}>{ev.status}</Badge>
                       )}
-                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                      <ChevronRight className='size-5 shrink-0 text-muted-foreground' />
                     </button>
                   );
                 })
@@ -151,8 +130,8 @@ export function RegisterPage() {
           <RegistrationWizard
             key={eventId}
             eventId={eventId}
-            eventName={selectedEvent?.name ?? "Събитие"}
-            onChangeEvent={() => setEventId("")}
+            eventName={selectedEvent?.name ?? 'Събитие'}
+            onChangeEvent={() => setEventId('')}
           />
         ) : null}
       </div>
@@ -160,179 +139,192 @@ export function RegisterPage() {
   );
 }
 
+const draftKey = (eventId: string) => `selia:reg-draft:${eventId}`;
+
+export function loadDraft(eventId: string): RegistrationFormValue | null {
+  try {
+    const raw = localStorage.getItem(draftKey(eventId));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(eventId: string, values: RegistrationFormValue): void {
+  try {
+    localStorage.setItem(draftKey(eventId), JSON.stringify(values));
+  } catch {}
+}
+
+export function clearDraft(eventId: string): void {
+  try {
+    localStorage.removeItem(draftKey(eventId));
+  } catch {}
+}
+
+export function buildPayload(
+  v: RegistrationFormValue,
+  cities: SchoolCityDto[],
+  subcategories: SubcategoryDto[]
+): RegistrationForm {
+  const hasInvoiceDetails =
+    (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
+    v.payment.payerType !== 'self' &&
+    !(v.payment.payerType === 'school' && v.me.role === 'student');
+
+  return {
+    participationRole: v.me.role! === 'principal' ? 'director' : v.me.role!,
+    categoryId: v.me.category!,
+    subcategoryId: resolveSubcategory(Number(v.me.grade!), subcategories)?.id,
+    grade: Number(v.me.grade!),
+    schoolId: v.me.school!,
+    region: cities.find(c => c.settlement === v.me.city)?.region,
+    settlement: v.me.city,
+    diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
+    tshirtSize: v.me.shirt.size,
+    transportationType: v.transport.type === 'standalone' ? 'personal' : `organized_${v.transport.location!}`,
+    transportationDetails:
+      v.transport.type === 'standalone' ? null : `${v.transport.time ?? ''}, ${v.transport.direction ?? ''}`,
+    accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
+    guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
+    benefactorType:
+      v.payment.payerType === 'self'
+        ? 'personal'
+        : v.payment.payerType === 'company'
+          ? 'organization'
+          : 'school',
+    benefactorEik: hasInvoiceDetails ? v.payment.invoiceDetails?.id : null,
+    benefactorCompanyName: hasInvoiceDetails ? v.payment.invoiceDetails?.name : null,
+    benefactorDetails: hasInvoiceDetails
+      ? `${v.payment.invoiceDetails?.address ?? ''} ${v.payment.invoiceDetails?.acountablePerson ?? ''} ${v.payment.invoiceDetails?.vat ?? ''}`
+      : null
+  };
+}
+
 function RegistrationWizard({
   eventId,
   eventName,
-  onChangeEvent,
+  onChangeEvent
 }: {
   eventId: string;
   eventName: string;
   onChangeEvent: () => void;
 }) {
-  const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
-  // Resume at the step encoded in the URL when returning from the login redirect.
-  const [step, setStep] = useState(() =>
-    Math.min(stepParamFromUrl(), STEP_LABELS.length - 1),
+
+  const [step, setStep] = useState<RegistrationFormStep>('me');
+
+  const formInitialValue = useMemo(
+    (): RegistrationFormValue =>
+      loadDraft(eventId) ?? {
+        me: { shirt: {} },
+        chaperone: {},
+        accomodation: {},
+        transport: {},
+        payment: { invoiceDetails: {} }
+      },
+    [eventId]
   );
 
-  // Consume the one-shot `?step=` hint so a later reload doesn't re-jump.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("step")) {
-      url.searchParams.delete("step");
-      window.history.replaceState({}, "", url);
-    }
-  }, []);
+  const form = useForm({ defaultValues: formInitialValue, mode: 'onChange', reValidateMode: 'onChange' });
+  const value = useWatch({ control: form.control }) as RegistrationFormValue;
 
-  // A fresh registration restores any in-progress draft for this event.
-  const form = useForm<Values>({
-    defaultValues: loadDraft(eventId) ?? toValues(null),
-  });
   const register = useRegisterForEvent(eventId);
 
-  // buildPayload needs the city→region map and the category's grade brackets.
   const cities = useSchoolCities();
-  const categoryId = form.watch("categoryId");
-  const role = form.watch("participationRole");
-  const accommodation = form.watch("accommodationType");
-  const subcategories = useSubcategories(
-    role === "student" ? categoryId || undefined : undefined,
-  );
+  const schools = useSchoolsByCity(value.me?.city);
+  const categories = useCategories(eventId);
+  const subcategories = useSubcategories(value.me?.category);
 
-  // Own-accommodation registrations have nothing to pay, so the payment step
-  // drops out of the wizard entirely rather than showing an empty form.
-  const steps = buildSteps(accommodation);
-  const lastStep = steps.length - 1;
+  const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
+    const fields = getRegistrationFormFields(value, cities, schools, categories, subcategories);
 
-  // Switching to own accommodation while standing on the payment step would
-  // leave `step` past the end of the (now shorter) wizard.
+    const stepLabels = fields.filter(field => !field.hidden).map(field => field.label ?? field.name);
+    const steps = fields.filter(field => !field.hidden).map(field => field.name);
+    const stepIndex = steps.indexOf(step);
+
+    return { fields, stepLabels, steps, stepIndex };
+  }, [value, cities, schools, categories, subcategories, step]);
+
   useEffect(() => {
-    setStep((s) => Math.min(s, steps.length - 1));
-  }, [steps.length]);
+    if (steps.includes(step)) return;
+    setStep(steps[0]);
+  }, [step, steps.join('|')]);
 
-  // Persist the in-progress form so a reload or the login round-trip doesn't
-  // discard what the participant already typed.
   useEffect(() => {
-    const sub = form.watch((values) => saveDraft(eventId, values as Values));
+    const sub = form.watch(values => saveDraft(eventId, values as RegistrationFormValue));
     return () => sub.unsubscribe();
   }, [eventId, form]);
 
-  const fieldsByStep: Record<string, (keyof Values)[]> = {
-    Вход: [],
-    Профил: ["city", "participationRole", "schoolId", "categoryId", "grade"],
-    Детайли: ["tshirtSize", "accommodationType", "transportationType", "diet"],
-    [PAYMENT_STEP_LABEL]: [
-      "benefactorType",
-      "benefactorEik",
-      "benefactorCompanyName",
-    ],
-  };
-
   async function next() {
-    const ok = await form.trigger(fieldsByStep[steps[step]] ?? []);
-    if (ok) setStep((s) => Math.min(s + 1, lastStep));
+    const nextStep = steps[stepIndex + 1];
+    const ok = await form.trigger([step]);
+    if (!ok) return;
+
+    if (nextStep != null) setStep(nextStep);
+    else submit();
   }
 
-  function submit(values: Values) {
-    const payload = buildPayload(
-      values,
-      cities.data ?? [],
-      subcategories.data ?? [],
-    );
+  function submit() {
+    const payload = buildPayload(value, cities.data ?? [], subcategories.data ?? []);
     register.mutate(payload, {
       onSuccess: () => {
         clearDraft(eventId);
-        toast.success("Успешна регистрация");
-        navigate({ to: "/me/$eventId", params: { eventId } });
+        toast.success('Успешна регистрация');
+        navigate({ to: '/me/$eventId', params: { eventId } });
       },
-      onError: (e: unknown) =>
-        toast.error(e instanceof Error ? e.message : "Възникна грешка"),
+      onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Възникна грешка')
     });
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex flex-col sm:flex-row">
-        <aside className="border-b p-6 sm:w-64 sm:shrink-0 sm:border-b-0 sm:border-r">
-          <div className="mb-5 border-b pb-5">
-            <div className="text-xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+    <div className='overflow-hidden rounded-xl border bg-card'>
+      <div className='flex flex-col sm:flex-row'>
+        <aside className='border-b p-6 sm:w-64 sm:shrink-0 sm:border-b-0 sm:border-r'>
+          <div className='mb-5 border-b pb-5'>
+            <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground'>
               Събитие
             </div>
-            <div className="mt-1 font-bold leading-tight">{eventName}</div>
+            <div className='mt-1 font-bold leading-tight'>{eventName}</div>
             <button
-              type="button"
+              type='button'
               onClick={onChangeEvent}
-              className="mt-2 text-sm font-semibold text-primary hover:underline"
-            >
+              className='mt-2 text-sm font-semibold text-primary hover:underline'>
               Смени събитие
             </button>
           </div>
-          <Stepper orientation="vertical" current={step} steps={steps} />
+          <Stepper orientation='vertical' current={stepIndex} steps={stepLabels} />
         </aside>
 
-        <section className="min-w-0 flex-1 p-6">
+        <section className='min-w-0 flex-1 p-6'>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
-              <div className="text-xs font-extrabold uppercase tracking-[0.06em] text-primary">
-                Стъпка {step + 1} от {steps.length}
+            <form className='space-y-6'>
+              <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-primary'>
+                Стъпка {stepIndex + 1} от {steps.length}
               </div>
 
-              {step === 0 && (
-                <div className="space-y-3">
-                  <h2 className="text-xl font-extrabold">Вход в акаунта</h2>
-                  {isAuthenticated ? (
-                    <AccountSummary />
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm text-muted-foreground">
-                        Влезте или създайте акаунт, за да продължите.
-                      </p>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          // Return to this event's form, resuming past the account
-                          // step (the draft restores what was already typed).
-                          const params = new URLSearchParams(
-                            window.location.search,
-                          );
-                          params.set("step", "1");
-                          login(`/register?${params.toString()}`);
-                        }}
-                      >
-                        <LogIn className="h-4 w-4" /> Вход / Регистрация
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
+              <FormFromField
+                key={step}
+                field={fields.find(field => field.name === step) as any}
+                form={form}
+                displayGroupLabel={false}
+              />
 
-              {step === 1 && <ProfileFields form={form} eventId={eventId} />}
-              {step === 2 && <LogisticsFields form={form} />}
-              {step === 3 && <BillingFields form={form} />}
-
-              <div className="flex items-center justify-between border-t pt-4">
+              <div className='flex items-center justify-between border-t pt-4'>
                 <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setStep((s) => Math.max(s - 1, 0))}
-                  disabled={step === 0}
-                >
+                  type='button'
+                  variant='ghost'
+                  onClick={() => setStep(steps[Math.max(0, stepIndex - 1)])}
+                  disabled={stepIndex === 0}>
                   Назад
                 </Button>
-                {step < lastStep ? (
-                  <Button
-                    type="button"
-                    onClick={next}
-                    disabled={step === 0 && !isAuthenticated}
-                  >
-                    Напред
-                  </Button>
-                ) : (
-                  <Button type="submit" disabled={register.isPending}>
-                    {register.isPending ? "Изпращане…" : "Завърши регистрацията"}
-                  </Button>
-                )}
+                <Button type='button' onClick={next} disabled={register.isPending}>
+                  {stepIndex < steps.length - 1
+                    ? 'Напред'
+                    : register.isPending
+                      ? 'Изпращане…'
+                      : 'Завърши регистрацията'}
+                </Button>
               </div>
             </form>
           </Form>
