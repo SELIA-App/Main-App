@@ -1,43 +1,38 @@
-import {
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-} from "@tanstack/react-router";
-import { AdminLayout } from "./components/AdminLayout";
-import { EventScopeLayout } from "./components/admin/EventScopeLayout";
-import { CallbackPage } from "./pages/CallbackPage";
-import { HomePage } from "./pages/HomePage";
-import { RegisterPage } from "./pages/RegisterPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
-import { AccountPage } from "./pages/AccountPage";
-import { LinkCallbackPage } from "./pages/LinkCallbackPage";
-import { EventsPage } from "./pages/admin/EventsPage";
-import { CatalogPage } from "./pages/admin/CatalogPage";
-import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
-import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
-import { AdmissionPage } from "./pages/admin/AdmissionPage";
-import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
-import { EventScoringPage } from "./pages/admin/EventScoringPage";
-import { JuryAssignmentsPage } from "./pages/admin/JuryAssignmentsPage";
-import { ResultsPage } from "./pages/admin/ResultsPage";
-import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
-import { JudgeScoringPage } from "./pages/JudgeScoringPage";
-import { StyleguidePage } from "./pages/StyleguidePage";
-import { PreviewPage } from "./pages/PreviewPage";
-import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
-import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
-import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
-import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
-import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
-import { RegistryPage } from "./pages/accommodation/RegistryPage";
-import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
-import { InBusPage } from "./pages/accommodation/InBusPage";
-import { AllDataPage } from "./pages/accommodation/AllDataPage";
-import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
+import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
+import { AdminLayout } from './components/AdminLayout';
+import { EventScopeLayout } from './components/admin/EventScopeLayout';
+import { CallbackPage } from './pages/CallbackPage';
+import { HomePage } from './pages/HomePage';
+import { RegisterPage } from './pages/RegisterPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { RegistrationDetailPage } from './pages/RegistrationDetailPage';
+import { AccountPage } from './pages/AccountPage';
+import { LinkCallbackPage } from './pages/LinkCallbackPage';
+import { EventsPage } from './pages/admin/EventsPage';
+import { CatalogPage } from './pages/admin/CatalogPage';
+import { EventOverviewPage } from './pages/admin/EventOverviewPage';
+import { ParticipantsPage } from './pages/admin/ParticipantsPage';
+import { AdmissionPage } from './pages/admin/AdmissionPage';
+import { EventCategoriesPage } from './pages/admin/EventCategoriesPage';
+import { EventScoringPage } from './pages/admin/EventScoringPage';
+import { JuryAssignmentsPage } from './pages/admin/JuryAssignmentsPage';
+import { ResultsPage } from './pages/admin/ResultsPage';
+import { EventSettingsPage } from './pages/admin/EventSettingsPage';
+import { JudgeScoringPage } from './pages/JudgeScoringPage';
+import { StyleguidePage } from './pages/StyleguidePage';
+import { PreviewPage } from './pages/PreviewPage';
+import { AccommodationLayout } from './components/accommodation/AccommodationLayout';
+import { EventPickerPage } from './pages/accommodation/EventPickerPage';
+import { HomePage as AccommodationHomePage } from './pages/accommodation/HomePage';
+import { HotelsGroupsPage } from './pages/accommodation/HotelsGroupsPage';
+import { RoomManagerPage } from './pages/accommodation/RoomManagerPage';
+import { RegistryPage } from './pages/accommodation/RegistryPage';
+import { BusBoardingPage } from './pages/accommodation/BusBoardingPage';
+import { InBusPage } from './pages/accommodation/InBusPage';
+import { AllDataPage } from './pages/accommodation/AllDataPage';
+import { StatisticsPage } from './pages/accommodation/StatisticsPage';
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
-import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
+import { ParticipantsPage as AccommodationParticipantsPage } from './pages/accommodation/ParticipantsPage';
 
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
 // so the root is just an outlet — no shared chrome.
@@ -45,28 +40,28 @@ const rootRoute = createRootRoute({ component: Outlet });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/",
-  component: HomePage,
+  path: '/',
+  component: HomePage
 });
 
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/register",
-  component: RegisterPage,
+  path: '/register',
+  component: RegisterPage
 });
 
 // Participant dashboard — the signed-in user's registrations.
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/me",
-  component: DashboardPage,
+  path: '/me',
+  component: DashboardPage
 });
 
 // A single registration's detail + inline edit, scoped to one event.
 const registrationDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/me/$eventId",
-  component: RegistrationDetailPage,
+  path: '/me/$eventId',
+  component: RegistrationDetailPage
 });
 
 // Admin console: a layout route (sidebar + gate) with child pages. The console
@@ -74,149 +69,149 @@ const registrationDetailRoute = createRoute({
 // under /admin/events/$eventSlug/*.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/admin",
-  component: AdminLayout,
+  path: '/admin',
+  component: AdminLayout
 });
 
 // Landing: pick (or create) an event to work in.
 const adminIndexRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/",
-  component: EventsPage,
+  path: '/',
+  component: EventsPage
 });
 
 // Global defaults/templates shared across events.
 const adminCatalogRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "catalog",
-  component: CatalogPage,
+  path: 'catalog',
+  component: CatalogPage
 });
 
 // Event scope: everything below is bound to one event.
 const eventScopeRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "events/$eventSlug",
-  component: EventScopeLayout,
+  path: 'events/$eventSlug',
+  component: EventScopeLayout
 });
 
 const eventOverviewRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "/",
-  component: EventOverviewPage,
+  path: '/',
+  component: EventOverviewPage
 });
 
 const eventParticipantsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "participants",
+  path: 'participants',
   component: ParticipantsPage,
   // Optional drilldown filter set by the Overview KPI tiles.
   validateSearch: (search: Record<string, unknown>): { filter?: string } => ({
-    filter: typeof search.filter === "string" ? search.filter : undefined,
-  }),
+    filter: typeof search.filter === 'string' ? search.filter : undefined
+  })
 });
 
 const eventAdmissionRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "admission",
-  component: AdmissionPage,
+  path: 'admission',
+  component: AdmissionPage
 });
 
 const eventCategoriesRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "categories",
-  component: EventCategoriesPage,
+  path: 'categories',
+  component: EventCategoriesPage
 });
 
 const eventScoringRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "scoring",
-  component: EventScoringPage,
+  path: 'scoring',
+  component: EventScoringPage
 });
 
 const eventJuryRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "jury",
-  component: JuryAssignmentsPage,
+  path: 'jury',
+  component: JuryAssignmentsPage
 });
 
 const eventResultsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "results",
-  component: ResultsPage,
+  path: 'results',
+  component: ResultsPage
 });
 
 const eventSettingsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "settings",
-  component: EventSettingsPage,
+  path: 'settings',
+  component: EventSettingsPage
 });
 
 // Judge-facing scoring view (top-level; gated on manage:scores inside the page).
 const judgeScoringRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/scoring",
-  component: JudgeScoringPage,
+  path: '/scoring',
+  component: JudgeScoringPage
 });
 
 // Self-service account management (linked social accounts). Top-level; the page
 // renders its own shell and gates on auth internally.
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/account",
-  component: AccountPage,
+  path: '/account',
+  component: AccountPage
 });
 
 // Return leg of the social-link redirect (GitHub/Discord → back to us).
 const linkCallbackRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/account/link-callback",
-  component: LinkCallbackPage,
+  path: '/account/link-callback',
+  component: LinkCallbackPage
 });
 
 const callbackRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/callback",
-  component: CallbackPage,
+  path: '/callback',
+  component: CallbackPage
 });
 
 // Dev-only design-system reference.
 const styleguideRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/styleguide",
-  component: StyleguidePage,
+  path: '/styleguide',
+  component: StyleguidePage
 });
 
 // Dev-only showcase of redesigned authenticated screens (sample data).
 const previewRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/preview",
-  component: PreviewPage,
+  path: '/preview',
+  component: PreviewPage
 });
 
 // Operational console for accommodation & logistics. A separate module from the
 // admin console: its own shell, its own top-nav IA mirroring the legacy system.
 const accommodationRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/accommodation",
-  component: Outlet,
+  path: '/accommodation',
+  component: Outlet
 });
 
 const accommodationIndexRoute = createRoute({
   getParentRoute: () => accommodationRoute,
-  path: "/",
-  component: EventPickerPage,
+  path: '/',
+  component: EventPickerPage
 });
 
 const accommodationEventRoute = createRoute({
   getParentRoute: () => accommodationRoute,
-  path: "$eventSlug",
-  component: AccommodationLayout,
+  path: '$eventSlug',
+  component: AccommodationLayout
 });
 
 const accommodationHomeRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "/",
-  component: AccommodationHomePage,
+  path: '/',
+  component: AccommodationHomePage
 });
 
 // --- The eight screens Tasks 5–10 implement -------------------------------
@@ -227,54 +222,54 @@ const accommodationHomeRoute = createRoute({
 // last), none of these point at the shared `ComingSoonPage` anymore.
 const accommodationParticipantsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "participants",
+  path: 'participants',
   component: AccommodationParticipantsPage,
   // Set by the nav's per-hotel dropdown entries; ParticipantsPage reads it as a filter.
   validateSearch: (search: Record<string, unknown>): { hotel?: string } => ({
-    hotel: typeof search.hotel === "string" ? search.hotel : undefined,
-  }),
+    hotel: typeof search.hotel === 'string' ? search.hotel : undefined
+  })
 });
 
 const accommodationHotelsGroupsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "hotels-groups",
-  component: HotelsGroupsPage,
+  path: 'hotels-groups',
+  component: HotelsGroupsPage
 });
 
 const accommodationRoomsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "rooms/$eventHotelId",
-  component: RoomManagerPage,
+  path: 'rooms/$eventHotelId',
+  component: RoomManagerPage
 });
 
 const accommodationBusBoardingRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "bus-boarding",
-  component: BusBoardingPage,
+  path: 'bus-boarding',
+  component: BusBoardingPage
 });
 
 const accommodationInBusRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "in-bus",
-  component: InBusPage,
+  path: 'in-bus',
+  component: InBusPage
 });
 
 const accommodationRegistryRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "registry",
-  component: RegistryPage,
+  path: 'registry',
+  component: RegistryPage
 });
 
 const accommodationAllDataRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "all-data",
-  component: AllDataPage,
+  path: 'all-data',
+  component: AllDataPage
 });
 
 const accommodationStatisticsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
-  path: "statistics",
-  component: StatisticsPage,
+  path: 'statistics',
+  component: StatisticsPage
 });
 
 const routeTree = rootRoute.addChildren([
@@ -296,8 +291,8 @@ const routeTree = rootRoute.addChildren([
       eventScoringRoute,
       eventJuryRoute,
       eventResultsRoute,
-      eventSettingsRoute,
-    ]),
+      eventSettingsRoute
+    ])
   ]),
   accommodationRoute.addChildren([
     accommodationIndexRoute,
@@ -310,16 +305,16 @@ const routeTree = rootRoute.addChildren([
       accommodationInBusRoute,
       accommodationRegistryRoute,
       accommodationAllDataRoute,
-      accommodationStatisticsRoute,
-    ]),
+      accommodationStatisticsRoute
+    ])
   ]),
   callbackRoute,
-  ...(import.meta.env.DEV ? [styleguideRoute, previewRoute] : []),
+  ...(import.meta.env.DEV ? [styleguideRoute, previewRoute] : [])
 ]);
 
 export const router = createRouter({ routeTree });
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
