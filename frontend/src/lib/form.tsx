@@ -1,7 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/components/ui/select';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '../ui/components/ui/form';
+import type { RegisterOptions, UseFormReturn } from 'react-hook-form';
 import { RadioCardGroup } from '@/ui/components/ui/radio-card-group';
-import type { Control, RegisterOptions, UseFormReturn } from 'react-hook-form';
 import { Combobox } from '@/ui/components/ui/combobox';
 import { Input } from '@/ui/components/ui/input';
 import type { ComponentType } from 'react';

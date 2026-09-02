@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { AdminLayout } from './components/AdminLayout';
 import { EventScopeLayout } from './components/admin/EventScopeLayout';
 import { CallbackPage } from './pages/CallbackPage';
