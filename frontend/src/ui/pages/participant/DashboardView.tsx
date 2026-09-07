@@ -44,11 +44,6 @@ export function DashboardView({
           <Display className="max-w-xl">
             {name ? `Здравейте, ${name}` : "Моите регистрации"}
           </Display>
-          <Button asChild size="xl">
-            <Link to="/register">
-              <Plus /> Нова регистрация
-            </Link>
-          </Button>
         </div>
         {registrations.length > 0 && (
           <p className="mt-5 text-sm text-muted-foreground">
@@ -97,7 +92,8 @@ export function DashboardView({
               {openEvents.map((ev) => (
                 <Link
                   key={ev.id}
-                  to="/register"
+                  to="/register/$eventId"
+                  params={{ eventId: ev.id }}
                   className="group flex items-center justify-between gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50"
                 >
                   <div className="min-w-0">
@@ -149,13 +145,6 @@ function RegistrationCard({ reg }: { reg: DashboardRegItem }) {
             Отвори
           </Link>
         </Button>
-        {!cancelled && (
-          <Button asChild size="sm" variant="outline">
-            <Link to="/me/$eventId" params={{ eventId: reg.eventId }}>
-              <Pencil /> Редактирай
-            </Link>
-          </Button>
-        )}
       </div>
     </div>
   );

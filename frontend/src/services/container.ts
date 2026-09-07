@@ -14,6 +14,7 @@ import {
   createScoringGateway,
   createScoringResultsGateway,
 } from "@/infrastructure/http/gateways";
+import { createInvoiceGateway } from "../infrastructure/http/gateways/invoice-gateway";
 
 // Composition root: single typed Hono RPC client + gateway instances shared
 // across hooks. (Auth token is bridged via setApiTokenProvider in App.tsx.)
@@ -24,6 +25,7 @@ export const apiClient = createApiClient("/api");
 export const logtoAccountClient = createLogtoAccountClient(env.logtoEndpoint);
 
 export const gateways = {
+  invoice: createInvoiceGateway(apiClient),
   events: createEventGateway(apiClient),
   eventTypes: createEventTypeGateway(apiClient),
   categories: createCategoryGateway(apiClient),

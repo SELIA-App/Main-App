@@ -1454,6 +1454,36 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/invoice/company-details/:companyEik": {
+        $get: {
+            input: {
+                param: {
+                    companyEik: string;
+                };
+            };
+            output: {
+                eik: string;
+                name: string | null;
+                address: string | null;
+                mol: string | null;
+                vat: string | null;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        } | {
+            input: {
+                param: {
+                    companyEik: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
     "/me": {
         $get: {
             input: {};

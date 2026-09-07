@@ -44,9 +44,9 @@ const indexRoute = createRoute({
   component: HomePage
 });
 
-const registerRoute = createRoute({
+export const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/register',
+  path: '/register/$eventId',
   component: RegisterPage
 });
 

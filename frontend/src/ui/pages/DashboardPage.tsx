@@ -57,7 +57,11 @@ export function DashboardPage() {
   // Open events the user is not already registered for.
   const registeredIds = new Set(items.map((i) => i.eventId));
   const openEvents = (events.data ?? []).filter(
-    (e) => e.status === "open" && !registeredIds.has(e.id),
+    (e) => 
+      e.status === "open" &&
+      new Date(e.registrationOpensAt!).getTime() <= Date.now() &&
+      Date.now() <= new Date(e.registrationClosesAt!).getTime() &&
+      !registeredIds.has(e.id)
   );
 
   return (

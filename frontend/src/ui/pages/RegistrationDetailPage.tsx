@@ -1,16 +1,12 @@
-import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
 import { ArrowLeft, Inbox, LogIn } from "lucide-react";
 import { toast } from "sonner";
-import { useSubcategories } from "@/application/categories";
 import { useCategories, useEvents } from "@/application/events";
 import {
   useCancelMyRegistration,
   useMyRegistration,
-  useUpdateMyRegistration,
 } from "@/application/registrations";
-import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
+import { useSchoolsByCity } from "@/application/schools";
 import {
   ACCOMMODATION_LABELS,
   BENEFACTOR_LABELS,
@@ -20,23 +16,12 @@ import {
   type RegistrationDto,
 } from "@/core/entities";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
-import { BillingFields } from "@/ui/components/registration/fields/BillingFields";
-import { LogisticsFields } from "@/ui/components/registration/fields/LogisticsFields";
-import { ProfileFields } from "@/ui/components/registration/fields/ProfileFields";
-import {
-  buildPayload,
-  needsPayment,
-  PAYMENT_STEP_LABEL,
-  toValues,
-  type Values,
-} from "@/ui/components/registration/registrationForm";
 import {
   RegistrationDetailView,
   type DetailSection,
 } from "@/ui/pages/participant/RegistrationDetailView";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
-import { Form } from "@/ui/components/ui/form";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useAuth } from "@/ui/hooks/useAuth";
 
@@ -110,17 +95,8 @@ function DetailContent({
   registration: RegistrationDto;
 }) {
   const navigate = useNavigate();
-  const [editingSection, setEditingSection] = useState<string | null>(null);
 
-  const form = useForm<Values>({ defaultValues: toValues(r) });
-  const update = useUpdateMyRegistration(eventId);
   const cancel = useCancelMyRegistration(eventId);
-  const cities = useSchoolCities();
-  const categoryId = form.watch("categoryId");
-  const role = form.watch("participationRole");
-  const subcategories = useSubcategories(
-    role === "student" ? categoryId || undefined : undefined,
-  );
 
   // Resolve ids → names for the read-mode rows.
   const schools = useSchoolsByCity(r.settlement || undefined);
@@ -165,66 +141,6 @@ function DetailContent({
     },
   ];
 
-  // Nothing is owed on an own-accommodation registration, so it carries no
-  // payment section at all (mirrors the wizard skipping the payment step).
-  if (needsPayment(r.accommodationType ?? "")) {
-    sections.push({
-      key: "billing",
-      title: PAYMENT_STEP_LABEL,
-      rows: [
-        {
-          label: "Кой плаща",
-          value: r.benefactorType ? BENEFACTOR_LABELS[r.benefactorType] : null,
-        },
-        { label: "ЕИК", value: r.benefactorEik },
-        { label: "Фирма", value: r.benefactorCompanyName },
-      ],
-    });
-  }
-
-  function save() {
-    const payload = buildPayload(
-      form.getValues(),
-      cities.data ?? [],
-      subcategories.data ?? [],
-    );
-    update.mutate(payload, {
-      onSuccess: () => {
-        toast.success("Регистрацията е обновена");
-        setEditingSection(null);
-      },
-      onError: (e: unknown) =>
-        toast.error(e instanceof Error ? e.message : "Възникна грешка"),
-    });
-  }
-
-  function cancelEdit() {
-    form.reset(toValues(r));
-    setEditingSection(null);
-  }
-
-  function renderEdit(key: string) {
-    return (
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(save)} className="space-y-6">
-          {key === "participant" && (
-            <ProfileFields form={form} eventId={eventId} />
-          )}
-          {key === "logistics" && <LogisticsFields form={form} />}
-          {key === "billing" && <BillingFields form={form} />}
-          <div className="flex items-center gap-2 border-t pt-4">
-            <Button type="submit" disabled={update.isPending}>
-              {update.isPending ? "Запазване…" : "Запази"}
-            </Button>
-            <Button type="button" variant="outline" onClick={cancelEdit}>
-              Отказ
-            </Button>
-          </div>
-        </form>
-      </Form>
-    );
-  }
-
   return (
     <RegistrationDetailView
       eventName={eventName}
@@ -232,9 +148,6 @@ function DetailContent({
       status={r.status}
       attended={r.attended}
       sections={sections}
-      editingKey={editingSection}
-      onEditSection={setEditingSection}
-      renderEdit={renderEdit}
       onCancel={() => {
         if (window.confirm("Да откажем ли регистрацията?")) {
           cancel.mutate(undefined, {
