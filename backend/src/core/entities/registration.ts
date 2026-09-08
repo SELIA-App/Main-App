@@ -23,12 +23,30 @@ export type Diet = z.infer<typeof dietSchema>;
 export const tshirtSizeSchema = z.enum(["xs", "s", "m", "l", "xl", "xxl"]);
 export type TshirtSize = z.infer<typeof tshirtSizeSchema>;
 
+export const tshirtGenderSchema = z.enum(["male", "female"]);
+export type TshirtGender = z.infer<typeof tshirtGenderSchema>;
+
+export const guardianTypeSchema = z.enum(["standalone", "teacher", "parent", "other"]);
+export type GuardianType = z.infer<typeof guardianTypeSchema>;
+
 export const transportationTypeSchema = z.enum([
   "personal",
   "organized_sofia",
   "organized_plovdiv",
 ]);
 export type TransportationType = z.infer<typeof transportationTypeSchema>;
+
+/**
+ * A participant's answers to the event's admin-configured transport questions:
+ * option-group id → the chosen choice (verbatim). Defined here (not next to
+ * the option-group entity) so the entity modules import one way only; the
+ * groups themselves live in `accommodation/transport-option.ts`.
+ */
+export const transportationOptionsSchema = z.record(
+  z.uuid(),
+  z.string().trim().min(1),
+);
+export type TransportationOptions = z.infer<typeof transportationOptionsSchema>;
 
 export const accommodationTypeSchema = z.enum(["personal", "organized"]);
 export type AccommodationType = z.infer<typeof accommodationTypeSchema>;
@@ -40,6 +58,38 @@ export const benefactorTypeSchema = z.enum([
   "none",
 ]);
 export type BenefactorType = z.infer<typeof benefactorTypeSchema>;
+
+export const payerTypeSchema = z.enum(["self", "school", "company", "grant"]);
+export type PayerType = z.infer<typeof payerTypeSchema>;
+
+export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
+export type TransactionType = z.infer<typeof transactionTypeSchema>;
+
+export const invoiceSchema = z.object({
+  eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),
+  name: z.string().nullish(),
+  address: z.string().nullish(),
+  vat: z.string().nullish(),
+  mol: z.string().nullish()
+});
+
+export type Invoice = z.infer<typeof invoiceSchema>;
+
+export const paymentInfoSchema = z.object({
+  payerType: payerTypeSchema.nullish(),
+  transactionType: transactionTypeSchema.nullish(),
+  invoiceDetails: invoiceSchema.nullish()
+});
+
+export type PaymentInfo = z.infer<typeof paymentInfoSchema>;
+
+export const paymentSchema = z.object({
+  all: paymentInfoSchema.nullish(),
+  accommodation: paymentInfoSchema.nullish(),
+  transport: paymentInfoSchema.nullish()
+});
+
+export type Payment = z.infer<typeof paymentSchema>;
 
 export const registrationDataSchema = z.object({
   /**
@@ -61,15 +111,21 @@ export const registrationDataSchema = z.object({
   settlement: z.string().nullable(),
   diet: dietSchema.nullable(),
   tshirtSize: tshirtSizeSchema.nullable(),
-  transportationType: transportationTypeSchema.nullable(),
-  transportationDetails: z.string().nullable(),
-  accommodationType: accommodationTypeSchema.nullable(),
-  benefactorType: benefactorTypeSchema.nullable(),
-  benefactorDetails: z.string().nullable(),
-  benefactorEik: z.string().nullable(),
-  benefactorCompanyName: z.string().nullable(),
-  /** Foreign reference to the guardian/chaperone's Logto subject, if any. */
+  tshirtGender: tshirtGenderSchema.nullable(),
+  guardianType: guardianTypeSchema.nullable(),
+  parentName: z.string().nullable(),
+  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
+  guardianName: z.string().nullable(),
+  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
   guardianSubject: z.string().nullable(),
+  transportationType: transportationTypeSchema.nullable(),
+  /**
+   * Answers to the event's admin-configured transport questions (option-group
+   * id → chosen choice). Only meaningful for an `organized_*` route.
+   */
+  transportationOptions: transportationOptionsSchema.nullable(),
+  accommodationType: accommodationTypeSchema.nullable(),
+  payment: paymentSchema.nullable(),
   attended: z.boolean(),
   status: registrationStatusSchema,
 });
@@ -90,14 +146,17 @@ export const registrationFormBaseSchema = z.object({
   settlement: z.string().nullish(),
   diet: dietSchema.nullish(),
   tshirtSize: tshirtSizeSchema.nullish(),
-  transportationType: transportationTypeSchema.nullish(),
-  transportationDetails: z.string().nullish(),
-  accommodationType: accommodationTypeSchema.nullish(),
-  benefactorType: benefactorTypeSchema.nullish(),
-  benefactorDetails: z.string().nullish(),
-  benefactorEik: z.string().nullish(),
-  benefactorCompanyName: z.string().nullish(),
+  tshirtGender: tshirtGenderSchema.nullish(),
+  guardianType: guardianTypeSchema.nullish(),
+  parentName: z.string().nullish(),
+  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
+  guardianName: z.string().nullish(),
+  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
   guardianSubject: z.string().nullish(),
+  transportationType: transportationTypeSchema.nullish(),
+  transportationOptions: transportationOptionsSchema.nullish(),
+  accommodationType: accommodationTypeSchema.nullish(),
+  payment: paymentSchema.nullish()
 });
 
 export type RegistrationForm = z.infer<typeof registrationFormBaseSchema>;

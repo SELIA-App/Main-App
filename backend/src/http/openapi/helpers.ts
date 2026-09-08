@@ -13,6 +13,7 @@ import { errorSchema } from "./schemas";
 /** OpenAPI tag names — one per bounded area, used to group the operations. */
 export const Tags = {
   system: "System",
+  invoice: "Invoice",
   me: "Me",
   eventTypes: "Event types",
   events: "Events",

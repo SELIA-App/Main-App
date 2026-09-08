@@ -25,6 +25,7 @@ import type {
   PlacementRunRepository,
   RoomAssignmentRepository,
   RoomRepository,
+  TransportOptionGroupRepository,
   TravelGroupOverrideRepository,
   TravelGroupRepository,
 } from "../repositories/accommodation-repository";
@@ -65,6 +66,7 @@ export interface TransactionScope {
   placementRunRepository: PlacementRunRepository;
   busRepository: BusRepository;
   busAssignmentRepository: BusAssignmentRepository;
+  transportOptionGroupRepository: TransportOptionGroupRepository;
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
 }

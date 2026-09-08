@@ -9,7 +9,6 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import {
-  BENEFACTOR_LABELS,
   DIET_LABELS,
   TRANSPORT_LABELS,
   TSHIRT_LABELS,
@@ -129,37 +128,6 @@ export function ParticipantCardSheet({
                     label="Плащане"
                     value={paymentLabel(row.payment.accommodationStatus)}
                   />
-                </div>
-              </div>
-
-              <div className="space-y-3 border-t border-border pt-4">
-                <h3 className="text-sm font-semibold">Данни за фактура</h3>
-                {/*
-                  Legacy has six invoice slots (Фактура име / ЕИК / ДДС /
-                  МОЛ / Адрес / Получател), but this API only carries three
-                  free-form benefactor* fields besides the payer type:
-                  benefactorCompanyName, benefactorEik, benefactorDetails.
-                  Mapped honestly rather than invented: Фактура име <-
-                  benefactorCompanyName, ЕИК <- benefactorEik, Получател <-
-                  benefactorDetails (the closest fit for a generic "who
-                  receives it" free-text field). ДДС, МОЛ and Адрес have no
-                  backing field anywhere in this API and are omitted, not
-                  rendered empty. `benefactorType` ("Кой плаща") is shown
-                  too — it's real data, even though legacy's invoice block
-                  didn't have a dedicated slot for it.
-                */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <DefItem
-                    label="Кой плаща"
-                    value={
-                      registration?.benefactorType
-                        ? BENEFACTOR_LABELS[registration.benefactorType]
-                        : "—"
-                    }
-                  />
-                  <DefItem label="Фактура име" value={dash(registration?.benefactorCompanyName)} />
-                  <DefItem label="ЕИК" value={dash(registration?.benefactorEik)} />
-                  <DefItem label="Получател" value={dash(registration?.benefactorDetails)} />
                 </div>
               </div>
 

@@ -45,6 +45,8 @@ export function createUnitOfWork(
       placementRunRepository: repositoryHost.getPlacementRunRepository(tx),
       busRepository: repositoryHost.getBusRepository(tx),
       busAssignmentRepository: repositoryHost.getBusAssignmentRepository(tx),
+      transportOptionGroupRepository:
+        repositoryHost.getTransportOptionGroupRepository(tx),
       participantLogisticsRepository:
         repositoryHost.getParticipantLogisticsRepository(tx),
       participantPaymentRepository:

@@ -1,46 +1,69 @@
-import type { CategoryDto, SchoolCityDto, SchoolDto, SubcategoryDto } from '@/core/entities';
+import {
+  TRANSPORT_ROUTE_LABELS,
+  type CategoryDto,
+  type OrganizedTransportationType,
+  type SchoolCityDto,
+  type SchoolDto,
+  type SubcategoryDto,
+  type TransportOptionGroupDto
+} from '@/core/entities';
 import { isOver18 } from '@/lib/datetime';
-import { FormFieldType, type FormFields } from '@/lib/form';
+import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
-  ArrowRightLeft,
   Banknote,
   Bed,
   Building2,
   Bus,
+  CircleStar,
   GraduationCap,
   HandHeart,
   House,
   Landmark,
   Leaf,
-  Mountain,
+  Link,
   Road,
   School,
   ShieldUser,
+  Unlink,
   User,
   Utensils
 } from 'lucide-react';
 
-export const RegistrationRole = ['student', 'teacher', 'principal', 'parent', 'chaperone'] as const;
+export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'chaperone'] as const;
 
 export const ShirtSize = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
 export const ShirtGender = ['male', 'female'] as const;
 
-export const ChaperoneType = ['standalone', 'teacher', 'parent', 'chaperone'] as const;
+export const ChaperoneType = ['standalone', 'teacher', 'parent', 'other'] as const;
 
-export const AccomodationType = ['hotel', 'standalone'] as const;
-export const FoodType = ['omnivore', 'herbivore'] as const;
+export const AccommodationType = ['personal', 'organized'] as const;
+export const FoodType = ['omnivore', 'vegetarian'] as const;
 
-export const TransportType = ['organized', 'standalone'] as const;
-export const TransportDirection = ['both-ways', 'inbound', 'outbound'] as const;
+export const TransportType = ['personal', 'organized'] as const;
 export const TransportLocation = ['sofia', 'plovdiv'] as const;
 
-export const TransportTime = {
-  sofia: ['10:00', '12:00', '16:00'],
-  plovdiv: ['10:00', '12:00']
-} as const;
+/** The registration enum value for a wizard location ("plovdiv" → "organized_plovdiv"). */
+export const transportRouteFor = (
+  location: (typeof TransportLocation)[number]
+): OrganizedTransportationType => `organized_${location}`;
 
-export const PayerType = ['self', 'school', 'company'] as const;
+/**
+ * The event's configured questions for the route the participant picked — the
+ * admin decides stops/times/directions per event, nothing is hardcoded here.
+ */
+export function transportGroupsFor(
+  groups: TransportOptionGroupDto[],
+  location: (typeof TransportLocation)[number] | undefined
+): TransportOptionGroupDto[] {
+  if (location == null) return [];
+  const route = transportRouteFor(location);
+  return groups.filter(g => g.transportationType === route);
+}
+
+export const PaymentType = ['unified', 'separate'] as const;
+
+export const PayerType = ['self', 'school', 'company', 'grant'] as const;
 export const TransactionType = ['bank-transfer', 'cash'] as const;
 
 export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[]): SubcategoryDto | null {
@@ -51,10 +74,22 @@ export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[
   );
 }
 
+export type PaymentFormValue = {
+  payerType?: (typeof PayerType)[number];
+  transactionType?: (typeof TransactionType)[number];
+
+  invoiceDetails: {
+    eik?: string;
+    name?: string;
+    address?: string;
+    vat?: string;
+    mol?: string;
+  };
+};
+
 export type RegistrationFormValue = {
   me: {
     city?: string;
-    birthDate?: string;
     role?: (typeof RegistrationRole)[number];
     school?: string;
     category?: string;
@@ -68,28 +103,24 @@ export type RegistrationFormValue = {
     type?: (typeof ChaperoneType)[number];
     name?: string;
     phoneNumber?: string;
+    parentName?: string;
+    parentPhoneNumber?: string;
   };
-  accomodation: {
-    type?: (typeof AccomodationType)[number];
+  accommodation: {
+    type?: (typeof AccommodationType)[number];
     food?: (typeof FoodType)[number];
   };
   transport: {
     type?: (typeof TransportType)[number];
     location?: (typeof TransportLocation)[number];
-    time?: string;
-    direction?: (typeof TransportDirection)[number];
+    /** Answers keyed by transport option group id. */
+    options?: Record<string, string>;
   };
   payment: {
-    payerType?: (typeof PayerType)[number];
-    transactionType?: (typeof TransactionType)[number];
-
-    invoiceDetails: {
-      id?: string;
-      name?: string;
-      address?: string;
-      vat?: string;
-      acountablePerson?: string;
-    };
+    type?: (typeof PaymentType)[number];
+    all: PaymentFormValue;
+    accommodation: PaymentFormValue;
+    transport: PaymentFormValue;
   };
 };
 
@@ -97,22 +128,134 @@ export type RegistrationFormStep = keyof RegistrationFormValue;
 
 export const getRegistrationFormFields = (
   value: RegistrationFormValue,
+  birthdate: Date,
   cities: UseQueryResult<NoInfer<SchoolCityDto[]>, Error>,
   schools: UseQueryResult<NoInfer<SchoolDto[]>, Error>,
   categories: UseQueryResult<NoInfer<CategoryDto[]>, Error>,
-  subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>
+  subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>,
+  transportOptions: TransportOptionGroupDto[] = []
 ): FormFields<RegistrationFormValue> => {
-  const isParticipantOver18 = value.me.birthDate == null ? false : isOver18(new Date(value.me.birthDate));
+  const isParticipantOver18 = isOver18(birthdate);
 
-  const grades: number[] = (() => {
-    if (subcategories.data == null) return [];
-    const sub = subcategories.data;
+  const gradeOptions: SelectOption<string>[] =
+    subcategories.data
+      ?.flatMap(sub =>
+        Array.from(
+          {
+            length: (sub.maxGrade ?? 12) - (sub.minGrade ?? 7) + 1
+          },
+          (_, i) => {
+            const grade = (sub.minGrade ?? 7) + i;
 
-    const minGrade = Math.min(7, ...sub.map(c => c.minGrade).filter(g => g != null));
-    const maxGrade = Math.max(12, ...sub.map(c => c.maxGrade).filter(g => g != null));
+            return {
+              value: grade.toString(),
+              label: `${grade}. клас (група: ${sub.name})`
+            };
+          }
+        )
+      )
+      .sort((a, b) => Number(a.value) - Number(b.value)) ?? [];
 
-    return Array.from({ length: maxGrade - minGrade + 1 }, (_, i) => i + minGrade);
-  })();
+  const getPaymentFormGroup = (
+    name: 'all' | 'accommodation' | 'transport',
+    subject: string,
+    hidden: boolean = false
+  ): GroupFormField<PaymentFormValue, 'all' | 'accommodation' | 'transport'> => {
+    const paymentValue = value.payment[name];
+
+    return {
+      type: FormFieldType.Group,
+      name,
+      label: `Плащане на ${subject}`,
+      className: 'grid gap-4 sm:grid-cols-1',
+      hidden,
+      fields: [
+        {
+          type: FormFieldType.RadioCard,
+          name: 'payerType',
+          label: 'Кой ще плати?',
+          rules: { required: 'Изберете кой ще плати' },
+          options: [
+            { value: 'self', label: 'Сам ще си платя', icon: User },
+            ...(value.me.role === 'student'
+              ? ([
+                  { value: 'school', label: 'Училището ще плати', icon: School },
+                  { value: 'grant', label: 'Със стипендия', icon: CircleStar }
+                ] as const)
+              : value.me.role === 'teacher' || value.me.role === 'director'
+                ? ([{ value: 'school', label: 'Училището ще плати', icon: School }] as const)
+                : []),
+            { value: 'company', label: 'Фирма, чрез фактура', icon: Building2 }
+          ]
+        },
+        {
+          type: FormFieldType.RadioCard,
+          name: 'transactionType',
+          label: 'Как ще платите?',
+          rules: { required: 'Изберете метод на плащане' },
+          hidden:
+            paymentValue.payerType == null ||
+            paymentValue.payerType === 'grant' ||
+            (paymentValue.payerType === 'school' && value.me.role === 'student'),
+          options: [
+            { value: 'bank-transfer', label: 'С банков превод', icon: Landmark },
+            { value: 'cash', label: 'В брой', icon: Banknote }
+          ]
+        },
+        {
+          type: FormFieldType.Group,
+          name: 'invoiceDetails',
+          label: 'Данни за фактура',
+          className: 'grid gap-4 sm:grid-cols-1',
+          hidden:
+            paymentValue.payerType == null ||
+            paymentValue.payerType === 'self' ||
+            paymentValue.payerType === 'grant' ||
+            (paymentValue.payerType === 'school' && value.me.role === 'student'),
+          hiddenText:
+            paymentValue.payerType === 'school' && value.me.role === 'student'
+              ? 'Фактурата се издава на вашето училището — няма нужда да въвеждате нищо повече.'
+              : undefined,
+          fields: [
+            {
+              type: FormFieldType.Text,
+              name: 'eik',
+              label: 'ЕИК',
+              rules: { required: 'Въведете ЕИК', pattern: /^[0-9]{9,13}$/ },
+              placeholder: 'ЕИК…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'name',
+              label: 'Име на фирма/училище',
+              rules: { required: 'Въведете име' },
+              placeholder: 'Име…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'address',
+              label: 'Адрес на фирма/училище',
+              rules: { required: 'Въведете адрес' },
+              placeholder: 'Адрес…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'mol',
+              label: 'МОЛ',
+              rules: { required: 'Въведете МОЛ' },
+              placeholder: 'МОЛ…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'vat',
+              label: 'Номер по ДДС',
+              placeholder: 'Номер по ДДС…'
+            }
+          ]
+        }
+      ]
+    };
+  };
 
   return [
     {
@@ -136,27 +279,18 @@ export const getRegistrationFormFields = (
           dependentFields: ['me.school']
         },
         {
-          type: FormFieldType.Date,
-          name: 'birthDate',
-          label: 'Рожденна дата',
-          rules: { required: 'Изберете рожденна дата…' },
-          placeholder: 'Рожденна дата',
-          dependentFields: ['me.role']
-        },
-        {
           type: FormFieldType.Select,
           name: 'role',
           label: 'Роля',
           rules: { required: 'Изберете роля' },
           placeholder: 'Изберете роля…',
-          hidden: value.me?.birthDate == null,
           className: 'w-full',
           options: [
             { label: 'Ученик', value: 'student' },
             ...(isParticipantOver18
               ? ([
                   { label: 'Учител', value: 'teacher' },
-                  { label: 'Директор', value: 'principal' },
+                  { label: 'Директор', value: 'director' },
                   { label: 'Родител', value: 'parent' },
                   { label: 'Придружител', value: 'chaperone' }
                 ] as const)
@@ -169,7 +303,7 @@ export const getRegistrationFormFields = (
           label: 'Училище',
           rules: { required: 'Изберете училище' },
           isCombobox: true,
-          hidden: value.me.role !== 'student' && value.me.role !== 'teacher' && value.me.role !== 'principal',
+          hidden: value.me.role !== 'student' && value.me.role !== 'teacher' && value.me.role !== 'director',
           placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете училище…',
           searchPlaceholder: 'Търсене на училище…',
           options: (schools.data ?? []).map(c => ({
@@ -199,10 +333,7 @@ export const getRegistrationFormFields = (
           hidden: value.me.role !== 'student',
           className: 'w-full',
           placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете клас…',
-          options: grades.map(grade => ({
-            value: grade.toString(),
-            label: `${grade}. клас (група: ${resolveSubcategory(grade, subcategories.data!)?.name})`
-          }))
+          options: gradeOptions
         },
         {
           type: FormFieldType.Group,
@@ -253,15 +384,32 @@ export const getRegistrationFormFields = (
               : []),
             { value: 'teacher', label: 'Учител', icon: GraduationCap },
             { value: 'parent', label: 'Родител', icon: HandHeart },
-            { value: 'chaperone', label: 'Друг придружител', icon: ShieldUser }
+            { value: 'other', label: 'Друг придружител', icon: ShieldUser }
           ]
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'parentName',
+          label: 'Име на ваш родител',
+          rules: { required: 'Въведете името на ваш родител' },
+          placeholder: 'Името на ваш родител…'
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'parentPhoneNumber',
+          label: 'Телефон на ваш родител',
+          rules: { required: 'Въведете телефонния номер на ваш родител', pattern: /^\+?[\d\s\-()]+$/g },
+          placeholder: 'Телефонния номер на ваш придружител…'
         },
         {
           type: FormFieldType.Text,
           name: 'name',
           label: 'Име на придружителя',
           rules: { required: 'Въведете името на вашия придружител' },
-          hidden: value.chaperone.type == null || value.chaperone.type === 'standalone',
+          hidden:
+            value.chaperone.type == null ||
+            value.chaperone.type === 'standalone' ||
+            value.chaperone.type === 'parent',
           placeholder: 'Името на вашия придружител…'
         },
         {
@@ -269,7 +417,10 @@ export const getRegistrationFormFields = (
           name: 'phoneNumber',
           label: 'Телефон на придружителя',
           rules: { required: 'Въведете телефонния номер на вашия придружител', pattern: /^\+?[\d\s\-()]+$/g },
-          hidden: value.chaperone.type == null || value.chaperone.type === 'standalone',
+          hidden:
+            value.chaperone.type == null ||
+            value.chaperone.type === 'standalone' ||
+            value.chaperone.type === 'parent',
           placeholder: 'Телефонния номер на вашия придружител…'
         }
       ]
@@ -277,7 +428,7 @@ export const getRegistrationFormFields = (
     {
       type: FormFieldType.Group,
       label: 'Настаняване',
-      name: 'accomodation',
+      name: 'accommodation',
       className: 'grid gap-4 sm:grid-cols-1',
       fields: [
         {
@@ -286,8 +437,8 @@ export const getRegistrationFormFields = (
           label: 'Какъв вид настаняване ще използвате?',
           rules: { required: 'Изберете вид настаняване' },
           options: [
-            { value: 'hotel', label: 'Хотел (организирано)', icon: Bed },
-            { value: 'standalone', label: 'Собствено', icon: House }
+            { value: 'organized', label: 'Хотел (организирано)', icon: Bed },
+            { value: 'personal', label: 'Собствено', icon: House }
           ]
         },
         {
@@ -295,10 +446,10 @@ export const getRegistrationFormFields = (
           name: 'food',
           label: 'Какво бихте яли?',
           rules: { required: 'Изберете вид храна' },
-          hidden: value.accomodation.type !== 'hotel',
+          hidden: value.accommodation.type !== 'organized',
           options: [
             { value: 'omnivore', label: 'Всичко', icon: Utensils },
-            { value: 'herbivore', label: 'Вегетарианско', icon: Leaf }
+            { value: 'vegetarian', label: 'Вегетарианско', icon: Leaf }
           ]
         }
       ]
@@ -316,7 +467,7 @@ export const getRegistrationFormFields = (
           rules: { required: 'Изберете вид транспорт' },
           options: [
             { value: 'organized', label: 'Организиран', icon: Bus },
-            { value: 'standalone', label: 'Собствен', icon: Road }
+            { value: 'personal', label: 'Собствен', icon: Road }
           ]
         },
         {
@@ -327,36 +478,38 @@ export const getRegistrationFormFields = (
           placeholder: 'Изберете град…',
           hidden: value.transport.type !== 'organized',
           className: 'w-full',
-          options: [
-            { value: 'sofia', label: 'София' },
-            { value: 'plovdiv', label: 'Пловдив' }
-          ],
-          dependentFields: ['transport.time']
+          options: TransportLocation.map(location => ({
+            value: location,
+            label: TRANSPORT_ROUTE_LABELS[transportRouteFor(location)]
+          })),
+          dependentFields: ['transport.options']
         },
         {
-          type: FormFieldType.RadioCard,
-          name: 'direction',
-          label: 'В кои посоки бихте използвали транспорта?',
-          rules: { required: 'Изберете посоки за транспорт' },
+          type: FormFieldType.Group,
+          name: 'options',
+          className: 'grid gap-4 sm:grid-cols-1',
           hidden: value.transport.type !== 'organized' || value.transport.location == null,
-          options: [
-            { value: 'inbound', label: 'На отиване', icon: Mountain },
-            { value: 'outbound', label: 'На връщане', icon: House },
-            { value: 'both-ways', label: 'И в двете посоки', icon: ArrowRightLeft }
-          ]
-        },
-        {
-          type: FormFieldType.Select,
-          name: 'time',
-          label: 'Кой час за пътуване би ви бил най-удобен?',
-          rules: { required: 'Изберете час за пътуване' },
-          placeholder: 'Изберете час…',
-          className: 'w-full',
-          hidden: value.transport.type !== 'organized' || value.transport.location == null,
-          options: (TransportTime[value.transport.location!] ?? []).map(time => ({
-            value: time,
-            label: time
-          }))
+          // One field per admin-configured question for the chosen route. Few
+          // choices read best as cards; longer lists fall back to a select.
+          fields: transportGroupsFor(transportOptions, value.transport.location).map(group =>
+            group.choices.length <= 4
+              ? {
+                  type: FormFieldType.RadioCard,
+                  name: group.id,
+                  label: group.label,
+                  rules: group.required ? { required: 'Изберете отговор' } : undefined,
+                  options: group.choices.map(choice => ({ value: choice, label: choice }))
+                }
+              : {
+                  type: FormFieldType.Select,
+                  name: group.id,
+                  label: group.label,
+                  rules: group.required ? { required: 'Изберете отговор' } : undefined,
+                  placeholder: 'Изберете…',
+                  className: 'w-full',
+                  options: group.choices.map(choice => ({ value: choice, label: choice }))
+                }
+          )
         }
       ]
     },
@@ -365,89 +518,33 @@ export const getRegistrationFormFields = (
       label: 'Плащане',
       name: 'payment',
       className: 'grid gap-4 sm:grid-cols-1',
-      hidden: value.accomodation.type === 'standalone' && value.transport.type === 'standalone',
+      hidden: value.accommodation.type === 'personal' && value.transport.type === 'personal',
       fields: [
         {
           type: FormFieldType.RadioCard,
-          name: 'payerType',
-          label: `Кой ще плати ${[
-            value.accomodation.type !== 'standalone' && 'настаняването',
-            value.transport.type !== 'standalone' && 'транспорта'
-          ]
-            .filter(v => !!v)
-            .join(' и ')}?`,
-          rules: { required: 'Изберете кой ще плати' },
+          name: 'type',
+          label: 'Как ще платите настаняването и транспорта?',
+          rules: { required: 'Изберете начин на плащане' },
+          hidden: value.accommodation.type !== 'organized' || value.transport.type !== 'organized',
           options: [
-            { value: 'self', label: 'Сам ще си платя', icon: User },
-            ...(value.me.role === 'student' || value.me.role === 'teacher' || value.me.role === 'principal'
-              ? ([{ value: 'school', label: 'Училището ще плати', icon: School }] as const)
-              : []),
-            { value: 'company', label: 'Фирма, чрез фактура', icon: Building2 }
+            { value: 'unified', label: 'Заедно', icon: Link },
+            { value: 'separate', label: 'Поотделно', icon: Unlink }
           ]
         },
-        {
-          type: FormFieldType.RadioCard,
-          name: 'transactionType',
-          label: 'Как ще платите?',
-          rules: { required: 'Изберете метод на плащане' },
-          hidden:
-            value.payment.payerType == null ||
-            (value.payment.payerType === 'school' && value.me.role === 'student'),
-          options: [
-            { value: 'bank-transfer', label: 'С банков превод', icon: Landmark },
-            { value: 'cash', label: 'В брой', icon: Banknote }
-          ]
-        },
-        {
-          type: FormFieldType.Group,
-          name: 'invoiceDetails',
-          label: 'Данни за фактура',
-          className: 'grid gap-4 sm:grid-cols-1',
-          hidden:
-            value.payment.payerType == null ||
-            value.payment.payerType === 'self' ||
-            (value.payment.payerType === 'school' && value.me.role === 'student'),
-          hiddenText:
-            value.payment.payerType === 'school' && value.me.role === 'student'
-              ? 'Фактурата се издава на вашето училището — няма нужда да въвеждате нищо повече.'
-              : undefined,
-          fields: [
-            {
-              type: FormFieldType.Text,
-              name: 'id',
-              label: 'ЕИК',
-              rules: { required: 'Въведете ЕИК' },
-              placeholder: 'ЕИК…'
-            },
-            {
-              type: FormFieldType.Text,
-              name: 'name',
-              label: 'Име на фирма/училище',
-              rules: { required: 'Въведете име' },
-              placeholder: 'Име…'
-            },
-            {
-              type: FormFieldType.Text,
-              name: 'address',
-              label: 'Адрес на фирма/училище',
-              rules: { required: 'Въведете адрес' },
-              placeholder: 'Адрес…'
-            },
-            {
-              type: FormFieldType.Text,
-              name: 'acountablePerson',
-              label: 'МОЛ',
-              rules: { required: 'Въведете МОЛ' },
-              placeholder: 'МОЛ…'
-            },
-            {
-              type: FormFieldType.Text,
-              name: 'vat',
-              label: 'Номер по ДДС',
-              placeholder: 'Номер по ДДС…'
-            }
-          ]
-        }
+        ...(value.accommodation.type === 'organized' &&
+        value.transport.type === 'organized' &&
+        value.payment.type === 'separate'
+          ? ([
+              getPaymentFormGroup('accommodation', 'настаняването'),
+              getPaymentFormGroup('transport', 'транспорта')
+            ] as const)
+          : ([
+              value.accommodation.type === 'organized' && value.transport.type === 'organized'
+                ? getPaymentFormGroup('all', 'настаняването и транспорта', value.payment.type == null)
+                : value.accommodation.type === 'organized'
+                  ? getPaymentFormGroup('accommodation', 'настаняването')
+                  : getPaymentFormGroup('transport', 'транспорта')
+            ] as const))
       ]
     }
   ];

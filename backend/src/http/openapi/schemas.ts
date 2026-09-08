@@ -29,6 +29,14 @@ export const healthSchema = z.object({
   startTime: z.string(),
 });
 
+export const companyDetailsSchema = z.object({
+  eik: z.string().regex(/^[0-9]{9,13}$/),
+  name: z.string().nullable(),
+  address: z.string().nullable(),
+  mol: z.string().nullable(),
+  var: z.string().nullable()
+});
+
 /** `SchoolCity` — src/core/ports/repositories/school-repository.ts */
 export const schoolCitySchema = z.object({
   settlement: z.string(),

@@ -1,25 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
-import { useMyRegistration, useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
+import { useMyRegistration, useRegisterForEvent } from '@/application/registrations';
 import {
-  EVENT_STATUS_STYLES,
-  REGISTRATION_STATUS_LABELS,
+  type PaymentInfo,
   type RegistrationForm,
   type SchoolCityDto,
-  type SubcategoryDto
+  type SubcategoryDto,
+  type TransportOptionGroupDto
 } from '@/core/entities';
 import { useAuth } from '../hooks/useAuth';
 import { PageHeader } from '../components/admin/PageHeader';
 import { RegistrationLayout } from '../components/RegistrationLayout';
-import { registrationStatusBadgeVariant } from '../components/registration/statusBadge';
 import { Stepper } from '../components/registration/Stepper';
-import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
   resolveSubcategory,
+  transportGroupsFor,
+  transportRouteFor,
   type RegistrationFormStep,
   type RegistrationFormValue
 } from './register/registerForm';
@@ -27,37 +27,25 @@ import { FormFromField } from '@/lib/form';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSchoolCities, useSchoolsByCity } from '@/application/schools';
 import { useSubcategories } from '@/application/categories';
+import { useTransportOptions } from '@/application/transportOptions';
 import { toast } from 'sonner';
-import { ChevronRight } from 'lucide-react';
-
-/** Event id or slug passed as `?event=` — deep links land pre-selected. */
-function eventParamFromUrl(): string {
-  if (typeof window === 'undefined') return '';
-  return new URLSearchParams(window.location.search).get('event') ?? '';
-}
+import { registerRoute } from '../router';
+import { useLogto } from '@logto/react';
+import { gateways } from '../../services/container';
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
   const events = useEvents();
-  const [eventId, setEventId] = useState('');
+  const { eventId } = registerRoute.useParams();
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
-  const myRegs = useMyRegistrations(isAuthenticated);
-  const regByEvent = new Map(myRegs.data.map(({ event, registration }) => [event.id, registration]));
+
+  const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
 
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
     login();
   }, [isAuthLoading, isAuthenticated]);
-
-  // Pre-select from `?event=<id|slug>` once events resolve (matches either).
-  useEffect(() => {
-    if (eventId) return;
-    const param = eventParamFromUrl();
-    if (!param) return;
-    const match = (events.data ?? []).find(ev => ev.id === param || ev.slug === param);
-    if (match) setEventId(match.id);
-  }, [eventId, events.data]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
@@ -65,10 +53,15 @@ export function RegisterPage() {
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
     }
-  }, [eventId, existing, navigate]);
 
-  const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
-  const showWizard = eventId && !existing;
+    if (
+      selectedEvent != null &&
+      (selectedEvent.status !== 'open' ||
+        Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
+        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime())
+    )
+      navigate({ to: '/me' });
+  }, [eventId, selectedEvent, existing, navigate]);
 
   return (
     <RegistrationLayout>
@@ -76,64 +69,10 @@ export function RegisterPage() {
         <PageHeader
           eyebrow='Нова регистрация'
           title='Регистрация за събитие'
-          description='Изберете събитие и попълнете стъпките. Можете да се върнете назад без да губите въведеното.'
+          description='Може да се върнете назад без да губите въведеното.'
         />
 
-        {!eventId ? (
-          <div className='overflow-hidden rounded-xl border bg-card'>
-            {(events.data ?? []).length === 0 ? (
-              <p className='p-6 text-sm text-muted-foreground'>
-                {events.isLoading ? 'Зареждане…' : 'Няма отворени събития.'}
-              </p>
-            ) : (
-              // Events you can still register for come first; ones you're
-              // already registered for sink to the bottom, clearly marked.
-              [...(events.data ?? [])]
-                .sort((a, b) => Number(regByEvent.has(a.id)) - Number(regByEvent.has(b.id)))
-                .map(ev => {
-                  const reg = regByEvent.get(ev.id);
-                  return (
-                    <button
-                      key={ev.id}
-                      type='button'
-                      onClick={() =>
-                        reg
-                          ? navigate({
-                              to: '/me/$eventId',
-                              params: { eventId: ev.id }
-                            })
-                          : setEventId(ev.id)
-                      }
-                      className='flex w-full items-center gap-4 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-accent'>
-                      <div className='min-w-0 flex-1'>
-                        <div className='text-lg font-bold'>{ev.name}</div>
-                        {reg ? (
-                          <div className='mt-0.5 text-sm text-muted-foreground'>
-                            Вече сте записан(а) — вижте регистрацията
-                          </div>
-                        ) : null}
-                      </div>
-                      {reg ? (
-                        <Badge variant={registrationStatusBadgeVariant(reg.status)}>
-                          {REGISTRATION_STATUS_LABELS[reg.status]}
-                        </Badge>
-                      ) : (
-                        <Badge className={EVENT_STATUS_STYLES[ev.status]}>{ev.status}</Badge>
-                      )}
-                      <ChevronRight className='size-5 shrink-0 text-muted-foreground' />
-                    </button>
-                  );
-                })
-            )}
-          </div>
-        ) : showWizard ? (
-          <RegistrationWizard
-            key={eventId}
-            eventId={eventId}
-            eventName={selectedEvent?.name ?? 'Събитие'}
-            onChangeEvent={() => setEventId('')}
-          />
-        ) : null}
+        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent?.name ?? 'Събитие'} />
       </div>
     </RegistrationLayout>
   );
@@ -163,54 +102,101 @@ export function clearDraft(eventId: string): void {
 }
 
 export function buildPayload(
-  v: RegistrationFormValue,
+  { me, chaperone, accommodation, transport, payment }: RegistrationFormValue,
   cities: SchoolCityDto[],
-  subcategories: SubcategoryDto[]
+  subcategories: SubcategoryDto[],
+  transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
-  const hasInvoiceDetails =
-    (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
-    v.payment.payerType !== 'self' &&
-    !(v.payment.payerType === 'school' && v.me.role === 'student');
-
-  return {
-    participationRole: v.me.role! === 'principal' ? 'director' : v.me.role!,
-    categoryId: v.me.category!,
-    subcategoryId: resolveSubcategory(Number(v.me.grade!), subcategories)?.id,
-    grade: Number(v.me.grade!),
-    schoolId: v.me.school!,
-    region: cities.find(c => c.settlement === v.me.city)?.region,
-    settlement: v.me.city,
-    diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
-    tshirtSize: v.me.shirt.size,
-    transportationType: v.transport.type === 'standalone' ? 'personal' : `organized_${v.transport.location!}`,
-    transportationDetails:
-      v.transport.type === 'standalone' ? null : `${v.transport.time ?? ''}, ${v.transport.direction ?? ''}`,
-    accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
-    guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
-    benefactorType:
-      v.payment.payerType === 'self'
-        ? 'personal'
-        : v.payment.payerType === 'company'
-          ? 'organization'
-          : 'school',
-    benefactorEik: hasInvoiceDetails ? v.payment.invoiceDetails?.id : null,
-    benefactorCompanyName: hasInvoiceDetails ? v.payment.invoiceDetails?.name : null,
-    benefactorDetails: hasInvoiceDetails
-      ? `${v.payment.invoiceDetails?.address ?? ''} ${v.payment.invoiceDetails?.acountablePerson ?? ''} ${v.payment.invoiceDetails?.vat ?? ''}`
-      : null
+  const payload: RegistrationForm = {
+    participationRole: me.role!
   };
+
+  if (me.role === 'student') {
+    payload.categoryId = me.category;
+    payload.grade = Number(me.grade!);
+    payload.subcategoryId = resolveSubcategory(payload.grade, subcategories)?.id;
+  }
+
+  if (me.role === 'student' || me.role === 'teacher' || me.role === 'director')
+    payload.schoolId = me.school;
+
+  payload.region = cities.find(c => c.settlement === me.city)?.region;
+  payload.settlement = me.city;
+
+  if (accommodation.type === 'organized')
+    payload.diet = accommodation.food;
+
+  payload.tshirtSize = me.shirt.size;
+  payload.tshirtGender = me.shirt.gender;
+
+  if (me.role === 'student') {
+    payload.guardianType = chaperone.type;
+
+    payload.parentName = chaperone.parentName;
+    payload.parentPhoneNumber = chaperone.parentPhoneNumber;
+
+    if (chaperone.type !== 'standalone' && chaperone.type !== 'parent') {
+      payload.guardianName = chaperone.name;
+      payload.guardianPhoneNumber = chaperone.phoneNumber;
+    }
+  }
+
+  payload.transportationType = transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!);
+  if (payload.transportationType !== 'personal') {
+    const options = transportGroupsFor(transportOptions, transport.location);
+    payload.transportationOptions = Object.fromEntries(
+      options
+        .map(option => [option.id, transport.options?.[option.id]!] as const)
+        .filter(([_, value]) => value != null)
+    );
+  }
+
+  payload.accommodationType = accommodation.type;
+
+  const updatePaymentPayload = (name: 'all' | 'transport' | 'accommodation') => {
+    const value = payment[name];
+
+    const paymentPayload: PaymentInfo = { payerType: value.payerType };
+    payload.payment![name] = paymentPayload;
+
+    if (
+      value.payerType === 'grant' ||
+      (value.payerType === 'school' && me.role === 'student')
+    ) return;
+
+    paymentPayload.transactionType = value.transactionType;
+
+    if (value.payerType === 'self') return;
+
+    paymentPayload.invoiceDetails = value.invoiceDetails;
+  };
+
+  if (transport.type !== 'personal' || accommodation.type !== 'personal') {
+    payload.payment = {};
+
+    if (transport.type === 'personal') updatePaymentPayload('accommodation');
+    else if (accommodation.type === 'personal') updatePaymentPayload('transport');
+    else if (payment.type === 'unified') updatePaymentPayload('all');
+    else {
+      updatePaymentPayload('accommodation');
+      updatePaymentPayload('transport');
+    }
+  }
+
+  return payload;
 }
 
-function RegistrationWizard({
-  eventId,
-  eventName,
-  onChangeEvent
-}: {
-  eventId: string;
-  eventName: string;
-  onChangeEvent: () => void;
-}) {
+function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
+  const logto = useLogto();
   const navigate = useNavigate();
+  const [birthdate, setBirthdate] = useState(new Date());
+
+  useEffect(() => {
+    logto.getIdTokenClaims().then((claims: any) => {
+      if (claims.birthdate == null) return;
+      setBirthdate(new Date(claims.birthdate));
+    });
+  }, []);
 
   const [step, setStep] = useState<RegistrationFormStep>('me');
 
@@ -219,9 +205,13 @@ function RegistrationWizard({
       loadDraft(eventId) ?? {
         me: { shirt: {} },
         chaperone: {},
-        accomodation: {},
+        accommodation: {},
         transport: {},
-        payment: { invoiceDetails: {} }
+        payment: {
+          all: { invoiceDetails: {} },
+          accommodation: { invoiceDetails: {} },
+          transport: { invoiceDetails: {} }
+        }
       },
     [eventId]
   );
@@ -235,16 +225,27 @@ function RegistrationWizard({
   const schools = useSchoolsByCity(value.me?.city);
   const categories = useCategories(eventId);
   const subcategories = useSubcategories(value.me?.category);
+  const transportOptions = useTransportOptions(eventId);
 
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
-    const fields = getRegistrationFormFields(value, cities, schools, categories, subcategories);
+    const fields = getRegistrationFormFields(
+      value,
+      birthdate,
+      cities,
+      schools,
+      categories,
+      subcategories,
+      transportOptions.data ?? []
+    );
 
     const stepLabels = fields.filter(field => !field.hidden).map(field => field.label ?? field.name);
     const steps = fields.filter(field => !field.hidden).map(field => field.name);
     const stepIndex = steps.indexOf(step);
 
     return { fields, stepLabels, steps, stepIndex };
-  }, [value, cities, schools, categories, subcategories, step]);
+  }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
+
+  const isLoadingCompanyDetails = useRef<string | null>(null);
 
   useEffect(() => {
     if (steps.includes(step)) return;
@@ -256,6 +257,44 @@ function RegistrationWizard({
     return () => sub.unsubscribe();
   }, [eventId, form]);
 
+  async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
+    const eik = value.payment[paymentName].invoiceDetails.eik;
+    if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
+
+    isLoadingCompanyDetails.current = eik ?? null;
+
+    try {
+      const companyDetails = await gateways.invoice.getCompanyDetails(eik!);
+      if (companyDetails == null) return;
+
+      if (companyDetails.name && !form.getFieldState(`payment.${paymentName}.invoiceDetails.name`).isTouched)
+        form.setValue(`payment.${paymentName}.invoiceDetails.name`, companyDetails.name);
+
+      if (
+        companyDetails.address &&
+        !form.getFieldState(`payment.${paymentName}.invoiceDetails.address`).isTouched
+      )
+        form.setValue(`payment.${paymentName}.invoiceDetails.address`, companyDetails.address);
+
+      if (
+        companyDetails.mol &&
+        !form.getFieldState(`payment.${paymentName}.invoiceDetails.mol`).isTouched
+      )
+        form.setValue(`payment.${paymentName}.invoiceDetails.mol`, companyDetails.mol);
+
+      if (companyDetails.vat && !form.getFieldState(`payment.${paymentName}.invoiceDetails.vat`).isTouched)
+        form.setValue(`payment.${paymentName}.invoiceDetails.vat`, companyDetails.vat);
+    } catch {}
+
+    if (isLoadingCompanyDetails.current === eik) isLoadingCompanyDetails.current = null;
+  }
+
+  useEffect(() => void loadCompanyDetails('all'), [value.payment.all.invoiceDetails.eik]);
+
+  useEffect(() => void loadCompanyDetails('accommodation'), [value.payment.accommodation.invoiceDetails.eik]);
+
+  useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
+
   async function next() {
     const nextStep = steps[stepIndex + 1];
     const ok = await form.trigger([step]);
@@ -266,7 +305,13 @@ function RegistrationWizard({
   }
 
   function submit() {
-    const payload = buildPayload(value, cities.data ?? [], subcategories.data ?? []);
+    const payload = buildPayload(
+      value,
+      cities.data ?? [],
+      subcategories.data ?? [],
+      transportOptions.data ?? []
+    );
+    
     register.mutate(payload, {
       onSuccess: () => {
         clearDraft(eventId);
@@ -286,12 +331,6 @@ function RegistrationWizard({
               Събитие
             </div>
             <div className='mt-1 font-bold leading-tight'>{eventName}</div>
-            <button
-              type='button'
-              onClick={onChangeEvent}
-              className='mt-2 text-sm font-semibold text-primary hover:underline'>
-              Смени събитие
-            </button>
           </div>
           <Stepper orientation='vertical' current={stepIndex} steps={stepLabels} />
         </aside>

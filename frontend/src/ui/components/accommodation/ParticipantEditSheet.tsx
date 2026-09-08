@@ -10,7 +10,6 @@ import { useAdminUpdateRegistration } from "@/application/registrations";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
 import type {
   AccommodationType,
-  BenefactorType,
   Diet,
   EventParticipant,
   RegistrationDto,
@@ -47,7 +46,6 @@ import {
 } from "@/ui/components/ui/sheet";
 import {
   ACCOMMODATION_TYPE_LABELS,
-  BENEFACTOR_LABELS,
   DIET_LABELS,
   ROLE_LABELS,
   TRANSPORT_LABELS,
@@ -73,12 +71,7 @@ const editSchema = z.object({
   diet: z.string(),
   tshirtSize: z.string(),
   transportationType: z.string(),
-  transportationDetails: z.string(),
   accommodationType: z.string(),
-  benefactorType: z.string(),
-  benefactorDetails: z.string(),
-  benefactorEik: z.string(),
-  benefactorCompanyName: z.string(),
 });
 type EditValues = z.infer<typeof editSchema>;
 
@@ -94,12 +87,7 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
     diet: r?.diet ?? "",
     tshirtSize: r?.tshirtSize ?? "",
     transportationType: r?.transportationType ?? "",
-    transportationDetails: r?.transportationDetails ?? "",
-    accommodationType: r?.accommodationType ?? "",
-    benefactorType: r?.benefactorType ?? "",
-    benefactorDetails: r?.benefactorDetails ?? "",
-    benefactorEik: r?.benefactorEik ?? "",
-    benefactorCompanyName: r?.benefactorCompanyName ?? "",
+    accommodationType: r?.accommodationType ?? ""
   };
 }
 
@@ -116,12 +104,7 @@ function toPayload(v: EditValues): AdminRegistrationUpdate {
     diet: s<Diet>(v.diet),
     tshirtSize: s<TshirtSize>(v.tshirtSize),
     transportationType: s<TransportationType>(v.transportationType),
-    transportationDetails: s<string>(v.transportationDetails),
-    accommodationType: s<AccommodationType>(v.accommodationType),
-    benefactorType: s<BenefactorType>(v.benefactorType),
-    benefactorDetails: s<string>(v.benefactorDetails),
-    benefactorEik: s<string>(v.benefactorEik),
-    benefactorCompanyName: s<string>(v.benefactorCompanyName),
+    accommodationType: s<AccommodationType>(v.accommodationType)
   };
 }
 
@@ -459,20 +442,6 @@ export function ParticipantEditSheet({
 
                   <FormField
                     control={form.control}
-                    name="transportationDetails"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel>Детайли за транспорта</FormLabel>
-                        <FormControl>
-                          <Input placeholder="по избор" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
                     name="accommodationType"
                     render={({ field }) => (
                       <FormItem>
@@ -497,77 +466,6 @@ export function ParticipantEditSheet({
                             )}
                           </SelectContent>
                         </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="benefactorType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Кой плаща</FormLabel>
-                        <Select
-                          value={field.value || NONE}
-                          onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Изберете…" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value={NONE}>— Няма —</SelectItem>
-                            {Object.entries(BENEFACTOR_LABELS).map(([v, label]) => (
-                              <SelectItem key={v} value={v}>
-                                {label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="benefactorCompanyName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Фактура име</FormLabel>
-                        <FormControl>
-                          <Input placeholder="по избор" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="benefactorEik"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>ЕИК</FormLabel>
-                        <FormControl>
-                          <Input placeholder="по избор" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="benefactorDetails"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel>Получател</FormLabel>
-                        <FormControl>
-                          <Input placeholder="по избор" {...field} />
-                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}

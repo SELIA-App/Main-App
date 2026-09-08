@@ -45,6 +45,18 @@ export const tshirtSize = pgEnum("tshirt_size", [
   "xxl",
 ]);
 
+export const tshirtGender = pgEnum("tshirt_gender", [
+  "male",
+  "female"
+]);
+
+export const guardianType = pgEnum("guardian_type", [
+  "standalone",
+  "teacher",
+  "parent",
+  "other"
+]);
+
 export const transportationType = pgEnum("transportation_type", [
   "personal",
   "organized_sofia",
@@ -245,6 +257,19 @@ export const schools = pgTable(
   ],
 );
 
+export type PaymentInfo = {
+  payerType?: 'self' | 'school' | 'company' | 'grant';
+  transactionType?: 'bank-transfer' | 'cash';
+
+  invoiceDetails?: {
+    eik?: string;
+    name?: string;
+    address?: string;
+    vat?: string;
+    mol?: string;
+  };
+};
+
 /**
  * Enrollment record (legacy EventProfile): links a Logto subject to an event
  * with a participation role and registration-local attributes. `logto_subject`
@@ -286,16 +311,21 @@ export const registrations = pgTable(
     settlement: text("settlement"),
     diet: diet("diet"),
     tshirtSize: tshirtSize("tshirt_size"),
-    transportationType: transportationType("transportation_type"),
-    transportationDetails: text("transportation_details"),
-    accommodationType: accommodationType("accommodation_type"),
-    benefactorType: benefactorType("benefactor_type"),
-    benefactorDetails: text("benefactor_details"),
-    /** Invoice details, captured only when benefactorType = "school". */
-    benefactorEik: text("benefactor_eik"),
-    benefactorCompanyName: text("benefactor_company_name"),
+    tshirtGender: tshirtGender("tshirt_gender"),
+    guardianType: guardianType("guardian_type"),
+    guardianName: text("guardian_name"),
+    guardianPhoneNumber: text("guardian_phone_number"),
+    parentName: text("parent_name"),
+    parentPhoneNumber: text("parent_phone_number"),
     /** Logto subject of the guardian/chaperone, when applicable. */
     guardianSubject: text("guardian_subject"),
+    transportationType: transportationType("transportation_type"),
+    /** Answers to the event's transport option groups: group id → choice. */
+    transportationOptions: jsonb("transportation_options").$type<
+      Record<string, string>
+    >(),
+    accommodationType: accommodationType("accommodation_type"),
+    payment: jsonb("payment").$type<Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo>>>(),
     attended: boolean("attended").notNull().default(false),
     status: registrationStatus("status").notNull().default("confirmed"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -893,6 +923,35 @@ export const buses = pgTable(
       .defaultNow(),
   },
   (table) => [uniqueIndex("buses_event_name_unique").on(table.eventId, table.name)],
+);
+
+/**
+ * An admin-configured question asked of participants who pick an organised
+ * route (stops, departure times, directions …). Per event and per route, so
+ * nothing about a route is hardcoded in the registration form. `choices` is the
+ * ordered list of selectable answers; a registration stores the chosen one
+ * verbatim under this row's id (`registrations.transportation_options`).
+ */
+export const transportOptionGroups = pgTable(
+  "transport_option_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    transportationType: transportationType("transportation_type").notNull(),
+    label: text("label").notNull(),
+    required: boolean("required").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    choices: jsonb("choices").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("transport_option_groups_event_idx").on(table.eventId)],
 );
 
 /**

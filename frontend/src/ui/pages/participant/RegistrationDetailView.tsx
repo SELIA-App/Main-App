@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Pencil } from "lucide-react";
 import type { RegistrationStatus } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
 import { SectionCard } from "@/ui/components/ui/section-card";
@@ -24,12 +23,7 @@ export interface RegistrationDetailViewProps {
   attended: boolean;
   sections: DetailSection[];
   back?: ReactNode;
-  onEditSection?: (key: string) => void;
   onCancel?: () => void;
-  /** Section key currently in edit mode (its rows are replaced by `renderEdit`). */
-  editingKey?: string | null;
-  /** Rendered in place of a section's rows while it is being edited. */
-  renderEdit?: (key: string) => ReactNode;
 }
 
 export function RegistrationDetailView({
@@ -39,10 +33,7 @@ export function RegistrationDetailView({
   attended,
   sections,
   back,
-  onEditSection,
-  onCancel,
-  editingKey,
-  renderEdit,
+  onCancel
 }: RegistrationDetailViewProps) {
   return (
     <div className="space-y-6">
@@ -69,47 +60,30 @@ export function RegistrationDetailView({
         </div>
       </header>
 
-      {/* Per-section panels, each independently editable */}
-      {sections.map((section) => {
-        const editing = editingKey === section.key;
-        return (
+      {sections.map((section) =>
+        (
           <SectionCard
             key={section.key}
             title={section.title}
-            actions={
-              editing ? undefined : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onEditSection?.(section.key)}
-                >
-                  <Pencil /> Редактирай
-                </Button>
-              )
-            }
           >
-            {editing && renderEdit ? (
-              renderEdit(section.key)
-            ) : (
-              <dl className="divide-y">
-                {section.rows
-                  .filter((r) => r.value)
-                  .map((r) => (
-                    <div
-                      key={r.label}
-                      className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
-                    >
-                      <dt className="text-sm text-muted-foreground">
-                        {r.label}
-                      </dt>
-                      <dd className="text-right font-medium">{r.value}</dd>
-                    </div>
-                  ))}
-              </dl>
-            )}
+            <dl className="divide-y">
+              {section.rows
+                .filter((r) => r.value)
+                .map((r) => (
+                  <div
+                    key={r.label}
+                    className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
+                  >
+                    <dt className="text-sm text-muted-foreground">
+                      {r.label}
+                    </dt>
+                    <dd className="text-right font-medium">{r.value}</dd>
+                  </div>
+                ))}
+            </dl>
           </SectionCard>
-        );
-      })}
+        )
+      )}
 
       {status !== "cancelled" && (
         <div className="pt-2">

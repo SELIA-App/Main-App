@@ -60,6 +60,7 @@ const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/events$/ },
   { method: "GET", path: /^\/events\/[^/]+$/ },
   { method: "GET", path: /^\/events\/[^/]+\/categories$/ },
+  { method: "GET", path: /^\/events\/[^/]+\/transport-options$/ },
   { method: "GET", path: /^\/categories\/[^/]+\/subcategories$/ },
   { method: "GET", path: /^\/schools$/ },
   { method: "GET", path: /^\/schools\/cities$/ },

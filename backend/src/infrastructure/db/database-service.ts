@@ -98,6 +98,7 @@ const TABLES: Record<string, PgTable> = {
   room_assignments: schema.roomAssignments,
   buses: schema.buses,
   bus_assignments: schema.busAssignments,
+  transport_option_groups: schema.transportOptionGroups,
   participant_logistics: schema.participantLogistics,
   participant_payments: schema.participantPayments,
 };

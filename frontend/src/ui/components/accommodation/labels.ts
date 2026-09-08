@@ -43,6 +43,26 @@ export function paymentLabel(value: PaymentStatus | null): string {
   return value === null ? PAYMENT_UNSET_LABEL : PAYMENT_STATUS_LABELS[value];
 }
 
+export const PAYER_LABELS: Record<string, string> = {
+  self: "Сам ще платя",
+  school: "Училището",
+  company: "Фирма",
+  grant: 'Стипендия'
+};
+
+export function payerLabel(value: string): string {
+  return PAYER_LABELS[value] ?? '-';
+}
+
+export const TRANSACTION_LABELS: Record<string, string> = {
+  cash: "В брой",
+  'bank-transfer': "По банков път"
+};
+
+export function transactionLabel(value: string): string {
+  return TRANSACTION_LABELS[value] ?? '-';
+}
+
 export const TRANSPORT_LABELS: Record<TransportationType, string> = {
   personal: "Собствен транспорт",
   organized_sofia: "Маршрут 1",

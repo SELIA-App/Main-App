@@ -90,6 +90,28 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         await unwrap(api.events[":eventId"].buses.$get({ param: { eventId } }))
       ).buses;
     },
+    async createBus(eventId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].buses.$post({ param: { eventId }, json: input }),
+        )
+      ).bus;
+    },
+    async updateBus(eventId, busId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].buses[":busId"].$patch({
+            param: { eventId, busId },
+            json: input,
+          }),
+        )
+      ).bus;
+    },
+    async deleteBus(eventId, busId) {
+      await unwrap(
+        api.events[":eventId"].buses[":busId"].$delete({ param: { eventId, busId } }),
+      );
+    },
     async listTravelGroups(eventId) {
       return (
         await unwrap(

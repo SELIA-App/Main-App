@@ -9,13 +9,33 @@ export type ParticipationRole =
 
 export type Diet = "omnivore" | "no_pork" | "vegetarian";
 export type TshirtSize = "xs" | "s" | "m" | "l" | "xl" | "xxl";
+export type TshirtGender = "male" | "female";
+export type GuardianType = "standalone" | "teacher" | "parent" | "other";
 export type TransportationType =
   | "personal"
   | "organized_sofia"
   | "organized_plovdiv";
+export type OrganizedTransportationType = Exclude<TransportationType, "personal">;
+/** Answers to the event's transport option groups: group id → chosen choice. */
+export type TransportationOptions = Record<string, string>;
 export type AccommodationType = "personal" | "organized";
 export type BenefactorType = "school" | "organization" | "personal" | "none";
 export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
+
+export type PaymentInfo = {
+  payerType?: 'self' | 'school' | 'company' | 'grant' | null;
+  transactionType?: 'bank-transfer' | 'cash' | null;
+
+  invoiceDetails?: {
+    eik?: string | null;
+    name?: string | null;
+    address?: string | null;
+    vat?: string | null;
+    mol?: string | null;
+  } | null;
+};
+
+export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo | null>>;
 
 export interface RegistrationDto {
   id: string;
@@ -31,14 +51,17 @@ export interface RegistrationDto {
   settlement: string | null;
   diet: Diet | null;
   tshirtSize: TshirtSize | null;
-  transportationType: TransportationType | null;
-  transportationDetails: string | null;
-  accommodationType: AccommodationType | null;
-  benefactorType: BenefactorType | null;
-  benefactorDetails: string | null;
-  benefactorEik: string | null;
-  benefactorCompanyName: string | null;
+  tshirtGender: TshirtGender | null;
+  guardianType: GuardianType | null;
+  parentName: string | null;
+  parentPhoneNumber: string | null;
+  guardianName: string | null;
+  guardianPhoneNumber: string | null;
   guardianSubject: string | null;
+  payment: Payment | null;
+  transportationType: TransportationType | null;
+  transportationOptions: TransportationOptions | null;
+  accommodationType: AccommodationType | null;
   attended: boolean;
   status: RegistrationStatus;
   createdAt: string;
@@ -55,14 +78,17 @@ export interface RegistrationForm {
   settlement?: string | null;
   diet?: Diet | null;
   tshirtSize?: TshirtSize | null;
-  transportationType?: TransportationType | null;
-  transportationDetails?: string | null;
-  accommodationType?: AccommodationType | null;
-  benefactorType?: BenefactorType | null;
-  benefactorDetails?: string | null;
-  benefactorEik?: string | null;
-  benefactorCompanyName?: string | null;
+  tshirtGender?: TshirtGender | null;
+  guardianType?: GuardianType | null;
+  parentName?: string | null;
+  parentPhoneNumber?: string | null;
+  guardianName?: string | null;
+  guardianPhoneNumber?: string | null;
   guardianSubject?: string | null;
+  transportationType?: TransportationType | null;
+  transportationOptions?: TransportationOptions | null;
+  accommodationType?: AccommodationType | null;
+  payment?: Payment | null;
 }
 
 /** Admin projection: a registration enriched with the participant's profile. */
@@ -94,6 +120,42 @@ export const TRANSPORTATION_LABELS: Record<TransportationType, string> = {
   organized_sofia: "Организиран — от София",
   organized_plovdiv: "Организиран — от Пловдив",
 };
+
+export const ORGANIZED_TRANSPORTATION_TYPES: OrganizedTransportationType[] = [
+  "organized_sofia",
+  "organized_plovdiv",
+];
+
+/** Short route names for admin screens ("София" / "Пловдив"). */
+export const TRANSPORT_ROUTE_LABELS: Record<OrganizedTransportationType, string> = {
+  organized_sofia: "София",
+  organized_plovdiv: "Пловдив",
+};
+
+/**
+ * One admin-configured question for an organised route (e.g. "Кога пристигаш
+ * в Пловдив?"), with its selectable answers. Mirrors the backend's
+ * `TransportOptionGroup`.
+ */
+export interface TransportOptionGroupDto {
+  id: string;
+  eventId: string;
+  transportationType: OrganizedTransportationType;
+  label: string;
+  required: boolean;
+  sortOrder: number;
+  choices: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransportOptionGroupInput {
+  transportationType: OrganizedTransportationType;
+  label: string;
+  required: boolean;
+  sortOrder: number;
+  choices: string[];
+}
 
 export const ACCOMMODATION_LABELS: Record<AccommodationType, string> = {
   personal: "Собствено",

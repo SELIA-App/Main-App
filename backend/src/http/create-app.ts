@@ -30,7 +30,9 @@ import { scoringRoutes } from "./routes/scoring-routes";
 import { scoringConfigRoutes } from "./routes/scoring-config-routes";
 import { scoringResultsRoutes } from "./routes/scoring-results-routes";
 import { scoringIngestRoutes } from "./routes/scoring-ingest-routes";
+import { transportOptionRoutes } from "./routes/transport-option-routes";
 import type { AppEnv } from "./types";
+import { invoiceRoutes } from "./routes/invoice-routes";
 
 /**
  * Builds the REST API sub-app as a single chained expression so its full route
@@ -113,9 +115,11 @@ function buildApiApp(dependencies: ServerDependencies) {
         return c.json({ message: "Internal Server Error" }, 500);
       })
       .route("/", healthRoutes())
+      .route("/", invoiceRoutes())
       .route("/", meRoutes(dependencies))
       .route("/", eventTypeRoutes(dependencies))
       .route("/", eventRoutes(dependencies))
+      .route("/", transportOptionRoutes(dependencies))
       .route("/", categoryRoutes(dependencies))
       .route("/", registrationRoutes(dependencies))
       .route("/", schoolRoutes(dependencies))
