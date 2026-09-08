@@ -1,0 +1,59 @@
+name: Build and Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Group of jobs that must all pass before a deploy is allowed.
+# Deploy workflows gate on this workflow completing successfully (workflow_run).
+jobs:
+  build-backend:
+    name: Build and test backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Inject Build Metadata
+        uses: ./.github/actions/inject-build-metadata
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        working-directory: backend
+        run: bun install --frozen-lockfile
+
+      - name: Build (tsc --noEmit)
+        working-directory: backend
+        run: bun run build
+
+      - name: Check generated API types freshness
+        working-directory: backend
+        run: bun run gen:api-types:check
+
+      - name: Test
+        working-directory: backend
+        run: bun run test
+
+  build-frontend:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Inject Build Metadata
+        uses: ./.github/actions/inject-build-metadata
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: frontend
+        run: bun run build
