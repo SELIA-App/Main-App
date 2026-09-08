@@ -15,7 +15,7 @@ runs:
   using: composite
   steps:
     - name: Inject Build Metadata
-      shell: bash
+      shell: sh
       env:
         SOURCE: ${{ inputs.source }}
       run: |
