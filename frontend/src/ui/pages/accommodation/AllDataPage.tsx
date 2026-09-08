@@ -10,7 +10,6 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import {
   ARRIVAL_STATUS_LABELS,
-  BENEFACTOR_LABELS,
   DIET_LABELS,
   TRANSPORT_LABELS,
   TSHIRT_LABELS,
@@ -155,12 +154,6 @@ export function AllDataPage() {
     const size = fullById.get(r.registration.id)?.registration.tshirtSize;
     return size ? TSHIRT_LABELS[size] : "—";
   };
-  const benefactor = (r: OperationalParticipantDto): string => {
-    const reg = fullById.get(r.registration.id)?.registration;
-    if (!reg?.benefactorType) return "—";
-    const label = BENEFACTOR_LABELS[reg.benefactorType];
-    return reg.benefactorDetails ? `${label} (${reg.benefactorDetails})` : label;
-  };
   // Inference, not a literal legacy field — see the file docblock. Teacher/
   // director/chaperone rows are themselves the group's leader; a parent row
   // is themselves the parent; a student row falls back to whether a
@@ -259,7 +252,6 @@ export function AllDataPage() {
       accessorFn: (r) => accommodationLabel(r.registration.accommodationType),
       cell: asText,
     },
-    { header: "КОЙ ПЛАЩА", accessorFn: (r) => benefactor(r), cell: asText },
     { header: "ХОТЕЛ", accessorFn: (r) => r.hotel?.name ?? "—", cell: asText },
     { header: "СТАЯ", accessorFn: (r) => r.room?.label ?? "—", cell: asText },
     {

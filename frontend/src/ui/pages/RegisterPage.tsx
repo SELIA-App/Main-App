@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
 import { useMyRegistration, useRegisterForEvent } from '@/application/registrations';
 import {
+  type PaymentInfo,
   type RegistrationForm,
   type SchoolCityDto,
   type SubcategoryDto,
@@ -16,6 +17,9 @@ import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
+  resolveSubcategory,
+  transportGroupsFor,
+  transportRouteFor,
   type RegistrationFormStep,
   type RegistrationFormValue
 } from './register/registerForm';
@@ -98,55 +102,88 @@ export function clearDraft(eventId: string): void {
 }
 
 export function buildPayload(
-  v: RegistrationFormValue,
+  { me, chaperone, accommodation, transport, payment }: RegistrationFormValue,
   cities: SchoolCityDto[],
   subcategories: SubcategoryDto[],
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
-  [v, cities, subcategories, transportOptions];
-  return {} as any;
-  // const organized = v.transport.type === 'organized' && v.transport.location != null;
-  // // Only answers to the chosen route's questions go out — a draft may still
-  // // hold answers from a route the participant switched away from.
-  // const transportationOptions = organized
-  //   ? Object.fromEntries(
-  //       transportGroupsFor(transportOptions, v.transport.location)
-  //         .map(group => [group.id, v.transport.options?.[group.id]] as const)
-  //         .filter((entry): entry is readonly [string, string] => !!entry[1])
-  //     )
-  //   : null;
-  // const hasInvoiceDetails =
-  //   (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
-  //   v.payment.payerType !== 'self' &&
-  //   !(v.payment.payerType === 'school' && v.me.role === 'student');
+  const payload: RegistrationForm = {
+    participationRole: me.role!
+  };
 
-  // return {
-  //   participationRole: v.me.role! === 'principal' ? 'director' : v.me.role!,
-  //   categoryId: v.me.category!,
-  //   subcategoryId: resolveSubcategory(Number(v.me.grade!), subcategories)?.id,
-  //   grade: Number(v.me.grade!),
-  //   schoolId: v.me.school!,
-  //   region: cities.find(c => c.settlement === v.me.city)?.region,
-  //   settlement: v.me.city,
-  //   diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
-  //   tshirtSize: v.me.shirt.size,
-  //   transportationType: organized ? transportRouteFor(v.transport.location!) : 'personal',
-  //   transportationDetails: null,
-  //   transportationOptions,
-  //   accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
-  //   guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
-  //   benefactorType:
-  //     v.payment.payerType === 'self'
-  //       ? 'personal'
-  //       : v.payment.payerType === 'company'
-  //         ? 'organization'
-  //         : 'school',
-  //   benefactorEik: hasInvoiceDetails ? v.payment.invoiceDetails?.id : null,
-  //   benefactorCompanyName: hasInvoiceDetails ? v.payment.invoiceDetails?.name : null,
-  //   benefactorDetails: hasInvoiceDetails
-  //     ? `${v.payment.invoiceDetails?.address ?? ''} ${v.payment.invoiceDetails?.acountablePerson ?? ''} ${v.payment.invoiceDetails?.vat ?? ''}`
-  //     : null
-  // };
+  if (me.role === 'student') {
+    payload.categoryId = me.category;
+    payload.grade = Number(me.grade!);
+    payload.subcategoryId = resolveSubcategory(payload.grade, subcategories)?.id;
+  }
+
+  if (me.role === 'student' || me.role === 'teacher' || me.role === 'director')
+    payload.schoolId = me.school;
+
+  payload.region = cities.find(c => c.settlement === me.city)?.region;
+  payload.settlement = me.city;
+
+  if (accommodation.type === 'organized')
+    payload.diet = accommodation.food;
+
+  payload.tshirtSize = me.shirt.size;
+  payload.tshirtGender = me.shirt.gender;
+
+  if (me.role === 'student') {
+    payload.guardianType = chaperone.type;
+
+    payload.parentName = chaperone.parentName;
+    payload.parentPhoneNumber = chaperone.parentPhoneNumber;
+
+    if (chaperone.type !== 'standalone' && chaperone.type !== 'parent') {
+      payload.guardianName = chaperone.name;
+      payload.guardianPhoneNumber = chaperone.phoneNumber;
+    }
+  }
+
+  payload.transportationType = transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!);
+  if (payload.transportationType !== 'personal') {
+    const options = transportGroupsFor(transportOptions, transport.location);
+    payload.transportationOptions = Object.fromEntries(
+      options
+        .map(option => [option.id, transport.options?.[option.id]!] as const)
+        .filter(([_, value]) => value != null)
+    );
+  }
+
+  payload.accommodationType = accommodation.type;
+
+  const updatePaymentPayload = (name: 'all' | 'transport' | 'accommodation') => {
+    const value = payment[name];
+
+    const paymentPayload: PaymentInfo = { payerType: value.payerType };
+    payload.payment![name] = paymentPayload;
+
+    if (
+      value.payerType === 'grant' ||
+      (value.payerType === 'school' && me.role === 'student')
+    ) return;
+
+    paymentPayload.transactionType = value.transactionType;
+
+    if (value.payerType === 'self') return;
+
+    paymentPayload.invoiceDetails = value.invoiceDetails;
+  };
+
+  if (transport.type !== 'personal' || accommodation.type !== 'personal') {
+    payload.payment = {};
+
+    if (transport.type === 'personal') updatePaymentPayload('accommodation');
+    else if (accommodation.type === 'personal') updatePaymentPayload('transport');
+    else if (payment.type === 'unified') updatePaymentPayload('all');
+    else {
+      updatePaymentPayload('accommodation');
+      updatePaymentPayload('transport');
+    }
+  }
+
+  return payload;
 }
 
 function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
@@ -168,11 +205,11 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       loadDraft(eventId) ?? {
         me: { shirt: {} },
         chaperone: {},
-        accomodation: {},
+        accommodation: {},
         transport: {},
         payment: {
           all: { invoiceDetails: {} },
-          accomodation: { invoiceDetails: {} },
+          accommodation: { invoiceDetails: {} },
           transport: { invoiceDetails: {} }
         }
       },
@@ -220,8 +257,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return () => sub.unsubscribe();
   }, [eventId, form]);
 
-  async function loadCompanyDetails(paymentName: 'all' | 'accomodation' | 'transport') {
-    const eik = value.payment[paymentName].invoiceDetails.id;
+  async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
+    const eik = value.payment[paymentName].invoiceDetails.eik;
     if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
 
     isLoadingCompanyDetails.current = eik ?? null;
@@ -241,9 +278,9 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
       if (
         companyDetails.mol &&
-        !form.getFieldState(`payment.${paymentName}.invoiceDetails.acountablePerson`).isTouched
+        !form.getFieldState(`payment.${paymentName}.invoiceDetails.mol`).isTouched
       )
-        form.setValue(`payment.${paymentName}.invoiceDetails.acountablePerson`, companyDetails.mol);
+        form.setValue(`payment.${paymentName}.invoiceDetails.mol`, companyDetails.mol);
 
       if (companyDetails.vat && !form.getFieldState(`payment.${paymentName}.invoiceDetails.vat`).isTouched)
         form.setValue(`payment.${paymentName}.invoiceDetails.vat`, companyDetails.vat);
@@ -252,11 +289,11 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     if (isLoadingCompanyDetails.current === eik) isLoadingCompanyDetails.current = null;
   }
 
-  useEffect(() => void loadCompanyDetails('all'), [value.payment.all.invoiceDetails.id]);
+  useEffect(() => void loadCompanyDetails('all'), [value.payment.all.invoiceDetails.eik]);
 
-  useEffect(() => void loadCompanyDetails('accomodation'), [value.payment.accomodation.invoiceDetails.id]);
+  useEffect(() => void loadCompanyDetails('accommodation'), [value.payment.accommodation.invoiceDetails.eik]);
 
-  useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.id]);
+  useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
 
   async function next() {
     const nextStep = steps[stepIndex + 1];
@@ -274,6 +311,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       subcategories.data ?? [],
       transportOptions.data ?? []
     );
+    
     register.mutate(payload, {
       onSuccess: () => {
         clearDraft(eventId);

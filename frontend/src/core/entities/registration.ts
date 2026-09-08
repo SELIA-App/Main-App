@@ -9,6 +9,8 @@ export type ParticipationRole =
 
 export type Diet = "omnivore" | "no_pork" | "vegetarian";
 export type TshirtSize = "xs" | "s" | "m" | "l" | "xl" | "xxl";
+export type TshirtGender = "male" | "female";
+export type GuardianType = "standalone" | "teacher" | "parent" | "other";
 export type TransportationType =
   | "personal"
   | "organized_sofia"
@@ -19,6 +21,21 @@ export type TransportationOptions = Record<string, string>;
 export type AccommodationType = "personal" | "organized";
 export type BenefactorType = "school" | "organization" | "personal" | "none";
 export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
+
+export type PaymentInfo = {
+  payerType?: 'self' | 'school' | 'company' | 'grant';
+  transactionType?: 'bank-transfer' | 'cash';
+
+  invoiceDetails?: {
+    eik?: string;
+    name?: string;
+    address?: string;
+    vat?: string;
+    mol?: string;
+  };
+};
+
+export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo>>;
 
 export interface RegistrationDto {
   id: string;
@@ -34,15 +51,17 @@ export interface RegistrationDto {
   settlement: string | null;
   diet: Diet | null;
   tshirtSize: TshirtSize | null;
+  tshirtGender: TshirtGender | null;
+  guardianType: GuardianType | null;
+  parentName: string | null;
+  parentPhoneNumber: string | null;
+  guardianName: string | null;
+  guardianPhoneNumber: string | null;
+  guardianSubject: string | null;
+  payment?: Payment | null;
   transportationType: TransportationType | null;
-  transportationDetails: string | null;
   transportationOptions: TransportationOptions | null;
   accommodationType: AccommodationType | null;
-  benefactorType: BenefactorType | null;
-  benefactorDetails: string | null;
-  benefactorEik: string | null;
-  benefactorCompanyName: string | null;
-  guardianSubject: string | null;
   attended: boolean;
   status: RegistrationStatus;
   createdAt: string;
@@ -59,15 +78,17 @@ export interface RegistrationForm {
   settlement?: string | null;
   diet?: Diet | null;
   tshirtSize?: TshirtSize | null;
+  tshirtGender?: TshirtGender | null;
+  guardianType?: GuardianType | null;
+  parentName?: string | null;
+  parentPhoneNumber?: string | null;
+  guardianName?: string | null;
+  guardianPhoneNumber?: string | null;
+  guardianSubject?: string | null;
   transportationType?: TransportationType | null;
-  transportationDetails?: string | null;
   transportationOptions?: TransportationOptions | null;
   accommodationType?: AccommodationType | null;
-  benefactorType?: BenefactorType | null;
-  benefactorDetails?: string | null;
-  benefactorEik?: string | null;
-  benefactorCompanyName?: string | null;
-  guardianSubject?: string | null;
+  payment?: Payment | null;
 }
 
 /** Admin projection: a registration enriched with the participant's profile. */
