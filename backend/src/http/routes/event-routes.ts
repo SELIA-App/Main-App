@@ -152,7 +152,9 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Create an event",
-          description: adminScope,
+          description:
+            "Creates an event and copies hotel/room configuration from the " +
+            `most recent configured event of the same type. ${adminScope}`,
           security: bearer,
           responses: {
             201: envelope("Created event", "event", eventSchema),
@@ -164,10 +166,9 @@ export function eventRoutes(dependencies: ServerDependencies) {
         requireScopes("manage:events"),
         validateJson(createEventBodySchema, "Invalid event"),
         async (c) => {
-          const event = await createEventFn(c.req.valid("json"), {
-            eventRepository: dependencies.eventRepository,
-            eventTypeRepository: dependencies.eventTypeRepository,
-          });
+          const event = await dependencies.unitOfWork.run((scope) =>
+            createEventFn(c.req.valid("json"), scope),
+          );
           return c.json({ event }, 201);
         },
       )

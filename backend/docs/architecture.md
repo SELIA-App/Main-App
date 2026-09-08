@@ -159,6 +159,15 @@ hotel or coach. The shared read uses `requireAnyScope(...)` (one-of) instead of
 `requireScopes(...)` (all-of), because all four views render the same population
 with different columns. See `docs/logto-setup.md` for the scope table.
 
+Accommodation has no separate template tables. `hotels` is the reusable global
+catalog, while `event_hotels` (capacity/order) and `rooms` (label/capacity) are
+per-event configuration. Creating a typed event initializes that configuration
+from the most recent already-configured event of the same type, remapping the
+new event-hotel ids for its copied rooms. It copies configuration only: group
+placements, room occupants, payments and other operational state start empty.
+An untyped event, or the first configured edition of a type, starts with no
+event hotels and is configured manually through the accommodation endpoints.
+
 The placement engine itself (`app/accommodation/computePlacement.ts`) and the
 group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no
 I/O**, mirroring `computeCategoryResults` in the scoring module — snapshot in,
