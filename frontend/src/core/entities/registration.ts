@@ -23,19 +23,19 @@ export type BenefactorType = "school" | "organization" | "personal" | "none";
 export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
 
 export type PaymentInfo = {
-  payerType?: 'self' | 'school' | 'company' | 'grant';
-  transactionType?: 'bank-transfer' | 'cash';
+  payerType?: 'self' | 'school' | 'company' | 'grant' | null;
+  transactionType?: 'bank-transfer' | 'cash' | null;
 
   invoiceDetails?: {
-    eik?: string;
-    name?: string;
-    address?: string;
-    vat?: string;
-    mol?: string;
-  };
+    eik?: string | null;
+    name?: string | null;
+    address?: string | null;
+    vat?: string | null;
+    mol?: string | null;
+  } | null;
 };
 
-export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo>>;
+export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo | null>>;
 
 export interface RegistrationDto {
   id: string;
@@ -58,7 +58,7 @@ export interface RegistrationDto {
   guardianName: string | null;
   guardianPhoneNumber: string | null;
   guardianSubject: string | null;
-  payment?: Payment | null;
+  payment: Payment | null;
   transportationType: TransportationType | null;
   transportationOptions: TransportationOptions | null;
   accommodationType: AccommodationType | null;

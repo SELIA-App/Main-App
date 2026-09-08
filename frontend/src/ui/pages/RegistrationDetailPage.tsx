@@ -5,10 +5,7 @@ import { useCategories, useEvents } from '@/application/events';
 import { useCancelMyRegistration, useMyRegistration } from '@/application/registrations';
 import { useSchoolsByCity } from '@/application/schools';
 import {
-  ACCOMMODATION_LABELS,
   DIET_LABELS,
-  PARTICIPATION_ROLE_LABELS,
-  TRANSPORTATION_LABELS,
   type CategoryDto,
   type PaymentInfo,
   type RegistrationDto,
@@ -25,8 +22,8 @@ import { useAuth } from '@/ui/hooks/useAuth';
 import { useTransportOptions } from '@/application/transportOptions';
 import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
-import { accommodationLabel, payerLabel, ROLE_LABELS, roleLabel, transactionLabel, TRANSPORT_LABELS } from '../components/accommodation/labels';
-import { resolveSubcategory, transportGroupsFor } from './register/registerForm';
+import { accommodationLabel, payerLabel, roleLabel, transactionLabel, TRANSPORT_LABELS } from '../components/accommodation/labels';
+import { resolveSubcategory } from './register/registerForm';
 
 export function RegistrationDetailPage() {
   const { isAuthenticated, login } = useAuth();
