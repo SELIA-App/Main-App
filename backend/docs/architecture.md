@@ -107,8 +107,8 @@ of school groups into hotels, coaches and boarding, day-of presence/badges, and
 (pragmatically — see below) payment state. Its tables: `hotels`, `event_hotels`,
 `rooms`, `travel_groups`, `travel_group_overrides`, `placement_runs`,
 `group_placements`, `room_assignments`, `buses`, `bus_assignments`,
-`participant_logistics`, `participant_payments`. Entities live in
-`core/entities/accommodation/`.
+`transport_option_groups`, `participant_logistics`, `participant_payments`.
+Entities live in `core/entities/accommodation/`.
 
 Three shape decisions worth knowing before touching it — the full reasoning and
 the still-open questions are in
@@ -128,6 +128,22 @@ the still-open questions are in
   `boarded_at`, `arrived_at`), projected onto the UI's single status by
   `deriveArrivalStatus`. `will_attend = false` is a staff-set logistics flag and
   is deliberately **not** `registrations.status = "cancelled"`.
+
+**Transport options are per-event configuration, not code** (migration `0010`).
+A `transport_option_group` is one admin-defined question for one organised
+route (`organized_sofia` / `organized_plovdiv`) — "Кога пристигаш в Пловдив?",
+a stop, a direction — with an ordered list of `choices`. The register flow
+reads them (public `GET /events/:eventId/transport-options`) and renders one
+field per group; the participant's answers are stored on the registration as
+`transportation_options` (`{ groupId: choice }`) and validated on every
+registration write by `checkTransportOptions` (missing required answer, choice
+not offered, answer for another route → 400 with per-group `issues`). Admins
+manage the groups under `manage:events` (`POST/PATCH/DELETE
+/events/:eventId/transport-options[/:groupId]`). Deleting a group leaves
+existing answers in place as orphans — staff still want to see what people
+said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
+option groups describe the *route*, which is why they hang off the
+`transportation_type` rather than off a bus.
 
 `participant_payments` is finance state, not accommodation state. It lives here
 only because the bus and hotel views cannot function without it, and it is

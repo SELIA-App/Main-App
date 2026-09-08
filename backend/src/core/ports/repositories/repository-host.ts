@@ -26,6 +26,7 @@ import type {
   PlacementRunRepository,
   RoomAssignmentRepository,
   RoomRepository,
+  TransportOptionGroupRepository,
   TravelGroupOverrideRepository,
   TravelGroupRepository,
 } from "./accommodation-repository";
@@ -84,6 +85,9 @@ export interface RepositoryHost {
   getBusAssignmentRepository(
     databaseService: DatabaseService,
   ): BusAssignmentRepository;
+  getTransportOptionGroupRepository(
+    databaseService: DatabaseService,
+  ): TransportOptionGroupRepository;
   getParticipantLogisticsRepository(
     databaseService: DatabaseService,
   ): ParticipantLogisticsRepository;

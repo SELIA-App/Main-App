@@ -104,7 +104,21 @@ export interface EventHotelDto {
 export interface BusDto {
   id: string;
   name: string;
+  operator: string | null;
   capacity: number | null;
+  /** Which organised route this coach serves. */
+  transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+  departurePoint: string | null;
+  departsAt: string | null;
+}
+
+export interface BusInput {
+  name: string;
+  operator?: string | null;
+  capacity?: number | null;
+  transportationType: BusDto["transportationType"];
+  departurePoint?: string | null;
+  departsAt?: string | null;
 }
 
 export interface RoomDto {

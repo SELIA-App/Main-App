@@ -26,6 +26,7 @@ import {
   getPlacementRunRepository,
   getRoomAssignmentRepository,
   getRoomRepository,
+  getTransportOptionGroupRepository,
   getTravelGroupOverrideRepository,
   getTravelGroupRepository,
 } from "./accommodation-repository";
@@ -102,6 +103,9 @@ export const repositoryHost: RepositoryHost = {
   },
   getBusAssignmentRepository(databaseService: DatabaseService) {
     return getBusAssignmentRepository(databaseService);
+  },
+  getTransportOptionGroupRepository(databaseService: DatabaseService) {
+    return getTransportOptionGroupRepository(databaseService);
   },
   getParticipantLogisticsRepository(databaseService: DatabaseService) {
     return getParticipantLogisticsRepository(databaseService);

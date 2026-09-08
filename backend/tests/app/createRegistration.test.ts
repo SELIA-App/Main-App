@@ -6,7 +6,10 @@ import type {
   ParticipantRepository,
   RegistrationForm,
   RegistrationRepository,
+  TransportOptionGroup,
+  TransportOptionGroupRepository,
 } from "../../src/core";
+import { InvalidTransportOptionsError } from "../../src/app/accommodation/transportOptionFns";
 
 const openEvent = (id: string): Event =>
   ({
@@ -22,9 +25,12 @@ const form: RegistrationForm = { participationRole: "teacher" };
  * Deps where the participant already has a fixed global code, so both events
  * should resolve to it. `ensureCode` records how often it was asked.
  */
-function deps(code: string) {
+function deps(code: string, groups: TransportOptionGroup[] = []) {
   let ensureCodeCalls = 0;
   const dependencies = {
+    transportOptionGroupRepository: {
+      listByEvent: async () => groups,
+    } as unknown as TransportOptionGroupRepository,
     eventRepository: {
       get: async (id: string) => openEvent(id),
     } as unknown as EventRepository,
@@ -71,5 +77,50 @@ describe("createRegistrationFn — participant code", () => {
     );
     // The code comes from the participant, resolved per registration.
     expect(ensureCodeCalls()).toBe(2);
+  });
+});
+
+describe("createRegistrationFn — transport options", () => {
+  const arrival = {
+    id: "g-arrival",
+    eventId: "e1",
+    transportationType: "organized_plovdiv",
+    label: "Кога пристигаш в Пловдив?",
+    required: true,
+    sortOrder: 0,
+    choices: ["преди 12:00", "след 15:00"],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  } as TransportOptionGroup;
+
+  test("rejects an organised route missing a required configured answer", async () => {
+    const { dependencies } = deps("11111", [arrival]);
+    await expect(
+      createRegistrationFn(
+        {
+          subject: "u1",
+          eventId: "e1",
+          form: { ...form, transportationType: "organized_plovdiv" },
+        },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(InvalidTransportOptionsError);
+  });
+
+  test("stores the answers when they match the event's configuration", async () => {
+    const { dependencies } = deps("11111", [arrival]);
+    const reg = await createRegistrationFn(
+      {
+        subject: "u1",
+        eventId: "e1",
+        form: {
+          ...form,
+          transportationType: "organized_plovdiv",
+          transportationOptions: { "g-arrival": "след 15:00" },
+        },
+      },
+      dependencies,
+    );
+    expect(reg.transportationOptions).toEqual({ "g-arrival": "след 15:00" });
   });
 });

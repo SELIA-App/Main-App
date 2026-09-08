@@ -6,7 +6,9 @@ import {
   type Registration,
   type RegistrationForm,
   type RegistrationRepository,
+  type TransportOptionGroupRepository,
 } from "../../core";
+import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 
 export class RegistrationConflictError extends DomainError {
   readonly status = 409 as const;
@@ -40,20 +42,26 @@ interface Dependencies {
   registrationRepository: RegistrationRepository;
   eventRepository: EventRepository;
   participantRepository: ParticipantRepository;
+  transportOptionGroupRepository: TransportOptionGroupRepository;
 }
 
 /**
  * Self-registration: enrolls the authenticated participant (subject) into an
  * event. Rejects unknown events, events not open for registration (by status or
- * outside the registration window), and duplicate enrollments.
+ * outside the registration window), duplicate enrollments, and transport
+ * answers that don't match the event's configured options.
  */
 export async function createRegistrationFn(
   payload: Payload,
   dependencies: Dependencies,
 ): Promise<Registration> {
   const { subject, eventId, form, now = new Date() } = payload;
-  const { registrationRepository, eventRepository, participantRepository } =
-    dependencies;
+  const {
+    registrationRepository,
+    eventRepository,
+    participantRepository,
+    transportOptionGroupRepository,
+  } = dependencies;
 
   const event = await eventRepository.get(eventId);
   if (!event) {
@@ -68,6 +76,15 @@ export async function createRegistrationFn(
   if (event.registrationClosesAt && now > event.registrationClosesAt) {
     throw new RegistrationClosedError("Registration has closed");
   }
+
+  await assertTransportOptionsFn(
+    {
+      eventId,
+      transportationType: form.transportationType,
+      transportationOptions: form.transportationOptions,
+    },
+    { transportOptionGroupRepository },
+  );
 
   const existing = await registrationRepository.findBySubjectAndEvent(
     subject,

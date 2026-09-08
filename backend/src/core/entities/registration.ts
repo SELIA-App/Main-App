@@ -30,6 +30,18 @@ export const transportationTypeSchema = z.enum([
 ]);
 export type TransportationType = z.infer<typeof transportationTypeSchema>;
 
+/**
+ * A participant's answers to the event's admin-configured transport questions:
+ * option-group id → the chosen choice (verbatim). Defined here (not next to
+ * the option-group entity) so the entity modules import one way only; the
+ * groups themselves live in `accommodation/transport-option.ts`.
+ */
+export const transportationOptionsSchema = z.record(
+  z.uuid(),
+  z.string().trim().min(1),
+);
+export type TransportationOptions = z.infer<typeof transportationOptionsSchema>;
+
 export const accommodationTypeSchema = z.enum(["personal", "organized"]);
 export type AccommodationType = z.infer<typeof accommodationTypeSchema>;
 
@@ -63,6 +75,11 @@ export const registrationDataSchema = z.object({
   tshirtSize: tshirtSizeSchema.nullable(),
   transportationType: transportationTypeSchema.nullable(),
   transportationDetails: z.string().nullable(),
+  /**
+   * Answers to the event's admin-configured transport questions (option-group
+   * id → chosen choice). Only meaningful for an `organized_*` route.
+   */
+  transportationOptions: transportationOptionsSchema.nullable(),
   accommodationType: accommodationTypeSchema.nullable(),
   benefactorType: benefactorTypeSchema.nullable(),
   benefactorDetails: z.string().nullable(),
@@ -92,6 +109,7 @@ export const registrationFormBaseSchema = z.object({
   tshirtSize: tshirtSizeSchema.nullish(),
   transportationType: transportationTypeSchema.nullish(),
   transportationDetails: z.string().nullish(),
+  transportationOptions: transportationOptionsSchema.nullish(),
   accommodationType: accommodationTypeSchema.nullish(),
   benefactorType: benefactorTypeSchema.nullish(),
   benefactorDetails: z.string().nullish(),

@@ -1,9 +1,16 @@
-import type { CategoryDto, SchoolCityDto, SchoolDto, SubcategoryDto } from '@/core/entities';
+import {
+  TRANSPORT_ROUTE_LABELS,
+  type CategoryDto,
+  type OrganizedTransportationType,
+  type SchoolCityDto,
+  type SchoolDto,
+  type SubcategoryDto,
+  type TransportOptionGroupDto
+} from '@/core/entities';
 import { isOver18 } from '@/lib/datetime';
 import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
-  ArrowRightLeft,
   Banknote,
   Bed,
   Building2,
@@ -15,7 +22,6 @@ import {
   Landmark,
   Leaf,
   Link,
-  Mountain,
   Road,
   School,
   ShieldUser,
@@ -35,13 +41,25 @@ export const AccomodationType = ['hotel', 'standalone'] as const;
 export const FoodType = ['omnivore', 'herbivore'] as const;
 
 export const TransportType = ['organized', 'standalone'] as const;
-export const TransportDirection = ['both-ways', 'inbound', 'outbound'] as const;
 export const TransportLocation = ['sofia', 'plovdiv'] as const;
 
-export const TransportTime = {
-  sofia: ['10:00', '12:00', '16:00'],
-  plovdiv: ['10:00', '12:00']
-} as const;
+/** The registration enum value for a wizard location ("plovdiv" → "organized_plovdiv"). */
+export const transportRouteFor = (
+  location: (typeof TransportLocation)[number]
+): OrganizedTransportationType => `organized_${location}`;
+
+/**
+ * The event's configured questions for the route the participant picked — the
+ * admin decides stops/times/directions per event, nothing is hardcoded here.
+ */
+export function transportGroupsFor(
+  groups: TransportOptionGroupDto[],
+  location: (typeof TransportLocation)[number] | undefined
+): TransportOptionGroupDto[] {
+  if (location == null) return [];
+  const route = transportRouteFor(location);
+  return groups.filter(g => g.transportationType === route);
+}
 
 export const PaymentType = ['unified', 'separate'] as const;
 
@@ -95,8 +113,8 @@ export type RegistrationFormValue = {
   transport: {
     type?: (typeof TransportType)[number];
     location?: (typeof TransportLocation)[number];
-    time?: string;
-    direction?: (typeof TransportDirection)[number];
+    /** Answers keyed by transport option group id. */
+    options?: Record<string, string>;
   };
   payment: {
     type?: (typeof PaymentType)[number];
@@ -114,7 +132,8 @@ export const getRegistrationFormFields = (
   cities: UseQueryResult<NoInfer<SchoolCityDto[]>, Error>,
   schools: UseQueryResult<NoInfer<SchoolDto[]>, Error>,
   categories: UseQueryResult<NoInfer<CategoryDto[]>, Error>,
-  subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>
+  subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>,
+  transportOptions: TransportOptionGroupDto[] = []
 ): FormFields<RegistrationFormValue> => {
   const isParticipantOver18 = isOver18(birthdate);
 
@@ -459,36 +478,38 @@ export const getRegistrationFormFields = (
           placeholder: 'Изберете град…',
           hidden: value.transport.type !== 'organized',
           className: 'w-full',
-          options: [
-            { value: 'sofia', label: 'София' },
-            { value: 'plovdiv', label: 'Пловдив' }
-          ],
-          dependentFields: ['transport.time']
+          options: TransportLocation.map(location => ({
+            value: location,
+            label: TRANSPORT_ROUTE_LABELS[transportRouteFor(location)]
+          })),
+          dependentFields: ['transport.options']
         },
         {
-          type: FormFieldType.RadioCard,
-          name: 'direction',
-          label: 'В кои посоки бихте използвали транспорта?',
-          rules: { required: 'Изберете посоки за транспорт' },
+          type: FormFieldType.Group,
+          name: 'options',
+          className: 'grid gap-4 sm:grid-cols-1',
           hidden: value.transport.type !== 'organized' || value.transport.location == null,
-          options: [
-            { value: 'inbound', label: 'На отиване', icon: Mountain },
-            { value: 'outbound', label: 'На връщане', icon: House },
-            { value: 'both-ways', label: 'И в двете посоки', icon: ArrowRightLeft }
-          ]
-        },
-        {
-          type: FormFieldType.Select,
-          name: 'time',
-          label: 'Кой час за пътуване би ви бил най-удобен?',
-          rules: { required: 'Изберете час за пътуване' },
-          placeholder: 'Изберете час…',
-          className: 'w-full',
-          hidden: value.transport.type !== 'organized' || value.transport.location == null,
-          options: (TransportTime[value.transport.location!] ?? []).map(time => ({
-            value: time,
-            label: time
-          }))
+          // One field per admin-configured question for the chosen route. Few
+          // choices read best as cards; longer lists fall back to a select.
+          fields: transportGroupsFor(transportOptions, value.transport.location).map(group =>
+            group.choices.length <= 4
+              ? {
+                  type: FormFieldType.RadioCard,
+                  name: group.id,
+                  label: group.label,
+                  rules: group.required ? { required: 'Изберете отговор' } : undefined,
+                  options: group.choices.map(choice => ({ value: choice, label: choice }))
+                }
+              : {
+                  type: FormFieldType.Select,
+                  name: group.id,
+                  label: group.label,
+                  rules: group.required ? { required: 'Изберете отговор' } : undefined,
+                  placeholder: 'Изберете…',
+                  className: 'w-full',
+                  options: group.choices.map(choice => ({ value: choice, label: choice }))
+                }
+          )
         }
       ]
     },

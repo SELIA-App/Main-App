@@ -288,6 +288,10 @@ export const registrations = pgTable(
     tshirtSize: tshirtSize("tshirt_size"),
     transportationType: transportationType("transportation_type"),
     transportationDetails: text("transportation_details"),
+    /** Answers to the event's transport option groups: group id → choice. */
+    transportationOptions: jsonb("transportation_options").$type<
+      Record<string, string>
+    >(),
     accommodationType: accommodationType("accommodation_type"),
     benefactorType: benefactorType("benefactor_type"),
     benefactorDetails: text("benefactor_details"),
@@ -893,6 +897,35 @@ export const buses = pgTable(
       .defaultNow(),
   },
   (table) => [uniqueIndex("buses_event_name_unique").on(table.eventId, table.name)],
+);
+
+/**
+ * An admin-configured question asked of participants who pick an organised
+ * route (stops, departure times, directions …). Per event and per route, so
+ * nothing about a route is hardcoded in the registration form. `choices` is the
+ * ordered list of selectable answers; a registration stores the chosen one
+ * verbatim under this row's id (`registrations.transportation_options`).
+ */
+export const transportOptionGroups = pgTable(
+  "transport_option_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    transportationType: transportationType("transportation_type").notNull(),
+    label: text("label").notNull(),
+    required: boolean("required").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    choices: jsonb("choices").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("transport_option_groups_event_idx").on(table.eventId)],
 );
 
 /**

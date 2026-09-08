@@ -9,6 +9,7 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
+import type { BusInput } from "@/core/entities/accommodation";
 import type { OperationalParticipantLogistics } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
@@ -533,6 +534,48 @@ function invalidateRooms(
     // `СТАЯ` is a column on Участници, so that projection is stale too.
     qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
   ]).then(() => undefined);
+}
+
+// --- Coaches (admin inventory) ------------------------------------------------
+
+/**
+ * The full coach rows for the admin Transport tab (`manage:accommodation`).
+ * Shares {@link useBuses}'s cache key — same endpoint, same data.
+ */
+export function useEventBuses(eventId: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.buses(eventId),
+    queryFn: () => gateways.accommodation.listBuses(eventId),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
+export function useCreateBus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: BusInput) => gateways.accommodation.createBus(eventId, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+export function useUpdateBus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { busId: string; input: Partial<BusInput> }) =>
+      gateways.accommodation.updateBus(eventId, vars.busId, vars.input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+export function useDeleteBus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (busId: string) => gateways.accommodation.deleteBus(eventId, busId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
 }
 
 export function useCreateRoom(eventId: string, eventHotelId: string) {

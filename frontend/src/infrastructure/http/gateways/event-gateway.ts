@@ -62,5 +62,39 @@ export function createEventGateway(api: ApiClient): EventGateway {
         )
       ).categories;
     },
+    async listTransportOptions(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"]["transport-options"].$get({ param: { eventId } }),
+        )
+      ).transportOptions;
+    },
+    async createTransportOption(eventId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"]["transport-options"].$post({
+            param: { eventId },
+            json: input,
+          }),
+        )
+      ).transportOption;
+    },
+    async updateTransportOption(eventId, groupId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"]["transport-options"][":groupId"].$patch({
+            param: { eventId, groupId },
+            json: input,
+          }),
+        )
+      ).transportOption;
+    },
+    async deleteTransportOption(eventId, groupId) {
+      await unwrap(
+        api.events[":eventId"]["transport-options"][":groupId"].$delete({
+          param: { eventId, groupId },
+        }),
+      );
+    },
   };
 }

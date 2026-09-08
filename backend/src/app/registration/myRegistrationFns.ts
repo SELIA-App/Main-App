@@ -1,11 +1,57 @@
 import type {
   Registration,
   RegistrationRepository,
+  TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
+import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
+}
+
+/**
+ * Re-validates transport answers when an update touches the route or the
+ * answers. Merges with the stored registration so a partial edit is judged on
+ * the resulting state, and clears stale answers when the route becomes
+ * `personal`. Untouched updates skip the check, so a legacy registration
+ * (pre-options) can still edit other fields. `enforceRequired: false` is the
+ * staff mode: answers must still be real choices, but none is mandatory.
+ */
+export async function withCheckedTransportOptions<
+  T extends {
+    transportationType?: string | null;
+    transportationOptions?: Record<string, string> | null;
+  },
+>(
+  existing: Registration,
+  input: T,
+  dependencies: { transportOptionGroupRepository: TransportOptionGroupRepository },
+  { enforceRequired = true }: { enforceRequired?: boolean } = {},
+): Promise<T> {
+  const touchesRoute = "transportationType" in input;
+  const touchesOptions = "transportationOptions" in input;
+  if (!touchesRoute && !touchesOptions) return input;
+
+  const transportationType = touchesRoute
+    ? input.transportationType
+    : existing.transportationType;
+  const transportationOptions = touchesOptions
+    ? input.transportationOptions
+    : transportationType === "personal" || transportationType == null
+      ? null
+      : existing.transportationOptions;
+
+  await assertTransportOptionsFn(
+    {
+      eventId: existing.eventId,
+      transportationType,
+      transportationOptions,
+      enforceRequired,
+    },
+    dependencies,
+  );
+  return { ...input, transportationOptions: transportationOptions ?? null };
 }
 
 /** The caller's own registration for an event, or null. */
@@ -22,7 +68,9 @@ export async function getMyRegistrationFn(
 /** Edit the caller's own enrollment. Returns null if they have no registration. */
 export async function updateMyRegistrationFn(
   payload: { subject: string; eventId: string; input: UpdateMyRegistration },
-  dependencies: Dependencies,
+  dependencies: Dependencies & {
+    transportOptionGroupRepository: TransportOptionGroupRepository;
+  },
 ): Promise<Registration | null> {
   const existing =
     await dependencies.registrationRepository.findBySubjectAndEvent(
@@ -30,7 +78,12 @@ export async function updateMyRegistrationFn(
       payload.eventId,
     );
   if (!existing) return null;
-  return dependencies.registrationRepository.update(existing.id, payload.input);
+  const input = await withCheckedTransportOptions(
+    existing,
+    payload.input,
+    dependencies,
+  );
+  return dependencies.registrationRepository.update(existing.id, input);
 }
 
 /** Cancel (hard-delete) the caller's own registration so they can re-register. */

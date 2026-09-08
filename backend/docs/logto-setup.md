@@ -56,7 +56,8 @@ indicator is an identifier, not a URL that must resolve.
 Not everything is scope-gated. The endpoints fall into three tiers:
 
 - **Public (no token):** the open-event catalog (`GET /events`, `GET /events/:id`,
-  `GET /events/:id/categories`), `GET /schools`, and the API docs
+  `GET /events/:id/categories`, `GET /events/:id/transport-options`),
+  `GET /schools`, and the API docs
   (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
   scope, no role.
 - **Any logged-in user (no scope):** self-registration
@@ -94,7 +95,7 @@ you only assign roles to **admins** and **service** apps.
 |---|---|
 | `read:registrations` | Read registrations over M2M (other services / admin). |
 | `read:scores` | Read a registration's score (judges / M2M). |
-| `manage:events` | Administer events + categories, list all events. |
+| `manage:events` | Administer events + categories + per-event transport option groups, list all events. |
 | `manage:registrations` | Browse event participants (admin). |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |

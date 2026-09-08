@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import {
+  Bus,
   ClipboardCheck,
   Gavel,
   LayoutDashboard,
@@ -31,6 +32,7 @@ const TABS: {
   { to: "/admin/events/$eventSlug/scoring", label: "Scoring", icon: SlidersHorizontal },
   { to: "/admin/events/$eventSlug/jury", label: "Jury", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Results", icon: Trophy },
+  { to: "/admin/events/$eventSlug/transport", label: "Transport", icon: Bus },
   { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
 ];
 

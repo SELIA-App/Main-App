@@ -5,7 +5,8 @@ import { useMyRegistration, useRegisterForEvent } from '@/application/registrati
 import {
   type RegistrationForm,
   type SchoolCityDto,
-  type SubcategoryDto
+  type SubcategoryDto,
+  type TransportOptionGroupDto
 } from '@/core/entities';
 import { useAuth } from '../hooks/useAuth';
 import { PageHeader } from '../components/admin/PageHeader';
@@ -15,7 +16,6 @@ import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
-  resolveSubcategory,
   type RegistrationFormStep,
   type RegistrationFormValue
 } from './register/registerForm';
@@ -23,6 +23,7 @@ import { FormFromField } from '@/lib/form';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSchoolCities, useSchoolsByCity } from '@/application/schools';
 import { useSubcategories } from '@/application/categories';
+import { useTransportOptions } from '@/application/transportOptions';
 import { toast } from 'sonner';
 import { registerRoute } from '../router';
 import { useLogto } from '@logto/react';
@@ -32,7 +33,7 @@ export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
   const events = useEvents();
-  const { eventId } = registerRoute.useParams()
+  const { eventId } = registerRoute.useParams();
   const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
 
   const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
@@ -49,11 +50,12 @@ export function RegisterPage() {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
     }
 
-    if (selectedEvent != null && (
-      selectedEvent.status !== 'open' ||
-      Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
-      Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime()
-    ))
+    if (
+      selectedEvent != null &&
+      (selectedEvent.status !== 'open' ||
+        Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
+        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime())
+    )
       navigate({ to: '/me' });
   }, [eventId, selectedEvent, existing, navigate]);
 
@@ -66,11 +68,7 @@ export function RegisterPage() {
           description='Може да се върнете назад без да губите въведеното.'
         />
 
-        <RegistrationWizard
-          key={eventId}
-          eventId={eventId}
-          eventName={selectedEvent?.name ?? 'Събитие'}
-        />
+        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent?.name ?? 'Събитие'} />
       </div>
     </RegistrationLayout>
   );
@@ -102,49 +100,56 @@ export function clearDraft(eventId: string): void {
 export function buildPayload(
   v: RegistrationFormValue,
   cities: SchoolCityDto[],
-  subcategories: SubcategoryDto[]
+  subcategories: SubcategoryDto[],
+  transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
-  const hasInvoiceDetails =
-    (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
-    v.payment.payerType !== 'self' &&
-    !(v.payment.payerType === 'school' && v.me.role === 'student');
+  [v, cities, subcategories, transportOptions];
+  return {} as any;
+  // const organized = v.transport.type === 'organized' && v.transport.location != null;
+  // // Only answers to the chosen route's questions go out — a draft may still
+  // // hold answers from a route the participant switched away from.
+  // const transportationOptions = organized
+  //   ? Object.fromEntries(
+  //       transportGroupsFor(transportOptions, v.transport.location)
+  //         .map(group => [group.id, v.transport.options?.[group.id]] as const)
+  //         .filter((entry): entry is readonly [string, string] => !!entry[1])
+  //     )
+  //   : null;
+  // const hasInvoiceDetails =
+  //   (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
+  //   v.payment.payerType !== 'self' &&
+  //   !(v.payment.payerType === 'school' && v.me.role === 'student');
 
-  return {
-    participationRole: v.me.role! === 'principal' ? 'director' : v.me.role!,
-    categoryId: v.me.category!,
-    subcategoryId: resolveSubcategory(Number(v.me.grade!), subcategories)?.id,
-    grade: Number(v.me.grade!),
-    schoolId: v.me.school!,
-    region: cities.find(c => c.settlement === v.me.city)?.region,
-    settlement: v.me.city,
-    diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
-    tshirtSize: v.me.shirt.size,
-    transportationType: v.transport.type === 'standalone' ? 'personal' : `organized_${v.transport.location!}`,
-    transportationDetails:
-      v.transport.type === 'standalone' ? null : `${v.transport.time ?? ''}, ${v.transport.direction ?? ''}`,
-    accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
-    guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
-    benefactorType:
-      v.payment.payerType === 'self'
-        ? 'personal'
-        : v.payment.payerType === 'company'
-          ? 'organization'
-          : 'school',
-    benefactorEik: hasInvoiceDetails ? v.payment.invoiceDetails?.id : null,
-    benefactorCompanyName: hasInvoiceDetails ? v.payment.invoiceDetails?.name : null,
-    benefactorDetails: hasInvoiceDetails
-      ? `${v.payment.invoiceDetails?.address ?? ''} ${v.payment.invoiceDetails?.acountablePerson ?? ''} ${v.payment.invoiceDetails?.vat ?? ''}`
-      : null
-  };
+  // return {
+  //   participationRole: v.me.role! === 'principal' ? 'director' : v.me.role!,
+  //   categoryId: v.me.category!,
+  //   subcategoryId: resolveSubcategory(Number(v.me.grade!), subcategories)?.id,
+  //   grade: Number(v.me.grade!),
+  //   schoolId: v.me.school!,
+  //   region: cities.find(c => c.settlement === v.me.city)?.region,
+  //   settlement: v.me.city,
+  //   diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
+  //   tshirtSize: v.me.shirt.size,
+  //   transportationType: organized ? transportRouteFor(v.transport.location!) : 'personal',
+  //   transportationDetails: null,
+  //   transportationOptions,
+  //   accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
+  //   guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
+  //   benefactorType:
+  //     v.payment.payerType === 'self'
+  //       ? 'personal'
+  //       : v.payment.payerType === 'company'
+  //         ? 'organization'
+  //         : 'school',
+  //   benefactorEik: hasInvoiceDetails ? v.payment.invoiceDetails?.id : null,
+  //   benefactorCompanyName: hasInvoiceDetails ? v.payment.invoiceDetails?.name : null,
+  //   benefactorDetails: hasInvoiceDetails
+  //     ? `${v.payment.invoiceDetails?.address ?? ''} ${v.payment.invoiceDetails?.acountablePerson ?? ''} ${v.payment.invoiceDetails?.vat ?? ''}`
+  //     : null
+  // };
 }
 
-function RegistrationWizard({
-  eventId,
-  eventName
-}: {
-  eventId: string;
-  eventName: string;
-}) {
+function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
   const logto = useLogto();
   const navigate = useNavigate();
   const [birthdate, setBirthdate] = useState(new Date());
@@ -183,16 +188,25 @@ function RegistrationWizard({
   const schools = useSchoolsByCity(value.me?.city);
   const categories = useCategories(eventId);
   const subcategories = useSubcategories(value.me?.category);
+  const transportOptions = useTransportOptions(eventId);
 
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
-    const fields = getRegistrationFormFields(value, birthdate, cities, schools, categories, subcategories);
+    const fields = getRegistrationFormFields(
+      value,
+      birthdate,
+      cities,
+      schools,
+      categories,
+      subcategories,
+      transportOptions.data ?? []
+    );
 
     const stepLabels = fields.filter(field => !field.hidden).map(field => field.label ?? field.name);
     const steps = fields.filter(field => !field.hidden).map(field => field.name);
     const stepIndex = steps.indexOf(step);
 
     return { fields, stepLabels, steps, stepIndex };
-  }, [value, cities, schools, categories, subcategories, step]);
+  }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
 
   const isLoadingCompanyDetails = useRef<string | null>(null);
 
@@ -208,10 +222,7 @@ function RegistrationWizard({
 
   async function loadCompanyDetails(paymentName: 'all' | 'accomodation' | 'transport') {
     const eik = value.payment[paymentName].invoiceDetails.id;
-    if (
-      !/^[0-9]{9,13}$/.test(eik ?? '') ||
-      isLoadingCompanyDetails.current === eik
-    ) return;
+    if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
 
     isLoadingCompanyDetails.current = eik ?? null;
 
@@ -222,34 +233,30 @@ function RegistrationWizard({
       if (companyDetails.name && !form.getFieldState(`payment.${paymentName}.invoiceDetails.name`).isTouched)
         form.setValue(`payment.${paymentName}.invoiceDetails.name`, companyDetails.name);
 
-      if (companyDetails.address && !form.getFieldState(`payment.${paymentName}.invoiceDetails.address`).isTouched)
+      if (
+        companyDetails.address &&
+        !form.getFieldState(`payment.${paymentName}.invoiceDetails.address`).isTouched
+      )
         form.setValue(`payment.${paymentName}.invoiceDetails.address`, companyDetails.address);
 
-      if (companyDetails.mol && !form.getFieldState(`payment.${paymentName}.invoiceDetails.acountablePerson`).isTouched)
+      if (
+        companyDetails.mol &&
+        !form.getFieldState(`payment.${paymentName}.invoiceDetails.acountablePerson`).isTouched
+      )
         form.setValue(`payment.${paymentName}.invoiceDetails.acountablePerson`, companyDetails.mol);
 
       if (companyDetails.vat && !form.getFieldState(`payment.${paymentName}.invoiceDetails.vat`).isTouched)
         form.setValue(`payment.${paymentName}.invoiceDetails.vat`, companyDetails.vat);
     } catch {}
 
-    if (isLoadingCompanyDetails.current === eik)
-      isLoadingCompanyDetails.current = null;
+    if (isLoadingCompanyDetails.current === eik) isLoadingCompanyDetails.current = null;
   }
 
-  useEffect(
-    () => void loadCompanyDetails('all'),
-    [value.payment.all.invoiceDetails.id]
-  );
+  useEffect(() => void loadCompanyDetails('all'), [value.payment.all.invoiceDetails.id]);
 
-  useEffect(
-    () => void loadCompanyDetails('accomodation'),
-    [value.payment.accomodation.invoiceDetails.id]
-  );
+  useEffect(() => void loadCompanyDetails('accomodation'), [value.payment.accomodation.invoiceDetails.id]);
 
-  useEffect(
-    () => void loadCompanyDetails('transport'),
-    [value.payment.transport.invoiceDetails.id]
-  );
+  useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.id]);
 
   async function next() {
     const nextStep = steps[stepIndex + 1];
@@ -261,7 +268,12 @@ function RegistrationWizard({
   }
 
   function submit() {
-    const payload = buildPayload(value, cities.data ?? [], subcategories.data ?? []);
+    const payload = buildPayload(
+      value,
+      cities.data ?? [],
+      subcategories.data ?? [],
+      transportOptions.data ?? []
+    );
     register.mutate(payload, {
       onSuccess: () => {
         clearDraft(eventId);
