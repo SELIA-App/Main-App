@@ -206,7 +206,7 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Group,
           name: 'invoiceDetails',
           label: 'Данни за фактура',
-          className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+          className: 'grid gap-4 sm:grid-cols-1',
           hidden:
             paymentValue.payerType == null ||
             paymentValue.payerType === 'self' ||
@@ -262,7 +262,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Участие',
       name: 'me',
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       fields: [
         {
           type: FormFieldType.Select,
@@ -371,7 +371,7 @@ export const getRegistrationFormFields = (
       label: 'Придружител',
       name: 'chaperone',
       hidden: value.me.role !== 'student',
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       fields: [
         {
           type: FormFieldType.RadioCard,
@@ -429,7 +429,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Настаняване',
       name: 'accommodation',
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       fields: [
         {
           type: FormFieldType.RadioCard,
@@ -458,7 +458,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Транспорт',
       name: 'transport',
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       fields: [
         {
           type: FormFieldType.RadioCard,
@@ -487,7 +487,7 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.Group,
           name: 'options',
-          className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+          className: 'grid gap-4 sm:grid-cols-1',
           hidden: value.transport.type !== 'organized' || value.transport.location == null,
           // One field per admin-configured question for the chosen route. Few
           // choices read best as cards; longer lists fall back to a select.
@@ -517,7 +517,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Плащане',
       name: 'payment',
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       hidden: value.accommodation.type === 'personal' && value.transport.type === 'personal',
       fields: [
         {
