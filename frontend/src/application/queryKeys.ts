@@ -43,6 +43,8 @@ export const qk = {
     ["events", eventId, "hotels", eventHotelId, "rooms"] as const,
   eventHotels: (eventId: string) => ["events", eventId, "hotels"] as const,
   buses: (eventId: string) => ["events", eventId, "buses"] as const,
+  transportOptions: (eventId: string) =>
+    ["events", eventId, "transport-options"] as const,
   travelGroups: (eventId: string) =>
     ["events", eventId, "travel-groups"] as const,
   placementRuns: (eventId: string) =>

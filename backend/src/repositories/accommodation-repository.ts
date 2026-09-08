@@ -5,6 +5,9 @@ import type {
   BusRepository,
   CreateBusAssignmentInput,
   CreateBusInput,
+  CreateTransportOptionGroupInput,
+  TransportOptionGroup,
+  TransportOptionGroupRepository,
   CreateEventHotelInput,
   CreateGroupPlacementInput,
   CreateHotelInput,
@@ -353,6 +356,31 @@ export function getBusRepository(
         { field: "eventId", operator: "eq", value: eventId },
         { field: "name", operator: "eq", value: name },
       ]);
+    },
+  };
+}
+
+export function getTransportOptionGroupRepository(
+  databaseService: DatabaseService,
+): TransportOptionGroupRepository {
+  const base = getGenericRepository<
+    TransportOptionGroup,
+    CreateTransportOptionGroupInput
+  >(DatabaseTable.TRANSPORT_OPTION_GROUPS, databaseService);
+  return {
+    ...base,
+    async listByEvent(eventId: string) {
+      const groups = await base.getAll({
+        constraints: [{ field: "eventId", operator: "eq", value: eventId }],
+        orderBy: { field: "sortOrder", direction: "asc" },
+      });
+      // Route first, then the admin's order, then creation for a stable tie-break.
+      return groups.sort(
+        (a, b) =>
+          a.transportationType.localeCompare(b.transportationType) ||
+          a.sortOrder - b.sortOrder ||
+          a.createdAt.getTime() - b.createdAt.getTime(),
+      );
     },
   };
 }

@@ -145,7 +145,11 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               eventId: c.req.param("eventId"),
               input: c.req.valid("json"),
             },
-            { registrationRepository: dependencies.registrationRepository },
+            {
+              registrationRepository: dependencies.registrationRepository,
+              transportOptionGroupRepository:
+                dependencies.transportOptionGroupRepository,
+            },
           );
           if (!registration) {
             return c.json({ message: "Not registered" }, 404);
@@ -245,7 +249,11 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         async (c) => {
           const registration = await updateRegistrationFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
-            { registrationRepository: dependencies.registrationRepository },
+            {
+              registrationRepository: dependencies.registrationRepository,
+              transportOptionGroupRepository:
+                dependencies.transportOptionGroupRepository,
+            },
           );
           if (!registration) {
             return c.json({ message: "Registration not found" }, 404);

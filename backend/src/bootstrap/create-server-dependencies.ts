@@ -12,6 +12,7 @@ import type {
   PlacementRunRepository,
   RoomAssignmentRepository,
   RoomRepository,
+  TransportOptionGroupRepository,
   TravelGroupOverrideRepository,
   TravelGroupRepository,
   EventRepository,
@@ -71,6 +72,7 @@ export interface ServerDependencies {
   placementRunRepository: PlacementRunRepository;
   busRepository: BusRepository;
   busAssignmentRepository: BusAssignmentRepository;
+  transportOptionGroupRepository: TransportOptionGroupRepository;
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
 }
@@ -124,6 +126,8 @@ export function createServerDependencies(): ServerDependencies {
   const busRepository = repositoryHost.getBusRepository(databaseService);
   const busAssignmentRepository =
     repositoryHost.getBusAssignmentRepository(databaseService);
+  const transportOptionGroupRepository =
+    repositoryHost.getTransportOptionGroupRepository(databaseService);
   const participantLogisticsRepository =
     repositoryHost.getParticipantLogisticsRepository(databaseService);
   const participantPaymentRepository =
@@ -162,6 +166,7 @@ export function createServerDependencies(): ServerDependencies {
     placementRunRepository,
     busRepository,
     busAssignmentRepository,
+    transportOptionGroupRepository,
     participantLogisticsRepository,
     participantPaymentRepository,
   };

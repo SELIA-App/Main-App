@@ -18,6 +18,7 @@ import { EventScoringPage } from './pages/admin/EventScoringPage';
 import { JuryAssignmentsPage } from './pages/admin/JuryAssignmentsPage';
 import { ResultsPage } from './pages/admin/ResultsPage';
 import { EventSettingsPage } from './pages/admin/EventSettingsPage';
+import { EventTransportPage } from './pages/admin/EventTransportPage';
 import { JudgeScoringPage } from './pages/JudgeScoringPage';
 import { StyleguidePage } from './pages/StyleguidePage';
 import { PreviewPage } from './pages/PreviewPage';
@@ -138,6 +139,12 @@ const eventResultsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: 'results',
   component: ResultsPage
+});
+
+const eventTransportRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: 'transport',
+  component: EventTransportPage
 });
 
 const eventSettingsRoute = createRoute({
@@ -291,6 +298,7 @@ const routeTree = rootRoute.addChildren([
       eventScoringRoute,
       eventJuryRoute,
       eventResultsRoute,
+      eventTransportRoute,
       eventSettingsRoute
     ])
   ]),

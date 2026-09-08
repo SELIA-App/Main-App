@@ -1,5 +1,6 @@
 import type {
   BusDto,
+  BusInput,
   EventHotelDto,
   HotelBoardDto,
   HotelDto,
@@ -20,6 +21,10 @@ export interface AccommodationGateway {
 
   listEventHotels(eventId: string): Promise<EventHotelDto[]>;
   listBuses(eventId: string): Promise<BusDto[]>;
+  createBus(eventId: string, input: BusInput): Promise<BusDto>;
+  updateBus(eventId: string, busId: string, input: Partial<BusInput>): Promise<BusDto>;
+  /** 409 while passengers are still assigned to the coach. */
+  deleteBus(eventId: string, busId: string): Promise<void>;
   listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
 
   /** All hotels' board in one call (admin scope). */

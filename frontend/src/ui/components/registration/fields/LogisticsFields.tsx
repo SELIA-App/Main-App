@@ -1,10 +1,12 @@
 import type { UseFormReturn } from "react-hook-form";
 import { Bed, Bus, Car, Home } from "lucide-react";
+import { useTransportOptions } from "@/application/transportOptions";
 import {
   ACCOMMODATION_LABELS,
   DIET_LABELS,
   TRANSPORTATION_LABELS,
   TSHIRT_SIZES,
+  type TransportOptionGroupDto,
 } from "@/core/entities";
 import {
   FormControl,
@@ -24,9 +26,21 @@ import {
 } from "@/ui/components/ui/select";
 import type { Values } from "../registrationForm";
 
-export function LogisticsFields({ form }: { form: UseFormReturn<Values> }) {
+export function LogisticsFields({
+  form,
+  eventId,
+}: {
+  form: UseFormReturn<Values>;
+  eventId: string;
+}) {
   const accommodation = form.watch("accommodationType");
   const isHotel = accommodation === "organized";
+  const transportation = form.watch("transportationType");
+  // The event's admin-configured questions for the chosen organised route.
+  const transportOptions = useTransportOptions(eventId);
+  const routeGroups = (transportOptions.data ?? []).filter(
+    (g) => g.transportationType === transportation,
+  );
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -99,7 +113,11 @@ export function LogisticsFields({ form }: { form: UseFormReturn<Values> }) {
             <FormControl>
               <RadioCardGroup
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(v) => {
+                  field.onChange(v);
+                  // Answers belong to a route; switching routes starts over.
+                  form.setValue("transportationOptions", {});
+                }}
                 className="sm:grid-cols-3"
                 options={[
                   {
@@ -124,6 +142,10 @@ export function LogisticsFields({ form }: { form: UseFormReturn<Values> }) {
           </FormItem>
         )}
       />
+
+      {routeGroups.map((group) => (
+        <TransportOptionField key={group.id} form={form} group={group} />
+      ))}
 
       <FormField
         control={form.control}
@@ -171,5 +193,53 @@ export function LogisticsFields({ form }: { form: UseFormReturn<Values> }) {
         />
       )}
     </div>
+  );
+}
+
+/** One admin-configured transport question, stored under its group id. */
+function TransportOptionField({
+  form,
+  group,
+}: {
+  form: UseFormReturn<Values>;
+  group: TransportOptionGroupDto;
+}) {
+  const options = group.choices.map((choice) => ({ value: choice, label: choice }));
+  return (
+    <FormField
+      control={form.control}
+      name={`transportationOptions.${group.id}`}
+      rules={group.required ? { required: "Изберете отговор" } : undefined}
+      render={({ field }) => (
+        <FormItem className="sm:col-span-2">
+          <FormLabel>{group.label}</FormLabel>
+          {group.choices.length <= 4 ? (
+            <FormControl>
+              <RadioCardGroup
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                options={options}
+              />
+            </FormControl>
+          ) : (
+            <Select value={field.value ?? ""} onValueChange={field.onChange}>
+              <FormControl>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Изберете…" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {options.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }

@@ -207,6 +207,7 @@ declare const registrationSchema: z.ZodObject<{
         organized_plovdiv: "organized_plovdiv";
     }>>;
     transportationDetails: z.ZodNullable<z.ZodString>;
+    transportationOptions: z.ZodNullable<z.ZodRecord<z.ZodUUID, z.ZodString>>;
     accommodationType: z.ZodNullable<z.ZodEnum<{
         personal: "personal";
         organized: "organized";
@@ -262,6 +263,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
         organized_plovdiv: "organized_plovdiv";
     }>>>;
     transportationDetails: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    transportationOptions: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodUUID, z.ZodString>>>;
     accommodationType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
         personal: "personal";
         organized: "organized";
@@ -878,6 +880,34 @@ declare const upsertParticipantPaymentInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type UpsertParticipantPaymentInput = z.infer<typeof upsertParticipantPaymentInputSchema>;
 
+declare const transportOptionGroupSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    transportationType: z.ZodEnum<{
+        organized_sofia: "organized_sofia";
+        organized_plovdiv: "organized_plovdiv";
+    }>;
+    label: z.ZodString;
+    required: z.ZodBoolean;
+    sortOrder: z.ZodNumber;
+    choices: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+type TransportOptionGroup = z.infer<typeof transportOptionGroupSchema>;
+declare const createTransportOptionGroupInputSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    transportationType: z.ZodEnum<{
+        organized_sofia: "organized_sofia";
+        organized_plovdiv: "organized_plovdiv";
+    }>;
+    label: z.ZodString;
+    required: z.ZodDefault<z.ZodBoolean>;
+    sortOrder: z.ZodDefault<z.ZodNumber>;
+    choices: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+type CreateTransportOptionGroupInput = z.infer<typeof createTransportOptionGroupInputSchema>;
+
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
@@ -1277,6 +1307,10 @@ interface BusRepository extends GenericRepository<Bus, CreateBusInput> {
     listByEvent(eventId: string): Promise<Bus[]>;
     findByEventAndName(eventId: string, name: string): Promise<Bus | null>;
 }
+interface TransportOptionGroupRepository extends GenericRepository<TransportOptionGroup, CreateTransportOptionGroupInput> {
+    /** All groups of an event, ordered by route then `sortOrder`. */
+    listByEvent(eventId: string): Promise<TransportOptionGroup[]>;
+}
 interface BusAssignmentRepository extends GenericRepository<BusAssignment, CreateBusAssignmentInput> {
     listByEvent(eventId: string): Promise<BusAssignment[]>;
     listByBus(busId: string): Promise<BusAssignment[]>;
@@ -1336,6 +1370,7 @@ interface TransactionScope {
     placementRunRepository: PlacementRunRepository;
     busRepository: BusRepository;
     busAssignmentRepository: BusAssignmentRepository;
+    transportOptionGroupRepository: TransportOptionGroupRepository;
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
 }
@@ -1376,6 +1411,7 @@ interface RepositoryHost {
     getPlacementRunRepository(databaseService: DatabaseService): PlacementRunRepository;
     getBusRepository(databaseService: DatabaseService): BusRepository;
     getBusAssignmentRepository(databaseService: DatabaseService): BusAssignmentRepository;
+    getTransportOptionGroupRepository(databaseService: DatabaseService): TransportOptionGroupRepository;
     getParticipantLogisticsRepository(databaseService: DatabaseService): ParticipantLogisticsRepository;
     getParticipantPaymentRepository(databaseService: DatabaseService): ParticipantPaymentRepository;
 }
@@ -1416,6 +1452,7 @@ interface ServerDependencies {
     placementRunRepository: PlacementRunRepository;
     busRepository: BusRepository;
     busAssignmentRepository: BusAssignmentRepository;
+    transportOptionGroupRepository: TransportOptionGroupRepository;
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
 }
@@ -1984,6 +2021,114 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/transport-options": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                transportOptions: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    transportationType: "organized_sofia" | "organized_plovdiv";
+                    label: string;
+                    required: boolean;
+                    sortOrder: number;
+                    choices: string[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/transport-options": {
+        $post: {
+            input: {
+                json: {
+                    label: string;
+                    transportationType: "organized_sofia" | "organized_plovdiv";
+                    choices: string[];
+                    required?: boolean | undefined;
+                    sortOrder?: number | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                transportOption: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    transportationType: "organized_sofia" | "organized_plovdiv";
+                    label: string;
+                    required: boolean;
+                    sortOrder: number;
+                    choices: string[];
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/transport-options/:groupId": {
+        $patch: {
+            input: {
+                json: {
+                    label?: string | undefined;
+                    transportationType?: "organized_sofia" | "organized_plovdiv" | undefined;
+                    choices?: string[] | undefined;
+                    required?: boolean | undefined;
+                    sortOrder?: number | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    groupId: string;
+                };
+            };
+            output: {
+                transportOption: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    transportationType: "organized_sofia" | "organized_plovdiv";
+                    label: string;
+                    required: boolean;
+                    sortOrder: number;
+                    choices: string[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/transport-options/:groupId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    groupId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
     "/categories/:id": {
         $patch: {
             input: {
@@ -2189,6 +2334,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
                     transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationDetails?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     accommodationType?: "personal" | "organized" | null | undefined;
                     benefactorType?: "personal" | "school" | "organization" | "none" | null | undefined;
                     benefactorDetails?: string | null | undefined;
@@ -2221,6 +2367,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2274,6 +2423,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2304,6 +2456,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
                     transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationDetails?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     accommodationType?: "personal" | "organized" | null | undefined;
                     benefactorType?: "personal" | "school" | "organization" | "none" | null | undefined;
                     benefactorDetails?: string | null | undefined;
@@ -2335,6 +2488,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
                     transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationDetails?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     accommodationType?: "personal" | "organized" | null | undefined;
                     benefactorType?: "personal" | "school" | "organization" | "none" | null | undefined;
                     benefactorDetails?: string | null | undefined;
@@ -2367,6 +2521,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2444,6 +2601,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2474,6 +2634,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
                     transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationDetails?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     accommodationType?: "personal" | "organized" | null | undefined;
                     benefactorType?: "personal" | "school" | "organization" | "none" | null | undefined;
                     benefactorDetails?: string | null | undefined;
@@ -2507,6 +2668,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
                     transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationDetails?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     accommodationType?: "personal" | "organized" | null | undefined;
                     benefactorType?: "personal" | "school" | "organization" | "none" | null | undefined;
                     benefactorDetails?: string | null | undefined;
@@ -2541,6 +2703,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2583,6 +2748,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -2626,6 +2794,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                         transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                         transportationDetails: string | null;
+                        transportationOptions: {
+                            [x: string]: string;
+                        } | null;
                         accommodationType: "personal" | "organized" | null;
                         benefactorType: "personal" | "school" | "organization" | "none" | null;
                         benefactorDetails: string | null;
@@ -3358,6 +3529,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                     transportationDetails: string | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
                     accommodationType: "personal" | "organized" | null;
                     benefactorType: "personal" | "school" | "organization" | "none" | null;
                     benefactorDetails: string | null;
@@ -3886,6 +4060,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                         transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                         transportationDetails: string | null;
+                        transportationOptions: {
+                            [x: string]: string;
+                        } | null;
                         accommodationType: "personal" | "organized" | null;
                         benefactorType: "personal" | "school" | "organization" | "none" | null;
                         benefactorDetails: string | null;
@@ -3962,6 +4139,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                             transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                             transportationDetails: string | null;
+                            transportationOptions: {
+                                [x: string]: string;
+                            } | null;
                             accommodationType: "personal" | "organized" | null;
                             benefactorType: "personal" | "school" | "organization" | "none" | null;
                             benefactorDetails: string | null;
@@ -4509,6 +4689,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                             transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                             transportationDetails: string | null;
+                            transportationOptions: {
+                                [x: string]: string;
+                            } | null;
                             accommodationType: "personal" | "organized" | null;
                             benefactorType: "personal" | "school" | "organization" | "none" | null;
                             benefactorDetails: string | null;
@@ -4698,6 +4881,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                             transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
                             transportationDetails: string | null;
+                            transportationOptions: {
+                                [x: string]: string;
+                            } | null;
                             accommodationType: "personal" | "organized" | null;
                             benefactorType: "personal" | "school" | "organization" | "none" | null;
                             benefactorDetails: string | null;

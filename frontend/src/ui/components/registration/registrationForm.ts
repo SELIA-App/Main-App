@@ -3,6 +3,7 @@ import type {
   RegistrationForm,
   SchoolCityDto,
   SubcategoryDto,
+  TransportOptionGroupDto,
 } from "@/core/entities";
 
 export const SCHOOL_ROLES = ["student", "teacher", "director"];
@@ -85,6 +86,8 @@ export interface Values {
   accommodationType: string;
   transportationType: string;
   transportationDetails: string;
+  /** Answers keyed by transport option group id (organised routes only). */
+  transportationOptions: Record<string, string>;
   diet: string;
   benefactorType: string;
   benefactorEik: string;
@@ -102,6 +105,7 @@ export function toValues(r: RegistrationDto | null): Values {
     accommodationType: r?.accommodationType ?? "",
     transportationType: r?.transportationType ?? "",
     transportationDetails: r?.transportationDetails ?? "",
+    transportationOptions: r?.transportationOptions ?? {},
     diet: r?.diet ?? "",
     benefactorType: r?.benefactorType ?? "",
     benefactorEik: r?.benefactorEik ?? "",
@@ -127,6 +131,7 @@ export function buildPayload(
   v: Values,
   cities: SchoolCityDto[],
   subcategories: SubcategoryDto[],
+  transportOptions: TransportOptionGroupDto[] = [],
 ): RegistrationForm {
   const isSchoolRole = SCHOOL_ROLES.includes(v.participationRole);
   const isStudent = v.participationRole === "student";
@@ -144,6 +149,17 @@ export function buildPayload(
       ? (resolveSubcategory(grade, subcategories)?.id ?? null)
       : null;
   const s = <T,>(x: string) => (x ? (x as T) : null);
+  // Only answers to the chosen route's configured questions are sent; anything
+  // left over from a previous route (or a deleted question) is dropped.
+  const isOrganized = v.transportationType.startsWith("organized_");
+  const transportationOptions = isOrganized
+    ? Object.fromEntries(
+        transportOptions
+          .filter((g) => g.transportationType === v.transportationType)
+          .map((g) => [g.id, v.transportationOptions[g.id]] as const)
+          .filter((entry): entry is readonly [string, string] => !!entry[1]),
+      )
+    : null;
   return {
     participationRole: v.participationRole as RegistrationForm["participationRole"],
     settlement: v.city || null,
@@ -156,6 +172,7 @@ export function buildPayload(
     accommodationType: s<RegistrationForm["accommodationType"]>(v.accommodationType),
     transportationType: s<RegistrationForm["transportationType"]>(v.transportationType),
     transportationDetails: v.transportationDetails || null,
+    transportationOptions,
     diet: isHotel ? s<RegistrationForm["diet"]>(v.diet) : null,
     benefactorType: isHotel
       ? s<RegistrationForm["benefactorType"]>(v.benefactorType)

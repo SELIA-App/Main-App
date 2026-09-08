@@ -11,6 +11,7 @@ import {
   useUpdateMyRegistration,
 } from "@/application/registrations";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
+import { useTransportOptions } from "@/application/transportOptions";
 import {
   ACCOMMODATION_LABELS,
   BENEFACTOR_LABELS,
@@ -125,6 +126,17 @@ function DetailContent({
   // Resolve ids → names for the read-mode rows.
   const schools = useSchoolsByCity(r.settlement || undefined);
   const categories = useCategories(r.categoryId ? eventId : undefined);
+  const transportOptions = useTransportOptions(eventId);
+  // One row per stored answer, labelled by its (current) question. A question
+  // the admin has since removed still shows its answer, by raw id-less value.
+  const transportOptionRows = Object.entries(r.transportationOptions ?? {}).map(
+    ([groupId, answer]) => ({
+      label:
+        (transportOptions.data ?? []).find((g) => g.id === groupId)?.label ??
+        "Транспорт — избор",
+      value: answer,
+    }),
+  );
   const schoolName =
     (schools.data ?? []).find((s) => s.id === r.schoolId)?.fullName ?? null;
   const categoryName =
@@ -159,6 +171,7 @@ function DetailContent({
             ? TRANSPORTATION_LABELS[r.transportationType]
             : null,
         },
+        ...transportOptionRows,
         { label: "Детайли за транспорта", value: r.transportationDetails },
         { label: "Хранене", value: r.diet ? DIET_LABELS[r.diet] : null },
       ],
@@ -187,6 +200,7 @@ function DetailContent({
       form.getValues(),
       cities.data ?? [],
       subcategories.data ?? [],
+      transportOptions.data ?? [],
     );
     update.mutate(payload, {
       onSuccess: () => {
@@ -210,7 +224,9 @@ function DetailContent({
           {key === "participant" && (
             <ProfileFields form={form} eventId={eventId} />
           )}
-          {key === "logistics" && <LogisticsFields form={form} />}
+          {key === "logistics" && (
+            <LogisticsFields form={form} eventId={eventId} />
+          )}
           {key === "billing" && <BillingFields form={form} />}
           <div className="flex items-center gap-2 border-t pt-4">
             <Button type="submit" disabled={update.isPending}>

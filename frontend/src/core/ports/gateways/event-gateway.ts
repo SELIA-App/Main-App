@@ -1,4 +1,9 @@
-import type { CategoryDto, EventDto } from "../../entities";
+import type {
+  CategoryDto,
+  EventDto,
+  TransportOptionGroupDto,
+  TransportOptionGroupInput,
+} from "../../entities";
 import type { CreateCategoryInput } from "./category-gateway";
 
 export interface CreateEventInput {
@@ -41,4 +46,17 @@ export interface EventGateway {
   ): Promise<CategoryDto>;
   /** Materialize the event's categories from its type's defaults. */
   copyDefaultCategories(eventId: string): Promise<CategoryDto[]>;
+
+  /** Public: the event's transport questions, ordered by route then sortOrder. */
+  listTransportOptions(eventId: string): Promise<TransportOptionGroupDto[]>;
+  createTransportOption(
+    eventId: string,
+    input: TransportOptionGroupInput,
+  ): Promise<TransportOptionGroupDto>;
+  updateTransportOption(
+    eventId: string,
+    groupId: string,
+    input: Partial<TransportOptionGroupInput>,
+  ): Promise<TransportOptionGroupDto>;
+  deleteTransportOption(eventId: string, groupId: string): Promise<void>;
 }

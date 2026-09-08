@@ -5,3 +5,4 @@ export * from "./placement-engine";
 export * from "./bus";
 export * from "./logistics";
 export * from "./payment";
+export * from "./transport-option";

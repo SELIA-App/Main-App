@@ -7,7 +7,8 @@ import {
   REGISTRATION_STATUS_LABELS,
   type RegistrationForm,
   type SchoolCityDto,
-  type SubcategoryDto
+  type SubcategoryDto,
+  type TransportOptionGroupDto
 } from '@/core/entities';
 import { useAuth } from '../hooks/useAuth';
 import { PageHeader } from '../components/admin/PageHeader';
@@ -20,6 +21,8 @@ import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
   resolveSubcategory,
+  transportGroupsFor,
+  transportRouteFor,
   type RegistrationFormStep,
   type RegistrationFormValue
 } from './register/registerForm';
@@ -27,6 +30,7 @@ import { FormFromField } from '@/lib/form';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSchoolCities, useSchoolsByCity } from '@/application/schools';
 import { useSubcategories } from '@/application/categories';
+import { useTransportOptions } from '@/application/transportOptions';
 import { toast } from 'sonner';
 import { ChevronRight } from 'lucide-react';
 
@@ -165,8 +169,19 @@ export function clearDraft(eventId: string): void {
 export function buildPayload(
   v: RegistrationFormValue,
   cities: SchoolCityDto[],
-  subcategories: SubcategoryDto[]
+  subcategories: SubcategoryDto[],
+  transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
+  const organized = v.transport.type === 'organized' && v.transport.location != null;
+  // Only answers to the chosen route's questions go out — a draft may still
+  // hold answers from a route the participant switched away from.
+  const transportationOptions = organized
+    ? Object.fromEntries(
+        transportGroupsFor(transportOptions, v.transport.location)
+          .map(group => [group.id, v.transport.options?.[group.id]] as const)
+          .filter((entry): entry is readonly [string, string] => !!entry[1])
+      )
+    : null;
   const hasInvoiceDetails =
     (v.accomodation.type !== 'standalone' || v.transport.type !== 'standalone') &&
     v.payment.payerType !== 'self' &&
@@ -182,9 +197,9 @@ export function buildPayload(
     settlement: v.me.city,
     diet: v.accomodation.food === 'herbivore' ? 'vegetarian' : v.accomodation.food,
     tshirtSize: v.me.shirt.size,
-    transportationType: v.transport.type === 'standalone' ? 'personal' : `organized_${v.transport.location!}`,
-    transportationDetails:
-      v.transport.type === 'standalone' ? null : `${v.transport.time ?? ''}, ${v.transport.direction ?? ''}`,
+    transportationType: organized ? transportRouteFor(v.transport.location!) : 'personal',
+    transportationDetails: null,
+    transportationOptions,
     accommodationType: v.accomodation.type === 'standalone' ? 'personal' : 'organized',
     guardianSubject: `${v.chaperone.type} ${v.chaperone.name ?? ''} ${v.chaperone.phoneNumber ?? ''}`,
     benefactorType:
@@ -235,16 +250,24 @@ function RegistrationWizard({
   const schools = useSchoolsByCity(value.me?.city);
   const categories = useCategories(eventId);
   const subcategories = useSubcategories(value.me?.category);
+  const transportOptions = useTransportOptions(eventId);
 
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
-    const fields = getRegistrationFormFields(value, cities, schools, categories, subcategories);
+    const fields = getRegistrationFormFields(
+      value,
+      cities,
+      schools,
+      categories,
+      subcategories,
+      transportOptions.data ?? []
+    );
 
     const stepLabels = fields.filter(field => !field.hidden).map(field => field.label ?? field.name);
     const steps = fields.filter(field => !field.hidden).map(field => field.name);
     const stepIndex = steps.indexOf(step);
 
     return { fields, stepLabels, steps, stepIndex };
-  }, [value, cities, schools, categories, subcategories, step]);
+  }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
 
   useEffect(() => {
     if (steps.includes(step)) return;
@@ -266,7 +289,12 @@ function RegistrationWizard({
   }
 
   function submit() {
-    const payload = buildPayload(value, cities.data ?? [], subcategories.data ?? []);
+    const payload = buildPayload(
+      value,
+      cities.data ?? [],
+      subcategories.data ?? [],
+      transportOptions.data ?? []
+    );
     register.mutate(payload, {
       onSuccess: () => {
         clearDraft(eventId);

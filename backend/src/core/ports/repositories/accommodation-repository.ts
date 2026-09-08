@@ -11,6 +11,7 @@ import type {
   CreateRoomInput,
   CreateTravelGroupInput,
   CreateTravelGroupOverrideInput,
+  CreateTransportOptionGroupInput,
   EventHotel,
   GroupPlacement,
   Hotel,
@@ -21,6 +22,7 @@ import type {
   RoomAssignment,
   TravelGroup,
   TravelGroupOverride,
+  TransportOptionGroup,
   UpsertParticipantLogisticsInput,
   UpsertParticipantPaymentInput,
 } from "../../entities/accommodation/index";
@@ -114,6 +116,15 @@ export interface PlacementRunRepository
 export interface BusRepository extends GenericRepository<Bus, CreateBusInput> {
   listByEvent(eventId: string): Promise<Bus[]>;
   findByEventAndName(eventId: string, name: string): Promise<Bus | null>;
+}
+
+export interface TransportOptionGroupRepository
+  extends GenericRepository<
+    TransportOptionGroup,
+    CreateTransportOptionGroupInput
+  > {
+  /** All groups of an event, ordered by route then `sortOrder`. */
+  listByEvent(eventId: string): Promise<TransportOptionGroup[]>;
 }
 
 export interface BusAssignmentRepository

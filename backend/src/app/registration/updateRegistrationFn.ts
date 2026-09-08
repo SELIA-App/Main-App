@@ -1,8 +1,10 @@
 import type {
   Registration,
   RegistrationRepository,
+  TransportOptionGroupRepository,
   UpdateRegistration,
 } from "../../core";
+import { withCheckedTransportOptions } from "./myRegistrationFns";
 
 interface Payload {
   id: string;
@@ -11,12 +13,25 @@ interface Payload {
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
+  transportOptionGroupRepository: TransportOptionGroupRepository;
 }
 
-/** Admin edit of a registration (status, attendance, enrollment fields). */
+/**
+ * Admin edit of a registration (status, attendance, enrollment fields). Transport
+ * answers are re-validated against the event's options when touched, but staff
+ * may leave required questions unanswered (they're fixing data, not registering).
+ */
 export async function updateRegistrationFn(
   payload: Payload,
   dependencies: Dependencies,
 ): Promise<Registration | null> {
-  return dependencies.registrationRepository.update(payload.id, payload.input);
+  const existing = await dependencies.registrationRepository.get(payload.id);
+  if (!existing) return null;
+  const input = await withCheckedTransportOptions(
+    existing,
+    payload.input,
+    dependencies,
+    { enforceRequired: false },
+  );
+  return dependencies.registrationRepository.update(payload.id, input);
 }
