@@ -8,42 +8,62 @@ export type CompanyInfo = {
   vat: string | null;
 };
 
-async function getCompanyURL(eik: string) {
-  const req = await fetch(`https://papagal.bg/autocomplete/?query=${eik}`);
-  const result = await req.json();
+function parseAddress(rawAddress: string): string | null {
+  const rawAddressParts = rawAddress?.split('<br>').map(p => p.trim()) ?? [];
+  const addressParts: string[] = [];
 
-  const company = (result?.companies ?? []).find((c: any) => c.eik === eik);
-  return `https://papagal.bg${company?.url}`;
+  for (const addressPart of rawAddressParts) {
+    if (addressPart.startsWith('Държава:') || addressPart.startsWith('р-н')) continue;
+
+    if (addressPart.startsWith('Област:'))
+      addressParts.push(addressPart.match(/област:\s*(.+?)(,|$)/i)![1]!.trim());
+    else if (addressPart.startsWith('Населено място:'))
+      addressParts.push(addressPart.match(/населено място:\s*(.+?)(,|$)/i)![1]!.trim());
+    else if (addressParts.length > 0) {
+      addressParts.push(addressPart.match(/^(.+?)($|<|телефон\W|адрес\W|интернет\W)/ui)![1]!.trim());
+      break;
+    }
+  }
+
+  return addressParts.length === 0 ? null : addressParts.join(', ');
 }
 
 export async function getCompanyDetailsFn(eik: string): Promise<CompanyInfo | null> {
-  const url = await getCompanyURL(eik);
-  const req = await fetch(url);
-  const html = await req.text();
+  try {
+    const [vatStatus, rawInfo] = await Promise.all([
+      fetch(`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/BG/vat/${eik}`).then(req => req.json()),
+      fetch(
+        `https://portal.registryagency.bg/CR/api/Deeds/${eik}?entryDate=${encodeURIComponent(new Date().toISOString())}&loadFieldsFromAllLegalForms=false`
+      ).then(req => req.json())
+    ]);
 
-  const $ = cheerio.load(html);
+    const fields: any[] = [];
 
-  const fieldsContainer = $('.row.mt-1');
-  const labels = fieldsContainer.find('dt');
-  const values = fieldsContainer.find('dd');
+    const collectFields = (deed: any) => {
+      for (const field of deed.fields ?? []) fields.push(field);
+      for (const d of deed.groups ?? []) collectFields(d);
+    };
 
-  const fields: [string, string][] = [];
-  for (let i = 0; i < Math.min(labels.length, values.length); i++)
-    fields.push([$(labels[i]!).text().trim(), $(values[i]!).text().trim()]);
+    for (const section of rawInfo.sections) for (const deed of section.subDeeds ?? []) collectFields(deed);
 
-  const statusField = fields.find(([label]) => /статус/i.test(label));
-  if (statusField == null || !/активен/i.test(statusField[1])) return null;
+    const nameField = fields.find(f => f.nameCode === 'CR_F_2_L');
+    const addressField = fields.find(f => f.nameCode === 'CR_F_5_L');
+    const managersField = fields.find(f => f.nameCode === 'CR_F_7_L');
 
-  const nameField = fields.find(([label]) => /наименование/i.test(label));
-  const addressField = fields.find(([label]) => /седалище/i.test(label));
-  const molField = fields.find(([label]) => /представляващи/i.test(label));
-  const vatField = fields.find(([label]) => /зддс/i.test(label));
+    const nameText = nameField == null ? null : cheerio.load(nameField.htmlData)('.field-text').text();
+    const addressText =
+      addressField == null ? null : cheerio.load(addressField.htmlData)('.field-text').html();
+    const managersText =
+      managersField == null ? null : cheerio.load(managersField.htmlData)('.field-text').html();
 
-  return {
-    eik,
-    name: nameField?.[1] ?? null,
-    address: addressField?.[1].match(/(.+?)(\n|$)/)?.[1].trim() ?? null,
-    mol: molField?.[1].match(/(представител|управител):\s*(.+?)(\n|$)/i)?.[2].trim() ?? null,
-    vat: vatField?.[1].match(/да\s*\-\s*(.+?)\s+/i)?.[1] ?? null
-  };
+    return {
+      eik,
+      name: nameText?.trim() ?? null,
+      address: addressText == null ? null : parseAddress(addressText),
+      mol: managersText?.match(/^(.+?)(,|<|$)/)?.[1]?.trim() ?? null,
+      vat: vatStatus.isValid === true ? `BG${eik}` : null
+    };
+  } catch {
+    return null;
+  }
 }
