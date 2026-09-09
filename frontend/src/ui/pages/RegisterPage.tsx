@@ -31,7 +31,8 @@ import { useTransportOptions } from '@/application/transportOptions';
 import { toast } from 'sonner';
 import { registerRoute } from '../router';
 import { gateways } from '../../services/container';
-import { useIdClaims } from '../hooks/useIdClaims';
+import { useMyProfile } from '@/application/me';
+import { Skeleton } from '../components/ui/skeleton';
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
@@ -187,22 +188,24 @@ export function buildPayload(
 }
 
 function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
-  const idClaims = useIdClaims();
+  const { isAuthenticated } = useAuth();
+
+  const profile = useMyProfile(isAuthenticated);
   const navigate = useNavigate();
 
   const [step, setStep] = useState<RegistrationFormStep>('me');
 
   useEffect(() => {
-    if (idClaims == null) return;
+    if (profile.data == null) return;
 
     if (
-      idClaims.given_name == null ||
-      idClaims.middle_name == null ||
-      idClaims.family_name == null ||
-      idClaims.birthdate == null
+      profile.data.givenName == null ||
+      profile.data.middleName == null ||
+      profile.data.familyName == null ||
+      profile.data.birthdate == null
     )
       setStep('profile');
-  }, [idClaims]);
+  }, [profile.data]);
 
   const formInitialValue = useMemo(
     (): RegistrationFormValue =>
@@ -235,7 +238,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
     const fields = getRegistrationFormFields(
       value,
-      idClaims,
+      profile.data ?? null,
       cities,
       schools,
       categories,
@@ -310,13 +313,16 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }
 
   async function submit() {
-    if (value.profile.birthdate != null)
+    if (value.profile.birthdate != null) {
       await gateways.me.patchFields({
         givenName: value.profile.name.first,
         middleName: value.profile.name.middle,
         familyName: value.profile.name.last,
         birthdate: value.profile.birthdate
       });
+
+      profile.refetch();
+    }
 
     const payload = buildPayload(
       value,
@@ -334,6 +340,9 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Възникна грешка')
     });
   }
+
+  if (!isAuthenticated || profile.isPending)
+    return <Skeleton className='w-full h-100' />;
 
   return (
     <div className='overflow-hidden rounded-xl border bg-card'>

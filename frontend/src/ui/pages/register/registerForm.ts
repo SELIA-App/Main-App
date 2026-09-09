@@ -2,6 +2,7 @@ import {
   TRANSPORT_ROUTE_LABELS,
   type CategoryDto,
   type OrganizedTransportationType,
+  type ParticipantProfileDto,
   type SchoolCityDto,
   type SchoolDto,
   type SubcategoryDto,
@@ -9,7 +10,6 @@ import {
 } from '@/core/entities';
 import { isOverAge } from '@/lib/datetime';
 import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
-import type { IdClaims } from '@/ui/hooks/useIdClaims';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
   Banknote,
@@ -137,7 +137,7 @@ export type RegistrationFormStep = keyof RegistrationFormValue;
 
 export const getRegistrationFormFields = (
   value: RegistrationFormValue,
-  idClaims: IdClaims | null,
+  profile: ParticipantProfileDto | null,
   cities: UseQueryResult<NoInfer<SchoolCityDto[]>, Error>,
   schools: UseQueryResult<NoInfer<SchoolDto[]>, Error>,
   categories: UseQueryResult<NoInfer<CategoryDto[]>, Error>,
@@ -146,8 +146,8 @@ export const getRegistrationFormFields = (
 ): FormFields<RegistrationFormValue> => {
   let birthdate = new Date();
   try {
-    if (idClaims?.birthdate != null)
-      birthdate = new Date(idClaims.birthdate);
+    if (profile?.birthdate != null)
+      birthdate = new Date(profile.birthdate);
     else if (value.profile.birthdate != null)
       birthdate = new Date(value.profile.birthdate);
   } catch {}
@@ -282,11 +282,11 @@ export const getRegistrationFormFields = (
       name: 'profile',
       className: 'grid gap-4 sm:grid-cols-1',
       hidden:
-        idClaims == null || (
-          idClaims.given_name != null &&
-          idClaims.middle_name != null &&
-          idClaims.family_name != null &&
-          idClaims.birthdate != null
+        profile == null || (
+          profile.givenName != null &&
+          profile.middleName != null &&
+          profile.familyName != null &&
+          profile.birthdate != null
         ),
       fields: [
         {
