@@ -7,6 +7,10 @@ interface RateLimitEntry {
 
 const store = new Map<string, RateLimitEntry>();
 
+// Really dumb (hopefully temporary) solution to prevent a long-running memory leak
+// but shit could get critical without it
+setInterval(() => store.clear(), 24 * 60 * 60 * 1000);
+
 function getNextEntry(payload: {
   existingEntry?: RateLimitEntry;
   now: number;

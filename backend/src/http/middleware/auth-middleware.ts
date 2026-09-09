@@ -54,6 +54,7 @@ export function createAuthentication(dependencies: Dependencies) {
  */
 const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/health$/ },
+  { method: "GET", path: /^\/invoice\/company\-details\/\d+$/ },
   { method: "GET", path: /^\/openapi\.json$/ },
   { method: "GET", path: /^\/docs$/ },
   // Public catalog + reference data used by the (unauthenticated) register flow.

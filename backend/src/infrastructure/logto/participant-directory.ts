@@ -1,4 +1,4 @@
-import type { ParticipantDirectory, ParticipantProfile } from "../../core";
+import type { ParticipantDirectory, ParticipantProfile, PatchParticipantProfileFields } from "../../core";
 import type { ManagementTokenProvider } from "./management-token-provider";
 
 export interface LogtoParticipantDirectoryConfig {
@@ -227,5 +227,33 @@ export function createLogtoParticipantDirectory(
     listByScope(scopeName: string): Promise<ParticipantProfile[]> {
       return scopeCache.resolve(scopeName, () => fetchByScope(scopeName));
     },
+    async patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean> {
+      const token = await config.tokenProvider.getToken();
+      const response = await fetch(
+        `${usersEndpoint}/${encodeURIComponent(subject)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ profile: fields })
+        },
+      );
+
+      if (response.status === 404) {
+        return false;
+      }
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(
+          `Logto Management API error (${response.status}): ${detail}`,
+        );
+      }
+
+      await response.text();
+      return true;
+    }
   };
 }

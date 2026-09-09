@@ -1190,6 +1190,12 @@ interface ParticipantProfile {
     /** Extended/custom fields stored on the Logto user. */
     customData: Record<string, unknown>;
 }
+interface PatchParticipantProfileFields {
+    givenName?: string | undefined;
+    middleName?: string | undefined;
+    familyName?: string | undefined;
+    birthdate?: string | undefined;
+}
 /**
  * Reads participant identity/profile data from the source of truth (Logto),
  * keeping the ownership an implementation detail behind this interface.
@@ -1201,6 +1207,7 @@ interface ParticipantDirectory {
      * list judges). Resolved via the Management API's roles → scopes → users.
      */
     listByScope(scopeName: string): Promise<ParticipantProfile[]>;
+    patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
 }
 
 /**
@@ -1695,6 +1702,50 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/me/profile": {
+        $patch: {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 200;
+        } | {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 500;
         };
     };
 } & {

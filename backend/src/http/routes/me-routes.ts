@@ -3,13 +3,16 @@ import { describeRoute } from "hono-openapi";
 import { getAccountLinkingOptionsFn } from "../../app/account/getAccountLinkingOptionsFn";
 import { getParticipantProfileFn } from "../../app/participant/getParticipantProfileFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { bearer, envelope, errors, Tags } from "../openapi/helpers";
+import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
   participantProfileSchema,
+  patchProfileFieldsSchema,
   principalSchema,
 } from "../openapi/schemas";
 import type { AppEnv } from "../types";
+import { patchParticipantProfileFn } from "@/app/participant/patchParticipantProfileFn";
+import { requireUser } from "../middleware/auth-middleware";
 
 /**
  * Authenticated, user-facing endpoints. `/me` returns the resolved principal;
@@ -70,6 +73,44 @@ export function meRoutes(dependencies: ServerDependencies) {
           return c.json({ message: "Participant not found" }, 404);
         }
         return c.json({ profile });
+      },
+    )
+
+    .patch(
+      "/me/profile",
+      describeRoute({
+        tags: [Tags.me],
+        summary: "Patch the caller's participant profile fields",
+        description:
+          "Patches the caller's participant profile fields from Logto (source of truth).",
+        security: bearer,
+        responses: {
+          200: { description: 'The fields were patched successfully' },
+          401: errors[401](),
+          404: errors[404]("Participant"),
+          500: errors[500]()
+        },
+      }),
+      requireUser(),
+      validateJson(patchProfileFieldsSchema, "Invalid profile fields"),
+      async (c) => {
+        const principal = c.get("principal");
+        
+        try {
+          const didPatch = await patchParticipantProfileFn(
+            { subject: principal.subject, fields: c.req.valid("json") },
+            {
+              participantDirectory:
+                dependencies.serviceHost.getParticipantDirectory(),
+              loggerService: dependencies.loggerService,
+            },
+          );
+
+          // @ts-ignore
+          return didPatch ? c.body(null, 200) : c.json({ message: "Participant was not found." }, 404);
+        } catch {
+          return c.json({ message: "An internal server error occured." }, 500);
+        }
       },
     )
 

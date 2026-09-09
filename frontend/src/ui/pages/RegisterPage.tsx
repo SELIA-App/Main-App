@@ -30,8 +30,8 @@ import { useSubcategories } from '@/application/categories';
 import { useTransportOptions } from '@/application/transportOptions';
 import { toast } from 'sonner';
 import { registerRoute } from '../router';
-import { useLogto } from '@logto/react';
 import { gateways } from '../../services/container';
+import { useIdClaims } from '../hooks/useIdClaims';
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
@@ -187,22 +187,27 @@ export function buildPayload(
 }
 
 function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
-  const logto = useLogto();
+  const idClaims = useIdClaims();
   const navigate = useNavigate();
-  const [birthdate, setBirthdate] = useState(new Date());
-
-  useEffect(() => {
-    logto.getIdTokenClaims().then((claims: any) => {
-      if (claims.birthdate == null) return;
-      setBirthdate(new Date(claims.birthdate));
-    });
-  }, []);
 
   const [step, setStep] = useState<RegistrationFormStep>('me');
+
+  useEffect(() => {
+    if (idClaims == null) return;
+
+    if (
+      idClaims.given_name == null ||
+      idClaims.middle_name == null ||
+      idClaims.family_name == null ||
+      idClaims.birthdate == null
+    )
+      setStep('profile');
+  }, [idClaims]);
 
   const formInitialValue = useMemo(
     (): RegistrationFormValue =>
       loadDraft(eventId) ?? {
+        profile: { name: {} },
         me: { shirt: {} },
         chaperone: {},
         accommodation: {},
@@ -230,7 +235,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
     const fields = getRegistrationFormFields(
       value,
-      birthdate,
+      idClaims,
       cities,
       schools,
       categories,
@@ -304,7 +309,15 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     else submit();
   }
 
-  function submit() {
+  async function submit() {
+    if (value.profile.birthdate != null)
+      await gateways.me.patchFields({
+        givenName: value.profile.name.first,
+        middleName: value.profile.name.middle,
+        familyName: value.profile.name.last,
+        birthdate: value.profile.birthdate
+      });
+
     const payload = buildPayload(
       value,
       cities.data ?? [],
@@ -337,7 +350,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
         <section className='min-w-0 flex-1 p-6'>
           <Form {...form}>
-            <form className='space-y-6'>
+            <form className='space-y-6' autoComplete='off'>
               <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-primary'>
                 Стъпка {stepIndex + 1} от {steps.length}
               </div>

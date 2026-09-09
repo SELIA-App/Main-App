@@ -110,6 +110,7 @@ export const errors = {
     jsonResponse(why, errorSchema),
   404: (what = "Resource") => jsonResponse(`${what} not found`, errorSchema),
   409: (why = "Conflict") => jsonResponse(why, errorSchema),
+  500: (why = "Server error") => jsonResponse(why, errorSchema)
 };
 
 type ParamIn = "path" | "query";

@@ -18,7 +18,5 @@ export function formatDateTime(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString();
 }
 
-export function isOver18(birthdate: Date) {
-  const _18thBirthday = new Date(birthdate.getFullYear() + 18, birthdate.getMonth(), birthdate.getDate());
-  return new Date() >= _18thBirthday;
-}
+export const isOverAge = (birthdate: Date, age: number) =>
+  new Date() >= new Date(birthdate.getFullYear() + age, birthdate.getMonth(), birthdate.getDate());

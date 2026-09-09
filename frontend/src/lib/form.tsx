@@ -103,7 +103,7 @@ export function FormFromField<T extends Record<string, any>>({
   parentName?: string;
   displayGroupLabel?: boolean;
 }) {
-  const clearDependentFields = () => {
+  const clearDependentFields = (field: FormField) => {
     for (const f of field.dependentFields ?? [])
       form.resetField(f as any, {
         keepDirty: false,
@@ -147,8 +147,9 @@ export function FormFromField<T extends Record<string, any>>({
                 {...f}
                 value={f.value ?? ''}
                 type='date'
+                max={field.rules?.max as string}
                 className={field.className}
-                onChange={e => (f.onChange(e), clearDependentFields())}
+                onChange={e => (f.onChange(e), clearDependentFields(field))}
               />
             </FormControl>
           ) : field.type === FormFieldType.Text ? (
@@ -158,7 +159,7 @@ export function FormFromField<T extends Record<string, any>>({
                 {...f}
                 value={f.value ?? ''}
                 className={field.className}
-                onChange={e => (f.onChange(e), clearDependentFields())}
+                onChange={e => (f.onChange(e), clearDependentFields(field))}
               />
             </FormControl>
           ) : field.type === FormFieldType.Select ? (
@@ -166,7 +167,7 @@ export function FormFromField<T extends Record<string, any>>({
               <FormControl>
                 <Combobox
                   value={f.value ?? ''}
-                  onChange={v => (f.onChange(v), clearDependentFields())}
+                  onChange={v => (f.onChange(v), clearDependentFields(field))}
                   placeholder={field.placeholder}
                   searchPlaceholder={field.searchPlaceholder}
                   options={field.options as any}
@@ -174,7 +175,7 @@ export function FormFromField<T extends Record<string, any>>({
                 />
               </FormControl>
             ) : (
-              <Select value={f.value ?? ''} onValueChange={v => (f.onChange(v), clearDependentFields())}>
+              <Select value={f.value ?? ''} onValueChange={v => (f.onChange(v), clearDependentFields(field))}>
                 <FormControl>
                   <SelectTrigger className={field.className}>
                     <SelectValue placeholder={field.placeholder} />
@@ -193,7 +194,7 @@ export function FormFromField<T extends Record<string, any>>({
             <FormControl>
               <RadioCardGroup
                 value={f.value ?? ''}
-                onChange={v => (f.onChange(v), clearDependentFields())}
+                onChange={v => (f.onChange(v), clearDependentFields(field))}
                 className={field.className}
                 options={field.options as any}
               />

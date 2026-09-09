@@ -1,6 +1,7 @@
 import type {
   AccountLinkingOptions,
   ParticipantProfileDto,
+  PatchParticipantProfileFields,
   Principal,
 } from "../../entities";
 
@@ -14,4 +15,5 @@ export interface MeGateway {
    * CORS-readable from the browser.
    */
   getAccountLinking(): Promise<AccountLinkingOptions>;
+  patchFields(fields: PatchParticipantProfileFields): Promise<boolean>;
 }

@@ -30,6 +30,13 @@ export interface ParticipantProfile {
   customData: Record<string, unknown>;
 }
 
+export interface PatchParticipantProfileFields {
+  givenName?: string | undefined;
+  middleName?: string | undefined;
+  familyName?: string | undefined;
+  birthdate?: string | undefined;
+}
+
 /**
  * Reads participant identity/profile data from the source of truth (Logto),
  * keeping the ownership an implementation detail behind this interface.
@@ -41,4 +48,5 @@ export interface ParticipantDirectory {
    * list judges). Resolved via the Management API's roles → scopes → users.
    */
   listByScope(scopeName: string): Promise<ParticipantProfile[]>;
+  patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
 }
