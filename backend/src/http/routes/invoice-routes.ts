@@ -18,14 +18,8 @@ export function invoiceRoutes() {
       },
     }),
     async (c) => {
-      try {
-        const details = await getCompanyDetailsFn(c.req.param('companyEik'));
-        if (details == null) throw new Error();
-
-        return c.json(details);
-      } catch {
-        return c.json({ message: 'Company is either not found or is inactive' }, 404);
-      }
+      const details = await getCompanyDetailsFn(c.req.param('companyEik'));
+      return details != null ? c.json(details) : c.json({ message: 'Company is either not found or is inactive' }, 404);
     },
   );
 }

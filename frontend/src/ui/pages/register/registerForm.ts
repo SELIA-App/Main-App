@@ -7,8 +7,9 @@ import {
   type SubcategoryDto,
   type TransportOptionGroupDto
 } from '@/core/entities';
-import { isOver18 } from '@/lib/datetime';
+import { isOverAge } from '@/lib/datetime';
 import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
+import type { IdClaims } from '@/ui/hooks/useIdClaims';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
   Banknote,
@@ -88,6 +89,14 @@ export type PaymentFormValue = {
 };
 
 export type RegistrationFormValue = {
+  profile: {
+    name: {
+      first?: string;
+      middle?: string;
+      last?: string;
+    };
+    birthdate?: string;
+  };
   me: {
     city?: string;
     role?: (typeof RegistrationRole)[number];
@@ -128,14 +137,23 @@ export type RegistrationFormStep = keyof RegistrationFormValue;
 
 export const getRegistrationFormFields = (
   value: RegistrationFormValue,
-  birthdate: Date,
+  idClaims: IdClaims | null,
   cities: UseQueryResult<NoInfer<SchoolCityDto[]>, Error>,
   schools: UseQueryResult<NoInfer<SchoolDto[]>, Error>,
   categories: UseQueryResult<NoInfer<CategoryDto[]>, Error>,
   subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>,
   transportOptions: TransportOptionGroupDto[] = []
 ): FormFields<RegistrationFormValue> => {
-  const isParticipantOver18 = isOver18(birthdate);
+  let birthdate = new Date();
+  try {
+    if (idClaims?.birthdate != null)
+      birthdate = new Date(idClaims.birthdate);
+    else if (value.profile.birthdate != null)
+      birthdate = new Date(value.profile.birthdate);
+  } catch {}
+
+  const isParticipantOver18 = isOverAge(birthdate, 18);
+  const isParticipantOver20 = isOverAge(birthdate, 20);
 
   const gradeOptions: SelectOption<string>[] =
     subcategories.data
@@ -167,7 +185,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       name,
       label: `Плащане на ${subject}`,
-      className: 'grid gap-4 sm:grid-cols-1 space-y-10',
+      className: 'grid gap-4 sm:grid-cols-1',
       hidden,
       fields: [
         {
@@ -260,6 +278,60 @@ export const getRegistrationFormFields = (
   return [
     {
       type: FormFieldType.Group,
+      label: 'Профил',
+      name: 'profile',
+      className: 'grid gap-4 sm:grid-cols-1',
+      hidden:
+        idClaims == null || (
+          idClaims.given_name != null &&
+          idClaims.middle_name != null &&
+          idClaims.family_name != null &&
+          idClaims.birthdate != null
+        ),
+      fields: [
+        {
+          type: FormFieldType.Group,
+          name: 'name',
+          className: 'grid gap-4 sm:grid-cols-3 items-start',
+          fields: [
+            {
+              type: FormFieldType.Text,
+              label: 'Собствено име',
+              name: 'first',
+              rules: { required: 'Въведете вашето собствено име на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              placeholder: 'Мария'
+            },
+            {
+              type: FormFieldType.Text,
+              label: 'Бащино име',
+              name: 'middle',
+              rules: { required: 'Въведете вашето бащино име на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              placeholder: 'Димитрова'
+            },
+            {
+              type: FormFieldType.Text,
+              label: 'Фамилия',
+              name: 'last',
+              rules: { required: 'Въведете вашата фамилия на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              placeholder: 'Карапеева'
+            }
+          ]
+        },
+        {
+          type: FormFieldType.Date,
+          name: 'birthdate',
+          className: 'w-full',
+          label: 'Рожденна дата',
+          rules: {
+            required: 'Въведете вашата рожденна дата',
+            max: new Date().toISOString().split('T')[0]
+          },
+          dependentFields: ['me.role']
+        }
+      ]
+    },
+    {
+      type: FormFieldType.Group,
       label: 'Участие',
       name: 'me',
       className: 'grid gap-4 sm:grid-cols-1',
@@ -286,7 +358,7 @@ export const getRegistrationFormFields = (
           placeholder: 'Изберете роля…',
           className: 'w-full',
           options: [
-            { label: 'Ученик', value: 'student' },
+            ...(!isParticipantOver20 ? [{ label: 'Ученик', value: 'student' }] as const : []),
             ...(isParticipantOver18
               ? ([
                   { label: 'Учител', value: 'teacher' },
@@ -517,7 +589,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Плащане',
       name: 'payment',
-      className: 'grid gap-4 sm:grid-cols-1',
+      className: 'grid gap-4 sm:grid-cols-1 space-y-4',
       hidden: value.accommodation.type === 'personal' && value.transport.type === 'personal',
       fields: [
         {

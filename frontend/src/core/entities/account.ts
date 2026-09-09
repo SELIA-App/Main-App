@@ -32,3 +32,10 @@ export interface AccountLinkingOptions {
   available: boolean;
   connectors: SocialConnectorInfo[];
 }
+
+export interface PatchParticipantProfileFields {
+  givenName?: string | undefined;
+  middleName?: string | undefined;
+  familyName?: string | undefined;
+  birthdate?: string | undefined;
+}

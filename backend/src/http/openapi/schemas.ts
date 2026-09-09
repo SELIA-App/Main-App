@@ -37,6 +37,13 @@ export const companyDetailsSchema = z.object({
   var: z.string().nullable()
 });
 
+export const patchProfileFieldsSchema = z.object({
+  givenName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
+  middleName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
+  familyName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
+  birthdate: z.iso.date().optional()
+});
+
 /** `SchoolCity` — src/core/ports/repositories/school-repository.ts */
 export const schoolCitySchema = z.object({
   settlement: z.string(),
