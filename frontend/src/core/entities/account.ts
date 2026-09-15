@@ -26,6 +26,18 @@ export interface AccountSummary {
 
 export type AccountIdentifierType = "email" | "phone";
 
+/** Logto stores phone identifiers as country-code-prefixed digits without `+`. */
+export function toLogtoIdentifierValue({
+  type,
+  value,
+}: {
+  type: AccountIdentifierType;
+  value: string;
+}): string {
+  const trimmed = value.trim();
+  return type === "phone" ? trimmed.replace(/^\+/, "") : trimmed;
+}
+
 /**
  * Whether self-service linking is usable + the connectors to offer. Served by
  * the registration backend (same origin) rather than read from Logto's
