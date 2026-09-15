@@ -85,7 +85,7 @@ export function meRoutes(dependencies: ServerDependencies) {
           "Patches the caller's participant profile fields from Logto (source of truth).",
         security: bearer,
         responses: {
-          200: { description: 'The fields were patched successfully' },
+          204: { description: "The fields were patched successfully" },
           401: errors[401](),
           404: errors[404]("Participant"),
           500: errors[500]()
@@ -106,8 +106,9 @@ export function meRoutes(dependencies: ServerDependencies) {
             },
           );
 
-          // @ts-ignore
-          return didPatch ? c.body(null, 200) : c.json({ message: "Participant was not found." }, 404);
+          return didPatch
+            ? c.body(null, 204)
+            : c.json({ message: "Participant was not found." }, 404);
         } catch {
           return c.json({ message: "An internal server error occured." }, 500);
         }
