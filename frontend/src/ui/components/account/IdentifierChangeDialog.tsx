@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import type { AccountIdentifierType } from "@/core/entities";
+import {
+  toLogtoIdentifierValue,
+  type AccountIdentifierType,
+} from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { Field } from "../Field";
@@ -48,10 +51,11 @@ export function IdentifierChangeDialog({
     setError(null);
   }, [open, type]);
 
-  const normalizedValue = value.trim();
+  const displayValue = value.trim();
+  const identifierValue = toLogtoIdentifierValue({ type, value });
   const isValid = isEmail
-    ? EMAIL_PATTERN.test(normalizedValue)
-    : E164_PHONE_PATTERN.test(normalizedValue);
+    ? EMAIL_PATTERN.test(displayValue)
+    : E164_PHONE_PATTERN.test(displayValue);
 
   function fail({ reason, fallback }: { reason: unknown; fallback: string }) {
     setError(reason instanceof ApiError ? reason.message : fallback);
@@ -64,7 +68,7 @@ export function IdentifierChangeDialog({
       setNewVerificationId(
         await gateways.account.sendIdentifierVerificationCode({
           type,
-          value: normalizedValue,
+          value: identifierValue,
         }),
       );
     } catch (reason) {
@@ -81,13 +85,13 @@ export function IdentifierChangeDialog({
     try {
       const verifiedIdentifierId = await gateways.account.verifyIdentifierCode({
         type,
-        value: normalizedValue,
+        value: identifierValue,
         verificationId: newVerificationId,
         code: code.trim(),
       });
       await gateways.account.updatePrimaryIdentifier({
         type,
-        value: normalizedValue,
+        value: identifierValue,
         identityVerificationRecordId,
         newIdentifierVerificationRecordId: verifiedIdentifierId,
       });
@@ -107,7 +111,7 @@ export function IdentifierChangeDialog({
           <DialogTitle>Промяна на {isEmail ? "имейл" : "телефон"}</DialogTitle>
           <DialogDescription>
             {newVerificationId
-              ? `Въведете кода, изпратен до ${normalizedValue}.`
+              ? `Въведете кода, изпратен до ${displayValue}.`
               : `Новият ${isEmail ? "имейл" : "телефон"} ще бъде запазен след потвърждение с код.`}
           </DialogDescription>
         </DialogHeader>
