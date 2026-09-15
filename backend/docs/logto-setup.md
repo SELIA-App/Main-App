@@ -194,9 +194,12 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
 **Account API**. Prerequisites, in the Logto Console / SPA app:
 
 - **Account API on.** Console → **Sign-in & account → Account center**: toggle
-  **Enable Account API** and set **Social identities** permission to **Edit**.
-  If either is off, the backend reports `available: false` and the SPA shows a
-  “not enabled” notice instead of link buttons.
+  **Enable Account API** and set **Email address**, **Phone number**, and
+  **Social identities** permissions to **Edit**. Email and phone changes use
+  Logto's verification-code flow; social identities use the linking flow below.
+  If Account API or social editing is off, the backend reports
+  `available: false` and the SPA shows a “not enabled” notice instead of social
+  link buttons.
 - **`Identities` user scope.** The SPA requests `UserScope.Identities` (plus
   `Profile`, `Email`, `Phone`) — see `frontend/src/infrastructure/auth/logtoConfig.ts`.
   These are OIDC **user** scopes, not API-resource scopes, so they're not in the
@@ -205,11 +208,12 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
 - **Redirect URI.** The social-link handshake returns to the SPA at
   `${origin}/account/link-callback` — add it to the SPA application's allowed
   redirect URIs alongside `${origin}/callback`.
-- **Identity verification.** Linking/unlinking is a *sensitive* change: Logto
-  requires the user to re-verify (password, or an email code) to mint a
-  `logto-verification-id`. The email path needs a working email connector; the
-  password path needs the user to have a password. The `/account` UI offers
-  whichever the account supports.
+- **Identity verification.** Linking/unlinking and changing an email or phone
+  are *sensitive* changes: Logto requires the user to re-verify (password,
+  email code, or SMS code) to mint a `logto-verification-id`. A new email or
+  phone is then verified with a second code before it is bound. The code paths
+  need working email/SMS connectors; the password path needs the user to have
+  a password. The `/account` UI offers whichever methods the account supports.
 
 ### Why one read is proxied through this backend
 

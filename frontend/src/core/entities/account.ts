@@ -20,8 +20,11 @@ export interface LinkedIdentity {
 export interface AccountSummary {
   hasPassword: boolean;
   primaryEmail: string | null;
+  primaryPhone: string | null;
   identities: LinkedIdentity[];
 }
+
+export type AccountIdentifierType = "email" | "phone";
 
 /**
  * Whether self-service linking is usable + the connectors to offer. Served by

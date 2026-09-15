@@ -1,5 +1,6 @@
 import {
   TRANSPORT_ROUTE_LABELS,
+  CYRILLIC_NAME_PATTERN,
   type CategoryDto,
   type OrganizedTransportationType,
   type ParticipantProfileDto,
@@ -298,21 +299,21 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               label: 'Собствено име',
               name: 'first',
-              rules: { required: 'Въведете вашето собствено име на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              rules: { required: 'Въведете вашето собствено име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
               placeholder: 'Мария'
             },
             {
               type: FormFieldType.Text,
               label: 'Бащино име',
               name: 'middle',
-              rules: { required: 'Въведете вашето бащино име на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              rules: { required: 'Въведете вашето бащино име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
               placeholder: 'Димитрова'
             },
             {
               type: FormFieldType.Text,
               label: 'Фамилия',
               name: 'last',
-              rules: { required: 'Въведете вашата фамилия на кирилица', pattern: /^[А-Яа-я\-\s]+$/ },
+              rules: { required: 'Въведете вашата фамилия на кирилица', pattern: CYRILLIC_NAME_PATTERN },
               placeholder: 'Карапеева'
             }
           ]

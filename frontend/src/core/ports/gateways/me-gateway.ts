@@ -15,5 +15,5 @@ export interface MeGateway {
    * CORS-readable from the browser.
    */
   getAccountLinking(): Promise<AccountLinkingOptions>;
-  patchFields(fields: PatchParticipantProfileFields): Promise<boolean>;
+  patchFields(fields: PatchParticipantProfileFields): Promise<void>;
 }

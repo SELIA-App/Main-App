@@ -1,3 +1,5 @@
+export const CYRILLIC_NAME_PATTERN = /^[А-Яа-яЁёЍѝ\-\s]+$/;
+
 export interface ParticipantProfileDto {
   id: string;
   username: string | null;

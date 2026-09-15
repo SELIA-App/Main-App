@@ -39,6 +39,12 @@ function createTtlCache<T>(ttlMs: number) {
   }
 
   return {
+    clear(): void {
+      entries.clear();
+    },
+    delete(key: string): void {
+      entries.delete(key);
+    },
     resolve(key: string, load: () => Promise<T>): Promise<T> {
       if (ttlMs <= 0) return load();
 
@@ -253,6 +259,8 @@ export function createLogtoParticipantDirectory(
       }
 
       await response.text();
+      profileCache.delete(subject);
+      scopeCache.clear();
       return true;
     }
   };
