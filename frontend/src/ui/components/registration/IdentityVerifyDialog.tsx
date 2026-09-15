@@ -14,7 +14,7 @@ import {
 import { Field } from "../Field";
 import { Input } from "../ui/input";
 
-type Method = "password" | "email";
+type Method = "password" | "email" | "phone";
 
 /**
  * Sensitive Account API changes (linking/unlinking an identity) require the
@@ -40,27 +40,35 @@ export function IdentityVerifyDialog({
 }) {
   const canPassword = account.hasPassword;
   const canEmail = !!account.primaryEmail;
+  const canPhone = !!account.primaryPhone;
 
-  const [method, setMethod] = useState<Method>(canPassword ? "password" : "email");
+  const defaultMethod: Method = canPassword
+    ? "password"
+    : canEmail
+      ? "email"
+      : "phone";
+  const [method, setMethod] = useState<Method>(defaultMethod);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [codeVerificationId, setCodeVerificationId] = useState<string | null>(null);
+  const [codeVerificationId, setCodeVerificationId] = useState<string | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Reset transient state whenever the dialog (re)opens.
   useEffect(() => {
     if (open) {
-      setMethod(canPassword ? "password" : "email");
+      setMethod(defaultMethod);
       setPassword("");
       setCode("");
       setCodeVerificationId(null);
       setError(null);
       setBusy(false);
     }
-  }, [open, canPassword]);
+  }, [open, defaultMethod]);
 
-  const fail = (err: unknown, fallback: string) =>
+  const fail = ({ err, fallback }: { err: unknown; fallback: string }) =>
     setError(err instanceof ApiError ? err.message : fallback);
 
   async function finish(recordId: string) {
@@ -72,43 +80,60 @@ export function IdentityVerifyDialog({
     setBusy(true);
     setError(null);
     try {
-      await finish(await gateways.account.verifyPassword(password));
+      await finish(await gateways.account.verifyPassword({ password }));
     } catch (err) {
-      fail(err, "Verification failed. Check your password and try again.");
+      fail({
+        err,
+        fallback: "Потвърждението е неуспешно. Проверете паролата си.",
+      });
     } finally {
       setBusy(false);
     }
   }
 
   async function sendCode() {
-    if (!account.primaryEmail) return;
+    const value =
+      method === "email" ? account.primaryEmail : account.primaryPhone;
+    if (!value || method === "password") return;
     setBusy(true);
     setError(null);
     try {
       setCodeVerificationId(
-        await gateways.account.sendEmailVerificationCode(account.primaryEmail),
+        await gateways.account.sendIdentifierVerificationCode({
+          type: method,
+          value,
+        }),
       );
     } catch (err) {
-      fail(err, "Could not send the verification code.");
+      fail({
+        err,
+        fallback: "Кодът за потвърждение не можа да бъде изпратен.",
+      });
     } finally {
       setBusy(false);
     }
   }
 
   async function submitCode() {
-    if (!account.primaryEmail || !codeVerificationId) return;
+    const value =
+      method === "email" ? account.primaryEmail : account.primaryPhone;
+    if (!value || method === "password" || !codeVerificationId) return;
     setBusy(true);
     setError(null);
     try {
       await finish(
-        await gateways.account.verifyEmailCode({
-          email: account.primaryEmail,
+        await gateways.account.verifyIdentifierCode({
+          type: method,
+          value,
           verificationId: codeVerificationId,
           code: code.trim(),
         }),
       );
     } catch (err) {
-      fail(err, "That code didn't match. Request a new one and try again.");
+      fail({
+        err,
+        fallback: "Кодът не съвпада. Поискайте нов код и опитайте отново.",
+      });
     } finally {
       setBusy(false);
     }
@@ -120,44 +145,52 @@ export function IdentityVerifyDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {description ?? "Confirm it's you before changing sign-in methods."}
+            {description ?? "Потвърдете самоличността си преди промяната."}
           </DialogDescription>
         </DialogHeader>
 
-        {!canPassword && !canEmail ? (
+        {!canPassword && !canEmail && !canPhone ? (
           <p className="text-sm text-muted-foreground">
-            Your account has no password or verified email to confirm your
-            identity with. Add one in the Logto account center first.
+            Профилът няма парола, потвърден имейл или телефон, с които да
+            потвърдите самоличността си.
           </p>
         ) : method === "password" ? (
           <div className="grid gap-4">
-            <Field label="Password" htmlFor="verify-password">
+            <Field label="Парола" htmlFor="verify-password">
               <Input
                 id="verify-password"
                 type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && password && submitPassword()}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && password && submitPassword()
+                }
               />
             </Field>
-            {canEmail ? (
+            {canEmail || canPhone ? (
               <button
                 type="button"
                 className="justify-self-start text-sm text-primary hover:underline"
-                onClick={() => setMethod("email")}
+                onClick={() => setMethod(canEmail ? "email" : "phone")}
               >
-                Verify by email code instead
+                Потвърди с код по {canEmail ? "имейл" : "SMS"}
               </button>
             ) : null}
           </div>
         ) : (
           <div className="grid gap-4">
             <p className="text-sm text-muted-foreground">
-              We'll send a code to <strong>{account.primaryEmail}</strong>.
+              Ще изпратим код до{" "}
+              <strong>
+                {method === "email"
+                  ? account.primaryEmail
+                  : account.primaryPhone}
+              </strong>
+              .
             </p>
             {codeVerificationId ? (
-              <Field label="Verification code" htmlFor="verify-code">
+              <Field label="Код за потвърждение" htmlFor="verify-code">
                 <Input
                   id="verify-code"
                   inputMode="numeric"
@@ -173,7 +206,32 @@ export function IdentityVerifyDialog({
                 className="justify-self-start text-sm text-primary hover:underline"
                 onClick={() => setMethod("password")}
               >
-                Use password instead
+                Използвай парола
+              </button>
+            ) : null}
+            {method === "email" && canPhone ? (
+              <button
+                type="button"
+                className="justify-self-start text-sm text-primary hover:underline"
+                onClick={() => {
+                  setMethod("phone");
+                  setCodeVerificationId(null);
+                  setCode("");
+                }}
+              >
+                Потвърди с код по SMS
+              </button>
+            ) : method === "phone" && canEmail ? (
+              <button
+                type="button"
+                className="justify-self-start text-sm text-primary hover:underline"
+                onClick={() => {
+                  setMethod("email");
+                  setCodeVerificationId(null);
+                  setCode("");
+                }}
+              >
+                Потвърди с код по имейл
               </button>
             ) : null}
           </div>
@@ -182,20 +240,27 @@ export function IdentityVerifyDialog({
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
+            Отказ
           </Button>
           {method === "password" ? (
             <Button onClick={submitPassword} disabled={busy || !password}>
-              {busy ? "Verifying…" : "Verify"}
+              {busy ? "Потвърждаване…" : "Потвърди"}
             </Button>
           ) : !codeVerificationId ? (
-            <Button onClick={sendCode} disabled={busy || !canEmail}>
-              {busy ? "Sending…" : "Send code"}
+            <Button
+              onClick={sendCode}
+              disabled={busy || (method === "email" ? !canEmail : !canPhone)}
+            >
+              {busy ? "Изпращане…" : "Изпрати код"}
             </Button>
           ) : (
             <Button onClick={submitCode} disabled={busy || !code}>
-              {busy ? "Verifying…" : "Verify"}
+              {busy ? "Потвърждаване…" : "Потвърди"}
             </Button>
           )}
         </DialogFooter>

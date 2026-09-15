@@ -1,4 +1,4 @@
-import type { AccountSummary } from "../../entities";
+import type { AccountIdentifierType, AccountSummary } from "../../entities";
 
 /** Result of kicking off a social link: where to send the user + the record to resume with. */
 export interface SocialVerification {
@@ -23,15 +23,27 @@ export interface AccountGateway {
 
   // --- Identity verification (produces the `logto-verification-id`) ---
   /** Verify by password; resolves to a verification record id. */
-  verifyPassword(password: string): Promise<string>;
-  /** Send an email verification code; resolves to the pending record id. */
-  sendEmailVerificationCode(email: string): Promise<string>;
-  /** Confirm the emailed code; resolves to a verified record id. */
-  verifyEmailCode(input: {
-    email: string;
+  verifyPassword(input: { password: string }): Promise<string>;
+  /** Send a verification code to an email address or phone number. */
+  sendIdentifierVerificationCode(input: {
+    type: AccountIdentifierType;
+    value: string;
+  }): Promise<string>;
+  /** Confirm an email/SMS code; resolves to a verified record id. */
+  verifyIdentifierCode(input: {
+    type: AccountIdentifierType;
+    value: string;
     verificationId: string;
     code: string;
   }): Promise<string>;
+
+  /** Bind a code-verified email/phone after the current account was re-verified. */
+  updatePrimaryIdentifier(input: {
+    type: AccountIdentifierType;
+    value: string;
+    identityVerificationRecordId: string;
+    newIdentifierVerificationRecordId: string;
+  }): Promise<void>;
 
   // --- Social linking ---
   /** Begin linking a social identity; returns the authorization URI to redirect to. */

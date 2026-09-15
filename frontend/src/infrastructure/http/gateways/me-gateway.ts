@@ -19,12 +19,7 @@ export function createMeGateway(api: ApiClient): MeGateway {
       return (await unwrap(api.me.account.linking.$get())).linking;
     },
     async patchFields(fields) {
-      try {
-        await unwrap(api.me.profile.$patch({ json: fields }));
-        return true;
-      } catch {
-        return false;
-      }
+      await unwrap(api.me.profile.$patch({ json: fields }));
     }
   };
 }

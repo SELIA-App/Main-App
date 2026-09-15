@@ -1,15 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, LogIn, Unlink } from "lucide-react";
+import { Link2, LogIn, Mail, Pencil, Phone, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { useAccount, useAccountLinking } from "@/application/account";
+import { useMyProfile, useUpdateMyProfile } from "@/application/me";
 import { qk } from "@/application/queryKeys";
-import type { SocialConnectorInfo } from "@/core/entities";
+import type {
+  AccountIdentifierType,
+  SocialConnectorInfo,
+} from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useAuth } from "../hooks/useAuth";
 import { RegistrationLayout } from "../components/RegistrationLayout";
 import { IdentityVerifyDialog } from "../components/registration/IdentityVerifyDialog";
+import { IdentifierChangeDialog } from "../components/account/IdentifierChangeDialog";
+import {
+  ProfileDetailsForm,
+  type ProfileDetailsFormValue,
+} from "../components/account/ProfileDetailsForm";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -21,12 +30,16 @@ import {
 import { Badge } from "../components/ui/badge";
 import { PageHeader } from "../components/admin/PageHeader";
 import { SectionCard } from "../components/ui/section-card";
-import {
-  LINK_CALLBACK_PATH,
-  stashPendingLink,
-} from "../lib/socialLink";
+import { LINK_CALLBACK_PATH, stashPendingLink } from "../lib/socialLink";
 
-type PendingAction = { kind: "link" | "unlink"; connector: SocialConnectorInfo };
+type PendingAction =
+  | { kind: "link" | "unlink"; connector: SocialConnectorInfo }
+  | { kind: "identifier"; type: AccountIdentifierType };
+
+type IdentifierChange = {
+  type: AccountIdentifierType;
+  identityVerificationRecordId: string;
+};
 
 export function AccountPage() {
   const { isAuthenticated, isLoading, login } = useAuth();
@@ -34,9 +47,18 @@ export function AccountPage() {
 
   const linking = useAccountLinking(isAuthenticated);
   const account = useAccount(isAuthenticated);
+  const profile = useMyProfile(isAuthenticated);
+  const updateProfile = useUpdateMyProfile();
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [verifyOpen, setVerifyOpen] = useState(false);
+  const [identifierChange, setIdentifierChange] =
+    useState<IdentifierChange | null>(null);
+  const [identifierOpen, setIdentifierOpen] = useState(false);
+
+  useEffect(() => {
+    if (!verifyOpen && identifierChange) setIdentifierOpen(true);
+  }, [identifierChange, verifyOpen]);
 
   if (!isLoading && !isAuthenticated) {
     return (
@@ -72,6 +94,14 @@ export function AccountPage() {
 
   async function onVerified(verificationRecordId: string) {
     if (!pending) return;
+    if (pending.kind === "identifier") {
+      setIdentifierChange({
+        type: pending.type,
+        identityVerificationRecordId: verificationRecordId,
+      });
+      return;
+    }
+
     const { kind, connector } = pending;
 
     if (kind === "unlink") {
@@ -84,7 +114,9 @@ export function AccountPage() {
         toast.success(`${connector.name} е отвързан.`);
       } catch (err) {
         toast.error(
-          err instanceof ApiError ? err.message : `Неуспешно отвързване на ${connector.name}.`,
+          err instanceof ApiError
+            ? err.message
+            : `Неуспешно отвързване на ${connector.name}.`,
         );
       }
       return;
@@ -110,19 +142,120 @@ export function AccountPage() {
       window.location.assign(authorizationUri);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.message : `Неуспешно свързване с ${connector.name}.`,
+        err instanceof ApiError
+          ? err.message
+          : `Неуспешно свързване с ${connector.name}.`,
       );
     }
+  }
+
+  async function saveProfile(values: ProfileDetailsFormValue) {
+    try {
+      await updateProfile.mutateAsync(values);
+      toast.success("Личните данни са запазени.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "Личните данни не можаха да бъдат запазени.",
+      );
+    }
+  }
+
+  async function identifierChanged() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: qk.account }),
+      queryClient.invalidateQueries({ queryKey: qk.myProfile }),
+    ]);
+    toast.success(
+      `${identifierChange?.type === "email" ? "Имейлът" : "Телефонът"} е променен.`,
+    );
+    setIdentifierChange(null);
+  }
+
+  function beginIdentifierChange({ type }: { type: AccountIdentifierType }) {
+    setPending({ kind: "identifier", type });
+    setVerifyOpen(true);
   }
 
   return (
     <RegistrationLayout>
       <PageHeader
         eyebrow="Профил"
-        title="Свързани профили"
-        description="Свържете GitHub и Discord профилите си, за да влизате с тях."
+        title="Моят профил"
+        description="Прегледайте и редактирайте личните си данни и начините за вход."
       />
-      <SectionCard>
+      <SectionCard title="Лични данни">
+        {profile.isLoading ? (
+          <p className="text-sm text-muted-foreground">Зареждане…</p>
+        ) : profile.data ? (
+          <ProfileDetailsForm
+            profile={profile.data}
+            isSaving={updateProfile.isPending}
+            onSubmit={saveProfile}
+          />
+        ) : (
+          <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Профилните данни не могат да бъдат заредени в момента.
+          </p>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Контакти">
+        {account.isLoading ? (
+          <p className="text-sm text-muted-foreground">Зареждане…</p>
+        ) : account.data ? (
+          <div className="divide-y rounded-lg border">
+            {[
+              {
+                type: "email" as const,
+                label: "Имейл",
+                value: account.data.primaryEmail,
+                icon: Mail,
+              },
+              {
+                type: "phone" as const,
+                label: "Телефон",
+                value: account.data.primaryPhone,
+                icon: Phone,
+              },
+            ].map(({ type, label, value, icon: Icon }) => (
+              <div
+                key={type}
+                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{label}</div>
+                    <div className="truncate text-sm text-muted-foreground">
+                      {value ?? "Не е добавен"}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => beginIdentifierChange({ type })}
+                >
+                  <Pencil className="h-4 w-4" />
+                  Промени
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Данните за контакт не могат да бъдат заредени в момента.
+          </p>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">
+          Новият имейл или телефон се активира едва след потвърждение с код от
+          Logto.
+        </p>
+      </SectionCard>
+
+      <SectionCard title="Свързани профили">
         <div className="grid gap-4">
           {linking.isLoading ? (
             <p className="text-sm text-muted-foreground">Зареждане…</p>
@@ -197,11 +330,29 @@ export function AccountPage() {
           onOpenChange={setVerifyOpen}
           account={account.data}
           title={
-            pending?.kind === "unlink"
-              ? `Отвързване на ${pending.connector.name}`
-              : `Свързване с ${pending?.connector.name ?? ""}`
+            pending?.kind === "identifier"
+              ? `Потвърдете самоличността си`
+              : pending?.kind === "unlink"
+                ? `Отвързване на ${pending.connector.name}`
+                : `Свързване с ${pending?.connector.name ?? ""}`
           }
+          description="Преди тази промяна трябва да потвърдим, че това сте вие."
           onVerified={onVerified}
+        />
+      ) : null}
+
+      {identifierChange ? (
+        <IdentifierChangeDialog
+          open={identifierOpen}
+          onOpenChange={(open) => {
+            setIdentifierOpen(open);
+            if (!open) setIdentifierChange(null);
+          }}
+          type={identifierChange.type}
+          identityVerificationRecordId={
+            identifierChange.identityVerificationRecordId
+          }
+          onChanged={identifierChanged}
         />
       ) : null}
     </RegistrationLayout>

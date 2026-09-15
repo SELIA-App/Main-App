@@ -6,47 +6,75 @@ import type { LogtoAccountClient } from "../logtoAccountClient";
 
 interface RawAccount {
   primaryEmail?: string | null;
+  primaryPhone?: string | null;
   hasPassword?: boolean;
-  identities?: Record<string, { userId: string; details?: Record<string, unknown> }>;
+  identities?: Record<
+    string,
+    { userId: string; details?: Record<string, unknown> }
+  >;
 }
 
-export function createAccountGateway(client: LogtoAccountClient): AccountGateway {
+export function createAccountGateway(
+  client: LogtoAccountClient,
+): AccountGateway {
   return {
     async getAccount() {
       const raw = await client.get<RawAccount>("/api/my-account");
-      const identities = Object.entries(raw.identities ?? {}).map<LinkedIdentity>(
-        ([target, value]) => ({ target, userId: value.userId, details: value.details }),
-      );
+      const identities = Object.entries(
+        raw.identities ?? {},
+      ).map<LinkedIdentity>(([target, value]) => ({
+        target,
+        userId: value.userId,
+        details: value.details,
+      }));
       const summary: AccountSummary = {
         hasPassword: raw.hasPassword ?? false,
         primaryEmail: raw.primaryEmail ?? null,
+        primaryPhone: raw.primaryPhone ?? null,
         identities,
       };
       return summary;
     },
 
-    async verifyPassword(password) {
-      const { verificationRecordId } = await client.post<{ verificationRecordId: string }>(
-        "/api/verifications/password",
-        { password },
-      );
+    async verifyPassword({ password }) {
+      const { verificationRecordId } = await client.post<{
+        verificationRecordId: string;
+      }>("/api/verifications/password", { password });
       return verificationRecordId;
     },
 
-    async sendEmailVerificationCode(email) {
-      const { verificationRecordId } = await client.post<{ verificationRecordId: string }>(
-        "/api/verifications/verification-code",
-        { identifier: { type: "email", value: email } },
-      );
+    async sendIdentifierVerificationCode({ type, value }) {
+      const { verificationRecordId } = await client.post<{
+        verificationRecordId: string;
+      }>("/api/verifications/verification-code", {
+        identifier: { type, value },
+      });
       return verificationRecordId;
     },
 
-    async verifyEmailCode({ email, verificationId, code }) {
-      const { verificationRecordId } = await client.post<{ verificationRecordId: string }>(
-        "/api/verifications/verification-code/verify",
-        { identifier: { type: "email", value: email }, verificationId, code },
-      );
+    async verifyIdentifierCode({ type, value, verificationId, code }) {
+      const { verificationRecordId } = await client.post<{
+        verificationRecordId: string;
+      }>("/api/verifications/verification-code/verify", {
+        identifier: { type, value },
+        verificationId,
+        code,
+      });
       return verificationRecordId;
+    },
+
+    async updatePrimaryIdentifier({
+      type,
+      value,
+      identityVerificationRecordId,
+      newIdentifierVerificationRecordId,
+    }) {
+      const field = type === "email" ? "email" : "phone";
+      await client.post(
+        `/api/my-account/primary-${type}`,
+        { [field]: value, newIdentifierVerificationRecordId },
+        { "logto-verification-id": identityVerificationRecordId },
+      );
     },
 
     async startSocialLink({ connectorId, redirectUri, state }) {
@@ -65,7 +93,10 @@ export function createAccountGateway(client: LogtoAccountClient): AccountGateway
       return result.verificationRecordId;
     },
 
-    async linkIdentity({ verificationRecordId, newIdentifierVerificationRecordId }) {
+    async linkIdentity({
+      verificationRecordId,
+      newIdentifierVerificationRecordId,
+    }) {
       await client.post(
         "/api/my-account/identities",
         { newIdentifierVerificationRecordId },
@@ -74,9 +105,12 @@ export function createAccountGateway(client: LogtoAccountClient): AccountGateway
     },
 
     async unlinkIdentity({ target, verificationRecordId }) {
-      await client.del(`/api/my-account/identities/${encodeURIComponent(target)}`, {
-        "logto-verification-id": verificationRecordId,
-      });
+      await client.del(
+        `/api/my-account/identities/${encodeURIComponent(target)}`,
+        {
+          "logto-verification-id": verificationRecordId,
+        },
+      );
     },
   };
 }
