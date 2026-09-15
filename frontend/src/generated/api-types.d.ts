@@ -1717,7 +1717,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: null;
             outputFormat: "body";
-            status: 200;
+            status: 204;
         } | {
             input: {
                 json: {
