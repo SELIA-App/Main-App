@@ -417,19 +417,19 @@ export const getRegistrationFormFields = (
             {
               type: FormFieldType.Select,
               name: 'size',
-              label: 'Размер блуза',
+              label: 'Размер тениска',
               className: 'w-full',
-              rules: { required: 'Изберете размер на блуза' },
-              placeholder: 'Изберете размер на блуза…',
+              rules: { required: 'Изберете размер на тениска' },
+              placeholder: 'Изберете размер на тениска…',
               options: ShirtSize.map(s => ({ value: s, label: s.toUpperCase() }))
             },
             {
               type: FormFieldType.Select,
               name: 'gender',
-              label: 'Вид блуза',
+              label: 'Вид тениска',
               className: 'w-full',
-              rules: { required: 'Изберете вид блуза' },
-              placeholder: 'Изберете вид блуза…',
+              rules: { required: 'Изберете вид тениска' },
+              placeholder: 'Изберете вид тениска…',
               options: [
                 { value: 'male', label: 'Мъжка' },
                 { value: 'female', label: 'Женска' }

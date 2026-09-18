@@ -120,7 +120,7 @@ function getDetailSections(
     );
 
   meSection.rows.push({
-    label: 'Блуза',
+    label: 'Тениска',
     value: `${reg.tshirtSize?.toUpperCase()}, ${reg.tshirtGender === 'female' ? 'Женска' : 'Мъжка'}`
   });
 
