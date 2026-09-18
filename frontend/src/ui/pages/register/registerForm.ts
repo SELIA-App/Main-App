@@ -299,21 +299,39 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               label: 'Собствено име',
               name: 'first',
-              rules: { required: 'Въведете вашето собствено име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашето собствено име на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Мария'
             },
             {
               type: FormFieldType.Text,
               label: 'Бащино име',
               name: 'middle',
-              rules: { required: 'Въведете вашето бащино име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашето бащино име на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Димитрова'
             },
             {
               type: FormFieldType.Text,
               label: 'Фамилия',
               name: 'last',
-              rules: { required: 'Въведете вашата фамилия на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашата фамилия на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Карапеева'
             }
           ]
@@ -464,7 +482,13 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'parentName',
           label: 'Име на ваш родител',
-          rules: { required: 'Въведете името на ваш родител' },
+          rules: {
+            required: 'Въведете името на ваш родител',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Името трябва да бъде изписано на кирилица.'
+            }
+          },
           placeholder: 'Името на ваш родител…'
         },
         {
@@ -484,7 +508,13 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'name',
           label: 'Име на придружителя',
-          rules: { required: 'Въведете името на вашия придружител' },
+          rules: {
+            required: 'Въведете името на вашия придружител',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Името трябва да бъде изписано на кирилица.'
+            }
+          },
           hidden:
             value.chaperone.type == null ||
             value.chaperone.type === 'standalone' ||
