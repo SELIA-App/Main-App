@@ -471,7 +471,13 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'parentPhoneNumber',
           label: 'Телефон на ваш родител',
-          rules: { required: 'Въведете телефонния номер на ваш родител', pattern: /^\+?[\d\s\-()]+$/g },
+          rules: {
+            required: 'Въведете телефонния номер на ваш родител',
+            pattern: {
+              value: /^08\d{8}$/,
+              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+            }
+          },
           placeholder: 'Телефонния номер на ваш придружител…'
         },
         {
@@ -489,7 +495,13 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'phoneNumber',
           label: 'Телефон на придружителя',
-          rules: { required: 'Въведете телефонния номер на вашия придружител', pattern: /^\+?[\d\s\-()]+$/g },
+          rules: {
+            required: 'Въведете телефонния номер на вашия придружител',
+            pattern: {
+              value: /^08\d{8}$/,
+              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+            }
+          },
           hidden:
             value.chaperone.type == null ||
             value.chaperone.type === 'standalone' ||
