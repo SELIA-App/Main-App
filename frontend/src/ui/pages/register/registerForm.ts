@@ -539,7 +539,7 @@ export const getRegistrationFormFields = (
           label: 'Какъв вид транспорт ще използвате?',
           rules: { required: 'Изберете вид транспорт' },
           options: [
-            { value: 'organized', label: 'Организиран', icon: Bus },
+            { value: 'organized', label: 'Организиран ОТ НАС', icon: Bus },
             { value: 'personal', label: 'Собствен', icon: Road }
           ]
         },
