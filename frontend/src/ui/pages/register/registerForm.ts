@@ -510,7 +510,7 @@ export const getRegistrationFormFields = (
           label: 'Какъв вид настаняване ще използвате?',
           rules: { required: 'Изберете вид настаняване' },
           options: [
-            { value: 'organized', label: 'Хотел (организирано)', icon: Bed },
+            { value: 'organized', label: 'Хотел (организирано ОТ НАС)', icon: Bed },
             { value: 'personal', label: 'Собствено', icon: House }
           ]
         },
