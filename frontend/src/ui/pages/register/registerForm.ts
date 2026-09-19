@@ -79,6 +79,7 @@ export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[
 
 export type PaymentFormValue = {
   payerType?: (typeof PayerType)[number];
+  grantSource?: string;
   transactionType?: (typeof TransactionType)[number];
 
   invoiceDetails: {
@@ -223,6 +224,22 @@ export const getRegistrationFormFields = (
             { value: 'bank-transfer', label: 'С банков превод', icon: Landmark },
             { value: 'cash', label: 'В брой', icon: Banknote }
           ]
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'grantSource',
+          label: 'Откъде е взета стипендията?',
+          placeholder: 'Въведете източника на стипендията…',
+          className: 'w-full',
+          rules: {
+            required: 'Въведете откъде е взета стипендията',
+            validate: value => value?.trim().length > 0 || 'Въведете откъде е взета стипендията',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Източникът на стипендията трябва да бъде изписан на кирилица.'
+            }
+          },
+          hidden: paymentValue.payerType !== 'grant'
         },
         {
           type: FormFieldType.Group,

@@ -194,6 +194,12 @@ function getDetailSections(
 
     sections.push(paymentSection);
 
+    if (paymentInfo.payerType === 'grant' && paymentInfo.grantSource != null)
+      paymentSection.rows.push({
+        label: 'Откъде е взета стипендията?',
+        value: paymentInfo.grantSource
+      });
+
     if (paymentInfo.transactionType != null)
       paymentSection.rows.push({
         label: 'Как ще се плати',

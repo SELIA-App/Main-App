@@ -234,6 +234,7 @@ declare const registrationSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -253,6 +254,7 @@ declare const registrationSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -272,6 +274,7 @@ declare const registrationSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -353,6 +356,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -372,6 +376,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -391,6 +396,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
                 company: "company";
                 grant: "grant";
             }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
                 "bank-transfer": "bank-transfer";
                 cash: "cash";
@@ -2556,6 +2562,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2567,6 +2574,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2578,6 +2586,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2627,6 +2636,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2638,6 +2648,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2649,6 +2660,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2719,6 +2731,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2730,6 +2743,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2741,6 +2755,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2786,6 +2801,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2797,6 +2813,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2808,6 +2825,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2854,6 +2872,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2865,6 +2884,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2876,6 +2896,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2925,6 +2946,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2936,6 +2958,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -2947,6 +2970,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3041,6 +3065,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3052,6 +3077,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3063,6 +3089,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3108,6 +3135,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3119,6 +3147,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3130,6 +3159,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3178,6 +3208,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3189,6 +3220,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3200,6 +3232,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3251,6 +3284,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3262,6 +3296,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3273,6 +3308,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3332,6 +3368,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3343,6 +3380,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3354,6 +3392,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -3414,6 +3453,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         payment: {
                             all?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -3425,6 +3465,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                             accommodation?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -3436,6 +3477,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                             transport?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -4185,6 +4227,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -4196,6 +4239,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         accommodation?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -4207,6 +4251,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                         transport?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
                             transactionType?: "bank-transfer" | "cash" | null | undefined;
                             invoiceDetails?: {
                                 eik?: string | null | undefined;
@@ -4752,6 +4797,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         payment: {
                             all?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -4763,6 +4809,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                             accommodation?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -4774,6 +4821,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                             transport?: {
                                 payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
                                 transactionType?: "bank-transfer" | "cash" | null | undefined;
                                 invoiceDetails?: {
                                     eik?: string | null | undefined;
@@ -4867,6 +4915,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             payment: {
                                 all?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -4878,6 +4927,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 accommodation?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -4889,6 +4939,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 transport?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5453,6 +5504,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             payment: {
                                 all?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5464,6 +5516,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 accommodation?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5475,6 +5528,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 transport?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5681,6 +5735,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             payment: {
                                 all?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5692,6 +5747,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 accommodation?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;
@@ -5703,6 +5759,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                                 transport?: {
                                     payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                    grantSource?: string | null | undefined;
                                     transactionType?: "bank-transfer" | "cash" | null | undefined;
                                     invoiceDetails?: {
                                         eik?: string | null | undefined;

@@ -259,6 +259,7 @@ export const schools = pgTable(
 
 export type PaymentInfo = {
   payerType?: 'self' | 'school' | 'company' | 'grant';
+  grantSource?: string;
   transactionType?: 'bank-transfer' | 'cash';
 
   invoiceDetails?: {

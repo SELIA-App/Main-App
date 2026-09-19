@@ -160,10 +160,12 @@ export function buildPayload(
     const paymentPayload: PaymentInfo = { payerType: value.payerType };
     payload.payment![name] = paymentPayload;
 
-    if (
-      value.payerType === 'grant' ||
-      (value.payerType === 'school' && me.role === 'student')
-    ) return;
+    if (value.payerType === 'grant') {
+      paymentPayload.grantSource = value.grantSource?.trim();
+      return;
+    }
+
+    if (value.payerType === 'school' && me.role === 'student') return;
 
     paymentPayload.transactionType = value.transactionType;
 
