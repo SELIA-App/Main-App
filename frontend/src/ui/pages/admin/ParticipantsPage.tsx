@@ -83,6 +83,12 @@ export function ParticipantsPage() {
       phone: p.participant?.phone ?? "—",
       category: categoryName(p.registration.categoryId),
       role: PARTICIPATION_ROLE_LABELS[p.registration.participationRole],
+      teacherSubject:
+        p.registration.participationRole === "teacher"
+          ? typeof p.participant?.customData?.teacherSubject === "string"
+            ? p.participant.customData.teacherSubject
+            : "—"
+          : null,
       status: p.registration.status,
       attended: p.registration.attended,
       scoreState: scoreStateFor(p.registration),

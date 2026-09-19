@@ -101,6 +101,7 @@ export type RegistrationFormValue = {
   me: {
     city?: string;
     role?: (typeof RegistrationRole)[number];
+    teacherSubject?: string;
     school?: string;
     category?: string;
     grade?: string;
@@ -387,6 +388,20 @@ export const getRegistrationFormFields = (
                 ] as const)
               : [])
           ]
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'teacherSubject',
+          label: 'По какво преподавате?',
+          rules: {
+            required: 'Въведете предмета, по който преподавате',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Предметът трябва да бъде изписан на кирилица.'
+            }
+          },
+          hidden: value.me.role !== 'teacher',
+          placeholder: 'Например: Математика'
         },
         {
           type: FormFieldType.Select,

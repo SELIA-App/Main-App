@@ -21,6 +21,9 @@ export interface AccountGateway {
   /** The current user's account summary (password/email presence + linked identities). */
   getAccount(): Promise<AccountSummary>;
 
+  /** Merge custom profile data into the current user's Logto account. */
+  updateCustomData(fields: Record<string, unknown>): Promise<void>;
+
   // --- Identity verification (produces the `logto-verification-id`) ---
   /** Verify by password; resolves to a verification record id. */
   verifyPassword(input: { password: string }): Promise<string>;

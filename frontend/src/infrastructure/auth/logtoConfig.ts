@@ -28,6 +28,7 @@ export const logtoConfig: LogtoConfig = {
   // *or* SMS can serve as the identity-verification step linking requires.
   scopes: [
     UserScope.Profile,
+    UserScope.CustomData,
     UserScope.Email,
     UserScope.Phone,
     UserScope.Identities,

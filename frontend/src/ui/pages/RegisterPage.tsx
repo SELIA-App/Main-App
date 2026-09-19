@@ -324,6 +324,13 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       profile.refetch();
     }
 
+    const teacherSubject = value.me.teacherSubject?.trim();
+    if (value.me.role === 'teacher' && teacherSubject) {
+      await gateways.account.updateCustomData({
+        teacherSubject
+      });
+    }
+
     const payload = buildPayload(
       value,
       cities.data ?? [],

@@ -8,6 +8,7 @@ import {
   DIET_LABELS,
   type CategoryDto,
   type PaymentInfo,
+  type ParticipantProfileDto,
   type RegistrationDto,
   type SchoolDto,
   type SubcategoryDto,
@@ -19,6 +20,7 @@ import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/ui/empty-state';
 import { Skeleton } from '@/ui/components/ui/skeleton';
 import { useAuth } from '@/ui/hooks/useAuth';
+import { useMyProfile } from '@/application/me';
 import { useTransportOptions } from '@/application/transportOptions';
 import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
@@ -32,6 +34,7 @@ export function RegistrationDetailPage() {
   const events = useEvents();
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
+  const profile = useMyProfile(isAuthenticated);
 
   if (!isAuthenticated) {
     return (
@@ -46,7 +49,7 @@ export function RegistrationDetailPage() {
     );
   }
 
-  if (reg.isLoading || events.isLoading) {
+  if (reg.isLoading || events.isLoading || profile.isLoading) {
     return (
       <RegistrationLayout>
         <div className='space-y-4'>
@@ -76,13 +79,19 @@ export function RegistrationDetailPage() {
 
   return (
     <RegistrationLayout>
-      <DetailContent eventId={eventId} eventName={event?.name ?? 'Събитие'} registration={reg.data} />
+      <DetailContent
+        eventId={eventId}
+        eventName={event?.name ?? 'Събитие'}
+        registration={reg.data}
+        profile={profile.data ?? null}
+      />
     </RegistrationLayout>
   );
 }
 
 function getDetailSections(
   reg: RegistrationDto,
+  profile: ParticipantProfileDto | null,
   schools: SchoolDto[],
   categories: CategoryDto[],
   subcategories: SubcategoryDto[],
@@ -100,6 +109,15 @@ function getDetailSections(
   };
 
   sections.push(meSection);
+
+  if (reg.participationRole === 'teacher')
+    meSection.rows.push({
+      label: 'Предмет',
+      value:
+        typeof profile?.customData?.teacherSubject === 'string'
+          ? profile.customData.teacherSubject
+          : '-'
+    });
 
   if (reg.schoolId != null)
     meSection.rows.push({
@@ -202,11 +220,13 @@ function getDetailSections(
 function DetailContent({
   eventId,
   eventName,
-  registration: r
+  registration: r,
+  profile
 }: {
   eventId: string;
   eventName: string;
   registration: RegistrationDto;
+  profile: ParticipantProfileDto | null;
 }) {
   const navigate = useNavigate();
 
@@ -220,12 +240,14 @@ function DetailContent({
 
   const sections = useMemo(() => getDetailSections(
     r,
+    profile,
     schools.data ?? [],
     categories.data ?? [],
     subcategories.data ?? [],
     transportOptions.data ?? []
   ), [
     r,
+    profile,
     schools.data,
     categories.data,
     subcategories.data,
