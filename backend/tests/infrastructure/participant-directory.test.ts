@@ -10,8 +10,12 @@ afterEach(() => {
 describe("Logto participant directory profile cache", () => {
   test("invalidates a cached profile after patching it", async () => {
     let profileReadCount = 0;
+    let patchedBody: unknown;
     globalThis.fetch = mock(async (_input, init) => {
-      if (init?.method === "PATCH") return new Response(null, { status: 200 });
+      if (init?.method === "PATCH") {
+        patchedBody = JSON.parse(String(init.body));
+        return new Response(null, { status: 200 });
+      }
 
       profileReadCount += 1;
       return Response.json({
@@ -39,7 +43,14 @@ describe("Logto participant directory profile cache", () => {
     );
     expect(profileReadCount).toBe(1);
 
-    await directory.patchById("participant-1", { givenName: "Ново" });
+    await directory.patchById("participant-1", {
+      givenName: "Ново",
+      gender: "female",
+    });
+
+    expect(patchedBody).toEqual({
+      profile: { givenName: "Ново", gender: "female" },
+    });
 
     expect((await directory.findById("participant-1"))?.givenName).toBe("Ново");
     expect(profileReadCount).toBe(2);

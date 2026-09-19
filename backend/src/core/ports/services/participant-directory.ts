@@ -35,6 +35,7 @@ export interface PatchParticipantProfileFields {
   middleName?: string | undefined;
   familyName?: string | undefined;
   birthdate?: string | undefined;
+  gender?: "male" | "female" | undefined;
 }
 
 /**

@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   CYRILLIC_NAME_PATTERN,
+  type ParticipantGender,
   type ParticipantProfileDto,
 } from "@/core/entities";
 import { Button } from "../ui/button";
@@ -17,6 +18,13 @@ import {
   FormMessage,
 } from "../ui/form";
 import { Input } from "../ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 
 const profileDetailsSchema = z.object({
   givenName: z
@@ -40,9 +48,17 @@ const profileDetailsSchema = z.object({
       (value) => value <= new Date().toISOString().slice(0, 10),
       "Датата не може да е в бъдещето.",
     ),
+  gender: z
+    .enum(["male", "female"])
+    .optional()
+    .refine((value) => value != null, "Изберете пол."),
 });
 
 export type ProfileDetailsFormValue = z.infer<typeof profileDetailsSchema>;
+
+function isParticipantGender(value: string | null): value is ParticipantGender {
+  return value === "male" || value === "female";
+}
 
 function valuesFromProfile({
   profile,
@@ -54,6 +70,7 @@ function valuesFromProfile({
     middleName: profile.middleName ?? "",
     familyName: profile.familyName ?? "",
     birthdate: profile.birthdate ?? "",
+    gender: isParticipantGender(profile.gender) ? profile.gender : undefined,
   };
 }
 
@@ -119,23 +136,46 @@ export function ProfileDetailsForm({
             )}
           />
         </div>
-        <FormField
-          control={form.control}
-          name="birthdate"
-          render={({ field }) => (
-            <FormItem className="sm:max-w-xs">
-              <FormLabel>Рождена дата</FormLabel>
-              <FormControl>
-                <Input
-                  type="date"
-                  max={new Date().toISOString().slice(0, 10)}
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField
+            control={form.control}
+            name="birthdate"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Рождена дата</FormLabel>
+                <FormControl>
+                  <Input
+                    type="date"
+                    max={new Date().toISOString().slice(0, 10)}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="gender"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Пол</FormLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Изберете пол…" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="male">Мъж</SelectItem>
+                    <SelectItem value="female">Жена</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
         <Button
           className="justify-self-start"
           type="submit"

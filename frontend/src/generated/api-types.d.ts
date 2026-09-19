@@ -1195,6 +1195,7 @@ interface PatchParticipantProfileFields {
     middleName?: string | undefined;
     familyName?: string | undefined;
     birthdate?: string | undefined;
+    gender?: "male" | "female" | undefined;
 }
 /**
  * Reads participant identity/profile data from the source of truth (Logto),
@@ -1713,6 +1714,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     middleName?: string | undefined;
                     familyName?: string | undefined;
                     birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
                 };
             };
             output: null;
@@ -1725,6 +1727,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     middleName?: string | undefined;
                     familyName?: string | undefined;
                     birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
                 };
             };
             output: {
@@ -1739,6 +1742,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     middleName?: string | undefined;
                     familyName?: string | undefined;
                     birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
                 };
             };
             output: {

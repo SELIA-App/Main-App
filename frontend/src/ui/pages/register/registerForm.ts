@@ -3,6 +3,7 @@ import {
   CYRILLIC_NAME_PATTERN,
   type CategoryDto,
   type OrganizedTransportationType,
+  type ParticipantGender,
   type ParticipantProfileDto,
   type SchoolCityDto,
   type SchoolDto,
@@ -97,6 +98,7 @@ export type RegistrationFormValue = {
       last?: string;
     };
     birthdate?: string;
+    gender?: ParticipantGender;
   };
   me: {
     city?: string;
@@ -288,7 +290,8 @@ export const getRegistrationFormFields = (
           profile.givenName != null &&
           profile.middleName != null &&
           profile.familyName != null &&
-          profile.birthdate != null
+          profile.birthdate != null &&
+          profile.gender != null
         ),
       fields: [
         {
@@ -347,6 +350,18 @@ export const getRegistrationFormFields = (
             max: new Date().toISOString().split('T')[0]
           },
           dependentFields: ['me.role']
+        },
+        {
+          type: FormFieldType.Select,
+          name: 'gender',
+          className: 'w-full',
+          label: 'Пол',
+          rules: { required: 'Изберете пол' },
+          placeholder: 'Изберете пол…',
+          options: [
+            { value: 'male', label: 'Мъж' },
+            { value: 'female', label: 'Жена' }
+          ]
         }
       ]
     },

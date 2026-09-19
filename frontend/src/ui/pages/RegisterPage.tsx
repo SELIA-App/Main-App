@@ -202,7 +202,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       profile.data.givenName == null ||
       profile.data.middleName == null ||
       profile.data.familyName == null ||
-      profile.data.birthdate == null
+      profile.data.birthdate == null ||
+      profile.data.gender == null
     )
       setStep('profile');
   }, [profile.data]);
@@ -318,7 +319,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
         givenName: value.profile.name.first,
         middleName: value.profile.name.middle,
         familyName: value.profile.name.last,
-        birthdate: value.profile.birthdate
+        birthdate: value.profile.birthdate,
+        gender: value.profile.gender
       });
 
       profile.refetch();
