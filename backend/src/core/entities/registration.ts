@@ -65,6 +65,14 @@ export type PayerType = z.infer<typeof payerTypeSchema>;
 export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 
+const cyrillicNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/);
+
+const bulgarianPhoneNumberSchema = z.string().regex(/^08\d{8}$/);
+
 export const invoiceSchema = z.object({
   eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),
   name: z.string().nullish(),
@@ -154,10 +162,10 @@ export const registrationFormBaseSchema = z.object({
   tshirtSize: tshirtSizeSchema.nullish(),
   tshirtGender: tshirtGenderSchema.nullish(),
   guardianType: guardianTypeSchema.nullish(),
-  parentName: z.string().nullish(),
-  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
-  guardianName: z.string().nullish(),
-  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
+  parentName: cyrillicNameSchema.nullish(),
+  parentPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
+  guardianName: cyrillicNameSchema.nullish(),
+  guardianPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
   guardianSubject: z.string().nullish(),
   transportationType: transportationTypeSchema.nullish(),
   transportationOptions: transportationOptionsSchema.nullish(),

@@ -74,3 +74,45 @@ describe("registration payment validation", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("registration contact validation", () => {
+  test("accepts Cyrillic names and Bulgarian mobile phone numbers", () => {
+    const result = registrationFormSchema.safeParse({
+      ...studentRegistration,
+      parentName: "Мария Иванова",
+      parentPhoneNumber: "0881234567",
+      guardianName: "Иван Петров",
+      guardianPhoneNumber: "0891234567",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  test("rejects parent and guardian names written in Latin characters", () => {
+    for (const contact of [
+      { parentName: "Maria Ivanova" },
+      { guardianName: "Ivan Petrov" },
+    ]) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          ...contact,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  test("rejects parent and guardian phone numbers outside the 08 format", () => {
+    for (const contact of [
+      { parentPhoneNumber: "+359881234567" },
+      { guardianPhoneNumber: "088123456" },
+    ]) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          ...contact,
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
