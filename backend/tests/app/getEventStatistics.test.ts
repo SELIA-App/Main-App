@@ -1,0 +1,419 @@
+import { describe, expect, test } from "bun:test";
+import {
+  EventStatisticsNotFoundError,
+  getEventStatisticsFn,
+} from "../../src/app/registration/getEventStatisticsFn";
+import type {
+  Category,
+  CategoryRepository,
+  Event,
+  EventRepository,
+  ParticipantDirectory,
+  ParticipantProfile,
+  ParticipationRole,
+  Registration,
+  RegistrationRepository,
+  Subcategory,
+  SubcategoryRepository,
+} from "../../src/core";
+
+const event = (overrides: Partial<Event> = {}): Event =>
+  ({
+    id: "event-1",
+    name: "Състезание",
+    slug: "sastezanie",
+    eventTypeId: "type-1",
+    status: "open",
+    startsAt: null,
+    endsAt: null,
+    registrationOpensAt: null,
+    registrationClosesAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  }) as Event;
+
+const category = (id: string, name: string, owner = "event-1"): Category =>
+  ({
+    id,
+    eventId: owner,
+    eventTypeId: owner ? null : "type-1",
+    name,
+    slug: name.toLocaleLowerCase(),
+    scoreTemplate: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }) as Category;
+
+const gradeGroup = (
+  id: string,
+  categoryId: string,
+  name: string,
+): Subcategory =>
+  ({
+    id,
+    categoryId,
+    name,
+    minGrade: null,
+    maxGrade: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }) as Subcategory;
+
+function registration(
+  id: string,
+  participationRole: ParticipationRole,
+  overrides: Partial<Registration> = {},
+): Registration {
+  return {
+    id,
+    code: `code-${id}`,
+    logtoSubject: `subject-${id}`,
+    eventId: "event-1",
+    participationRole,
+    categoryId: null,
+    subcategoryId: null,
+    grade: null,
+    schoolId: null,
+    participantGroupId: null,
+    region: null,
+    settlement: null,
+    diet: null,
+    tshirtSize: null,
+    tshirtGender: null,
+    guardianType: null,
+    parentName: null,
+    parentPhoneNumber: null,
+    guardianName: null,
+    guardianPhoneNumber: null,
+    guardianSubject: null,
+    transportationType: null,
+    transportationOptions: null,
+    accommodationType: null,
+    payment: null,
+    attended: false,
+    status: "confirmed",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  } as Registration;
+}
+
+function profile(
+  id: string,
+  givenName: string,
+  familyName: string,
+): ParticipantProfile {
+  return {
+    id,
+    username: null,
+    email: `${id}@example.com`,
+    phone: "+359000000000",
+    name: `${givenName} ${familyName}`,
+    givenName,
+    middleName: null,
+    familyName,
+    birthdate: null,
+    gender: null,
+    githubUsername: null,
+    discordId: null,
+    avatar: null,
+    customData: { private: true },
+  };
+}
+
+interface FixtureOptions {
+  selectedEvent?: Event | null;
+  registrations?: Registration[];
+  eventCategories?: Category[];
+  typeCategories?: Category[];
+  gradeGroups?: Record<string, Subcategory[]>;
+  profiles?: Record<string, ParticipantProfile | null>;
+  directoryError?: Error;
+}
+
+function fixture(options: FixtureOptions = {}) {
+  let typeCategoryCalls = 0;
+  const selectedEvent =
+    options.selectedEvent === undefined ? event() : options.selectedEvent;
+  const eventCategories = options.eventCategories ?? [];
+  const typeCategories = options.typeCategories ?? [];
+  const profiles = options.profiles ?? {};
+
+  const dependencies = {
+    eventRepository: {
+      get: async () => selectedEvent,
+    } as unknown as EventRepository,
+    registrationRepository: {
+      listByEvent: async () => options.registrations ?? [],
+    } as unknown as RegistrationRepository,
+    categoryRepository: {
+      listByEvent: async () => eventCategories,
+      listByEventType: async () => {
+        typeCategoryCalls += 1;
+        return typeCategories;
+      },
+    } as unknown as CategoryRepository,
+    subcategoryRepository: {
+      listByCategory: async (categoryId: string) =>
+        options.gradeGroups?.[categoryId] ?? [],
+    } as unknown as SubcategoryRepository,
+    participantDirectory: {
+      findById: async (subject: string) => {
+        if (options.directoryError) throw options.directoryError;
+        return profiles[subject] ?? null;
+      },
+    } as unknown as ParticipantDirectory,
+  };
+
+  return { dependencies, typeCategoryCalls: () => typeCategoryCalls };
+}
+
+describe("getEventStatisticsFn", () => {
+  test("derives every statistic and row from confirmed registrations only", async () => {
+    const programming = category("category-programming", "Програмиране");
+    const art = category("category-art", "Изкуство");
+    const registrations = [
+      registration("student", "student", {
+        categoryId: programming.id,
+        subcategoryId: "grades-8-9",
+        grade: 8,
+        schoolId: "school-1",
+        settlement: "София",
+      }),
+      registration("teacher", "teacher", {
+        schoolId: "school-1",
+        settlement: "Бургас",
+      }),
+      registration("director", "director", {
+        schoolId: "school-2",
+        settlement: "София",
+      }),
+      registration("parent", "parent", { settlement: "Асеновград" }),
+      registration("waitlisted", "chaperone", {
+        status: "waitlisted",
+        schoolId: "school-waitlisted",
+        settlement: "Варна",
+        categoryId: programming.id,
+        subcategoryId: "grades-10-12",
+      }),
+      registration("cancelled", "student", {
+        status: "cancelled",
+        schoolId: "school-cancelled",
+        settlement: "Пловдив",
+        categoryId: art.id,
+        subcategoryId: "grades-art",
+      }),
+    ];
+    const profiles = {
+      "subject-student": profile("subject-student", "Яна", "Иванова"),
+      "subject-teacher": profile("subject-teacher", "Борис", "Борисов"),
+      "subject-director": profile("subject-director", "Борис", "Ангелов"),
+      "subject-parent": profile("subject-parent", "Анна", "Петрова"),
+    };
+    const { dependencies } = fixture({
+      registrations,
+      eventCategories: [programming, art],
+      gradeGroups: {
+        [programming.id]: [
+          gradeGroup("grades-8-9", programming.id, "8–9 клас"),
+          gradeGroup("grades-10-12", programming.id, "10–12 клас"),
+        ],
+        [art.id]: [gradeGroup("grades-art", art.id, "Всички класове")],
+      },
+      profiles,
+    });
+
+    const result = await getEventStatisticsFn(
+      { eventId: "event-1" },
+      dependencies,
+    );
+
+    expect(result.event).toEqual({
+      name: "Състезание",
+      slug: "sastezanie",
+    });
+    expect(result.summary).toEqual({
+      totalParticipants: 4,
+      schoolCount: 2,
+      settlementCount: 3,
+    });
+    expect(result.byRole).toEqual([
+      { role: "student", count: 1 },
+      { role: "teacher", count: 1 },
+      { role: "director", count: 1 },
+      { role: "parent", count: 1 },
+      { role: "chaperone", count: 0 },
+    ]);
+    expect(result.bySettlement).toEqual([
+      { settlement: "София", count: 2 },
+      { settlement: "Асеновград", count: 1 },
+      { settlement: "Бургас", count: 1 },
+    ]);
+    expect(result.categories).toEqual([
+      {
+        name: "Програмиране",
+        total: 1,
+        gradeGroups: [
+          { name: "8–9 клас", count: 1 },
+          { name: "10–12 клас", count: 0 },
+        ],
+      },
+      {
+        name: "Изкуство",
+        total: 0,
+        gradeGroups: [{ name: "Всички класове", count: 0 }],
+      },
+    ]);
+    expect(
+      result.participants.map((participant) => participant.givenName),
+    ).toEqual(["Анна", "Борис", "Борис", "Яна"]);
+    expect(result.participants[1]?.familyName).toBe("Ангелов");
+    expect(result.participants[2]?.familyName).toBe("Борисов");
+    expect(
+      result.participants.find(
+        (row) => row.givenName === "Борис" && row.familyName === "Борисов",
+      ),
+    ).toEqual({
+      givenName: "Борис",
+      familyName: "Борисов",
+      settlement: "Бургас",
+      grade: null,
+      category: "teacher",
+      isConfirmed: true,
+    });
+    expect(
+      result.participants.every((row) => typeof row.isConfirmed === "boolean"),
+    ).toBe(true);
+
+    const serialized = JSON.stringify(result);
+    for (const sensitiveField of [
+      "eventId",
+      "categoryId",
+      "subcategoryId",
+      "registrationId",
+      "logtoSubject",
+      "email",
+      "phone",
+      "guardian",
+      "payment",
+      "transportation",
+      "createdAt",
+      "updatedAt",
+      "attended",
+      "code",
+    ]) {
+      expect(serialized).not.toContain(`\"${sensitiveField}\"`);
+    }
+  });
+
+  test("uses event-owned configuration without reading type defaults", async () => {
+    const owned = category("owned", "Събитийна категория");
+    const fallback = category("fallback", "Типова категория", "");
+    const { dependencies, typeCategoryCalls } = fixture({
+      eventCategories: [owned],
+      typeCategories: [fallback],
+    });
+
+    const result = await getEventStatisticsFn(
+      { eventId: "event-1" },
+      dependencies,
+    );
+
+    expect(result.categories.map((item) => item.name)).toEqual([
+      "Събитийна категория",
+    ]);
+    expect(typeCategoryCalls()).toBe(0);
+  });
+
+  test("falls back to event-type categories and grade groups", async () => {
+    const fallback = category("fallback", "Типова категория", "");
+    const { dependencies, typeCategoryCalls } = fixture({
+      registrations: [
+        registration("student", "student", {
+          categoryId: fallback.id,
+          subcategoryId: "fallback-group",
+        }),
+      ],
+      typeCategories: [fallback],
+      gradeGroups: {
+        [fallback.id]: [gradeGroup("fallback-group", fallback.id, "5–7 клас")],
+      },
+    });
+
+    const result = await getEventStatisticsFn(
+      { eventId: "event-1" },
+      dependencies,
+    );
+
+    expect(typeCategoryCalls()).toBe(1);
+    expect(result.categories).toEqual([
+      {
+        name: "Типова категория",
+        total: 1,
+        gradeGroups: [{ name: "5–7 клас", count: 1 }],
+      },
+    ]);
+  });
+
+  test("keeps a confirmed row when its participant profile is missing", async () => {
+    const { dependencies } = fixture({
+      registrations: [
+        registration("missing", "chaperone", { settlement: "София" }),
+      ],
+    });
+
+    const result = await getEventStatisticsFn(
+      { eventId: "event-1" },
+      dependencies,
+    );
+
+    expect(result.participants).toEqual([
+      {
+        givenName: null,
+        familyName: null,
+        settlement: "София",
+        grade: null,
+        category: "chaperone",
+        isConfirmed: true,
+      },
+    ]);
+  });
+
+  test("does not hide a participant-directory outage", async () => {
+    const { dependencies } = fixture({
+      registrations: [registration("student", "student")],
+      directoryError: new Error("Logto unavailable"),
+    });
+
+    await expect(
+      getEventStatisticsFn({ eventId: "event-1" }, dependencies),
+    ).rejects.toThrow("Logto unavailable");
+  });
+
+  test.each([
+    ["missing", null],
+    ["draft", event({ status: "draft" })],
+  ] as const)(
+    "returns the standard not-found error for a %s event",
+    async (_label, selectedEvent) => {
+      const { dependencies } = fixture({ selectedEvent });
+
+      await expect(
+        getEventStatisticsFn({ eventId: "event-1" }, dependencies),
+      ).rejects.toBeInstanceOf(EventStatisticsNotFoundError);
+    },
+  );
+
+  test.each(["open", "closed"] as const)(
+    "serves an existing %s event",
+    async (status) => {
+      const { dependencies } = fixture({ selectedEvent: event({ status }) });
+      const result = await getEventStatisticsFn(
+        { eventId: "event-1" },
+        dependencies,
+      );
+      expect(result.event.name).toBe("Състезание");
+    },
+  );
+});
