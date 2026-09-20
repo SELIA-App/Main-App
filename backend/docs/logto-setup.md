@@ -195,16 +195,19 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
 
 - **Account API on.** Console → **Sign-in & account → Account center**: toggle
   **Enable Account API** and set **Email address**, **Phone number**, and
-  **Social identities** permissions to **Edit**. Email and phone changes use
-  Logto's verification-code flow; social identities use the linking flow below.
+  **Social identities**, and **Custom data** permissions to **Edit**. Email and
+  phone changes use Logto's verification-code flow; social identities use the
+  linking flow below. Custom data allows the registration flow to save a
+  teacher's subject as `customData.teacherSubject` in Logto.
   If Account API or social editing is off, the backend reports
   `available: false` and the SPA shows a “not enabled” notice instead of social
   link buttons.
-- **`Identities` user scope.** The SPA requests `UserScope.Identities` (plus
-  `Profile`, `Email`, `Phone`) — see `frontend/src/infrastructure/auth/logtoConfig.ts`.
-  These are OIDC **user** scopes, not API-resource scopes, so they're not in the
-  scope table above. The Account API is called with the **no-resource** access
-  token (`getAccessToken()`), distinct from the registration API-resource token.
+- **`Identities` and `CustomData` user scopes.** The SPA requests
+  `UserScope.Identities` and `UserScope.CustomData` (plus `Profile`, `Email`,
+  `Phone`) — see `frontend/src/infrastructure/auth/logtoConfig.ts`. These are
+  OIDC **user** scopes, not API-resource scopes, so they're not in the scope
+  table above. The Account API is called with the **no-resource** access token
+  (`getAccessToken()`), distinct from the registration API-resource token.
 - **Redirect URI.** The social-link handshake returns to the SPA at
   `${origin}/account/link-callback` — add it to the SPA application's allowed
   redirect URIs alongside `${origin}/callback`.
