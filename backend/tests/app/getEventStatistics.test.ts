@@ -433,4 +433,136 @@ describe("getEventStatisticsFn", () => {
       expect(result.event.name).toBe("Състезание");
     },
   );
+
+  test("does not count a student in a grade group if registration categoryId does not match the group's category", async () => {
+    const programming = category("category-prog", "Програмиране");
+    const art = category("category-art", "Изкуство");
+    const progGroup = gradeGroup("prog-8-9", programming.id, "8–9 клас");
+    const artGroup = gradeGroup("art-all", art.id, "Всички класове");
+
+    const registrations = [
+      registration("inconsistent-student", "student", {
+        categoryId: programming.id,
+        subcategoryId: artGroup.id,
+      }),
+    ];
+
+    const { dependencies } = fixture({
+      registrations,
+      eventCategories: [programming, art],
+      gradeGroups: {
+        [programming.id]: [progGroup],
+        [art.id]: [artGroup],
+      },
+    });
+
+    const result = await getEventStatisticsFn(
+      { eventId: EVENT_ID },
+      dependencies,
+    );
+
+    const progStats = result.categories.find((c) => c.name === "Програмиране");
+    const artStats = result.categories.find((c) => c.name === "Изкуство");
+
+    expect(progStats?.total).toBe(1);
+    expect(progStats?.gradeGroups[0]?.count).toBe(0);
+    expect(artStats?.total).toBe(0);
+    expect(artStats?.gradeGroups[0]?.count).toBe(0);
+  });
+
+  test("cold request: bounds lookups while returning all 400 confirmed participants", async () => {
+    let inFlight = 0;
+    let peakConcurrency = 0;
+    const lookedUpSubjects: string[] = [];
+
+    const mockDirectory: ParticipantDirectory = {
+      findById: async (subject: string) => {
+        lookedUpSubjects.push(subject);
+        inFlight++;
+        peakConcurrency = Math.max(peakConcurrency, inFlight);
+        await Promise.resolve();
+        inFlight--;
+        return profile(subject, `Име-${subject}`, `Фамилия-${subject}`);
+      },
+    } as unknown as ParticipantDirectory;
+
+    const registrations = [
+      ...Array.from({ length: 400 }, (_, i) =>
+        registration(`subject-${i}`, "student"),
+      ),
+      registration("waitlisted", "student", { status: "waitlisted" }),
+      registration("cancelled", "student", { status: "cancelled" }),
+    ];
+
+    const { dependencies } = fixture({ registrations });
+    dependencies.participantDirectory = mockDirectory;
+
+    const result = await getEventStatisticsFn(
+      { eventId: EVENT_ID },
+      dependencies,
+    );
+
+    expect(result.summary.totalParticipants).toBe(400);
+    expect(result.participants).toHaveLength(400);
+    expect(lookedUpSubjects).toHaveLength(400);
+    expect(new Set(lookedUpSubjects).size).toBe(400);
+    expect(lookedUpSubjects).not.toContain("subject-waitlisted");
+    expect(lookedUpSubjects).not.toContain("subject-cancelled");
+    expect(peakConcurrency).toBeLessThanOrEqual(15);
+    const names = result.participants.map(
+      (participant) => participant.givenName!,
+    );
+    expect(names).toEqual(
+      [...names].sort((left, right) => left.localeCompare(right)),
+    );
+  });
+
+  test("performs no directory lookups when there are no confirmed registrations", async () => {
+    let calls = 0;
+    const { dependencies } = fixture({
+      registrations: [
+        registration("waitlisted", "student", { status: "waitlisted" }),
+        registration("cancelled", "student", { status: "cancelled" }),
+      ],
+    });
+    dependencies.participantDirectory = {
+      findById: async () => {
+        calls++;
+        throw new Error("Unexpected lookup");
+      },
+    } as unknown as ParticipantDirectory;
+
+    const result = await getEventStatisticsFn(
+      { eventId: EVENT_ID },
+      dependencies,
+    );
+    expect(result.participants).toEqual([]);
+    expect(result.summary.totalParticipants).toBe(0);
+    expect(calls).toBe(0);
+  });
+
+  test("cold request: propagates Logto 429 Too Many Requests rate limit error", async () => {
+    let callCount = 0;
+    const rateLimitError = new Error("429 Too Many Requests: Rate limit exceeded");
+
+    const mockDirectory: ParticipantDirectory = {
+      findById: async () => {
+        callCount++;
+        // Simulate Logto rejecting with 429 when hit with cold concurrent requests
+        throw rateLimitError;
+      },
+    } as unknown as ParticipantDirectory;
+
+    const registrations = Array.from({ length: 50 }, (_, i) =>
+      registration(`subject-${i}`, "student"),
+    );
+
+    const { dependencies } = fixture({ registrations });
+    dependencies.participantDirectory = mockDirectory;
+
+    await expect(
+      getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
+    ).rejects.toThrow("429 Too Many Requests");
+    expect(callCount).toBeLessThanOrEqual(15);
+  });
 });

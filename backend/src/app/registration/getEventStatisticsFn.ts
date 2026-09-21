@@ -192,21 +192,31 @@ export async function getEventStatisticsFn(
     }
   }
 
+  const categoryTotals = new Map<string, number>();
+  const subcategoryCounts = new Map<string, number>();
+  for (const registration of confirmedRegistrations) {
+    if (
+      registration.participationRole === "student" &&
+      registration.categoryId
+    ) {
+      categoryTotals.set(
+        registration.categoryId,
+        (categoryTotals.get(registration.categoryId) ?? 0) + 1,
+      );
+      if (registration.subcategoryId) {
+        const key = `${registration.categoryId}:${registration.subcategoryId}`;
+        subcategoryCounts.set(key, (subcategoryCounts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+
   const categoryStatistics = categoryConfigurations.map(
     ({ category, gradeGroups }): EventCategoryStatistics => ({
       name: category.name,
-      total: confirmedRegistrations.filter(
-        (registration) =>
-          registration.participationRole === "student" &&
-          registration.categoryId === category.id,
-      ).length,
+      total: categoryTotals.get(category.id) ?? 0,
       gradeGroups: gradeGroups.map((gradeGroup) => ({
         name: gradeGroup.name,
-        count: confirmedRegistrations.filter(
-          (registration) =>
-            registration.participationRole === "student" &&
-            registration.subcategoryId === gradeGroup.id,
-        ).length,
+        count: subcategoryCounts.get(`${category.id}:${gradeGroup.id}`) ?? 0,
       })),
     }),
   );
