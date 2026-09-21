@@ -65,6 +65,7 @@ export function AdminParticipantsView({
   onClearFilter,
   onStatusChange,
   onToggleAttended,
+  updating = false,
   onScore,
   onOpenJury,
 }: {
@@ -79,6 +80,8 @@ export function AdminParticipantsView({
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
+  /** Prevents a second status/attendance write for the selected participant. */
+  updating?: boolean;
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
 }) {
@@ -210,6 +213,7 @@ export function AdminParticipantsView({
                   <Button
                     variant={selected.attended ? "default" : "outline"}
                     size="sm"
+                    disabled={updating}
                     onClick={() =>
                       onToggleAttended?.(selected.id, !selected.attended)
                     }
@@ -262,6 +266,7 @@ export function AdminParticipantsView({
                       key={s}
                       size="sm"
                       variant={selected.status === s ? "secondary" : "ghost"}
+                      disabled={updating}
                       onClick={() => onStatusChange?.(selected.id, s)}
                     >
                       {REGISTRATION_STATUS_LABELS[s]}

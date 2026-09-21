@@ -120,6 +120,7 @@ export function ParticipantsPage() {
           })
         }
         showScore={showScore}
+        updating={update.isPending}
         onStatusChange={(id, status: RegistrationStatus) =>
           update.mutate({ id, input: { status } }, { onError })
         }

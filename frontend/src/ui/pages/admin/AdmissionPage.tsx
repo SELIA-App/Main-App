@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -11,6 +11,7 @@ import {
   REGISTRATION_STATUSES,
   type EventParticipant,
 } from "@/core/entities";
+import type { AdminRegistrationUpdate } from "@/core/ports";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { Badge } from "@/ui/components/ui/badge";
@@ -39,9 +40,38 @@ export function AdmissionPage() {
   const participants = useEventParticipants(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
   const [query, setQuery] = useState("");
+  const pendingRegistrationIds = useRef(new Set<string>());
+  const [pendingRows, setPendingRows] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Update failed");
+
+  function updateRegistration(
+    id: string,
+    input: AdminRegistrationUpdate,
+  ) {
+    // The mutation is shared by all rows. Track the affected row separately so
+    // a rapid second click cannot enqueue another write for the same record.
+    if (pendingRegistrationIds.current.has(id)) return;
+    pendingRegistrationIds.current.add(id);
+    setPendingRows((rows) => new Set(rows).add(id));
+    update.mutate(
+      { id, input },
+      {
+        onError,
+        onSettled: () => {
+          pendingRegistrationIds.current.delete(id);
+          setPendingRows((rows) => {
+            const next = new Set(rows);
+            next.delete(id);
+            return next;
+          });
+        },
+      },
+    );
+  }
 
   const rows = participants.data ?? [];
   const checkedIn = rows.filter((p) => p.registration.attended).length;
@@ -92,6 +122,7 @@ export function AdmissionPage() {
         <ul className="space-y-2.5">
           {filtered.map((p) => {
             const r = p.registration;
+            const pending = pendingRows.has(r.id);
             return (
               <li
                 key={r.id}
@@ -119,16 +150,11 @@ export function AdmissionPage() {
 
                 <Select
                   value={r.status}
+                  disabled={pending}
                   onValueChange={(v) =>
-                    update.mutate(
-                      {
-                        id: r.id,
-                        input: {
-                          status: v as (typeof REGISTRATION_STATUSES)[number],
-                        },
-                      },
-                      { onError },
-                    )
+                    updateRegistration(r.id, {
+                      status: v as (typeof REGISTRATION_STATUSES)[number],
+                    })
                   }
                 >
                   <SelectTrigger size="sm" className="w-32">
@@ -146,14 +172,10 @@ export function AdmissionPage() {
                 {/* Prominent one-tap check-in toggle */}
                 <Button
                   variant={r.attended ? "default" : "outline"}
-                  onClick={() =>
-                    update.mutate(
-                      { id: r.id, input: { attended: !r.attended } },
-                      { onError },
-                    )
-                  }
+                  disabled={pending}
+                  onClick={() => updateRegistration(r.id, { attended: !r.attended })}
                 >
-                  <Check /> {r.attended ? "Checked in" : "Check in"}
+                  <Check /> {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
                 </Button>
 
                 <Button
