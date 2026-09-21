@@ -8,6 +8,7 @@ import {
   type RegistrationRepository,
   type SubcategoryRepository,
 } from "../../core";
+import { mapConcurrent } from "../shared/mapConcurrent";
 
 export interface EventStatisticsSummary {
   totalParticipants: number;
@@ -65,6 +66,8 @@ export class EventStatisticsNotFoundError extends DomainError {
     super(message);
   }
 }
+
+const PARTICIPANT_LOOKUP_CONCURRENCY = 15;
 
 interface Payload {
   eventId: string;
@@ -193,25 +196,25 @@ export async function getEventStatisticsFn(
     }),
   );
 
-  const participants = await Promise.all(
-    confirmedRegistrations.map(
-      async (registration): Promise<EventStatisticsParticipant> => {
-        const participant = await participantDirectory.findById(
-          registration.logtoSubject,
-        );
-        return {
-          givenName: participant?.givenName ?? null,
-          familyName: participant?.familyName ?? null,
-          settlement: registration.settlement,
-          grade: registration.grade,
-          category:
-            registration.participationRole === "student"
-              ? (categoryNames.get(registration.categoryId ?? "") ?? null)
-              : registration.participationRole,
-          isConfirmed: true,
-        };
-      },
-    ),
+  const participants = await mapConcurrent(
+    confirmedRegistrations,
+    PARTICIPANT_LOOKUP_CONCURRENCY,
+    async (registration): Promise<EventStatisticsParticipant> => {
+      const participant = await participantDirectory.findById(
+        registration.logtoSubject,
+      );
+      return {
+        givenName: participant?.givenName ?? null,
+        familyName: participant?.familyName ?? null,
+        settlement: registration.settlement,
+        grade: registration.grade,
+        category:
+          registration.participationRole === "student"
+            ? (categoryNames.get(registration.categoryId ?? "") ?? null)
+            : registration.participationRole,
+        isConfirmed: true,
+      };
+    },
   );
   participants.sort(compareParticipantNames);
 
