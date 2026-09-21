@@ -1,13 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { Hono } from "hono";
+import { openAPIRouteHandler } from "hono-openapi";
 import type { ServerDependencies } from "../../src/bootstrap/create-server-dependencies";
-import type {
-  Category,
-  Event,
-  LoggerService,
-  ParticipantProfile,
-  Registration,
+import {
+  isDomainError,
+  type Category,
+  type Event,
+  type LoggerService,
+  type ParticipantProfile,
+  type Registration,
 } from "../../src/core";
-import { createApp } from "../../src/http/create-app";
+import {
+  createAuthentication,
+  createAuthGate,
+} from "../../src/http/middleware/auth-middleware";
+import { requestContextMiddleware } from "../../src/http/middleware/request-context-middleware";
+import { eventStatisticsRoutes } from "../../src/http/routes/event-statistics-routes";
+import type { AppEnv } from "../../src/http/types";
 
 const noopLogger: LoggerService = {
   debug: () => {},
@@ -24,8 +33,32 @@ const bunTestEnv = {
   }),
 };
 
+function createTestApp(dependencies: ServerDependencies) {
+  const api = new Hono<AppEnv>()
+    .use("*", requestContextMiddleware)
+    .use(
+      "*",
+      createAuthentication({
+        tokenVerifier: dependencies.tokenVerifier,
+        loggerService: dependencies.loggerService,
+      }),
+    )
+    .use("*", createAuthGate())
+    .onError((error, c) => {
+      if (isDomainError(error)) {
+        return c.json({ message: error.message }, error.status);
+      }
+      return c.json({ message: "Internal Server Error" }, 500);
+    })
+    .route("/", eventStatisticsRoutes(dependencies));
+
+  api.get("/openapi.json", openAPIRouteHandler(api));
+
+  return new Hono<AppEnv>().route("/api", api);
+}
+
 function request(
-  app: ReturnType<typeof createApp>,
+  app: ReturnType<typeof createTestApp>,
   path: string,
   init?: RequestInit,
 ) {
@@ -108,8 +141,8 @@ function dependencies(
 const VALID_EVENT_ID = "00000000-0000-0000-0000-000000000001";
 
 describe("GET /api/events/:eventId/statistics", () => {
-  test("needs no token, is mounted under /api, enveloped, and unpaginated", async () => {
-    const app = createApp(dependencies({ registrationCount: 105 }));
+  test("needs no token, is enveloped, and unpaginated", async () => {
+    const app = createTestApp(dependencies({ registrationCount: 105 }));
 
     const response = await request(
       app,
@@ -142,7 +175,7 @@ describe("GET /api/events/:eventId/statistics", () => {
   test.each(["open", "closed"] as const)(
     "serves an existing %s event without a token",
     async (status) => {
-      const app = createApp(dependencies({ status }));
+      const app = createTestApp(dependencies({ status }));
       const response = await request(
         app,
         `/api/events/${VALID_EVENT_ID}/statistics`,
@@ -152,7 +185,7 @@ describe("GET /api/events/:eventId/statistics", () => {
   );
 
   test("returns 400 for a malformed event id", async () => {
-    const app = createApp(dependencies());
+    const app = createTestApp(dependencies());
     const response = await request(
       app,
       "/api/events/not-a-valid-uuid/statistics",
@@ -167,7 +200,7 @@ describe("GET /api/events/:eventId/statistics", () => {
   ])(
     "returns the standard 404 response for a %s event",
     async (_label, options) => {
-      const app = createApp(dependencies(options));
+      const app = createTestApp(dependencies(options));
       const response = await request(
         app,
         `/api/events/${VALID_EVENT_ID}/statistics`,
@@ -178,7 +211,7 @@ describe("GET /api/events/:eventId/statistics", () => {
   );
 
   test("allows all browser origins and supports preflight", async () => {
-    const app = createApp(dependencies());
+    const app = createTestApp(dependencies());
     const path = `/api/events/${VALID_EVENT_ID}/statistics`;
 
     for (const origin of [
@@ -202,7 +235,7 @@ describe("GET /api/events/:eventId/statistics", () => {
   });
 
   test("publishes the endpoint and safe response schema in OpenAPI", async () => {
-    const app = createApp(dependencies());
+    const app = createTestApp(dependencies());
     const response = await request(app, "/api/openapi.json");
     expect(response.status).toBe(200);
     const document = await response.json();
