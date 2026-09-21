@@ -177,22 +177,18 @@ describe("GET /api/events/:eventId/statistics", () => {
     },
   );
 
-  test("allows only the configured browser origins and supports preflight", async () => {
+  test("allows all browser origins and supports preflight", async () => {
     const app = createApp(dependencies());
     const path = `/api/events/${VALID_EVENT_ID}/statistics`;
 
     for (const origin of [
       "https://contest.example.org",
+      "https://example.com",
       "http://localhost:5180",
     ]) {
       const response = await request(app, path, { headers: { origin } });
-      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
     }
-
-    const denied = await request(app, path, {
-      headers: { origin: "https://example.com" },
-    });
-    expect(denied.headers.get("access-control-allow-origin")).toBeNull();
 
     const preflight = await request(app, path, {
       method: "OPTIONS",
@@ -202,9 +198,7 @@ describe("GET /api/events/:eventId/statistics", () => {
       },
     });
     expect(preflight.status).toBe(204);
-    expect(preflight.headers.get("access-control-allow-origin")).toBe(
-      "https://contest.example.org",
-    );
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
   });
 
   test("publishes the endpoint and safe response schema in OpenAPI", async () => {

@@ -7,17 +7,12 @@ import { envelope, errors, pathParam, Tags } from "../openapi/helpers";
 import { eventStatisticsSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
-const allowedOrigins = new Set([
-  "https://contest.example.org",
-  "http://localhost:5180",
-]);
-
 export function eventStatisticsRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
     .use(
       "/events/:eventId/statistics",
       cors({
-        origin: (origin) => (allowedOrigins.has(origin) ? origin : undefined),
+        origin: "*",
         allowMethods: ["GET", "OPTIONS"],
         allowHeaders: ["Content-Type"],
       }),
