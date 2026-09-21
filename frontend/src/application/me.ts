@@ -42,3 +42,8 @@ export function isAdmin(principal: Principal | undefined): boolean {
 export function canScore(principal: Principal | undefined): boolean {
   return principal?.scopes.includes("manage:scores") ?? false;
 }
+
+/** Permanent event deletion is intentionally separate from normal admin work. */
+export function canDeleteEvents(principal: Principal | undefined): boolean {
+  return principal?.scopes.includes("delete:events") ?? false;
+}

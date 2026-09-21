@@ -58,7 +58,10 @@ In the Logto Admin Console (`http://localhost:3002`):
 3. **Post sign-out redirect URI:** `http://localhost:5180`
 4. **CORS allowed origins:** `http://localhost:5180` (usually derived from the
    redirect URI automatically).
-5. Grant it access to the registration **API resource** and its scopes.
+5. Grant it access to the registration **API resource** and its scopes. The SPA
+   requests `delete:events` too, but only users assigned the separate
+   event-deletion administrator role receive it; see
+   [the backend Logto setup guide](../backend/docs/logto-setup.md).
 6. Copy the **App ID** into `VITE_LOGTO_APP_ID` in `.env`.
 
 `VITE_LOGTO_API_RESOURCE` must match the API resource indicator the backend

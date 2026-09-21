@@ -2144,6 +2144,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:id": {
         $delete: {
             input: {
+                json: {
+                    confirmationName: string;
+                    deletionReason: string;
+                };
+            } & {
                 param: {
                     id: string;
                 };

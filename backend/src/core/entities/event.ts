@@ -37,7 +37,9 @@ export const createEventInputSchema = z.object({
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
 /** Create-event request body: slug is derived from the name, not supplied. */
-export const createEventBodySchema = createEventInputSchema.omit({ slug: true });
+export const createEventBodySchema = createEventInputSchema.omit({
+  slug: true,
+});
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 
 // Update: every field optional (partial edit). Slug is not user-editable — it is
@@ -53,3 +55,15 @@ export const updateEventInputSchema = z.object({
 });
 
 export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;
+
+/**
+ * Delete-event request body. The event name makes the caller deliberately
+ * identify the destructive target; the reason is a second, mandatory pause in
+ * the flow. The reason is validated but intentionally not retained yet.
+ */
+export const deleteEventBodySchema = z.object({
+  confirmationName: z.string().min(1),
+  deletionReason: z.string().trim().min(10).max(500),
+});
+
+export type DeleteEventBody = z.infer<typeof deleteEventBodySchema>;

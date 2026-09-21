@@ -82,6 +82,13 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+Destructive event deletion is an explicit authorization exception: normal event
+administration uses `manage:events`, while `DELETE /events/:id` requires the
+separate `delete:events` scope. Its request body is validated by the same core
+Zod schema that documents the OpenAPI operation, requiring the exact event name
+and a 10–500 character deletion reason. The use case re-checks the confirmation
+against the stored event inside a serializable transaction before deleting.
+
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:

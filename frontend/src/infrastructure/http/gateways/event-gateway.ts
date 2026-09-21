@@ -20,8 +20,8 @@ export function createEventGateway(api: ApiClient): EventGateway {
         await unwrap(api.events[":id"].$patch({ param: { id }, json: input }))
       ).event;
     },
-    async remove(id) {
-      await unwrap(api.events[":id"].$delete({ param: { id } }));
+    async remove(id, input) {
+      await unwrap(api.events[":id"].$delete({ param: { id }, json: input }));
     },
     async listCategories(eventId) {
       return (
@@ -65,7 +65,9 @@ export function createEventGateway(api: ApiClient): EventGateway {
     async listTransportOptions(eventId) {
       return (
         await unwrap(
-          api.events[":eventId"]["transport-options"].$get({ param: { eventId } }),
+          api.events[":eventId"]["transport-options"].$get({
+            param: { eventId },
+          }),
         )
       ).transportOptions;
     },

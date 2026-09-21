@@ -2,12 +2,15 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Plus } from "lucide-react";
-import { useAdminEvents, useDeleteEvent } from "@/application/events";
+import { useAdminEvents } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import { EVENT_STATUS_STYLES, type EventDto, type EventStatus } from "@/core/entities";
+import {
+  EVENT_STATUS_STYLES,
+  type EventDto,
+  type EventStatus,
+} from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -18,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { toast } from "sonner";
 
 function StatusBadge({ status }: { status: EventStatus }) {
   return <Badge className={EVENT_STATUS_STYLES[status]}>{status}</Badge>;
@@ -27,11 +29,9 @@ function StatusBadge({ status }: { status: EventStatus }) {
 export function EventsPage() {
   const events = useAdminEvents();
   const types = useEventTypes();
-  const remove = useDeleteEvent();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editEvent, setEditEvent] = useState<EventDto | null>(null);
-  const [deleteEvent, setDeleteEvent] = useState<EventDto | null>(null);
 
   const typeName = useMemo(() => {
     const map = new Map((types.data ?? []).map((t) => [t.id, t.name]));
@@ -114,12 +114,6 @@ export function EventsPage() {
                 <DropdownMenuItem onClick={() => setEditEvent(row.original)}>
                   Edit
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDeleteEvent(row.original)}
-                >
-                  Delete
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -155,24 +149,6 @@ export function EventsPage() {
         open={editEvent !== null}
         onOpenChange={(o) => !o && setEditEvent(null)}
         event={editEvent}
-      />
-      <ConfirmDialog
-        open={deleteEvent !== null}
-        onOpenChange={(o) => !o && setDeleteEvent(null)}
-        title={`Delete “${deleteEvent?.name}”?`}
-        description="This permanently deletes the event and all its registrations."
-        loading={remove.isPending}
-        onConfirm={() => {
-          if (!deleteEvent) return;
-          remove.mutate(deleteEvent.id, {
-            onSuccess: () => {
-              toast.success("Event deleted");
-              setDeleteEvent(null);
-            },
-            onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
-          });
-        }}
       />
     </div>
   );
