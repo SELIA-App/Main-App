@@ -105,13 +105,15 @@ function dependencies(
   } as unknown as ServerDependencies;
 }
 
+const VALID_EVENT_ID = "00000000-0000-0000-0000-000000000001";
+
 describe("GET /api/events/:eventId/statistics", () => {
   test("needs no token, is mounted under /api, enveloped, and unpaginated", async () => {
     const app = createApp(dependencies({ registrationCount: 105 }));
 
     const response = await request(
       app,
-      "/api/events/event-1/statistics",
+      `/api/events/${VALID_EVENT_ID}/statistics`,
     );
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -133,7 +135,7 @@ describe("GET /api/events/:eventId/statistics", () => {
       ].sort(),
     );
     expect(
-      (await request(app, "/events/event-1/statistics")).status,
+      (await request(app, `/events/${VALID_EVENT_ID}/statistics`)).status,
     ).toBe(404);
   });
 
@@ -143,11 +145,21 @@ describe("GET /api/events/:eventId/statistics", () => {
       const app = createApp(dependencies({ status }));
       const response = await request(
         app,
-        "/api/events/event-1/statistics",
+        `/api/events/${VALID_EVENT_ID}/statistics`,
       );
       expect(response.status).toBe(200);
     },
   );
+
+  test("returns 400 for a malformed event id", async () => {
+    const app = createApp(dependencies());
+    const response = await request(
+      app,
+      "/api/events/not-a-valid-uuid/statistics",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ message: "Invalid event id" });
+  });
 
   test.each([
     ["missing", { eventExists: false }],
@@ -158,7 +170,7 @@ describe("GET /api/events/:eventId/statistics", () => {
       const app = createApp(dependencies(options));
       const response = await request(
         app,
-        "/api/events/event-1/statistics",
+        `/api/events/${VALID_EVENT_ID}/statistics`,
       );
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ message: "Event not found" });
@@ -167,7 +179,7 @@ describe("GET /api/events/:eventId/statistics", () => {
 
   test("allows only the configured browser origins and supports preflight", async () => {
     const app = createApp(dependencies());
-    const path = "/api/events/event-1/statistics";
+    const path = `/api/events/${VALID_EVENT_ID}/statistics`;
 
     for (const origin of [
       "https://contest.example.org",

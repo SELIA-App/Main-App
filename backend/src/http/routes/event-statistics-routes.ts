@@ -30,20 +30,22 @@ export function eventStatisticsRoutes(dependencies: ServerDependencies) {
         description:
           "Confirmed-participant statistics and safe participant rows. " +
           "No Logto token or scope is required.",
-        parameters: [pathParam("eventId", "Event id.")],
+        parameters: [pathParam("eventId", "Event id (UUID).")],
         responses: {
           200: envelope(
             "Event statistics",
             "statistics",
             eventStatisticsSchema,
           ),
+          400: errors[400]("Invalid event id"),
           404: errors[404]("Event"),
           500: errors[500](),
         },
       }),
       async (c) => {
+        const eventId = c.req.param("eventId");
         const statistics = await getEventStatisticsFn(
-          { eventId: c.req.param("eventId") },
+          { eventId },
           {
             eventRepository: dependencies.eventRepository,
             registrationRepository: dependencies.registrationRepository,

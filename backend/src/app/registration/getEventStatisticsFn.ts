@@ -67,6 +67,17 @@ export class EventStatisticsNotFoundError extends DomainError {
   }
 }
 
+export class InvalidEventStatisticsIdError extends DomainError {
+  readonly status = 400 as const;
+
+  constructor() {
+    super("Invalid event id");
+  }
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const PARTICIPANT_LOOKUP_CONCURRENCY = 15;
 
 interface Payload {
@@ -124,6 +135,10 @@ export async function getEventStatisticsFn(
   payload: Payload,
   dependencies: Dependencies,
 ): Promise<EventStatistics> {
+  if (!UUID_REGEX.test(payload.eventId)) {
+    throw new InvalidEventStatisticsIdError();
+  }
+
   const {
     eventRepository,
     registrationRepository,

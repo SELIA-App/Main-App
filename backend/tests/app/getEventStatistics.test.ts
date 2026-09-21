@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   EventStatisticsNotFoundError,
+  InvalidEventStatisticsIdError,
   getEventStatisticsFn,
 } from "../../src/app/registration/getEventStatisticsFn";
 import type {
@@ -17,9 +18,11 @@ import type {
   SubcategoryRepository,
 } from "../../src/core";
 
+const EVENT_ID = "11111111-1111-4111-8111-111111111111";
+
 const event = (overrides: Partial<Event> = {}): Event =>
   ({
-    id: "event-1",
+    id: EVENT_ID,
     name: "Състезание",
     slug: "sastezanie",
     eventTypeId: "type-1",
@@ -33,7 +36,7 @@ const event = (overrides: Partial<Event> = {}): Event =>
     ...overrides,
   }) as Event;
 
-const category = (id: string, name: string, owner = "event-1"): Category =>
+const category = (id: string, name: string, owner = EVENT_ID): Category =>
   ({
     id,
     eventId: owner,
@@ -69,7 +72,7 @@ function registration(
     id,
     code: `code-${id}`,
     logtoSubject: `subject-${id}`,
-    eventId: "event-1",
+    eventId: EVENT_ID,
     participationRole,
     categoryId: null,
     subcategoryId: null,
@@ -225,7 +228,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: "event-1" },
+      { eventId: EVENT_ID },
       dependencies,
     );
 
@@ -316,7 +319,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: "event-1" },
+      { eventId: EVENT_ID },
       dependencies,
     );
 
@@ -342,7 +345,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: "event-1" },
+      { eventId: EVENT_ID },
       dependencies,
     );
 
@@ -364,7 +367,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: "event-1" },
+      { eventId: EVENT_ID },
       dependencies,
     );
 
@@ -387,8 +390,22 @@ describe("getEventStatisticsFn", () => {
     });
 
     await expect(
-      getEventStatisticsFn({ eventId: "event-1" }, dependencies),
+      getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
     ).rejects.toThrow("Logto unavailable");
+  });
+
+  test("rejects a malformed event id before querying repositories", async () => {
+    const { dependencies } = fixture();
+    let eventLookups = 0;
+    dependencies.eventRepository.get = async () => {
+      eventLookups += 1;
+      return event();
+    };
+
+    await expect(
+      getEventStatisticsFn({ eventId: "not-a-uuid" }, dependencies),
+    ).rejects.toBeInstanceOf(InvalidEventStatisticsIdError);
+    expect(eventLookups).toBe(0);
   });
 
   test.each([
@@ -400,7 +417,7 @@ describe("getEventStatisticsFn", () => {
       const { dependencies } = fixture({ selectedEvent });
 
       await expect(
-        getEventStatisticsFn({ eventId: "event-1" }, dependencies),
+        getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
       ).rejects.toBeInstanceOf(EventStatisticsNotFoundError);
     },
   );
@@ -410,7 +427,7 @@ describe("getEventStatisticsFn", () => {
     async (status) => {
       const { dependencies } = fixture({ selectedEvent: event({ status }) });
       const result = await getEventStatisticsFn(
-        { eventId: "event-1" },
+        { eventId: EVENT_ID },
         dependencies,
       );
       expect(result.event.name).toBe("Състезание");
