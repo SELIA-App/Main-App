@@ -88,6 +88,16 @@ describe("registration contact validation", () => {
     expect(result.success).toBe(true);
   });
 
+  test("accepts apostrophes in parent and guardian names", () => {
+    const result = registrationFormSchema.safeParse({
+      ...studentRegistration,
+      parentName: "О'Донъл",
+      guardianName: "Д'Артанян",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   test("rejects parent and guardian names written in Latin characters", () => {
     for (const contact of [
       { parentName: "Maria Ivanova" },

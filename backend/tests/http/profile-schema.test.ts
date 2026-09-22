@@ -16,4 +16,14 @@ describe("participant profile patch schema", () => {
       patchProfileFieldsSchema.safeParse({ gender: "unspecified" }).success,
     ).toBe(false);
   });
+
+  test("accepts apostrophes in every profile name field", () => {
+    expect(
+      patchProfileFieldsSchema.safeParse({
+        givenName: "О'Донъл",
+        middleName: "Д'Артанян",
+        familyName: "К'Ол",
+      }).success,
+    ).toBe(true);
+  });
 });

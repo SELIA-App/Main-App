@@ -69,7 +69,7 @@ const cyrillicNameSchema = z
   .string()
   .trim()
   .min(1)
-  .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/);
+  .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/);
 
 const bulgarianPhoneNumberSchema = z.string().regex(/^08\d{8}$/);
 
