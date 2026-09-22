@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { registrationSchema } from "../../core";
+import { participationRoleSchema, registrationSchema } from "../../core";
 
 /**
  * Zod schemas used *only* to document response shapes that have no counterpart
@@ -95,6 +95,53 @@ export const accountLinkingOptionsSchema = z.object({
 export const eventParticipantSchema = z.object({
   registration: registrationSchema,
   participant: participantProfileSchema.nullable(),
+});
+
+/** `EventStatistics` — src/app/registration/getEventStatisticsFn.ts */
+export const eventStatisticsSchema = z.object({
+  event: z.object({
+    name: z.string(),
+    slug: z.string(),
+  }),
+  summary: z.object({
+    totalParticipants: z.number().int().nonnegative(),
+    schoolCount: z.number().int().nonnegative(),
+    settlementCount: z.number().int().nonnegative(),
+  }),
+  byRole: z.array(
+    z.object({
+      role: participationRoleSchema,
+      count: z.number().int().nonnegative(),
+    }),
+  ),
+  bySettlement: z.array(
+    z.object({
+      settlement: z.string(),
+      count: z.number().int().nonnegative(),
+    }),
+  ),
+  categories: z.array(
+    z.object({
+      name: z.string(),
+      total: z.number().int().nonnegative(),
+      gradeGroups: z.array(
+        z.object({
+          name: z.string(),
+          count: z.number().int().nonnegative(),
+        }),
+      ),
+    }),
+  ),
+  participants: z.array(
+    z.object({
+      givenName: z.string().nullable(),
+      familyName: z.string().nullable(),
+      settlement: z.string().nullable(),
+      grade: z.number().int().nullable(),
+      category: z.string().nullable(),
+      isConfirmed: z.boolean(),
+    }),
+  ),
 });
 
 /** `ScoringState` — src/app/scoring/scoringQueueFns.ts */

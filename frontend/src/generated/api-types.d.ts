@@ -167,6 +167,14 @@ declare const registrationStatusSchema: z.ZodEnum<{
     waitlisted: "waitlisted";
 }>;
 type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
+declare const participationRoleSchema: z.ZodEnum<{
+    student: "student";
+    teacher: "teacher";
+    director: "director";
+    parent: "parent";
+    chaperone: "chaperone";
+}>;
+type ParticipationRole = z.infer<typeof participationRoleSchema>;
 declare const registrationSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -2230,6 +2238,55 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: 201;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/statistics": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                statistics: {
+                    event: {
+                        name: string;
+                        slug: string;
+                    };
+                    summary: {
+                        totalParticipants: number;
+                        schoolCount: number;
+                        settlementCount: number;
+                    };
+                    byRole: {
+                        role: ParticipationRole;
+                        count: number;
+                    }[];
+                    bySettlement: {
+                        settlement: string;
+                        count: number;
+                    }[];
+                    categories: {
+                        name: string;
+                        total: number;
+                        gradeGroups: {
+                            name: string;
+                            count: number;
+                        }[];
+                    }[];
+                    participants: {
+                        givenName: string | null;
+                        familyName: string | null;
+                        settlement: string | null;
+                        grade: number | null;
+                        category: string | null;
+                        isConfirmed: boolean;
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
