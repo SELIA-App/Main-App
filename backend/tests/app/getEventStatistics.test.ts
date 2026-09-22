@@ -106,6 +106,7 @@ function profile(
   id: string,
   givenName: string,
   familyName: string,
+  middleName: string | null = null,
 ): ParticipantProfile {
   return {
     id,
@@ -114,7 +115,7 @@ function profile(
     phone: "+359000000000",
     name: `${givenName} ${familyName}`,
     givenName,
-    middleName: null,
+    middleName,
     familyName,
     birthdate: null,
     gender: null,
@@ -209,7 +210,12 @@ describe("getEventStatisticsFn", () => {
       }),
     ];
     const profiles = {
-      "subject-student": profile("subject-student", "Яна", "Иванова"),
+      "subject-student": profile(
+        "subject-student",
+        "Яна",
+        "Иванова",
+        "Борисовна",
+      ),
       "subject-teacher": profile("subject-teacher", "Борис", "Борисов"),
       "subject-director": profile("subject-director", "Борис", "Ангелов"),
       "subject-parent": profile("subject-parent", "Анна", "Петрова"),
@@ -279,6 +285,7 @@ describe("getEventStatisticsFn", () => {
       ),
     ).toEqual({
       givenName: "Борис",
+      middleName: null,
       familyName: "Борисов",
       settlement: "Бургас",
       grade: null,
@@ -286,10 +293,14 @@ describe("getEventStatisticsFn", () => {
       isConfirmed: true,
     });
     expect(
+      result.participants.find((row) => row.givenName === "Яна")?.middleName,
+    ).toBe("Б.");
+    expect(
       result.participants.every((row) => typeof row.isConfirmed === "boolean"),
     ).toBe(true);
 
     const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("Борисовна");
     for (const sensitiveField of [
       "eventId",
       "categoryId",
@@ -374,6 +385,7 @@ describe("getEventStatisticsFn", () => {
     expect(result.participants).toEqual([
       {
         givenName: null,
+        middleName: null,
         familyName: null,
         settlement: "София",
         grade: null,

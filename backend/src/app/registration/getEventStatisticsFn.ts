@@ -39,6 +39,8 @@ export interface EventCategoryStatistics {
 
 export interface EventStatisticsParticipant {
   givenName: string | null;
+  /** Middle-name initial only (e.g. "И."), never the full middle name. */
+  middleName: string | null;
   familyName: string | null;
   settlement: string | null;
   grade: number | null;
@@ -228,8 +230,10 @@ export async function getEventStatisticsFn(
       const participant = await participantDirectory.findById(
         registration.logtoSubject,
       );
+      const middleName = participant?.middleName?.trim();
       return {
         givenName: participant?.givenName ?? null,
+        middleName: middleName ? `${middleName.charAt(0)}.` : null,
         familyName: participant?.familyName ?? null,
         settlement: registration.settlement,
         grade: registration.grade,

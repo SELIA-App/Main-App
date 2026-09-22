@@ -136,6 +136,8 @@ export const eventStatisticsSchema = z.object({
   participants: z.array(
     z.object({
       givenName: z.string().nullable(),
+      /** Middle-name initial only (e.g. "И."), never the full middle name. */
+      middleName: z.string().nullable(),
       familyName: z.string().nullable(),
       settlement: z.string().nullable(),
       grade: z.number().int().nullable(),

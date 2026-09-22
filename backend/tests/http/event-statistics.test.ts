@@ -164,6 +164,7 @@ describe("GET /api/events/:eventId/statistics", () => {
         "givenName",
         "grade",
         "isConfirmed",
+        "middleName",
         "settlement",
       ].sort(),
     );
@@ -254,6 +255,7 @@ describe("GET /api/events/:eventId/statistics", () => {
         "givenName",
         "grade",
         "isConfirmed",
+        "middleName",
         "settlement",
       ].sort(),
     );

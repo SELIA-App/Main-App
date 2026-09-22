@@ -2287,6 +2287,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     }[];
                     participants: {
                         givenName: string | null;
+                        middleName: string | null;
                         familyName: string | null;
                         settlement: string | null;
                         grade: number | null;
