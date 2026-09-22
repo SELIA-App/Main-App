@@ -181,6 +181,7 @@ export function JuryAssignmentsPage() {
                   assignment={a}
                   judgeName={judgeName(a.jurySubject)}
                   categoryName={categoryName(a.categoryId)}
+                  removing={remove.isPending}
                   onRemove={() =>
                     remove.mutate(a.id, {
                       onError: (e) => toast.error(errMessage(e)),
@@ -215,11 +216,13 @@ function AssignmentRow({
   assignment: a,
   judgeName,
   categoryName,
+  removing,
   onRemove,
 }: {
   assignment: JuryAssignmentDto;
   judgeName: string;
   categoryName: string;
+  removing: boolean;
   onRemove: () => void;
 }) {
   // Resolve the subcategory name lazily (shared cache per category).
@@ -242,8 +245,9 @@ function AssignmentRow({
       <Button
         variant="ghost"
         size="icon"
+        disabled={removing}
         onClick={onRemove}
-        aria-label="Remove assignment"
+        aria-label={removing ? "Removing assignment" : "Remove assignment"}
       >
         <Trash2 className="h-4 w-4 text-destructive" />
       </Button>

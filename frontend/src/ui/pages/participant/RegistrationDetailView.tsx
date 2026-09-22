@@ -23,6 +23,7 @@ export interface RegistrationDetailViewProps {
   attended: boolean;
   sections: DetailSection[];
   back?: ReactNode;
+  cancelling?: boolean;
   onCancel?: () => void;
 }
 
@@ -33,6 +34,7 @@ export function RegistrationDetailView({
   attended,
   sections,
   back,
+  cancelling = false,
   onCancel
 }: RegistrationDetailViewProps) {
   return (
@@ -87,8 +89,8 @@ export function RegistrationDetailView({
 
       {status !== "cancelled" && (
         <div className="pt-2">
-          <Button variant="outline" onClick={onCancel}>
-            Откажи регистрацията
+          <Button variant="outline" onClick={onCancel} disabled={cancelling}>
+            {cancelling ? "Отказване…" : "Откажи регистрацията"}
           </Button>
         </div>
       )}

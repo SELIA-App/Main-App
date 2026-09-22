@@ -237,7 +237,8 @@ function PhasesCard({ eventId }: { eventId: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Delete phase"
+                  aria-label={del.isPending ? "Deleting phase" : "Delete phase"}
+                  disabled={del.isPending}
                   onClick={() =>
                     del.mutate(p.id, {
                       onError: (e) => toast.error(errMessage(e)),

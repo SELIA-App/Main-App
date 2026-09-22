@@ -256,6 +256,8 @@ function EventCategoryCard({
         />
         {editGroup ? (
           <button
+            type="button"
+            disabled={removeGroup.isPending}
             onClick={() =>
               removeGroup.mutate(editGroup.id, {
                 onSuccess: () => {
@@ -264,9 +266,9 @@ function EventCategoryCard({
                 },
               })
             }
-            className="mt-2 text-xs text-destructive hover:underline"
+            className="mt-2 text-xs text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Delete “{editGroup.name}”
+            {removeGroup.isPending ? "Deleting…" : `Delete “${editGroup.name}”`}
           </button>
         ) : null}
       </CardContent>

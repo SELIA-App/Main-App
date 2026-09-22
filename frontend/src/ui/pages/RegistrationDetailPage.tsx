@@ -239,7 +239,9 @@ function DetailContent({
       status={r.status}
       attended={r.attended}
       sections={sections}
+      cancelling={cancel.isPending}
       onCancel={() => {
+        if (cancel.isPending) return;
         if (window.confirm('Да откажем ли регистрацията?')) {
           cancel.mutate(undefined, {
             onSuccess: () => {
