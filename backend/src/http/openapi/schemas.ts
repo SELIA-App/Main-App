@@ -38,9 +38,9 @@ export const companyDetailsSchema = z.object({
 });
 
 export const patchProfileFieldsSchema = z.object({
-  givenName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
-  middleName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
-  familyName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
+  givenName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
+  middleName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
+  familyName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
   birthdate: z.iso.date().optional(),
   gender: z.enum(["male", "female"]).optional()
 });
