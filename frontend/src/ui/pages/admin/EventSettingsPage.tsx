@@ -41,8 +41,8 @@ export function EventSettingsPage() {
           </Button>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
           <Detail label="Name" value={event?.name ?? "—"} />
-          <Detail label="Slug" value={event?.slug ?? "—"} />
           <Detail label="Type" value={typeName} />
           <Detail
             label="Status"
@@ -56,6 +56,11 @@ export function EventSettingsPage() {
               )
             }
           />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Detail label="Slug" value={event?.slug ?? "—"} />
+            <Detail label="ID" value={event ? event.id : "—"} />
+          </div>
           <Detail
             label="Starts"
             value={formatDateTime(event?.startsAt ?? null)}
