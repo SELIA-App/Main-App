@@ -116,6 +116,10 @@ function dependencies(
     },
     eventRepository: {
       get: async () => (options.eventExists === false ? null : selectedEvent),
+      findBySlug: async (slug: string) =>
+        options.eventExists === false || slug !== selectedEvent.slug
+          ? null
+          : selectedEvent,
     },
     registrationRepository: {
       listByEvent: async () => registrations,
@@ -185,14 +189,22 @@ describe("GET /api/events/:eventId/statistics", () => {
     },
   );
 
-  test("returns 400 for a malformed event id", async () => {
+  test("serves an existing event by slug", async () => {
     const app = createTestApp(dependencies());
     const response = await request(
       app,
-      "/api/events/not-a-valid-uuid/statistics",
+      `/api/events/event-statistics/statistics`,
     );
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ message: "Invalid event id" });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.statistics.event.slug).toBe("event-statistics");
+  });
+
+  test("returns 404 for an unknown slug", async () => {
+    const app = createTestApp(dependencies());
+    const response = await request(app, "/api/events/no-such-slug/statistics");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ message: "Event not found" });
   });
 
   test.each([
@@ -240,8 +252,7 @@ describe("GET /api/events/:eventId/statistics", () => {
     const response = await request(app, "/api/openapi.json");
     expect(response.status).toBe(200);
     const document = await response.json();
-    const operation =
-      document.paths["/events/{eventId}/statistics"]?.get;
+    const operation = document.paths["/events/{eventId}/statistics"]?.get;
     expect(operation).toBeDefined();
     expect(operation.security).toBeUndefined();
 

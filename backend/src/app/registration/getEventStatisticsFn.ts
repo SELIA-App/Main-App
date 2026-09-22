@@ -69,14 +69,6 @@ export class EventStatisticsNotFoundError extends DomainError {
   }
 }
 
-export class InvalidEventStatisticsIdError extends DomainError {
-  readonly status = 400 as const;
-
-  constructor() {
-    super("Invalid event id");
-  }
-}
-
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -137,10 +129,6 @@ export async function getEventStatisticsFn(
   payload: Payload,
   dependencies: Dependencies,
 ): Promise<EventStatistics> {
-  if (!UUID_REGEX.test(payload.eventId)) {
-    throw new InvalidEventStatisticsIdError();
-  }
-
   const {
     eventRepository,
     registrationRepository,
@@ -149,7 +137,10 @@ export async function getEventStatisticsFn(
     participantDirectory,
   } = dependencies;
 
-  const event = await eventRepository.get(payload.eventId);
+  // The path segment accepts either the event UUID or its slug.
+  const event = UUID_REGEX.test(payload.eventId)
+    ? await eventRepository.get(payload.eventId)
+    : await eventRepository.findBySlug(payload.eventId);
   if (!event || event.status === "draft") {
     throw new EventStatisticsNotFoundError();
   }

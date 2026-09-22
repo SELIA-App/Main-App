@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   EventStatisticsNotFoundError,
-  InvalidEventStatisticsIdError,
   getEventStatisticsFn,
 } from "../../src/app/registration/getEventStatisticsFn";
 import type {
@@ -146,7 +145,10 @@ function fixture(options: FixtureOptions = {}) {
 
   const dependencies = {
     eventRepository: {
-      get: async () => selectedEvent,
+      get: async (id: string) =>
+        selectedEvent && id === selectedEvent.id ? selectedEvent : null,
+      findBySlug: async (slug: string) =>
+        selectedEvent && slug === selectedEvent.slug ? selectedEvent : null,
     } as unknown as EventRepository,
     registrationRepository: {
       listByEvent: async () => options.registrations ?? [],
@@ -406,18 +408,28 @@ describe("getEventStatisticsFn", () => {
     ).rejects.toThrow("Logto unavailable");
   });
 
-  test("rejects a malformed event id before querying repositories", async () => {
+  test("resolves a non-UUID path segment via the event slug", async () => {
     const { dependencies } = fixture();
-    let eventLookups = 0;
+    let idLookups = 0;
     dependencies.eventRepository.get = async () => {
-      eventLookups += 1;
+      idLookups += 1;
       return event();
     };
 
+    const result = await getEventStatisticsFn(
+      { eventId: "sastezanie" },
+      dependencies,
+    );
+    expect(result.event.name).toBe("Състезание");
+    expect(idLookups).toBe(0);
+  });
+
+  test("returns the standard not-found error for an unknown slug", async () => {
+    const { dependencies } = fixture();
+
     await expect(
-      getEventStatisticsFn({ eventId: "not-a-uuid" }, dependencies),
-    ).rejects.toBeInstanceOf(InvalidEventStatisticsIdError);
-    expect(eventLookups).toBe(0);
+      getEventStatisticsFn({ eventId: "no-such-slug" }, dependencies),
+    ).rejects.toBeInstanceOf(EventStatisticsNotFoundError);
   });
 
   test.each([
