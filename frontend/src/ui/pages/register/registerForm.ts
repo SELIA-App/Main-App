@@ -196,17 +196,17 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.RadioCard,
           name: 'payerType',
-          label: 'Кой ще плати?',
-          rules: { required: 'Изберете кой ще плати' },
+          label: 'Кой ще заплати?',
+          rules: { required: 'Изберете кой ще заплати' },
           options: [
             { value: 'self', label: 'Сам ще си платя', icon: User },
             ...(value.me.role === 'student'
               ? ([
-                  { value: 'school', label: 'Училището ще плати', icon: School },
+                  { value: 'school', label: 'Училището ще заплати', icon: School },
                   { value: 'grant', label: 'Със стипендия', icon: CircleStar }
                 ] as const)
               : value.me.role === 'teacher' || value.me.role === 'director'
-                ? ([{ value: 'school', label: 'Училището ще плати', icon: School }] as const)
+                ? ([{ value: 'school', label: 'Училището ще заплати', icon: School }] as const)
                 : []),
             { value: 'company', label: 'Фирма, чрез фактура', icon: Building2 }
           ]
@@ -214,7 +214,7 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.RadioCard,
           name: 'transactionType',
-          label: 'Как ще платите?',
+          label: 'Как ще заплатите?',
           rules: { required: 'Изберете метод на плащане' },
           hidden:
             paymentValue.payerType == null ||
@@ -497,7 +497,7 @@ export const getRegistrationFormFields = (
               placeholder: 'Изберете вид тениска…',
               options: [
                 { value: 'male', label: 'Мъжка' },
-                { value: 'female', label: 'Женска' }
+                { value: 'female', label: 'Дамска' }
               ]
             }
           ]
@@ -685,8 +685,8 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.RadioCard,
           name: 'type',
-          label: 'Как ще платите настаняването и транспорта?',
-          rules: { required: 'Изберете начин на плащане' },
+          label: 'Как ще заплатите настаняването и транспорта?',
+          rules: { required: 'Изберете начин на заплащане' },
           hidden: value.accommodation.type !== 'organized' || value.transport.type !== 'organized',
           options: [
             { value: 'unified', label: 'Заедно', icon: Link },
