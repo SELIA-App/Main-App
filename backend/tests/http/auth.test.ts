@@ -25,6 +25,12 @@ const fakeVerifier: TokenVerifier = {
     if (token === "reader") {
       return { type: "user", subject: "u2", scopes: ["read:registrations"] };
     }
+    if (token === "event-admin") {
+      return { type: "user", subject: "u3", scopes: ["manage:events"] };
+    }
+    if (token === "event-deleter") {
+      return { type: "user", subject: "u4", scopes: ["delete:events"] };
+    }
     if (token === "service") {
       return {
         type: "service",
@@ -52,15 +58,14 @@ function buildApp() {
   app.get("/events", (c) => c.text("ok")); // public (allowlist)
   app.get("/events/:id", (c) => c.text("ok")); // public (allowlist)
   app.get("/me", (c) => c.text("ok")); // protected by the gate only
-  app.get(
-    "/registrations/:id",
-    requireScopes("read:registrations"),
-    (c) => c.text("ok"),
+  app.get("/registrations/:id", requireScopes("read:registrations"), (c) =>
+    c.text("ok"),
   );
-  app.post(
-    "/events/:eventId/registrations",
-    requireUser(),
-    (c) => c.text("ok"),
+  app.post("/events/:eventId/registrations", requireUser(), (c) =>
+    c.text("ok"),
+  );
+  app.delete("/events/:id", requireScopes("delete:events"), (c) =>
+    c.body(null, 204),
   );
   return app;
 }
@@ -121,9 +126,9 @@ describe("requireScopes", () => {
   const app = buildApp();
 
   test("403 when the principal lacks the scope", async () => {
-    expect((await app.request("/registrations/r1", bearer("user"))).status).toBe(
-      403,
-    );
+    expect(
+      (await app.request("/registrations/r1", bearer("user"))).status,
+    ).toBe(403);
   });
 
   test("200 when the principal has the scope", async () => {
@@ -131,24 +136,43 @@ describe("requireScopes", () => {
       (await app.request("/registrations/r1", bearer("reader"))).status,
     ).toBe(200);
   });
+
+  test("separates permanent event deletion from normal event administration", async () => {
+    expect(
+      (
+        await app.request("/events/e1", {
+          method: "DELETE",
+          ...bearer("event-admin"),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request("/events/e1", {
+          method: "DELETE",
+          ...bearer("event-deleter"),
+        })
+      ).status,
+    ).toBe(204);
+  });
 });
 
 describe("requireUser", () => {
   const app = buildApp();
 
   test("403 for a service (M2M) principal", async () => {
-    const res = await app.request(
-      "/events/e1/registrations",
-      { method: "POST", ...bearer("service") },
-    );
+    const res = await app.request("/events/e1/registrations", {
+      method: "POST",
+      ...bearer("service"),
+    });
     expect(res.status).toBe(403);
   });
 
   test("200 for a user principal", async () => {
-    const res = await app.request(
-      "/events/e1/registrations",
-      { method: "POST", ...bearer("user") },
-    );
+    const res = await app.request("/events/e1/registrations", {
+      method: "POST",
+      ...bearer("user"),
+    });
     expect(res.status).toBe(200);
   });
 });

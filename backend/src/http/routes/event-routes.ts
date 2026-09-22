@@ -16,6 +16,7 @@ import {
   categorySchema,
   createCategoryBodySchema,
   createEventBodySchema,
+  deleteEventBodySchema,
   eventSchema,
   updateEventInputSchema,
 } from "../../core";
@@ -32,13 +33,16 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-/** Every write here needs the `manage:events` admin scope. */
+/** Normal event administration, excluding permanent event deletion. */
 const adminScope = "Requires scope `manage:events`.";
+const deleteScope = "Requires scope `delete:events`.";
 
 /**
  * Event endpoints.
  * - Public: open-event catalog + an event's categories (via its type).
- * - Admin (`manage:events`): create/update/delete events, list ALL events.
+ * - Admin (`manage:events`): create/update events, list ALL events.
+ * - Event deletion (`delete:events`): permanent deletion after a name and
+ *   reason confirmation.
  */
 export function eventRoutes(dependencies: ServerDependencies) {
   // --- Public catalog ---
@@ -208,16 +212,32 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Delete an event",
-          description: adminScope,
+          description:
+            "Permanently deletes an event after the caller confirms its exact " +
+            `name and supplies a deletion reason. ${deleteScope}`,
           security: bearer,
           parameters: [pathParam("id", "Event id.")],
-          responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+          responses: {
+            204: noContent,
+            400: errors[400]("Невалидно потвърждение за изтриване"),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Състезание"),
+          },
         }),
-        requireScopes("manage:events"),
+        requireScopes("delete:events"),
+        validateJson(
+          deleteEventBodySchema,
+          "Невалидно потвърждение за изтриване",
+        ),
         async (c) => {
-          await deleteEventFn(
-            { id: c.req.param("id") },
-            { eventRepository: dependencies.eventRepository },
+          await dependencies.unitOfWork.run(
+            (scope) =>
+              deleteEventFn(
+                { id: c.req.param("id"), ...c.req.valid("json") },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
           );
           return c.body(null, 204);
         },

@@ -7,6 +7,7 @@ export const API_SCOPES = [
   "read:registrations",
   "write:registrations",
   "manage:events",
+  "delete:events",
   "manage:registrations",
   "read:scores",
   "manage:scores",

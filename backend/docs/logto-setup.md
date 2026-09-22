@@ -95,7 +95,8 @@ you only assign roles to **admins** and **service** apps.
 |---|---|
 | `read:registrations` | Read registrations over M2M (other services / admin). |
 | `read:scores` | Read a registration's score (judges / M2M). |
-| `manage:events` | Administer events + categories + per-event transport option groups, list all events. |
+| `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events. Does **not** allow permanent event deletion. |
+| `delete:events` | Permanently delete an event after confirming its exact name and supplying a deletion reason. |
 | `manage:registrations` | Browse event participants (admin). |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
@@ -123,6 +124,7 @@ Only these need roles (participants need none):
 | Role | Scopes |
 |---|---|
 | Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
+| Event deletion administrator | Every scope assigned to Organizer / Admin, plus `delete:events`. |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
 | Hotel reception | `manage:accommodation:rooms` |
 | Bus staff | `manage:boarding` |
@@ -137,6 +139,39 @@ trails, since every write records the acting subject.
 
 Assign the admin role to your organizers in the Logto console. The mapping lives
 in Logto, not in code.
+
+### Permanent event deletion
+
+`DELETE /events/:id` is deliberately **not** part of normal event management.
+The route requires `delete:events`, while create/update and normal event
+configuration remain under `manage:events`. The currently configured Logto user
+role for deletion carries the regular administrator scopes plus `delete:events`;
+the ordinary Organizer / Admin role must not receive that additional scope. The
+role's display name is a Logto-console choice — the stable contract enforced by
+the application is the `delete:events` scope.
+
+The deletion action is intentionally hidden from the events list and appears
+only in an event's **Settings → Опасна зона** for a principal whose token has
+`delete:events`. Before the API accepts the request, the caller must submit the
+exact current event name and a trimmed deletion reason of 10–500 characters.
+The backend checks both values itself; hiding the UI is only an additional
+usability safeguard. The reason is a required confirmation message for now and
+is not persisted as an audit record.
+
+To configure another environment or a new deletion administrator in Logto:
+
+1. Open **API resources** and select the registration API resource.
+2. Ensure the `delete:events` permission exists.
+3. Create or update a **User** role containing every needed administrator scope
+   plus `delete:events`.
+4. Assign that role only to approved people; do not add `delete:events` to the
+   ordinary Organizer / Admin role.
+5. Sign out and sign in again so the user's access token carries the updated
+   scope.
+
+The frontend requests `delete:events` with the other registration API scopes,
+but a request does not grant a permission: the Logto role assignment controls
+which scopes appear in the token.
 
 ## 4. Applications
 

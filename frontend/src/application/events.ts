@@ -1,10 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreateEventInput, UpdateEventInput } from "@/core/ports";
+import type {
+  CreateEventInput,
+  DeleteEventInput,
+  UpdateEventInput,
+} from "@/core/ports";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
 export function useEvents() {
-  return useQuery({ queryKey: qk.events, queryFn: () => gateways.events.list() });
+  return useQuery({
+    queryKey: qk.events,
+    queryFn: () => gateways.events.list(),
+  });
 }
 
 /** Admin: all events (requires manage:events). */
@@ -45,7 +52,8 @@ export function useUpdateEvent() {
 export function useDeleteEvent() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => gateways.events.remove(id),
+    mutationFn: (vars: { id: string; input: DeleteEventInput }) =>
+      gateways.events.remove(vars.id, vars.input),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }

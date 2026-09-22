@@ -3,18 +3,25 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useDeleteEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
+import { canDeleteEvents, useMe } from "@/application/me";
 import { EVENT_DATE_HINTS, EVENT_STATUS_STYLES } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
-import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
+import { DeleteEventDialog } from "@/ui/components/admin/DeleteEventDialog";
 import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/ui/components/ui/card";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function EventSettingsPage() {
   const { event } = useScopedEvent();
   const types = useEventTypes();
+  const me = useMe();
   const remove = useDeleteEvent();
   const navigate = useNavigate();
   const [editOpen, setEditOpen] = useState(false);
@@ -22,6 +29,7 @@ export function EventSettingsPage() {
 
   const typeName =
     (types.data ?? []).find((t) => t.id === event?.eventTypeId)?.name ?? "—";
+  const canDelete = canDeleteEvents(me.data);
 
   return (
     <div className="space-y-6">
@@ -71,34 +79,50 @@ export function EventSettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-destructive/40">
-        <CardHeader>
-          <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" onClick={() => setDeleteOpen(true)} disabled={!event}>
-            Delete event
-          </Button>
-        </CardContent>
-      </Card>
+      {canDelete ? (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="text-base text-destructive">
+              Опасна зона
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteOpen(true)}
+              disabled={!event}
+            >
+              Изтрий състезанието
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
-      <EventFormDialog open={editOpen} onOpenChange={setEditOpen} event={event} />
-      <ConfirmDialog
+      <EventFormDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        event={event}
+      />
+      <DeleteEventDialog
+        event={event}
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete “${event?.name}”?`}
-        description="This permanently deletes the event and all its registrations."
         loading={remove.isPending}
-        onConfirm={() => {
+        onConfirm={(input) => {
           if (!event) return;
-          remove.mutate(event.id, {
-            onSuccess: () => {
-              toast.success("Event deleted");
-              navigate({ to: "/admin" });
+          remove.mutate(
+            { id: event.id, input },
+            {
+              onSuccess: () => {
+                toast.success("Състезанието е изтрито");
+                navigate({ to: "/admin" });
+              },
+              onError: (e) =>
+                toast.error(
+                  e instanceof Error ? e.message : "Изтриването е неуспешно",
+                ),
             },
-            onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
-          });
+          );
         }}
       />
     </div>
@@ -116,10 +140,14 @@ function Detail({
 }) {
   return (
     <div>
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
       <div className="mt-0.5">{value}</div>
       {hint ? (
-        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{hint}</p>
+        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

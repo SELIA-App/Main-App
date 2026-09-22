@@ -26,6 +26,12 @@ export interface UpdateEventInput {
   registrationClosesAt?: string | null;
 }
 
+/** Confirmation data required before an event can be permanently deleted. */
+export interface DeleteEventInput {
+  confirmationName: string;
+  deletionReason: string;
+}
+
 export interface EventGateway {
   /** Public catalog: open events. */
   list(): Promise<EventDto[]>;
@@ -34,7 +40,7 @@ export interface EventGateway {
   get(id: string): Promise<EventDto>;
   create(input: CreateEventInput): Promise<EventDto>;
   update(id: string, input: UpdateEventInput): Promise<EventDto>;
-  remove(id: string): Promise<void>;
+  remove(id: string, input: DeleteEventInput): Promise<void>;
   /** Categories available for an event (its own, else resolved via its type). */
   listCategories(eventId: string): Promise<CategoryDto[]>;
   /** Only the event's OWN categories — empty means "using type defaults". */
