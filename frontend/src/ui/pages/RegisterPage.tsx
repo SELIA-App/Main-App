@@ -160,10 +160,12 @@ export function buildPayload(
     const paymentPayload: PaymentInfo = { payerType: value.payerType };
     payload.payment![name] = paymentPayload;
 
-    if (
-      value.payerType === 'grant' ||
-      (value.payerType === 'school' && me.role === 'student')
-    ) return;
+    if (value.payerType === 'grant') {
+      paymentPayload.grantSource = value.grantSource?.trim();
+      return;
+    }
+
+    if (value.payerType === 'school' && me.role === 'student') return;
 
     paymentPayload.transactionType = value.transactionType;
 
@@ -202,7 +204,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       profile.data.givenName == null ||
       profile.data.middleName == null ||
       profile.data.familyName == null ||
-      profile.data.birthdate == null
+      profile.data.birthdate == null ||
+      profile.data.gender == null
     )
       setStep('profile');
   }, [profile.data]);
@@ -318,10 +321,18 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
         givenName: value.profile.name.first,
         middleName: value.profile.name.middle,
         familyName: value.profile.name.last,
-        birthdate: value.profile.birthdate
+        birthdate: value.profile.birthdate,
+        gender: value.profile.gender
       });
 
       profile.refetch();
+    }
+
+    const teacherSubject = value.me.teacherSubject?.trim();
+    if (value.me.role === 'teacher' && teacherSubject) {
+      await gateways.account.updateCustomData({
+        teacherSubject
+      });
     }
 
     const payload = buildPayload(

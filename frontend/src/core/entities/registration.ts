@@ -24,6 +24,7 @@ export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
 
 export type PaymentInfo = {
   payerType?: 'self' | 'school' | 'company' | 'grant' | null;
+  grantSource?: string | null;
   transactionType?: 'bank-transfer' | 'cash' | null;
 
   invoiceDetails?: {

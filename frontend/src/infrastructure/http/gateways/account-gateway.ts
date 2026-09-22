@@ -8,6 +8,7 @@ interface RawAccount {
   primaryEmail?: string | null;
   primaryPhone?: string | null;
   hasPassword?: boolean;
+  customData?: Record<string, unknown>;
   identities?: Record<
     string,
     { userId: string; details?: Record<string, unknown> }
@@ -34,6 +35,16 @@ export function createAccountGateway(
         identities,
       };
       return summary;
+    },
+
+    async updateCustomData(fields) {
+      const current = await client.get<RawAccount>("/api/my-account");
+      await client.patch("/api/my-account", {
+        customData: {
+          ...(current.customData ?? {}),
+          ...fields,
+        },
+      });
     },
 
     async verifyPassword({ password }) {

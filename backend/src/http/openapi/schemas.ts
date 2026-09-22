@@ -41,7 +41,8 @@ export const patchProfileFieldsSchema = z.object({
   givenName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
   middleName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
   familyName: z.string().nonempty().regex(/^[А-Яа-я\-\s]+$/).optional(),
-  birthdate: z.iso.date().optional()
+  birthdate: z.iso.date().optional(),
+  gender: z.enum(["male", "female"]).optional()
 });
 
 /** `SchoolCity` — src/core/ports/repositories/school-repository.ts */

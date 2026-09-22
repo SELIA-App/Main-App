@@ -26,6 +26,9 @@ export interface AccountSummary {
 
 export type AccountIdentifierType = "email" | "phone";
 
+/** Supported values for the participant's standard Logto profile gender. */
+export type ParticipantGender = "male" | "female";
+
 /** Logto stores phone identifiers as country-code-prefixed digits without `+`. */
 export function toLogtoIdentifierValue({
   type,
@@ -53,4 +56,5 @@ export interface PatchParticipantProfileFields {
   middleName?: string | undefined;
   familyName?: string | undefined;
   birthdate?: string | undefined;
+  gender?: ParticipantGender | undefined;
 }

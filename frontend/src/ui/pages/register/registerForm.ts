@@ -3,6 +3,7 @@ import {
   CYRILLIC_NAME_PATTERN,
   type CategoryDto,
   type OrganizedTransportationType,
+  type ParticipantGender,
   type ParticipantProfileDto,
   type SchoolCityDto,
   type SchoolDto,
@@ -78,6 +79,7 @@ export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[
 
 export type PaymentFormValue = {
   payerType?: (typeof PayerType)[number];
+  grantSource?: string;
   transactionType?: (typeof TransactionType)[number];
 
   invoiceDetails: {
@@ -97,10 +99,12 @@ export type RegistrationFormValue = {
       last?: string;
     };
     birthdate?: string;
+    gender?: ParticipantGender;
   };
   me: {
     city?: string;
     role?: (typeof RegistrationRole)[number];
+    teacherSubject?: string;
     school?: string;
     category?: string;
     grade?: string;
@@ -222,6 +226,22 @@ export const getRegistrationFormFields = (
           ]
         },
         {
+          type: FormFieldType.Text,
+          name: 'grantSource',
+          label: 'Откъде е взета стипендията?',
+          placeholder: 'Въведете източника на стипендията…',
+          className: 'w-full',
+          rules: {
+            required: 'Въведете откъде е взета стипендията',
+            validate: value => value?.trim().length > 0 || 'Въведете откъде е взета стипендията',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Източникът на стипендията трябва да бъде изписан на кирилица.'
+            }
+          },
+          hidden: paymentValue.payerType !== 'grant'
+        },
+        {
           type: FormFieldType.Group,
           name: 'invoiceDetails',
           label: 'Данни за фактура',
@@ -287,7 +307,8 @@ export const getRegistrationFormFields = (
           profile.givenName != null &&
           profile.middleName != null &&
           profile.familyName != null &&
-          profile.birthdate != null
+          profile.birthdate != null &&
+          profile.gender != null
         ),
       fields: [
         {
@@ -299,21 +320,39 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               label: 'Собствено име',
               name: 'first',
-              rules: { required: 'Въведете вашето собствено име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашето собствено име на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Мария'
             },
             {
               type: FormFieldType.Text,
               label: 'Бащино име',
               name: 'middle',
-              rules: { required: 'Въведете вашето бащино име на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашето бащино име на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Димитрова'
             },
             {
               type: FormFieldType.Text,
               label: 'Фамилия',
               name: 'last',
-              rules: { required: 'Въведете вашата фамилия на кирилица', pattern: CYRILLIC_NAME_PATTERN },
+              rules: {
+                required: 'Въведете вашата фамилия на кирилица',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
               placeholder: 'Карапеева'
             }
           ]
@@ -328,6 +367,18 @@ export const getRegistrationFormFields = (
             max: new Date().toISOString().split('T')[0]
           },
           dependentFields: ['me.role']
+        },
+        {
+          type: FormFieldType.Select,
+          name: 'gender',
+          className: 'w-full',
+          label: 'Пол',
+          rules: { required: 'Изберете пол' },
+          placeholder: 'Изберете пол…',
+          options: [
+            { value: 'male', label: 'Мъж' },
+            { value: 'female', label: 'Жена' }
+          ]
         }
       ]
     },
@@ -369,6 +420,20 @@ export const getRegistrationFormFields = (
                 ] as const)
               : [])
           ]
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'teacherSubject',
+          label: 'По какво преподавате?',
+          rules: {
+            required: 'Въведете предмета, по който преподавате',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Предметът трябва да бъде изписан на кирилица.'
+            }
+          },
+          hidden: value.me.role !== 'teacher',
+          placeholder: 'Например: Математика'
         },
         {
           type: FormFieldType.Select,
@@ -417,19 +482,19 @@ export const getRegistrationFormFields = (
             {
               type: FormFieldType.Select,
               name: 'size',
-              label: 'Размер блуза',
+              label: 'Размер тениска',
               className: 'w-full',
-              rules: { required: 'Изберете размер на блуза' },
-              placeholder: 'Изберете размер на блуза…',
+              rules: { required: 'Изберете размер на тениска' },
+              placeholder: 'Изберете размер на тениска…',
               options: ShirtSize.map(s => ({ value: s, label: s.toUpperCase() }))
             },
             {
               type: FormFieldType.Select,
               name: 'gender',
-              label: 'Вид блуза',
+              label: 'Вид тениска',
               className: 'w-full',
-              rules: { required: 'Изберете вид блуза' },
-              placeholder: 'Изберете вид блуза…',
+              rules: { required: 'Изберете вид тениска' },
+              placeholder: 'Изберете вид тениска…',
               options: [
                 { value: 'male', label: 'Мъжка' },
                 { value: 'female', label: 'Женска' }
@@ -464,21 +529,39 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'parentName',
           label: 'Име на ваш родител',
-          rules: { required: 'Въведете името на ваш родител' },
+          rules: {
+            required: 'Въведете името на ваш родител',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Името трябва да бъде изписано на кирилица.'
+            }
+          },
           placeholder: 'Името на ваш родител…'
         },
         {
           type: FormFieldType.Text,
           name: 'parentPhoneNumber',
           label: 'Телефон на ваш родител',
-          rules: { required: 'Въведете телефонния номер на ваш родител', pattern: /^\+?[\d\s\-()]+$/g },
+          rules: {
+            required: 'Въведете телефонния номер на ваш родител',
+            pattern: {
+              value: /^08\d{8}$/,
+              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+            }
+          },
           placeholder: 'Телефонния номер на ваш придружител…'
         },
         {
           type: FormFieldType.Text,
           name: 'name',
           label: 'Име на придружителя',
-          rules: { required: 'Въведете името на вашия придружител' },
+          rules: {
+            required: 'Въведете името на вашия придружител',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Името трябва да бъде изписано на кирилица.'
+            }
+          },
           hidden:
             value.chaperone.type == null ||
             value.chaperone.type === 'standalone' ||
@@ -489,7 +572,13 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Text,
           name: 'phoneNumber',
           label: 'Телефон на придружителя',
-          rules: { required: 'Въведете телефонния номер на вашия придружител', pattern: /^\+?[\d\s\-()]+$/g },
+          rules: {
+            required: 'Въведете телефонния номер на вашия придружител',
+            pattern: {
+              value: /^08\d{8}$/,
+              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+            }
+          },
           hidden:
             value.chaperone.type == null ||
             value.chaperone.type === 'standalone' ||
@@ -510,7 +599,7 @@ export const getRegistrationFormFields = (
           label: 'Какъв вид настаняване ще използвате?',
           rules: { required: 'Изберете вид настаняване' },
           options: [
-            { value: 'organized', label: 'Хотел (организирано)', icon: Bed },
+            { value: 'organized', label: 'Хотел (организиран ОТ НАС)', icon: Bed },
             { value: 'personal', label: 'Собствено', icon: House }
           ]
         },
@@ -539,7 +628,7 @@ export const getRegistrationFormFields = (
           label: 'Какъв вид транспорт ще използвате?',
           rules: { required: 'Изберете вид транспорт' },
           options: [
-            { value: 'organized', label: 'Организиран', icon: Bus },
+            { value: 'organized', label: 'Организиран ОТ НАС', icon: Bus },
             { value: 'personal', label: 'Собствен', icon: Road }
           ]
         },

@@ -69,10 +69,10 @@ const SAMPLE_SECTIONS: DetailSection[] = [
 ];
 
 const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
-  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", status: "confirmed", attended: true, scoreState: "assignable" },
-  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", status: "waitlisted", attended: false, scoreState: "unassigned" },
-  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", status: "confirmed", attended: false, scoreState: "assignable" },
-  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", status: "cancelled", attended: false, scoreState: "no-category" },
+  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: true, scoreState: "assignable" },
+  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", teacherSubject: null, status: "waitlisted", attended: false, scoreState: "unassigned" },
+  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: false, scoreState: "assignable" },
+  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled", attended: false, scoreState: "no-category" },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [

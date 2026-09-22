@@ -65,6 +65,14 @@ export type PayerType = z.infer<typeof payerTypeSchema>;
 export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 
+const cyrillicNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/);
+
+const bulgarianPhoneNumberSchema = z.string().regex(/^08\d{8}$/);
+
 export const invoiceSchema = z.object({
   eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),
   name: z.string().nullish(),
@@ -77,6 +85,12 @@ export type Invoice = z.infer<typeof invoiceSchema>;
 
 export const paymentInfoSchema = z.object({
   payerType: payerTypeSchema.nullish(),
+  grantSource: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/)
+    .nullish(),
   transactionType: transactionTypeSchema.nullish(),
   invoiceDetails: invoiceSchema.nullish()
 });
@@ -148,10 +162,10 @@ export const registrationFormBaseSchema = z.object({
   tshirtSize: tshirtSizeSchema.nullish(),
   tshirtGender: tshirtGenderSchema.nullish(),
   guardianType: guardianTypeSchema.nullish(),
-  parentName: z.string().nullish(),
-  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
-  guardianName: z.string().nullish(),
-  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullish(),
+  parentName: cyrillicNameSchema.nullish(),
+  parentPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
+  guardianName: cyrillicNameSchema.nullish(),
+  guardianPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
   guardianSubject: z.string().nullish(),
   transportationType: transportationTypeSchema.nullish(),
   transportationOptions: transportationOptionsSchema.nullish(),
@@ -184,6 +198,24 @@ function requireCategoryForStudents(
   }
 }
 
+function requireGrantSources(
+  value: { payment?: Payment | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (!value.payment) return;
+
+  for (const name of ["all", "accommodation", "transport"] as const) {
+    const paymentInfo = value.payment[name];
+    if (paymentInfo?.payerType !== "grant" || paymentInfo.grantSource) continue;
+
+    ctx.addIssue({
+      code: "custom",
+      path: ["payment", name, "grantSource"],
+      message: "Scholarship source is required for grant payments",
+    });
+  }
+}
+
 /**
  * Self-registration body: subject from the token, event from the path.
  * Invoice fields (benefactorEik / benefactorCompanyName) are optional — an
@@ -192,10 +224,12 @@ function requireCategoryForStudents(
  */
 export const registrationFormSchema = registrationFormBaseSchema.superRefine(
   requireCategoryForStudents,
-);
+).superRefine(requireGrantSources);
 
 /** Participant editing their own enrollment (no status/attendance). */
-export const updateMyRegistrationSchema = registrationFormBaseSchema.partial();
+export const updateMyRegistrationSchema = registrationFormBaseSchema
+  .partial()
+  .superRefine(requireGrantSources);
 export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 
 /** Admin editing a registration: enrollment fields plus status/attendance. */
@@ -204,7 +238,8 @@ export const updateRegistrationSchema = registrationFormBaseSchema
   .extend({
     status: registrationStatusSchema.optional(),
     attended: z.boolean().optional(),
-  });
+  })
+  .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 
 export const createRegistrationInputSchema = registrationFormBaseSchema.extend({

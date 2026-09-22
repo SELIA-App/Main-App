@@ -29,6 +29,7 @@ function toApiError(error: unknown): ApiError {
 export interface LogtoAccountClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
+  patch<T>(path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
   del(path: string, headers?: Record<string, string>): Promise<void>;
   /** Wire the auth token source (bridged from the Logto SDK at runtime). */
   setTokenProvider(provider: TokenProvider): void;
@@ -48,7 +49,7 @@ export function createLogtoAccountClient(baseUrl: string): LogtoAccountClient {
   });
 
   async function request<T>(
-    method: "get" | "post" | "delete",
+    method: "get" | "post" | "patch" | "delete",
     path: string,
     body?: unknown,
     headers?: Record<string, string>,
@@ -65,6 +66,7 @@ export function createLogtoAccountClient(baseUrl: string): LogtoAccountClient {
   return {
     get: (path) => request("get", path),
     post: (path, body, headers) => request("post", path, body, headers),
+    patch: (path, body, headers) => request("patch", path, body, headers),
     del: (path, headers) => request<void>("delete", path, undefined, headers),
     setTokenProvider: (provider) => {
       tokenProvider = provider;

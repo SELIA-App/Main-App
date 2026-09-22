@@ -43,6 +43,7 @@ export interface AdminParticipant {
   phone: string;
   category: string;
   role: string;
+  teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
   scoreState: ScoreState;
@@ -203,6 +204,9 @@ export function AdminParticipantsView({
               <dl className="divide-y border-y">
                 <Row label="Category" value={selected.category} />
                 <Row label="Role" value={selected.role} />
+                {selected.teacherSubject !== null && (
+                  <Row label="Teacher subject" value={selected.teacherSubject} />
+                )}
               </dl>
 
               <div className="space-y-3">
