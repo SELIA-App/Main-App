@@ -72,6 +72,7 @@ export function AdminLayout() {
   const me = useMe(isAuthenticated);
   const authorized = isAuthenticated && isAdmin(me.data);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navItems = NAV;
 
   return (
     <SidebarProvider>
@@ -101,7 +102,7 @@ export function AdminLayout() {
             <SidebarGroup>
               <SidebarGroupLabel>Platform</SidebarGroupLabel>
               <SidebarMenu>
-                {NAV.map(({ to, label, icon: Icon, match }) => (
+                {navItems.map(({ to, label, icon: Icon, match }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
                       asChild

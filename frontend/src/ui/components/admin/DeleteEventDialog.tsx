@@ -62,8 +62,8 @@ export function DeleteEventDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Изтриване на „{event.name}“?</AlertDialogTitle>
               <AlertDialogDescription>
-                Това ще изтрие окончателно състезанието и всички регистрации.
-                Действието не може да бъде отменено.
+                Състезанието ще бъде окончателно изтрито. Ако в него вече има
+                регистрирани участници, изтриването ще бъде блокирано.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -180,7 +180,7 @@ export function DeleteEventDialog({
                   })
                 }
               >
-                {loading ? "Изтриване…" : "Изтрий окончателно състезанието"}
+                {loading ? "Изтриване…" : "Изтрий състезанието"}
               </Button>
             </AlertDialogFooter>
           </>

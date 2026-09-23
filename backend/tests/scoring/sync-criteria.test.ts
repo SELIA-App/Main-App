@@ -99,4 +99,54 @@ describe("syncEventCategoryCriteriaFn (scoreTemplate -> criteria bridge)", () =>
     expect(result).toHaveLength(1);
     expect(store).toHaveLength(1);
   });
+
+  test("rejects removing a criterion that has scores", async () => {
+    const { store, deps } = makeDeps([
+      { label: "Idea", maxPoints: 10, computed: false },
+      { label: "Auto", maxPoints: 30, computed: true },
+    ]);
+    await syncEventCategoryCriteriaFn(args, deps);
+
+    // Provide a scoreRepository that reports scores for the criterion
+    const autoCriterion = store.find((c) => c.name === "Auto")!;
+    (deps as any).scoreRepository = {
+      getAll: async () => [{ id: "score-1", criterionId: autoCriterion.id }],
+    };
+
+    // New template removing Auto
+    deps.categoryRepository.get = (async () => ({
+      id: "cat",
+      scoreTemplate: {
+        criteria: [{ label: "Idea", maxPoints: 10, computed: false }],
+      },
+    })) as unknown as CategoryRepository["get"];
+
+    await expect(syncEventCategoryCriteriaFn(args, deps)).rejects.toThrow(
+      "Критерият \"Auto\" има въведени оценки и не може да бъде премахнат",
+    );
+  });
+
+  test("rejects modifying maxPoints on a criterion that has scores", async () => {
+    const { store, deps } = makeDeps([
+      { label: "Idea", maxPoints: 10, computed: false },
+    ]);
+    await syncEventCategoryCriteriaFn(args, deps);
+
+    const ideaCriterion = store.find((c) => c.name === "Idea")!;
+    (deps as any).scoreRepository = {
+      getAll: async () => [{ id: "score-1", criterionId: ideaCriterion.id }],
+    };
+
+    // New template changing Idea maxPoints from 10 to 20
+    deps.categoryRepository.get = (async () => ({
+      id: "cat",
+      scoreTemplate: {
+        criteria: [{ label: "Idea", maxPoints: 20, computed: false }],
+      },
+    })) as unknown as CategoryRepository["get"];
+
+    await expect(syncEventCategoryCriteriaFn(args, deps)).rejects.toThrow(
+      "Критерият \"Idea\" има въведени оценки и точките му не могат да бъдат променяни",
+    );
+  });
 });

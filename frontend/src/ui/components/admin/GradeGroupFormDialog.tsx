@@ -53,11 +53,13 @@ export function GradeGroupFormDialog({
   onOpenChange,
   categoryId,
   gradeGroup,
+  onDelete,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categoryId: string;
   gradeGroup?: SubcategoryDto | null;
+  onDelete?: () => void;
 }) {
   const create = useCreateSubcategory(categoryId);
   const update = useUpdateSubcategory(categoryId);
@@ -146,13 +148,27 @@ export function GradeGroupFormDialog({
                 )}
               />
             </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save changes" : "Create"}
-              </Button>
+            <DialogFooter className="flex items-center justify-between sm:justify-between">
+              {editing && onDelete ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={onDelete}
+                >
+                  Delete
+                </Button>
+              ) : (
+                <div />
+              )}
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  {pending ? "Saving…" : editing ? "Save changes" : "Create"}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </Form>

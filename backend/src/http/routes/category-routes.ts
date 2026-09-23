@@ -53,6 +53,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Category"),
+          409: errors[409]("Criterion has scores"),
         },
       }),
       requireScopes("manage:events"),
@@ -60,7 +61,11 @@ export function categoryRoutes(dependencies: ServerDependencies) {
       async (c) => {
         const category = await updateCategoryFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
-          { categoryRepository: dependencies.categoryRepository },
+          {
+            categoryRepository: dependencies.categoryRepository,
+            criterionRepository: dependencies.criterionRepository,
+            scoreRepository: dependencies.scoreRepository,
+          },
         );
         if (!category) {
           return c.json({ message: "Category not found" }, 404);
@@ -77,13 +82,21 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         description: adminScope,
         security: bearer,
         parameters: [pathParam("id", "Category id.")],
-        responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+        responses: {
+          204: noContent,
+          401: errors[401](),
+          403: errors[403](),
+          409: errors[409]("Категорията има регистрирани участници"),
+        },
       }),
       requireScopes("manage:events"),
       async (c) => {
         await deleteCategoryFn(
           { id: c.req.param("id") },
-          { categoryRepository: dependencies.categoryRepository },
+          {
+            categoryRepository: dependencies.categoryRepository,
+            registrationRepository: dependencies.registrationRepository,
+          },
         );
         return c.body(null, 204);
       },
@@ -161,6 +174,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Subcategory"),
+          409: errors[409]("Подкатегорията има регистрирани участници"),
         },
       }),
       requireScopes("manage:events"),
@@ -168,7 +182,10 @@ export function categoryRoutes(dependencies: ServerDependencies) {
       async (c) => {
         const subcategory = await updateSubcategoryFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
-          { subcategoryRepository: dependencies.subcategoryRepository },
+          {
+            subcategoryRepository: dependencies.subcategoryRepository,
+            registrationRepository: dependencies.registrationRepository,
+          },
         );
         if (!subcategory) {
           return c.json({ message: "Subcategory not found" }, 404);
@@ -185,13 +202,21 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         description: adminScope,
         security: bearer,
         parameters: [pathParam("id", "Subcategory id.")],
-        responses: { 204: noContent, 401: errors[401](), 403: errors[403]() },
+        responses: {
+          204: noContent,
+          401: errors[401](),
+          403: errors[403](),
+          409: errors[409]("Подкатегорията има регистрирани участници"),
+        },
       }),
       requireScopes("manage:events"),
       async (c) => {
         await deleteSubcategoryFn(
           { id: c.req.param("id") },
-          { subcategoryRepository: dependencies.subcategoryRepository },
+          {
+            subcategoryRepository: dependencies.subcategoryRepository,
+            registrationRepository: dependencies.registrationRepository,
+          },
         );
         return c.body(null, 204);
       },

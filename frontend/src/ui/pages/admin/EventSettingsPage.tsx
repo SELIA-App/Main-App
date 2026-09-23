@@ -119,7 +119,7 @@ export function EventSettingsPage() {
             { id: event.id, input },
             {
               onSuccess: () => {
-                toast.success("Състезанието е изтрито");
+                toast.success(`Състезанието „${event.name}“ беше изтрито`);
                 navigate({ to: "/admin" });
               },
               onError: (e) =>

@@ -250,7 +250,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Event hotel"),
-            409: errors[409]("Groups are still placed in this hotel"),
+            409: errors[409]("Groups are placed or participants assigned to rooms in this hotel"),
           },
         }),
         requireScopes("manage:accommodation"),

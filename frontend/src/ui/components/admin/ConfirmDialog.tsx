@@ -17,7 +17,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Delete",
+  confirmLabel = "Потвърди",
+  cancelLabel = "Отказ",
   loading = false,
   destructive = true,
   onConfirm,
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   loading?: boolean;
   destructive?: boolean;
   onConfirm: () => void;
@@ -41,7 +43,7 @@ export function ConfirmDialog({
           ) : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             className={cn(
               destructive &&

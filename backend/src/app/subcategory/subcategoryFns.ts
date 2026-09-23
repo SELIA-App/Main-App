@@ -1,9 +1,21 @@
-import type {
-  CreateSubcategoryInput,
-  Subcategory,
-  SubcategoryRepository,
-  UpdateSubcategoryBody,
+import {
+  DomainError,
+  type CreateSubcategoryInput,
+  type RegistrationRepository,
+  type Subcategory,
+  type SubcategoryRepository,
+  type UpdateSubcategoryBody,
 } from "../../core";
+
+export class SubcategoryHasRegistrationsError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor(
+    message = "Подкатегорията има регистрирани участници и не може да бъде изтрита",
+  ) {
+    super(message);
+  }
+}
 
 interface Dependencies {
   subcategoryRepository: SubcategoryRepository;
@@ -23,16 +35,67 @@ export function createSubcategoryFn(
   return dependencies.subcategoryRepository.create(input);
 }
 
-export function updateSubcategoryFn(
+export async function updateSubcategoryFn(
   payload: { id: string; input: UpdateSubcategoryBody },
-  dependencies: Dependencies,
+  dependencies: {
+    subcategoryRepository: SubcategoryRepository;
+    registrationRepository?: RegistrationRepository;
+  },
 ): Promise<Subcategory | null> {
+  const current = await dependencies.subcategoryRepository.get(payload.id);
+  if (!current) return null;
+
+  // Validate grade boundaries against existing registrations
+  if (
+    dependencies.registrationRepository &&
+    (payload.input.minGrade !== undefined || payload.input.maxGrade !== undefined)
+  ) {
+    const newMin =
+      payload.input.minGrade !== undefined
+        ? payload.input.minGrade
+        : current.minGrade;
+    const newMax =
+      payload.input.maxGrade !== undefined
+        ? payload.input.maxGrade
+        : current.maxGrade;
+
+    const registrations = await dependencies.registrationRepository.getAll({
+      constraints: [{ field: "subcategoryId", operator: "eq", value: payload.id }],
+    });
+
+    if (registrations.length > 0) {
+      for (const reg of registrations) {
+        if (reg.grade !== null && reg.grade !== undefined) {
+          if (
+            (newMin !== null && reg.grade < newMin) ||
+            (newMax !== null && reg.grade > newMax)
+          ) {
+            throw new SubcategoryHasRegistrationsError(
+              `Не може да промените диапазона на класовете, тъй като има регистрирани участници от ${reg.grade}. клас`,
+            );
+          }
+        }
+      }
+    }
+  }
+
   return dependencies.subcategoryRepository.update(payload.id, payload.input);
 }
 
 export async function deleteSubcategoryFn(
   payload: { id: string },
-  dependencies: Dependencies,
+  dependencies: {
+    subcategoryRepository: SubcategoryRepository;
+    registrationRepository: RegistrationRepository;
+  },
 ): Promise<void> {
+  const registrations = await dependencies.registrationRepository.getAll({
+    constraints: [{ field: "subcategoryId", operator: "eq", value: payload.id }],
+  });
+  if (registrations.length > 0) {
+    throw new SubcategoryHasRegistrationsError();
+  }
+
   await dependencies.subcategoryRepository.delete(payload.id);
 }
+

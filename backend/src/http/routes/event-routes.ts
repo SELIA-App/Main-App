@@ -223,6 +223,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Състезание"),
+            409: errors[409]("Състезанието има регистрирани участници"),
           },
         }),
         requireScopes("delete:events"),
@@ -235,7 +236,10 @@ export function eventRoutes(dependencies: ServerDependencies) {
             (scope) =>
               deleteEventFn(
                 { id: c.req.param("id"), ...c.req.valid("json") },
-                scope,
+                {
+                  eventRepository: scope.eventRepository,
+                  registrationRepository: scope.registrationRepository,
+                },
               ),
             { isolationLevel: "serializable" },
           );

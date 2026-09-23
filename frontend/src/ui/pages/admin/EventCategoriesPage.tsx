@@ -253,24 +253,18 @@ function EventCategoryCard({
           onOpenChange={(o) => !o && setEditGroup(null)}
           categoryId={category.id}
           gradeGroup={editGroup}
+          onDelete={() => {
+            if (!editGroup) return;
+            removeGroup.mutate(editGroup.id, {
+              onSuccess: () => {
+                toast.success("Grade group deleted");
+                setEditGroup(null);
+              },
+              onError: (e) =>
+                toast.error(e instanceof Error ? e.message : "Delete failed"),
+            });
+          }}
         />
-        {editGroup ? (
-          <button
-            type="button"
-            disabled={removeGroup.isPending}
-            onClick={() =>
-              removeGroup.mutate(editGroup.id, {
-                onSuccess: () => {
-                  toast.success("Grade group deleted");
-                  setEditGroup(null);
-                },
-              })
-            }
-            className="mt-2 text-xs text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {removeGroup.isPending ? "Deleting…" : `Delete “${editGroup.name}”`}
-          </button>
-        ) : null}
       </CardContent>
     </Card>
   );
