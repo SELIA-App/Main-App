@@ -33,7 +33,6 @@ export class EventHasRegistrationsError extends DomainError {
 
 interface Payload extends DeleteEventBody {
   id: string;
-  deletedBy?: string;
 }
 
 interface Dependencies {
