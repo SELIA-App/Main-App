@@ -2106,7 +2106,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name?: string | undefined;
-                    eventTypeId?: string | null | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
                     endsAt?: unknown;
@@ -2127,7 +2126,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name?: string | undefined;
-                    eventTypeId?: string | null | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
                     endsAt?: unknown;
@@ -2214,37 +2212,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         }[];
                     } | null;
                 };
-            };
-            outputFormat: "json";
-            status: 201;
-        };
-    };
-} & {
-    "/events/:eventId/categories/copy-defaults": {
-        $post: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            };
-            output: {
-                categories: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
-                    eventTypeId: string | null;
-                    eventId: string | null;
-                    name: string;
-                    slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
-                }[];
             };
             outputFormat: "json";
             status: 201;

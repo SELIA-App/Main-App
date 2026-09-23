@@ -11,7 +11,8 @@ import {
 } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
+import { CreateEventDialog } from "@/ui/components/admin/CreateEventDialog";
+import { EditEventDialog } from "@/ui/components/admin/EditEventDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
@@ -144,8 +145,8 @@ export function EventsPage() {
         emptyMessage="No events yet. Create your first one."
       />
 
-      <EventFormDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <EventFormDialog
+      <CreateEventDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <EditEventDialog
         open={editEvent !== null}
         onOpenChange={(o) => !o && setEditEvent(null)}
         event={editEvent}

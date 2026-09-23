@@ -17,10 +17,13 @@ export async function updateEventFn(
   const { eventRepository } = dependencies;
 
   // Slugs aren't user-editable: regenerate from the name when it changes,
-  // keeping it unique across other events.
-  const patch: Partial<Event> = { ...payload.input };
-  if (payload.input.name) {
-    patch.slug = await uniqueSlug(slugify(payload.input.name), async (candidate) => {
+  // keeping it unique across other events. Event type is immutable once created.
+  const { eventTypeId: _, ...allowedInput } = payload.input as UpdateEventInput & {
+    eventTypeId?: unknown;
+  };
+  const patch: Partial<Event> = { ...allowedInput };
+  if (allowedInput.name) {
+    patch.slug = await uniqueSlug(slugify(allowedInput.name), async (candidate) => {
       const clash = await eventRepository.findBySlug(candidate);
       return clash !== null && clash.id !== payload.id;
     });

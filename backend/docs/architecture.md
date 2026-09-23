@@ -89,6 +89,13 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
+Event creation and category lifecycle: creating an event with an event type
+atomically copies its categories and subcategories (grade groups) into event-owned
+rows within the same UnitOfWork transaction, alongside accommodation defaults.
+After creation, the event configuration is completely independent of the event
+type template, and `eventTypeId` is immutable (cannot be modified via update).
+All events own their category configuration directly.
+
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:

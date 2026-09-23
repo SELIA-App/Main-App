@@ -7,7 +7,7 @@ import { canDeleteEvents, useMe } from "@/application/me";
 import { EVENT_DATE_HINTS, EVENT_STATUS_STYLES } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { DeleteEventDialog } from "@/ui/components/admin/DeleteEventDialog";
-import { EventFormDialog } from "@/ui/components/admin/EventFormDialog";
+import { EditEventDialog } from "@/ui/components/admin/EditEventDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -103,10 +103,10 @@ export function EventSettingsPage() {
         </Card>
       ) : null}
 
-      <EventFormDialog
+      <EditEventDialog
         open={editOpen}
         onOpenChange={setEditOpen}
-        event={event}
+        event={event ?? null}
       />
       <DeleteEventDialog
         event={event}
