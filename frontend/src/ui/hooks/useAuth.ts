@@ -10,16 +10,28 @@ const RETURN_KEY = "postLoginRedirect";
 export function useAuth() {
   const { isAuthenticated, isLoading, signIn, signOut } = useLogto();
 
-  const login = (returnTo?: string) => {
+  const rememberReturnTo = (returnTo?: string) => {
     const target =
       returnTo ?? window.location.pathname + window.location.search;
     sessionStorage.setItem(RETURN_KEY, target);
+  };
+
+  const login = (returnTo?: string) => {
+    rememberReturnTo(returnTo);
     signIn(`${window.location.origin}/callback`);
+  };
+
+  const register = (returnTo?: string) => {
+    rememberReturnTo(returnTo);
+    signIn({
+      redirectUri: `${window.location.origin}/callback`,
+      firstScreen: "register",
+    });
   };
 
   const logout = () => signOut(window.location.origin);
 
-  return { isAuthenticated, isLoading, login, logout };
+  return { isAuthenticated, isLoading, login, register, logout };
 }
 
 /** Reads and clears the stashed post-login destination. */

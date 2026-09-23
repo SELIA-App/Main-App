@@ -14,7 +14,7 @@ import {
 import { useAuth } from "@/ui/hooks/useAuth";
 
 export function DashboardPage() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, register } = useAuth();
   const profile = useMyProfile(isAuthenticated);
   const regs = useMyRegistrations(isAuthenticated);
   const events = useEvents();
@@ -25,9 +25,16 @@ export function DashboardPage() {
       <RegistrationLayout>
         <EmptyState
           icon={LogIn}
-          title="Влезте в акаунта си"
+          title="Влезте в акаунта си или се регистрирайте"
           description="За да видите своите регистрации, влезте в профила си."
-          action={<Button onClick={() => login("/me")}>Вход</Button>}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button onClick={() => login("/me")}>Вход</Button>
+              <Button variant="outline" onClick={() => register("/me")}>
+                Регистрирай се
+              </Button>
+            </div>
+          }
         />
       </RegistrationLayout>
     );
