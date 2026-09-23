@@ -28,7 +28,7 @@ type BaseFormField<Name = string> = {
 };
 
 export type FormFields<T extends Record<string, any> = any> = {
-  [K in keyof T]: FormField<T[K], K>;
+  [K in keyof T]-?: FormField<T[K], K>;
 }[keyof T][];
 
 export type GroupFormField<T extends Record<string, any> = any, Name = string> = BaseFormField<Name> & {
