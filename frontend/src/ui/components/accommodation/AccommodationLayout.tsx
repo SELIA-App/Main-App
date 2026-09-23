@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { LogIn, LogOut, Menu } from "lucide-react";
-import { useMe, useMyProfile } from "@/application/me";
+import { isOrganizer, useMe, useMyProfile } from "@/application/me";
 import { useEventHotels } from "@/application/accommodation";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import { useAuth } from "@/ui/hooks/useAuth";
@@ -29,6 +29,8 @@ import {
 import { Logo } from "@/ui/components/Logo";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { ModuleSidebarShell } from "@/ui/components/ModuleSidebarShell";
+import { AccommodationSidebarNav } from "./AccommodationSidebar";
 import {
   canManageAccommodation,
   canManageArrivals,
@@ -38,7 +40,7 @@ import {
 } from "./scopes";
 import { NO_HOTEL } from "@/ui/lib/filtering";
 
-interface NavTarget {
+export interface NavTarget {
   label: string;
   to: string;
   params: Record<string, string>;
@@ -51,7 +53,7 @@ interface NavTarget {
  * wide screens and as an inline section inside the drawer, where a nested
  * popover would be a worse target than simply showing the items.
  */
-type NavEntry =
+export type NavEntry =
   | ({ kind: "link"; exact?: boolean } & NavTarget)
   | { kind: "group"; label: string; items: NavTarget[] };
 
@@ -347,6 +349,30 @@ export function AccommodationLayout() {
         ] satisfies NavEntry[])
       : []),
   ];
+
+  // Organizers get the nav as a left sidebar (matching AdminLayout beside the
+  // module rail); desk staff keep the legacy top nav they already know.
+  if (authorized && isOrganizer(p)) {
+    return (
+      <ModuleSidebarShell
+        title="Логистика"
+        subtitle={
+          <Link
+            to="/accommodation"
+            className="truncate text-xs text-muted-foreground hover:text-foreground"
+            title="Смени събитие"
+          >
+            {event?.name ?? "—"} · смени събитие
+          </Link>
+        }
+        nav={<AccommodationSidebarNav entries={navEntries} />}
+      >
+        <main className="w-full px-4 py-6">
+          <Outlet />
+        </main>
+      </ModuleSidebarShell>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

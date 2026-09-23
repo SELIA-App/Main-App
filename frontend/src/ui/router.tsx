@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { AdminLayout } from './components/AdminLayout';
+import { ModuleShell } from './components/ModuleRail';
 import { EventScopeLayout } from './components/admin/EventScopeLayout';
 import { CallbackPage } from './pages/CallbackPage';
 import { HomePage } from './pages/HomePage';
@@ -37,9 +38,9 @@ import { StatisticsPage } from './pages/accommodation/StatisticsPage';
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from './pages/accommodation/ParticipantsPage';
 
-// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
-// so the root is just an outlet — no shared chrome.
-const rootRoute = createRootRoute({ component: Outlet });
+// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher);
+// the root only adds the staff module rail, mounted once so it never remounts.
+const rootRoute = createRootRoute({ component: ModuleShell });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
