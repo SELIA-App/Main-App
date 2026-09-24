@@ -7,6 +7,8 @@ import {
   gt,
   gte,
   inArray,
+  isNull,
+  isNotNull,
   lt,
   lte,
   ne,
@@ -134,9 +136,9 @@ function toCondition(table: PgTable, constraint: QueryConstraint): SQL {
   const { operator, value } = constraint;
   switch (operator) {
     case "eq":
-      return eq(column, value);
+      return value === null ? isNull(column) : eq(column, value);
     case "ne":
-      return ne(column, value);
+      return value === null ? isNotNull(column) : ne(column, value);
     case "lt":
       return lt(column, value);
     case "lte":
@@ -160,11 +162,29 @@ function buildWhere(
   return and(...constraints.map((c) => toCondition(table, c)));
 }
 
-/** Strip undefined values so column defaults apply on insert/update. */
-function clean(data: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(data).filter(([, value]) => value !== undefined),
-  );
+/**
+ * Strip undefined values so column defaults apply on insert/update, and coerce
+ * string values to Date instances for timestamp/date columns (e.g. when restoring
+ * from JSON/JSONB where dates are serialized as ISO strings and Drizzle requires Date).
+ */
+function clean(
+  table: PgTable,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const columns = getTableColumns(table) as Record<string, Column>;
+  const result: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    const col = columns[key];
+    if (col && col.dataType === "date" && typeof value === "string") {
+      result[key] = new Date(value);
+    } else {
+      result[key] = value;
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -175,7 +195,15 @@ function clean(data: Record<string, unknown>): Record<string, unknown> {
 export function createDatabaseService(db: Executor): DatabaseService {
   async function getAll<T>(table: string, options?: QueryOptions): Promise<T[]> {
     const t = resolveTable(table);
-    let query = db.select().from(t).$dynamic();
+    let query;
+    if (options?.columns && options.columns.length > 0) {
+      const selectObj = Object.fromEntries(
+        options.columns.map((c) => [c, columnOf(t, c)])
+      );
+      query = db.select(selectObj as any).from(t).$dynamic();
+    } else {
+      query = db.select().from(t).$dynamic();
+    }
 
     const where = buildWhere(t, options?.constraints);
     if (where) {
@@ -229,7 +257,7 @@ export function createDatabaseService(db: Executor): DatabaseService {
       try {
         const [row] = await db
           .insert(t)
-          .values(clean(data) as never)
+          .values(clean(t, data) as never)
           .returning();
         return row as T;
       } catch (error) {
@@ -246,8 +274,8 @@ export function createDatabaseService(db: Executor): DatabaseService {
       const columns = getTableColumns(t) as Record<string, Column>;
       const payload =
         "updatedAt" in columns
-          ? { ...clean(data), updatedAt: new Date() }
-          : clean(data);
+          ? { ...clean(t, data), updatedAt: new Date() }
+          : clean(t, data);
       const [row] = await db
         .update(t)
         .set(payload as never)
@@ -265,7 +293,7 @@ export function createDatabaseService(db: Executor): DatabaseService {
       const target = conflictTarget.map((field) => columnOf(t, field));
       const [row] = await db
         .insert(t)
-        .values(clean(data) as never)
+        .values(clean(t, data) as never)
         .onConflictDoNothing({ target: target as never })
         .returning();
       return (row ?? null) as T | null;
@@ -277,7 +305,7 @@ export function createDatabaseService(db: Executor): DatabaseService {
       conflictTarget: string[],
     ): Promise<T> {
       const t = resolveTable(table);
-      const cleaned = clean(data);
+      const cleaned = clean(t, data);
       const target = conflictTarget.map((field) => columnOf(t, field));
 
       // On conflict, update every supplied field except the conflict keys, and

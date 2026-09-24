@@ -182,8 +182,8 @@ export function accommodationHotelRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationHotel],
           summary: "Delete a room",
           description:
-            "Requires scope `manage:accommodation:rooms`. Occupants become " +
-            "unroomed — they keep their hotel placement.",
+            "Requires scope `manage:accommodation:rooms`. Refused with 409 while occupants " +
+            "are still assigned — move them first so nobody is silently unroomed.",
           security: bearer,
           parameters: [pathParam("roomId", "Room id.")],
           responses: {
@@ -191,6 +191,7 @@ export function accommodationHotelRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Room"),
+            409: errors[409]("Occupants are still assigned to this room"),
           },
         }),
         requireScopes("manage:accommodation:rooms"),

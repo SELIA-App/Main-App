@@ -89,6 +89,36 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
+### Deletion Guards & Relational Integrity (409 Conflict)
+
+To prevent accidental data destruction and orphaned records, all deletion and
+destructive modification operations enforce pre-flight dependency guards that
+throw domain errors mapped to HTTP `409 Conflict`:
+
+1. **Events (`deleteEventFn`)**: Cannot be deleted if any registrations exist
+   (`EventHasRegistrationsError`). Only empty events (0 participants) can be
+   deleted, requiring `delete:events` scope, exact name matching, and a 10–500
+   character justification reason.
+2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if registrations
+   exist (`CategoryHasRegistrationsError`).
+3. **Subcategories (`deleteSubcategoryFn`, `updateSubcategoryFn`)**: Cannot be
+   deleted if registrations exist (`SubcategoryHasRegistrationsError`). Grade
+   brackets (`minGrade`, `maxGrade`) cannot be altered if existing registrations
+   fall outside the proposed range.
+4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
+   Cannot be deleted or removed from a category template if scores exist
+   (`CriterionHasScoresError`). Points (`maxPoints`, `minScore`) cannot be
+   altered once scores have been recorded by jury or external systems.
+5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
+   have recorded scores (`PhaseHasScoresError`).
+6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
+   deleted if occupants are assigned or travel groups are placed
+   (`InventoryInUseError`).
+7. **Buses (`deleteBusFn`)**: Cannot be deleted if passengers are assigned
+   (`InventoryInUseError`).
+8. **Participant Groups (`deleteParticipantGroupFn`)**: Cannot be deleted if
+   members are assigned (`GroupHasMembersError`).
+   
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
 rows within the same UnitOfWork transaction, alongside accommodation defaults.

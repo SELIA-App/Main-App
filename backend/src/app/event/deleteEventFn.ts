@@ -2,6 +2,7 @@ import {
   DomainError,
   type DeleteEventBody,
   type EventRepository,
+  type RegistrationRepository,
 } from "../../core";
 
 export class EventDeletionNotFoundError extends DomainError {
@@ -20,12 +21,23 @@ export class EventDeletionConfirmationError extends DomainError {
   }
 }
 
+export class EventHasRegistrationsError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor(
+    message = "Състезанието има регистрирани участници и не може да бъде изтрито",
+  ) {
+    super(message);
+  }
+}
+
 interface Payload extends DeleteEventBody {
   id: string;
 }
 
 interface Dependencies {
   eventRepository: EventRepository;
+  registrationRepository: RegistrationRepository;
 }
 
 export async function deleteEventFn(
@@ -50,5 +62,14 @@ export async function deleteEventFn(
     );
   }
 
+  // Pre-flight check: events with registered participants cannot be deleted
+  const registrations = await dependencies.registrationRepository.getAll({
+    constraints: [{ field: "eventId", operator: "eq", value: payload.id }],
+  });
+  if (registrations.length > 0) {
+    throw new EventHasRegistrationsError();
+  }
+
+  // Native cascade delete — PostgreSQL handles child table cleanup
   await dependencies.eventRepository.delete(payload.id);
 }

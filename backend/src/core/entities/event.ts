@@ -58,7 +58,7 @@ export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;
 /**
  * Delete-event request body. The event name makes the caller deliberately
  * identify the destructive target; the reason is a second, mandatory pause in
- * the flow. The reason is validated but intentionally not retained yet.
+ * the flow.
  */
 export const deleteEventBodySchema = z.object({
   confirmationName: z.string().min(1),

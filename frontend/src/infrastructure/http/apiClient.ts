@@ -11,11 +11,13 @@ import type { TokenProvider } from "@/core/ports";
  */
 export class ApiError extends Error {
   readonly status: number;
+  readonly issues?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, issues?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.issues = issues;
   }
 }
 
@@ -79,11 +81,13 @@ async function toApiError(res: {
   json: () => Promise<unknown>;
 }): Promise<ApiError> {
   let message = res.statusText || "Request failed";
+  let issues: unknown;
   try {
-    const data = (await res.json()) as { message?: string } | undefined;
+    const data = (await res.json()) as { message?: string; issues?: unknown } | undefined;
     if (data?.message) message = data.message;
+    if (data?.issues) issues = data.issues;
   } catch {
     // Non-JSON error body — keep the status text.
   }
-  return new ApiError(res.status, message);
+  return new ApiError(res.status, message, issues);
 }

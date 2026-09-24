@@ -98,7 +98,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:registrations` | Read registrations over M2M (other services / admin). |
 | `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events. Does **not** allow permanent event deletion. |
-| `delete:events` | Permanently delete an event after confirming its exact name and supplying a deletion reason. |
+| `delete:events` | Delete an empty event (0 participants) with name confirmation. |
 | `manage:registrations` | Browse event participants (admin). |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |

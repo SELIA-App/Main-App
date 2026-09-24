@@ -191,13 +191,21 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           description: adminScope,
           security: bearer,
           parameters: [pathParam("id", "Phase id.")],
-          responses: { 204: noContent, ...authErrors },
+          responses: {
+            204: noContent,
+            ...authErrors,
+            409: errors[409]("Фазата съдържа въведени оценки"),
+          },
         }),
         admin,
         async (c) => {
           await deletePhaseFn(
             { id: c.req.param("id") },
-            { phaseRepository: dependencies.phaseRepository },
+            {
+              phaseRepository: dependencies.phaseRepository,
+              criterionRepository: dependencies.criterionRepository,
+              scoreRepository: dependencies.scoreRepository,
+            },
           );
           return c.body(null, 204);
         },
@@ -271,6 +279,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             400: errors[400](),
             ...authErrors,
             404: errors[404]("Criterion"),
+            409: errors[409]("Критерият има въведени оценки"),
           },
         }),
         admin,
@@ -278,7 +287,10 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         async (c) => {
           const criterion = await updateCriterionFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
-            { criterionRepository: dependencies.criterionRepository },
+            {
+              criterionRepository: dependencies.criterionRepository,
+              scoreRepository: dependencies.scoreRepository,
+            },
           );
           if (!criterion)
             return c.json({ message: "Criterion not found" }, 404);
@@ -294,13 +306,20 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           description: adminScope,
           security: bearer,
           parameters: [pathParam("id", "Criterion id.")],
-          responses: { 204: noContent, ...authErrors },
+          responses: {
+            204: noContent,
+            ...authErrors,
+            409: errors[409]("Критерият има въведени оценки"),
+          },
         }),
         admin,
         async (c) => {
           await deleteCriterionFn(
             { id: c.req.param("id") },
-            { criterionRepository: dependencies.criterionRepository },
+            {
+              criterionRepository: dependencies.criterionRepository,
+              scoreRepository: dependencies.scoreRepository,
+            },
           );
           return c.body(null, 204);
         },
@@ -552,7 +571,11 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           description: adminScope,
           security: bearer,
           parameters: [pathParam("id", "Participant group id.")],
-          responses: { 204: noContent, ...authErrors },
+          responses: {
+            204: noContent,
+            ...authErrors,
+            409: errors[409]("Групата има регистрирани участници"),
+          },
         }),
         admin,
         async (c) => {
@@ -561,6 +584,8 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
+              registrationRepository:
+                dependencies.registrationRepository,
             },
           );
           return c.body(null, 204);

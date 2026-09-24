@@ -37,6 +37,7 @@ export interface QueryOptions {
   constraints?: QueryConstraint[];
   pagination?: PaginationOptions;
   orderBy?: OrderByOptions;
+  columns?: string[];
 }
 
 /** Transaction isolation levels (a subset the underlying store supports). */

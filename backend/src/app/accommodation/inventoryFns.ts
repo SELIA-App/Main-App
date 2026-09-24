@@ -122,6 +122,8 @@ export async function removeEventHotelFn(
   dependencies: {
     eventHotelRepository: EventHotelRepository;
     groupPlacementRepository: GroupPlacementRepository;
+    roomRepository: RoomRepository;
+    roomAssignmentRepository: RoomAssignmentRepository;
   },
 ): Promise<void> {
   const existing = await dependencies.eventHotelRepository.get(
@@ -137,6 +139,20 @@ export async function removeEventHotelFn(
     throw new InventoryInUseError(
       `${placements.length} group(s) are still placed in this hotel`,
     );
+  }
+  const rooms = await dependencies.roomRepository.listByEventHotel(
+    payload.eventHotelId,
+  );
+  if (rooms.length > 0) {
+    const roomIds = rooms.map((r) => r.id);
+    const assignments = await dependencies.roomAssignmentRepository.listByRooms(
+      roomIds,
+    );
+    if (assignments.length > 0) {
+      throw new InventoryInUseError(
+        `${assignments.length} participant(s) are still assigned to rooms in this hotel`,
+      );
+    }
   }
   await dependencies.eventHotelRepository.delete(payload.eventHotelId);
 }
@@ -181,13 +197,24 @@ export async function updateRoomFn(
   return updated;
 }
 
-/** Deleting a room frees its occupants (they become unroomed, not unplaced). */
+/** Refuses while occupants are still assigned to this room. */
 export async function deleteRoomFn(
   payload: { roomId: string },
-  dependencies: { roomRepository: RoomRepository },
+  dependencies: {
+    roomRepository: RoomRepository;
+    roomAssignmentRepository: RoomAssignmentRepository;
+  },
 ): Promise<void> {
   const existing = await dependencies.roomRepository.get(payload.roomId);
   if (!existing) throw new InventoryNotFoundError("Room not found");
+  const assignments = await dependencies.roomAssignmentRepository.listByRooms([
+    payload.roomId,
+  ]);
+  if (assignments.length > 0) {
+    throw new InventoryInUseError(
+      `${assignments.length} participant(s) are still assigned to this room`,
+    );
+  }
   await dependencies.roomRepository.delete(payload.roomId);
 }
 

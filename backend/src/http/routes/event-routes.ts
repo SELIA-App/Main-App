@@ -209,6 +209,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Състезание"),
+            409: errors[409]("Състезанието има регистрирани участници"),
           },
         }),
         requireScopes("delete:events"),
@@ -217,14 +218,27 @@ export function eventRoutes(dependencies: ServerDependencies) {
           "Невалидно потвърждение за изтриване",
         ),
         async (c) => {
+          const body = c.req.valid("json");
+          const eventId = c.req.param("id");
+          const principal = c.get("principal");
           await dependencies.unitOfWork.run(
             (scope) =>
               deleteEventFn(
-                { id: c.req.param("id"), ...c.req.valid("json") },
-                scope,
+                { id: eventId, ...body },
+                {
+                  eventRepository: scope.eventRepository,
+                  registrationRepository: scope.registrationRepository,
+                },
               ),
             { isolationLevel: "serializable" },
           );
+          dependencies.loggerService.info({
+            message: "Event deleted",
+            eventId,
+            eventName: body.confirmationName,
+            deletedBy: principal?.subject ?? "unknown",
+            reason: body.deletionReason,
+          });
           return c.body(null, 204);
         },
       )

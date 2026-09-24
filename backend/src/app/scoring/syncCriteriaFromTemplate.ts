@@ -2,11 +2,14 @@ import type {
   CategoryRepository,
   Criterion,
   CriterionRepository,
+  ScoreRepository,
 } from "../../core";
+import { CriterionHasScoresError } from "./criteriaFns";
 
 interface Deps {
   categoryRepository: CategoryRepository;
   criterionRepository: CriterionRepository;
+  scoreRepository?: ScoreRepository;
 }
 
 /**
@@ -22,7 +25,7 @@ interface Deps {
  */
 export async function syncEventCategoryCriteriaFn(
   payload: { eventId: string; categoryId: string },
-  { categoryRepository, criterionRepository }: Deps,
+  { categoryRepository, criterionRepository, scoreRepository }: Deps,
 ): Promise<Criterion[]> {
   const { eventId, categoryId } = payload;
   const category = await categoryRepository.get(categoryId);
@@ -48,6 +51,16 @@ export async function syncEventCategoryCriteriaFn(
         current.isAutomatic !== crit.computed ||
         current.position !== index
       ) {
+        if (current.maxPoints !== crit.maxPoints && scoreRepository) {
+          const scores = await scoreRepository.getAll({
+            constraints: [{ field: "criterionId", operator: "eq", value: current.id }],
+          });
+          if (scores.length > 0) {
+            throw new CriterionHasScoresError(
+              `Критерият "${current.name}" има въведени оценки и точките му не могат да бъдат променяни`,
+            );
+          }
+        }
         await criterionRepository.update(current.id, {
           maxPoints: crit.maxPoints,
           isAutomatic: crit.computed,
@@ -68,9 +81,19 @@ export async function syncEventCategoryCriteriaFn(
     }
   }
 
-  // Remove criteria no longer in the template (cascades their scores).
+  // Remove criteria no longer in the template (rejects if scores exist).
   for (const criterion of existing) {
     if (!templateLabels.has(criterion.name)) {
+      if (scoreRepository) {
+        const scores = await scoreRepository.getAll({
+          constraints: [{ field: "criterionId", operator: "eq", value: criterion.id }],
+        });
+        if (scores.length > 0) {
+          throw new CriterionHasScoresError(
+            `Критерият "${criterion.name}" има въведени оценки и не може да бъде премахнат`,
+          );
+        }
+      }
       await criterionRepository.delete(criterion.id);
     }
   }
