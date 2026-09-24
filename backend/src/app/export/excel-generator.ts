@@ -49,65 +49,20 @@ export async function generateExcelWorkbook<TRow>(
     };
   });
 
-  // 3. Style Header Row
+  // 3. Header Row - simple bold text
   const headerRow = worksheet.getRow(1);
-  headerRow.height = 26;
   headerRow.eachCell((cell) => {
-    cell.font = {
-      name: "Segoe UI",
-      size: 11,
-      bold: true,
-      color: { argb: "FFFFFFFF" },
-    };
-    cell.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FF1E3A8A" }, // Deep Navy
-    };
-    cell.alignment = {
-      vertical: "middle",
-      horizontal: "left",
-      wrapText: true,
-    };
-    cell.border = {
-      top: { style: "thin", color: { argb: "FF1E3A8A" } },
-      bottom: { style: "medium", color: { argb: "FF0F172A" } },
-      left: { style: "thin", color: { argb: "FF3B82F6" } },
-      right: { style: "thin", color: { argb: "FF3B82F6" } },
-    };
+    cell.font = { bold: true };
   });
 
   // 4. Populate Data Rows
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-    const rowData = rows[rowIndex];
+  for (const rowData of rows) {
     const rowValues: Record<string, unknown> = {};
-
     for (const col of activeColumns) {
       const val = col.getValue(rowData);
       rowValues[col.id] = val == null ? "" : val;
     }
-
-    const row = worksheet.addRow(rowValues);
-    row.height = 20;
-
-    const isEven = rowIndex % 2 === 1;
-    const bgArgb = isEven ? "FFF8FAFC" : "FFFFFFFF"; // subtle slate zebra
-
-    row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { name: "Segoe UI", size: 10 };
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: bgArgb },
-      };
-      cell.alignment = { vertical: "middle", horizontal: "left" };
-      cell.border = {
-        top: { style: "thin", color: { argb: "FFE2E8F0" } },
-        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
-        left: { style: "thin", color: { argb: "FFE2E8F0" } },
-        right: { style: "thin", color: { argb: "FFE2E8F0" } },
-      };
-    });
+    worksheet.addRow(rowValues);
   }
 
   // 5. Enable Auto-filter on the entire table

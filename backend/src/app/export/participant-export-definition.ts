@@ -22,7 +22,7 @@ export interface ParticipantExportRow {
 export const ROLE_LABELS: Record<ParticipationRole, string> = {
   student: "Ученик",
   teacher: "Учител",
-  director: "Ръководител",
+  director: "Директор",
   parent: "Родител",
   chaperone: "Придружител",
 };

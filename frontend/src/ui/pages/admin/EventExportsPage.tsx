@@ -1,16 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronUp,
   Download,
   FileSpreadsheet,
   Filter,
   GripVertical,
   ListOrdered,
   Loader2,
+  Search,
   SlidersHorizontal,
   Square,
   X,
@@ -27,6 +24,7 @@ import { qk } from "@/application/queryKeys";
 import { gateways } from "@/services/container";
 import { formatDateTime } from "@/lib/datetime";
 import type {
+  CategoryDto,
   EventParticipant,
   ParticipationRole,
   RegistrationStatus,
@@ -44,6 +42,7 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
 import {
   Select,
@@ -219,6 +218,10 @@ function formatParticipantExportValue(
   }
 }
 
+const EMPTY_CATEGORIES: CategoryDto[] = [];
+const EMPTY_PARTICIPANTS: EventParticipant[] = [];
+const EMPTY_SCHOOLS: SchoolDto[] = [];
+
 export function EventExportsPage() {
   const { eventId, eventSlug, event } = useScopedEvent();
   const categoriesQuery = useCategories(eventId || undefined);
@@ -227,12 +230,12 @@ export function EventExportsPage() {
   const exportMutation = useExportParticipants(eventId || "");
   const schoolsQuery = useSchools();
 
-  const categories = categoriesQuery.data ?? [];
-  const participants = participantsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
+  const participants = participantsQuery.data ?? EMPTY_PARTICIPANTS;
 
   // Mappings for relation names
   const schoolMap = useMemo(() => {
-    return new Map((schoolsQuery.data ?? []).map((s) => [s.id, s]));
+    return new Map((schoolsQuery.data ?? EMPTY_SCHOOLS).map((s) => [s.id, s]));
   }, [schoolsQuery.data]);
 
   const subcategoryQueries = useQueries({
@@ -291,55 +294,45 @@ export function EventExportsPage() {
   const [onlyAttended, setOnlyAttended] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
-  // Accordion state for column categories
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    identity: true,
-    academic: true,
-    competition: true,
-    contact: true,
-    preferences: true,
-    guardian: true,
-    status: true,
-  });
+  const handleToggleRole = (role: ParticipationRole) => {
+    setSelectedRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
+    );
+  };
 
-  // Group columns by their group key
-  const groupedColumns = useMemo(() => {
-    const groups: { key: string; label: string; columns: ExportColumnDto[] }[] = [];
-    const groupOrder = [
-      "identity",
-      "contact",
-      "academic",
-      "competition",
-      "preferences",
-      "guardian",
-      "status",
-    ];
+  // Checklist Search state
+  const [columnSearch, setColumnSearch] = useState("");
 
-    for (const gKey of groupOrder) {
-      const groupCols = columns.filter((c) => c.group === gKey);
-      if (groupCols.length > 0) {
-        groups.push({
-          key: gKey,
-          label: groupCols[0].groupLabel,
-          columns: groupCols,
-        });
-      }
-    }
+  // Selected columns in custom order
+  const selectedColumns = useMemo(() => {
+    return selectedColumnIds
+      .map((id) => columnMap.get(id))
+      .filter((col): col is ExportColumnDto => Boolean(col));
+  }, [selectedColumnIds, columnMap]);
 
-    // Capture any columns not in standard groups
-    const otherCols = columns.filter((c) => !groupOrder.includes(c.group));
-    if (otherCols.length > 0) {
-      groups.push({
-        key: "other",
-        label: "Други",
-        columns: otherCols,
-      });
-    }
+  // Unselected columns
+  const unselectedColumns = useMemo(() => {
+    return columns.filter((col) => !selectedColumnIds.includes(col.id));
+  }, [columns, selectedColumnIds]);
 
-    return groups;
-  }, [columns]);
+  // Filtered versions based on search
+  const filteredSelectedColumns = useMemo(() => {
+    if (!columnSearch.trim()) return selectedColumns;
+    const query = columnSearch.toLowerCase().trim();
+    return selectedColumns.filter((col) =>
+      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
+    );
+  }, [selectedColumns, columnSearch]);
 
-  // Toggle single column
+  const filteredUnselectedColumns = useMemo(() => {
+    if (!columnSearch.trim()) return unselectedColumns;
+    const query = columnSearch.toLowerCase().trim();
+    return unselectedColumns.filter((col) =>
+      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
+    );
+  }, [unselectedColumns, columnSearch]);
+
+  // Toggle single column (select moves it to top, deselect removes it)
   const handleToggleColumn = (id: string) => {
     setSelectedColumnIds((prev) => {
       const next = prev.includes(id)
@@ -350,98 +343,73 @@ export function EventExportsPage() {
     });
   };
 
-  // Reorder column via button
-  const handleMoveColumn = (index: number, direction: "up" | "down") => {
-    if (direction === "up" && index === 0) return;
-    if (direction === "down" && index === selectedColumnIds.length - 1) return;
-
-    setSelectedColumnIds((prev) => {
-      const next = [...prev];
-      const targetIndex = direction === "up" ? index - 1 : index + 1;
-      const temp = next[index];
-      next[index] = next[targetIndex];
-      next[targetIndex] = temp;
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
-
   // Drag-and-drop column reordering state & handlers
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dropSlot, setDropSlot] = useState<number | null>(null);
+  const [draggedColId, setDraggedColId] = useState<string | null>(null);
+  const [dropTargetColId, setDropTargetColId] = useState<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<"before" | "after" | null>(null);
 
-  const handleDragStart = (e: React.DragEvent<HTMLLIElement>, index: number) => {
-    setDraggedIndex(index);
+  const handleDragStart = (e: React.DragEvent<HTMLElement>, id: string) => {
+    setDraggedColId(id);
     e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(index));
+    e.dataTransfer.setData("text/plain", id);
   };
 
-  const handleDragOver = (e: React.DragEvent<HTMLLIElement>, index: number) => {
+  const handleDragOver = (e: React.DragEvent<HTMLElement>, targetId: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
-    if (draggedIndex === null) return;
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const isTopHalf = e.clientY < rect.top + rect.height / 2;
-    const slot = isTopHalf ? index : index + 1;
-
-    // If slot is the dragged item's current position, don't show the line
-    if (slot === draggedIndex || slot === draggedIndex + 1) {
-      if (dropSlot !== null) setDropSlot(null);
+    if (!draggedColId || draggedColId === targetId) {
+      if (dropTargetColId !== null) {
+        setDropTargetColId(null);
+        setDropPosition(null);
+      }
       return;
     }
 
-    if (dropSlot !== slot) {
-      setDropSlot(slot);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isTopHalf = e.clientY < rect.top + rect.height / 2;
+    const position = isTopHalf ? "before" : "after";
+
+    if (dropTargetColId !== targetId || dropPosition !== position) {
+      setDropTargetColId(targetId);
+      setDropPosition(position);
     }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLLIElement>, index: number) => {
+  const handleDrop = (e: React.DragEvent<HTMLElement>, targetId: string) => {
     e.preventDefault();
-    if (draggedIndex === null) {
-      setDraggedIndex(null);
-      setDropSlot(null);
+    if (!draggedColId || draggedColId === targetId) {
+      setDraggedColId(null);
+      setDropTargetColId(null);
+      setDropPosition(null);
       return;
     }
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const isTopHalf = e.clientY < rect.top + rect.height / 2;
-    const slot = isTopHalf ? index : index + 1;
+    setSelectedColumnIds((prev) => {
+      const isAlreadySelected = prev.includes(draggedColId);
+      let list = [...prev];
+      if (isAlreadySelected) {
+        list = list.filter((id) => id !== draggedColId);
+      }
+      const targetIndex = list.indexOf(targetId);
+      if (targetIndex === -1) {
+        list.push(draggedColId);
+      } else {
+        const insertIndex = dropPosition === "before" ? targetIndex : targetIndex + 1;
+        list.splice(insertIndex, 0, draggedColId);
+      }
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
+      return list;
+    });
 
-    if (slot !== draggedIndex && slot !== draggedIndex + 1) {
-      const insertIndex = draggedIndex < slot ? slot - 1 : slot;
-      setSelectedColumnIds((prev) => {
-        const next = [...prev];
-        const [movedItem] = next.splice(draggedIndex, 1);
-        next.splice(insertIndex, 0, movedItem);
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
-    }
-
-    setDraggedIndex(null);
-    setDropSlot(null);
+    setDraggedColId(null);
+    setDropTargetColId(null);
+    setDropPosition(null);
   };
 
   const handleDragEnd = () => {
-    setDraggedIndex(null);
-    setDropSlot(null);
-  };
-
-  // Quick group toggles
-  const handleToggleAllGroup = (groupCols: ExportColumnDto[], select: boolean) => {
-    setSelectedColumnIds((prev) => {
-      const groupIds = new Set(groupCols.map((c) => c.id));
-      let next: string[];
-      if (select) {
-        const toAdd = groupCols.map((c) => c.id).filter((id) => !prev.includes(id));
-        next = [...prev, ...toAdd];
-      } else {
-        next = prev.filter((id) => !groupIds.has(id));
-      }
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
+    setDraggedColId(null);
+    setDropTargetColId(null);
+    setDropPosition(null);
   };
 
   // Filter participants in memory for preview and count
@@ -623,16 +591,23 @@ export function EventExportsPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 items-end">
           {/* Role Filter */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-foreground">Роля</Label>
-            <div className="flex flex-wrap gap-1">
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-medium text-foreground block">Роля</Label>
+              {selectedRoles.length > 0 && (
+                <span className="text-[11px] text-muted-foreground font-medium">
+                  {selectedRoles.length} избрани
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
               <Button
                 type="button"
                 size="sm"
                 variant={selectedRoles.length === 0 ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
+                className="h-8 text-xs px-2.5 shrink-0"
                 onClick={() => setSelectedRoles([])}
               >
                 Всички
@@ -640,50 +615,40 @@ export function EventExportsPage() {
               <Button
                 type="button"
                 size="sm"
-                variant={
-                  selectedRoles.length === 1 && selectedRoles[0] === "student"
-                    ? "default"
-                    : "outline"
-                }
-                className="h-8 text-xs px-2.5"
-                onClick={() => setSelectedRoles(["student"])}
+                variant={selectedRoles.includes("student") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("student")}
               >
                 Ученици
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant={
-                  selectedRoles.length === 1 && selectedRoles[0] === "teacher"
-                    ? "default"
-                    : "outline"
-                }
-                className="h-8 text-xs px-2.5"
-                onClick={() => setSelectedRoles(["teacher"])}
+                variant={selectedRoles.includes("teacher") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("teacher")}
               >
                 Учители
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant={
-                  selectedRoles.length === 1 && selectedRoles[0] === "director"
-                    ? "default"
-                    : "outline"
-                }
-                className="h-8 text-xs px-2.5"
-                onClick={() => setSelectedRoles(["director"])}
+                variant={selectedRoles.includes("director") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("director")}
               >
-                Ръководители
+                Директори
               </Button>
             </div>
           </div>
 
           {/* Status Filter */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-foreground">Статус на регистрацията</Label>
+          <div className="space-y-1.5 sm:col-span-1 lg:col-span-2">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Статус
+            </Label>
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="h-8 text-xs bg-background">
+              <SelectTrigger className="h-8 text-xs bg-background w-full">
                 <SelectValue placeholder="Всички статуси" />
               </SelectTrigger>
               <SelectContent>
@@ -696,10 +661,12 @@ export function EventExportsPage() {
           </div>
 
           {/* Category Filter */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-foreground">Състезателна категория</Label>
+          <div className="space-y-1.5 sm:col-span-1 lg:col-span-3">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Състезателна категория
+            </Label>
             <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="h-8 text-xs bg-background">
+              <SelectTrigger className="h-8 text-xs bg-background w-full">
                 <SelectValue placeholder="Всички категории" />
               </SelectTrigger>
               <SelectContent>
@@ -714,247 +681,241 @@ export function EventExportsPage() {
           </div>
 
           {/* Check-in Filter */}
-          <div className="flex flex-col justify-end space-y-1.5">
-            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-xs hover:bg-muted/50 transition-colors">
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Присъствие
+            </Label>
+            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-xs hover:bg-muted/50 transition-colors w-full">
               <Checkbox
                 checked={onlyAttended}
                 onCheckedChange={(checked) => setOnlyAttended(Boolean(checked))}
               />
-              <span className="font-medium text-foreground">Само присъствали (Check-in)</span>
+              <span className="font-medium text-foreground truncate">Само присъствали</span>
             </label>
           </div>
         </div>
       </div>
 
-      {/* 2. Column Selection & Ordering Panels */}
+      {/* 2. Unified Column Selection & Ordering Checklist Table */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <SlidersHorizontal className="size-3.5 text-primary" /> 2. Избор на данни и подредба на колоните
           </Label>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-primary">
+            <Badge variant="secondary" className="text-xs font-semibold text-primary">
               {selectedColumnIds.length} избрани колони
-            </span>
+            </Badge>
             <span className="text-xs text-muted-foreground">от {columns.length} налични</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Column: Grouped Checklists (7 cols on desktop) */}
-          <div className="space-y-3 rounded-xl border bg-card p-4 lg:col-span-7 max-h-[500px] overflow-y-auto shadow-2xs">
-            <div className="flex items-center justify-between pb-2 border-b">
-              <span className="text-xs font-semibold text-muted-foreground uppercase">
-                Налични полета по категории
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
+        <div className="rounded-xl border bg-card shadow-2xs overflow-hidden">
+          {/* Toolbar: Search input */}
+          <div className="p-3 sm:px-4 border-b bg-muted/20">
+            <div className="relative max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Търсене на колона…"
+                value={columnSearch}
+                onChange={(e) => setColumnSearch(e.target.value)}
+                className="h-8 pl-8 pr-7 text-xs bg-background"
+              />
+              {columnSearch && (
+                <button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 text-xs text-primary hover:text-primary px-2"
-                  onClick={() => {
-                    const allIds = columns.map((c) => c.id);
-                    setSelectedColumnIds(allIds);
-                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allIds));
-                  }}
+                  onClick={() => setColumnSearch("")}
+                  className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  Избери всички
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 text-xs text-destructive hover:text-destructive px-2"
-                  onClick={() => {
-                    setSelectedColumnIds([]);
-                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
-                  }}
-                >
-                  Изчисти всички
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 pt-1">
-              {groupedColumns.map((group) => {
-                const isExpanded = expandedGroups[group.key] ?? true;
-                const groupSelectedCount = group.columns.filter((c) =>
-                  selectedColumnIds.includes(c.id),
-                ).length;
-                const isAllSelected = groupSelectedCount === group.columns.length;
-
-                return (
-                  <div key={group.key} className="rounded-lg border bg-muted/20 p-2.5 transition-colors">
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        className="flex flex-1 items-center gap-2 text-left font-semibold text-xs text-foreground hover:text-primary cursor-pointer"
-                        onClick={() =>
-                          setExpandedGroups((prev) => ({
-                            ...prev,
-                            [group.key]: !prev[group.key],
-                          }))
-                        }
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="size-3.5 text-muted-foreground" />
-                        ) : (
-                          <ChevronDown className="size-3.5 text-muted-foreground" />
-                        )}
-                        <span>{group.label}</span>
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 ml-1">
-                          {groupSelectedCount} / {group.columns.length}
-                        </Badge>
-                      </button>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                        onClick={() => handleToggleAllGroup(group.columns, !isAllSelected)}
-                      >
-                        {isAllSelected ? "Изчисти групата" : "Всички от групата"}
-                      </Button>
-                    </div>
-
-                    {isExpanded && (
-                      <div className="mt-2.5 grid grid-cols-1 gap-1.5 pl-6 sm:grid-cols-2 pt-1 border-t border-border/40">
-                        {group.columns.map((col) => {
-                          const isSelected = selectedColumnIds.includes(col.id);
-                          return (
-                            <label
-                              key={col.id}
-                              className={cn(
-                                "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs transition-colors",
-                                isSelected
-                                  ? "bg-primary/10 font-medium text-primary"
-                                  : "hover:bg-muted text-muted-foreground",
-                              )}
-                            >
-                              <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={() => handleToggleColumn(col.id)}
-                              />
-                              <span className="truncate">{col.label}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Right Column: Ordered List with Drag-and-Drop + Controls (5 cols on desktop) */}
-          <div className="flex flex-col rounded-xl border bg-card p-4 lg:col-span-5 max-h-[500px] shadow-2xs">
-            <div className="mb-2 flex items-center justify-between border-b pb-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <ListOrdered className="size-3.5 text-primary" />
-                <span>Подредба на колоните</span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">
-                (линията показва точната позиция на поставяне)
+          {/* Unified Scrollable Checklist Container */}
+          <div
+            className="max-h-[520px] overflow-y-auto divide-y divide-border/40"
+            onDragLeave={(e) => {
+              const relatedTarget = e.relatedTarget as Node | null;
+              if (!e.currentTarget.contains(relatedTarget)) {
+                setDropTargetColId(null);
+                setDropPosition(null);
+              }
+            }}
+          >
+            {/* Table Column Header */}
+            <div className="sticky top-0 z-20 flex items-center gap-3 bg-muted/95 backdrop-blur-xs px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b shadow-2xs select-none">
+              <div className="w-14 shrink-0 text-center">Ред</div>
+              <div className="w-8 shrink-0 text-center">Избор</div>
+              <div className="flex-1 min-w-0">Колона за експорт</div>
+            </div>
+
+            {/* SECTION 1: Selected Columns (Drag & Drop Reordering) */}
+            <div className="sticky top-[33px] z-10 flex items-center gap-2 bg-primary/10 px-3 py-1.5 border-b backdrop-blur-xs select-none">
+              <ListOrdered className="size-3.5 text-primary" />
+              <span className="text-xs font-bold text-foreground">
+                Избрани колони ({selectedColumns.length})
+              </span>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                — Подредете чрез влачене (Drag & Drop)
               </span>
             </div>
 
-            {selectedColumnIds.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center py-12 text-center text-xs text-muted-foreground">
-                <Square className="mb-2 size-6 opacity-30 text-muted-foreground" />
-                <p className="font-medium">Няма избрани колони.</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Изберете полета от списъка вляво за да ги включите в експорта.
-                </p>
-              </div>
-            ) : (
-              <ul
-                className="flex-1 space-y-1.5 overflow-y-auto pr-1"
-                onDragLeave={(e) => {
-                  const relatedTarget = e.relatedTarget as Node | null;
-                  if (!e.currentTarget.contains(relatedTarget)) {
-                    setDropSlot(null);
+            {filteredSelectedColumns.length === 0 ? (
+              <div
+                className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-background/50"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggedColId) {
+                    setSelectedColumnIds((prev) => {
+                      const next = prev.includes(draggedColId) ? prev : [draggedColId, ...prev];
+                      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+                      return next;
+                    });
+                    setDraggedColId(null);
                   }
                 }}
               >
-                {selectedColumnIds.map((id, index) => {
-                  const col = columnMap.get(id);
-                  if (!col) return null;
-                  const isBeingDragged = draggedIndex === index;
-                  const showTopLine = dropSlot === index;
-                  const showBottomLine =
-                    dropSlot === selectedColumnIds.length &&
-                    index === selectedColumnIds.length - 1;
+                <Square className="mb-1.5 size-5 opacity-30 text-muted-foreground" />
+                <p className="font-medium">
+                  {selectedColumns.length === 0
+                    ? "Няма избрани колони за експорт."
+                    : "Няма избрани колони, отговарящи на търсенето."}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {selectedColumns.length === 0
+                    ? "Кликнете върху чекбоксовете по-долу, за да ги добавите в експорта."
+                    : "Изчистете търсенето, за да видите всички избрани колони."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/30">
+                {filteredSelectedColumns.map((col) => {
+                  const index = selectedColumnIds.indexOf(col.id);
+                  const isBeingDragged = draggedColId === col.id;
+                  const showTopLine = dropTargetColId === col.id && dropPosition === "before";
+                  const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
 
                   return (
-                    <li
-                      key={`${id}-${index}`}
+                    <div
+                      key={`selected-${col.id}`}
                       draggable
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
-                      onDrop={(e) => handleDrop(e, index)}
+                      onDragStart={(e) => handleDragStart(e, col.id)}
+                      onDragOver={(e) => handleDragOver(e, col.id)}
+                      onDrop={(e) => handleDrop(e, col.id)}
                       onDragEnd={handleDragEnd}
                       className={cn(
-                        "group relative flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2.5 py-1.5 text-xs shadow-2xs hover:bg-muted/50 transition-colors select-none cursor-grab active:cursor-grabbing",
-                        isBeingDragged && "opacity-35 border-dashed border-primary/50 bg-primary/5",
+                        "group relative flex items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-muted/50 select-none bg-background cursor-grab active:cursor-grabbing",
+                        isBeingDragged && "opacity-35 bg-primary/5 border-dashed border-primary",
                       )}
                     >
-                      {/* Single clean blue insertion line */}
+                      {/* Drop indicator line */}
                       {showTopLine && (
-                        <div className="pointer-events-none absolute -top-[4px] left-0 right-0 h-[2px] bg-blue-600 dark:bg-blue-500 rounded-full z-20" />
+                        <div className="pointer-events-none absolute -top-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
                       )}
                       {showBottomLine && (
-                        <div className="pointer-events-none absolute -bottom-[4px] left-0 right-0 h-[2px] bg-blue-600 dark:bg-blue-500 rounded-full z-20" />
+                        <div className="pointer-events-none absolute -bottom-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
                       )}
 
-                      <div className="flex items-center gap-2 truncate">
-                        <GripVertical className="size-3.5 text-muted-foreground/50 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
-                        <span className="flex size-4.5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
+                      {/* 1. Drag grip & Order # */}
+                      <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
+                        <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
+                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
                           {index + 1}
                         </span>
-                        <span className="truncate font-medium">{col.label}</span>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-6 text-muted-foreground hover:text-foreground"
-                          disabled={index === 0}
-                          onClick={() => handleMoveColumn(index, "up")}
-                          title="Премести напред (нагоре)"
-                        >
-                          <ArrowUp className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-6 text-muted-foreground hover:text-foreground"
-                          disabled={index === selectedColumnIds.length - 1}
-                          onClick={() => handleMoveColumn(index, "down")}
-                          title="Премести назад (надолу)"
-                        >
-                          <ArrowDown className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-6 text-destructive/70 hover:text-destructive"
-                          onClick={() => handleToggleColumn(id)}
-                          title="Премахни колоната"
-                        >
-                          <X className="size-3.5" />
-                        </Button>
+                      {/* 2. Checkbox */}
+                      <div className="flex w-8 shrink-0 items-center justify-center">
+                        <Checkbox
+                          checked={true}
+                          onCheckedChange={() => handleToggleColumn(col.id)}
+                          title="Премахни от избраните"
+                        />
                       </div>
-                    </li>
+
+                      {/* 3. Column Label */}
+                      <div className="flex-1 min-w-0">
+                        <span className="font-semibold text-foreground truncate block">{col.label}</span>
+                      </div>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
+            )}
+
+            {/* SECTION 2: Available Unselected Columns */}
+            <div className="sticky top-[33px] z-10 flex items-center gap-2 bg-muted/70 px-3 py-1.5 border-y backdrop-blur-xs select-none">
+              <span className="text-xs font-bold text-foreground">
+                Налични полета ({unselectedColumns.length})
+              </span>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                — Кликнете чекбокса за включване в експорта
+              </span>
+            </div>
+
+            {filteredUnselectedColumns.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-muted/10">
+                <p className="font-medium">
+                  {unselectedColumns.length === 0
+                    ? "Всички налични полета са включени в експорта."
+                    : "Няма налични полета, отговарящи на търсенето."}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {unselectedColumns.length === 0
+                    ? "Можете да пренаредите колоните по-горе чрез плъзгане с мишката."
+                    : "Изчистете търсенето, за да видите всички налични колони."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/30">
+                {filteredUnselectedColumns.map((col) => {
+                  const isBeingDragged = draggedColId === col.id;
+
+                  return (
+                    <div
+                      key={`unselected-${col.id}`}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, col.id)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => handleToggleColumn(col.id)}
+                      className={cn(
+                        "group flex items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-muted/40 cursor-pointer select-none bg-muted/5",
+                        isBeingDragged && "opacity-35 bg-primary/5",
+                      )}
+                    >
+                      {/* 1. Empty spacer / dash */}
+                      <div className="flex w-14 shrink-0 items-center justify-center text-muted-foreground/30">
+                        —
+                      </div>
+
+                      {/* 2. Checkbox */}
+                      <div
+                        className="flex w-8 shrink-0 items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          checked={false}
+                          onCheckedChange={() => handleToggleColumn(col.id)}
+                          title="Добави в експорта"
+                        />
+                      </div>
+
+                      {/* 3. Column Label */}
+                      <div className="flex-1 min-w-0">
+                        <span className="text-muted-foreground group-hover:text-foreground transition-colors truncate block">
+                          {col.label}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>
