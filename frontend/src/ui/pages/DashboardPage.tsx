@@ -26,7 +26,7 @@ export function DashboardPage() {
         <EmptyState
           icon={LogIn}
           title="Влезте в акаунта си или се регистрирайте"
-          description="За да видите своите регистрации, влезте в профила си."
+          description="За да видите състезанията, влезте в акаунта си."
           action={
             <div className="flex flex-wrap justify-center gap-3">
               <Button onClick={() => login("/me")}>Вход</Button>
