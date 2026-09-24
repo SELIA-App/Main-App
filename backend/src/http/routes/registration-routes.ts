@@ -2,14 +2,11 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
-import {
-  cancelMyRegistrationFn,
-  cancelRegistrationFn,
-} from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
 import {
+  cancelMyRegistrationFn,
   getMyRegistrationFn,
   updateMyRegistrationFn,
 } from "../../app/registration/myRegistrationFns";
@@ -18,8 +15,6 @@ import type { ServerDependencies } from "../../bootstrap/create-server-dependenc
 import {
   registrationFormSchema,
   registrationSchema,
-  adminCancelRegistrationSchema,
-  cancelMyRegistrationSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
 } from "../../core";
@@ -28,6 +23,7 @@ import {
   bearer,
   envelope,
   errors,
+  noContent,
   pathParam,
   Tags,
   validateJson,
@@ -162,47 +158,34 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      .post(
-        "/events/:eventId/registrations/me/cancel",
+      .delete(
+        "/events/:eventId/registrations/me",
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel your own registration",
-          description:
-            "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
+          description: "Requires an authenticated user.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope(
-              "Cancelled registration",
-              "registration",
-              registrationSchema,
-            ),
-            400: errors[400](),
+            204: noContent,
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Not registered"),
-            409: errors[409]("Registration period is closed"),
           },
         }),
         requireUser(),
-        validateJson(cancelMyRegistrationSchema, "Invalid cancellation"),
         async (c) => {
-          const registration = await dependencies.unitOfWork.run(
-            (scope) =>
-              cancelMyRegistrationFn(
-                {
-                  subject: c.get("principal").subject,
-                  eventId: c.req.param("eventId"),
-                  reason: c.req.valid("json").reason,
-                },
-                scope,
-              ),
-            { isolationLevel: "serializable" },
+          const cancelled = await cancelMyRegistrationFn(
+            {
+              subject: c.get("principal").subject,
+              eventId: c.req.param("eventId"),
+            },
+            { registrationRepository: dependencies.registrationRepository },
           );
-          if (!registration) {
+          if (!cancelled) {
             return c.json({ message: "Not registered" }, 404);
           }
-          return c.json({ registration });
+          return c.body(null, 204);
         },
       )
 
@@ -240,50 +223,6 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      .post(
-        "/registrations/:id/cancel",
-        describeRoute({
-          tags: [Tags.registrations],
-          summary: "Cancel a registration as an administrator",
-          description:
-            "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
-          security: bearer,
-          parameters: [pathParam("id", "Registration id.")],
-          responses: {
-            200: envelope(
-              "Cancelled registration",
-              "registration",
-              registrationSchema,
-            ),
-            400: errors[400](),
-            401: errors[401](),
-            403: errors[403](),
-            404: errors[404]("Registration"),
-            409: errors[409]("Registration is already cancelled"),
-          },
-        }),
-        requireScopes("manage:registrations"),
-        validateJson(adminCancelRegistrationSchema, "Invalid cancellation"),
-        async (c) => {
-          const registration = await dependencies.unitOfWork.run(
-            (scope) =>
-              cancelRegistrationFn(
-                {
-                  id: c.req.param("id"),
-                  actorSubject: c.get("principal").subject,
-                  reason: c.req.valid("json").reason,
-                },
-                scope,
-              ),
-            { isolationLevel: "serializable" },
-          );
-          if (!registration) {
-            return c.json({ message: "Registration not found" }, 404);
-          }
-          return c.json({ registration });
-        },
-      )
-
       .patch(
         "/registrations/:id",
         describeRoute({
@@ -303,7 +242,6 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Registration"),
-            409: errors[409]("Cancelled registrations cannot be edited"),
           },
         }),
         requireScopes("manage:registrations"),

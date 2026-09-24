@@ -89,23 +89,6 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
-### Registration cancellation and history
-
-A registration row represents one attempt to enter an event. Cancelling it keeps
-the row and records its source (`participant` or `admin`), optional/required
-reason, timestamp, and acting Logto subject. Participants must supply a reason;
-administrators may leave it blank. Participant cancellation is available only
-while the registration period is open. Cancelled rows are immutable history and
-cannot be reactivated through the admin edit endpoint.
-
-The unique indexes on `(event_id, logto_subject)` and `(event_id, code)` apply
-only to rows whose status is not `cancelled`. This permits a participant to
-submit a fresh registration after cancelling their own previous registration;
-the new attempt receives a new registration ID while the old row remains in the
-admin roster. An administrator-cancelled registration blocks future attempts
-for that participant and event in the registration use case. The admin
-participant projection includes both current and cancelled attempts.
-
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:
