@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import { formatDateTime } from "@/lib/datetime";
-import { ExportParticipantsDialog } from "@/ui/components/admin/ExportParticipantsDialog";
 import {
   AdminOverviewView,
   type ChecklistItem,
@@ -27,7 +25,6 @@ export function EventOverviewPage() {
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const jury = useJuryAssignments(eventId || undefined);
-  const [exportOpen, setExportOpen] = useState(false);
 
   const rows = participants.data ?? [];
   const confirmed = rows.filter((p) => p.registration.status === "confirmed").length;
@@ -89,7 +86,12 @@ export function EventOverviewPage() {
         stats={stats}
         checklist={checklist}
         activity={activity}
-        onExport={() => setExportOpen(true)}
+        onExport={() =>
+          navigate({
+            to: "/admin/events/$eventSlug/exports",
+            params: { eventSlug },
+          })
+        }
         onSelectStat={(key) =>
           navigate({
             to: "/admin/events/$eventSlug/participants",
@@ -126,18 +128,6 @@ export function EventOverviewPage() {
           }
         }}
       />
-
-      {eventId && (
-        <ExportParticipantsDialog
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          eventId={eventId}
-          eventSlug={eventSlug}
-          eventName={event?.name}
-          categories={categories.data ?? []}
-          participants={participants.data ?? []}
-        />
-      )}
     </>
   );
 }
