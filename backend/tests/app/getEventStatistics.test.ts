@@ -342,19 +342,12 @@ describe("getEventStatisticsFn", () => {
     expect(typeCategoryCalls()).toBe(0);
   });
 
-  test("falls back to event-type categories and grade groups", async () => {
+  test("never falls back to event-type categories", async () => {
     const fallback = category("fallback", "Типова категория", "");
     const { dependencies, typeCategoryCalls } = fixture({
-      registrations: [
-        registration("student", "student", {
-          categoryId: fallback.id,
-          subcategoryId: "fallback-group",
-        }),
-      ],
+      registrations: [],
+      eventCategories: [],
       typeCategories: [fallback],
-      gradeGroups: {
-        [fallback.id]: [gradeGroup("fallback-group", fallback.id, "5–7 клас")],
-      },
     });
 
     const result = await getEventStatisticsFn(
@@ -362,14 +355,8 @@ describe("getEventStatisticsFn", () => {
       dependencies,
     );
 
-    expect(typeCategoryCalls()).toBe(1);
-    expect(result.categories).toEqual([
-      {
-        name: "Типова категория",
-        total: 1,
-        gradeGroups: [{ name: "5–7 клас", count: 1 }],
-      },
-    ]);
+    expect(typeCategoryCalls()).toBe(0);
+    expect(result.categories).toEqual([]);
   });
 
   test("keeps a confirmed row when its participant profile is missing", async () => {

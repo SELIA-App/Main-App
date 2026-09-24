@@ -43,10 +43,9 @@ export const createEventBodySchema = createEventInputSchema.omit({
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 
 // Update: every field optional (partial edit). Slug is not user-editable — it is
-// regenerated from the name when the name changes.
+// regenerated from the name when the name changes. Event type is immutable once created.
 export const updateEventInputSchema = z.object({
   name: z.string().min(1).optional(),
-  eventTypeId: z.uuid().nullish(),
   status: eventStatusSchema.optional(),
   startsAt: z.coerce.date().optional(),
   endsAt: z.coerce.date().optional(),

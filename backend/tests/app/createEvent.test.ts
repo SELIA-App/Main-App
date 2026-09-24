@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { createEventFn } from "../../src/app/event/createEventFn";
+import {
+  createEventFn,
+  EventTypeNotFoundError,
+} from "../../src/app/event/createEventFn";
 import type {
+  Category,
+  CategoryRepository,
+  CreateCategoryInput,
+  CreateSubcategoryInput,
   Event,
   EventHotel,
   EventHotelRepository,
@@ -8,6 +15,8 @@ import type {
   EventTypeRepository,
   Room,
   RoomRepository,
+  Subcategory,
+  SubcategoryRepository,
 } from "../../src/core";
 
 const TYPE_ID = "9bfe9877-c1d6-4bb0-b41a-d1bafadf4bdb";
@@ -62,6 +71,399 @@ const sourceRooms = [
   },
 ] as Room[];
 
+const templateCategories: Category[] = [
+  {
+    id: "cat-template-1",
+    eventTypeId: TYPE_ID,
+    eventId: null,
+    name: "Алгоритмично програмиране",
+    slug: "algoritmichno-programirane",
+    scoreTemplate: {
+      criteria: [
+        { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
+        { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
+      ],
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: "cat-template-2",
+    eventTypeId: TYPE_ID,
+    eventId: null,
+    name: "Информационни технологии",
+    slug: "informatsionni-tehnologii",
+    scoreTemplate: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
+const templateSubcategories: Record<string, Subcategory[]> = {
+  "cat-template-1": [
+    {
+      id: "sub-1-1",
+      categoryId: "cat-template-1",
+      name: "5–7 клас",
+      minGrade: 5,
+      maxGrade: 7,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      id: "sub-1-2",
+      categoryId: "cat-template-1",
+      name: "8–9 клас",
+      minGrade: 8,
+      maxGrade: 9,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ],
+  "cat-template-2": [
+    {
+      id: "sub-2-1",
+      categoryId: "cat-template-2",
+      name: "10–12 клас",
+      minGrade: 10,
+      maxGrade: 12,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ],
+};
+
+describe("createEventFn — categories and subcategories copying", () => {
+  test("automatically copies categories and subcategories from the event type as event-owned entities", async () => {
+    const createdCategories: Category[] = [];
+    const createdSubcategories: Subcategory[] = [];
+    let catSeq = 0;
+    let subSeq = 0;
+
+    const eventRepository = {
+      findBySlug: async () => null,
+      getAll: async () => [],
+      create: async (input: Record<string, unknown>) =>
+        ({ id: "event-100", ...input }) as Event,
+    } as unknown as EventRepository;
+
+    const eventTypeRepository = {
+      get: async (id: string) => (id === TYPE_ID ? { id: TYPE_ID } : null),
+    } as unknown as EventTypeRepository;
+
+    const categoryRepository = {
+      listByEventType: async (typeId: string) =>
+        typeId === TYPE_ID ? templateCategories : [],
+      create: async (input: CreateCategoryInput) => {
+        const row: Category = {
+          id: `new-cat-${++catSeq}`,
+          eventId: input.eventId ?? null,
+          eventTypeId: input.eventTypeId ?? null,
+          name: input.name,
+          slug: input.slug,
+          scoreTemplate: input.scoreTemplate ?? null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        createdCategories.push(row);
+        return row;
+      },
+    } as unknown as CategoryRepository;
+
+    const subcategoryRepository = {
+      listByCategory: async (categoryId: string) =>
+        templateSubcategories[categoryId] ?? [],
+      create: async (input: CreateSubcategoryInput) => {
+        const row: Subcategory = {
+          id: `new-sub-${++subSeq}`,
+          categoryId: input.categoryId,
+          name: input.name,
+          minGrade: input.minGrade ?? null,
+          maxGrade: input.maxGrade ?? null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        createdSubcategories.push(row);
+        return row;
+      },
+    } as unknown as SubcategoryRepository;
+
+    const event = await createEventFn(
+      {
+        name: "SELIA IT 2026",
+        eventTypeId: TYPE_ID,
+        startsAt: new Date("2026-11-01T00:00:00Z"),
+        endsAt: new Date("2026-11-03T00:00:00Z"),
+      },
+      {
+        eventRepository,
+        eventTypeRepository,
+        categoryRepository,
+        subcategoryRepository,
+        eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
+        roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+      },
+    );
+
+    expect(event.id).toBe("event-100");
+
+    // All categories copied and event-owned
+    expect(createdCategories).toHaveLength(2);
+    expect(createdCategories[0]).toMatchObject({
+      id: "new-cat-1",
+      eventId: "event-100",
+      eventTypeId: null,
+      name: "Алгоритмично програмиране",
+      slug: "algoritmichno-programirane",
+      scoreTemplate: {
+        criteria: [
+          { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
+          { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
+        ],
+      },
+    });
+    expect(createdCategories[1]).toMatchObject({
+      id: "new-cat-2",
+      eventId: "event-100",
+      eventTypeId: null,
+      name: "Информационни технологии",
+      slug: "informatsionni-tehnologii",
+      scoreTemplate: null,
+    });
+
+    // All subcategories copied and remapped to new category ids
+    expect(createdSubcategories).toHaveLength(3);
+    expect(createdSubcategories[0]).toMatchObject({
+      id: "new-sub-1",
+      categoryId: "new-cat-1",
+      name: "5–7 клас",
+      minGrade: 5,
+      maxGrade: 7,
+    });
+    expect(createdSubcategories[1]).toMatchObject({
+      id: "new-sub-2",
+      categoryId: "new-cat-1",
+      name: "8–9 клас",
+      minGrade: 8,
+      maxGrade: 9,
+    });
+    expect(createdSubcategories[2]).toMatchObject({
+      id: "new-sub-3",
+      categoryId: "new-cat-2",
+      name: "10–12 клас",
+      minGrade: 10,
+      maxGrade: 12,
+    });
+  });
+
+  test("subsequent changes to event type templates do not affect event categories", async () => {
+    // Mutable template store
+    const localTemplates: Category[] = [
+      {
+        id: "cat-tmpl",
+        eventTypeId: TYPE_ID,
+        eventId: null,
+        name: "Original Name",
+        slug: "original-name",
+        scoreTemplate: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+    const localCategories: Category[] = [];
+
+    const categoryRepository = {
+      listByEventType: async () => [...localTemplates],
+      create: async (input: CreateCategoryInput) => {
+        const cat: Category = {
+          id: "event-cat-1",
+          eventId: input.eventId ?? null,
+          eventTypeId: null,
+          name: input.name,
+          slug: input.slug,
+          scoreTemplate: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        localCategories.push(cat);
+        return cat;
+      },
+    } as unknown as CategoryRepository;
+
+    await createEventFn(
+      {
+        name: "Event",
+        eventTypeId: TYPE_ID,
+        startsAt: new Date("2026-11-01T00:00:00Z"),
+        endsAt: new Date("2026-11-03T00:00:00Z"),
+      },
+      {
+        eventRepository: {
+          findBySlug: async () => null,
+          getAll: async () => [],
+          create: async (input: Record<string, unknown>) => ({ id: "event-1", ...input }) as Event,
+        } as unknown as EventRepository,
+        eventTypeRepository: {
+          get: async () => ({ id: TYPE_ID }),
+        } as unknown as EventTypeRepository,
+        categoryRepository,
+        subcategoryRepository: {
+          listByCategory: async () => [],
+          create: async () => ({} as Subcategory),
+        } as unknown as SubcategoryRepository,
+        eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
+        roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+      },
+    );
+
+    expect(localCategories[0]!.name).toBe("Original Name");
+
+    // Modify the template later
+    localTemplates[0]!.name = "Changed Template Name";
+
+    // Event category remains unchanged
+    expect(localCategories[0]!.name).toBe("Original Name");
+  });
+
+  test("throws EventTypeNotFoundError if the event type does not exist", async () => {
+    await expect(
+      createEventFn(
+        {
+          name: "Invalid Event",
+          eventTypeId: "unknown-type",
+          startsAt: new Date("2026-11-01T00:00:00Z"),
+          endsAt: new Date("2026-11-03T00:00:00Z"),
+        },
+        {
+          eventRepository: {} as EventRepository,
+          eventTypeRepository: { get: async () => null } as unknown as EventTypeRepository,
+          categoryRepository: {} as CategoryRepository,
+          subcategoryRepository: {} as SubcategoryRepository,
+          eventHotelRepository: {} as EventHotelRepository,
+          roomRepository: {} as RoomRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(EventTypeNotFoundError);
+  });
+
+  test("creates an untyped event without querying or copying categories", async () => {
+    let queriedCategories = false;
+    let createdCategories = false;
+
+    const event = await createEventFn(
+      {
+        name: "Standalone Event",
+        eventTypeId: null,
+        startsAt: new Date("2026-11-01T00:00:00Z"),
+        endsAt: new Date("2026-11-03T00:00:00Z"),
+      },
+      {
+        eventRepository: {
+          findBySlug: async () => null,
+          getAll: async () => [],
+          create: async (input: Record<string, unknown>) =>
+            ({ id: "new-standalone-event", ...input }) as Event,
+        } as unknown as EventRepository,
+        eventTypeRepository: {} as EventTypeRepository,
+        categoryRepository: {
+          listByEventType: async () => {
+            queriedCategories = true;
+            return [];
+          },
+          create: async () => {
+            createdCategories = true;
+            return {} as Category;
+          },
+        } as unknown as CategoryRepository,
+        subcategoryRepository: {} as SubcategoryRepository,
+        eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
+        roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+      },
+    );
+
+    expect(event.id).toBe("new-standalone-event");
+    expect(queriedCategories).toBe(false);
+    expect(createdCategories).toBe(false);
+  });
+
+  test("error during category copy propagates up (triggering transaction rollback)", async () => {
+    const error = new Error("DB unique constraint violation on category");
+
+    await expect(
+      createEventFn(
+        {
+          name: "SELIA IT 2026",
+          eventTypeId: TYPE_ID,
+          startsAt: new Date("2026-11-01T00:00:00Z"),
+          endsAt: new Date("2026-11-03T00:00:00Z"),
+        },
+        {
+          eventRepository: {
+            findBySlug: async () => null,
+            getAll: async () => [],
+            create: async (input: Record<string, unknown>) =>
+              ({ id: "event-fail", ...input }) as Event,
+          } as unknown as EventRepository,
+          eventTypeRepository: {
+            get: async () => ({ id: TYPE_ID }),
+          } as unknown as EventTypeRepository,
+          categoryRepository: {
+            listByEventType: async () => [templateCategories[0]!],
+            create: async () => {
+              throw error;
+            },
+          } as unknown as CategoryRepository,
+          subcategoryRepository: {
+            listByCategory: async () => [],
+            create: async () => ({} as Subcategory),
+          } as unknown as SubcategoryRepository,
+          eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
+          roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+        },
+      ),
+    ).rejects.toThrow(error);
+  });
+
+  test("error during subcategory copy propagates up (triggering transaction rollback)", async () => {
+    const error = new Error("DB subcategory insert error");
+
+    await expect(
+      createEventFn(
+        {
+          name: "SELIA IT 2026",
+          eventTypeId: TYPE_ID,
+          startsAt: new Date("2026-11-01T00:00:00Z"),
+          endsAt: new Date("2026-11-03T00:00:00Z"),
+        },
+        {
+          eventRepository: {
+            findBySlug: async () => null,
+            getAll: async () => [],
+            create: async (input: Record<string, unknown>) =>
+              ({ id: "event-fail-sub", ...input }) as Event,
+          } as unknown as EventRepository,
+          eventTypeRepository: {
+            get: async () => ({ id: TYPE_ID }),
+          } as unknown as EventTypeRepository,
+          categoryRepository: {
+            listByEventType: async () => [templateCategories[0]!],
+            create: async (input: CreateCategoryInput) =>
+              ({ id: "cat-1", ...input }) as Category,
+          } as unknown as CategoryRepository,
+          subcategoryRepository: {
+            listByCategory: async () => [templateSubcategories["cat-template-1"]![0]!],
+            create: async () => {
+              throw error;
+            },
+          } as unknown as SubcategoryRepository,
+          eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
+          roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+        },
+      ),
+    ).rejects.toThrow(error);
+  });
+});
+
 describe("createEventFn — accommodation defaults", () => {
   test("copies hotels and rooms from the latest configured event of the same type", async () => {
     const createdEventHotels: EventHotel[] = [];
@@ -113,6 +515,14 @@ describe("createEventFn — accommodation defaults", () => {
         eventTypeRepository: {
           get: async () => ({ id: TYPE_ID }),
         } as unknown as EventTypeRepository,
+        categoryRepository: {
+          listByEventType: async () => [],
+          create: async () => ({} as Category),
+        } as unknown as CategoryRepository,
+        subcategoryRepository: {
+          listByCategory: async () => [],
+          create: async () => ({} as Subcategory),
+        } as unknown as SubcategoryRepository,
         eventHotelRepository,
         roomRepository,
       },
@@ -177,6 +587,14 @@ describe("createEventFn — accommodation defaults", () => {
             ({ id: "new-event", ...input }) as Event,
         } as unknown as EventRepository,
         eventTypeRepository: {} as EventTypeRepository,
+        categoryRepository: {
+          listByEventType: async () => [],
+          create: async () => ({} as Category),
+        } as unknown as CategoryRepository,
+        subcategoryRepository: {
+          listByCategory: async () => [],
+          create: async () => ({} as Subcategory),
+        } as unknown as SubcategoryRepository,
         eventHotelRepository: {} as EventHotelRepository,
         roomRepository: {} as RoomRepository,
       },
@@ -186,3 +604,4 @@ describe("createEventFn — accommodation defaults", () => {
     expect(searchedForEvents).toBe(false);
   });
 });
+

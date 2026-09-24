@@ -1,10 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { useCreateEvent, useUpdateEvent } from "@/application/events";
-import { useEventTypes } from "@/application/eventTypes";
+import { useUpdateEvent } from "@/application/events";
 import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
 import {
@@ -18,8 +17,8 @@ import {
 import {
   Form,
   FormControl,
-  FormField,
   FormDescription,
+  FormField,
   FormItem,
   FormLabel,
   FormMessage,
@@ -34,30 +33,35 @@ import {
   SelectValue,
 } from "../ui/select";
 
-// Radix Select can't use "" as an item value; this sentinel represents "no type".
-const NO_TYPE = "__none__";
-
-const schema = z
+const editEventSchema = z
   .object({
-    name: z.string().min(1, "Name is required"),
-    eventTypeId: z.string(),
+    name: z.string().trim().min(1, "Името е задължително"),
     status: z.enum(["draft", "open", "closed"]),
-    startsAt: z.string().min(1, "Start is required"),
-    endsAt: z.string().min(1, "End is required"),
+    startsAt: z.string().min(1, "Началната дата е задължителна"),
+    endsAt: z.string().min(1, "Крайната дата е задължителна"),
     registrationOpensAt: z.string(),
     registrationClosesAt: z.string(),
   })
   .refine((v) => !v.endsAt || !v.startsAt || v.endsAt >= v.startsAt, {
-    message: "End must be after start",
+    message: "Крайната дата трябва да е след началната",
     path: ["endsAt"],
-  });
+  })
+  .refine(
+    (v) =>
+      !v.registrationClosesAt ||
+      !v.registrationOpensAt ||
+      v.registrationClosesAt >= v.registrationOpensAt,
+    {
+      message: "Крайният срок за регистрация трябва да е след началния",
+      path: ["registrationClosesAt"],
+    },
+  );
 
-type FormValues = z.infer<typeof schema>;
+type EditEventFormValues = z.infer<typeof editEventSchema>;
 
-function toDefaults(event?: EventDto | null): FormValues {
+function toDefaults(event?: EventDto | null): EditEventFormValues {
   return {
     name: event?.name ?? "",
-    eventTypeId: event?.eventTypeId ?? "",
     status: event?.status ?? "draft",
     startsAt: toDateTimeLocal(event?.startsAt),
     endsAt: toDateTimeLocal(event?.endsAt),
@@ -66,68 +70,101 @@ function toDefaults(event?: EventDto | null): FormValues {
   };
 }
 
-export function EventFormDialog({
+export interface EditEventDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  event: EventDto | null;
+}
+
+export function EditEventDialog({
   open,
   onOpenChange,
   event,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  event?: EventDto | null;
-}) {
-  const types = useEventTypes();
-  const create = useCreateEvent();
+}: EditEventDialogProps) {
   const update = useUpdateEvent();
-  const editing = Boolean(event);
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+  // Cache the event reference so when the parent clears `event` upon closing,
+  // the Radix UI exit animation completes smoothly without layout shifts or blank titles.
+  const eventRef = useRef<EventDto | null>(event);
+  if (event) {
+    eventRef.current = event;
+  }
+  const currentEvent = event ?? eventRef.current;
+
+  const form = useForm<EditEventFormValues>({
+    resolver: zodResolver(editEventSchema),
     defaultValues: toDefaults(event),
   });
 
   useEffect(() => {
-    if (open) form.reset(toDefaults(event));
+    if (open && event) {
+      form.reset(toDefaults(event));
+    }
   }, [open, event, form]);
 
-  function onSubmit(values: FormValues) {
-    const startsAt = fromDateTimeLocal(values.startsAt);
-    const endsAt = fromDateTimeLocal(values.endsAt);
-    if (!startsAt || !endsAt) return;
-    const payload = {
-      name: values.name,
-      eventTypeId: values.eventTypeId || null,
-      status: values.status,
-      startsAt,
-      endsAt,
-      registrationOpensAt: fromDateTimeLocal(values.registrationOpensAt) ?? null,
-      registrationClosesAt:
-        fromDateTimeLocal(values.registrationClosesAt) ?? null,
-    };
+  function onSubmit(values: EditEventFormValues) {
+    if (!currentEvent) return;
 
-    const onDone = () => {
-      toast.success(editing ? "Event updated" : "Event created");
-      onOpenChange(false);
-    };
-    const onError = (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+    let startsAt: string | undefined;
+    let endsAt: string | undefined;
+    let registrationOpensAt: string | null = null;
+    let registrationClosesAt: string | null = null;
 
-    if (event) {
-      update.mutate({ id: event.id, input: payload }, { onSuccess: onDone, onError });
-    } else {
-      create.mutate(payload, { onSuccess: onDone, onError });
+    try {
+      startsAt = fromDateTimeLocal(values.startsAt);
+      endsAt = fromDateTimeLocal(values.endsAt);
+      if (values.registrationOpensAt) {
+        registrationOpensAt = fromDateTimeLocal(values.registrationOpensAt) ?? null;
+      }
+      if (values.registrationClosesAt) {
+        registrationClosesAt = fromDateTimeLocal(values.registrationClosesAt) ?? null;
+      }
+    } catch {
+      toast.error("Невалиден формат на датата");
+      return;
     }
-  }
 
-  const pending = create.isPending || update.isPending;
+    if (!startsAt || !endsAt) {
+      toast.error("Началната и крайната дата са задължителни");
+      return;
+    }
+
+    update.mutate(
+      {
+        id: currentEvent.id,
+        input: {
+          name: values.name.trim(),
+          status: values.status,
+          startsAt,
+          endsAt,
+          registrationOpensAt,
+          registrationClosesAt,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success("Промените са запазени");
+          onOpenChange(false);
+        },
+        onError: (err) => {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : "Възникна грешка при запазване на промените",
+          );
+        },
+      },
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit event" : "Create event"}</DialogTitle>
+          <DialogTitle>Редакция на състезание</DialogTitle>
           <DialogDescription>
-            Start and end are required. The event type determines which
-            categories and grade groups apply.
+            Промяна на график и статус за „{currentEvent?.name}“. Типът на
+            състезанието е фиксиран.
           </DialogDescription>
         </DialogHeader>
 
@@ -140,8 +177,8 @@ export function EventFormDialog({
               control={form.control}
               name="name"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
+                <FormItem className="sm:col-span-2">
+                  <FormLabel>Име</FormLabel>
                   <FormControl>
                     <Input placeholder="SELIA IT 2026" {...field} />
                   </FormControl>
@@ -149,42 +186,13 @@ export function EventFormDialog({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="eventTypeId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Event type</FormLabel>
-                  <Select
-                    value={field.value || NO_TYPE}
-                    onValueChange={(v) =>
-                      field.onChange(v === NO_TYPE ? "" : v)
-                    }
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={NO_TYPE}>— No type —</SelectItem>
-                      {(types.data ?? []).map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+
             <FormField
               control={form.control}
               name="status"
               render={({ field }) => (
                 <FormItem className="sm:col-span-2">
-                  <FormLabel>Status</FormLabel>
+                  <FormLabel>Статус</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -192,21 +200,22 @@ export function EventFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="draft">Draft</SelectItem>
-                      <SelectItem value="open">Open</SelectItem>
-                      <SelectItem value="closed">Closed</SelectItem>
+                      <SelectItem value="draft">Чернова</SelectItem>
+                      <SelectItem value="open">Отворено</SelectItem>
+                      <SelectItem value="closed">Затворено</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="startsAt"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Starts at</FormLabel>
+                  <FormLabel>Начало</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -215,12 +224,13 @@ export function EventFormDialog({
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="endsAt"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Ends at</FormLabel>
+                  <FormLabel>Край</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -229,12 +239,13 @@ export function EventFormDialog({
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="registrationOpensAt"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Registration opens</FormLabel>
+                  <FormLabel>Начало на регистрацията</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -245,12 +256,13 @@ export function EventFormDialog({
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="registrationClosesAt"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Registration closes</FormLabel>
+                  <FormLabel>Край на регистрацията</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -268,10 +280,10 @@ export function EventFormDialog({
                 variant="ghost"
                 onClick={() => onOpenChange(false)}
               >
-                Cancel
+                Отказ
               </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save changes" : "Create event"}
+              <Button type="submit" disabled={update.isPending}>
+                {update.isPending ? "Запазване…" : "Запази промените"}
               </Button>
             </DialogFooter>
           </form>

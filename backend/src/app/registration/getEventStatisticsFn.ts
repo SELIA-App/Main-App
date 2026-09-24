@@ -1,6 +1,5 @@
 import {
   DomainError,
-  type Category,
   type CategoryRepository,
   type EventRepository,
   type ParticipantDirectory,
@@ -94,16 +93,6 @@ const roles: ParticipationRole[] = [
   "chaperone",
 ];
 
-async function resolveCategories(
-  eventId: string,
-  eventTypeId: string | null,
-  categoryRepository: CategoryRepository,
-): Promise<Category[]> {
-  const eventCategories = await categoryRepository.listByEvent(eventId);
-  if (eventCategories.length > 0 || !eventTypeId) return eventCategories;
-  return categoryRepository.listByEventType(eventTypeId);
-}
-
 function compareParticipantNames(
   left: EventStatisticsParticipant,
   right: EventStatisticsParticipant,
@@ -152,11 +141,7 @@ export async function getEventStatisticsFn(
     (registration) => registration.status === "confirmed",
   );
 
-  const categories = await resolveCategories(
-    event.id,
-    event.eventTypeId,
-    categoryRepository,
-  );
+  const categories = await categoryRepository.listByEvent(event.id);
   const categoryConfigurations = await Promise.all(
     categories.map(async (category) => ({
       category,
