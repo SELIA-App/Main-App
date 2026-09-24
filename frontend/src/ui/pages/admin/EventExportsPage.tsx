@@ -463,9 +463,12 @@ export function EventExportsPage() {
     });
   }, [participants, selectedRoles, selectedStatus, onlyAttended, selectedCategory]);
 
-  // Preview rows formatting (shows top 5 matches)
+  // Preview limit state (defaults to 10 rows for optimal performance)
+  const [previewLimit, setPreviewLimit] = useState<number>(10);
+
+  // Preview rows formatting (shows top N matches based on previewLimit)
   const previewRows = useMemo(() => {
-    return filteredParticipants.slice(0, 5).map((p) => {
+    return filteredParticipants.slice(0, previewLimit).map((p) => {
       const row: Record<string, string> = {};
       for (const colId of selectedColumnIds) {
         row[colId] = formatParticipantExportValue(colId, p, {
@@ -477,7 +480,7 @@ export function EventExportsPage() {
       }
       return row;
     });
-  }, [filteredParticipants, selectedColumnIds, catMap, subcatMap, schoolMap]);
+  }, [filteredParticipants, previewLimit, selectedColumnIds, catMap, subcatMap, schoolMap]);
 
   // Download Handler (.xlsx)
   const handleDownloadExcel = async () => {
@@ -959,25 +962,44 @@ export function EventExportsPage() {
 
       {/* 3. Live Preview Table */}
       <div className="rounded-xl border bg-card p-5 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold text-foreground flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-b pb-3">
+          <div className="flex items-center gap-2">
             <FileSpreadsheet className="size-4 text-emerald-600" />
-            3. Преглед на данните за експорт:
-          </span>
-          <span className="text-muted-foreground">
-            Ще бъдат включени{" "}
-            <strong className="text-foreground font-semibold">{filteredParticipants.length}</strong>{" "}
-            записани участника с{" "}
-            <strong className="text-foreground font-semibold">{selectedColumnIds.length}</strong>{" "}
-            колони
-          </span>
+            <span className="font-bold text-foreground">
+              3. Преглед на данните за експорт
+            </span>
+            <Badge variant="secondary" className="text-[11px] font-medium">
+              Общо {filteredParticipants.length} участника
+            </Badge>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>Показване в превюто:</span>
+            <Select
+              value={String(previewLimit)}
+              onValueChange={(val) => setPreviewLimit(Number(val))}
+            >
+              <SelectTrigger className="h-7 w-[95px] text-xs bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5">5 реда</SelectItem>
+                <SelectItem value="10">10 реда</SelectItem>
+                <SelectItem value="25">25 реда</SelectItem>
+                <SelectItem value="50">50 реда</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-[11px]">
+              (всички {filteredParticipants.length} ще се включат в експорта)
+            </span>
+          </div>
         </div>
 
         {previewRows.length > 0 && selectedColumnIds.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border bg-muted/10 max-h-[240px]">
+          <div className="overflow-auto rounded-lg border bg-muted/10 max-h-[320px]">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 z-10">
-                <tr className="border-b bg-muted/80 font-semibold text-foreground">
+                <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
                   {selectedColumnIds.map((id) => (
                     <th key={id} className="whitespace-nowrap px-3 py-2 text-[11px] font-bold">
                       {columnMap.get(id)?.label ?? id}
