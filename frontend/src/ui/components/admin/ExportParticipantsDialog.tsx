@@ -9,6 +9,7 @@ import {
   Download,
   FileSpreadsheet,
   Filter,
+  GripVertical,
   Layers,
   ListOrdered,
   Loader2,
@@ -434,6 +435,56 @@ export function ExportParticipantsDialog({
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+  };
+
+  // Drag-and-drop column reordering state & handlers
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const handleDragStart = (e: React.DragEvent<HTMLLIElement>, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLLIElement>, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDragLeave = (_e: React.DragEvent<HTMLLIElement>, index: number) => {
+    if (dragOverIndex === index) {
+      setDragOverIndex(null);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLIElement>, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === targetIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
+    setActivePresetId("custom");
+    setSelectedColumnIds((prev) => {
+      const next = [...prev];
+      const [movedItem] = next.splice(draggedIndex, 1);
+      next.splice(targetIndex, 0, movedItem);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   // Quick group toggles
@@ -914,7 +965,7 @@ export function ExportParticipantsDialog({
                     <span>Подредба в Excel</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground">
-                    (от ляво надясно)
+                    (плъзнете с мишката за бързо пренареждане)
                   </span>
                 </div>
 
@@ -934,9 +985,22 @@ export function ExportParticipantsDialog({
                       return (
                         <li
                           key={id}
-                          className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs shadow-2xs hover:bg-muted/50 transition-colors"
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragLeave={(e) => handleDragLeave(e, index)}
+                          onDrop={(e) => handleDrop(e, index)}
+                          onDragEnd={handleDragEnd}
+                          className={cn(
+                            "group flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2.5 py-1.5 text-xs shadow-2xs hover:bg-muted/50 transition-all select-none cursor-grab active:cursor-grabbing",
+                            draggedIndex === index && "opacity-40 border-dashed border-primary scale-[0.98]",
+                            dragOverIndex === index &&
+                              draggedIndex !== index &&
+                              "border-primary ring-2 ring-primary/40 bg-primary/10 scale-[1.01]",
+                          )}
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2 truncate">
+                            <GripVertical className="size-3.5 text-muted-foreground/50 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
                             <span className="flex size-4.5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
                               {index + 1}
                             </span>

@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   Bus,
@@ -13,15 +13,10 @@ import {
   Users,
 } from "lucide-react";
 import { EVENT_STATUS_STYLES } from "@/core/entities";
-import { useCategories } from "@/application/events";
-import { useEventParticipants } from "@/application/registrations";
 import { Badge } from "@/ui/components/ui/badge";
-import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
-import { ExportParticipantsDialog } from "@/ui/components/admin/ExportParticipantsDialog";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-
 
 // Absolute `to` paths (not relative) so switching tabs replaces the last
 // segment instead of appending to it (e.g. .../participants/scoring).
@@ -39,6 +34,7 @@ const TABS: {
   { to: "/admin/events/$eventSlug/jury", label: "Jury", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Results", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Transport", icon: Bus },
+  { to: "/admin/events/$eventSlug/exports", label: "Exports", icon: FileSpreadsheet },
   { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
 ];
 
@@ -49,10 +45,7 @@ const TABS: {
  * admin to pick an event again.
  */
 export function EventScopeLayout() {
-  const { eventSlug, eventId, event, isLoading } = useScopedEvent();
-  const [exportOpen, setExportOpen] = useState(false);
-  const categories = useCategories(eventId || undefined);
-  const participants = useEventParticipants(eventId || undefined);
+  const { eventSlug, event, isLoading } = useScopedEvent();
 
   return (
     <div>
@@ -76,19 +69,6 @@ export function EventScopeLayout() {
               </Badge>
             ) : null}
           </div>
-
-          {event && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setExportOpen(true)}
-              className="gap-2 font-medium border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30 shadow-2xs"
-            >
-              <FileSpreadsheet className="size-4 text-emerald-600" />
-              Експорт в Excel
-            </Button>
-          )}
         </div>
       </div>
 
@@ -112,18 +92,6 @@ export function EventScopeLayout() {
       </nav>
 
       <Outlet />
-
-      {eventId && (
-        <ExportParticipantsDialog
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          eventId={eventId}
-          eventSlug={eventSlug}
-          eventName={event?.name}
-          categories={categories.data ?? []}
-          participants={participants.data ?? []}
-        />
-      )}
     </div>
   );
 }
