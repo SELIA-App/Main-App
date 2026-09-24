@@ -367,8 +367,13 @@ export function EventExportsPage() {
   };
 
   // Drag-and-drop column reordering state & handlers
+  interface DropTarget {
+    index: number;
+    position: "before" | "after";
+  }
+
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   const handleDragStart = (e: React.DragEvent<HTMLLIElement>, index: number) => {
     setDraggedIndex(index);
@@ -379,40 +384,59 @@ export function EventExportsPage() {
   const handleDragOver = (e: React.DragEvent<HTMLLIElement>, index: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
-    if (dragOverIndex !== index) {
-      setDragOverIndex(index);
-    }
-  };
+    if (draggedIndex === null) return;
 
-  const handleDragLeave = (_e: React.DragEvent<HTMLLIElement>, index: number) => {
-    if (dragOverIndex === index) {
-      setDragOverIndex(null);
-    }
-  };
+    const rect = e.currentTarget.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const position: "before" | "after" = e.clientY < midY ? "before" : "after";
 
-  const handleDrop = (e: React.DragEvent<HTMLLIElement>, targetIndex: number) => {
-    e.preventDefault();
-    if (draggedIndex === null || draggedIndex === targetIndex) {
-      setDraggedIndex(null);
-      setDragOverIndex(null);
+    // Calculate insertion target slot in the array
+    const targetSlot = position === "before" ? index : index + 1;
+    const effectiveIndex = draggedIndex < targetSlot ? targetSlot - 1 : targetSlot;
+
+    // If dropping here wouldn't change the position, don't show the insertion line
+    if (effectiveIndex === draggedIndex) {
+      if (dropTarget !== null) setDropTarget(null);
       return;
     }
 
-    setSelectedColumnIds((prev) => {
-      const next = [...prev];
-      const [movedItem] = next.splice(draggedIndex, 1);
-      next.splice(targetIndex, 0, movedItem);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
+    if (!dropTarget || dropTarget.index !== index || dropTarget.position !== position) {
+      setDropTarget({ index, position });
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLIElement>, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null) {
+      setDraggedIndex(null);
+      setDropTarget(null);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const position: "before" | "after" = e.clientY < midY ? "before" : "after";
+
+    const targetSlot = position === "before" ? index : index + 1;
+    const effectiveIndex = draggedIndex < targetSlot ? targetSlot - 1 : targetSlot;
+
+    if (effectiveIndex !== draggedIndex) {
+      setSelectedColumnIds((prev) => {
+        const next = [...prev];
+        const [movedItem] = next.splice(draggedIndex, 1);
+        next.splice(effectiveIndex, 0, movedItem);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
 
     setDraggedIndex(null);
-    setDragOverIndex(null);
+    setDropTarget(null);
   };
 
   const handleDragEnd = () => {
     setDraggedIndex(null);
-    setDragOverIndex(null);
+    setDropTarget(null);
   };
 
   // Quick group toggles
@@ -841,7 +865,7 @@ export function EventExportsPage() {
                 <span>Подредба на колоните</span>
               </div>
               <span className="text-[11px] text-muted-foreground">
-                (плъзнете с мишката за пренареждане)
+                (линията показва точната позиция на поставяне)
               </span>
             </div>
 
@@ -854,27 +878,51 @@ export function EventExportsPage() {
                 </p>
               </div>
             ) : (
-              <ul className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+              <ul
+                className="flex-1 space-y-1.5 overflow-y-auto pr-1"
+                onDragLeave={(e) => {
+                  const relatedTarget = e.relatedTarget as Node | null;
+                  if (!e.currentTarget.contains(relatedTarget)) {
+                    setDropTarget(null);
+                  }
+                }}
+              >
                 {selectedColumnIds.map((id, index) => {
                   const col = columnMap.get(id);
                   if (!col) return null;
+                  const isBeingDragged = draggedIndex === index;
+                  const isDropIndicatorHere =
+                    dropTarget !== null &&
+                    dropTarget.index === index &&
+                    draggedIndex !== index;
+
                   return (
                     <li
                       key={id}
                       draggable
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
-                      onDragLeave={(e) => handleDragLeave(e, index)}
                       onDrop={(e) => handleDrop(e, index)}
                       onDragEnd={handleDragEnd}
                       className={cn(
-                        "group flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2.5 py-1.5 text-xs shadow-2xs hover:bg-muted/50 transition-all select-none cursor-grab active:cursor-grabbing",
-                        draggedIndex === index && "opacity-40 border-dashed border-primary scale-[0.98]",
-                        dragOverIndex === index &&
-                          draggedIndex !== index &&
-                          "border-primary ring-2 ring-primary/40 bg-primary/10 scale-[1.01]",
+                        "group relative flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2.5 py-1.5 text-xs shadow-2xs hover:bg-muted/50 transition-colors select-none cursor-grab active:cursor-grabbing",
+                        isBeingDragged && "opacity-35 border-dashed border-primary/50 bg-primary/5",
                       )}
                     >
+                      {/* Insertion line indicator showing between which columns it will land */}
+                      {isDropIndicatorHere && (
+                        <div
+                          className={cn(
+                            "pointer-events-none absolute -left-1 -right-1 z-30 flex items-center",
+                            dropTarget.position === "before" ? "-top-[5px]" : "-bottom-[5px]",
+                          )}
+                        >
+                          <div className="size-2.5 rounded-full bg-primary ring-2 ring-background shadow-xs shrink-0" />
+                          <div className="h-[2px] w-full bg-primary rounded-full shadow-xs" />
+                          <div className="size-2.5 rounded-full bg-primary ring-2 ring-background shadow-xs shrink-0" />
+                        </div>
+                      )}
+
                       <div className="flex items-center gap-2 truncate">
                         <GripVertical className="size-3.5 text-muted-foreground/50 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
                         <span className="flex size-4.5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
