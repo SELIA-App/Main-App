@@ -24,6 +24,7 @@ import {
   type RegistrationFormValue
 } from './register/registerForm';
 import { FormFromField } from '@/lib/form';
+import { areFormFieldsValid } from '@/lib/form-validation';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSchoolCities, useSchoolsByCity } from '@/application/schools';
 import { useSubcategories } from '@/application/categories';
@@ -256,6 +257,11 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return { fields, stepLabels, steps, stepIndex };
   }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
 
+  const isCurrentStepValid = areFormFieldsValid(
+    fields.filter(field => field.name === step),
+    value
+  );
+
   const isLoadingCompanyDetails = useRef<string | null>(null);
 
   useEffect(() => {
@@ -390,7 +396,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
                   disabled={stepIndex === 0}>
                   Назад
                 </Button>
-                <Button type='button' onClick={next} disabled={register.isPending}>
+                <Button type='button' onClick={next} disabled={register.isPending || !isCurrentStepValid}>
                   {stepIndex < steps.length - 1
                     ? 'Напред'
                     : register.isPending
