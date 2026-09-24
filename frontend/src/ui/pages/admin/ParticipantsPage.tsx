@@ -14,6 +14,8 @@ import {
   type RegistrationStatus,
 } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
+import { ExportParticipantsDialog } from "@/ui/components/admin/ExportParticipantsDialog";
+
 import {
   AdminParticipantsView,
   type AdminParticipant,
@@ -51,6 +53,8 @@ export function ParticipantsPage() {
   const [query, setQuery] = useState("");
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoringLabel, setScoringLabel] = useState<string>();
+  const [exportOpen, setExportOpen] = useState(false);
+
 
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Update failed");
@@ -146,6 +150,7 @@ export function ParticipantsPage() {
             params: { eventSlug },
           })
         }
+        onExport={() => setExportOpen(true)}
       />
 
       {showScore && (
@@ -157,6 +162,18 @@ export function ParticipantsPage() {
           }}
         />
       )}
+
+      {eventId && (
+        <ExportParticipantsDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          eventId={eventId}
+          eventSlug={eventSlug}
+          categories={categories.data ?? []}
+          participants={participants.data ?? []}
+        />
+      )}
     </div>
   );
 }
+

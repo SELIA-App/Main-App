@@ -17,6 +17,39 @@ export interface AdminRegistrationUpdate extends Partial<RegistrationForm> {
   attended?: boolean;
 }
 
+export interface ExportColumnDto {
+  id: string;
+  label: string;
+  group: string;
+  groupLabel: string;
+  defaultSelected: boolean;
+}
+
+export interface ExportPresetDto {
+  id: string;
+  name: string;
+  description: string;
+  columns: string[];
+}
+
+export interface ExportSchemaDto {
+  columns: ExportColumnDto[];
+  presets: ExportPresetDto[];
+}
+
+export interface ExportParticipantsFilters {
+  roles?: RegistrationDto["participationRole"][];
+  status?: RegistrationDto["status"][];
+  attended?: boolean;
+  categoryId?: string;
+  subcategoryId?: string;
+}
+
+export interface ExportParticipantsInput {
+  columns?: string[];
+  filters?: ExportParticipantsFilters;
+}
+
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
   listParticipants(eventId: string): Promise<EventParticipant[]>;
@@ -30,4 +63,10 @@ export interface RegistrationGateway {
     id: string,
     input: AdminRegistrationUpdate,
   ): Promise<RegistrationDto>;
+  getExportSchema(eventId: string): Promise<ExportSchemaDto>;
+  exportParticipants(
+    eventId: string,
+    input: ExportParticipantsInput,
+  ): Promise<Blob>;
 }
+

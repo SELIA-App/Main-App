@@ -4,6 +4,7 @@ import type {
   Registration,
   RegistrationRepository,
 } from "../../core";
+import { mapConcurrent } from "../shared/mapConcurrent";
 
 export interface EventParticipant {
   registration: Registration;
@@ -35,12 +36,23 @@ export async function listEventParticipantsFn(
     payload.eventId,
   );
 
-  return Promise.all(
-    registrations.map(async (registration) => ({
-      registration,
-      participant: await participantDirectory
-        .findById(registration.logtoSubject)
-        .catch(() => null),
-    })),
+  const uniqueSubjects = [
+    ...new Set(registrations.map((r) => r.logtoSubject)),
+  ];
+
+  const profiles = await mapConcurrent(
+    uniqueSubjects,
+    10,
+    async (subject) =>
+      [
+        subject,
+        await participantDirectory.findById(subject).catch(() => null),
+      ] as const,
   );
+  const profileMap = new Map(profiles);
+
+  return registrations.map((registration) => ({
+    registration,
+    participant: profileMap.get(registration.logtoSubject) ?? null,
+  }));
 }

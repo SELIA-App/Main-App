@@ -9,7 +9,10 @@ import type {
   RegistrationDto,
   RegistrationForm,
 } from "@/core/entities";
-import type { AdminRegistrationUpdate } from "@/core/ports";
+import type {
+  AdminRegistrationUpdate,
+  ExportParticipantsInput,
+} from "@/core/ports";
 import { gateways } from "@/services/container";
 import { useEvents } from "./events";
 import { qk } from "./queryKeys";
@@ -98,3 +101,20 @@ export function useAdminUpdateRegistration(eventId: string) {
       qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
   });
 }
+
+export function useExportSchema(eventId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: qk.exportSchema(eventId ?? ""),
+    queryFn: () => gateways.registrations.getExportSchema(eventId!),
+    enabled: Boolean(eventId) && enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useExportParticipants(eventId: string | undefined) {
+  return useMutation({
+    mutationFn: (input: ExportParticipantsInput) =>
+      gateways.registrations.exportParticipants(eventId!, input),
+  });
+}
+

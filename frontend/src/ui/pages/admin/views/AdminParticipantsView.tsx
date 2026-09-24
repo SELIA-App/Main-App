@@ -1,4 +1,5 @@
-import { ArrowRight, Check, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
+import { ArrowRight, Check, FileSpreadsheet, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
+
 import type { RegistrationStatus } from "@/core/entities";
 import {
   REGISTRATION_STATUS_LABELS,
@@ -69,6 +70,7 @@ export function AdminParticipantsView({
   updating = false,
   onScore,
   onOpenJury,
+  onExport,
 }: {
   participants: AdminParticipant[];
   selectedId: string | null;
@@ -85,6 +87,7 @@ export function AdminParticipantsView({
   updating?: boolean;
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
+  onExport?: () => void;
 }) {
   const selected = participants.find((p) => p.id === selectedId) ?? null;
 
@@ -94,7 +97,22 @@ export function AdminParticipantsView({
         eyebrow="Event"
         title="Participants"
         description="Review registrations and update status, attendance or scoring."
+        actions={
+          onExport ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onExport}
+              className="gap-1.5 font-medium"
+            >
+              <FileSpreadsheet className="size-4 text-emerald-600" />
+              Експорт в Excel
+            </Button>
+          ) : undefined
+        }
       />
+
 
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* Roster */}

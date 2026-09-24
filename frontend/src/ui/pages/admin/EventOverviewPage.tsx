@@ -1,14 +1,17 @@
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import { formatDateTime } from "@/lib/datetime";
+import { ExportParticipantsDialog } from "@/ui/components/admin/ExportParticipantsDialog";
 import {
   AdminOverviewView,
   type ChecklistItem,
   type OverviewStat,
 } from "@/ui/pages/admin/views/AdminOverviewView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+
 
 /** Each KPI drills into the Participants roster, pre-filtered to match. */
 const STAT_FILTER: Record<string, string | undefined> = {
@@ -24,6 +27,7 @@ export function EventOverviewPage() {
   const participants = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const jury = useJuryAssignments(eventId || undefined);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const rows = participants.data ?? [];
   const confirmed = rows.filter((p) => p.registration.status === "confirmed").length;
@@ -80,45 +84,60 @@ export function EventOverviewPage() {
     }));
 
   return (
-    <AdminOverviewView
-      stats={stats}
-      checklist={checklist}
-      activity={activity}
-      onSelectStat={(key) =>
-        navigate({
-          to: "/admin/events/$eventSlug/participants",
-          params: { eventSlug },
-          search: { filter: STAT_FILTER[key] },
-        })
-      }
-      onSetup={(key) => {
-        switch (key) {
-          case "categories":
-            navigate({
-              to: "/admin/events/$eventSlug/categories",
-              params: { eventSlug },
-            });
-            break;
-          case "scoring":
-            navigate({
-              to: "/admin/events/$eventSlug/scoring",
-              params: { eventSlug },
-            });
-            break;
-          case "jury":
-            navigate({
-              to: "/admin/events/$eventSlug/jury",
-              params: { eventSlug },
-            });
-            break;
-          case "registration":
-            navigate({
-              to: "/admin/events/$eventSlug/settings",
-              params: { eventSlug },
-            });
-            break;
+    <>
+      <AdminOverviewView
+        stats={stats}
+        checklist={checklist}
+        activity={activity}
+        onExport={() => setExportOpen(true)}
+        onSelectStat={(key) =>
+          navigate({
+            to: "/admin/events/$eventSlug/participants",
+            params: { eventSlug },
+            search: { filter: STAT_FILTER[key] },
+          })
         }
-      }}
-    />
+        onSetup={(key) => {
+          switch (key) {
+            case "categories":
+              navigate({
+                to: "/admin/events/$eventSlug/categories",
+                params: { eventSlug },
+              });
+              break;
+            case "scoring":
+              navigate({
+                to: "/admin/events/$eventSlug/scoring",
+                params: { eventSlug },
+              });
+              break;
+            case "jury":
+              navigate({
+                to: "/admin/events/$eventSlug/jury",
+                params: { eventSlug },
+              });
+              break;
+            case "registration":
+              navigate({
+                to: "/admin/events/$eventSlug/settings",
+                params: { eventSlug },
+              });
+              break;
+          }
+        }}
+      />
+
+      {eventId && (
+        <ExportParticipantsDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          eventId={eventId}
+          eventSlug={eventSlug}
+          eventName={event?.name}
+          categories={categories.data ?? []}
+          participants={participants.data ?? []}
+        />
+      )}
+    </>
   );
 }

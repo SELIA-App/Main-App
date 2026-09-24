@@ -1,7 +1,9 @@
+import { useState, type ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   Bus,
   ClipboardCheck,
+  FileSpreadsheet,
   Gavel,
   LayoutDashboard,
   ListChecks,
@@ -10,12 +12,16 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { ComponentType } from "react";
 import { EVENT_STATUS_STYLES } from "@/core/entities";
+import { useCategories } from "@/application/events";
+import { useEventParticipants } from "@/application/registrations";
 import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
+import { ExportParticipantsDialog } from "@/ui/components/admin/ExportParticipantsDialog";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+
 
 // Absolute `to` paths (not relative) so switching tabs replaces the last
 // segment instead of appending to it (e.g. .../participants/scoring).
@@ -43,7 +49,10 @@ const TABS: {
  * admin to pick an event again.
  */
 export function EventScopeLayout() {
-  const { eventSlug, event, isLoading } = useScopedEvent();
+  const { eventSlug, eventId, event, isLoading } = useScopedEvent();
+  const [exportOpen, setExportOpen] = useState(false);
+  const categories = useCategories(eventId || undefined);
+  const participants = useEventParticipants(eventId || undefined);
 
   return (
     <div>
@@ -54,17 +63,32 @@ export function EventScopeLayout() {
         >
           ← All events
         </Link>
-        <div className="mt-2 flex items-center gap-3">
-          {isLoading ? (
-            <Skeleton className="h-8 w-48" />
-          ) : (
-            <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {isLoading ? (
+              <Skeleton className="h-8 w-48" />
+            ) : (
+              <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
+            )}
+            {event ? (
+              <Badge className={EVENT_STATUS_STYLES[event.status]}>
+                {event.status}
+              </Badge>
+            ) : null}
+          </div>
+
+          {event && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setExportOpen(true)}
+              className="gap-2 font-medium border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30 shadow-2xs"
+            >
+              <FileSpreadsheet className="size-4 text-emerald-600" />
+              Експорт в Excel
+            </Button>
           )}
-          {event ? (
-            <Badge className={EVENT_STATUS_STYLES[event.status]}>
-              {event.status}
-            </Badge>
-          ) : null}
         </div>
       </div>
 
@@ -88,6 +112,19 @@ export function EventScopeLayout() {
       </nav>
 
       <Outlet />
+
+      {eventId && (
+        <ExportParticipantsDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          eventId={eventId}
+          eventSlug={eventSlug}
+          eventName={event?.name}
+          categories={categories.data ?? []}
+          participants={participants.data ?? []}
+        />
+      )}
     </div>
   );
 }
+

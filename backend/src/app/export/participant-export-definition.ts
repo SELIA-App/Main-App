@@ -1,0 +1,453 @@
+import type {
+  AccommodationType,
+  Diet,
+  GuardianType,
+  ParticipantProfile,
+  ParticipationRole,
+  Registration,
+  RegistrationStatus,
+  TransportationType,
+} from "../../core";
+import type { School } from "../../core/entities/school";
+import type { ExportColumn, ExportDefinition } from "./export-definition";
+
+export interface ParticipantExportRow {
+  registration: Registration;
+  participant: ParticipantProfile | null;
+  school: School | null;
+  categoryName: string | null;
+  subcategoryName: string | null;
+}
+
+export const ROLE_LABELS: Record<ParticipationRole, string> = {
+  student: "Ученик",
+  teacher: "Учител",
+  director: "Ръководител",
+  parent: "Родител",
+  chaperone: "Придружител",
+};
+
+export const STATUS_LABELS: Record<RegistrationStatus, string> = {
+  confirmed: "Потвърден",
+  waitlisted: "В списък на чакащи",
+  cancelled: "Отказан",
+};
+
+export const DIET_LABELS: Record<Diet, string> = {
+  omnivore: "Стандартно",
+  no_pork: "Без свинско",
+  vegetarian: "Вегетарианско",
+};
+
+export const GUARDIAN_TYPE_LABELS: Record<GuardianType, string> = {
+  standalone: "Самостоятелно",
+  teacher: "Учител",
+  parent: "Родител",
+  other: "Друг придружител",
+};
+
+export const TRANSPORT_LABELS: Record<TransportationType, string> = {
+  personal: "Самостоятелен",
+  organized_sofia: "Организиран (София)",
+  organized_plovdiv: "Организиран (Пловдив)",
+};
+
+export const ACCOMMODATION_LABELS: Record<AccommodationType, string> = {
+  personal: "Самостоятелно",
+  organized: "Организирано",
+};
+
+function getFullName(row: ParticipantExportRow): string {
+  const p = row.participant;
+  if (p?.name && p.name.trim().length > 0) return p.name.trim();
+  const parts = [p?.givenName, p?.middleName, p?.familyName]
+    .filter(Boolean)
+    .map((s) => s!.trim());
+  if (parts.length > 0) return parts.join(" ");
+  return p?.username || row.registration.logtoSubject;
+}
+
+function formatDate(d: Date | string | null | undefined): string {
+  if (!d) return "";
+  const date = typeof d === "string" ? new Date(d) : d;
+  if (isNaN(date.getTime())) return String(d);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
+  // 1. Идентичност & Име
+  {
+    id: "code",
+    label: "Код",
+    group: "identity",
+    width: 12,
+    defaultSelected: true,
+    getValue: (r) => r.registration.code,
+  },
+  {
+    id: "name",
+    label: "Трите имена",
+    group: "identity",
+    width: 26,
+    defaultSelected: true,
+    getValue: getFullName,
+  },
+  {
+    id: "givenName",
+    label: "Собствено име",
+    group: "identity",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.givenName ?? "",
+  },
+  {
+    id: "middleName",
+    label: "Бащино име",
+    group: "identity",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.middleName ?? "",
+  },
+  {
+    id: "familyName",
+    label: "Фамилно име",
+    group: "identity",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.familyName ?? "",
+  },
+  {
+    id: "gender",
+    label: "Пол",
+    group: "identity",
+    width: 12,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.participant?.gender === "male"
+        ? "Мъж"
+        : r.participant?.gender === "female"
+          ? "Жена"
+          : (r.participant?.gender ?? ""),
+  },
+  {
+    id: "birthdate",
+    label: "Дата на раждане",
+    group: "identity",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.birthdate ?? "",
+  },
+
+  // 2. Контакти
+  {
+    id: "email",
+    label: "Имейл",
+    group: "contact",
+    width: 26,
+    defaultSelected: true,
+    getValue: (r) => r.participant?.email ?? "",
+  },
+  {
+    id: "phone",
+    label: "Телефон",
+    group: "contact",
+    width: 18,
+    defaultSelected: true,
+    getValue: (r) => r.participant?.phone ?? "",
+  },
+  {
+    id: "githubUsername",
+    label: "GitHub",
+    group: "contact",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.githubUsername ?? "",
+  },
+  {
+    id: "discordId",
+    label: "Discord",
+    group: "contact",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.participant?.discordId ?? "",
+  },
+
+  // 3. Училище & Клас
+  {
+    id: "participationRole",
+    label: "Роля",
+    group: "academic",
+    width: 16,
+    defaultSelected: true,
+    getValue: (r) =>
+      ROLE_LABELS[r.registration.participationRole] ??
+      r.registration.participationRole,
+  },
+  {
+    id: "schoolFullName",
+    label: "Училище (пълно име)",
+    group: "academic",
+    width: 36,
+    defaultSelected: true,
+    getValue: (r) => r.school?.fullName ?? "",
+  },
+  {
+    id: "schoolShortName",
+    label: "Училище (кратко)",
+    group: "academic",
+    width: 22,
+    defaultSelected: false,
+    getValue: (r) => r.school?.shortName ?? r.school?.fullName ?? "",
+  },
+  {
+    id: "settlement",
+    label: "Населено място",
+    group: "academic",
+    width: 18,
+    defaultSelected: true,
+    getValue: (r) =>
+      r.registration.settlement ?? r.school?.settlement ?? "",
+  },
+  {
+    id: "region",
+    label: "Област",
+    group: "academic",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => r.registration.region ?? r.school?.region ?? "",
+  },
+  {
+    id: "grade",
+    label: "Клас",
+    group: "academic",
+    width: 12,
+    defaultSelected: true,
+    getValue: (r) =>
+      r.registration.grade != null ? `${r.registration.grade} клас` : "",
+  },
+
+  // 4. Състезание
+  {
+    id: "categoryName",
+    label: "Категория",
+    group: "competition",
+    width: 24,
+    defaultSelected: true,
+    getValue: (r) => r.categoryName ?? "",
+  },
+  {
+    id: "subcategoryName",
+    label: "Възрастова група / Подкатегория",
+    group: "competition",
+    width: 24,
+    defaultSelected: true,
+    getValue: (r) => r.subcategoryName ?? "",
+  },
+  {
+    id: "teacherSubject",
+    label: "Учебен предмет",
+    group: "competition",
+    width: 22,
+    defaultSelected: false,
+    getValue: (r) =>
+      typeof r.participant?.customData?.teacherSubject === "string"
+        ? r.participant.customData.teacherSubject
+        : "",
+  },
+
+  // 5. Мерки & Меню
+  {
+    id: "diet",
+    label: "Меню / Хранене",
+    group: "preferences",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.registration.diet ? DIET_LABELS[r.registration.diet] ?? r.registration.diet : "",
+  },
+  {
+    id: "tshirtSize",
+    label: "Размер тениска",
+    group: "preferences",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => (r.registration.tshirtSize ?? "").toUpperCase(),
+  },
+  {
+    id: "tshirtGender",
+    label: "Кройка тениска",
+    group: "preferences",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.registration.tshirtGender === "male"
+        ? "Мъжка"
+        : r.registration.tshirtGender === "female"
+          ? "Женска"
+          : "",
+  },
+  {
+    id: "accommodationType",
+    label: "Тип настаняване",
+    group: "preferences",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.registration.accommodationType
+        ? ACCOMMODATION_LABELS[r.registration.accommodationType] ??
+          r.registration.accommodationType
+        : "",
+  },
+  {
+    id: "transportationType",
+    label: "Тип транспорт",
+    group: "preferences",
+    width: 22,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.registration.transportationType
+        ? TRANSPORT_LABELS[r.registration.transportationType] ??
+          r.registration.transportationType
+        : "",
+  },
+
+  // 6. Настойник / Родител
+  {
+    id: "guardianType",
+    label: "Тип настойник",
+    group: "guardian",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) =>
+      r.registration.guardianType
+        ? GUARDIAN_TYPE_LABELS[r.registration.guardianType] ??
+          r.registration.guardianType
+        : "",
+  },
+  {
+    id: "parentName",
+    label: "Име на родител",
+    group: "guardian",
+    width: 24,
+    defaultSelected: false,
+    getValue: (r) => r.registration.parentName ?? "",
+  },
+  {
+    id: "parentPhone",
+    label: "Телефон на родител",
+    group: "guardian",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => r.registration.parentPhoneNumber ?? "",
+  },
+  {
+    id: "guardianName",
+    label: "Име на придружител",
+    group: "guardian",
+    width: 24,
+    defaultSelected: false,
+    getValue: (r) => r.registration.guardianName ?? "",
+  },
+  {
+    id: "guardianPhone",
+    label: "Телефон на придружител",
+    group: "guardian",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => r.registration.guardianPhoneNumber ?? "",
+  },
+
+  // 7. Статус & Логистика
+  {
+    id: "status",
+    label: "Статус",
+    group: "status",
+    width: 16,
+    defaultSelected: true,
+    getValue: (r) =>
+      STATUS_LABELS[r.registration.status] ?? r.registration.status,
+  },
+  {
+    id: "attended",
+    label: "Присъствие (Check-in)",
+    group: "status",
+    width: 16,
+    defaultSelected: true,
+    getValue: (r) => (r.registration.attended ? "Да" : "Не"),
+  },
+  {
+    id: "createdAt",
+    label: "Дата на записване",
+    group: "status",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => formatDate(r.registration.createdAt),
+  },
+];
+
+export interface ParticipantExportPreset {
+  id: string;
+  name: string;
+  description: string;
+  columns: string[];
+}
+
+export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
+  {
+    id: "badges",
+    name: "Баджове",
+    description: "Код, трите имена, роля, училище, населено място, категория и клас",
+    columns: [
+      "code",
+      "name",
+      "participationRole",
+      "schoolFullName",
+      "settlement",
+      "categoryName",
+      "grade",
+    ],
+  },
+  {
+    id: "certificates",
+    name: "Грамоти & Сертификати",
+    description: "Трите имена, училище, населено място, категория, подкатегория, клас и роля",
+    columns: [
+      "name",
+      "schoolFullName",
+      "settlement",
+      "categoryName",
+      "subcategoryName",
+      "grade",
+      "participationRole",
+    ],
+  },
+  {
+    id: "catering",
+    name: "Тениски & Меню",
+    description: "Код, трите имена, роля, хранителен режим, размер и кройка на тениска, телефон",
+    columns: [
+      "code",
+      "name",
+      "participationRole",
+      "diet",
+      "tshirtSize",
+      "tshirtGender",
+      "phone",
+    ],
+  },
+  {
+    id: "all",
+    name: "Пълен списък",
+    description: "Всички налични данни от профила и формата за регистрация",
+    columns: participantExportColumns.map((c) => c.id),
+  },
+];
+
+export const participantExportDefinition: ExportDefinition<ParticipantExportRow> =
+  {
+    domain: "participants",
+    sheetName: "Участници",
+    columns: participantExportColumns,
+  };
+

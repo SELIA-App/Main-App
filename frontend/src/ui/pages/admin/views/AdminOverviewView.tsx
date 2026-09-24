@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Check } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, FileSpreadsheet } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { SectionCard } from "@/ui/components/ui/section-card";
@@ -29,18 +29,38 @@ export function AdminOverviewView({
   activity,
   onSelectStat,
   onSetup,
+  onExport,
 }: {
   stats: OverviewStat[];
   checklist: ChecklistItem[];
   activity: { text: string; when: string }[];
   onSelectStat?: (key: string) => void;
   onSetup?: (key: string) => void;
+  onExport?: () => void;
 }) {
   const remaining = checklist.filter((c) => !c.done).length;
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Event" title="Overview" />
+      <PageHeader
+        eyebrow="Event"
+        title="Overview"
+        actions={
+          onExport ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onExport}
+              className="gap-2 font-medium border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30 shadow-2xs"
+            >
+              <FileSpreadsheet className="size-4 text-emerald-600" />
+              Експорт в Excel
+            </Button>
+          ) : undefined
+        }
+      />
+
 
       {/* Actionable KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

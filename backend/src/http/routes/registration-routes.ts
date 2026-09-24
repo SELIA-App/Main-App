@@ -18,9 +18,20 @@ import {
   updateMyRegistrationSchema,
   updateRegistrationSchema,
 } from "../../core";
-import { requireScopes, requireUser } from "../middleware/auth-middleware";
+import { exportParticipantsFn } from "../../app/registration/exportParticipantsFn";
+import { COLUMN_GROUP_LABELS } from "../../app/export/export-definition";
+import {
+  participantExportColumns,
+  PARTICIPANT_EXPORT_PRESETS,
+} from "../../app/export/participant-export-definition";
+import {
+  exportParticipantsBodySchema,
+  exportSchemaResponseSchema,
+  eventParticipantSchema,
+} from "../openapi/schemas";
 import {
   bearer,
+  binaryResponse,
   envelope,
   errors,
   noContent,
@@ -28,8 +39,12 @@ import {
   Tags,
   validateJson,
 } from "../openapi/helpers";
-import { eventParticipantSchema } from "../openapi/schemas";
+
+import { requireScopes, requireUser } from "../middleware/auth-middleware";
 import type { AppEnv } from "../types";
+
+
+
 
 export function registrationRoutes(dependencies: ServerDependencies) {
   // Self-registration: any logged-in user (not an M2M service) enrolls
@@ -323,5 +338,100 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           return c.json({ participants });
         },
       )
+
+      // Admin: participant export schema & presets metadata
+      .get(
+        "/events/:eventId/export/participants/schema",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Get participant export columns and presets",
+          description:
+            "Returns available columns with groups and built-in presets. " +
+            "Requires scope `manage:registrations`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope(
+              "Export schema",
+              "schema",
+              exportSchemaResponseSchema,
+            ),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("manage:registrations"),
+        async (c) => {
+          const columns = participantExportColumns.map((col) => ({
+            id: col.id,
+            label: col.label,
+            group: col.group,
+            groupLabel: COLUMN_GROUP_LABELS[col.group] ?? col.group,
+            defaultSelected: col.defaultSelected !== false,
+          }));
+
+          return c.json({
+            schema: {
+              columns,
+              presets: PARTICIPANT_EXPORT_PRESETS,
+            },
+          });
+        },
+      )
+
+      // Admin: export event participants to Excel (.xlsx)
+      .post(
+        "/events/:eventId/export/participants",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Export event participants to Excel (.xlsx)",
+          description:
+            "Generates an Excel workbook of event participants with custom columns and filters. " +
+            "Requires scope `manage:registrations`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: binaryResponse(
+              "Excel workbook stream",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Event"),
+          },
+        }),
+        requireScopes("manage:registrations"),
+        validateJson(exportParticipantsBodySchema, "Invalid export options"),
+        async (c) => {
+          const body = c.req.valid("json");
+          const result = await exportParticipantsFn(
+            {
+              eventId: c.req.param("eventId"),
+              columns: body.columns,
+              filters: body.filters,
+            },
+            {
+              registrationRepository: dependencies.registrationRepository,
+              participantDirectory: dependencies.participantDirectory,
+              schoolRepository: dependencies.schoolRepository,
+              categoryRepository: dependencies.categoryRepository,
+              subcategoryRepository: dependencies.subcategoryRepository,
+              eventRepository: dependencies.eventRepository,
+            },
+          );
+
+          c.header(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          );
+          c.header(
+            "Content-Disposition",
+            `attachment; filename="${result.filename}"`,
+          );
+          return c.body(result.buffer as any, 200);
+        },
+      )
   );
 }
+

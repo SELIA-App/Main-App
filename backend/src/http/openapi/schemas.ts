@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { participationRoleSchema, registrationSchema } from "../../core";
+import {
+  participationRoleSchema,
+  registrationSchema,
+  registrationStatusSchema,
+} from "../../core";
+
 
 /**
  * Zod schemas used *only* to document response shapes that have no counterpart
@@ -359,3 +364,41 @@ export const copyScoringConfigResultSchema = z.object({
   criteria: z.number().int().nonnegative(),
   configs: z.number().int().nonnegative(),
 });
+
+/** Participant export column schema */
+export const exportColumnSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  group: z.string(),
+  groupLabel: z.string(),
+  defaultSelected: z.boolean(),
+});
+
+/** Participant export preset schema */
+export const exportPresetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  columns: z.array(z.string()),
+});
+
+/** Export schema definition response */
+export const exportSchemaResponseSchema = z.object({
+  columns: z.array(exportColumnSchema),
+  presets: z.array(exportPresetSchema),
+});
+
+/** Export participants request body */
+export const exportParticipantsBodySchema = z.object({
+  columns: z.array(z.string().min(1)).optional(),
+  filters: z
+    .object({
+      roles: z.array(participationRoleSchema).optional(),
+      status: z.array(registrationStatusSchema).optional(),
+      attended: z.boolean().optional(),
+      categoryId: z.uuid().optional(),
+      subcategoryId: z.uuid().optional(),
+    })
+    .optional(),
+});
+
