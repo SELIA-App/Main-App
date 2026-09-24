@@ -10,6 +10,8 @@ export interface EventParticipant {
   registration: Registration;
   /** Resolved from Logto via the ParticipantDirectory; null if not found. */
   participant: ParticipantProfile | null;
+  /** Resolved only for administrator cancellations. */
+  cancellationActor: ParticipantProfile | null;
 }
 
 interface Payload {
@@ -37,7 +39,14 @@ export async function listEventParticipantsFn(
   );
 
   const uniqueSubjects = [
-    ...new Set(registrations.map((r) => r.logtoSubject)),
+    ...new Set(
+      registrations.flatMap((r) => [
+        r.logtoSubject,
+        ...(r.cancellationSource === "admin" && r.cancelledBySubject
+          ? [r.cancelledBySubject]
+          : []),
+      ]),
+    ),
   ];
 
   const profiles = await mapConcurrent(
@@ -54,5 +63,10 @@ export async function listEventParticipantsFn(
   return registrations.map((registration) => ({
     registration,
     participant: profileMap.get(registration.logtoSubject) ?? null,
+    cancellationActor:
+      registration.cancellationSource === "admin" &&
+      registration.cancelledBySubject
+        ? profileMap.get(registration.cancelledBySubject) ?? null
+        : null,
   }));
 }

@@ -1,5 +1,4 @@
 import { ArrowRight, Check, FileSpreadsheet, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
-
 import type { RegistrationStatus } from "@/core/entities";
 import {
   REGISTRATION_STATUS_LABELS,
@@ -47,6 +46,11 @@ export interface AdminParticipant {
   teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
+  cancellationSource: "participant" | "admin" | null;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  cancelledBySubject: string | null;
+  cancellationActorName: string | null;
   scoreState: ScoreState;
 }
 
@@ -201,7 +205,9 @@ export function AdminParticipantsView({
                   <h3 className="text-xl font-extrabold leading-tight">
                     {selected.name}
                   </h3>
-                  <Badge variant={registrationStatusBadgeVariant(selected.status)}>
+                  <Badge
+                    variant={registrationStatusBadgeVariant(selected.status)}
+                  >
                     {REGISTRATION_STATUS_LABELS[selected.status]}
                   </Badge>
                 </div>
@@ -223,79 +229,122 @@ export function AdminParticipantsView({
                 <Row label="Category" value={selected.category} />
                 <Row label="Role" value={selected.role} />
                 {selected.teacherSubject !== null && (
-                  <Row label="Teacher subject" value={selected.teacherSubject} />
+                  <Row
+                    label="Teacher subject"
+                    value={selected.teacherSubject}
+                  />
                 )}
               </dl>
 
-              <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                  Actions
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant={selected.attended ? "default" : "outline"}
-                    size="sm"
-                    disabled={updating}
-                    onClick={() =>
-                      onToggleAttended?.(selected.id, !selected.attended)
-                    }
-                  >
-                    <Check /> {selected.attended ? "Checked in" : "Check in"}
-                  </Button>
+              {selected.status === "cancelled" && (
+                <section className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                  <h4 className="text-sm font-bold">Cancellation details</h4>
+                  <dl className="space-y-2 text-sm">
+                    <Row
+                      label="Cancelled by"
+                      value={
+                        selected.cancellationSource === "participant"
+                          ? "Participant"
+                          : selected.cancellationSource === "admin"
+                            ? "Administrator"
+                            : "Unknown (older record)"
+                      }
+                    />
+                    {selected.cancelledAt && (
+                      <Row
+                        label="Date"
+                        value={new Date(selected.cancelledAt).toLocaleString()}
+                      />
+                    )}
+                    {selected.cancellationReason && (
+                      <Row label="Reason" value={selected.cancellationReason} />
+                    )}
+                    {selected.cancellationSource === "admin" && (
+                      <Row
+                        label="Administrator"
+                        value={
+                          selected.cancellationActorName ??
+                          selected.cancelledBySubject ??
+                          "Unknown"
+                        }
+                      />
+                    )}
+                  </dl>
+                </section>
+              )}
 
-                  {showScore && selected.scoreState === "assignable" && (
+              {selected.status !== "cancelled" && (
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                    Actions
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
-                      variant="outline"
+                      variant={selected.attended ? "default" : "outline"}
                       size="sm"
-                      onClick={() => onScore?.(selected.id)}
-                    >
-                      <Star /> Score
-                    </Button>
-                  )}
-
-                  {showScore && selected.scoreState === "unassigned" && (
-                    <>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                            <Lock className="size-3.5" /> Can't score
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                          You're not assigned as a juror for{" "}
-                          <span className="font-semibold">
-                            {selected.category}
-                          </span>
-                          . Scoring is limited to assigned jurors — add an
-                          assignment in the Jury tab to score this participant.
-                        </TooltipContent>
-                      </Tooltip>
-                      <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                        Assign in Jury <ArrowRight />
-                      </Button>
-                    </>
-                  )}
-
-                  {showScore && selected.scoreState === "no-category" && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Lock className="size-3.5" /> No category to score
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {REGISTRATION_STATUSES.map((s) => (
-                    <Button
-                      key={s}
-                      size="sm"
-                      variant={selected.status === s ? "secondary" : "ghost"}
                       disabled={updating}
-                      onClick={() => onStatusChange?.(selected.id, s)}
+                      onClick={() =>
+                        onToggleAttended?.(selected.id, !selected.attended)
+                      }
                     >
-                      {REGISTRATION_STATUS_LABELS[s]}
+                      <Check /> {selected.attended ? "Checked in" : "Check in"}
                     </Button>
-                  ))}
+
+                    {showScore && selected.scoreState === "assignable" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onScore?.(selected.id)}
+                      >
+                        <Star /> Score
+                      </Button>
+                    )}
+
+                    {showScore && selected.scoreState === "unassigned" && (
+                      <>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+                              <Lock className="size-3.5" /> Can't score
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                            You're not assigned as a juror for{" "}
+                            <span className="font-semibold">
+                              {selected.category}
+                            </span>
+                            . Scoring is limited to assigned jurors — add an
+                            assignment in the Jury tab to score this
+                            participant.
+                          </TooltipContent>
+                        </Tooltip>
+                        <Button variant="ghost" size="sm" onClick={onOpenJury}>
+                          Assign in Jury <ArrowRight />
+                        </Button>
+                      </>
+                    )}
+
+                    {showScore && selected.scoreState === "no-category" && (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Lock className="size-3.5" /> No category to score
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {REGISTRATION_STATUSES.map((s) => (
+                      <Button
+                        key={s}
+                        size="sm"
+                        variant={selected.status === s ? "secondary" : "ghost"}
+                        disabled={updating}
+                        onClick={() => onStatusChange?.(selected.id, s)}
+                      >
+                        {REGISTRATION_STATUS_LABELS[s]}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </aside>

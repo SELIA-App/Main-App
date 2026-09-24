@@ -4,7 +4,16 @@ import type {
   TransportOptionGroupRepository,
   UpdateRegistration,
 } from "../../core";
+import { DomainError } from "../../core";
 import { withCheckedTransportOptions } from "./myRegistrationFns";
+
+export class CancelledRegistrationImmutableError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor() {
+    super("Cancelled registrations cannot be edited or reactivated");
+  }
+}
 
 interface Payload {
   id: string;
@@ -27,6 +36,9 @@ export async function updateRegistrationFn(
 ): Promise<Registration | null> {
   const existing = await dependencies.registrationRepository.get(payload.id);
   if (!existing) return null;
+  if (existing.status === "cancelled") {
+    throw new CancelledRegistrationImmutableError();
+  }
   const input = await withCheckedTransportOptions(
     existing,
     payload.input,

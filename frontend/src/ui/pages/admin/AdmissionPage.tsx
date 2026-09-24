@@ -10,6 +10,7 @@ import {
   REGISTRATION_STATUS_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
+  type RegistrationStatus,
 } from "@/core/entities";
 import type { AdminRegistrationUpdate } from "@/core/ports";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
@@ -31,9 +32,13 @@ import { cn } from "@/lib/utils";
 
 function displayName(p: EventParticipant): string {
   return (
-    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
+    p.participant?.name ??
+    p.participant?.username ??
+    p.registration.logtoSubject
   );
 }
+
+const EMPTY_EVENT_PARTICIPANTS: EventParticipant[] = [];
 
 export function AdmissionPage() {
   const { eventId, event } = useScopedEvent();
@@ -48,10 +53,7 @@ export function AdmissionPage() {
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Update failed");
 
-  function updateRegistration(
-    id: string,
-    input: AdminRegistrationUpdate,
-  ) {
+  function updateRegistration(id: string, input: AdminRegistrationUpdate) {
     // The mutation is shared by all rows. Track the affected row separately so
     // a rapid second click cannot enqueue another write for the same record.
     if (pendingRegistrationIds.current.has(id)) return;
@@ -73,7 +75,7 @@ export function AdmissionPage() {
     );
   }
 
-  const rows = participants.data ?? [];
+  const rows = participants.data ?? EMPTY_EVENT_PARTICIPANTS;
   const checkedIn = rows.filter((p) => p.registration.attended).length;
 
   const filtered = useMemo(() => {
@@ -148,34 +150,45 @@ export function AdmissionPage() {
                   {REGISTRATION_STATUS_LABELS[r.status]}
                 </Badge>
 
-                <Select
-                  value={r.status}
-                  disabled={pending}
-                  onValueChange={(v) =>
-                    updateRegistration(r.id, {
-                      status: v as (typeof REGISTRATION_STATUSES)[number],
-                    })
-                  }
-                >
-                  <SelectTrigger size="sm" className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {REGISTRATION_STATUSES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {REGISTRATION_STATUS_LABELS[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {r.status === "cancelled" ? (
+                  <span className="text-sm text-muted-foreground">
+                    Cancelled
+                  </span>
+                ) : (
+                  <Select
+                    value={r.status}
+                    disabled={pending}
+                    onValueChange={(v) =>
+                      updateRegistration(r.id, {
+                        status: v as Exclude<RegistrationStatus, "cancelled">,
+                      })
+                    }
+                  >
+                    <SelectTrigger size="sm" className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {REGISTRATION_STATUSES.filter(
+                        (status) => status !== "cancelled",
+                      ).map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {REGISTRATION_STATUS_LABELS[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
 
                 {/* Prominent one-tap check-in toggle */}
                 <Button
                   variant={r.attended ? "default" : "outline"}
-                  disabled={pending}
-                  onClick={() => updateRegistration(r.id, { attended: !r.attended })}
+                  disabled={pending || r.status === "cancelled"}
+                  onClick={() =>
+                    updateRegistration(r.id, { attended: !r.attended })
+                  }
                 >
-                  <Check /> {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
+                  <Check />{" "}
+                  {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
                 </Button>
 
                 <Button

@@ -24,7 +24,9 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
       try {
         return (
           await unwrap(
-            api.events[":eventId"].registrations.me.$get({ param: { eventId } }),
+            api.events[":eventId"].registrations.me.$get({
+              param: { eventId },
+            }),
           )
         ).registration;
       } catch (error) {
@@ -42,10 +44,25 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
-    async cancelMine(eventId) {
-      await unwrap(
-        api.events[":eventId"].registrations.me.$delete({ param: { eventId } }),
-      );
+    async cancelMine(eventId, reason) {
+      return (
+        await unwrap(
+          api.events[":eventId"].registrations.me.cancel.$post({
+            param: { eventId },
+            json: { reason },
+          }),
+        )
+      ).registration;
+    },
+    async adminCancel(id, reason) {
+      return (
+        await unwrap(
+          api.registrations[":id"].cancel.$post({
+            param: { id },
+            json: reason ? { reason } : {},
+          }),
+        )
+      ).registration;
     },
     async adminUpdate(id, input) {
       return (

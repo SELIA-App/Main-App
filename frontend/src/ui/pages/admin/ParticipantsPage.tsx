@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useCategories } from "@/application/events";
 import { canScore, useMe } from "@/application/me";
 import {
+  useAdminCancelRegistration,
   useAdminUpdateRegistration,
   useEventParticipants,
 } from "@/application/registrations";
@@ -21,10 +22,23 @@ import {
   type ScoreState,
 } from "@/ui/pages/admin/views/AdminParticipantsView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/components/ui/dialog";
+import { Button } from "@/ui/components/ui/button";
+import { Label } from "@/ui/components/ui/label";
+import { Textarea } from "@/ui/components/ui/textarea";
 
 function displayName(p: EventParticipant): string {
   return (
-    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
+    p.participant?.name ??
+    p.participant?.username ??
+    p.registration.logtoSubject
   );
 }
 
@@ -44,6 +58,7 @@ export function ParticipantsPage() {
   const categories = useCategories(eventId || undefined);
   const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const cancel = useAdminCancelRegistration(eventId);
   const me = useMe();
   const showScore = canScore(me.data);
   const mySubject = me.data?.subject;
@@ -52,6 +67,8 @@ export function ParticipantsPage() {
   const [query, setQuery] = useState("");
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoringLabel, setScoringLabel] = useState<string>();
+  const [cancellationId, setCancellationId] = useState<string | null>(null);
+  const [cancellationReason, setCancellationReason] = useState("");
 
 
   const onError = (e: unknown) =>
@@ -93,6 +110,12 @@ export function ParticipantsPage() {
           : null,
       status: p.registration.status,
       attended: p.registration.attended,
+      cancellationSource: p.registration.cancellationSource,
+      cancellationReason: p.registration.cancellationReason,
+      cancelledAt: p.registration.cancelledAt,
+      cancelledBySubject: p.registration.cancelledBySubject,
+      cancellationActorName:
+        p.cancellationActor?.name ?? p.cancellationActor?.username ?? null,
       scoreState: scoreStateFor(p.registration),
     }));
   }, [participants.data, categoryName, jury.data, mySubject]);
@@ -129,9 +152,14 @@ export function ParticipantsPage() {
         }
         showScore={showScore}
         updating={update.isPending}
-        onStatusChange={(id, status: RegistrationStatus) =>
-          update.mutate({ id, input: { status } }, { onError })
-        }
+        onStatusChange={(id, status: RegistrationStatus) => {
+          if (status === "cancelled") {
+            setCancellationId(id);
+            setCancellationReason("");
+          } else {
+            update.mutate({ id, input: { status } }, { onError });
+          }
+        }}
         onToggleAttended={(id, attended) =>
           update.mutate({ id, input: { attended } }, { onError })
         }
@@ -165,6 +193,66 @@ export function ParticipantsPage() {
           }}
         />
       )}
+
+      <Dialog
+        open={Boolean(cancellationId)}
+        onOpenChange={(open) => {
+          if (!open && !cancel.isPending) setCancellationId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel registration</DialogTitle>
+            <DialogDescription>
+              This administrative cancellation prevents the participant from
+              registering again for this event. A reason is optional.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="admin-cancellation-reason">Reason (optional)</Label>
+            <Textarea
+              id="admin-cancellation-reason"
+              value={cancellationReason}
+              maxLength={1000}
+              onChange={(event) => setCancellationReason(event.target.value)}
+              placeholder="Enter a reason…"
+              disabled={cancel.isPending}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCancellationId(null)}
+              disabled={cancel.isPending}
+            >
+              Back
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!cancellationId || cancel.isPending) return;
+                cancel.mutate(
+                  {
+                    id: cancellationId,
+                    reason: cancellationReason.trim() || undefined,
+                  },
+                  {
+                    onSuccess: () => {
+                      setCancellationId(null);
+                      setCancellationReason("");
+                      toast.success("Registration cancelled");
+                    },
+                    onError,
+                  },
+                );
+              }}
+              disabled={cancel.isPending}
+            >
+              {cancel.isPending ? "Cancelling…" : "Cancel registration"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
