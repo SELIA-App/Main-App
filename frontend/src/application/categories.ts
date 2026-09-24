@@ -55,14 +55,6 @@ export function useCreateEventCategory(eventId: string) {
   });
 }
 
-export function useCopyDefaultCategories(eventId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => gateways.events.copyDefaultCategories(eventId),
-    onSuccess: () => invalidateEventCategories(qc, eventId),
-  });
-}
-
 export function useUpdateEventCategory(eventId: string) {
   const qc = useQueryClient();
   return useMutation({

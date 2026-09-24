@@ -53,15 +53,6 @@ export function createEventGateway(api: ApiClient): EventGateway {
         )
       ).category;
     },
-    async copyDefaultCategories(eventId) {
-      return (
-        await unwrap(
-          api.events[":eventId"].categories["copy-defaults"].$post({
-            param: { eventId },
-          }),
-        )
-      ).categories;
-    },
     async listTransportOptions(eventId) {
       return (
         await unwrap(

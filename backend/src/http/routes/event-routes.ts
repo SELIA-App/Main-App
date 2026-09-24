@@ -2,9 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { createCategoryFn } from "../../app/category/createCategoryFn";
-import { copyTypeCategoriesToEventFn } from "../../app/category/copyTypeCategoriesToEventFn";
 import { listCategoriesByEventFn } from "../../app/category/listCategoriesByEventFn";
-import { listOwnedCategoriesFn } from "../../app/category/listOwnedCategoriesFn";
 import { createEventFn } from "../../app/event/createEventFn";
 import { deleteEventFn } from "../../app/event/deleteEventFn";
 import { getEventFn } from "../../app/event/getEventFn";
@@ -92,16 +90,12 @@ export function eventRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      // `?scope=own` returns only the event's own categories (empty = still using
-      // type defaults); default resolves to own-or-type-default for the register flow.
       .get(
         "/events/:eventId/categories",
         describeRoute({
           tags: [Tags.events, Tags.categories],
           summary: "List an event's categories",
-          description:
-            "Public. `?scope=own` returns only the event's own categories; the " +
-            "default resolves to own-or-type-default (the register flow).",
+          description: "Public.",
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
             200: envelope("Categories", "categories", z.array(categorySchema)),
@@ -110,19 +104,10 @@ export function eventRoutes(dependencies: ServerDependencies) {
         validateQuery(z.object({ scope: z.enum(["own"]).optional() })),
         async (c) => {
           const eventId = c.req.param("eventId");
-          const categories =
-            c.req.valid("query").scope === "own"
-              ? await listOwnedCategoriesFn(
-                  { eventId },
-                  { categoryRepository: dependencies.categoryRepository },
-                )
-              : await listCategoriesByEventFn(
-                  { eventId },
-                  {
-                    eventRepository: dependencies.eventRepository,
-                    categoryRepository: dependencies.categoryRepository,
-                  },
-                );
+          const categories = await listCategoriesByEventFn(
+            { eventId },
+            { categoryRepository: dependencies.categoryRepository },
+          );
           return c.json({ categories });
         },
       )
@@ -157,7 +142,8 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "Create an event",
           description:
-            "Creates an event and copies hotel/room configuration from the " +
+            "Creates an event, copies categories and subcategories from the " +
+            "selected event type, and copies hotel/room configuration from the " +
             `most recent configured event of the same type. ${adminScope}`,
           security: bearer,
           responses: {
@@ -182,7 +168,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Update an event",
-          description: adminScope,
+          description: `Updates event details. Event type cannot be changed after creation. ${adminScope}`,
           security: bearer,
           parameters: [pathParam("id", "Event id.")],
           responses: {
@@ -281,41 +267,6 @@ export function eventRoutes(dependencies: ServerDependencies) {
             { categoryRepository: dependencies.categoryRepository },
           );
           return c.json({ category }, 201);
-        },
-      )
-
-      // Materialize the event's categories from its type's default templates.
-      .post(
-        "/events/:eventId/categories/copy-defaults",
-        describeRoute({
-          tags: [Tags.events, Tags.categories],
-          summary: "Copy category defaults from the event's type",
-          description: `Materializes the type's template categories onto the event. ${adminScope}`,
-          security: bearer,
-          parameters: [pathParam("eventId", "Event id.")],
-          responses: {
-            201: envelope(
-              "Created categories",
-              "categories",
-              z.array(categorySchema),
-            ),
-            400: errors[400]("Event has no type"),
-            401: errors[401](),
-            403: errors[403](),
-            409: errors[409]("Event categories are already customized"),
-          },
-        }),
-        requireScopes("manage:events"),
-        async (c) => {
-          // Copies template categories + their grade groups; run atomically so a
-          // failure can't leave the event half-customized.
-          const categories = await dependencies.unitOfWork.run((scope) =>
-            copyTypeCategoriesToEventFn(
-              { eventId: c.req.param("eventId") },
-              scope,
-            ),
-          );
-          return c.json({ categories }, 201);
         },
       )
   );

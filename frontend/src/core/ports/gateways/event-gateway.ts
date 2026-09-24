@@ -18,7 +18,6 @@ export interface CreateEventInput {
 
 export interface UpdateEventInput {
   name?: string;
-  eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt?: string;
   endsAt?: string;
@@ -50,8 +49,6 @@ export interface EventGateway {
     eventId: string,
     input: CreateCategoryInput,
   ): Promise<CategoryDto>;
-  /** Materialize the event's categories from its type's defaults. */
-  copyDefaultCategories(eventId: string): Promise<CategoryDto[]>;
 
   /** Public: the event's transport questions, ordered by route then sortOrder. */
   listTransportOptions(eventId: string): Promise<TransportOptionGroupDto[]>;
