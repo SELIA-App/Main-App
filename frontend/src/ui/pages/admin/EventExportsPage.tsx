@@ -367,13 +367,8 @@ export function EventExportsPage() {
   };
 
   // Drag-and-drop column reordering state & handlers
-  interface DropTarget {
-    index: number;
-    position: "before" | "after";
-  }
-
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [dropSlot, setDropSlot] = useState<number | null>(null);
 
   const handleDragStart = (e: React.DragEvent<HTMLLIElement>, index: number) => {
     setDraggedIndex(index);
@@ -387,21 +382,17 @@ export function EventExportsPage() {
     if (draggedIndex === null) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    const position: "before" | "after" = e.clientY < midY ? "before" : "after";
+    const isTopHalf = e.clientY < rect.top + rect.height / 2;
+    const slot = isTopHalf ? index : index + 1;
 
-    // Calculate insertion target slot in the array
-    const targetSlot = position === "before" ? index : index + 1;
-    const effectiveIndex = draggedIndex < targetSlot ? targetSlot - 1 : targetSlot;
-
-    // If dropping here wouldn't change the position, don't show the insertion line
-    if (effectiveIndex === draggedIndex) {
-      if (dropTarget !== null) setDropTarget(null);
+    // If slot is the dragged item's current position, don't show the line
+    if (slot === draggedIndex || slot === draggedIndex + 1) {
+      if (dropSlot !== null) setDropSlot(null);
       return;
     }
 
-    if (!dropTarget || dropTarget.index !== index || dropTarget.position !== position) {
-      setDropTarget({ index, position });
+    if (dropSlot !== slot) {
+      setDropSlot(slot);
     }
   };
 
@@ -409,34 +400,32 @@ export function EventExportsPage() {
     e.preventDefault();
     if (draggedIndex === null) {
       setDraggedIndex(null);
-      setDropTarget(null);
+      setDropSlot(null);
       return;
     }
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    const position: "before" | "after" = e.clientY < midY ? "before" : "after";
+    const isTopHalf = e.clientY < rect.top + rect.height / 2;
+    const slot = isTopHalf ? index : index + 1;
 
-    const targetSlot = position === "before" ? index : index + 1;
-    const effectiveIndex = draggedIndex < targetSlot ? targetSlot - 1 : targetSlot;
-
-    if (effectiveIndex !== draggedIndex) {
+    if (slot !== draggedIndex && slot !== draggedIndex + 1) {
+      const insertIndex = draggedIndex < slot ? slot - 1 : slot;
       setSelectedColumnIds((prev) => {
         const next = [...prev];
         const [movedItem] = next.splice(draggedIndex, 1);
-        next.splice(effectiveIndex, 0, movedItem);
+        next.splice(insertIndex, 0, movedItem);
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
         return next;
       });
     }
 
     setDraggedIndex(null);
-    setDropTarget(null);
+    setDropSlot(null);
   };
 
   const handleDragEnd = () => {
     setDraggedIndex(null);
-    setDropTarget(null);
+    setDropSlot(null);
   };
 
   // Quick group toggles
@@ -883,7 +872,7 @@ export function EventExportsPage() {
                 onDragLeave={(e) => {
                   const relatedTarget = e.relatedTarget as Node | null;
                   if (!e.currentTarget.contains(relatedTarget)) {
-                    setDropTarget(null);
+                    setDropSlot(null);
                   }
                 }}
               >
@@ -891,14 +880,14 @@ export function EventExportsPage() {
                   const col = columnMap.get(id);
                   if (!col) return null;
                   const isBeingDragged = draggedIndex === index;
-                  const isDropIndicatorHere =
-                    dropTarget !== null &&
-                    dropTarget.index === index &&
-                    draggedIndex !== index;
+                  const showTopLine = dropSlot === index;
+                  const showBottomLine =
+                    dropSlot === selectedColumnIds.length &&
+                    index === selectedColumnIds.length - 1;
 
                   return (
                     <li
-                      key={id}
+                      key={`${id}-${index}`}
                       draggable
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -909,18 +898,12 @@ export function EventExportsPage() {
                         isBeingDragged && "opacity-35 border-dashed border-primary/50 bg-primary/5",
                       )}
                     >
-                      {/* Insertion line indicator showing between which columns it will land */}
-                      {isDropIndicatorHere && (
-                        <div
-                          className={cn(
-                            "pointer-events-none absolute -left-1 -right-1 z-30 flex items-center",
-                            dropTarget.position === "before" ? "-top-[5px]" : "-bottom-[5px]",
-                          )}
-                        >
-                          <div className="size-2.5 rounded-full bg-primary ring-2 ring-background shadow-xs shrink-0" />
-                          <div className="h-[2px] w-full bg-primary rounded-full shadow-xs" />
-                          <div className="size-2.5 rounded-full bg-primary ring-2 ring-background shadow-xs shrink-0" />
-                        </div>
+                      {/* Single clean blue insertion line */}
+                      {showTopLine && (
+                        <div className="pointer-events-none absolute -top-[4px] left-0 right-0 h-[2px] bg-blue-600 dark:bg-blue-500 rounded-full z-20" />
+                      )}
+                      {showBottomLine && (
+                        <div className="pointer-events-none absolute -bottom-[4px] left-0 right-0 h-[2px] bg-blue-600 dark:bg-blue-500 rounded-full z-20" />
                       )}
 
                       <div className="flex items-center gap-2 truncate">
