@@ -26,7 +26,9 @@ export async function withCheckedTransportOptions<
 >(
   existing: Registration,
   input: T,
-  dependencies: { transportOptionGroupRepository: TransportOptionGroupRepository },
+  dependencies: {
+    transportOptionGroupRepository: TransportOptionGroupRepository;
+  },
   { enforceRequired = true }: { enforceRequired?: boolean } = {},
 ): Promise<T> {
   const touchesRoute = "transportationType" in input;
@@ -84,19 +86,4 @@ export async function updateMyRegistrationFn(
     dependencies,
   );
   return dependencies.registrationRepository.update(existing.id, input);
-}
-
-/** Cancel (hard-delete) the caller's own registration so they can re-register. */
-export async function cancelMyRegistrationFn(
-  payload: { subject: string; eventId: string },
-  dependencies: Dependencies,
-): Promise<boolean> {
-  const existing =
-    await dependencies.registrationRepository.findBySubjectAndEvent(
-      payload.subject,
-      payload.eventId,
-    );
-  if (!existing) return false;
-  await dependencies.registrationRepository.delete(existing.id);
-  return true;
 }

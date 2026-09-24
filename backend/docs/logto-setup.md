@@ -63,8 +63,10 @@ Not everything is scope-gated. The endpoints fall into three tiers:
   (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
   scope, no role.
 - **Any logged-in user (no scope):** self-registration
-  (`POST /events/:id/registrations`). Being an authenticated **user** principal
-  is enough (service/M2M tokens are rejected). **Participants need no Logto role.**
+  (`POST /events/:id/registrations`) and cancellation of their own registration
+  during the registration period (`POST /events/:id/registrations/me/cancel`).
+  Being an authenticated **user** principal is enough (service/M2M tokens are
+  rejected). **Participants need no Logto role.**
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
 
 ### Accommodation & logistics: capability scoping, not row scoping
@@ -99,7 +101,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events. Does **not** allow permanent event deletion. |
 | `delete:events` | Permanently delete an event after confirming its exact name and supplying a deletion reason. |
-| `manage:registrations` | Browse event participants (admin). |
+| `manage:registrations` | Browse event participants and cancel registrations as an administrator. |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory, travel groups, run and commit placement. |

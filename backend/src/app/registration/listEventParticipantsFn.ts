@@ -9,6 +9,8 @@ export interface EventParticipant {
   registration: Registration;
   /** Resolved from Logto via the ParticipantDirectory; null if not found. */
   participant: ParticipantProfile | null;
+  /** Resolved only for administrator cancellations. */
+  cancellationActor: ParticipantProfile | null;
 }
 
 interface Payload {
@@ -36,11 +38,19 @@ export async function listEventParticipantsFn(
   );
 
   return Promise.all(
-    registrations.map(async (registration) => ({
-      registration,
-      participant: await participantDirectory
-        .findById(registration.logtoSubject)
-        .catch(() => null),
-    })),
+    registrations.map(async (registration) => {
+      const [participant, cancellationActor] = await Promise.all([
+        participantDirectory
+          .findById(registration.logtoSubject)
+          .catch(() => null),
+        registration.cancellationSource === "admin" &&
+        registration.cancelledBySubject
+          ? participantDirectory
+              .findById(registration.cancelledBySubject)
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      return { registration, participant, cancellationActor };
+    }),
   );
 }

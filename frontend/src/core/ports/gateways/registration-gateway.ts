@@ -13,7 +13,7 @@ import type {
  * which only ever sends the enrollment-field subset the sheet itself edits.
  */
 export interface AdminRegistrationUpdate extends Partial<RegistrationForm> {
-  status?: RegistrationDto["status"];
+  status?: Exclude<RegistrationDto["status"], "cancelled">;
   attended?: boolean;
 }
 
@@ -25,7 +25,8 @@ export interface RegistrationGateway {
     eventId: string,
     input: Partial<RegistrationForm>,
   ): Promise<RegistrationDto>;
-  cancelMine(eventId: string): Promise<void>;
+  cancelMine(eventId: string, reason: string): Promise<RegistrationDto>;
+  adminCancel(id: string, reason?: string): Promise<RegistrationDto>;
   adminUpdate(
     id: string,
     input: AdminRegistrationUpdate,
