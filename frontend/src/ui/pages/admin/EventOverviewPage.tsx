@@ -86,12 +86,6 @@ export function EventOverviewPage() {
         stats={stats}
         checklist={checklist}
         activity={activity}
-        onExport={() =>
-          navigate({
-            to: "/admin/events/$eventSlug/exports",
-            params: { eventSlug },
-          })
-        }
         onSelectStat={(key) =>
           navigate({
             to: "/admin/events/$eventSlug/participants",
