@@ -46,7 +46,8 @@ function displayName(p: EventParticipant): string {
 const FILTER_LABELS: Record<string, string> = {
   confirmed: "Confirmed",
   waitlisted: "Pending admission",
-  cancelled: "Cancelled",
+  cancelled_by_participant: "Cancelled by participant",
+  cancelled_by_admin: "Cancelled by administrator",
   attended: "Checked in",
 };
 
@@ -110,7 +111,6 @@ export function ParticipantsPage() {
           : null,
       status: p.registration.status,
       attended: p.registration.attended,
-      cancellationSource: p.registration.cancellationSource,
       cancellationReason: p.registration.cancellationReason,
       cancelledAt: p.registration.cancelledAt,
       cancelledBySubject: p.registration.cancelledBySubject,
@@ -153,9 +153,11 @@ export function ParticipantsPage() {
         showScore={showScore}
         updating={update.isPending}
         onStatusChange={(id, status: RegistrationStatus) => {
-          if (status === "cancelled") {
+          if (status === "cancelled_by_admin") {
             setCancellationId(id);
             setCancellationReason("");
+          } else if (status === "cancelled_by_participant") {
+            return;
           } else {
             update.mutate({ id, input: { status } }, { onError });
           }

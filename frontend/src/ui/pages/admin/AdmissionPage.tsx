@@ -7,8 +7,9 @@ import {
 } from "@/application/registrations";
 import {
   PARTICIPATION_ROLE_LABELS,
+  ACTIVE_REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
-  REGISTRATION_STATUSES,
+  isCancelledRegistrationStatus,
   type EventParticipant,
   type RegistrationStatus,
 } from "@/core/entities";
@@ -150,7 +151,7 @@ export function AdmissionPage() {
                   {REGISTRATION_STATUS_LABELS[r.status]}
                 </Badge>
 
-                {r.status === "cancelled" ? (
+                {isCancelledRegistrationStatus(r.status) ? (
                   <span className="text-sm text-muted-foreground">
                     Cancelled
                   </span>
@@ -160,7 +161,10 @@ export function AdmissionPage() {
                     disabled={pending}
                     onValueChange={(v) =>
                       updateRegistration(r.id, {
-                        status: v as Exclude<RegistrationStatus, "cancelled">,
+                        status: v as Exclude<
+                          RegistrationStatus,
+                          "cancelled_by_participant" | "cancelled_by_admin"
+                        >,
                       })
                     }
                   >
@@ -168,9 +172,7 @@ export function AdmissionPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {REGISTRATION_STATUSES.filter(
-                        (status) => status !== "cancelled",
-                      ).map((s) => (
+                      {ACTIVE_REGISTRATION_STATUSES.map((s) => (
                         <SelectItem key={s} value={s}>
                           {REGISTRATION_STATUS_LABELS[s]}
                         </SelectItem>
@@ -182,7 +184,7 @@ export function AdmissionPage() {
                 {/* Prominent one-tap check-in toggle */}
                 <Button
                   variant={r.attended ? "default" : "outline"}
-                  disabled={pending || r.status === "cancelled"}
+                  disabled={pending || isCancelledRegistrationStatus(r.status)}
                   onClick={() =>
                     updateRegistration(r.id, { attended: !r.attended })
                   }

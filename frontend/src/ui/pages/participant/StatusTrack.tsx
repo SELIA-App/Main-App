@@ -14,10 +14,10 @@ export function StatusTrack({
   status: RegistrationStatus;
   attended: boolean;
 }) {
-  if (status === "cancelled") {
+  if (status === "cancelled_by_participant" || status === "cancelled_by_admin") {
     return (
       <span className="inline-flex items-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--destructive)_12%,transparent)] px-3 py-1 text-sm font-bold text-[var(--destructive)]">
-        {REGISTRATION_STATUS_LABELS.cancelled}
+        {REGISTRATION_STATUS_LABELS[status]}
       </span>
     );
   }

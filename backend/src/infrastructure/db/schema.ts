@@ -23,13 +23,9 @@ export const eventStatus = pgEnum("event_status", ["draft", "open", "closed"]);
 
 export const registrationStatus = pgEnum("registration_status", [
   "confirmed",
-  "cancelled",
   "waitlisted",
-]);
-
-export const cancellationSource = pgEnum("cancellation_source", [
-  "participant",
-  "admin",
+  "cancelled_by_participant",
+  "cancelled_by_admin",
 ]);
 
 /** How a participant takes part in an event (mind-map "тип потребител"). */
@@ -340,7 +336,6 @@ export const registrations = pgTable(
       >(),
     attended: boolean("attended").notNull().default(false),
     status: registrationStatus("status").notNull().default("confirmed"),
-    cancellationSource: cancellationSource("cancellation_source"),
     cancellationReason: text("cancellation_reason"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelledBySubject: text("cancelled_by_subject"),
@@ -354,10 +349,10 @@ export const registrations = pgTable(
   (table) => [
     uniqueIndex("registrations_active_event_subject_unique")
       .on(table.eventId, table.logtoSubject)
-      .where(sql`${table.status} <> 'cancelled'`),
+      .where(sql`${table.status} in ('confirmed', 'waitlisted')`),
     uniqueIndex("registrations_active_event_code_unique")
       .on(table.eventId, table.code)
-      .where(sql`${table.status} <> 'cancelled'`),
+      .where(sql`${table.status} in ('confirmed', 'waitlisted')`),
     index("registrations_subject_idx").on(table.logtoSubject),
     index("registrations_event_idx").on(table.eventId),
   ],
@@ -1027,7 +1022,7 @@ export const busAssignments = pgTable(
  * The legacy 4-state dropdown maps on as: `Няма да дойде` → `willAttend =
  * false`; `Качен` → `boardedAt` set; `Дошъл` → `arrivedAt` set; `Не е качен` →
  * neither. `willAttend = false` is a **staff-set logistics flag** and is
- * deliberately NOT `registrations.status = "cancelled"`: the participant did
+ * deliberately NOT either cancellation status on `registrations`: the participant did
  * not cancel, and they keep their group/room slot until that's confirmed.
  * `registrations.attended` stays the event-level "checked in" boolean.
  */

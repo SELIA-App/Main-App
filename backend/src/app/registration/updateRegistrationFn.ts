@@ -36,7 +36,10 @@ export async function updateRegistrationFn(
 ): Promise<Registration | null> {
   const existing = await dependencies.registrationRepository.get(payload.id);
   if (!existing) return null;
-  if (existing.status === "cancelled") {
+  if (
+    existing.status === "cancelled_by_participant" ||
+    existing.status === "cancelled_by_admin"
+  ) {
     throw new CancelledRegistrationImmutableError();
   }
   const input = await withCheckedTransportOptions(

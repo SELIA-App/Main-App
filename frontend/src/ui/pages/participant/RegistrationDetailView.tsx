@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { RegistrationStatus } from "@/core/entities";
+import { isCancelledRegistrationStatus } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -96,7 +97,7 @@ export function RegistrationDetailView({
         </SectionCard>
       ))}
 
-      {status !== "cancelled" && cancellationAllowed && (
+      {!isCancelledRegistrationStatus(status) && cancellationAllowed && (
         <div className="pt-2">
           <Button
             variant="outline"
@@ -108,7 +109,7 @@ export function RegistrationDetailView({
         </div>
       )}
 
-      {status !== "cancelled" && !cancellationAllowed && (
+      {!isCancelledRegistrationStatus(status) && !cancellationAllowed && (
         <p className="text-sm text-muted-foreground">
           Отказът е недостъпен след края на регистрационния период.
         </p>

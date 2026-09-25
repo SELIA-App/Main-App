@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import type { EventDto, RegistrationStatus } from '@/core/entities';
+import { isCancelledRegistrationStatus } from '@/core/entities';
 import { Display, Eyebrow, SectionLabel } from '@/ui/components/ui/typography';
 import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/ui/empty-state';
@@ -29,7 +30,7 @@ export interface DashboardViewProps {
 
 export function DashboardView({ name, registrations, openEvents }: DashboardViewProps) {
   const confirmed = registrations.filter(r => r.status === 'confirmed').length;
-  const active = registrations.filter(r => r.status !== 'cancelled').length;
+  const active = registrations.filter(r => !isCancelledRegistrationStatus(r.status)).length;
 
   return (
     <div className='space-y-10'>
@@ -99,7 +100,7 @@ export function DashboardView({ name, registrations, openEvents }: DashboardView
 }
 
 function RegistrationCard({ reg }: { reg: DashboardRegItem }) {
-  const cancelled = reg.status === 'cancelled';
+  const cancelled = isCancelledRegistrationStatus(reg.status);
   return (
     <div
       className={cn(

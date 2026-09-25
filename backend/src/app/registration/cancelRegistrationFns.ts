@@ -49,8 +49,7 @@ export async function cancelMyRegistrationFn(
   }
 
   return dependencies.registrationRepository.update(registration.id, {
-    status: "cancelled",
-    cancellationSource: "participant",
+    status: "cancelled_by_participant",
     cancellationReason: payload.reason,
     cancelledAt: now,
     cancelledBySubject: payload.subject,
@@ -70,7 +69,10 @@ export async function cancelRegistrationFn(
     payload.id,
   );
   if (!registration) return null;
-  if (registration.status === "cancelled") {
+  if (
+    registration.status === "cancelled_by_participant" ||
+    registration.status === "cancelled_by_admin"
+  ) {
     throw new RegistrationCancellationError(
       "Cancelled registrations cannot be cancelled again or reactivated",
     );
@@ -78,8 +80,7 @@ export async function cancelRegistrationFn(
 
   const now = payload.now ?? new Date();
   return dependencies.registrationRepository.update(registration.id, {
-    status: "cancelled",
-    cancellationSource: "admin",
+    status: "cancelled_by_admin",
     cancellationReason: payload.reason ?? null,
     cancelledAt: now,
     cancelledBySubject: payload.actorSubject,

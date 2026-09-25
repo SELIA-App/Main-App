@@ -8,7 +8,7 @@ export interface RegistrationRepository extends GenericRepository<
   Registration,
   CreateRegistrationInput
 > {
-  /** Current non-cancelled registration, or null if the participant has none. */
+  /** Current active registration, or null if the participant has none. */
   findBySubjectAndEvent(
     logtoSubject: string,
     eventId: string,

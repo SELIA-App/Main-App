@@ -161,12 +161,6 @@ declare const createSchoolInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
-declare const registrationStatusSchema: z.ZodEnum<{
-    confirmed: "confirmed";
-    cancelled: "cancelled";
-    waitlisted: "waitlisted";
-}>;
-type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
 declare const participationRoleSchema: z.ZodEnum<{
     student: "student";
     teacher: "teacher";
@@ -301,13 +295,10 @@ declare const registrationSchema: z.ZodObject<{
     attended: z.ZodBoolean;
     status: z.ZodEnum<{
         confirmed: "confirmed";
-        cancelled: "cancelled";
         waitlisted: "waitlisted";
+        cancelled_by_participant: "cancelled_by_participant";
+        cancelled_by_admin: "cancelled_by_admin";
     }>;
-    cancellationSource: z.ZodNullable<z.ZodEnum<{
-        participant: "participant";
-        admin: "admin";
-    }>>;
     cancellationReason: z.ZodNullable<z.ZodString>;
     cancelledAt: z.ZodNullable<z.ZodDate>;
     cancelledBySubject: z.ZodNullable<z.ZodString>;
@@ -1429,11 +1420,12 @@ interface PhaseRepository extends GenericRepository<Phase, CreatePhaseInput> {
 }
 
 interface RegistrationRepository extends GenericRepository<Registration, CreateRegistrationInput> {
+    /** Current active registration, or null if the participant has none. */
     findBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
+    /** Historical administrator cancellation, which permanently blocks re-registration. */
     findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     listByEvent(eventId: string): Promise<Registration[]>;
     listBySubject(logtoSubject: string): Promise<Registration[]>;
-    updateStatus(id: string, status: RegistrationStatus): Promise<Registration | null>;
 }
 
 interface SchoolTypeRepository extends GenericRepository<SchoolType, CreateSchoolTypeInput> {
@@ -2790,8 +2782,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -2889,8 +2880,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3108,8 +3098,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3215,8 +3204,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3314,8 +3302,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3421,8 +3408,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3644,8 +3630,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3732,8 +3717,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -3821,8 +3805,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null;
                         attended: boolean;
-                        status: "confirmed" | "cancelled" | "waitlisted";
-                        cancellationSource: "participant" | "admin" | null;
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                         cancellationReason: string | null;
                         cancelledAt: string | null;
                         cancelledBySubject: string | null;
@@ -4670,8 +4653,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
-                    cancellationSource: "participant" | "admin" | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
@@ -5244,8 +5226,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null;
                         attended: boolean;
-                        status: "confirmed" | "cancelled" | "waitlisted";
-                        cancellationSource: "participant" | "admin" | null;
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                         cancellationReason: string | null;
                         cancelledAt: string | null;
                         cancelledBySubject: string | null;
@@ -5366,8 +5347,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
-                            cancellationSource: "participant" | "admin" | null;
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;
                             cancelledBySubject: string | null;
@@ -5959,8 +5939,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
-                            cancellationSource: "participant" | "admin" | null;
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;
                             cancelledBySubject: string | null;
@@ -6194,8 +6173,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
-                            cancellationSource: "participant" | "admin" | null;
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;
                             cancelledBySubject: string | null;

@@ -42,7 +42,7 @@ export async function listEventParticipantsFn(
     ...new Set(
       registrations.flatMap((r) => [
         r.logtoSubject,
-        ...(r.cancellationSource === "admin" && r.cancelledBySubject
+        ...(r.status === "cancelled_by_admin" && r.cancelledBySubject
           ? [r.cancelledBySubject]
           : []),
       ]),
@@ -64,7 +64,7 @@ export async function listEventParticipantsFn(
     registration,
     participant: profileMap.get(registration.logtoSubject) ?? null,
     cancellationActor:
-      registration.cancellationSource === "admin" &&
+      registration.status === "cancelled_by_admin" &&
       registration.cancelledBySubject
         ? profileMap.get(registration.cancelledBySubject) ?? null
         : null,

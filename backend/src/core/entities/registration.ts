@@ -3,13 +3,11 @@ import { baseEntitySchema } from "./base";
 
 export const registrationStatusSchema = z.enum([
   "confirmed",
-  "cancelled",
   "waitlisted",
+  "cancelled_by_participant",
+  "cancelled_by_admin",
 ]);
 export type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
-
-export const cancellationSourceSchema = z.enum(["participant", "admin"]);
-export type CancellationSource = z.infer<typeof cancellationSourceSchema>;
 
 export const participationRoleSchema = z.enum([
   "student",
@@ -160,7 +158,6 @@ export const registrationDataSchema = z.object({
   payment: paymentSchema.nullable(),
   attended: z.boolean(),
   status: registrationStatusSchema,
-  cancellationSource: cancellationSourceSchema.nullable(),
   cancellationReason: z.string().nullable(),
   cancelledAt: z.date().nullable(),
   cancelledBySubject: z.string().nullable(),

@@ -24,7 +24,11 @@ export type OrganizedTransportationType = Exclude<
 export type TransportationOptions = Record<string, string>;
 export type AccommodationType = "personal" | "organized";
 export type BenefactorType = "school" | "organization" | "personal" | "none";
-export type RegistrationStatus = "confirmed" | "cancelled" | "waitlisted";
+export type RegistrationStatus =
+  | "confirmed"
+  | "waitlisted"
+  | "cancelled_by_participant"
+  | "cancelled_by_admin";
 
 export type PaymentInfo = {
   payerType?: "self" | "school" | "company" | "grant" | null;
@@ -71,7 +75,6 @@ export interface RegistrationDto {
   accommodationType: AccommodationType | null;
   attended: boolean;
   status: RegistrationStatus;
-  cancellationSource: "participant" | "admin" | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledBySubject: string | null;
@@ -187,18 +190,35 @@ export const BENEFACTOR_LABELS: Record<BenefactorType, string> = {
 
 export const REGISTRATION_STATUSES: RegistrationStatus[] = [
   "confirmed",
-  "cancelled",
+  "waitlisted",
+  "cancelled_by_participant",
+  "cancelled_by_admin",
+];
+
+export const ACTIVE_REGISTRATION_STATUSES: RegistrationStatus[] = [
+  "confirmed",
   "waitlisted",
 ];
 
+export function isCancelledRegistrationStatus(
+  status: RegistrationStatus,
+): boolean {
+  return (
+    status === "cancelled_by_participant" ||
+    status === "cancelled_by_admin"
+  );
+}
+
 export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
   confirmed: "Потвърдена",
-  cancelled: "Отказана",
+  cancelled_by_participant: "Отказана от участника",
+  cancelled_by_admin: "Отказана от администратора",
   waitlisted: "Изчакваща",
 };
 
 export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   confirmed: "var(--brand-green)",
-  cancelled: "var(--brand-red)",
+  cancelled_by_participant: "var(--brand-red)",
+  cancelled_by_admin: "var(--brand-red)",
   waitlisted: "var(--brand-purple)",
 };

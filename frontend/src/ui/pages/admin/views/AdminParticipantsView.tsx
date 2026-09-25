@@ -1,8 +1,10 @@
 import { ArrowRight, Check, FileSpreadsheet, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
 import type { RegistrationStatus } from "@/core/entities";
 import {
+  ACTIVE_REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
   REGISTRATION_STATUSES,
+  isCancelledRegistrationStatus,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
@@ -32,7 +34,8 @@ export type ScoreState = "assignable" | "unassigned" | "no-category";
 const STATUS_DOT: Record<RegistrationStatus, string> = {
   confirmed: "bg-[var(--success)]",
   waitlisted: "bg-[var(--warning)]",
-  cancelled: "bg-[var(--destructive)]",
+  cancelled_by_participant: "bg-[var(--destructive)]",
+  cancelled_by_admin: "bg-[var(--destructive)]",
 };
 
 export interface AdminParticipant {
@@ -46,7 +49,6 @@ export interface AdminParticipant {
   teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
-  cancellationSource: "participant" | "admin" | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledBySubject: string | null;
@@ -236,18 +238,16 @@ export function AdminParticipantsView({
                 )}
               </dl>
 
-              {selected.status === "cancelled" && (
+              {isCancelledRegistrationStatus(selected.status) && (
                 <section className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
                   <h4 className="text-sm font-bold">Cancellation details</h4>
                   <dl className="space-y-2 text-sm">
                     <Row
                       label="Cancelled by"
                       value={
-                        selected.cancellationSource === "participant"
+                        selected.status === "cancelled_by_participant"
                           ? "Participant"
-                          : selected.cancellationSource === "admin"
-                            ? "Administrator"
-                            : "Unknown (older record)"
+                          : "Administrator"
                       }
                     />
                     {selected.cancelledAt && (
@@ -259,7 +259,7 @@ export function AdminParticipantsView({
                     {selected.cancellationReason && (
                       <Row label="Reason" value={selected.cancellationReason} />
                     )}
-                    {selected.cancellationSource === "admin" && (
+                    {selected.status === "cancelled_by_admin" && (
                       <Row
                         label="Administrator"
                         value={
@@ -273,7 +273,7 @@ export function AdminParticipantsView({
                 </section>
               )}
 
-              {selected.status !== "cancelled" && (
+              {!isCancelledRegistrationStatus(selected.status) && (
                 <div className="space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                     Actions
@@ -331,7 +331,7 @@ export function AdminParticipantsView({
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {REGISTRATION_STATUSES.map((s) => (
+                    {ACTIVE_REGISTRATION_STATUSES.map((s) => (
                       <Button
                         key={s}
                         size="sm"
@@ -342,6 +342,20 @@ export function AdminParticipantsView({
                         {REGISTRATION_STATUS_LABELS[s]}
                       </Button>
                     ))}
+                    <Button
+                      size="sm"
+                      variant={
+                        selected.status === "cancelled_by_admin"
+                          ? "secondary"
+                          : "ghost"
+                      }
+                      disabled={updating}
+                      onClick={() =>
+                        onStatusChange?.(selected.id, "cancelled_by_admin")
+                      }
+                    >
+                      {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
+                    </Button>
                   </div>
                 </div>
               )}

@@ -25,15 +25,22 @@ export function getRegistrationRepository(
       return base.findOne([
         { field: "eventId", operator: "eq", value: eventId },
         { field: "logtoSubject", operator: "eq", value: logtoSubject },
-        { field: "status", operator: "ne", value: "cancelled" },
+        {
+          field: "status",
+          operator: "in",
+          value: ["confirmed", "waitlisted"],
+        },
       ]);
     },
     findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string) {
       return base.findOne([
         { field: "eventId", operator: "eq", value: eventId },
         { field: "logtoSubject", operator: "eq", value: logtoSubject },
-        { field: "status", operator: "eq", value: "cancelled" },
-        { field: "cancellationSource", operator: "eq", value: "admin" },
+        {
+          field: "status",
+          operator: "eq",
+          value: "cancelled_by_admin",
+        },
       ]);
     },
     listByEvent(eventId: string) {

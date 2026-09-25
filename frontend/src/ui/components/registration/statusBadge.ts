@@ -5,6 +5,7 @@ export function registrationStatusBadgeVariant(
   status: RegistrationStatus,
 ): "success" | "neutral" | "destructive" {
   if (status === "confirmed") return "success";
-  if (status === "cancelled") return "destructive";
+  if (status === "cancelled_by_participant" || status === "cancelled_by_admin")
+    return "destructive";
   return "neutral"; // waitlisted
 }

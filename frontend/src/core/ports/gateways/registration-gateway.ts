@@ -13,7 +13,10 @@ import type {
  * which only ever sends the enrollment-field subset the sheet itself edits.
  */
 export interface AdminRegistrationUpdate extends Partial<RegistrationForm> {
-  status?: Exclude<RegistrationDto["status"], "cancelled">;
+  status?: Exclude<
+    RegistrationDto["status"],
+    "cancelled_by_participant" | "cancelled_by_admin"
+  >;
   attended?: boolean;
 }
 

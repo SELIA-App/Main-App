@@ -20,7 +20,8 @@ export const STAFF_NOTE_MAX_LENGTH = 2000;
  * ever boarding, which a single enum could not express.
  *
  * `willAttend = false` is a staff-set logistics flag and deliberately NOT
- * `registrations.status = "cancelled"`: the participant did not cancel, and they
+ * `registrations.status = "cancelled_by_participant"` or
+ * `"cancelled_by_admin"`: the participant did not cancel, and they
  * keep their group/room slot until that is confirmed. `registrations.attended`
  * remains the event-level "checked in" boolean.
  */
