@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { isAdmin, useMe, useMyProfile } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
-import { DemoBanner } from "./DemoBanner";
 import { ThemeToggle } from "./ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Button } from "./ui/button";
@@ -144,8 +143,6 @@ export function AdminLayout() {
             <ThemeToggle />
           </div>
         </header>
-
-        <DemoBanner />
 
         <main className="flex-1 p-4 lg:p-8">
           <div className="mx-auto w-full max-w-6xl">

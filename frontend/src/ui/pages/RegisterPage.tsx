@@ -66,13 +66,15 @@ export function RegisterPage() {
   }, [eventId, selectedEvent, existing, navigate]);
 
   return (
-    <RegistrationLayout>
-      <div className='space-y-6'>
-        <PageHeader
-          eyebrow='Нова регистрация'
-          title='Регистрация за събитие'
-          description='Може да се върнете назад без да губите въведеното.'
-        />
+    <RegistrationLayout photoBackground recitalTheme>
+      <div className='registration-page space-y-8'>
+        <div className='registration-heading'>
+          <PageHeader
+            eyebrow='Нова регистрация'
+            title='Регистрация за събитие'
+            description='Може да се върнете назад без да губите въведеното.'
+          />
+        </div>
 
         <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent?.name ?? 'Събитие'} />
       </div>
@@ -197,6 +199,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const navigate = useNavigate();
 
   const [step, setStep] = useState<RegistrationFormStep>('me');
+  const [validationAttemptedStep, setValidationAttemptedStep] = useState<RegistrationFormStep | null>(null);
 
   useEffect(() => {
     if (profile.data == null) return;
@@ -314,9 +317,13 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
   async function next() {
     const nextStep = steps[stepIndex + 1];
-    const ok = await form.trigger([step]);
-    if (!ok) return;
+    const ok = await form.trigger([step], { shouldFocus: true });
+    if (!ok || !isCurrentStepValid) {
+      setValidationAttemptedStep(step);
+      return;
+    }
 
+    setValidationAttemptedStep(null);
     if (nextStep != null) setStep(nextStep);
     else submit();
   }
@@ -362,41 +369,60 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return <Skeleton className='w-full h-100' />;
 
   return (
-    <div className='overflow-hidden rounded-xl border bg-card'>
-      <div className='flex flex-col sm:flex-row'>
-        <aside className='border-b p-6 sm:w-64 sm:shrink-0 sm:border-b-0 sm:border-r'>
-          <div className='mb-5 border-b pb-5'>
-            <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground'>
-              Събитие
-            </div>
-            <div className='mt-1 font-bold leading-tight'>{eventName}</div>
+      <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
+      <div className='registration-wizard-body flex min-h-[42rem] flex-col sm:flex-row'>
+        <aside className='registration-steps p-6 sm:w-64 sm:shrink-0'>
+          <div className='mb-7 pb-1'>
+            <div className='registration-event-name'>{eventName}</div>
           </div>
-          <Stepper orientation='vertical' current={stepIndex} steps={stepLabels} />
+          <div className='registration-stepper-desktop'>
+            <Stepper orientation='vertical' current={stepIndex} steps={stepLabels} completedCheck onStepClick={index => setStep(steps[index])} />
+          </div>
+          <div className='registration-stepper-mobile'>
+            <Stepper orientation='horizontal' current={stepIndex} steps={stepLabels} completedCheck onStepClick={index => setStep(steps[index])} />
+          </div>
         </aside>
 
-        <section className='min-w-0 flex-1 p-6'>
+        <section className='registration-form min-w-0 flex-1 p-6 lg:p-10'>
           <Form {...form}>
-            <form className='space-y-6' autoComplete='off'>
-              <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-primary'>
-                Стъпка {stepIndex + 1} от {steps.length}
+            <form className='flex min-h-full flex-1 flex-col gap-6' autoComplete='off'>
+              <div key={step} className='registration-form-fields'>
+                <div className='space-y-2'>
+                  <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-primary'>
+                    Стъпка {stepIndex + 1} / 5
+                  </div>
+                  <h2 className='registration-form-title'>{stepLabels[stepIndex] ?? 'Регистрация'}</h2>
+                </div>
+
+                {validationAttemptedStep === step && !isCurrentStepValid && (
+                  <p role='alert' className='text-sm font-medium text-[#b91c26]'>
+                    Попълнете или коригирайте полетата, отбелязани в червено.
+                  </p>
+                )}
+
+                <FormFromField
+                  field={fields.find(field => field.name === step) as any}
+                  form={form}
+                  displayGroupLabel={false}
+                  floatingTextLabels
+                />
               </div>
 
-              <FormFromField
-                key={step}
-                field={fields.find(field => field.name === step) as any}
-                form={form}
-                displayGroupLabel={false}
-              />
-
-              <div className='flex items-center justify-between border-t pt-4'>
+              <div className='registration-form-actions mt-auto flex w-full items-center justify-between pt-6'>
                 <Button
                   type='button'
                   variant='ghost'
+                  className='mr-auto h-12 min-w-0 justify-start px-0 text-left text-base font-semibold text-[#334155] hover:bg-transparent hover:text-[#334155] active:bg-transparent disabled:opacity-70'
                   onClick={() => setStep(steps[Math.max(0, stepIndex - 1)])}
                   disabled={stepIndex === 0}>
                   Назад
                 </Button>
-                <Button type='button' onClick={next} disabled={register.isPending || !isCurrentStepValid}>
+                <Button
+                  type='button'
+                  className='h-12 min-w-40 px-7 text-base'
+                  onClick={next}
+                  data-incomplete={!isCurrentStepValid ? 'true' : undefined}
+                  disabled={register.isPending}>
                   {stepIndex < steps.length - 1
                     ? 'Напред'
                     : register.isPending

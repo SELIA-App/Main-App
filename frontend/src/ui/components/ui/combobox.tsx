@@ -26,6 +26,7 @@ export function Combobox({
   emptyText = 'Няма резултати.',
   disabled,
   className,
+  popoverClassName,
   maxItems
 }: {
   options: ComboboxOption[];
@@ -36,6 +37,7 @@ export function Combobox({
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  popoverClassName?: string;
   maxItems?: number;
 }) {
   const [search, setSearch] = useState('');
@@ -70,7 +72,7 @@ export function Combobox({
           <ChevronsUpDown className='ml-2 size-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='start' className='w-[var(--radix-popover-trigger-width)] p-0'>
+      <PopoverContent align='start' className={cn('w-[var(--radix-popover-trigger-width)] p-0', popoverClassName)}>
         <Command shouldFilter={false}>
           <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList>
