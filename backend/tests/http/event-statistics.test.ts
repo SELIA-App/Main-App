@@ -122,7 +122,8 @@ function dependencies(
           : selectedEvent,
     },
     registrationRepository: {
-      listByEvent: async () => registrations,
+      listByEvent: async (eventId: string) =>
+        eventId === selectedEvent.id ? registrations : [],
     },
     categoryRepository: {
       listByEvent: async (): Promise<Category[]> => [],
@@ -144,7 +145,7 @@ function dependencies(
 
 const VALID_EVENT_ID = "00000000-0000-0000-0000-000000000001";
 
-describe("GET /api/events/:eventId/statistics", () => {
+describe("GET /api/events/:idOrSlug/statistics", () => {
   test("needs no token, is enveloped, and unpaginated", async () => {
     const app = createTestApp(dependencies({ registrationCount: 105 }));
 
@@ -198,6 +199,8 @@ describe("GET /api/events/:eventId/statistics", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.statistics.event.slug).toBe("event-statistics");
+    expect(body.statistics.summary.totalParticipants).toBe(1);
+    expect(body.statistics.participants).toHaveLength(1);
   });
 
   test("returns 404 for an unknown slug", async () => {
@@ -252,7 +255,7 @@ describe("GET /api/events/:eventId/statistics", () => {
     const response = await request(app, "/api/openapi.json");
     expect(response.status).toBe(200);
     const document = await response.json();
-    const operation = document.paths["/events/{eventId}/statistics"]?.get;
+    const operation = document.paths["/events/{idOrSlug}/statistics"]?.get;
     expect(operation).toBeDefined();
     expect(operation.security).toBeUndefined();
 

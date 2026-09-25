@@ -74,7 +74,7 @@ const UUID_REGEX =
 const PARTICIPANT_LOOKUP_CONCURRENCY = 15;
 
 interface Payload {
-  eventId: string;
+  idOrSlug: string;
 }
 
 interface Dependencies {
@@ -127,15 +127,15 @@ export async function getEventStatisticsFn(
   } = dependencies;
 
   // The path segment accepts either the event UUID or its slug.
-  const event = UUID_REGEX.test(payload.eventId)
-    ? await eventRepository.get(payload.eventId)
-    : await eventRepository.findBySlug(payload.eventId);
+  const event = UUID_REGEX.test(payload.idOrSlug)
+    ? await eventRepository.get(payload.idOrSlug)
+    : await eventRepository.findBySlug(payload.idOrSlug);
   if (!event || event.status === "draft") {
     throw new EventStatisticsNotFoundError();
   }
 
   const registrations = await registrationRepository.listByEvent(
-    payload.eventId,
+    event.id,
   );
   const confirmedRegistrations = registrations.filter(
     (registration) => registration.status === "confirmed",

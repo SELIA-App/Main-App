@@ -2219,11 +2219,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
-    "/events/:eventId/statistics": {
+    "/events/:idOrSlug/statistics": {
         $get: {
             input: {
                 param: {
-                    eventId: string;
+                    idOrSlug: string;
                 };
             };
             output: {
