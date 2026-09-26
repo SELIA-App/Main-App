@@ -207,8 +207,17 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       profile.data.familyName == null ||
       profile.data.birthdate == null ||
       profile.data.gender == null
-    )
+    ) {
       setStep('profile');
+      form.reset(v => ({
+        ...v,
+        profile: {
+          name: { first: v.profile?.name?.first || profile.data?.givenName || undefined, middle: v.profile?.name?.middle || profile.data?.middleName || undefined, last: v.profile?.name?.last || profile.data?.familyName || undefined },
+          birthdate: v.profile?.birthdate || profile.data?.birthdate || undefined,
+          gender: v.profile?.gender || (profile.data?.gender as any) || undefined
+        }
+      }));
+    }
   }, [profile.data]);
 
   const formInitialValue = useMemo(
