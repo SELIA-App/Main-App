@@ -1,0 +1,273 @@
+import { describe, expect, it } from "bun:test";
+import ExcelJS from "exceljs";
+import {
+  exportParticipantsFn,
+  type ExportParticipantsDependencies,
+} from "../../../src/app/registration/exportParticipantsFn";
+import type { Registration } from "../../../src/core";
+
+const mockEvent = {
+  id: "e1111111-1111-1111-1111-111111111111",
+  name: "SELIA 2026",
+  slug: "selia-2026",
+  eventTypeId: "et1",
+  status: "open" as const,
+  startsAt: new Date(),
+  endsAt: new Date(),
+  registrationOpensAt: new Date(),
+  registrationClosesAt: new Date(),
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+const mockRegistrations: Registration[] = [
+  {
+    id: "r1",
+    code: "10001",
+    logtoSubject: "user_student_1",
+    eventId: mockEvent.id,
+    participationRole: "student",
+    categoryId: "cat1",
+    subcategoryId: "subcat1",
+    grade: 10,
+    schoolId: "sch1",
+    participantGroupId: null,
+    region: "Русе",
+    settlement: "Русе",
+    diet: "vegetarian",
+    tshirtSize: "m",
+    tshirtGender: "male",
+    guardianType: "parent",
+    parentName: "Георги Иванов",
+    parentPhoneNumber: "0888123456",
+    guardianName: null,
+    guardianPhoneNumber: null,
+    guardianSubject: null,
+    transportationType: "personal",
+    transportationOptions: null,
+    accommodationType: "personal",
+    payment: null,
+    attended: true,
+    status: "confirmed",
+    createdAt: new Date("2026-09-01T10:00:00Z"),
+    updatedAt: new Date("2026-09-01T10:00:00Z"),
+  },
+  {
+    id: "r2",
+    code: "10002",
+    logtoSubject: "user_teacher_1",
+    eventId: mockEvent.id,
+    participationRole: "teacher",
+    categoryId: null,
+    subcategoryId: null,
+    grade: null,
+    schoolId: "sch1",
+    participantGroupId: null,
+    region: "Русе",
+    settlement: "Русе",
+    diet: "omnivore",
+    tshirtSize: "l",
+    tshirtGender: "female",
+    guardianType: null,
+    parentName: null,
+    parentPhoneNumber: null,
+    guardianName: null,
+    guardianPhoneNumber: null,
+    guardianSubject: null,
+    transportationType: "organized_sofia",
+    transportationOptions: null,
+    accommodationType: "organized",
+    payment: null,
+    attended: false,
+    status: "waitlisted",
+    createdAt: new Date("2026-09-02T11:00:00Z"),
+    updatedAt: new Date("2026-09-02T11:00:00Z"),
+  },
+];
+
+const mockSchools = new Map([
+  [
+    "sch1",
+    {
+      id: "sch1",
+      fullName: 'МГ "Баба Тонка"',
+      shortName: "МГ Русе",
+      region: "Русе",
+      settlement: "Русе",
+      ownership: "municipal" as const,
+      operationStatus: "active" as const,
+      typeId: "st1",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ],
+]);
+
+const mockProfiles = new Map([
+  [
+    "user_student_1",
+    {
+      id: "user_student_1",
+      username: "ivan",
+      email: "ivan@example.com",
+      phone: "+359888111222",
+      name: "Иван Георгиев Иванов",
+      givenName: "Иван",
+      middleName: "Георгиев",
+      familyName: "Иванов",
+      birthdate: "2010-05-15",
+      gender: "male",
+      githubUsername: "ivan-dev",
+      discordId: "ivan#1",
+      avatar: null,
+      customData: {},
+    },
+  ],
+  [
+    "user_teacher_1",
+    {
+      id: "user_teacher_1",
+      username: "elena",
+      email: "elena@example.com",
+      phone: "+359888333444",
+      name: "Елена Петрова Димитрова",
+      givenName: "Елена",
+      middleName: "Петрова",
+      familyName: "Димитрова",
+      birthdate: "1980-01-20",
+      gender: "female",
+      githubUsername: null,
+      discordId: null,
+      avatar: null,
+      customData: { teacherSubject: "Информатика" },
+    },
+  ],
+]);
+
+function createMockDeps(): ExportParticipantsDependencies {
+  return {
+    eventRepository: {
+      get: async (id: string) => (id === mockEvent.id ? (mockEvent as any) : null),
+    } as any,
+    registrationRepository: {
+      listByEvent: async () => mockRegistrations,
+    } as any,
+    schoolRepository: {
+      get: async (id: string) => mockSchools.get(id) ?? null,
+    } as any,
+    categoryRepository: {
+      listByEvent: async () => [
+        {
+          id: "cat1",
+          name: "Програмиране",
+          eventTypeId: null,
+          eventId: mockEvent.id,
+          scoreTemplate: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    } as any,
+    subcategoryRepository: {
+      listByCategory: async () => [
+        {
+          id: "subcat1",
+          categoryId: "cat1",
+          name: "9-10 клас",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    } as any,
+    participantDirectory: {
+      findById: async (subject: string) => mockProfiles.get(subject) ?? null,
+    } as any,
+  };
+}
+
+describe("exportParticipantsFn", () => {
+  it("resolves all relations and generates an Excel export with default columns", async () => {
+    const deps = createMockDeps();
+    const result = await exportParticipantsFn(
+      { eventId: mockEvent.id },
+      deps,
+    );
+
+    expect(result.rowCount).toBe(2);
+    expect(result.filename).toContain("selia-2026");
+    expect(result.buffer).toBeInstanceOf(Uint8Array);
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    const ws = wb.worksheets[0];
+    expect(ws.name).toContain("SELIA 2026");
+
+    // Student row
+    expect(ws.getRow(2).getCell(1).value).toBe("10001"); // code
+    expect(ws.getRow(2).getCell(2).value).toBe("Иван Георгиев Иванов"); // name
+    expect(ws.getRow(2).getCell(3).value).toBe("ivan@example.com"); // email
+
+    // Teacher row
+    expect(ws.getRow(3).getCell(1).value).toBe("10002"); // code
+    expect(ws.getRow(3).getCell(2).value).toBe("Елена Петрова Димитрова"); // name
+    expect(ws.getRow(3).getCell(3).value).toBe("elena@example.com"); // email
+  });
+
+  it("filters participants by role and status", async () => {
+    const deps = createMockDeps();
+
+    // Only teachers
+    const teacherResult = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        filters: { roles: ["teacher"] },
+      },
+      deps,
+    );
+    expect(teacherResult.rowCount).toBe(1);
+
+    const wbTeacher = new ExcelJS.Workbook();
+    await wbTeacher.xlsx.load(teacherResult.buffer as any);
+    const wsTeacher = wbTeacher.worksheets[0];
+    expect(wsTeacher.rowCount).toBe(2); // 1 header + 1 data row
+    expect(wsTeacher.getRow(2).getCell(1).value).toBe("10002");
+
+    // Only confirmed
+    const confirmedResult = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        filters: { status: ["confirmed"] },
+      },
+      deps,
+    );
+    expect(confirmedResult.rowCount).toBe(1);
+    expect(confirmedResult.rowCount).toBe(1);
+  });
+
+  it("respects custom column order", async () => {
+    const deps = createMockDeps();
+    const result = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        columns: ["name", "schoolFullName", "diet", "tshirtSize"],
+      },
+      deps,
+    );
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    const ws = wb.worksheets[0];
+
+    // Check Headers
+    expect(ws.getRow(1).getCell(1).value).toBe("Трите имена");
+    expect(ws.getRow(1).getCell(2).value).toBe("Училище (пълно име)");
+    expect(ws.getRow(1).getCell(3).value).toBe("Меню / Хранене");
+    expect(ws.getRow(1).getCell(4).value).toBe("Размер тениска");
+
+    // Check Values
+    expect(ws.getRow(2).getCell(1).value).toBe("Иван Георгиев Иванов");
+    expect(ws.getRow(2).getCell(2).value).toBe('МГ "Баба Тонка"');
+    expect(ws.getRow(2).getCell(3).value).toBe("Вегетарианско");
+    expect(ws.getRow(2).getCell(4).value).toBe("M");
+  });
+});

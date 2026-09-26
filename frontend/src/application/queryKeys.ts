@@ -49,4 +49,7 @@ export const qk = {
     ["events", eventId, "travel-groups"] as const,
   placementRuns: (eventId: string) =>
     ["events", eventId, "accommodation", "placement-runs"] as const,
+  exportSchema: (eventId: string) =>
+    ["events", eventId, "export", "participants", "schema"] as const,
 };
+

@@ -1,7 +1,9 @@
+import type { ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   Bus,
   ClipboardCheck,
+  FileSpreadsheet,
   Gavel,
   LayoutDashboard,
   ListChecks,
@@ -10,7 +12,6 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { ComponentType } from "react";
 import { EVENT_STATUS_STYLES } from "@/core/entities";
 import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -33,6 +34,7 @@ const TABS: {
   { to: "/admin/events/$eventSlug/jury", label: "Jury", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Results", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Transport", icon: Bus },
+  { to: "/admin/events/$eventSlug/exports", label: "Exports", icon: FileSpreadsheet },
   { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
 ];
 
@@ -54,17 +56,19 @@ export function EventScopeLayout() {
         >
           ← All events
         </Link>
-        <div className="mt-2 flex items-center gap-3">
-          {isLoading ? (
-            <Skeleton className="h-8 w-48" />
-          ) : (
-            <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
-          )}
-          {event ? (
-            <Badge className={EVENT_STATUS_STYLES[event.status]}>
-              {event.status}
-            </Badge>
-          ) : null}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {isLoading ? (
+              <Skeleton className="h-8 w-48" />
+            ) : (
+              <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
+            )}
+            {event ? (
+              <Badge className={EVENT_STATUS_STYLES[event.status]}>
+                {event.status}
+              </Badge>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -91,3 +95,4 @@ export function EventScopeLayout() {
     </div>
   );
 }
+

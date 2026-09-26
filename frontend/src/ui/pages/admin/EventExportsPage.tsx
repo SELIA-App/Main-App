@@ -1,0 +1,1034 @@
+import { useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import {
+  Download,
+  FileSpreadsheet,
+  Filter,
+  GripVertical,
+  ListOrdered,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+  Square,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useCategories } from "@/application/events";
+import {
+  useEventParticipants,
+  useExportParticipants,
+  useExportSchema,
+} from "@/application/registrations";
+import { useSchools } from "@/application/schools";
+import { qk } from "@/application/queryKeys";
+import { gateways } from "@/services/container";
+import { formatDateTime } from "@/lib/datetime";
+import type {
+  CategoryDto,
+  EventParticipant,
+  ParticipationRole,
+  RegistrationStatus,
+  SchoolDto,
+} from "@/core/entities";
+import {
+  ACCOMMODATION_LABELS,
+  DIET_LABELS,
+  PARTICIPATION_ROLE_LABELS,
+  REGISTRATION_STATUS_LABELS,
+  TRANSPORTATION_LABELS,
+} from "@/core/entities";
+import type { ExportColumnDto } from "@/core/ports";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Input } from "@/ui/components/ui/input";
+import { Label } from "@/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { cn } from "@/lib/utils";
+
+const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
+
+const DEFAULT_COLUMNS: ExportColumnDto[] = [
+  { id: "code", label: "Код", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: true },
+  { id: "name", label: "Трите имена", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: true },
+  { id: "givenName", label: "Собствено име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "middleName", label: "Бащино име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "familyName", label: "Фамилно име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "gender", label: "Пол", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "birthdate", label: "Дата на раждане", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "email", label: "Имейл", group: "contact", groupLabel: "Контакти", defaultSelected: true },
+  { id: "phone", label: "Телефон", group: "contact", groupLabel: "Контакти", defaultSelected: true },
+  { id: "githubUsername", label: "GitHub", group: "contact", groupLabel: "Контакти", defaultSelected: false },
+  { id: "discordId", label: "Discord", group: "contact", groupLabel: "Контакти", defaultSelected: false },
+  { id: "participationRole", label: "Роля", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
+  { id: "schoolFullName", label: "Училище (пълно име)", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
+  { id: "schoolShortName", label: "Училище (кратко)", group: "academic", groupLabel: "Училище & Клас", defaultSelected: false },
+  { id: "settlement", label: "Населено място", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
+  { id: "region", label: "Област", group: "academic", groupLabel: "Училище & Клас", defaultSelected: false },
+  { id: "grade", label: "Клас", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
+  { id: "categoryName", label: "Категория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
+  { id: "subcategoryName", label: "Възрастова група / Подкатегория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
+  { id: "teacherSubject", label: "Учебен предмет", group: "competition", groupLabel: "Състезание", defaultSelected: false },
+  { id: "diet", label: "Меню / Хранене", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "tshirtSize", label: "Размер тениска", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "tshirtGender", label: "Кройка тениска", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "accommodationType", label: "Тип настаняване", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "transportationType", label: "Тип транспорт", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "guardianType", label: "Тип настойник", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "parentName", label: "Име на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "status", label: "Статус", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
+  { id: "attended", label: "Присъствие (Check-in)", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
+  { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус & Администрация", defaultSelected: false },
+];
+
+function getParticipantDisplayName(p: EventParticipant): string {
+  const prof = p.participant;
+  if (prof?.name && prof.name.trim().length > 0) return prof.name.trim();
+  const parts = [prof?.givenName, prof?.middleName, prof?.familyName]
+    .filter(Boolean)
+    .map((s) => s!.trim());
+  if (parts.length > 0) return parts.join(" ");
+  return prof?.username || p.registration.logtoSubject;
+}
+
+const GUARDIAN_TYPE_LABELS: Record<string, string> = {
+  standalone: "Самостоятелно",
+  teacher: "Учител",
+  parent: "Родител",
+  other: "Друг придружител",
+};
+
+function formatParticipantExportValue(
+  colId: string,
+  p: EventParticipant,
+  options: {
+    catMap: Map<string, string>;
+    subcatMap: Map<string, string>;
+    schoolMap: Map<string, SchoolDto>;
+    fallback?: string;
+  },
+): string {
+  const fallback = options.fallback ?? "—";
+  const reg = p.registration;
+  const prof = p.participant;
+  const school = reg.schoolId ? options.schoolMap.get(reg.schoolId) : undefined;
+
+  switch (colId) {
+    case "code":
+      return reg.code || fallback;
+    case "name":
+      return getParticipantDisplayName(p) || fallback;
+    case "givenName":
+      return prof?.givenName ?? fallback;
+    case "middleName":
+      return prof?.middleName ?? fallback;
+    case "familyName":
+      return prof?.familyName ?? fallback;
+    case "gender":
+      return prof?.gender === "male"
+        ? "Мъж"
+        : prof?.gender === "female"
+          ? "Жена"
+          : (prof?.gender ?? fallback);
+    case "birthdate":
+      return prof?.birthdate ?? fallback;
+    case "email":
+      return prof?.email ?? fallback;
+    case "phone":
+      return prof?.phone ?? fallback;
+    case "githubUsername":
+      return prof?.githubUsername ?? fallback;
+    case "discordId":
+      return prof?.discordId ?? fallback;
+    case "participationRole":
+      return (
+        PARTICIPATION_ROLE_LABELS[reg.participationRole] ??
+        reg.participationRole ??
+        fallback
+      );
+    case "schoolFullName":
+      return school?.fullName ?? fallback;
+    case "schoolShortName":
+      return school?.shortName ?? school?.fullName ?? fallback;
+    case "settlement":
+      return reg.settlement ?? school?.settlement ?? fallback;
+    case "region":
+      return reg.region ?? school?.region ?? fallback;
+    case "grade":
+      return reg.grade != null ? `${reg.grade} клас` : fallback;
+    case "categoryName":
+      return reg.categoryId ? options.catMap.get(reg.categoryId) ?? fallback : fallback;
+    case "subcategoryName":
+      return reg.subcategoryId
+        ? options.subcatMap.get(reg.subcategoryId) ?? fallback
+        : fallback;
+    case "teacherSubject":
+      return typeof prof?.customData?.teacherSubject === "string"
+        ? (prof.customData.teacherSubject as string)
+        : fallback;
+    case "diet":
+      return reg.diet ? DIET_LABELS[reg.diet] ?? reg.diet : fallback;
+    case "tshirtSize":
+      return reg.tshirtSize ? reg.tshirtSize.toUpperCase() : fallback;
+    case "tshirtGender":
+      return reg.tshirtGender === "male"
+        ? "Мъжка"
+        : reg.tshirtGender === "female"
+          ? "Женска"
+          : fallback;
+    case "accommodationType":
+      return reg.accommodationType
+        ? ACCOMMODATION_LABELS[reg.accommodationType] ?? reg.accommodationType
+        : fallback;
+    case "transportationType":
+      return reg.transportationType
+        ? TRANSPORTATION_LABELS[reg.transportationType] ?? reg.transportationType
+        : fallback;
+    case "guardianType":
+      return reg.guardianType
+        ? GUARDIAN_TYPE_LABELS[reg.guardianType] ?? reg.guardianType
+        : fallback;
+    case "parentName":
+      return reg.parentName ?? fallback;
+    case "parentPhone":
+      return reg.parentPhoneNumber ?? fallback;
+    case "guardianName":
+      return reg.guardianName ?? fallback;
+    case "guardianPhone":
+      return reg.guardianPhoneNumber ?? fallback;
+    case "status":
+      return REGISTRATION_STATUS_LABELS[reg.status] ?? reg.status ?? fallback;
+    case "attended":
+      return reg.attended ? "Да" : "Не";
+    case "createdAt":
+      return reg.createdAt ? formatDateTime(reg.createdAt) : fallback;
+    default:
+      return fallback;
+  }
+}
+
+const EMPTY_CATEGORIES: CategoryDto[] = [];
+const EMPTY_PARTICIPANTS: EventParticipant[] = [];
+const EMPTY_SCHOOLS: SchoolDto[] = [];
+
+export function EventExportsPage() {
+  const { eventId, eventSlug, event } = useScopedEvent();
+  const categoriesQuery = useCategories(eventId || undefined);
+  const participantsQuery = useEventParticipants(eventId || undefined);
+  const schemaQuery = useExportSchema(eventId || undefined);
+  const exportMutation = useExportParticipants(eventId || "");
+  const schoolsQuery = useSchools();
+
+  const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
+  const participants = participantsQuery.data ?? EMPTY_PARTICIPANTS;
+
+  // Mappings for relation names
+  const schoolMap = useMemo(() => {
+    return new Map((schoolsQuery.data ?? EMPTY_SCHOOLS).map((s) => [s.id, s]));
+  }, [schoolsQuery.data]);
+
+  const subcategoryQueries = useQueries({
+    queries: categories.map((cat) => ({
+      queryKey: qk.subcategories(cat.id),
+      queryFn: () => gateways.categories.listSubcategories(cat.id),
+      enabled: Boolean(cat.id),
+    })),
+  });
+
+  const subcatMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const q of subcategoryQueries) {
+      if (q.data) {
+        for (const sc of q.data) {
+          map.set(sc.id, sc.name);
+        }
+      }
+    }
+    return map;
+  }, [subcategoryQueries]);
+
+  const catMap = useMemo(() => {
+    return new Map(categories.map((c) => [c.id, c.name]));
+  }, [categories]);
+
+  const columns = useMemo(() => {
+    return schemaQuery.data?.columns && schemaQuery.data.columns.length > 0
+      ? schemaQuery.data.columns
+      : DEFAULT_COLUMNS;
+  }, [schemaQuery.data?.columns]);
+
+  const columnMap = useMemo(() => {
+    return new Map(columns.map((c) => [c.id, c]));
+  }, [columns]);
+
+  // Selected Columns state (persisted to localStorage)
+  const [selectedColumnIds, setSelectedColumnIds] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return DEFAULT_COLUMNS.filter((c) => c.defaultSelected).map((c) => c.id);
+  });
+
+  // Filter States
+  const [selectedRoles, setSelectedRoles] = useState<ParticipationRole[]>([]);
+  const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [onlyAttended, setOnlyAttended] = useState<boolean>(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+
+  const handleToggleRole = (role: ParticipationRole) => {
+    setSelectedRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
+    );
+  };
+
+  // Checklist Search state
+  const [columnSearch, setColumnSearch] = useState("");
+
+  // Selected columns in custom order
+  const selectedColumns = useMemo(() => {
+    return selectedColumnIds
+      .map((id) => columnMap.get(id))
+      .filter((col): col is ExportColumnDto => Boolean(col));
+  }, [selectedColumnIds, columnMap]);
+
+  // Unselected columns
+  const unselectedColumns = useMemo(() => {
+    return columns.filter((col) => !selectedColumnIds.includes(col.id));
+  }, [columns, selectedColumnIds]);
+
+  // Filtered versions based on search
+  const filteredSelectedColumns = useMemo(() => {
+    if (!columnSearch.trim()) return selectedColumns;
+    const query = columnSearch.toLowerCase().trim();
+    return selectedColumns.filter((col) =>
+      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
+    );
+  }, [selectedColumns, columnSearch]);
+
+  const filteredUnselectedColumns = useMemo(() => {
+    if (!columnSearch.trim()) return unselectedColumns;
+    const query = columnSearch.toLowerCase().trim();
+    return unselectedColumns.filter((col) =>
+      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
+    );
+  }, [unselectedColumns, columnSearch]);
+
+  // Toggle single column (select moves it to top, deselect removes it)
+  const handleToggleColumn = (id: string) => {
+    setSelectedColumnIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((colId) => colId !== id)
+        : [...prev, id];
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  // Drag-and-drop column reordering state & handlers
+  const [draggedColId, setDraggedColId] = useState<string | null>(null);
+  const [dropTargetColId, setDropTargetColId] = useState<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<"before" | "after" | null>(null);
+
+  const handleDragStart = (e: React.DragEvent<HTMLElement>, id: string) => {
+    setDraggedColId(id);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLElement>, targetId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (!draggedColId || draggedColId === targetId) {
+      if (dropTargetColId !== null) {
+        setDropTargetColId(null);
+        setDropPosition(null);
+      }
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isTopHalf = e.clientY < rect.top + rect.height / 2;
+    const position = isTopHalf ? "before" : "after";
+
+    if (dropTargetColId !== targetId || dropPosition !== position) {
+      setDropTargetColId(targetId);
+      setDropPosition(position);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLElement>, targetId: string) => {
+    e.preventDefault();
+    if (!draggedColId || draggedColId === targetId) {
+      setDraggedColId(null);
+      setDropTargetColId(null);
+      setDropPosition(null);
+      return;
+    }
+
+    setSelectedColumnIds((prev) => {
+      const isAlreadySelected = prev.includes(draggedColId);
+      let list = [...prev];
+      if (isAlreadySelected) {
+        list = list.filter((id) => id !== draggedColId);
+      }
+      const targetIndex = list.indexOf(targetId);
+      if (targetIndex === -1) {
+        list.push(draggedColId);
+      } else {
+        const insertIndex = dropPosition === "before" ? targetIndex : targetIndex + 1;
+        list.splice(insertIndex, 0, draggedColId);
+      }
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
+      return list;
+    });
+
+    setDraggedColId(null);
+    setDropTargetColId(null);
+    setDropPosition(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedColId(null);
+    setDropTargetColId(null);
+    setDropPosition(null);
+  };
+
+  // Filter participants in memory for preview and count
+  const filteredParticipants = useMemo(() => {
+    return participants.filter((p) => {
+      if (selectedRoles.length > 0) {
+        if (!selectedRoles.includes(p.registration.participationRole)) return false;
+      }
+      if (selectedStatus !== "all") {
+        if (p.registration.status !== selectedStatus) return false;
+      }
+      if (onlyAttended) {
+        if (!p.registration.attended) return false;
+      }
+      if (selectedCategory !== "all") {
+        if (p.registration.categoryId !== selectedCategory) return false;
+      }
+      return true;
+    });
+  }, [participants, selectedRoles, selectedStatus, onlyAttended, selectedCategory]);
+
+  // Preview limit state (defaults to 10 rows for optimal performance)
+  const [previewLimit, setPreviewLimit] = useState<number>(10);
+
+  // Preview rows formatting (shows top N matches based on previewLimit)
+  const previewRows = useMemo(() => {
+    return filteredParticipants.slice(0, previewLimit).map((p) => {
+      const row: Record<string, string> = {};
+      for (const colId of selectedColumnIds) {
+        row[colId] = formatParticipantExportValue(colId, p, {
+          catMap,
+          subcatMap,
+          schoolMap,
+          fallback: "—",
+        });
+      }
+      return row;
+    });
+  }, [filteredParticipants, previewLimit, selectedColumnIds, catMap, subcatMap, schoolMap]);
+
+  // Download Handler (.xlsx)
+  const handleDownloadExcel = async () => {
+    if (selectedColumnIds.length === 0) {
+      toast.error("Моля, изберете поне една колона за експорт.");
+      return;
+    }
+
+    try {
+      const blob = await exportMutation.mutateAsync({
+        columns: selectedColumnIds,
+        filters: {
+          roles: selectedRoles.length > 0 ? selectedRoles : undefined,
+          status: selectedStatus !== "all" ? [selectedStatus as RegistrationStatus] : undefined,
+          attended: onlyAttended ? true : undefined,
+          categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
+        },
+      });
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `participants-${eventSlug}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Excel файлът беше изтеглен успешно!");
+    } catch {
+      toast.error("Възникна грешка при експортиране на участниците.");
+    }
+  };
+
+  // Client-side quick CSV download with full UTF-8 BOM
+  const handleDownloadCsv = () => {
+    if (selectedColumnIds.length === 0) {
+      toast.error("Моля, изберете поне една колона за експорт.");
+      return;
+    }
+
+    const headers = selectedColumnIds.map((id) => columnMap.get(id)?.label ?? id);
+    const rows = filteredParticipants.map((p) => {
+      return selectedColumnIds.map((colId) => {
+        const val = formatParticipantExportValue(colId, p, {
+          catMap,
+          subcatMap,
+          schoolMap,
+          fallback: "",
+        });
+        return `"${val.replace(/"/g, '""')}"`;
+      });
+    });
+
+    const csvContent =
+      "\uFEFF" +
+      [headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `participants-${eventSlug}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("CSV файлът беше изтеглен успешно!");
+  };
+
+  const hasActiveFilters =
+    selectedRoles.length > 0 ||
+    selectedStatus !== "all" ||
+    selectedCategory !== "all" ||
+    onlyAttended;
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header with Action Buttons */}
+      <PageHeader
+        eyebrow="Event"
+        title="Exports"
+        description={`Генерирайте и изтеглете структурирани файлове за участници${
+          event?.name ? ` в ${event.name}` : ""
+        } в Microsoft Excel (.xlsx) и CSV формати.`}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadCsv}
+              disabled={exportMutation.isPending || selectedColumnIds.length === 0}
+            >
+              <Download className="mr-1.5 size-4" />
+              Изтегли CSV
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
+              onClick={handleDownloadExcel}
+              disabled={exportMutation.isPending || selectedColumnIds.length === 0}
+            >
+              {exportMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  Генериране…
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="mr-1.5 size-4" />
+                  Изтегли Excel (.xlsx)
+                </>
+              )}
+            </Button>
+          </div>
+        }
+      />
+
+      {/* 1. Filters Section */}
+      <div className="rounded-xl border bg-card p-5 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between">
+          <Label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <Filter className="size-3.5 text-primary" /> 1. Филтриране на участниците
+          </Label>
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSelectedRoles([]);
+                setSelectedStatus("all");
+                setSelectedCategory("all");
+                setOnlyAttended(false);
+              }}
+            >
+              Изчисти всички филтри
+            </Button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 items-end">
+          {/* Role Filter */}
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-medium text-foreground block">Роля</Label>
+              {selectedRoles.length > 0 && (
+                <span className="text-[11px] text-muted-foreground font-medium">
+                  {selectedRoles.length} избрани
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={selectedRoles.length === 0 ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => setSelectedRoles([])}
+              >
+                Всички
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={selectedRoles.includes("student") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("student")}
+              >
+                Ученици
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={selectedRoles.includes("teacher") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("teacher")}
+              >
+                Учители
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={selectedRoles.includes("director") ? "default" : "outline"}
+                className="h-8 text-xs px-2.5 shrink-0"
+                onClick={() => handleToggleRole("director")}
+              >
+                Директори
+              </Button>
+            </div>
+          </div>
+
+          {/* Status Filter */}
+          <div className="space-y-1.5 sm:col-span-1 lg:col-span-2">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Статус
+            </Label>
+            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+              <SelectTrigger className="h-8 text-xs bg-background w-full">
+                <SelectValue placeholder="Всички статуси" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Всички статуси</SelectItem>
+                <SelectItem value="confirmed">Потвърдени</SelectItem>
+                <SelectItem value="waitlisted">В списък на чакащи</SelectItem>
+                <SelectItem value="cancelled">Отказани</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Category Filter */}
+          <div className="space-y-1.5 sm:col-span-1 lg:col-span-3">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Състезателна категория
+            </Label>
+            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+              <SelectTrigger className="h-8 text-xs bg-background w-full">
+                <SelectValue placeholder="Всички категории" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Всички категории</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Check-in Filter */}
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+            <Label className="text-xs font-medium text-foreground block truncate">
+              Присъствие
+            </Label>
+            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-xs hover:bg-muted/50 transition-colors w-full">
+              <Checkbox
+                checked={onlyAttended}
+                onCheckedChange={(checked) => setOnlyAttended(Boolean(checked))}
+              />
+              <span className="font-medium text-foreground truncate">Само присъствали</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Unified Column Selection & Ordering Checklist Table */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <SlidersHorizontal className="size-3.5 text-primary" /> 2. Избор на данни и подредба на колоните
+          </Label>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="text-xs font-semibold text-primary">
+              {selectedColumnIds.length} избрани колони
+            </Badge>
+            <span className="text-xs text-muted-foreground">от {columns.length} налични</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border bg-card shadow-2xs overflow-hidden">
+          {/* Toolbar: Search input */}
+          <div className="p-3 sm:px-4 border-b bg-muted/20">
+            <div className="relative max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Търсене на колона…"
+                value={columnSearch}
+                onChange={(e) => setColumnSearch(e.target.value)}
+                className="h-8 pl-8 pr-7 text-xs bg-background"
+              />
+              {columnSearch && (
+                <button
+                  type="button"
+                  onClick={() => setColumnSearch("")}
+                  className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Unified Scrollable Checklist Container */}
+          <div
+            className="max-h-[520px] overflow-y-auto divide-y divide-border/40"
+            onDragLeave={(e) => {
+              const relatedTarget = e.relatedTarget as Node | null;
+              if (!e.currentTarget.contains(relatedTarget)) {
+                setDropTargetColId(null);
+                setDropPosition(null);
+              }
+            }}
+          >
+            {/* Table Column Header */}
+            <div className="sticky top-0 z-20 flex items-center gap-3 bg-muted/95 backdrop-blur-xs px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b shadow-2xs select-none">
+              <div className="w-14 shrink-0 text-center">Ред</div>
+              <div className="w-8 shrink-0 text-center">Избор</div>
+              <div className="flex-1 min-w-0">Колона за експорт</div>
+            </div>
+
+            {/* SECTION 1: Selected Columns (Drag & Drop Reordering) */}
+            <div className="sticky top-[33px] z-10 flex items-center gap-2 bg-primary/10 px-3 py-1.5 border-b backdrop-blur-xs select-none">
+              <ListOrdered className="size-3.5 text-primary" />
+              <span className="text-xs font-bold text-foreground">
+                Избрани колони ({selectedColumns.length})
+              </span>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                — Подредете чрез влачене (Drag & Drop)
+              </span>
+            </div>
+
+            {filteredSelectedColumns.length === 0 ? (
+              <div
+                className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-background/50"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggedColId) {
+                    setSelectedColumnIds((prev) => {
+                      const next = prev.includes(draggedColId) ? prev : [draggedColId, ...prev];
+                      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+                      return next;
+                    });
+                    setDraggedColId(null);
+                  }
+                }}
+              >
+                <Square className="mb-1.5 size-5 opacity-30 text-muted-foreground" />
+                <p className="font-medium">
+                  {selectedColumns.length === 0
+                    ? "Няма избрани колони за експорт."
+                    : "Няма избрани колони, отговарящи на търсенето."}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {selectedColumns.length === 0
+                    ? "Кликнете върху чекбоксовете по-долу, за да ги добавите в експорта."
+                    : "Изчистете търсенето, за да видите всички избрани колони."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/30">
+                {filteredSelectedColumns.map((col) => {
+                  const index = selectedColumnIds.indexOf(col.id);
+                  const isBeingDragged = draggedColId === col.id;
+                  const showTopLine = dropTargetColId === col.id && dropPosition === "before";
+                  const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
+
+                  return (
+                    <div
+                      key={`selected-${col.id}`}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, col.id)}
+                      onDragOver={(e) => handleDragOver(e, col.id)}
+                      onDrop={(e) => handleDrop(e, col.id)}
+                      onDragEnd={handleDragEnd}
+                      className={cn(
+                        "group relative flex items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-muted/50 select-none bg-background cursor-grab active:cursor-grabbing",
+                        isBeingDragged && "opacity-35 bg-primary/5 border-dashed border-primary",
+                      )}
+                    >
+                      {/* Drop indicator line */}
+                      {showTopLine && (
+                        <div className="pointer-events-none absolute -top-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                      )}
+                      {showBottomLine && (
+                        <div className="pointer-events-none absolute -bottom-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                      )}
+
+                      {/* 1. Drag grip & Order # */}
+                      <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
+                        <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
+                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
+                          {index + 1}
+                        </span>
+                      </div>
+
+                      {/* 2. Checkbox */}
+                      <div className="flex w-8 shrink-0 items-center justify-center">
+                        <Checkbox
+                          checked={true}
+                          onCheckedChange={() => handleToggleColumn(col.id)}
+                          title="Премахни от избраните"
+                        />
+                      </div>
+
+                      {/* 3. Column Label */}
+                      <div className="flex-1 min-w-0">
+                        <span className="font-semibold text-foreground truncate block">{col.label}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* SECTION 2: Available Unselected Columns */}
+            <div className="sticky top-[33px] z-10 flex items-center gap-2 bg-muted/70 px-3 py-1.5 border-y backdrop-blur-xs select-none">
+              <span className="text-xs font-bold text-foreground">
+                Налични полета ({unselectedColumns.length})
+              </span>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                — Кликнете чекбокса за включване в експорта
+              </span>
+            </div>
+
+            {filteredUnselectedColumns.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-muted/10">
+                <p className="font-medium">
+                  {unselectedColumns.length === 0
+                    ? "Всички налични полета са включени в експорта."
+                    : "Няма налични полета, отговарящи на търсенето."}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {unselectedColumns.length === 0
+                    ? "Можете да пренаредите колоните по-горе чрез плъзгане с мишката."
+                    : "Изчистете търсенето, за да видите всички налични колони."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/30">
+                {filteredUnselectedColumns.map((col) => {
+                  const isBeingDragged = draggedColId === col.id;
+
+                  return (
+                    <div
+                      key={`unselected-${col.id}`}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, col.id)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => handleToggleColumn(col.id)}
+                      className={cn(
+                        "group flex items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-muted/40 cursor-pointer select-none bg-muted/5",
+                        isBeingDragged && "opacity-35 bg-primary/5",
+                      )}
+                    >
+                      {/* 1. Empty spacer / dash */}
+                      <div className="flex w-14 shrink-0 items-center justify-center text-muted-foreground/30">
+                        —
+                      </div>
+
+                      {/* 2. Checkbox */}
+                      <div
+                        className="flex w-8 shrink-0 items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          checked={false}
+                          onCheckedChange={() => handleToggleColumn(col.id)}
+                          title="Добави в експорта"
+                        />
+                      </div>
+
+                      {/* 3. Column Label */}
+                      <div className="flex-1 min-w-0">
+                        <span className="text-muted-foreground group-hover:text-foreground transition-colors truncate block">
+                          {col.label}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Live Preview Table */}
+      <div className="rounded-xl border bg-card p-5 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-b pb-3">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="size-4 text-emerald-600" />
+            <span className="font-bold text-foreground">
+              3. Преглед на данните за експорт
+            </span>
+            <Badge variant="secondary" className="text-[11px] font-medium">
+              Общо {filteredParticipants.length} участника
+            </Badge>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>Показване в превюто:</span>
+            <Select
+              value={String(previewLimit)}
+              onValueChange={(val) => setPreviewLimit(Number(val))}
+            >
+              <SelectTrigger className="h-7 w-[95px] text-xs bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5">5 реда</SelectItem>
+                <SelectItem value="10">10 реда</SelectItem>
+                <SelectItem value="25">25 реда</SelectItem>
+                <SelectItem value="50">50 реда</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-[11px]">
+              (всички {filteredParticipants.length} ще се включат в експорта)
+            </span>
+          </div>
+        </div>
+
+        {previewRows.length > 0 && selectedColumnIds.length > 0 ? (
+          <div className="overflow-auto rounded-lg border bg-muted/10 max-h-[320px]">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="sticky top-0 z-10">
+                <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
+                  {selectedColumnIds.map((id) => (
+                    <th key={id} className="whitespace-nowrap px-3 py-2 text-[11px] font-bold">
+                      {columnMap.get(id)?.label ?? id}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {previewRows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-muted/40 transition-colors">
+                    {selectedColumnIds.map((id) => (
+                      <td key={id} className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground font-mono">
+                        {row[id] || "—"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            {participantsQuery.isLoading
+              ? "Зареждане на участниците…"
+              : "Няма записи, отговарящи на избраните филтри, или няма избрани колони."}
+          </div>
+        )}
+      </div>
+
+      {/* 4. Bottom Action Bar */}
+      <div className="rounded-xl border bg-muted/20 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="text-xs text-muted-foreground">
+          Формати: <strong>Microsoft Excel OpenXML (.xlsx)</strong> и <strong>CSV (UTF-8)</strong>
+        </div>
+
+        <div className="flex items-center gap-2.5 justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadCsv}
+            disabled={exportMutation.isPending || selectedColumnIds.length === 0}
+          >
+            <Download className="mr-1.5 size-4" />
+            Изтегли CSV
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 shadow-sm"
+            onClick={handleDownloadExcel}
+            disabled={exportMutation.isPending || selectedColumnIds.length === 0}
+          >
+            {exportMutation.isPending ? (
+              <>
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+                Генериране…
+              </>
+            ) : (
+              <>
+                <FileSpreadsheet className="mr-1.5 size-4" />
+                Изтегли Excel (.xlsx)
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

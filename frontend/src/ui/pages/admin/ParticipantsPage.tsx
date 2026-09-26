@@ -14,6 +14,7 @@ import {
   type RegistrationStatus,
 } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
+
 import {
   AdminParticipantsView,
   type AdminParticipant,
@@ -51,6 +52,7 @@ export function ParticipantsPage() {
   const [query, setQuery] = useState("");
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoringLabel, setScoringLabel] = useState<string>();
+
 
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Update failed");
@@ -146,6 +148,12 @@ export function ParticipantsPage() {
             params: { eventSlug },
           })
         }
+        onExport={() =>
+          navigate({
+            to: "/admin/events/$eventSlug/exports",
+            params: { eventSlug },
+          })
+        }
       />
 
       {showScore && (
@@ -160,3 +168,4 @@ export function ParticipantsPage() {
     </div>
   );
 }
+

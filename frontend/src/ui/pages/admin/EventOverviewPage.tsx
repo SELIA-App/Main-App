@@ -10,6 +10,7 @@ import {
 } from "@/ui/pages/admin/views/AdminOverviewView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+
 /** Each KPI drills into the Participants roster, pre-filtered to match. */
 const STAT_FILTER: Record<string, string | undefined> = {
   regs: undefined,
@@ -80,45 +81,47 @@ export function EventOverviewPage() {
     }));
 
   return (
-    <AdminOverviewView
-      stats={stats}
-      checklist={checklist}
-      activity={activity}
-      onSelectStat={(key) =>
-        navigate({
-          to: "/admin/events/$eventSlug/participants",
-          params: { eventSlug },
-          search: { filter: STAT_FILTER[key] },
-        })
-      }
-      onSetup={(key) => {
-        switch (key) {
-          case "categories":
-            navigate({
-              to: "/admin/events/$eventSlug/categories",
-              params: { eventSlug },
-            });
-            break;
-          case "scoring":
-            navigate({
-              to: "/admin/events/$eventSlug/scoring",
-              params: { eventSlug },
-            });
-            break;
-          case "jury":
-            navigate({
-              to: "/admin/events/$eventSlug/jury",
-              params: { eventSlug },
-            });
-            break;
-          case "registration":
-            navigate({
-              to: "/admin/events/$eventSlug/settings",
-              params: { eventSlug },
-            });
-            break;
+    <>
+      <AdminOverviewView
+        stats={stats}
+        checklist={checklist}
+        activity={activity}
+        onSelectStat={(key) =>
+          navigate({
+            to: "/admin/events/$eventSlug/participants",
+            params: { eventSlug },
+            search: { filter: STAT_FILTER[key] },
+          })
         }
-      }}
-    />
+        onSetup={(key) => {
+          switch (key) {
+            case "categories":
+              navigate({
+                to: "/admin/events/$eventSlug/categories",
+                params: { eventSlug },
+              });
+              break;
+            case "scoring":
+              navigate({
+                to: "/admin/events/$eventSlug/scoring",
+                params: { eventSlug },
+              });
+              break;
+            case "jury":
+              navigate({
+                to: "/admin/events/$eventSlug/jury",
+                params: { eventSlug },
+              });
+              break;
+            case "registration":
+              navigate({
+                to: "/admin/events/$eventSlug/settings",
+                params: { eventSlug },
+              });
+              break;
+          }
+        }}
+      />
+    </>
   );
 }

@@ -59,6 +59,26 @@ export function envelope(description: string, key: string, schema: ZodType) {
   return jsonResponse(description, z.object({ [key]: schema }));
 }
 
+/** A binary response (e.g. file download). */
+export function binaryResponse(
+  description: string,
+  contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+) {
+  return {
+    description,
+    content: {
+      [contentType]: {
+        schema: {
+          type: "string" as const,
+          format: "binary",
+        },
+      },
+    },
+  };
+}
+
+
+
 /**
  * Validate a JSON request body against `schema` AND document it in OpenAPI.
  *

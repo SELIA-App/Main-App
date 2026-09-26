@@ -1,0 +1,173 @@
+import {
+  DomainError,
+  type CategoryRepository,
+  type EventRepository,
+  type ParticipantDirectory,
+  type ParticipationRole,
+  type RegistrationRepository,
+  type RegistrationStatus,
+  type SchoolRepository,
+  type SubcategoryRepository,
+} from "../../core";
+import { generateExcelWorkbook } from "../export/excel-generator";
+import {
+  participantExportDefinition,
+  type ParticipantExportRow,
+} from "../export/participant-export-definition";
+import { mapConcurrent } from "../shared/mapConcurrent";
+
+export class ExportEventNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor(message = "Event not found") {
+    super(message);
+  }
+}
+
+export interface ExportParticipantsFilters {
+  roles?: ParticipationRole[];
+  status?: RegistrationStatus[];
+  attended?: boolean;
+  categoryId?: string;
+  subcategoryId?: string;
+}
+
+export interface ExportParticipantsPayload {
+  eventId: string;
+  columns?: string[];
+  filters?: ExportParticipantsFilters;
+}
+
+export interface ExportParticipantsDependencies {
+  registrationRepository: RegistrationRepository;
+  participantDirectory: ParticipantDirectory;
+  schoolRepository: SchoolRepository;
+  categoryRepository: CategoryRepository;
+  subcategoryRepository: SubcategoryRepository;
+  eventRepository: EventRepository;
+}
+
+export interface ExportParticipantsResult {
+  buffer: Uint8Array;
+  filename: string;
+  rowCount: number;
+}
+
+/**
+ * Use-case: Resolves all registered participants for an event with their profiles,
+ * schools, and categories, filters the records, formats values in Bulgarian,
+ * and compiles an Excel (.xlsx) file with custom column selection and ordering.
+ */
+export async function exportParticipantsFn(
+  payload: ExportParticipantsPayload,
+  dependencies: ExportParticipantsDependencies,
+): Promise<ExportParticipantsResult> {
+  const {
+    registrationRepository,
+    participantDirectory,
+    schoolRepository,
+    categoryRepository,
+    subcategoryRepository,
+    eventRepository,
+  } = dependencies;
+
+  const event = await eventRepository.get(payload.eventId);
+  if (!event) {
+    throw new ExportEventNotFoundError(`Event not found: ${payload.eventId}`);
+  }
+
+  // 1. Fetch event registrations
+  const allRegistrations = await registrationRepository.listByEvent(
+    payload.eventId,
+  );
+
+  // 2. Apply filters
+  const filters = payload.filters;
+  const filteredRegistrations = allRegistrations.filter((reg) => {
+    if (filters?.roles && filters.roles.length > 0) {
+      if (!filters.roles.includes(reg.participationRole)) return false;
+    }
+    if (filters?.status && filters.status.length > 0) {
+      if (!filters.status.includes(reg.status)) return false;
+    }
+    if (filters?.attended !== undefined && filters.attended !== null) {
+      if (reg.attended !== filters.attended) return false;
+    }
+    if (filters?.categoryId) {
+      if (reg.categoryId !== filters.categoryId) return false;
+    }
+    if (filters?.subcategoryId) {
+      if (reg.subcategoryId !== filters.subcategoryId) return false;
+    }
+    return true;
+  });
+
+  // 3. Batch-resolve reference entities
+  // 3a. Schools
+  const schoolIds = [
+    ...new Set(
+      filteredRegistrations
+        .map((r) => r.schoolId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const schools = await Promise.all(
+    schoolIds.map(async (id) => [id, await schoolRepository.get(id)] as const),
+  );
+  const schoolById = new Map(schools);
+
+  // 3b. Categories
+  const categories = await categoryRepository.listByEvent(payload.eventId);
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
+
+  // 3c. Subcategories (from all categories of this event)
+  const subcategoryLists = await Promise.all(
+    categories.map((c) => subcategoryRepository.listByCategory(c.id)),
+  );
+  const subcategoryById = new Map(
+    subcategoryLists.flat().map((sc) => [sc.id, sc]),
+  );
+
+  // 3d. Participant Profiles (via Logto directory with single-flight memoization)
+  const subjects = [
+    ...new Set(filteredRegistrations.map((r) => r.logtoSubject)),
+  ];
+  const profiles = await mapConcurrent(
+    subjects,
+    10,
+    async (subject) =>
+      [
+        subject,
+        await participantDirectory.findById(subject).catch(() => null),
+      ] as const,
+  );
+  const profileBySubject = new Map(profiles);
+
+  // 4. Build export data rows
+  const rows: ParticipantExportRow[] = filteredRegistrations.map((registration) => ({
+    registration,
+    participant: profileBySubject.get(registration.logtoSubject) ?? null,
+    school: registration.schoolId ? schoolById.get(registration.schoolId) ?? null : null,
+    categoryName: registration.categoryId
+      ? categoryById.get(registration.categoryId)?.name ?? null
+      : null,
+    subcategoryName: registration.subcategoryId
+      ? subcategoryById.get(registration.subcategoryId)?.name ?? null
+      : null,
+  }));
+
+  // 5. Generate Excel workbook
+  const buffer = await generateExcelWorkbook(participantExportDefinition, rows, {
+    selectedColumnIds: payload.columns,
+    sheetName: `Участници - ${event.name}`,
+  });
+
+  const slug = event.slug || "event";
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const filename = `participants-${slug}-${dateStr}.xlsx`;
+
+  return {
+    buffer,
+    filename,
+    rowCount: rows.length,
+  };
+}
