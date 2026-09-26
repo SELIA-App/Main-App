@@ -10,7 +10,7 @@ import type { AppEnv } from "../types";
 export function eventStatisticsRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
     .use(
-      "/events/:eventId/statistics",
+      "/events/:idOrSlug/statistics",
       cors({
         origin: "*",
         allowMethods: ["GET", "OPTIONS"],
@@ -18,14 +18,14 @@ export function eventStatisticsRoutes(dependencies: ServerDependencies) {
       }),
     )
     .get(
-      "/events/:eventId/statistics",
+      "/events/:idOrSlug/statistics",
       describeRoute({
         tags: [Tags.events, Tags.registrations],
         summary: "Get event statistics",
         description:
           "Confirmed-participant statistics and safe participant rows. " +
           "No Logto token or scope is required.",
-        parameters: [pathParam("eventId", "Event id (UUID) or slug.")],
+        parameters: [pathParam("idOrSlug", "Event UUID or slug.")],
         responses: {
           200: envelope(
             "Event statistics",
@@ -37,9 +37,9 @@ export function eventStatisticsRoutes(dependencies: ServerDependencies) {
         },
       }),
       async (c) => {
-        const eventId = c.req.param("eventId");
+        const idOrSlug = c.req.param("idOrSlug");
         const statistics = await getEventStatisticsFn(
-          { eventId },
+          { idOrSlug },
           {
             eventRepository: dependencies.eventRepository,
             registrationRepository: dependencies.registrationRepository,

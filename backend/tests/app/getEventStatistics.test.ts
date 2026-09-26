@@ -137,6 +137,7 @@ interface FixtureOptions {
 
 function fixture(options: FixtureOptions = {}) {
   let typeCategoryCalls = 0;
+  const registrationEventIds: string[] = [];
   const selectedEvent =
     options.selectedEvent === undefined ? event() : options.selectedEvent;
   const eventCategories = options.eventCategories ?? [];
@@ -151,7 +152,12 @@ function fixture(options: FixtureOptions = {}) {
         selectedEvent && slug === selectedEvent.slug ? selectedEvent : null,
     } as unknown as EventRepository,
     registrationRepository: {
-      listByEvent: async () => options.registrations ?? [],
+      listByEvent: async (eventId: string) => {
+        registrationEventIds.push(eventId);
+        return eventId === selectedEvent?.id
+          ? (options.registrations ?? [])
+          : [];
+      },
     } as unknown as RegistrationRepository,
     categoryRepository: {
       listByEvent: async () => eventCategories,
@@ -172,7 +178,11 @@ function fixture(options: FixtureOptions = {}) {
     } as unknown as ParticipantDirectory,
   };
 
-  return { dependencies, typeCategoryCalls: () => typeCategoryCalls };
+  return {
+    dependencies,
+    typeCategoryCalls: () => typeCategoryCalls,
+    registrationEventIds: () => registrationEventIds,
+  };
 }
 
 describe("getEventStatisticsFn", () => {
@@ -236,7 +246,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -332,7 +342,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -351,7 +361,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -367,7 +377,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -391,12 +401,13 @@ describe("getEventStatisticsFn", () => {
     });
 
     await expect(
-      getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
+      getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies),
     ).rejects.toThrow("Logto unavailable");
   });
 
   test("resolves a non-UUID path segment via the event slug", async () => {
-    const { dependencies } = fixture();
+    const registrations = [registration("student", "student")];
+    const { dependencies, registrationEventIds } = fixture({ registrations });
     let idLookups = 0;
     dependencies.eventRepository.get = async () => {
       idLookups += 1;
@@ -404,18 +415,29 @@ describe("getEventStatisticsFn", () => {
     };
 
     const result = await getEventStatisticsFn(
-      { eventId: "sastezanie" },
+      { idOrSlug: "sastezanie" },
       dependencies,
     );
     expect(result.event.name).toBe("Състезание");
+    expect(result.summary.totalParticipants).toBe(1);
+    expect(result.participants).toHaveLength(1);
     expect(idLookups).toBe(0);
+    expect(registrationEventIds()).toEqual([EVENT_ID]);
+  });
+
+  test("loads registrations by the resolved event UUID for a UUID path segment", async () => {
+    const { dependencies, registrationEventIds } = fixture();
+
+    await getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies);
+
+    expect(registrationEventIds()).toEqual([EVENT_ID]);
   });
 
   test("returns the standard not-found error for an unknown slug", async () => {
     const { dependencies } = fixture();
 
     await expect(
-      getEventStatisticsFn({ eventId: "no-such-slug" }, dependencies),
+      getEventStatisticsFn({ idOrSlug: "no-such-slug" }, dependencies),
     ).rejects.toBeInstanceOf(EventStatisticsNotFoundError);
   });
 
@@ -428,7 +450,7 @@ describe("getEventStatisticsFn", () => {
       const { dependencies } = fixture({ selectedEvent });
 
       await expect(
-        getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
+        getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies),
       ).rejects.toBeInstanceOf(EventStatisticsNotFoundError);
     },
   );
@@ -438,7 +460,7 @@ describe("getEventStatisticsFn", () => {
     async (status) => {
       const { dependencies } = fixture({ selectedEvent: event({ status }) });
       const result = await getEventStatisticsFn(
-        { eventId: EVENT_ID },
+        { idOrSlug: EVENT_ID },
         dependencies,
       );
       expect(result.event.name).toBe("Състезание");
@@ -468,7 +490,7 @@ describe("getEventStatisticsFn", () => {
     });
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -509,7 +531,7 @@ describe("getEventStatisticsFn", () => {
     dependencies.participantDirectory = mockDirectory;
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
 
@@ -544,7 +566,7 @@ describe("getEventStatisticsFn", () => {
     } as unknown as ParticipantDirectory;
 
     const result = await getEventStatisticsFn(
-      { eventId: EVENT_ID },
+      { idOrSlug: EVENT_ID },
       dependencies,
     );
     expect(result.participants).toEqual([]);
@@ -572,7 +594,7 @@ describe("getEventStatisticsFn", () => {
     dependencies.participantDirectory = mockDirectory;
 
     await expect(
-      getEventStatisticsFn({ eventId: EVENT_ID }, dependencies),
+      getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies),
     ).rejects.toThrow("429 Too Many Requests");
     expect(callCount).toBeLessThanOrEqual(15);
   });
