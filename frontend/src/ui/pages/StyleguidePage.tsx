@@ -105,8 +105,9 @@ export function StyleguidePage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge>Default</Badge>
             <Badge variant="success">Потвърдена</Badge>
-            <Badge variant="warning">Чакаща</Badge>
-            <Badge variant="destructive">Отхвърлена</Badge>
+            <Badge variant="yellow">Чакаща</Badge>
+            <Badge variant="destructive-outline">Отказана (участник)</Badge>
+            <Badge variant="destructive">Отказана (админ)</Badge>
             <Badge variant="neutral">Чек-ин</Badge>
             <Badge variant="secondary">Secondary</Badge>
             <Badge variant="outline">Outline</Badge>

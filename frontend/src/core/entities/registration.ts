@@ -218,7 +218,7 @@ export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
 
 export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   confirmed: "var(--brand-green)",
+  waitlisted: "#eab308",
   cancelled_by_participant: "var(--brand-red)",
   cancelled_by_admin: "var(--brand-red)",
-  waitlisted: "var(--brand-purple)",
 };

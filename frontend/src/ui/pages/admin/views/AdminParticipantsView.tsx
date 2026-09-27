@@ -33,8 +33,8 @@ export type ScoreState = "assignable" | "unassigned" | "no-category";
  */
 const STATUS_DOT: Record<RegistrationStatus, string> = {
   confirmed: "bg-[var(--success)]",
-  waitlisted: "bg-[var(--warning)]",
-  cancelled_by_participant: "bg-[var(--destructive)]",
+  waitlisted: "bg-yellow-400 dark:bg-yellow-300 ring-1 ring-yellow-500/50",
+  cancelled_by_participant: "border border-[var(--destructive)] bg-transparent",
   cancelled_by_admin: "bg-[var(--destructive)]",
 };
 
@@ -239,7 +239,14 @@ export function AdminParticipantsView({
               </dl>
 
               {isCancelledRegistrationStatus(selected.status) && (
-                <section className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                <section
+                  className={cn(
+                    "space-y-2 rounded-lg border p-4",
+                    selected.status === "cancelled_by_participant"
+                      ? "border-dashed border-destructive/40 bg-destructive/5"
+                      : "border-destructive/30 bg-destructive/10",
+                  )}
+                >
                   <h4 className="text-sm font-bold">Cancellation details</h4>
                   <dl className="space-y-2 text-sm">
                     <Row

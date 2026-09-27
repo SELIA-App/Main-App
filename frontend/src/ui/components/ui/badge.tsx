@@ -14,6 +14,8 @@ const badgeVariants = cva(
           "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         destructive:
           "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+        "destructive-outline":
+          "border-destructive/50 bg-destructive/5 text-destructive dark:border-destructive/60 dark:bg-destructive/10 dark:text-destructive",
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
@@ -22,6 +24,10 @@ const badgeVariants = cva(
           "border-transparent bg-[color-mix(in_oklab,var(--success)_15%,transparent)] text-[var(--success)]",
         warning:
           "border-transparent bg-[color-mix(in_oklab,var(--warning)_18%,transparent)] text-[var(--warning)]",
+        yellow:
+          "border-yellow-500/30 bg-yellow-400/20 text-yellow-900 dark:border-yellow-400/30 dark:bg-yellow-400/15 dark:text-yellow-300",
+        orange:
+          "border-orange-500/30 bg-orange-500/15 text-orange-950 dark:border-orange-400/30 dark:bg-orange-500/20 dark:text-orange-300",
         neutral: "border-transparent bg-muted text-muted-foreground",
       },
     },
