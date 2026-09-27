@@ -200,6 +200,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
   const [step, setStep] = useState<RegistrationFormStep>('me');
   const [validationAttemptedStep, setValidationAttemptedStep] = useState<RegistrationFormStep | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (profile.data == null) return;
@@ -316,6 +318,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
 
   async function next() {
+    if (submittingRef.current) return;
+
     const nextStep = steps[stepIndex + 1];
     const ok = await form.trigger([step], { shouldFocus: true });
     if (!ok || !isCurrentStepValid) {
@@ -329,40 +333,46 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }
 
   async function submit() {
-    if (value.profile.birthdate != null) {
-      await gateways.me.patchFields({
-        givenName: value.profile.name.first,
-        middleName: value.profile.name.middle,
-        familyName: value.profile.name.last,
-        birthdate: value.profile.birthdate,
-        gender: value.profile.gender
-      });
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
-      profile.refetch();
+    try {
+      if (value.profile.birthdate != null) {
+        await gateways.me.patchFields({
+          givenName: value.profile.name.first,
+          middleName: value.profile.name.middle,
+          familyName: value.profile.name.last,
+          birthdate: value.profile.birthdate,
+          gender: value.profile.gender
+        });
+
+        profile.refetch();
+      }
+
+      const teacherSubject = value.me.teacherSubject?.trim();
+      if (value.me.role === 'teacher' && teacherSubject) {
+        await gateways.account.updateCustomData({ teacherSubject });
+      }
+
+      const payload = buildPayload(
+        value,
+        cities.data ?? [],
+        subcategories.data ?? [],
+        transportOptions.data ?? []
+      );
+
+      await register.mutateAsync(payload);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Възникна грешка');
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      return;
     }
 
-    const teacherSubject = value.me.teacherSubject?.trim();
-    if (value.me.role === 'teacher' && teacherSubject) {
-      await gateways.account.updateCustomData({
-        teacherSubject
-      });
-    }
-
-    const payload = buildPayload(
-      value,
-      cities.data ?? [],
-      subcategories.data ?? [],
-      transportOptions.data ?? []
-    );
-    
-    register.mutate(payload, {
-      onSuccess: () => {
-        clearDraft(eventId);
-        toast.success('Успешна регистрация');
-        navigate({ to: '/me/$eventId', params: { eventId } });
-      },
-      onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Възникна грешка')
-    });
+    clearDraft(eventId);
+    toast.success('Успешна регистрация');
+    navigate({ to: '/me/$eventId', params: { eventId } });
   }
 
   if (!isAuthenticated || profile.isPending)
@@ -422,10 +432,10 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
                   className='h-12 min-w-40 px-7 text-base'
                   onClick={next}
                   data-incomplete={!isCurrentStepValid ? 'true' : undefined}
-                  disabled={register.isPending}>
+                  disabled={isSubmitting}>
                   {stepIndex < steps.length - 1
                     ? 'Напред'
-                    : register.isPending
+                    : isSubmitting
                       ? 'Изпращане…'
                       : 'Завърши регистрацията'}
                 </Button>

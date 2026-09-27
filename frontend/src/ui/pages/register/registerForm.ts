@@ -192,7 +192,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       name,
       label: `Плащане на ${subject}`,
-      className: 'grid gap-4 sm:grid-cols-1',
+      className: `registration-payment-section grid gap-4 sm:grid-cols-1${name === 'transport' ? ' registration-payment-section--transport' : ''}`,
       hidden,
       fields: [
         {

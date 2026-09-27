@@ -561,6 +561,17 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 .registration-form [data-slot='form-item'] {
   gap: 0.65rem;
+  min-width: 0;
+}
+
+.registration-form [data-slot='select-trigger'] {
+  min-width: 0;
+}
+
+.registration-form [data-slot='select-value'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .registration-form .registration-floating-text-field {
@@ -617,7 +628,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   row-gap: 1.25rem;
 }
 
-.registration-form .registration-chaperone-section {
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) {
   position: relative;
   gap: 0.9rem;
   padding: 1rem 1.125rem 1.125rem;
@@ -627,7 +638,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   box-shadow: 0 1px 2px rgb(14 26 42 / 0.03);
 }
 
-.registration-form .registration-chaperone-section > p:first-child {
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -640,7 +651,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   text-transform: uppercase;
 }
 
-.registration-form .registration-chaperone-section > p:first-child::before {
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::before {
   width: 0.45rem;
   height: 0.45rem;
   flex: 0 0 auto;
@@ -649,23 +660,23 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   content: '';
 }
 
-.registration-form .registration-chaperone-section > p:first-child::after {
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::after {
   height: 1px;
   flex: 1;
   background: #e3e7eb;
   content: '';
 }
 
-.registration-form .registration-chaperone-section--companion {
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) {
   margin-top: 0.125rem;
   border-color: #e8dadd;
 }
 
-.registration-form .registration-chaperone-section--companion > p:first-child::before {
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::before {
   background: #da222c;
 }
 
-.registration-form .registration-chaperone-section--companion > p:first-child::after {
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::after {
   background: #f0dadd;
 }
 
@@ -866,7 +877,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
     padding: 1rem;
   }
 
-  .registration-form .registration-chaperone-section {
+  .registration-form :is(.registration-chaperone-section, .registration-payment-section) {
     padding: 1rem;
   }
 
@@ -1245,6 +1256,54 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   --ring: #a688c9;
 }
 
+/* Participant pages use the shared dark palette. Their shell and navigation
+   need to follow it as well so headings and cards retain their contrast. */
+.dark .registration-shell:not(.registration-shell--recital) {
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-header {
+  border-color: var(--border);
+  background: rgb(28 25 22 / 0.96);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.24);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile {
+  color: var(--foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button']:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile[data-status='active'] {
+  border-color: var(--border);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-logout {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-logout:hover {
+  border-color: var(--destructive);
+  background: var(--accent);
+  color: var(--destructive);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-login {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-login:hover {
+  background: #73afe4;
+}
+
 /* The registration keeps its recital palette in dark mode instead of
    inheriting the warmer dashboard colors. */
 .dark .registration-shell--recital {
@@ -1331,29 +1390,29 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   background: #1b2835;
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) {
   border-color: #465665;
   background: #1b2835;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section > p:first-child {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child {
   color: #edf3f7;
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section > p:first-child::after {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::after {
   background: #435363;
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) {
   border-color: #70434a;
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion > p:first-child::before {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::before {
   background: #f06a72;
 }
 
-.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion > p:first-child::after {
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::after {
   background: #644048;
 }
 
