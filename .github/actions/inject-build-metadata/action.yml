@@ -10,6 +10,14 @@ inputs:
       Defaults to the ref of the workflow run that invokes this action.
     required: false
     default: ${{ github.ref_name }}
+  commit:
+    description: >-
+      Commit SHA to record in version.ts. For workflow_run callers pass
+      github.event.workflow_run.head_sha — github.sha points at the default
+      branch, not the tested commit. Passed in rather than resolved via git
+      because the deploy container may not provide git.
+    required: false
+    default: ${{ github.sha }}
 
 runs:
   using: composite
@@ -18,8 +26,9 @@ runs:
       shell: sh
       env:
         SOURCE: ${{ inputs.source }}
+        COMMIT: ${{ inputs.commit }}
       run: |
-        SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+        SHORT_SHA=$(echo "$COMMIT" | cut -c1-7)
         COMPILED_AT=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
 
         cat > backend/src/version.ts <<EOF
