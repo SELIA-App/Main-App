@@ -122,7 +122,7 @@ export function Stepper({
               <span
                 data-step-label-state={state}
                 className={cn(
-                  "sr-only text-sm font-medium sm:not-sr-only sm:inline",
+                  "sr-only text-sm font-medium",
                   state === "active"
                     ? "text-foreground"
                     : "text-muted-foreground",

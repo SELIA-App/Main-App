@@ -370,8 +370,8 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
   return (
       <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
-      <div className='registration-wizard-body flex min-h-[42rem] flex-col sm:flex-row'>
-        <aside className='registration-steps p-6 sm:w-64 sm:shrink-0'>
+      <div className='registration-wizard-body flex min-h-[42rem] flex-col lg:flex-row'>
+        <aside className='registration-steps p-6 lg:w-64 lg:shrink-0'>
           <div className='mb-7 pb-1'>
             <div className='registration-event-name'>{eventName}</div>
           </div>
@@ -389,7 +389,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
               <div key={step} className='registration-form-fields'>
                 <div className='space-y-2'>
                   <div className='text-xs font-extrabold uppercase tracking-[0.06em] text-primary'>
-                    Стъпка {stepIndex + 1} / 5
+                    Стъпка {stepIndex + 1} / {steps.length}
                   </div>
                   <h2 className='registration-form-title'>{stepLabels[stepIndex] ?? 'Регистрация'}</h2>
                 </div>

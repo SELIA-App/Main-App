@@ -33,6 +33,8 @@ export type FormFields<T extends Record<string, any> = any> = {
 
 export type GroupFormField<T extends Record<string, any> = any, Name = string> = BaseFormField<Name> & {
   type: (typeof FormFieldType)['Group'];
+  /** A visual sub-group that keeps its children at the current form path. */
+  layoutOnly?: boolean;
   fields: FormFields<T>;
 };
 
@@ -140,7 +142,7 @@ export function FormFromField<T extends Record<string, any>>({
         <FormFields
           fields={field.fields}
           form={form as any}
-          parentName={name}
+          parentName={field.layoutOnly ? parentName : name}
           floatingTextLabels={floatingTextLabels}
         />
       </div>

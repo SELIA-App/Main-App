@@ -12,8 +12,19 @@ export function areFormFieldsValid(fields: FormFields<any>, values: Record<strin
 function isFormFieldValid(field: FormField<any, any>, value: unknown): boolean {
   if (field.hidden || field.disabled) return true;
 
-  if (field.type === FormFieldType.Group)
-    return field.fields.every(child => isFormFieldValid(child, (value as Record<string, any> | undefined)?.[child.name]));
+  if (field.type === FormFieldType.Group) {
+    const groupValues = value as Record<string, any> | undefined;
+
+    return field.fields.every(child =>
+      // A layout-only group has no key in the form state. It receives the
+      // same value object as its parent, while its real fields still resolve
+      // from their own names within that object.
+      isFormFieldValid(
+        child,
+        child.type === FormFieldType.Group && child.layoutOnly ? value : groupValues?.[child.name]
+      )
+    );
+  }
 
   const rules = field.rules as any;
   if (rules == null) return true;

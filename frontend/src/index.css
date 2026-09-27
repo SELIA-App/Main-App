@@ -235,6 +235,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 .registration-nav-brand {
   display: inline-flex;
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
   gap: 0.625rem;
@@ -257,7 +258,6 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 }
 
 .registration-nav-logo-text {
-  overflow: hidden;
   margin: 0;
   background: linear-gradient(
     90deg,
@@ -274,11 +274,12 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  font-size: 1.25rem;
+  /* Keep the complete wordmark visible next to the navigation controls, even
+     on the narrowest phones. */
+  font-size: clamp(0.72rem, 4vw, 1.25rem);
   font-weight: 900;
   letter-spacing: -0.035em;
   line-height: 1;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -378,7 +379,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 .registration-heading {
   width: 100%;
-  margin: 0;
+  margin: 20px 0 0;
 }
 
 .registration-heading .uppercase {
@@ -416,7 +417,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   display: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .registration-steps::after {
     position: absolute;
     top: 2.25rem;
@@ -616,6 +617,58 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   row-gap: 1.25rem;
 }
 
+.registration-form .registration-chaperone-section {
+  position: relative;
+  gap: 0.9rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid #dce2e8;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(14 26 42 / 0.03);
+}
+
+.registration-form .registration-chaperone-section > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 0.05rem;
+  color: #0e1a2a;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.registration-form .registration-chaperone-section > p:first-child::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #0e1a2a;
+  content: '';
+}
+
+.registration-form .registration-chaperone-section > p:first-child::after {
+  height: 1px;
+  flex: 1;
+  background: #e3e7eb;
+  content: '';
+}
+
+.registration-form .registration-chaperone-section--companion {
+  margin-top: 0.125rem;
+  border-color: #e8dadd;
+}
+
+.registration-form .registration-chaperone-section--companion > p:first-child::before {
+  background: #da222c;
+}
+
+.registration-form .registration-chaperone-section--companion > p:first-child::after {
+  background: #f0dadd;
+}
+
 .registration-combobox-content {
   border-color: #dfe4e9;
   background-color: #ffffff;
@@ -679,6 +732,10 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
   .registration-page > * {
     margin-block: 0;
+  }
+
+  .registration-page > .registration-heading {
+    margin-top: 20px;
   }
 
   .registration-wizard,
@@ -749,7 +806,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   .registration-stepper-desktop {
     display: none;
   }
@@ -765,6 +822,10 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   .registration-steps > div:first-child {
     margin-bottom: 1rem;
     padding-bottom: 0;
+  }
+
+  .registration-event-name {
+    max-width: none;
   }
 
   .registration-shell--photo::before {
@@ -783,6 +844,41 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
   .registration-wizard-body {
     min-height: 36rem;
+  }
+
+  .registration-steps {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 479px) {
+  .registration-content {
+    padding-inline: 0.75rem;
+    padding-block: 1.5rem;
+  }
+
+  .registration-wizard {
+    border-radius: 0.875rem;
+  }
+
+  .registration-steps,
+  .registration-form {
+    padding: 1rem;
+  }
+
+  .registration-form .registration-chaperone-section {
+    padding: 1rem;
+  }
+
+  .registration-form-actions {
+    gap: 0.75rem;
+  }
+
+  .registration-form-actions [data-slot='button']:last-child {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
   }
 }
 
@@ -1065,7 +1161,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   box-shadow: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .registration-shell--recital .registration-steps::after {
     width: 3px;
     background: linear-gradient(
@@ -1235,6 +1331,32 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   background: #1b2835;
 }
 
+.dark .registration-shell--recital .registration-form .registration-chaperone-section {
+  border-color: #465665;
+  background: #1b2835;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+}
+
+.dark .registration-shell--recital .registration-form .registration-chaperone-section > p:first-child {
+  color: #edf3f7;
+}
+
+.dark .registration-shell--recital .registration-form .registration-chaperone-section > p:first-child::after {
+  background: #435363;
+}
+
+.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion {
+  border-color: #70434a;
+}
+
+.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion > p:first-child::before {
+  background: #f06a72;
+}
+
+.dark .registration-shell--recital .registration-form .registration-chaperone-section--companion > p:first-child::after {
+  background: #644048;
+}
+
 .dark .registration-shell--recital .registration-event-name,
 .dark .registration-shell--recital .registration-form-title,
 .dark .registration-shell--recital .registration-steps .text-foreground {
@@ -1289,6 +1411,11 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 .dark .registration-shell--recital .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
   background: #1b2835;
   color: #e7eef4;
+}
+
+.dark .registration-shell--recital .registration-chaperone-section .registration-floating-text-field:focus-within .registration-floating-text-label,
+.dark .registration-shell--recital .registration-chaperone-section .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+  background: #1b2835;
 }
 
 .dark .registration-shell--recital .registration-form input:not([type='radio']):not([type='checkbox']),

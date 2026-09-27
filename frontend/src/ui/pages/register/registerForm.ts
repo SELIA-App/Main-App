@@ -510,87 +510,107 @@ export const getRegistrationFormFields = (
       name: 'chaperone',
       hidden: value.me.role !== 'student',
       className: 'grid gap-4 sm:grid-cols-1',
+      // The two layout-only groups retain the chaperone value path while giving
+      // the parent and companion details their own visual containers.
       fields: [
         {
-          type: FormFieldType.Text,
-          name: 'parentName',
-          label: 'Име на ваш родител',
-          rules: {
-            required: 'Въведете името на ваш родител',
-            pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Името трябва да бъде изписано на кирилица.'
+          type: FormFieldType.Group,
+          name: 'parentDetails',
+          label: 'Данни за родител',
+          layoutOnly: true,
+          className: 'registration-chaperone-section registration-chaperone-section--parent grid',
+          fields: [
+            {
+              type: FormFieldType.Text,
+              name: 'parentName',
+              label: 'Име на ваш родител',
+              rules: {
+                required: 'Въведете името на ваш родител',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
+              placeholder: 'Името на ваш родител…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'parentPhoneNumber',
+              label: 'Телефон на ваш родител',
+              rules: {
+                required: 'Въведете телефонния номер на ваш родител',
+                pattern: {
+                  value: /^08\d{8}$/,
+                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                }
+              },
+              placeholder: 'Телефонния номер на ваш родител…'
             }
-          },
-          placeholder: 'Името на ваш родител…'
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'parentPhoneNumber',
-          label: 'Телефон на ваш родител',
-          rules: {
-            required: 'Въведете телефонния номер на ваш родител',
-            pattern: {
-              value: /^08\d{8}$/,
-              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
-            }
-          },
-          placeholder: 'Телефонния номер на ваш придружител…'
-        },
-        {
-          type: FormFieldType.RadioCard,
-          name: 'type',
-          label: 'Кой ще ви придружава?',
-          rules: { required: 'Изберете вид придружител' },
-          collapseAfterSelection: true,
-          options: [
-            ...(isParticipantOver18
-              ? ([{ value: 'standalone', label: 'Ще бъда сам', icon: User }] as const)
-              : []),
-            { value: 'teacher', label: 'Учител', icon: GraduationCap },
-            { value: 'parent', label: 'Родител', icon: HandHeart },
-            { value: 'other', label: 'Друг придружител', icon: ShieldUser }
           ]
         },
         {
-          type: FormFieldType.Text,
-          name: 'name',
-          label: value.chaperone.type === 'teacher' ? 'Име на учителя' : 'Име на придружителя',
-          rules: {
-            required: 'Въведете името на вашия придружител',
-            pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Името трябва да бъде изписано на кирилица.'
+          type: FormFieldType.Group,
+          name: 'chaperoneDetails',
+          label: 'Придружител',
+          layoutOnly: true,
+          className: 'registration-chaperone-section registration-chaperone-section--companion grid',
+          fields: [
+            {
+              type: FormFieldType.RadioCard,
+              name: 'type',
+              label: 'Кой ще ви придружава?',
+              rules: { required: 'Изберете вид придружител' },
+              collapseAfterSelection: true,
+              options: [
+                ...(isParticipantOver18
+                  ? ([{ value: 'standalone', label: 'Ще бъда сам', icon: User }] as const)
+                  : []),
+                { value: 'teacher', label: 'Учител', icon: GraduationCap },
+                { value: 'parent', label: 'Родител', icon: HandHeart },
+                { value: 'other', label: 'Друг придружител', icon: ShieldUser }
+              ]
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'name',
+              label: value.chaperone.type === 'teacher' ? 'Име на учителя' : 'Име на придружителя',
+              rules: {
+                required: 'Въведете името на вашия придружител',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
+              hidden:
+                value.chaperone.type == null ||
+                value.chaperone.type === 'standalone' ||
+                value.chaperone.type === 'parent',
+              placeholder:
+                value.chaperone.type === 'teacher' ? 'Името на вашия учител…' : 'Името на вашия придружител…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'phoneNumber',
+              label: value.chaperone.type === 'teacher' ? 'Телефон на учителя' : 'Телефон на придружителя',
+              rules: {
+                required: 'Въведете телефонния номер на вашия придружител',
+                pattern: {
+                  value: /^08\d{8}$/,
+                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                }
+              },
+              hidden:
+                value.chaperone.type == null ||
+                value.chaperone.type === 'standalone' ||
+                value.chaperone.type === 'parent',
+              placeholder:
+                value.chaperone.type === 'teacher'
+                  ? 'Телефонния номер на вашия учител…'
+                  : 'Телефонния номер на вашия придружител…'
             }
-          },
-          hidden:
-            value.chaperone.type == null ||
-            value.chaperone.type === 'standalone' ||
-            value.chaperone.type === 'parent',
-          placeholder:
-            value.chaperone.type === 'teacher' ? 'Името на вашия учител…' : 'Името на вашия придружител…'
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'phoneNumber',
-          label: value.chaperone.type === 'teacher' ? 'Телефон на учителя' : 'Телефон на придружителя',
-          rules: {
-            required: 'Въведете телефонния номер на вашия придружител',
-            pattern: {
-              value: /^08\d{8}$/,
-              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
-            }
-          },
-          hidden:
-            value.chaperone.type == null ||
-            value.chaperone.type === 'standalone' ||
-            value.chaperone.type === 'parent',
-          placeholder:
-            value.chaperone.type === 'teacher'
-              ? 'Телефонния номер на вашия учител…'
-              : 'Телефонния номер на вашия придружител…'
+          ]
         }
-      ]
+      ] as unknown as FormFields<RegistrationFormValue['chaperone']>
     },
     {
       type: FormFieldType.Group,
