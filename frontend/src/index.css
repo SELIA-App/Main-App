@@ -4,6 +4,29 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:where(
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  [role='button']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  [role='menuitem']:not([data-disabled]),
+  [role='tab']:not([aria-disabled='true']),
+  [data-slot='select-item']:not([data-disabled]),
+  [data-slot='command-item']:not([data-disabled]),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled)
+) {
+  cursor: pointer;
+}
+
+input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
 /* example.org brand palette — warm paper (light) */
 :root {
   --radius: 0.625rem;
@@ -153,6 +176,1023 @@
   }
 }
 
+/* Participant pages share the shell; only the new registration form uses the
+   event photograph. */
+.registration-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #f4f7fb;
+}
+
+.registration-shell--photo {
+  background: #56606a;
+}
+
+.registration-shell--photo::before,
+.registration-shell--photo::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.registration-shell--photo::before {
+  z-index: -2;
+  background: url('/selia-community.jpg') center 42% / cover no-repeat;
+  filter: blur(2.5px);
+  transform: scale(1.02);
+}
+
+.registration-shell--photo::after {
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(25 31 38 / 0.78) 0%,
+    rgb(35 42 49 / 0.68) 34%,
+    rgb(49 57 64 / 0.58) 70%,
+    rgb(30 37 44 / 0.72) 100%
+  );
+}
+
+.registration-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.registration-brand-strip {
+  height: 3px;
+  background: linear-gradient(90deg, #1b6ab4 0%, #dc232d 25%, #efa926 50%, #339c48 75%, #7e5aa4 100%);
+}
+
+.registration-header {
+  background: rgb(255 255 255 / 0.96);
+  border-color: rgb(219 228 238 / 0.9);
+  box-shadow: 0 6px 24px rgb(15 23 42 / 0.12);
+  backdrop-filter: blur(12px);
+}
+
+.registration-nav-brand {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  margin-left: -0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.75rem;
+  color: #162c4b;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.registration-nav-brand:hover {
+  background: #edf4fb;
+  color: #1b6ab4;
+}
+
+.registration-nav-brand:focus-visible {
+  outline: 2px solid #1b6ab4;
+  outline-offset: 2px;
+}
+
+.registration-nav-logo-text {
+  margin: 0;
+  background: linear-gradient(
+    90deg,
+    #ef1d26 0%,
+    #f58a35 13%,
+    #7181c8 28%,
+    #3bb9c7 42%,
+    #52a786 53%,
+    #3bb9c7 64%,
+    #7181c8 76%,
+    #f58a35 90%,
+    #ef1d26 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  /* Keep the complete wordmark visible next to the navigation controls, even
+     on the narrowest phones. */
+  font-size: clamp(0.72rem, 4vw, 1.25rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.registration-nav-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.registration-nav-actions [data-slot='button'] {
+  height: 2.5rem;
+  min-width: 2.5rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.registration-nav-actions [data-slot='button']:focus-visible {
+  outline: 2px solid #1b6ab4;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.registration-nav-theme [data-slot='button'],
+.registration-nav-profile {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334b66;
+}
+
+.registration-nav-theme [data-slot='button']:hover,
+.registration-nav-profile:hover,
+.registration-nav-profile[data-status='active'] {
+  border-color: #dbe8f5;
+  background: #edf4fb;
+  color: #1b6ab4;
+}
+
+.registration-nav-logout {
+  border-color: #dbe4ee;
+  background: #ffffff;
+  color: #334b66;
+  box-shadow: none;
+}
+
+.registration-nav-logout:hover {
+  border-color: #f1c9cc;
+  background: #fff4f4;
+  color: #a7222b;
+}
+
+.registration-nav-login {
+  background: #1b6ab4;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(27 106 180 / 0.18);
+}
+
+.registration-nav-login:hover {
+  background: #15578f;
+  color: #ffffff;
+}
+
+.registration-nav-action-label {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .registration-nav-action-label {
+    display: inline;
+  }
+}
+
+@media (min-width: 640px) {
+  .registration-nav-logo-text {
+    font-size: 1.5rem;
+  }
+
+  .registration-nav-actions {
+    gap: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-nav-brand,
+  .registration-nav-actions [data-slot='button'] {
+    transition: none;
+  }
+}
+
+.registration-content {
+  position: relative;
+  margin-top: 0;
+  margin-bottom: 2rem;
+}
+
+.registration-heading {
+  width: 100%;
+  margin: 20px 0 0;
+}
+
+.registration-heading .uppercase {
+  color: rgb(255 255 255 / 0.88);
+}
+
+.registration-heading h1 {
+  color: #ffffff;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.3);
+}
+
+.registration-heading p {
+  max-width: 38rem;
+  color: rgb(241 245 249 / 0.94);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.32);
+}
+
+.registration-steps {
+  position: relative;
+  color: #162c4b;
+  background: rgb(248 250 252 / 0.96);
+}
+
+.registration-steps > * {
+  position: relative;
+  z-index: 1;
+}
+
+.registration-stepper-mobile {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .registration-steps::after {
+    position: absolute;
+    top: 2.25rem;
+    right: 0;
+    bottom: 2.25rem;
+    width: 3px;
+    content: "";
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      #ed1c24 0%,
+      #f7941d 15%,
+      #a576ad 27%,
+      #3973c4 39%,
+      #00a8cc 50%,
+      #48a75c 59%,
+      #00a8cc 68%,
+      #3973c4 78%,
+      #a576ad 88%,
+      #f7941d 95%,
+      #ed1c24 100%
+    );
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.85), 0 4px 14px rgb(27 106 180 / 0.12);
+  }
+}
+
+.registration-event-name {
+  max-width: 10rem;
+  color: #162c4b;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.registration-form-title {
+  color: #162c4b;
+  font-size: clamp(1.35rem, 1.5vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.registration-steps .text-muted-foreground {
+  color: #64748b;
+}
+
+.registration-steps .text-foreground {
+  color: #162c4b;
+}
+
+.registration-steps .bg-muted {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.registration-steps .bg-primary {
+  color: #ffffff;
+  background: #1b6ab4;
+}
+
+.registration-steps .bg-border {
+  background: #dbe4ee;
+}
+
+.registration-steps [data-step-state='active'] {
+  box-shadow: 0 0 0 4px rgb(27 106 180 / 0.13);
+}
+
+.registration-steps [data-step-state='done'] {
+  border: 1px solid #bdd5ea;
+  color: #1b6ab4;
+  background: #eaf3fb;
+}
+
+.registration-steps [data-step-state='todo'] {
+  border: 1px solid #dbe4ee;
+  background: #f8fafc;
+}
+
+.registration-wizard {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin-inline: auto;
+  min-height: 42rem;
+  border-color: #dbe4ee;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 20px 52px rgb(15 23 42 / 0.14), 0 4px 14px rgb(15 23 42 / 0.06);
+}
+
+.registration-wizard-body {
+  position: relative;
+}
+
+.registration-form {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: #ffffff;
+}
+
+.registration-form-fields {
+  display: grid;
+  row-gap: 1.5rem;
+  animation: registration-step-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes registration-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-form-fields {
+    animation: none;
+  }
+}
+
+.registration-form input:not([type='radio']):not([type='checkbox']),
+.registration-form [data-slot='select-trigger'],
+.registration-form [role='combobox'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 3.25rem;
+  min-height: 3.25rem;
+  background-color: #ffffff;
+  font-size: 1rem;
+}
+
+.registration-form [data-slot='form-label'] {
+  color: #24364f;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.registration-form [data-slot='form-item'] {
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.registration-form [data-slot='select-trigger'] {
+  min-width: 0;
+}
+
+.registration-form [data-slot='select-value'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.registration-form .registration-floating-text-field {
+  position: relative;
+  gap: 0.65rem;
+}
+
+.registration-form .registration-floating-text-label {
+  position: absolute;
+  z-index: 1;
+  /* Anchor the resting label to the input, not the whole FormItem
+     (which also includes the validation message when the field is invalid). */
+  top: 1.625rem;
+  left: 0.5rem;
+  display: block;
+  max-width: calc(100% - 2rem);
+  padding: 0 0.25rem;
+  overflow: hidden;
+  background: transparent;
+  color: #64748b;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transform-origin: left top;
+  transition: top 140ms ease, color 140ms ease, font-size 140ms ease, transform 140ms ease;
+}
+
+.registration-form .registration-floating-text-field:focus-within .registration-floating-text-label,
+.registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+  top: -0.5rem;
+  left: 0.7rem;
+  padding-inline: 0.3rem;
+  background: #ffffff;
+  color: #1b6ab4;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transform: none;
+}
+
+.registration-form .registration-floating-text-control:focus-visible {
+  border-color: #1b6bb4;
+  box-shadow: 0 0 0 1px #1b6bb4;
+}
+
+.registration-form .grid:not([data-slot='form-item']) {
+  row-gap: 1.1rem;
+}
+
+.registration-form .registration-name-fields {
+  row-gap: 1.25rem;
+}
+
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) {
+  position: relative;
+  gap: 0.9rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid #dce2e8;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(14 26 42 / 0.03);
+}
+
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 0.05rem;
+  color: #0e1a2a;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #0e1a2a;
+  content: '';
+}
+
+.registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::after {
+  height: 1px;
+  flex: 1;
+  background: #e3e7eb;
+  content: '';
+}
+
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) {
+  margin-top: 0.125rem;
+  border-color: #e8dadd;
+}
+
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::before {
+  background: #da222c;
+}
+
+.registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::after {
+  background: #f0dadd;
+}
+
+.registration-combobox-content {
+  border-color: #dfe4e9;
+  background-color: #ffffff;
+  color: #0e1a2a;
+}
+
+.registration-combobox-content [data-slot='command'] {
+  background-color: #ffffff;
+  color: #0e1a2a;
+}
+
+.registration-combobox-content [data-slot='command-item'][data-selected='true'] {
+  background-color: #f1f3f5;
+  color: #0e1a2a;
+}
+
+.registration-select-content {
+  border-color: #dfe4e9;
+  background-color: #ffffff;
+  color: #0e1a2a;
+}
+
+.registration-select-content [data-slot='select-item']:focus,
+.registration-select-content [data-slot='select-item'][data-highlighted] {
+  background-color: #f1f3f5;
+  color: #0e1a2a;
+}
+
+@media (min-width: 900px) {
+  .registration-form .registration-participation-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .registration-participation-fields > [data-field-name='city'],
+  .registration-participation-fields > [data-field-name='role'],
+  .registration-participation-fields > [data-field-name='school'],
+  .registration-participation-fields > [data-field-name='teacherSubject'],
+  .registration-participation-fields > .grid:not([data-slot='form-item']) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 960px) {
+  .registration-content {
+    margin-bottom: 0;
+    padding-block: 1.25rem;
+  }
+
+  .registration-heading > div {
+    margin-bottom: 0;
+  }
+
+  .registration-heading h1 {
+    font-size: 1.75rem;
+  }
+
+  .registration-page {
+    display: grid;
+    row-gap: 1.5rem;
+  }
+
+  .registration-page > * {
+    margin-block: 0;
+  }
+
+  .registration-page > .registration-heading {
+    margin-top: 20px;
+  }
+
+  .registration-wizard,
+  .registration-wizard-body {
+    min-height: 31rem;
+  }
+
+  .registration-steps {
+    padding: 1.25rem;
+  }
+
+  .registration-steps > div:first-child {
+    margin-bottom: 1rem;
+    padding-bottom: 0;
+  }
+
+  .registration-form {
+    padding: 1.5rem;
+  }
+
+  .registration-form > form {
+    gap: 1rem;
+  }
+
+  .registration-form-fields {
+    row-gap: 1rem;
+  }
+
+  .registration-form .grid:not([data-slot='form-item']),
+  .registration-form .registration-name-fields {
+    row-gap: 0.75rem;
+  }
+
+  .registration-form .registration-name-fields {
+    padding-bottom: 0.5rem;
+  }
+
+  .registration-form .registration-invoice-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .registration-invoice-fields > p:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .registration-form input:not([type='radio']):not([type='checkbox']),
+  .registration-form [data-slot='select-trigger'],
+  .registration-form [role='combobox'] {
+    height: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .registration-form .registration-floating-text-label {
+    top: 1.375rem;
+  }
+
+  .registration-form .registration-floating-text-field:focus-within .registration-floating-text-label,
+  .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+    top: -0.5rem;
+  }
+
+  .registration-form-actions {
+    padding-top: 1rem;
+  }
+
+  .registration-form-actions [data-slot='button'] {
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .registration-stepper-desktop {
+    display: none;
+  }
+
+  .registration-stepper-mobile {
+    display: block;
+  }
+
+  .registration-steps {
+    padding: 1.25rem;
+  }
+
+  .registration-steps > div:first-child {
+    margin-bottom: 1rem;
+    padding-bottom: 0;
+  }
+
+  .registration-event-name {
+    max-width: none;
+  }
+
+  .registration-shell--photo::before {
+    background-position: center 38%;
+  }
+
+  .registration-content {
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+  }
+
+  .registration-wizard {
+    border-radius: 1.125rem;
+    min-height: 36rem;
+  }
+
+  .registration-wizard-body {
+    min-height: 36rem;
+  }
+
+  .registration-steps {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 479px) {
+  .registration-content {
+    padding-inline: 0.75rem;
+    padding-block: 1.5rem;
+  }
+
+  .registration-wizard {
+    border-radius: 0.875rem;
+  }
+
+  .registration-steps,
+  .registration-form {
+    padding: 1rem;
+  }
+
+  .registration-form :is(.registration-chaperone-section, .registration-payment-section) {
+    padding: 1rem;
+  }
+
+  .registration-form-actions {
+    gap: 0.75rem;
+  }
+
+  .registration-form-actions [data-slot='button']:last-child {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+}
+
+/* Recital registration: white form surfaces, ink for structure and interaction,
+   with red reserved for small brand accents and validation. */
+.registration-shell--recital {
+  --brand-green: #2d9746;
+  --background: #ffffff;
+  --foreground: #0e1a2a;
+  --card: #ffffff;
+  --card-foreground: #0e1a2a;
+  --popover: #ffffff;
+  --popover-foreground: #0e1a2a;
+  --primary: #0e1a2a;
+  --primary-foreground: #ffffff;
+  --muted: #f1f3f5;
+  --muted-foreground: #5b6571;
+  --accent: #f1f3f5;
+  --accent-foreground: #0e1a2a;
+  --destructive: #da222c;
+  --border: #e1e5e9;
+  --input: #ccd3da;
+  --ring: #0e1a2a;
+  background: #ffffff;
+  color: #0e1a2a;
+}
+
+.registration-shell--recital.registration-shell--photo {
+  background: #0e1a2a;
+}
+
+.registration-shell--recital.registration-shell--photo::before,
+.registration-shell--recital.registration-shell--photo::after {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 100vh;
+}
+
+.registration-shell--recital.registration-shell--photo::before {
+  background-color: #0e1a2a;
+  background-position: center;
+  background-size: cover;
+  filter: blur(4px);
+  transform: scale(1.02);
+}
+
+.registration-shell--recital.registration-shell--photo::after {
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.7) 0%, rgb(0 0 0 / 0.6) 52%, rgb(0 0 0 / 0.62) 100%);
+}
+
+.registration-shell--recital .registration-brand-strip {
+  background: linear-gradient(90deg, #0e1a2a 0% 88%, #da222c 88% 100%);
+}
+
+.registration-shell--recital .registration-header {
+  background: #ffffff;
+  border-color: #e1e5e9;
+  box-shadow: 0 2px 12px rgb(14 26 42 / 0.045);
+}
+
+.registration-shell--recital .registration-nav-brand,
+.registration-shell--recital .registration-nav-theme [data-slot='button'],
+.registration-shell--recital .registration-nav-profile,
+.registration-shell--recital .registration-nav-logout {
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-nav-brand:hover,
+.registration-shell--recital .registration-nav-theme [data-slot='button']:hover,
+.registration-shell--recital .registration-nav-profile:hover,
+.registration-shell--recital .registration-nav-profile[data-status='active'] {
+  border-color: #dfe4e9;
+  background: #f1f3f5;
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-nav-brand:focus-visible,
+.registration-shell--recital .registration-nav-actions [data-slot='button']:focus-visible {
+  outline-color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-nav-logout {
+  border-color: #dfe4e9;
+}
+
+.registration-shell--recital .registration-nav-logout:hover {
+  border-color: #da222c;
+  background: #fff5f5;
+  color: #b91c26;
+}
+
+.registration-shell--recital .registration-nav-login {
+  background: #0e1a2a;
+  box-shadow: none;
+}
+
+.registration-shell--recital .registration-nav-login:hover {
+  background: #263548;
+}
+
+.registration-shell--recital .registration-heading .uppercase {
+  color: #da222c;
+}
+
+.registration-shell--recital .registration-heading h1 {
+  color: #0e1a2a;
+  text-shadow: none;
+}
+
+.registration-shell--recital .registration-heading p {
+  color: #4c5866;
+  text-shadow: none;
+}
+
+.registration-shell--recital.registration-shell--photo .registration-heading .uppercase {
+  color: #ffffff;
+  border-left: 3px solid #da222c;
+  padding-left: 0.625rem;
+}
+
+.registration-shell--recital.registration-shell--photo .registration-heading h1 {
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.28);
+}
+
+.registration-shell--recital.registration-shell--photo .registration-heading p {
+  color: rgb(255 255 255 / 0.93);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.25);
+}
+
+.registration-shell--recital .registration-wizard {
+  border-color: #0e1a2a;
+  background: #ffffff;
+  box-shadow: 0 22px 54px rgb(14 26 42 / 0.16), 0 4px 12px rgb(14 26 42 / 0.06);
+}
+
+.registration-shell--recital .registration-steps {
+  color: #0e1a2a;
+  background: #ffffff;
+}
+
+.registration-shell--recital .registration-event-name,
+.registration-shell--recital .registration-form-title,
+.registration-shell--recital .registration-steps .text-foreground {
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-steps .text-muted-foreground {
+  color: #5b6571;
+}
+
+.registration-shell--recital .registration-steps .bg-muted {
+  color: #5b6571;
+  background: #eceff2;
+}
+
+.registration-shell--recital .registration-steps .bg-primary {
+  background: #0e1a2a;
+}
+
+.registration-shell--recital .registration-steps .bg-border {
+  background: #d6dce2;
+}
+
+.registration-shell--recital .registration-steps [data-step-state] {
+  transition: border-color 240ms ease, background-color 240ms ease, color 240ms ease, box-shadow 240ms ease;
+}
+
+.registration-shell--recital .registration-steps [data-step-label-state] {
+  transition: color 240ms ease;
+}
+
+.registration-shell--recital .registration-steps [data-step-state='active'] {
+  border: 2px solid #0e1a2a;
+  color: #0e1a2a;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgb(14 26 42 / 0.09);
+  animation: registration-step-current 300ms ease-out;
+}
+
+.registration-shell--recital .registration-steps [data-step-state='done'] {
+  border: 1px solid #0e1a2a;
+  color: #ffffff;
+  background: #0e1a2a;
+  box-shadow: none;
+}
+
+.registration-shell--recital .registration-steps [data-step-label-state='done'] {
+  color: #0e1a2a;
+  font-weight: 750;
+}
+
+.registration-shell--recital .registration-steps [data-step-state='done'] svg {
+  color: #ffffff;
+  animation: registration-step-check 240ms ease-out both;
+}
+
+@keyframes registration-step-current {
+  from { transform: scale(0.84); }
+  to { transform: scale(1); }
+}
+
+@keyframes registration-step-check {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-shell--recital .registration-steps [data-step-state],
+  .registration-shell--recital .registration-steps [data-step-label-state] {
+    transition: none;
+    animation: none;
+  }
+
+  .registration-shell--recital .registration-steps [data-step-state='done'] svg {
+    animation: none;
+  }
+}
+
+.registration-shell--recital .registration-steps [data-step-state='todo'] {
+  border-color: #d5dbe1;
+  color: #66727f;
+  background: #ffffff;
+}
+
+.registration-shell--recital .registration-steps [data-step-label-state='todo'] {
+  color: #66727f;
+}
+
+.registration-shell--recital .registration-form [data-slot='form-label'] {
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-form .registration-floating-text-label {
+  color: #5b6571;
+}
+
+.registration-shell--recital .registration-form .registration-floating-text-field:focus-within .registration-floating-text-label,
+.registration-shell--recital .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-form .registration-floating-text-control:focus-visible {
+  border-color: #0e1a2a;
+  box-shadow: 0 0 0 1px #0e1a2a;
+}
+
+.registration-shell--recital .registration-form [data-slot='form-item'][data-invalid='true']
+  :is([data-slot='input'], [data-slot='select-trigger'], [role='combobox'], [role='radio']) {
+  border-color: #da222c;
+  box-shadow: 0 0 0 1px rgb(218 34 44 / 0.24);
+}
+
+.registration-shell--recital .registration-form [data-slot='input'][aria-invalid='true'] {
+  border-color: #da222c;
+  box-shadow: 0 0 0 1px #da222c;
+}
+
+.registration-shell--recital .registration-form [data-slot='form-label'][data-error='true'],
+.registration-shell--recital .registration-form .registration-floating-text-field:focus-within .registration-floating-text-label[data-error='true'],
+.registration-shell--recital .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label[data-error='true'] {
+  color: #da222c;
+}
+
+.registration-shell--recital .registration-form-actions [data-slot='button']:first-child {
+  color: #0e1a2a;
+}
+
+.registration-shell--recital .registration-form-actions [data-slot='button']:last-child:hover {
+  background: #263548;
+}
+
+.registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true'],
+.registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true']:hover,
+.registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true']:active {
+  border: 1px solid #d5dbe1;
+  background: #e8ebee;
+  color: #617080;
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  .registration-shell--recital .registration-steps::after {
+    width: 3px;
+    background: linear-gradient(
+      180deg,
+      #e9262e 0%,
+      #ef733d 9%,
+      #b4887d 18%,
+      #5e8bce 28%,
+      #3fbdd4 38%,
+      #63b18a 49%,
+      #45bbc9 60%,
+      #5894d0 70%,
+      #b6887b 82%,
+      #ee723c 91%,
+      #e9262e 100%
+    );
+    box-shadow: none;
+  }
+}
+
 .dark {
   --background: #14110d;
   --foreground: #f2ede3;
@@ -214,4 +1254,310 @@
 .dark[data-accent="purple"], .dark [data-accent="purple"] {
   --primary: #a688c9;
   --ring: #a688c9;
+}
+
+/* Participant pages use the shared dark palette. Their shell and navigation
+   need to follow it as well so headings and cards retain their contrast. */
+.dark .registration-shell:not(.registration-shell--recital) {
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-header {
+  border-color: var(--border);
+  background: rgb(28 25 22 / 0.96);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.24);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile {
+  color: var(--foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button']:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile[data-status='active'] {
+  border-color: var(--border);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-logout {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-logout:hover {
+  border-color: var(--destructive);
+  background: var(--accent);
+  color: var(--destructive);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-login {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-login:hover {
+  background: #73afe4;
+}
+
+/* The registration keeps its recital palette in dark mode instead of
+   inheriting the warmer dashboard colors. */
+.dark .registration-shell--recital {
+  --background: #111a24;
+  --foreground: #edf3f7;
+  --card: #1b2835;
+  --card-foreground: #edf3f7;
+  --popover: #1b2835;
+  --popover-foreground: #edf3f7;
+  --primary: #e7eef4;
+  --primary-foreground: #111a24;
+  --muted: #273543;
+  --muted-foreground: #aebdca;
+  --accent: #2b3a49;
+  --accent-foreground: #f5f8fa;
+  --destructive: #ff717a;
+  --border: #435261;
+  --input: #536271;
+  --ring: #aec7db;
+  background: #111a24;
+  color: #edf3f7;
+  color-scheme: dark;
+}
+
+.dark .registration-shell--recital .registration-header {
+  border-color: #344351;
+  background: rgb(18 28 39 / 0.97);
+  box-shadow: 0 5px 24px rgb(0 0 0 / 0.24);
+}
+
+.dark .registration-shell--recital .registration-nav-brand,
+.dark .registration-shell--recital .registration-nav-theme [data-slot='button'],
+.dark .registration-shell--recital .registration-nav-profile,
+.dark .registration-shell--recital .registration-nav-logout {
+  color: #edf3f7;
+}
+
+.dark .registration-shell--recital .registration-nav-brand:hover,
+.dark .registration-shell--recital .registration-nav-theme [data-slot='button']:hover,
+.dark .registration-shell--recital .registration-nav-profile:hover,
+.dark .registration-shell--recital .registration-nav-profile[data-status='active'] {
+  border-color: #4b5c6b;
+  background: #263543;
+  color: #ffffff;
+}
+
+.dark .registration-shell--recital .registration-nav-logout {
+  border-color: #435261;
+  background: #1b2835;
+}
+
+.dark .registration-shell--recital .registration-nav-logout:hover {
+  border-color: #ff717a;
+  background: #38262d;
+  color: #ff9ca3;
+}
+
+.dark .registration-shell--recital .registration-nav-login {
+  background: #e7eef4;
+  color: #111a24;
+}
+
+.dark .registration-shell--recital .registration-nav-login:hover {
+  background: #ffffff;
+}
+
+.dark .registration-shell--recital .registration-nav-brand:focus-visible,
+.dark .registration-shell--recital .registration-nav-actions [data-slot='button']:focus-visible {
+  outline-color: #aec7db;
+}
+
+.dark .registration-shell--recital .registration-wizard {
+  border-color: #506072;
+  background: #1b2835;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.42), 0 3px 12px rgb(0 0 0 / 0.2);
+}
+
+.dark .registration-shell--recital .registration-steps {
+  color: #edf3f7;
+  background: #15212d;
+}
+
+.dark .registration-shell--recital .registration-form {
+  background: #1b2835;
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) {
+  border-color: #465665;
+  background: #1b2835;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child {
+  color: #edf3f7;
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section, .registration-payment-section) > p:first-child::after {
+  background: #435363;
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) {
+  border-color: #70434a;
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::before {
+  background: #f06a72;
+}
+
+.dark .registration-shell--recital .registration-form :is(.registration-chaperone-section--companion, .registration-payment-section--transport) > p:first-child::after {
+  background: #644048;
+}
+
+.dark .registration-shell--recital .registration-event-name,
+.dark .registration-shell--recital .registration-form-title,
+.dark .registration-shell--recital .registration-steps .text-foreground {
+  color: #f2f6f9;
+}
+
+.dark .registration-shell--recital .registration-steps .text-muted-foreground,
+.dark .registration-shell--recital .registration-steps [data-step-label-state='todo'] {
+  color: #aebdca;
+}
+
+.dark .registration-shell--recital .registration-steps .bg-border {
+  background: #526171;
+}
+
+.dark .registration-shell--recital .registration-steps [data-step-state='active'] {
+  border-color: #e7eef4;
+  background: #e7eef4;
+  color: #111a24;
+  box-shadow: 0 0 0 4px rgb(231 238 244 / 0.14);
+}
+
+.dark .registration-shell--recital .registration-steps [data-step-state='done'] {
+  border-color: #596d80;
+  background: #596d80;
+  color: #ffffff;
+}
+
+.dark .registration-shell--recital .registration-steps [data-step-label-state='done'] {
+  color: #d8e2e9;
+}
+
+.dark .registration-shell--recital .registration-steps [data-step-state='todo'] {
+  border-color: #526171;
+  background: #1d2a37;
+  color: #aebdca;
+}
+
+.dark .registration-shell--recital .registration-steps button:focus-visible {
+  outline-color: #aec7db;
+}
+
+.dark .registration-shell--recital .registration-form [data-slot='form-label'] {
+  color: #dfe8ef;
+}
+
+.dark .registration-shell--recital .registration-form .registration-floating-text-label {
+  color: #aebdca;
+}
+
+.dark .registration-shell--recital .registration-form .registration-floating-text-field:focus-within .registration-floating-text-label,
+.dark .registration-shell--recital .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+  background: #1b2835;
+  color: #e7eef4;
+}
+
+.dark .registration-shell--recital .registration-chaperone-section .registration-floating-text-field:focus-within .registration-floating-text-label,
+.dark .registration-shell--recital .registration-chaperone-section .registration-floating-text-field[data-filled='true'] .registration-floating-text-label {
+  background: #1b2835;
+}
+
+.dark .registration-shell--recital .registration-form input:not([type='radio']):not([type='checkbox']),
+.dark .registration-shell--recital .registration-form [data-slot='select-trigger'],
+.dark .registration-shell--recital .registration-form [role='combobox'] {
+  border-color: #536271;
+  background: #22303e;
+  color: #edf3f7;
+}
+
+.dark .registration-shell--recital .registration-form input::placeholder {
+  color: #9cabb9;
+}
+
+.dark .registration-shell--recital .registration-form .registration-floating-text-control:focus-visible,
+.dark .registration-shell--recital .registration-form [data-slot='select-trigger']:focus-visible,
+.dark .registration-shell--recital .registration-form [role='combobox']:focus-visible {
+  border-color: #aec7db;
+  box-shadow: 0 0 0 1px #aec7db;
+}
+
+.dark .registration-shell--recital .registration-form [data-slot='form-item'][data-invalid='true']
+  :is([data-slot='input'], [data-slot='select-trigger'], [role='combobox'], [role='radio']),
+.dark .registration-shell--recital .registration-form [data-slot='input'][aria-invalid='true'] {
+  border-color: #ff717a;
+  box-shadow: 0 0 0 1px #ff717a;
+}
+
+.dark .registration-shell--recital .registration-form [data-slot='form-label'][data-error='true'],
+.dark .registration-shell--recital .registration-form .registration-floating-text-field:focus-within .registration-floating-text-label[data-error='true'],
+.dark .registration-shell--recital .registration-form .registration-floating-text-field[data-filled='true'] .registration-floating-text-label[data-error='true'],
+.dark .registration-shell--recital .registration-form [role='alert'] {
+  color: #ff858d;
+}
+
+.dark .registration-shell--recital .registration-form [role='radio'][data-state='checked'] {
+  border-color: #aec7db;
+  background: #283847;
+}
+
+.dark .registration-shell--recital .registration-form-actions [data-slot='button']:first-child {
+  color: #dce6ee;
+}
+
+.dark .registration-shell--recital .registration-form-actions [data-slot='button']:last-child {
+  background: #e7eef4;
+  color: #111a24;
+}
+
+.dark .registration-shell--recital .registration-form-actions [data-slot='button']:last-child:hover {
+  background: #ffffff;
+}
+
+.dark .registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true'],
+.dark .registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true']:hover,
+.dark .registration-shell--recital .registration-form-actions [data-slot='button'][data-incomplete='true']:active {
+  border-color: #4b5b6b;
+  background: #344352;
+  color: #aebdca;
+}
+
+/* Select and combobox menus are portaled to the document root. */
+.dark .registration-combobox-content,
+.dark .registration-combobox-content [data-slot='command'],
+.dark .registration-select-content {
+  border-color: #4b5b6b;
+  background: #1b2835;
+  color: #edf3f7;
+}
+
+.dark .registration-combobox-content [data-slot='command-item'][data-selected='true'],
+.dark .registration-select-content [data-slot='select-item']:focus,
+.dark .registration-select-content [data-slot='select-item'][data-highlighted] {
+  background: #2b3a49;
+  color: #ffffff;
+}
+
+.dark .registration-combobox-content [data-slot='command-input'] {
+  color: #edf3f7;
+}
+
+/* The wordmark stays visually stable; only the account controls use hover feedback. */
+.registration-shell .registration-nav-brand:hover {
+  background: transparent !important;
+  color: inherit !important;
 }

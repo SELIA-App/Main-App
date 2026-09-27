@@ -25,11 +25,13 @@ import {
   Landmark,
   Leaf,
   Link,
+  Mars,
   Road,
   School,
   ShieldUser,
   Unlink,
   User,
+  Venus,
   Utensils
 } from 'lucide-react';
 
@@ -190,7 +192,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       name,
       label: `Плащане на ${subject}`,
-      className: 'grid gap-4 sm:grid-cols-1',
+      className: `registration-payment-section grid gap-4 sm:grid-cols-1${name === 'transport' ? ' registration-payment-section--transport' : ''}`,
       hidden,
       fields: [
         {
@@ -245,7 +247,7 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Group,
           name: 'invoiceDetails',
           label: 'Данни за фактура',
-          className: 'grid gap-4 sm:grid-cols-1',
+          className: 'registration-invoice-fields grid gap-4 sm:grid-cols-1',
           hidden:
             paymentValue.payerType == null ||
             paymentValue.payerType === 'self' ||
@@ -301,7 +303,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Профил',
       name: 'profile',
-      className: 'grid gap-4 sm:grid-cols-1',
+      className: 'registration-profile-fields mx-auto grid w-full max-w-3xl gap-5 sm:grid-cols-2',
       hidden:
         profile == null || (
           profile.givenName != null &&
@@ -314,7 +316,7 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.Group,
           name: 'name',
-          className: 'grid gap-4 sm:grid-cols-3 items-start',
+          className: 'registration-name-fields grid items-start gap-5 pb-4 sm:col-span-2 sm:grid-cols-1',
           fields: [
             {
               type: FormFieldType.Text,
@@ -369,15 +371,14 @@ export const getRegistrationFormFields = (
           dependentFields: ['me.role']
         },
         {
-          type: FormFieldType.Select,
+          type: FormFieldType.RadioCard,
           name: 'gender',
-          className: 'w-full',
+          className: 'grid grid-cols-2 gap-2',
           label: 'Пол',
           rules: { required: 'Изберете пол' },
-          placeholder: 'Изберете пол…',
           options: [
-            { value: 'male', label: 'Мъж' },
-            { value: 'female', label: 'Жена' }
+            { value: 'male', label: 'Мъж', icon: Mars },
+            { value: 'female', label: 'Жена', icon: Venus }
           ]
         }
       ]
@@ -386,7 +387,7 @@ export const getRegistrationFormFields = (
       type: FormFieldType.Group,
       label: 'Участие',
       name: 'me',
-      className: 'grid gap-4 sm:grid-cols-1',
+      className: 'registration-participation-fields grid gap-4 sm:grid-cols-1',
       fields: [
         {
           type: FormFieldType.Select,
@@ -403,37 +404,22 @@ export const getRegistrationFormFields = (
           dependentFields: ['me.school']
         },
         {
-          type: FormFieldType.Select,
+          type: FormFieldType.RadioCard,
           name: 'role',
           label: 'Роля',
           rules: { required: 'Изберете роля' },
-          placeholder: 'Изберете роля…',
-          className: 'w-full',
+          collapseAfterSelection: true,
           options: [
-            ...(!isParticipantOver20 ? [{ label: 'Ученик', value: 'student' }] as const : []),
+            ...(!isParticipantOver20 ? [{ label: 'Ученик', value: 'student', icon: GraduationCap }] as const : []),
             ...(isParticipantOver18
               ? ([
-                  { label: 'Учител', value: 'teacher' },
-                  { label: 'Директор', value: 'director' },
-                  { label: 'Родител', value: 'parent' },
-                  { label: 'Придружител', value: 'chaperone' }
+                  { label: 'Учител', value: 'teacher', icon: GraduationCap },
+                  { label: 'Директор', value: 'director', icon: Landmark },
+                  { label: 'Родител', value: 'parent', icon: HandHeart },
+                  { label: 'Придружител', value: 'chaperone', icon: ShieldUser }
                 ] as const)
               : [])
           ]
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'teacherSubject',
-          label: 'По какво преподавате?',
-          rules: {
-            required: 'Въведете предмета, по който преподавате',
-            pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Предметът трябва да бъде изписан на кирилица.'
-            }
-          },
-          hidden: value.me.role !== 'teacher',
-          placeholder: 'Например: Математика'
         },
         {
           type: FormFieldType.Select,
@@ -448,6 +434,20 @@ export const getRegistrationFormFields = (
             value: c.id,
             label: c.fullName
           }))
+        },
+        {
+          type: FormFieldType.Text,
+          name: 'teacherSubject',
+          label: 'По какво преподавате?',
+          rules: {
+            required: 'Въведете предмета, по който преподавате',
+            pattern: {
+              value: CYRILLIC_NAME_PATTERN,
+              message: 'Предметът трябва да бъде изписан на кирилица.'
+            }
+          },
+          hidden: value.me.role !== 'teacher',
+          placeholder: 'Например: Математика'
         },
         {
           type: FormFieldType.Select,
@@ -510,82 +510,107 @@ export const getRegistrationFormFields = (
       name: 'chaperone',
       hidden: value.me.role !== 'student',
       className: 'grid gap-4 sm:grid-cols-1',
+      // The two layout-only groups retain the chaperone value path while giving
+      // the parent and companion details their own visual containers.
       fields: [
         {
-          type: FormFieldType.RadioCard,
-          name: 'type',
-          label: 'Кой ще ви придружава?',
-          rules: { required: 'Изберете вид придружител' },
-          options: [
-            ...(isParticipantOver18
-              ? ([{ value: 'standalone', label: 'Ще бъда сам', icon: User }] as const)
-              : []),
-            { value: 'teacher', label: 'Учител', icon: GraduationCap },
-            { value: 'parent', label: 'Родител', icon: HandHeart },
-            { value: 'other', label: 'Друг придружител', icon: ShieldUser }
+          type: FormFieldType.Group,
+          name: 'parentDetails',
+          label: 'Данни за родител',
+          layoutOnly: true,
+          className: 'registration-chaperone-section registration-chaperone-section--parent grid',
+          fields: [
+            {
+              type: FormFieldType.Text,
+              name: 'parentName',
+              label: 'Име на ваш родител',
+              rules: {
+                required: 'Въведете името на ваш родител',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
+              placeholder: 'Името на ваш родител…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'parentPhoneNumber',
+              label: 'Телефон на ваш родител',
+              rules: {
+                required: 'Въведете телефонния номер на ваш родител',
+                pattern: {
+                  value: /^08\d{8}$/,
+                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                }
+              },
+              placeholder: 'Телефонния номер на ваш родител…'
+            }
           ]
         },
         {
-          type: FormFieldType.Text,
-          name: 'parentName',
-          label: 'Име на ваш родител',
-          rules: {
-            required: 'Въведете името на ваш родител',
-            pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Името трябва да бъде изписано на кирилица.'
+          type: FormFieldType.Group,
+          name: 'chaperoneDetails',
+          label: 'Придружител',
+          layoutOnly: true,
+          className: 'registration-chaperone-section registration-chaperone-section--companion grid',
+          fields: [
+            {
+              type: FormFieldType.RadioCard,
+              name: 'type',
+              label: 'Кой ще ви придружава?',
+              rules: { required: 'Изберете вид придружител' },
+              collapseAfterSelection: true,
+              options: [
+                ...(isParticipantOver18
+                  ? ([{ value: 'standalone', label: 'Ще бъда сам', icon: User }] as const)
+                  : []),
+                { value: 'teacher', label: 'Учител', icon: GraduationCap },
+                { value: 'parent', label: 'Родител', icon: HandHeart },
+                { value: 'other', label: 'Друг придружител', icon: ShieldUser }
+              ]
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'name',
+              label: value.chaperone.type === 'teacher' ? 'Име на учителя' : 'Име на придружителя',
+              rules: {
+                required: 'Въведете името на вашия придружител',
+                pattern: {
+                  value: CYRILLIC_NAME_PATTERN,
+                  message: 'Името трябва да бъде изписано на кирилица.'
+                }
+              },
+              hidden:
+                value.chaperone.type == null ||
+                value.chaperone.type === 'standalone' ||
+                value.chaperone.type === 'parent',
+              placeholder:
+                value.chaperone.type === 'teacher' ? 'Името на вашия учител…' : 'Името на вашия придружител…'
+            },
+            {
+              type: FormFieldType.Text,
+              name: 'phoneNumber',
+              label: value.chaperone.type === 'teacher' ? 'Телефон на учителя' : 'Телефон на придружителя',
+              rules: {
+                required: 'Въведете телефонния номер на вашия придружител',
+                pattern: {
+                  value: /^08\d{8}$/,
+                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                }
+              },
+              hidden:
+                value.chaperone.type == null ||
+                value.chaperone.type === 'standalone' ||
+                value.chaperone.type === 'parent',
+              placeholder:
+                value.chaperone.type === 'teacher'
+                  ? 'Телефонния номер на вашия учител…'
+                  : 'Телефонния номер на вашия придружител…'
             }
-          },
-          placeholder: 'Името на ваш родител…'
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'parentPhoneNumber',
-          label: 'Телефон на ваш родител',
-          rules: {
-            required: 'Въведете телефонния номер на ваш родител',
-            pattern: {
-              value: /^08\d{8}$/,
-              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
-            }
-          },
-          placeholder: 'Телефонния номер на ваш придружител…'
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'name',
-          label: 'Име на придружителя',
-          rules: {
-            required: 'Въведете името на вашия придружител',
-            pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Името трябва да бъде изписано на кирилица.'
-            }
-          },
-          hidden:
-            value.chaperone.type == null ||
-            value.chaperone.type === 'standalone' ||
-            value.chaperone.type === 'parent',
-          placeholder: 'Името на вашия придружител…'
-        },
-        {
-          type: FormFieldType.Text,
-          name: 'phoneNumber',
-          label: 'Телефон на придружителя',
-          rules: {
-            required: 'Въведете телефонния номер на вашия придружител',
-            pattern: {
-              value: /^08\d{8}$/,
-              message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
-            }
-          },
-          hidden:
-            value.chaperone.type == null ||
-            value.chaperone.type === 'standalone' ||
-            value.chaperone.type === 'parent',
-          placeholder: 'Телефонния номер на вашия придружител…'
+          ]
         }
-      ]
+      ] as unknown as FormFields<RegistrationFormValue['chaperone']>
     },
     {
       type: FormFieldType.Group,

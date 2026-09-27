@@ -3,54 +3,62 @@ import { Link } from "@tanstack/react-router";
 import { LogIn, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
-import { Logo } from "./Logo";
-import { DemoBanner } from "./DemoBanner";
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Participant-facing shell: light, friendly, "SELIA" brand.
  * Auth lives inside this flow — sign-in returns to /register.
  */
-export function RegistrationLayout({ children }: { children: ReactNode }) {
+export function RegistrationLayout({
+  children,
+  photoBackground = false,
+  recitalTheme = false,
+}: {
+  children: ReactNode;
+  photoBackground?: boolean;
+  recitalTheme?: boolean;
+}) {
   const { isAuthenticated, login, logout } = useAuth();
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="h-1.5 w-full bg-destructive" />
+    <div className={[
+      "registration-shell",
+      photoBackground && "registration-shell--photo",
+      recitalTheme && "registration-shell--recital",
+    ].filter(Boolean).join(" ")}>
+      <div className="registration-brand-strip w-full" />
 
-      <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-          <Link to="/me" className="flex items-center" aria-label="Табло">
-            <Logo />
+      <header className="registration-header border-b">
+        <div className="registration-nav-inner mx-auto flex h-16 max-w-6xl items-center justify-between px-4 lg:px-8">
+          <Link to="/me" className="registration-nav-brand" aria-label="Към таблото">
+            <h3 className="registration-nav-logo-text">SELIA</h3>
           </Link>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
+          <nav className="registration-nav-actions" aria-label="Профил и настройки">
+            <span className="registration-nav-theme"><ThemeToggle /></span>
             {isAuthenticated ? (
               <>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to="/account">
-                    <UserRound className="h-4 w-4" />
-                    <span className="hidden sm:inline">Профил</span>
+                <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-profile">
+                  <Link to="/account" aria-label="Профил">
+                    <UserRound aria-hidden="true" className="size-4" />
+                    <span className="registration-nav-action-label">Профил</span>
                   </Link>
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => logout()}>
-                  <LogOut className="h-4 w-4" />
-                  Изход
+                <Button variant="outline" size="sm" className="registration-nav-action registration-nav-logout" onClick={() => logout()} aria-label="Изход">
+                  <LogOut aria-hidden="true" className="size-4" />
+                  <span className="registration-nav-action-label">Изход</span>
                 </Button>
               </>
             ) : (
-              <Button size="sm" onClick={() => login("/register")}>
-                <LogIn className="h-4 w-4" />
-                Вход
+              <Button size="sm" className="registration-nav-action registration-nav-login" onClick={() => login("/register")} aria-label="Вход">
+                <LogIn aria-hidden="true" className="size-4" />
+                <span className="registration-nav-action-label">Вход</span>
               </Button>
             )}
-          </div>
+          </nav>
         </div>
       </header>
 
-      <DemoBanner />
-
-      <main className="mx-auto max-w-5xl px-4 py-10">{children}</main>
+      <main className="registration-content mx-auto max-w-6xl px-4 py-10 lg:px-8 lg:py-14">{children}</main>
     </div>
   );
 }

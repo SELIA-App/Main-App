@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/components/ui/button';
 import {
@@ -26,6 +26,7 @@ export function Combobox({
   emptyText = 'Няма резултати.',
   disabled,
   className,
+  popoverClassName,
   maxItems
 }: {
   options: ComboboxOption[];
@@ -36,6 +37,7 @@ export function Combobox({
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  popoverClassName?: string;
   maxItems?: number;
 }) {
   const [search, setSearch] = useState('');
@@ -61,16 +63,19 @@ export function Combobox({
           role='combobox'
           aria-expanded={open}
           disabled={disabled}
+          title={selected?.label}
           className={cn(
-            'w-full justify-between font-normal',
+            'w-full min-w-0 justify-between font-normal',
             !selected && 'text-muted-foreground',
             className
           )}>
-          {selected ? selected.label : placeholder}
-          <ChevronsUpDown className='ml-2 size-4 shrink-0 opacity-50' />
+          <span className='min-w-0 flex-1 truncate text-left'>
+            {selected ? selected.label : placeholder}
+          </span>
+          <ChevronDown className='ml-2 size-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='start' className='w-[var(--radix-popover-trigger-width)] p-0'>
+      <PopoverContent align='start' className={cn('w-[var(--radix-popover-trigger-width)] p-0', popoverClassName)}>
         <Command shouldFilter={false}>
           <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList>
@@ -87,7 +92,7 @@ export function Combobox({
                       setOpen(false);
                     }}>
                     <Check className={cn('mr-2 size-4', o.value === value ? 'opacity-100' : 'opacity-0')} />
-                    {o.label}
+                    <span className='min-w-0 whitespace-normal break-words'>{o.label}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

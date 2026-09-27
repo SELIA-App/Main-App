@@ -33,6 +33,8 @@ export type FormFields<T extends Record<string, any> = any> = {
 
 export type GroupFormField<T extends Record<string, any> = any, Name = string> = BaseFormField<Name> & {
   type: (typeof FormFieldType)['Group'];
+  /** A visual sub-group that keeps its children at the current form path. */
+  layoutOnly?: boolean;
   fields: FormFields<T>;
 };
 
@@ -68,6 +70,7 @@ export type RadioCardOption<T = any> = {
 
 export type RadioCardFormField<T = any, Name = string> = BaseFormField<Name> & {
   type: (typeof FormFieldType)['RadioCard'];
+  collapseAfterSelection?: boolean;
   options: RadioCardOption<T>[];
 };
 
@@ -81,14 +84,22 @@ export type FormField<T = any, Name = string> =
 export function FormFields<T extends Record<string, any>>({
   fields,
   form,
-  parentName
+  parentName,
+  floatingTextLabels = false
 }: {
   fields: FormFields<T>;
   form: UseFormReturn<T, any, T>;
   parentName?: string;
+  floatingTextLabels?: boolean;
 }) {
   return fields.map(field => (
-    <FormFromField key={field.name as string} field={field} form={form as any} parentName={parentName} />
+    <FormFromField
+      key={field.name as string}
+      field={field}
+      form={form as any}
+      parentName={parentName}
+      floatingTextLabels={floatingTextLabels}
+    />
   ));
 }
 
@@ -96,12 +107,14 @@ export function FormFromField<T extends Record<string, any>>({
   field,
   form,
   parentName,
-  displayGroupLabel
+  displayGroupLabel,
+  floatingTextLabels = false
 }: {
   field: FormField<T, any>;
   form: UseFormReturn<T, any, T>;
   parentName?: string;
   displayGroupLabel?: boolean;
+  floatingTextLabels?: boolean;
 }) {
   const clearDependentFields = (field: FormField) => {
     for (const f of field.dependentFields ?? [])
@@ -126,7 +139,12 @@ export function FormFromField<T extends Record<string, any>>({
       <div className={field.className}>
         {field.label && displayGroupLabel !== false && <p>{field.label}</p>}
 
-        <FormFields fields={field.fields} form={form as any} parentName={name} />
+        <FormFields
+          fields={field.fields}
+          form={form as any}
+          parentName={field.layoutOnly ? parentName : name}
+          floatingTextLabels={floatingTextLabels}
+        />
       </div>
     );
 
@@ -136,9 +154,24 @@ export function FormFromField<T extends Record<string, any>>({
       name={name}
       rules={field.rules as any}
       disabled={field.disabled}
-      render={({ field: f }) => (
-        <FormItem>
-          {field.label && <FormLabel>{field.label}</FormLabel>}
+      render={({ field: f, fieldState }) => {
+        const floatingTextLabel = floatingTextLabels && field.type === FormFieldType.Text && Boolean(field.label);
+        const textInputClassName = [field.className, floatingTextLabel && 'registration-floating-text-control']
+          .filter(Boolean)
+          .join(' ');
+
+        return (
+        <FormItem
+          className={floatingTextLabel ? 'registration-floating-text-field' : undefined}
+          data-field-name={String(field.name)}
+          data-invalid={fieldState.invalid ? 'true' : 'false'}
+          data-filled={floatingTextLabel ? (f.value != null && f.value !== '' ? 'true' : 'false') : undefined}
+        >
+          {field.label && (
+            <FormLabel className={floatingTextLabel ? 'registration-floating-text-label' : undefined}>
+              {field.label}
+            </FormLabel>
+          )}
 
           {field.type === FormFieldType.Date ? (
             <FormControl>
@@ -155,10 +188,10 @@ export function FormFromField<T extends Record<string, any>>({
           ) : field.type === FormFieldType.Text ? (
             <FormControl>
               <Input
-                placeholder={field.placeholder}
+                placeholder={floatingTextLabel ? '' : field.placeholder}
                 {...f}
                 value={f.value ?? ''}
-                className={field.className}
+                className={textInputClassName}
                 onChange={e => (f.onChange(e), clearDependentFields(field))}
               />
             </FormControl>
@@ -172,6 +205,7 @@ export function FormFromField<T extends Record<string, any>>({
                   searchPlaceholder={field.searchPlaceholder}
                   options={field.options as any}
                   className={field.className}
+                  popoverClassName={floatingTextLabels ? 'registration-combobox-content' : undefined}
                 />
               </FormControl>
             ) : (
@@ -181,7 +215,7 @@ export function FormFromField<T extends Record<string, any>>({
                     <SelectValue placeholder={field.placeholder} />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent>
+                <SelectContent className={floatingTextLabels ? 'registration-select-content' : undefined}>
                   {field.options.map(({ label, value }) => (
                     <SelectItem key={value as any} value={value as any}>
                       {label}
@@ -191,18 +225,36 @@ export function FormFromField<T extends Record<string, any>>({
               </Select>
             )
           ) : field.type === FormFieldType.RadioCard ? (
-            <FormControl>
-              <RadioCardGroup
-                value={f.value ?? ''}
-                onChange={v => (f.onChange(v), clearDependentFields(field))}
-                className={field.className}
-                options={field.options as any}
-              />
-            </FormControl>
+            field.collapseAfterSelection && f.value != null && f.value !== '' ? (
+              <Select value={f.value} onValueChange={v => (f.onChange(v), clearDependentFields(field))}>
+                <FormControl>
+                  <SelectTrigger className={field.className}>
+                    <SelectValue placeholder={field.label ?? 'Изберете…'} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent className={floatingTextLabels ? 'registration-select-content' : undefined}>
+                  {field.options.map(({ label, value }) => (
+                    <SelectItem key={value as any} value={value as any}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <FormControl>
+                <RadioCardGroup
+                  value={f.value ?? ''}
+                  onChange={v => (f.onChange(v), clearDependentFields(field))}
+                  className={field.className}
+                  options={field.options as any}
+                />
+              </FormControl>
+            )
           ) : null}
           <FormMessage />
         </FormItem>
-      )}
+        );
+      }}
     />
   );
 }
