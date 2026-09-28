@@ -33,13 +33,9 @@ import { cn } from "@/lib/utils";
 
 function displayName(p: EventParticipant): string {
   return (
-    p.participant?.name ??
-    p.participant?.username ??
-    p.registration.logtoSubject
+    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
   );
 }
-
-const EMPTY_EVENT_PARTICIPANTS: EventParticipant[] = [];
 
 export function AdmissionPage() {
   const { eventId, event } = useScopedEvent();
@@ -54,7 +50,10 @@ export function AdmissionPage() {
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Update failed");
 
-  function updateRegistration(id: string, input: AdminRegistrationUpdate) {
+  function updateRegistration(
+    id: string,
+    input: AdminRegistrationUpdate,
+  ) {
     // The mutation is shared by all rows. Track the affected row separately so
     // a rapid second click cannot enqueue another write for the same record.
     if (pendingRegistrationIds.current.has(id)) return;
@@ -76,7 +75,7 @@ export function AdmissionPage() {
     );
   }
 
-  const rows = participants.data ?? EMPTY_EVENT_PARTICIPANTS;
+  const rows = participants.data ?? [];
   const checkedIn = rows.filter((p) => p.registration.attended).length;
 
   const filtered = useMemo(() => {
@@ -185,12 +184,9 @@ export function AdmissionPage() {
                 <Button
                   variant={r.attended ? "default" : "outline"}
                   disabled={pending || isCancelledRegistrationStatus(r.status)}
-                  onClick={() =>
-                    updateRegistration(r.id, { attended: !r.attended })
-                  }
+                  onClick={() => updateRegistration(r.id, { attended: !r.attended })}
                 >
-                  <Check />{" "}
-                  {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
+                  <Check /> {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
                 </Button>
 
                 <Button

@@ -3,6 +3,7 @@ import type {
   ParticipantProfile,
   Registration,
   RegistrationRepository,
+  RegistrationStatus,
 } from "../../core";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
@@ -23,6 +24,13 @@ interface Dependencies {
   participantDirectory: ParticipantDirectory;
 }
 
+const STATUS_ORDER: Record<RegistrationStatus, number> = {
+  confirmed: 0,
+  waitlisted: 1,
+  cancelled_by_participant: 2,
+  cancelled_by_admin: 3,
+};
+
 /**
  * Admin view: registrations for an event, each enriched with the participant's
  * Logto profile (resolved on demand through the ParticipantDirectory port).
@@ -37,6 +45,12 @@ export async function listEventParticipantsFn(
   const registrations = await registrationRepository.listByEvent(
     payload.eventId,
   );
+
+  registrations.sort((a, b) => {
+    const statusDiff = (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99);
+    if (statusDiff !== 0) return statusDiff;
+    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  });
 
   const uniqueSubjects = [
     ...new Set(

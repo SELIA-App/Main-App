@@ -26,9 +26,7 @@ export async function withCheckedTransportOptions<
 >(
   existing: Registration,
   input: T,
-  dependencies: {
-    transportOptionGroupRepository: TransportOptionGroupRepository;
-  },
+  dependencies: { transportOptionGroupRepository: TransportOptionGroupRepository },
   { enforceRequired = true }: { enforceRequired?: boolean } = {},
 ): Promise<T> {
   const touchesRoute = "transportationType" in input;

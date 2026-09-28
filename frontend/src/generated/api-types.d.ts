@@ -1422,7 +1422,7 @@ interface PhaseRepository extends GenericRepository<Phase, CreatePhaseInput> {
 interface RegistrationRepository extends GenericRepository<Registration, CreateRegistrationInput> {
     /** Current active registration, or null if the participant has none. */
     findBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
-    /** Historical administrator cancellation, which permanently blocks re-registration. */
+    /** Historical admin cancellation, which permanently blocks re-registration. */
     findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     listByEvent(eventId: string): Promise<Registration[]>;
     listBySubject(logtoSubject: string): Promise<Registration[]>;
@@ -3143,7 +3143,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3347,7 +3347,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3889,7 +3889,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     columns?: string[] | undefined;
                     filters?: {
                         roles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | undefined;
-                        status?: ("confirmed" | "cancelled" | "waitlisted")[] | undefined;
+                        status?: ("confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin")[] | undefined;
                         attended?: boolean | undefined;
                         categoryId?: string | undefined;
                         subcategoryId?: string | undefined;

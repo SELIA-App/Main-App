@@ -11,6 +11,7 @@ import {
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
   PARTICIPATION_ROLE_LABELS,
+  REGISTRATION_STATUSES,
   type EventParticipant,
   type RegistrationStatus,
 } from "@/core/entities";
@@ -36,9 +37,7 @@ import { Textarea } from "@/ui/components/ui/textarea";
 
 function displayName(p: EventParticipant): string {
   return (
-    p.participant?.name ??
-    p.participant?.username ??
-    p.registration.logtoSubject
+    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
   );
 }
 
@@ -49,6 +48,13 @@ const FILTER_LABELS: Record<string, string> = {
   cancelled_by_participant: "Cancelled by participant",
   cancelled_by_admin: "Cancelled by administrator",
   attended: "Checked in",
+};
+
+const STATUS_ORDER: Record<RegistrationStatus, number> = {
+  confirmed: 0,
+  waitlisted: 1,
+  cancelled_by_participant: 2,
+  cancelled_by_admin: 3,
 };
 
 export function ParticipantsPage() {
@@ -95,7 +101,13 @@ export function ParticipantsPage() {
       return assigned ? "assignable" : "unassigned";
     };
 
-    return (participants.data ?? []).map((p) => ({
+    const sorted = [...(participants.data ?? [])].sort((a, b) => {
+      const statusDiff = (STATUS_ORDER[a.registration.status] ?? 99) - (STATUS_ORDER[b.registration.status] ?? 99);
+      if (statusDiff !== 0) return statusDiff;
+      return new Date(a.registration.createdAt).getTime() - new Date(b.registration.createdAt).getTime();
+    });
+
+    return sorted.map((p) => ({
       id: p.registration.id,
       code: p.registration.code,
       name: displayName(p),
@@ -120,6 +132,25 @@ export function ParticipantsPage() {
     }));
   }, [participants.data, categoryName, jury.data, mySubject]);
 
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: rows.length,
+      confirmed: 0,
+      waitlisted: 0,
+      cancelled_by_participant: 0,
+      cancelled_by_admin: 0,
+    };
+    for (const r of rows) {
+      if (counts[r.status] !== undefined) counts[r.status]++;
+    }
+    return counts;
+  }, [rows]);
+
+  const activeStatus =
+    filter && REGISTRATION_STATUSES.includes(filter as RegistrationStatus)
+      ? (filter as RegistrationStatus)
+      : null;
+
   const filtered = useMemo(() => {
     let list = rows;
     if (filter === "attended") list = list.filter((r) => r.attended);
@@ -142,7 +173,16 @@ export function ParticipantsPage() {
         query={query}
         onQueryChange={setQuery}
         loading={participants.isLoading}
-        filterLabel={filter ? (FILTER_LABELS[filter] ?? filter) : undefined}
+        activeStatus={activeStatus}
+        statusCounts={statusCounts}
+        onFilterStatus={(st) =>
+          navigate({
+            to: "/admin/events/$eventSlug/participants",
+            params: { eventSlug },
+            search: st ? { filter: st } : {},
+          })
+        }
+        filterLabel={filter && !activeStatus ? (FILTER_LABELS[filter] ?? filter) : undefined}
         onClearFilter={() =>
           navigate({
             to: "/admin/events/$eventSlug/participants",

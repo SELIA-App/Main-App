@@ -28,12 +28,7 @@ export type TshirtSize = z.infer<typeof tshirtSizeSchema>;
 export const tshirtGenderSchema = z.enum(["male", "female"]);
 export type TshirtGender = z.infer<typeof tshirtGenderSchema>;
 
-export const guardianTypeSchema = z.enum([
-  "standalone",
-  "teacher",
-  "parent",
-  "other",
-]);
+export const guardianTypeSchema = z.enum(["standalone", "teacher", "parent", "other"]);
 export type GuardianType = z.infer<typeof guardianTypeSchema>;
 
 export const transportationTypeSchema = z.enum([
@@ -81,14 +76,11 @@ const cyrillicNameSchema = z
 const bulgarianPhoneNumberSchema = z.string().regex(/^08\d{8}$/);
 
 export const invoiceSchema = z.object({
-  eik: z
-    .string()
-    .regex(/^[0-9]{9,13}$/)
-    .nullish(),
+  eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),
   name: z.string().nullish(),
   address: z.string().nullish(),
   vat: z.string().nullish(),
-  mol: z.string().nullish(),
+  mol: z.string().nullish()
 });
 
 export type Invoice = z.infer<typeof invoiceSchema>;
@@ -102,7 +94,7 @@ export const paymentInfoSchema = z.object({
     .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/)
     .nullish(),
   transactionType: transactionTypeSchema.nullish(),
-  invoiceDetails: invoiceSchema.nullish(),
+  invoiceDetails: invoiceSchema.nullish()
 });
 
 export type PaymentInfo = z.infer<typeof paymentInfoSchema>;
@@ -110,7 +102,7 @@ export type PaymentInfo = z.infer<typeof paymentInfoSchema>;
 export const paymentSchema = z.object({
   all: paymentInfoSchema.nullish(),
   accommodation: paymentInfoSchema.nullish(),
-  transport: paymentInfoSchema.nullish(),
+  transport: paymentInfoSchema.nullish()
 });
 
 export type Payment = z.infer<typeof paymentSchema>;
@@ -138,15 +130,9 @@ export const registrationDataSchema = z.object({
   tshirtGender: tshirtGenderSchema.nullable(),
   guardianType: guardianTypeSchema.nullable(),
   parentName: z.string().nullable(),
-  parentPhoneNumber: z
-    .string()
-    .regex(/^\+?[\d\s\-()]+$/)
-    .nullable(),
+  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
   guardianName: z.string().nullable(),
-  guardianPhoneNumber: z
-    .string()
-    .regex(/^\+?[\d\s\-()]+$/)
-    .nullable(),
+  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
   guardianSubject: z.string().nullable(),
   transportationType: transportationTypeSchema.nullable(),
   /**
@@ -165,9 +151,7 @@ export const registrationDataSchema = z.object({
 
 export type RegistrationData = z.infer<typeof registrationDataSchema>;
 
-export const registrationSchema = baseEntitySchema.merge(
-  registrationDataSchema,
-);
+export const registrationSchema = baseEntitySchema.merge(registrationDataSchema);
 export type Registration = z.infer<typeof registrationSchema>;
 
 // Enrollment fields the caller supplies (no identity/status/attendance).
@@ -191,7 +175,7 @@ export const registrationFormBaseSchema = z.object({
   transportationType: transportationTypeSchema.nullish(),
   transportationOptions: transportationOptionsSchema.nullish(),
   accommodationType: accommodationTypeSchema.nullish(),
-  payment: paymentSchema.nullish(),
+  payment: paymentSchema.nullish()
 });
 
 export type RegistrationForm = z.infer<typeof registrationFormBaseSchema>;
@@ -199,11 +183,7 @@ export type RegistrationForm = z.infer<typeof registrationFormBaseSchema>;
 // Students compete, so they must pick a category + grade subcategory
 // (predefined). Accompanying roles (teacher/parent/…) don't need them.
 function requireCategoryForStudents(
-  value: {
-    participationRole: ParticipationRole;
-    categoryId?: unknown;
-    subcategoryId?: unknown;
-  },
+  value: { participationRole: ParticipationRole; categoryId?: unknown; subcategoryId?: unknown },
   ctx: z.RefinementCtx,
 ): void {
   if (value.participationRole !== "student") return;
@@ -247,9 +227,9 @@ function requireGrantSources(
  * invoice is opt-in ("Искам фактура") even when the school is the payer, so the
  * frontend enforces their presence only when requested.
  */
-export const registrationFormSchema = registrationFormBaseSchema
-  .superRefine(requireCategoryForStudents)
-  .superRefine(requireGrantSources);
+export const registrationFormSchema = registrationFormBaseSchema.superRefine(
+  requireCategoryForStudents,
+).superRefine(requireGrantSources);
 
 /** Participant editing their own enrollment (no status/attendance). */
 export const updateMyRegistrationSchema = registrationFormBaseSchema

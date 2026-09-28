@@ -24,9 +24,7 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
       try {
         return (
           await unwrap(
-            api.events[":eventId"].registrations.me.$get({
-              param: { eventId },
-            }),
+            api.events[":eventId"].registrations.me.$get({ param: { eventId } }),
           )
         ).registration;
       } catch (error) {

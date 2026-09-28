@@ -4,10 +4,8 @@ import type {
 } from "../../entities/registration";
 import type { GenericRepository } from "./generic-repository";
 
-export interface RegistrationRepository extends GenericRepository<
-  Registration,
-  CreateRegistrationInput
-> {
+export interface RegistrationRepository
+  extends GenericRepository<Registration, CreateRegistrationInput> {
   /** Current active registration, or null if the participant has none. */
   findBySubjectAndEvent(
     logtoSubject: string,

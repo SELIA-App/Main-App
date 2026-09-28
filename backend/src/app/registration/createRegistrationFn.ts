@@ -68,9 +68,7 @@ export async function createRegistrationFn(
     throw new EventNotFoundError();
   }
   if (event.status !== "open") {
-    throw new RegistrationClosedError(
-      "Registration is not open for this event",
-    );
+    throw new RegistrationClosedError("Registration is not open for this event");
   }
   if (event.registrationOpensAt && now < event.registrationOpensAt) {
     throw new RegistrationClosedError("Registration has not opened yet");
@@ -97,14 +95,9 @@ export async function createRegistrationFn(
   }
 
   const administrativelyCancelled =
-    await registrationRepository.findAdminCancelledBySubjectAndEvent(
-      subject,
-      eventId,
-    );
+    await registrationRepository.findAdminCancelledBySubjectAndEvent(subject, eventId);
   if (administrativelyCancelled) {
-    throw new RegistrationConflictError(
-      "An administrator cancelled this registration; you cannot register again for this event",
-    );
+    throw new RegistrationConflictError("An administrator cancelled this registration; you cannot register again for this event");
   }
 
   // Resolve the participant's global 5-digit id — allocated once, then the same

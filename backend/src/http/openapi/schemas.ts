@@ -40,27 +40,15 @@ export const companyDetailsSchema = z.object({
   name: z.string().nullable(),
   address: z.string().nullable(),
   mol: z.string().nullable(),
-  var: z.string().nullable(),
+  var: z.string().nullable()
 });
 
 export const patchProfileFieldsSchema = z.object({
-  givenName: z
-    .string()
-    .nonempty()
-    .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/)
-    .optional(),
-  middleName: z
-    .string()
-    .nonempty()
-    .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/)
-    .optional(),
-  familyName: z
-    .string()
-    .nonempty()
-    .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/)
-    .optional(),
+  givenName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
+  middleName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
+  familyName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
   birthdate: z.iso.date().optional(),
-  gender: z.enum(["male", "female"]).optional(),
+  gender: z.enum(["male", "female"]).optional()
 });
 
 /** `SchoolCity` — src/core/ports/repositories/school-repository.ts */

@@ -2,10 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
-import {
-  cancelMyRegistrationFn,
-  cancelRegistrationFn,
-} from "../../app/registration/cancelRegistrationFns";
+import { cancelMyRegistrationFn, cancelRegistrationFn } from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
@@ -18,10 +15,10 @@ import type { ServerDependencies } from "../../bootstrap/create-server-dependenc
 import {
   registrationFormSchema,
   registrationSchema,
-  adminCancelRegistrationSchema,
-  cancelMyRegistrationSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
+  adminCancelRegistrationSchema,
+  cancelMyRegistrationSchema,
 } from "../../core";
 import { exportParticipantsFn } from "../../app/registration/exportParticipantsFn";
 import { COLUMN_GROUP_LABELS } from "../../app/export/export-definition";
@@ -182,8 +179,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel your own registration",
-          description:
-            "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
+          description: "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -260,8 +256,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel a registration as an administrator",
-          description:
-            "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
+          description: "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {

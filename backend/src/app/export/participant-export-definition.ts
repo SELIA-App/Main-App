@@ -31,7 +31,8 @@ export const ROLE_LABELS: Record<ParticipationRole, string> = {
 export const STATUS_LABELS: Record<RegistrationStatus, string> = {
   confirmed: "Потвърден",
   waitlisted: "В списък на чакащи",
-  cancelled: "Отказан",
+  cancelled_by_participant: "Отказана от участника",
+  cancelled_by_admin: "Отказана от администратора",
 };
 
 export const DIET_LABELS: Record<Diet, string> = {

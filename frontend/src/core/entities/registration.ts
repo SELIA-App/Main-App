@@ -16,10 +16,7 @@ export type TransportationType =
   | "personal"
   | "organized_sofia"
   | "organized_plovdiv";
-export type OrganizedTransportationType = Exclude<
-  TransportationType,
-  "personal"
->;
+export type OrganizedTransportationType = Exclude<TransportationType, "personal">;
 /** Answers to the event's transport option groups: group id → chosen choice. */
 export type TransportationOptions = Record<string, string>;
 export type AccommodationType = "personal" | "organized";
@@ -31,9 +28,9 @@ export type RegistrationStatus =
   | "cancelled_by_admin";
 
 export type PaymentInfo = {
-  payerType?: "self" | "school" | "company" | "grant" | null;
+  payerType?: 'self' | 'school' | 'company' | 'grant' | null;
   grantSource?: string | null;
-  transactionType?: "bank-transfer" | "cash" | null;
+  transactionType?: 'bank-transfer' | 'cash' | null;
 
   invoiceDetails?: {
     eik?: string | null;
@@ -44,9 +41,7 @@ export type PaymentInfo = {
   } | null;
 };
 
-export type Payment = Partial<
-  Record<"all" | "transport" | "accommodation", PaymentInfo | null>
->;
+export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo | null>>;
 
 export interface RegistrationDto {
   id: string;
@@ -143,10 +138,7 @@ export const ORGANIZED_TRANSPORTATION_TYPES: OrganizedTransportationType[] = [
 ];
 
 /** Short route names for admin screens ("София" / "Пловдив"). */
-export const TRANSPORT_ROUTE_LABELS: Record<
-  OrganizedTransportationType,
-  string
-> = {
+export const TRANSPORT_ROUTE_LABELS: Record<OrganizedTransportationType, string> = {
   organized_sofia: "София",
   organized_plovdiv: "Пловдив",
 };

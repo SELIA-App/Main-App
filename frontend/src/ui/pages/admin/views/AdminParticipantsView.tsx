@@ -69,6 +69,9 @@ export function AdminParticipantsView({
   onQueryChange,
   loading,
   showScore,
+  activeStatus,
+  statusCounts,
+  onFilterStatus,
   filterLabel,
   onClearFilter,
   onStatusChange,
@@ -85,6 +88,9 @@ export function AdminParticipantsView({
   onQueryChange: (q: string) => void;
   loading?: boolean;
   showScore?: boolean;
+  activeStatus?: RegistrationStatus | null;
+  statusCounts?: Record<string, number>;
+  onFilterStatus?: (status: RegistrationStatus | null) => void;
   filterLabel?: string;
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
@@ -133,31 +139,84 @@ export function AdminParticipantsView({
                 onChange={(e) => onQueryChange(e.target.value)}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-semibold">Status:</span>
-              {REGISTRATION_STATUSES.map((st) => (
-                <span key={st} className="inline-flex items-center gap-1.5">
-                  <span className={cn("size-2 rounded-full", STATUS_DOT[st])} />
-                  {REGISTRATION_STATUS_LABELS[st]}
-                </span>
-              ))}
-            </div>
-            {filterLabel ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
               <button
                 type="button"
-                onClick={onClearFilter}
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-accent/70"
+                onClick={() => onFilterStatus?.(null)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
+                  !activeStatus && !filterLabel
+                    ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
+                    : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+                )}
               >
-                {filterLabel}
-                <X className="size-3" />
+                <span>Всички</span>
+                {statusCounts?.all !== undefined && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-semibold",
+                      !activeStatus && !filterLabel
+                        ? "bg-primary/20 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {statusCounts.all}
+                  </span>
+                )}
               </button>
-            ) : null}
+
+              {REGISTRATION_STATUSES.map((st) => {
+                const isSelected = activeStatus === st;
+                const count = statusCounts?.[st];
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => onFilterStatus?.(isSelected ? null : st)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
+                      isSelected
+                        ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
+                        : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[st])} />
+                    <span>{REGISTRATION_STATUS_LABELS[st]}</span>
+                    {count !== undefined && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.2 text-[10px] font-semibold",
+                          isSelected
+                            ? "bg-primary/20 text-primary"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {filterLabel && (
+                <button
+                  type="button"
+                  onClick={onClearFilter}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-semibold text-primary transition-colors hover:bg-primary/20"
+                >
+                  <span>{filterLabel}</span>
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
           </div>
           {loading ? (
             <p className="p-6 text-sm text-muted-foreground">Loading…</p>
           ) : participants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
-              No registrations for this event yet.
+              {query || activeStatus || filterLabel
+                ? "Няма намерени участници за избрания филтър."
+                : "No registrations for this event yet."}
             </p>
           ) : (
             <ul className="max-h-[560px] overflow-y-auto">
@@ -167,26 +226,36 @@ export function AdminParticipantsView({
                     type="button"
                     onClick={() => onSelect(p.id)}
                     className={cn(
-                      "flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
+                      "flex w-full items-center justify-between gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
                     )}
                   >
-                    <span
-                      title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        STATUS_DOT[p.status],
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{p.name}</span>
-                      <span className="block truncate text-sm text-muted-foreground">
-                        {p.category} · {p.role}
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <span
+                        title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          STATUS_DOT[p.status],
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate font-bold">{p.name}</span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {p.category} · {p.role}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge
+                        variant={registrationStatusBadgeVariant(p.status)}
+                        className="text-[11px] font-medium"
+                      >
+                        {REGISTRATION_STATUS_LABELS[p.status]}
+                      </Badge>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {p.code}
                       </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      {p.code}
-                    </span>
+                    </div>
                   </button>
                 </li>
               ))}
@@ -207,9 +276,7 @@ export function AdminParticipantsView({
                   <h3 className="text-xl font-extrabold leading-tight">
                     {selected.name}
                   </h3>
-                  <Badge
-                    variant={registrationStatusBadgeVariant(selected.status)}
-                  >
+                  <Badge variant={registrationStatusBadgeVariant(selected.status)}>
                     {REGISTRATION_STATUS_LABELS[selected.status]}
                   </Badge>
                 </div>
