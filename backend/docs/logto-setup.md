@@ -57,8 +57,8 @@ Not everything is scope-gated. The endpoints fall into three tiers:
 
 - **Public (no token):** the open-event catalog (`GET /events`, `GET /events/:id`,
   `GET /events/:id/categories`, `GET /events/:id/transport-options`),
-  confirmed-participant statistics for open and closed events
-  (`GET /events/:idOrSlug/statistics`),
+  participant statistics — confirmed **and** waitlisted — for open and closed
+  events (`GET /events/:idOrSlug/statistics`),
   `GET /schools`, and the API docs
   (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
   scope, no role.

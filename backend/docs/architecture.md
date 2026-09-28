@@ -89,6 +89,11 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
+`GET /events/:idOrSlug/statistics` is public and is the only endpoint that
+exposes registration data without a token. It projects `confirmed` and
+`waitlisted` registrations, excludes cancelled ones, and marks each row with
+`isConfirmed`.
+
 ### Audit trail
 
 Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`

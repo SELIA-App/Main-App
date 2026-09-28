@@ -70,6 +70,8 @@ function dependencies(
     status?: Event["status"];
     eventExists?: boolean;
     registrationCount?: number;
+    /** Status assigned to each generated registration, cycling through the list. */
+    statuses?: Registration["status"][];
   } = {},
 ): ServerDependencies {
   const selectedEvent = {
@@ -79,6 +81,7 @@ function dependencies(
     eventTypeId: null,
     status: options.status ?? "open",
   } as Event;
+  const statuses = options.statuses ?? ["confirmed"];
   const registrations = Array.from(
     { length: options.registrationCount ?? 1 },
     (_, index) =>
@@ -94,7 +97,7 @@ function dependencies(
         schoolId: null,
         settlement: "София",
         attended: false,
-        status: "confirmed",
+        status: statuses[index % statuses.length]!,
       }) as Registration,
   );
 
@@ -176,6 +179,33 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     expect(
       (await request(app, `/events/${VALID_EVENT_ID}/statistics`)).status,
     ).toBe(404);
+  });
+
+  test("returns waitlisted registrations next to confirmed ones and drops cancelled ones", async () => {
+    const app = createTestApp(
+      dependencies({
+        registrationCount: 3,
+        statuses: ["confirmed", "waitlisted", "cancelled_by_participant"],
+      }),
+    );
+
+    const response = await request(
+      app,
+      `/api/events/${VALID_EVENT_ID}/statistics`,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.statistics.summary.totalParticipants).toBe(2);
+    expect(
+      body.statistics.participants.map(
+        (participant: { isConfirmed: boolean }) => participant.isConfirmed,
+      ),
+    ).toEqual([true, false]);
+    expect(
+      body.statistics.participants.map(
+        (participant: { givenName: string }) => participant.givenName,
+      ),
+    ).toEqual(["Име subject-0", "Име subject-1"]);
   });
 
   test.each(["open", "closed"] as const)(
