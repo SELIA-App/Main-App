@@ -99,13 +99,6 @@
       "when": 1790288522849,
       "tag": "0013_registration_cancellation",
       "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1790599893901,
-      "tag": "0014_jazzy_the_fallen",
-      "breakpoints": true
     }
   ]
 }
