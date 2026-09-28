@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { RegistrationStatus } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
-import { SectionCard } from "@/ui/components/ui/section-card";
 import { Eyebrow, PageTitle } from "@/ui/components/ui/typography";
 import { StatusTrack } from "@/ui/pages/participant/StatusTrack";
 
@@ -38,62 +37,77 @@ export function RegistrationDetailView({
   onCancel
 }: RegistrationDetailViewProps) {
   return (
-    <div className="space-y-6">
-      {back}
+    <div className="registration-detail space-y-7">
+      {back && <div className="registration-detail-back">{back}</div>}
 
-      {/* Status header — reference + track in one band */}
-      <header className="rounded-2xl border bg-card p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Eyebrow>Регистрация</Eyebrow>
-            <PageTitle className="mt-2">{eventName}</PageTitle>
-          </div>
-          <div className="text-right">
-            <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-              Референтен №
-            </div>
-            <div className="font-mono text-lg font-black tracking-wide">
-              {code}
-            </div>
-          </div>
-        </div>
-        <div className="mt-6 border-t pt-5">
-          <StatusTrack status={status} attended={attended} />
-        </div>
+      <header className="registration-heading space-y-3">
+        <Eyebrow>Моята регистрация</Eyebrow>
+        <PageTitle className="max-w-4xl leading-tight">{eventName}</PageTitle>
+        <p className="text-sm sm:text-base">Детайли за участието и статус на регистрацията.</p>
       </header>
 
-      {sections.map((section) =>
-        (
-          <SectionCard
-            key={section.key}
-            title={section.title}
-          >
-            <dl className="divide-y">
-              {section.rows
-                .filter((r) => r.value)
-                .map((r) => (
-                  <div
-                    key={r.label}
-                    className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0"
-                  >
-                    <dt className="text-sm text-muted-foreground">
-                      {r.label}
-                    </dt>
-                    <dd className="text-right font-medium">{r.value}</dd>
-                  </div>
-                ))}
-            </dl>
-          </SectionCard>
-        )
-      )}
+      <div className="registration-wizard registration-detail-panel rounded-2xl border">
+        <div className="flex flex-col lg:flex-row">
+          <aside className="registration-steps registration-detail-sidebar p-6 lg:w-64 lg:shrink-0 lg:p-7">
+            <div className="registration-detail-reference">
+              <img
+                src="/logo-selia.png"
+                alt="SELIA"
+                className="registration-detail-logo"
+              />
+              <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                Референтен №
+              </div>
+              <div className="mt-2 break-words font-sans text-2xl font-black tracking-wide">
+                {code}
+              </div>
+            </div>
+            <div className="registration-detail-status mt-6 border-t pt-6">
+              <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Статус</h2>
+              <StatusTrack status={status} attended={attended} />
+            </div>
+          </aside>
 
-      {status !== "cancelled" && (
-        <div className="pt-2">
-          <Button variant="outline" onClick={onCancel} disabled={cancelling}>
-            {cancelling ? "Отказване…" : "Откажи регистрацията"}
-          </Button>
+          <div className="registration-detail-info relative min-w-0 flex-1 bg-card p-6 lg:p-10">
+          {sections.map((section) =>
+            (
+              <section
+                key={section.key}
+                aria-labelledby={`detail-section-${section.key}`}
+                className="registration-detail-section"
+              >
+                <h2 id={`detail-section-${section.key}`} className="mb-5 text-xl font-extrabold tracking-tight">
+                  {section.title}
+                </h2>
+                <dl className="divide-y">
+                  {section.rows
+                    .filter((r) => r.value)
+                    .map((r) => (
+                      <div
+                        key={r.label}
+                        className="grid gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6"
+                      >
+                        <dt className="text-sm text-muted-foreground">
+                          {r.label}
+                        </dt>
+                        <dd className="min-w-0 break-words font-medium sm:text-right">{r.value}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </section>
+            )
+          )}
+
+          {status !== "cancelled" && onCancel && (
+            <div className="border-t pt-6">
+              <Button className="min-h-11 w-full whitespace-normal sm:w-auto" variant="destructive" onClick={onCancel} disabled={cancelling}>
+                {cancelling ? "Отказване…" : "Откажи регистрацията"}
+              </Button>
+            </div>
+          )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

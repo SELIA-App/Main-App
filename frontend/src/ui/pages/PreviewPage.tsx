@@ -122,7 +122,7 @@ export function PreviewPage() {
   );
 
   return (
-    <RegistrationLayout>
+    <RegistrationLayout photoBackground={screen === "detail"} recitalTheme={screen === "detail"}>
       <div className="mb-8 flex flex-wrap gap-2 rounded-xl border border-dashed bg-card/50 p-2">
         {SCREENS.map((s) => (
           <Button

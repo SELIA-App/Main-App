@@ -6,6 +6,7 @@ import { useCancelMyRegistration, useMyRegistration } from '@/application/regist
 import { useSchoolsByCity } from '@/application/schools';
 import {
   DIET_LABELS,
+  TRANSPORT_ROUTE_LABELS,
   type CategoryDto,
   type PaymentInfo,
   type ParticipantProfileDto,
@@ -24,7 +25,7 @@ import { useMyProfile } from '@/application/me';
 import { useTransportOptions } from '@/application/transportOptions';
 import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
-import { accommodationLabel, payerLabel, roleLabel, transactionLabel, TRANSPORT_LABELS } from '../components/accommodation/labels';
+import { accommodationLabel, payerLabel, roleLabel, transactionLabel } from '../components/accommodation/labels';
 import { resolveSubcategory } from './register/registerForm';
 
 export function RegistrationDetailPage() {
@@ -38,7 +39,7 @@ export function RegistrationDetailPage() {
 
   if (!isAuthenticated) {
     return (
-      <RegistrationLayout>
+      <RegistrationLayout photoBackground recitalTheme>
         <EmptyState
           icon={LogIn}
           title='Влезте в акаунта си'
@@ -51,7 +52,7 @@ export function RegistrationDetailPage() {
 
   if (reg.isLoading || events.isLoading || profile.isLoading) {
     return (
-      <RegistrationLayout>
+      <RegistrationLayout photoBackground recitalTheme>
         <div className='space-y-4'>
           <Skeleton className='h-32 w-full' />
           <Skeleton className='h-48 w-full' />
@@ -62,7 +63,7 @@ export function RegistrationDetailPage() {
 
   if (!reg.data) {
     return (
-      <RegistrationLayout>
+      <RegistrationLayout photoBackground recitalTheme>
         <EmptyState
           icon={Inbox}
           title='Регистрацията не е намерена'
@@ -78,7 +79,7 @@ export function RegistrationDetailPage() {
   }
 
   return (
-    <RegistrationLayout>
+    <RegistrationLayout photoBackground recitalTheme>
       <DetailContent
         eventId={eventId}
         eventName={event?.name ?? 'Събитие'}
@@ -144,10 +145,16 @@ function getDetailSections(
 
   if (reg.participationRole === 'student')
     sections.push({
+      key: 'parent',
+      title: 'Родител',
+      rows: [
+        { label: 'Име', value: reg.parentName ?? null },
+        { label: 'Телефон', value: reg.parentPhoneNumber ?? null }
+      ]
+    }, {
       key: 'chaperone',
       title: 'Придружител',
       rows: [
-        { label: 'Родител', value: `${reg.parentName}, тел: ${reg.parentPhoneNumber}` },
         {
           label: 'Придружител',
           value: reg.guardianType === 'standalone' ? 'Ще бъда сам'
@@ -174,16 +181,31 @@ function getDetailSections(
     key: 'transport',
     title: 'Транспорт',
     rows: [
-      { label: 'Вид', value: TRANSPORT_LABELS[reg.transportationType!] }
+      {
+        label: 'Вид',
+        value: reg.transportationType == null ? 'Не е посочен'
+          : reg.transportationType === 'personal' ? 'Собствен' : 'Организиран'
+      }
     ]
   };
 
-  if (reg.transportationType !== 'personal')
-    for (const option of transportOptions.filter(o => o.transportationType === reg.transportationType))
-      transportSection.rows.push({
-        label: option.label,
-        value: reg.transportationOptions?.[option.id] ?? '-'
-      });
+  if (reg.transportationType != null && reg.transportationType !== 'personal') {
+    transportSection.rows.push({
+      label: 'Град на тръгване',
+      value: TRANSPORT_ROUTE_LABELS[reg.transportationType]
+    });
+
+    const routeOptions = transportOptions
+      .filter(option => option.transportationType === reg.transportationType)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    for (const option of routeOptions) {
+      const answer = reg.transportationOptions?.[option.id];
+      if (answer?.trim()) {
+        transportSection.rows.push({ label: option.label, value: answer });
+      }
+    }
+  }
   
   sections.push(transportSection);
 
