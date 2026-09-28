@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   CreateEventInput,
   DeleteEventInput,
@@ -29,6 +34,26 @@ export function useCategories(eventId: string | undefined) {
     queryKey: qk.categories(eventId ?? ""),
     queryFn: () => gateways.events.listCategories(eventId!),
     enabled: Boolean(eventId),
+  });
+}
+
+/**
+ * Subcategory names by id across the given categories (subcategories are
+ * only listable per category). `isLoading` until every list has resolved.
+ */
+export function useSubcategoryNames(categoryIds: string[]) {
+  return useQueries({
+    queries: categoryIds.map((categoryId) => ({
+      queryKey: qk.subcategories(categoryId),
+      queryFn: () => gateways.categories.listSubcategories(categoryId),
+    })),
+    combine: (results) => {
+      const names = new Map<string, string>();
+      for (const result of results) {
+        for (const sub of result.data ?? []) names.set(sub.id, sub.name);
+      }
+      return { names, isLoading: results.some((r) => r.isLoading) };
+    },
   });
 }
 

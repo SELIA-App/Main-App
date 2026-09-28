@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { useOperationalParticipants } from "@/application/accommodation";
-import { useCategories } from "@/application/events";
+import { useCategories, useSubcategoryNames } from "@/application/events";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -16,7 +16,8 @@ import {
   TSHIRT_LABELS,
   accommodationLabel,
   genderLabel,
-  invoiceDetailsOf,
+  invoicesOf,
+  type InvoiceDetails,
   payerSummary,
   paymentLabel,
   roleLabel,
@@ -29,6 +30,26 @@ import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+const INVOICE_FIELDS: [label: string, key: keyof InvoiceDetails][] = [
+  ["ФИРМА", "name"],
+  ["ЕИК", "eik"],
+  ["ДДС №", "vat"],
+  ["МОЛ", "mol"],
+  ["АДРЕС", "address"],
+];
+
+/** One service's five invoice columns, e.g. `ФАКТУРА ТРАНСПОРТ – ЕИК`. */
+function invoiceColumns(
+  service: string,
+  invoice: (r: OperationalParticipantDto) => InvoiceDetails | null,
+): ColumnDef<OperationalParticipantDto>[] {
+  return INVOICE_FIELDS.map(([label, key]) => ({
+    header: `ФАКТУРА ${service} – ${label}`,
+    accessorFn: (r) => invoice(r)?.[key] ?? "—",
+    cell: (info) => info.getValue<string>(),
+  }));
+}
 
 /**
  * Reads a column's declared header. Every column below uses a plain string
@@ -90,15 +111,15 @@ function accessorText(
  *
  * - **КОЙ ПЛАЩА** ← `registration.payment` (the register form's payer
  *   answers — see `payerSummary`), in its legacy position between
- *   НАСТАНЯВАНЕ and ХОТЕЛ; the **ФАКТУРА – …** columns ← the invoice details
- *   in the same JSON (`invoiceDetailsOf`)
+ *   НАСТАНЯВАНЕ and ХОТЕЛ; the **ФАКТУРА НАСТАНЯВАНЕ – …** and **ФАКТУРА
+ *   ТРАНСПОРТ – …** columns ← the invoice details in the same JSON
+ *   (`invoicesOf`) — the form collects them per service, so two companies
+ *   can be named; a shared answer fills both sets
+ * - **ПОДКАТЕГОРИЯ** ← `registration.subcategoryId`, named via the event's
+ *   categories' subcategory lists
  * - **СТАТУС НА ОБАЖДАНЕ** / **БЕЛЕЖКА** ← `logistics.callStatus` /
  *   `logistics.note` (staff-only)
  * - **ДАТА НА РЕГИСТРАЦИЯ** ← `registration.createdAt`, Europe/Sofia
- *
- * Legacy's ПОДКАТЕГОРИЯ is not shown: `registration.subcategoryId` is on the
- * row, but subcategory names are only loadable per category, which this page
- * does not otherwise fetch.
  *
  * The joined (`useEventParticipants`) data needs `manage:registrations`
  * (`canManageRegistrations`), which only the Organizer / Admin role holds —
@@ -128,6 +149,10 @@ export function AllDataPage() {
     for (const p of participants.data ?? []) map.set(p.registration.id, p);
     return map;
   }, [participants.data]);
+
+  const subcategoryName = useSubcategoryNames(
+    (categories.data ?? []).map((c) => c.id),
+  );
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -223,6 +248,14 @@ export function AllDataPage() {
     },
     { header: "КАТЕГОРИЯ", accessorFn: (r) => cat(r), cell: asText },
     {
+      header: "ПОДКАТЕГОРИЯ",
+      accessorFn: (r) =>
+        r.registration.subcategoryId
+          ? subcategoryName.names.get(r.registration.subcategoryId) ?? "—"
+          : "—",
+      cell: asText,
+    },
+    {
       header: "КЛАС",
       accessorFn: (r) => String(r.registration.grade ?? "—"),
       cell: asText,
@@ -309,31 +342,8 @@ export function AllDataPage() {
       accessorFn: (r) => formatSofiaDate(r.registration.createdAt),
       cell: asText,
     },
-    {
-      header: "ФАКТУРА – ФИРМА",
-      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.name ?? "—",
-      cell: asText,
-    },
-    {
-      header: "ЕИК",
-      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.eik ?? "—",
-      cell: asText,
-    },
-    {
-      header: "ДДС №",
-      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.vat ?? "—",
-      cell: asText,
-    },
-    {
-      header: "МОЛ",
-      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.mol ?? "—",
-      cell: asText,
-    },
-    {
-      header: "АДРЕС",
-      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.address ?? "—",
-      cell: asText,
-    },
+    ...invoiceColumns("НАСТАНЯВАНЕ", (r) => invoicesOf(r.registration.payment).accommodation),
+    ...invoiceColumns("ТРАНСПОРТ", (r) => invoicesOf(r.registration.payment).transport),
   ];
 
   // Gate on categories and the joined registrations too, not just the
@@ -341,7 +351,12 @@ export function AllDataPage() {
   // КАТЕГОРИЯ/ХРАНА/ТЕНИСКА/ТИП ПРИДРУЖИТЕЛ cell (and, in the CSV
   // export, every such value) would briefly show "—" and flip to a real
   // value once the slower query settles later.
-  if (view.isLoading || categories.isLoading || participants.isLoading) {
+  if (
+    view.isLoading ||
+    categories.isLoading ||
+    subcategoryName.isLoading ||
+    participants.isLoading
+  ) {
     return <Skeleton className="h-96 w-full" />;
   }
 

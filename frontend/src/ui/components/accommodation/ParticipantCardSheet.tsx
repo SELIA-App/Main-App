@@ -15,7 +15,7 @@ import {
   TSHIRT_LABELS,
   dash,
   genderLabel,
-  invoiceDetailsOf,
+  invoicesOf,
   payerSummary,
   paymentLabel,
 } from "./labels";
@@ -61,7 +61,17 @@ export function ParticipantCardSheet({
 
   // `registration.payment` rides on the operational row itself, so "who
   // pays" and the invoice block don't depend on the `full` join.
-  const invoice = invoiceDetailsOf(row?.registration.payment);
+  // One block for a shared answer, else one per service that asked for an
+  // invoice — the two may name different companies.
+  const invoices = invoicesOf(row?.registration.payment);
+  const invoiceBlocks = (
+    invoices.shared
+      ? [["Фактура", invoices.accommodation] as const]
+      : [
+          ["Фактура за настаняване", invoices.accommodation] as const,
+          ["Фактура за транспорт", invoices.transport] as const,
+        ]
+  ).filter(([, invoice]) => invoice !== null);
 
   const accommodation = row?.hotel
     ? row.room
@@ -150,15 +160,15 @@ export function ParticipantCardSheet({
                     value={CALL_STATUS_LABELS[row.logistics.callStatus]}
                   />
                 </div>
-                {invoice ? (
-                  <div className="space-y-3">
-                    <DefItem label="Фактура – фирма" value={dash(invoice.name)} />
-                    <DefItem label="ЕИК" value={dash(invoice.eik)} />
-                    <DefItem label="ДДС №" value={dash(invoice.vat)} />
-                    <DefItem label="МОЛ" value={dash(invoice.mol)} />
-                    <DefItem label="Адрес" value={dash(invoice.address)} />
+                {invoiceBlocks.map(([title, invoice]) => (
+                  <div key={title} className="space-y-3">
+                    <DefItem label={`${title} – фирма`} value={dash(invoice?.name)} />
+                    <DefItem label="ЕИК" value={dash(invoice?.eik)} />
+                    <DefItem label="ДДС №" value={dash(invoice?.vat)} />
+                    <DefItem label="МОЛ" value={dash(invoice?.mol)} />
+                    <DefItem label="Адрес" value={dash(invoice?.address)} />
                   </div>
-                ) : null}
+                ))}
               </div>
 
               {/* Legacy's Бележки — the staff-only note (never shown to the
