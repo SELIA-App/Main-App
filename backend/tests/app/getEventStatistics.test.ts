@@ -186,7 +186,7 @@ function fixture(options: FixtureOptions = {}) {
 }
 
 describe("getEventStatisticsFn", () => {
-  test("derives every statistic and row from confirmed registrations only", async () => {
+  test("derives every statistic and row from active registrations only", async () => {
     const programming = category("category-programming", "Програмиране");
     const art = category("category-art", "Изкуство");
     const registrations = [
@@ -231,6 +231,11 @@ describe("getEventStatisticsFn", () => {
       "subject-teacher": profile("subject-teacher", "Борис", "Борисов"),
       "subject-director": profile("subject-director", "Борис", "Ангелов"),
       "subject-parent": profile("subject-parent", "Анна", "Петрова"),
+      "subject-waitlisted": profile(
+        "subject-waitlisted",
+        "Веселина",
+        "Тодорова",
+      ),
     };
     const { dependencies } = fixture({
       registrations,
@@ -255,22 +260,23 @@ describe("getEventStatisticsFn", () => {
       slug: "sastezanie",
     });
     expect(result.summary).toEqual({
-      totalParticipants: 4,
-      schoolCount: 2,
-      settlementCount: 3,
+      totalParticipants: 5,
+      schoolCount: 3,
+      settlementCount: 4,
     });
     expect(result.byRole).toEqual([
       { role: "student", count: 1 },
       { role: "teacher", count: 1 },
       { role: "director", count: 1 },
       { role: "parent", count: 1 },
-      { role: "chaperone", count: 0 },
+      { role: "chaperone", count: 1 },
       { role: "driver", count: 0 },
     ]);
     expect(result.bySettlement).toEqual([
       { settlement: "София", count: 2 },
       { settlement: "Асеновград", count: 1 },
       { settlement: "Бургас", count: 1 },
+      { settlement: "Варна", count: 1 },
     ]);
     expect(result.categories).toEqual([
       {
@@ -289,7 +295,7 @@ describe("getEventStatisticsFn", () => {
     ]);
     expect(
       result.participants.map((participant) => participant.givenName),
-    ).toEqual(["Анна", "Борис", "Борис", "Яна"]);
+    ).toEqual(["Анна", "Борис", "Борис", "Веселина", "Яна"]);
     expect(result.participants[1]?.familyName).toBe("Ангелов");
     expect(result.participants[2]?.familyName).toBe("Борисов");
     expect(
@@ -305,12 +311,31 @@ describe("getEventStatisticsFn", () => {
       category: "teacher",
       isConfirmed: true,
     });
+    // The waitlisted chaperone is counted everywhere a confirmed one is, but
+    // flagged so the public page can mark the place as not secured.
+    expect(
+      result.participants.find((row) => row.familyName === "Тодорова"),
+    ).toEqual({
+      givenName: "Веселина",
+      middleName: null,
+      familyName: "Тодорова",
+      settlement: "Варна",
+      grade: null,
+      category: "chaperone",
+      isConfirmed: false,
+    });
     expect(
       result.participants.find((row) => row.givenName === "Яна")?.middleName,
     ).toBe("Б.");
     expect(
-      result.participants.every((row) => typeof row.isConfirmed === "boolean"),
+      result.participants
+        .filter((row) => row.familyName !== "Тодорова")
+        .every((row) => row.isConfirmed),
     ).toBe(true);
+    // Cancelled attempts are history and stay out of the public projection.
+    expect(
+      result.participants.some((row) => row.settlement === "Пловдив"),
+    ).toBe(false);
 
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("Борисовна");
@@ -332,6 +357,74 @@ describe("getEventStatisticsFn", () => {
     ]) {
       expect(serialized).not.toContain(`\"${sensitiveField}\"`);
     }
+  });
+
+  test("counts a waitlisted registration like a confirmed one but flags it", async () => {
+    const programming = category("category-programming", "Програмиране");
+    const confirmed = registration("confirmed", "student", {
+      categoryId: programming.id,
+      subcategoryId: "grades-8-9",
+      grade: 8,
+      schoolId: "school-1",
+      settlement: "София",
+    });
+    const waitlisted = registration("waitlisted", "student", {
+      status: "waitlisted",
+      categoryId: programming.id,
+      subcategoryId: "grades-8-9",
+      grade: 8,
+      schoolId: "school-1",
+      settlement: "София",
+    });
+    const { dependencies } = fixture({
+      registrations: [confirmed, waitlisted],
+      eventCategories: [programming],
+      gradeGroups: {
+        [programming.id]: [
+          gradeGroup("grades-8-9", programming.id, "8–9 клас"),
+        ],
+      },
+      profiles: {
+        "subject-confirmed": profile("subject-confirmed", "Ана", "Иванова"),
+        "subject-waitlisted": profile("subject-waitlisted", "Яна", "Иванова"),
+      },
+    });
+
+    const result = await getEventStatisticsFn(
+      { idOrSlug: EVENT_ID },
+      dependencies,
+    );
+
+    expect(result.summary).toEqual({
+      totalParticipants: 2,
+      schoolCount: 1,
+      settlementCount: 1,
+    });
+    expect(result.byRole).toEqual([
+      { role: "student", count: 2 },
+      { role: "teacher", count: 0 },
+      { role: "director", count: 0 },
+      { role: "parent", count: 0 },
+      { role: "chaperone", count: 0 },
+      { role: "driver", count: 0 },
+    ]);
+    expect(result.bySettlement).toEqual([{ settlement: "София", count: 2 }]);
+    expect(result.categories).toEqual([
+      {
+        name: "Програмиране",
+        total: 2,
+        gradeGroups: [{ name: "8–9 клас", count: 2 }],
+      },
+    ]);
+    expect(
+      result.participants.map((participant) => [
+        participant.givenName,
+        participant.isConfirmed,
+      ]),
+    ).toEqual([
+      ["Ана", true],
+      ["Яна", false],
+    ]);
   });
 
   test("uses event-owned configuration without reading type defaults", async () => {
@@ -504,7 +597,7 @@ describe("getEventStatisticsFn", () => {
     expect(artStats?.gradeGroups[0]?.count).toBe(0);
   });
 
-  test("cold request: bounds lookups while returning all 400 confirmed participants", async () => {
+  test("cold request: bounds lookups while returning all 400 active participants", async () => {
     let inFlight = 0;
     let peakConcurrency = 0;
     const lookedUpSubjects: string[] = [];
@@ -536,12 +629,17 @@ describe("getEventStatisticsFn", () => {
       dependencies,
     );
 
-    expect(result.summary.totalParticipants).toBe(400);
-    expect(result.participants).toHaveLength(400);
-    expect(lookedUpSubjects).toHaveLength(400);
-    expect(new Set(lookedUpSubjects).size).toBe(400);
-    expect(lookedUpSubjects).not.toContain("subject-waitlisted");
+    expect(result.summary.totalParticipants).toBe(401);
+    expect(result.participants).toHaveLength(401);
+    expect(lookedUpSubjects).toHaveLength(401);
+    expect(new Set(lookedUpSubjects).size).toBe(401);
+    expect(lookedUpSubjects).toContain("subject-waitlisted");
     expect(lookedUpSubjects).not.toContain("subject-cancelled");
+    expect(
+      result.participants.find(
+        (participant) => participant.givenName === "Име-subject-waitlisted",
+      )?.isConfirmed,
+    ).toBe(false);
     expect(peakConcurrency).toBeLessThanOrEqual(15);
     const names = result.participants.map(
       (participant) => participant.givenName!,
@@ -551,12 +649,13 @@ describe("getEventStatisticsFn", () => {
     );
   });
 
-  test("performs no directory lookups when there are no confirmed registrations", async () => {
+  test("performs no directory lookups when there are no active registrations", async () => {
     let calls = 0;
     const { dependencies } = fixture({
       registrations: [
-        registration("waitlisted", "student", { status: "waitlisted" }),
-        registration("cancelled", "student", { status: "cancelled_by_participant" }),
+        registration("cancelled", "student", {
+          status: "cancelled_by_participant",
+        }),
       ],
     });
     dependencies.participantDirectory = {

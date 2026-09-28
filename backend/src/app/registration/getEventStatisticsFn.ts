@@ -5,6 +5,7 @@ import {
   type ParticipantDirectory,
   type ParticipationRole,
   type RegistrationRepository,
+  type RegistrationStatus,
   type SubcategoryRepository,
 } from "../../core";
 import { mapConcurrent } from "../shared/mapConcurrent";
@@ -45,6 +46,7 @@ export interface EventStatisticsParticipant {
   grade: number | null;
   /** Category name for students; participation role code for everyone else. */
   category: string | null;
+  /** `false` for a waitlisted registration — its place is not secured yet. */
   isConfirmed: boolean;
 }
 
@@ -94,6 +96,11 @@ const roles: ParticipationRole[] = [
   "driver",
 ];
 
+/** The active set of registrations — the same statuses the partial unique indexes
+ *  on `registrations` treat as "occupying" a slot for the event. Cancelled rows
+ *  are history and are never part of the public projection. */
+const activeStatuses: RegistrationStatus[] = ["confirmed", "waitlisted"];
+
 function compareParticipantNames(
   left: EventStatisticsParticipant,
   right: EventStatisticsParticipant,
@@ -113,7 +120,9 @@ function compareParticipantNames(
 
 /**
  * Safe statistics projection for one event. Every count and participant row derives
- * from the same confirmed-only registration collection.
+ * from the same active registration collection — confirmed and waitlisted together,
+ * so the public page can tell a confirmed place from a pending one. Cancelled rows
+ * are excluded.
  */
 export async function getEventStatisticsFn(
   payload: Payload,
@@ -138,8 +147,8 @@ export async function getEventStatisticsFn(
   const registrations = await registrationRepository.listByEvent(
     event.id,
   );
-  const confirmedRegistrations = registrations.filter(
-    (registration) => registration.status === "confirmed",
+  const activeRegistrations = registrations.filter((registration) =>
+    activeStatuses.includes(registration.status),
   );
 
   const categories = await categoryRepository.listByEvent(event.id);
@@ -157,7 +166,7 @@ export async function getEventStatisticsFn(
     roles.map((role) => [role, 0]),
   );
   const settlementCounts = new Map<string, number>();
-  for (const registration of confirmedRegistrations) {
+  for (const registration of activeRegistrations) {
     roleCounts.set(
       registration.participationRole,
       (roleCounts.get(registration.participationRole) ?? 0) + 1,
@@ -173,7 +182,7 @@ export async function getEventStatisticsFn(
 
   const categoryTotals = new Map<string, number>();
   const subcategoryCounts = new Map<string, number>();
-  for (const registration of confirmedRegistrations) {
+  for (const registration of activeRegistrations) {
     if (
       registration.participationRole === "student" &&
       registration.categoryId
@@ -201,7 +210,7 @@ export async function getEventStatisticsFn(
   );
 
   const participants = await mapConcurrent(
-    confirmedRegistrations,
+    activeRegistrations,
     PARTICIPANT_LOOKUP_CONCURRENCY,
     async (registration): Promise<EventStatisticsParticipant> => {
       const participant = await participantDirectory.findById(
@@ -218,7 +227,7 @@ export async function getEventStatisticsFn(
           registration.participationRole === "student"
             ? (categoryNames.get(registration.categoryId ?? "") ?? null)
             : registration.participationRole,
-        isConfirmed: true,
+        isConfirmed: registration.status === "confirmed",
       };
     },
   );
@@ -227,14 +236,14 @@ export async function getEventStatisticsFn(
   return {
     event: { name: event.name, slug: event.slug },
     summary: {
-      totalParticipants: confirmedRegistrations.length,
+      totalParticipants: activeRegistrations.length,
       schoolCount: new Set(
-        confirmedRegistrations
+        activeRegistrations
           .map((registration) => registration.schoolId)
           .filter((schoolId): schoolId is string => schoolId !== null),
       ).size,
       settlementCount: new Set(
-        confirmedRegistrations
+        activeRegistrations
           .map((registration) => registration.settlement)
           .filter(
             (settlement): settlement is string =>

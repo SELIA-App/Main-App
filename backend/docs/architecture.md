@@ -89,6 +89,16 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
+`GET /events/:idOrSlug/statistics` is the one public projection of registration
+data, and it is what the MODX contest pages publish
+(`integrations/modx/`). It projects every **active** registration — `confirmed`
+and `waitlisted` together, the same set the partial unique indexes treat as
+occupying a slot — and reports each row's `isConfirmed`, so a published list can
+show a pending place as not yet secured. Cancelled attempts are excluded. Names
+are minimised before serialisation (given name + middle-name initial + family
+name; nothing else from the participant profile is exposed), and the Logto
+lookups behind the rows are bounded in concurrency and TTL-cached.
+
 ### Audit trail
 
 Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`
