@@ -10,14 +10,18 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import {
   ARRIVAL_STATUS_LABELS,
+  CALL_STATUS_LABELS,
   DIET_LABELS,
   TRANSPORT_LABELS,
   TSHIRT_LABELS,
   accommodationLabel,
   genderLabel,
+  invoiceDetailsOf,
+  payerSummary,
   paymentLabel,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
+import { formatSofiaDate } from "@/lib/datetime";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { matchesSearch } from "@/ui/lib/filtering";
 import { downloadCsv, toCsv } from "@/ui/lib/csv";
@@ -64,38 +68,42 @@ function accessorText(
  * Legacy has 28 columns. An earlier pass omitted five of them as "no backing
  * field" (spec §4.7), reading only the accommodation projection
  * (`useOperationalParticipants` — hotel/room/group/guardian/payment). That
- * was wrong for four of the five: `GET /events/:eventId/participants`
+ * was wrong: `GET /events/:eventId/participants`
  * (`useEventParticipants`) returns the full registration entity, which does
- * carry `diet`, `tshirtSize` and `benefactorType`/`benefactorDetails`, plus
- * enough (`participationRole` + `guardianSubject`) to honestly infer an
+ * carry `diet` and `tshirtSize`, plus enough (`participationRole` + `guardianSubject`) to honestly infer an
  * escort type. Joined here by registration id — the same join
  * `ParticipantCardSheet`/`useParticipantActionsColumn` already do for the
  * ДЕЙСТВИЯ column's Детайли sheet:
  *
  * - **ХРАНА** ← `registration.diet`
  * - **ТЕНИСКА** ← `registration.tshirtSize`
- * - **КОЙ ПЛАЩА** ← `registration.benefactorType`, with `benefactorDetails`
- *   appended in parens when present (legacy showed a free-text note, e.g. a
- *   scholarship reference, alongside the payer type)
  * - **ТИП ПРИДРУЖИТЕЛ** — legacy's родител / ръководител / самостоятелно has
  *   no exact equivalent field, so `escortType()` below infers it from
  *   `participationRole` (teacher/director/chaperone → "Ръководител", parent
- *   → "Родител") and, for a student row, from whether `guardianSubject` is
+ *   → "Родител", driver → "Шофьор на групата") and, for a student row, from whether `guardianSubject` is
  *   set (a guardian account manages the registration → "Родител"; none on
  *   file → "Самостоятелно"). This is an inference, not a literal legacy
  *   field, and is intentionally a different fact from the pre-existing РОЛЯ
  *   column (the participant's own `participationRole`, unrelabelled).
  *
- * Only **СТАТУС НА ОБАЖДАНЕ** genuinely has no backing field anywhere in this
- * API and stays omitted, not rendered empty. `НАСТАНЯВАНЕ` was never one of
- * the omitted five — it has a real backing field
- * (`registration.accommodationType`) and sits in its legacy position,
- * between АВТОБУС and КОЙ ПЛАЩА/ХОТЕЛ.
+ * These read straight off the accommodation projection (no join needed):
+ *
+ * - **КОЙ ПЛАЩА** ← `registration.payment` (the register form's payer
+ *   answers — see `payerSummary`), in its legacy position between
+ *   НАСТАНЯВАНЕ and ХОТЕЛ; the **ФАКТУРА – …** columns ← the invoice details
+ *   in the same JSON (`invoiceDetailsOf`)
+ * - **СТАТУС НА ОБАЖДАНЕ** / **БЕЛЕЖКА** ← `logistics.callStatus` /
+ *   `logistics.note` (staff-only)
+ * - **ДАТА НА РЕГИСТРАЦИЯ** ← `registration.createdAt`, Europe/Sofia
+ *
+ * Legacy's ПОДКАТЕГОРИЯ is not shown: `registration.subcategoryId` is on the
+ * row, but subcategory names are only loadable per category, which this page
+ * does not otherwise fetch.
  *
  * The joined (`useEventParticipants`) data needs `manage:registrations`
- * (`canManageRegistrations`); every operational role holds it today, but the
- * four restored columns degrade to `—` per row rather than breaking if a
- * principal ever lacks it.
+ * (`canManageRegistrations`), which only the Organizer / Admin role holds —
+ * for the hotel/bus/arrivals desks the joined columns degrade to `—` per row
+ * rather than breaking.
  *
  * CSV contract: every column below declares an `accessorFn` returning the
  * plain string that both the cell and the export show. The cell renders it
@@ -142,7 +150,7 @@ export function AllDataPage() {
       ? TRANSPORT_LABELS[r.registration.transportationType]
       : "—";
 
-  // The four restored columns below all read off `fullById` (the joined
+  // The three restored columns below all read off `fullById` (the joined
   // `useEventParticipants` registration), so each degrades to "—" per row
   // when the join hasn't resolved yet or the principal lacks
   // `manage:registrations` — never breaks, just shows unknown.
@@ -167,6 +175,8 @@ export function AllDataPage() {
     if (role === "teacher" || role === "director" || role === "chaperone") {
       return "Ръководител";
     }
+    // Legacy listed the group's driver as its own type, not as a leader.
+    if (role === "driver") return roleLabel(role);
     const full = fullById.get(r.registration.id);
     if (!full) return "—";
     return full.registration.guardianSubject ? "Родител" : "Самостоятелно";
@@ -252,6 +262,11 @@ export function AllDataPage() {
       accessorFn: (r) => accommodationLabel(r.registration.accommodationType),
       cell: asText,
     },
+    {
+      header: "КОЙ ПЛАЩА",
+      accessorFn: (r) => payerSummary(r.registration.payment),
+      cell: asText,
+    },
     { header: "ХОТЕЛ", accessorFn: (r) => r.hotel?.name ?? "—", cell: asText },
     { header: "СТАЯ", accessorFn: (r) => r.room?.label ?? "—", cell: asText },
     {
@@ -279,11 +294,51 @@ export function AllDataPage() {
       accessorFn: (r) => ARRIVAL_STATUS_LABELS[r.logistics.status],
       cell: asText,
     },
+    {
+      header: "СТАТУС НА ОБАЖДАНЕ",
+      accessorFn: (r) => CALL_STATUS_LABELS[r.logistics.callStatus],
+      cell: asText,
+    },
+    {
+      header: "БЕЛЕЖКА",
+      accessorFn: (r) => r.logistics.note ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ДАТА НА РЕГИСТРАЦИЯ",
+      accessorFn: (r) => formatSofiaDate(r.registration.createdAt),
+      cell: asText,
+    },
+    {
+      header: "ФАКТУРА – ФИРМА",
+      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.name ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ЕИК",
+      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.eik ?? "—",
+      cell: asText,
+    },
+    {
+      header: "ДДС №",
+      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.vat ?? "—",
+      cell: asText,
+    },
+    {
+      header: "МОЛ",
+      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.mol ?? "—",
+      cell: asText,
+    },
+    {
+      header: "АДРЕС",
+      accessorFn: (r) => invoiceDetailsOf(r.registration.payment)?.address ?? "—",
+      cell: asText,
+    },
   ];
 
   // Gate on categories and the joined registrations too, not just the
   // accommodation view (matches RegistryPage's convention): otherwise every
-  // КАТЕГОРИЯ/ХРАНА/ТЕНИСКА/КОЙ ПЛАЩА/ТИП ПРИДРУЖИТЕЛ cell (and, in the CSV
+  // КАТЕГОРИЯ/ХРАНА/ТЕНИСКА/ТИП ПРИДРУЖИТЕЛ cell (and, in the CSV
   // export, every such value) would briefly show "—" and flip to a real
   // value once the slower query settles later.
   if (view.isLoading || categories.isLoading || participants.isLoading) {

@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   Gavel,
+  History,
   LayoutDashboard,
   ListChecks,
   Settings,
@@ -12,7 +13,9 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { EVENT_STATUS_STYLES } from "@/core/entities";
+import { useMe } from "@/application/me";
+import { EVENT_STATUS_STYLES, type Principal } from "@/core/entities";
+import { canReadAudit } from "@/ui/components/accommodation/scopes";
 import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -25,6 +28,8 @@ const TABS: {
   label: string;
   icon: ComponentType<{ className?: string }>;
   exact?: boolean;
+  /** Hide the tab from principals who couldn't use the page anyway. */
+  visible?: (p: Principal | undefined) => boolean;
 }[] = [
   { to: "/admin/events/$eventSlug", label: "Overview", icon: LayoutDashboard, exact: true },
   { to: "/admin/events/$eventSlug/participants", label: "Participants", icon: Users },
@@ -35,6 +40,12 @@ const TABS: {
   { to: "/admin/events/$eventSlug/results", label: "Results", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Transport", icon: Bus },
   { to: "/admin/events/$eventSlug/exports", label: "Exports", icon: FileSpreadsheet },
+  {
+    to: "/admin/events/$eventSlug/audit-log",
+    label: "Audit log",
+    icon: History,
+    visible: canReadAudit,
+  },
   { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
 ];
 
@@ -46,6 +57,8 @@ const TABS: {
  */
 export function EventScopeLayout() {
   const { eventSlug, event, isLoading } = useScopedEvent();
+  const me = useMe();
+  const tabs = TABS.filter((tab) => !tab.visible || tab.visible(me.data));
 
   return (
     <div>
@@ -73,7 +86,7 @@ export function EventScopeLayout() {
       </div>
 
       <nav className="mb-6 flex flex-wrap gap-1 border-b">
-        {TABS.map(({ to, label, icon: Icon, exact }) => (
+        {tabs.map(({ to, label, icon: Icon, exact }) => (
           <Link
             key={to}
             to={to}

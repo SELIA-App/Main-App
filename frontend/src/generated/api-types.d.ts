@@ -173,6 +173,7 @@ declare const participationRoleSchema: z.ZodEnum<{
     director: "director";
     parent: "parent";
     chaperone: "chaperone";
+    driver: "driver";
 }>;
 type ParticipationRole = z.infer<typeof participationRoleSchema>;
 declare const registrationSchema: z.ZodObject<{
@@ -188,6 +189,7 @@ declare const registrationSchema: z.ZodObject<{
         director: "director";
         parent: "parent";
         chaperone: "chaperone";
+        driver: "driver";
     }>;
     categoryId: z.ZodNullable<z.ZodUUID>;
     subcategoryId: z.ZodNullable<z.ZodUUID>;
@@ -311,6 +313,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
         director: "director";
         parent: "parent";
         chaperone: "chaperone";
+        driver: "driver";
     }>;
     categoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
@@ -913,6 +916,19 @@ declare const createBusAssignmentInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateBusAssignmentInput = z.infer<typeof createBusAssignmentInputSchema>;
 
+/**
+ * Whether staff have reached a participant by phone before the event. Legacy
+ * `is_called` (0/1/2): not called yet, called but must be called again, done.
+ * Named values instead of the legacy integers, and always *set* explicitly by
+ * the caller — never cycled server-side, so two desks clicking at once can't
+ * race each other into the wrong state.
+ */
+declare const callStatusSchema: z.ZodEnum<{
+    not_called: "not_called";
+    call_again: "call_again";
+    called: "called";
+}>;
+type CallStatus = z.infer<typeof callStatusSchema>;
 declare const participantLogisticsSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -926,6 +942,12 @@ declare const participantLogisticsSchema: z.ZodObject<{
     arrivedBy: z.ZodNullable<z.ZodString>;
     badgeIssuedAt: z.ZodNullable<z.ZodDate>;
     badgeIssuedBy: z.ZodNullable<z.ZodString>;
+    callStatus: z.ZodEnum<{
+        not_called: "not_called";
+        call_again: "call_again";
+        called: "called";
+    }>;
+    note: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type ParticipantLogistics = z.infer<typeof participantLogisticsSchema>;
 declare const upsertParticipantLogisticsInputSchema: z.ZodObject<{
@@ -938,6 +960,12 @@ declare const upsertParticipantLogisticsInputSchema: z.ZodObject<{
     arrivedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     badgeIssuedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>;
     badgeIssuedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    callStatus: z.ZodOptional<z.ZodEnum<{
+        not_called: "not_called";
+        call_again: "call_again";
+        called: "called";
+    }>>;
+    note: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
 type UpsertParticipantLogisticsInput = z.infer<typeof upsertParticipantLogisticsInputSchema>;
 /**
@@ -1047,6 +1075,40 @@ declare const createTransportOptionGroupInputSchema: z.ZodObject<{
     choices: z.ZodArray<z.ZodString>;
 }, z.core.$strip>;
 type CreateTransportOptionGroupInput = z.infer<typeof createTransportOptionGroupInputSchema>;
+
+declare const auditEntrySchema: z.ZodObject<{
+    id: z.ZodString;
+    seq: z.ZodNumber;
+    eventId: z.ZodNullable<z.ZodString>;
+    registrationId: z.ZodNullable<z.ZodString>;
+    actorSubject: z.ZodString;
+    actorKind: z.ZodEnum<{
+        user: "user";
+        service: "service";
+    }>;
+    method: z.ZodString;
+    route: z.ZodString;
+    params: z.ZodRecord<z.ZodString, z.ZodString>;
+    body: z.ZodNullable<z.ZodUnknown>;
+    status: z.ZodNumber;
+    createdAt: z.ZodDate;
+}, z.core.$strip>;
+type AuditEntry = z.infer<typeof auditEntrySchema>;
+declare const createAuditEntryInputSchema: z.ZodObject<{
+    status: z.ZodNumber;
+    eventId: z.ZodNullable<z.ZodString>;
+    params: z.ZodRecord<z.ZodString, z.ZodString>;
+    registrationId: z.ZodNullable<z.ZodString>;
+    actorKind: z.ZodEnum<{
+        user: "user";
+        service: "service";
+    }>;
+    actorSubject: z.ZodString;
+    method: z.ZodString;
+    route: z.ZodString;
+    body: z.ZodNullable<z.ZodUnknown>;
+}, z.core.$strip>;
+type CreateAuditEntryInput = z.infer<typeof createAuditEntryInputSchema>;
 
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
@@ -1535,6 +1597,19 @@ interface UnitOfWork {
     run<T>(work: (scope: TransactionScope) => Promise<T>, options?: TransactionOptions): Promise<T>;
 }
 
+/** Append-only: there is deliberately no update or delete. */
+interface AuditLogRepository {
+    record(entry: CreateAuditEntryInput): Promise<AuditEntry>;
+    list(filter: {
+        eventId?: string;
+        registrationId?: string;
+        actorSubject?: string;
+        /** Only entries with `seq` below this. */
+        before?: number;
+        limit: number;
+    }): Promise<AuditEntry[]>;
+}
+
 interface RepositoryHost {
     getEventTypeRepository(databaseService: DatabaseService): EventTypeRepository;
     getEventRepository(databaseService: DatabaseService): EventRepository;
@@ -1563,6 +1638,7 @@ interface RepositoryHost {
     getTransportOptionGroupRepository(databaseService: DatabaseService): TransportOptionGroupRepository;
     getParticipantLogisticsRepository(databaseService: DatabaseService): ParticipantLogisticsRepository;
     getParticipantPaymentRepository(databaseService: DatabaseService): ParticipantPaymentRepository;
+    getAuditLogRepository(databaseService: DatabaseService): AuditLogRepository;
 }
 
 /** Where the caller stands on a participant: nothing, a draft, or finished. */
@@ -1606,6 +1682,7 @@ interface ServerDependencies {
     transportOptionGroupRepository: TransportOptionGroupRepository;
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
+    auditLogRepository: AuditLogRepository;
 }
 
 interface RequestContext {
@@ -2573,7 +2650,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $post: {
             input: {
                 json: {
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
@@ -2644,7 +2721,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -2739,7 +2816,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -2812,7 +2889,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | undefined;
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
@@ -2883,7 +2960,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
-                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | undefined;
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
@@ -2954,7 +3031,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3073,7 +3150,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3146,7 +3223,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | undefined;
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
@@ -3219,7 +3296,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
-                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | undefined;
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
@@ -3292,7 +3369,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3376,7 +3453,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -3461,7 +3538,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         code: string;
                         logtoSubject: string;
                         eventId: string;
-                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         categoryId: string | null;
                         subcategoryId: string | null;
                         grade: number | null;
@@ -3584,7 +3661,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 json: {
                     columns?: string[] | undefined;
                     filters?: {
-                        roles?: ("student" | "teacher" | "director" | "parent" | "chaperone")[] | undefined;
+                        roles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | undefined;
                         status?: ("confirmed" | "cancelled" | "waitlisted")[] | undefined;
                         attended?: boolean | undefined;
                         categoryId?: string | undefined;
@@ -4288,7 +4365,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     code: string;
                     logtoSubject: string;
                     eventId: string;
-                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
                     grade: number | null;
@@ -4858,7 +4935,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         code: string;
                         logtoSubject: string;
                         eventId: string;
-                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         categoryId: string | null;
                         subcategoryId: string | null;
                         grade: number | null;
@@ -4976,7 +5053,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             code: string;
                             logtoSubject: string;
                             eventId: string;
-                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                             categoryId: string | null;
                             subcategoryId: string | null;
                             grade: number | null;
@@ -5565,7 +5642,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             code: string;
                             logtoSubject: string;
                             eventId: string;
-                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                             categoryId: string | null;
                             subcategoryId: string | null;
                             grade: number | null;
@@ -5796,7 +5873,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             code: string;
                             logtoSubject: string;
                             eventId: string;
-                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone";
+                            participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                             categoryId: string | null;
                             subcategoryId: string | null;
                             grade: number | null;
@@ -5910,6 +5987,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             arrivedAt: string | null;
                             badgeIssuedAt: string | null;
                             status: ArrivalStatus;
+                            callStatus: CallStatus;
+                            note: string | null;
                         };
                         payment: {
                             accommodationStatus: PaymentStatus | null;
@@ -5960,6 +6039,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     arrivedBy: string | null;
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
                 };
             };
             outputFormat: "json";
@@ -5994,6 +6075,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     arrivedBy: string | null;
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
                 };
             };
             outputFormat: "json";
@@ -6028,6 +6111,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     arrivedBy: string | null;
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
                 };
             };
             outputFormat: "json";
@@ -6062,6 +6147,80 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     arrivedBy: string | null;
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/call-status": {
+        $patch: {
+            input: {
+                json: {
+                    callStatus: "not_called" | "call_again" | "called";
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/note": {
+        $patch: {
+            input: {
+                json: {
+                    note: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
                 };
             };
             outputFormat: "json";
@@ -6094,6 +6253,42 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                     recordedBy: string | null;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/audit-log": {
+        $get: {
+            input: {
+                query: {
+                    eventId?: string | undefined;
+                    registrationId?: string | undefined;
+                    actorSubject?: string | undefined;
+                    before?: string | string[] | undefined;
+                    limit?: string | string[] | undefined;
+                };
+            };
+            output: {
+                entries: {
+                    actorName: string | null;
+                    id: string;
+                    seq: number;
+                    eventId: string | null;
+                    registrationId: string | null;
+                    actorSubject: string;
+                    actorKind: "user" | "service";
+                    method: string;
+                    route: string;
+                    params: {
+                        [x: string]: string;
+                    };
+                    body: hono_utils_types.JSONValue;
+                    status: number;
+                    createdAt: string;
+                }[];
+                nextBefore: number | null;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

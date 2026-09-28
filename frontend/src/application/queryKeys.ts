@@ -51,5 +51,16 @@ export const qk = {
     ["events", eventId, "accommodation", "placement-runs"] as const,
   exportSchema: (eventId: string) =>
     ["events", eventId, "export", "participants", "schema"] as const,
+  auditLog: (filter: {
+    eventId?: string;
+    registrationId?: string;
+    actorSubject?: string;
+  }) =>
+    [
+      "audit-log",
+      filter.eventId ?? "all",
+      filter.registrationId ?? "all",
+      filter.actorSubject ?? "all",
+    ] as const,
 };
 

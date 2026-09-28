@@ -208,6 +208,28 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         )
       ).logistics;
     },
+    async setCallStatus(eventId, registrationId, callStatus) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"][
+            "call-status"
+          ].$patch({
+            param: { eventId, registrationId },
+            json: { callStatus },
+          }),
+        )
+      ).logistics;
+    },
+    async setStaffNote(eventId, registrationId, note) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"].note.$patch({
+            param: { eventId, registrationId },
+            json: { note },
+          }),
+        )
+      ).logistics;
+    },
     async setPayment(eventId, registrationId, input) {
       return (
         await unwrap(

@@ -12,6 +12,8 @@
  * fields the wire genuinely doesn't carry).
  */
 
+import type { Payment } from "./registration";
+
 /** The single status the admissioner's dropdown works in. */
 export type ArrivalStatus = "not_boarded" | "boarded" | "arrived" | "not_coming";
 
@@ -24,6 +26,21 @@ export type PaymentStatus =
   | "scholarship"
   | "paid_outbound"
   | "paid_return";
+
+/**
+ * Whether staff have reached the participant by phone before the event
+ * (legacy "СТАТУС НА ОБАЖДАНЕ", `is_called` 0/1/2). The client always sends
+ * the TARGET state — the server never cycles it — so a tri-state toggle
+ * computes the next value itself (see `nextCallStatus`).
+ */
+export type CallStatus = "not_called" | "call_again" | "called";
+
+/** The tri-state toggle's order: not_called → call_again → called → not_called. */
+export function nextCallStatus(current: CallStatus): CallStatus {
+  if (current === "not_called") return "call_again";
+  if (current === "call_again") return "called";
+  return "not_called";
+}
 
 export type TransportationType =
   | "personal"
@@ -41,6 +58,11 @@ export interface OperationalParticipantDto {
     transportationType: TransportationType | null;
     accommodationType: string | null;
     status: string;
+    subcategoryId: string | null;
+    /** The registration's "who pays" answers (payer type, invoice details). */
+    payment: Payment | null;
+    /** ISO timestamp — when the participant registered (legacy ДАТА НА РЕГИСТРАЦИЯ). */
+    createdAt: string;
   };
   /** Logto profile. Null when the directory lookup fails. */
   participant: {
@@ -66,6 +88,12 @@ export interface OperationalParticipantDto {
     arrivedAt: string | null;
     badgeIssuedAt: string | null;
     status: ArrivalStatus;
+    callStatus: CallStatus;
+    /**
+     * Staff-only free-text note (legacy "коментар" — e.g. rooming requests
+     * like "настанени заедно"). Never render it on participant-facing pages.
+     */
+    note: string | null;
   };
   payment: {
     accommodationStatus: PaymentStatus | null;

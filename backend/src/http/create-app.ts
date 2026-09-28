@@ -11,6 +11,7 @@ import {
   createAuthentication,
   createAuthGate,
 } from "./middleware/auth-middleware";
+import { createAuditMiddleware } from "./middleware/audit-middleware";
 import { createLoggerMiddleware } from "./middleware/logger-middleware";
 import { Tags } from "./openapi/helpers";
 import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
@@ -19,6 +20,7 @@ import { requestContextMiddleware } from "./middleware/request-context-middlewar
 import { accommodationHotelRoutes } from "./routes/accommodation-hotel-routes";
 import { accommodationOpsRoutes } from "./routes/accommodation-ops-routes";
 import { accommodationRoutes } from "./routes/accommodation-routes";
+import { auditRoutes } from "./routes/audit-routes";
 import { categoryRoutes } from "./routes/category-routes";
 import { eventRoutes } from "./routes/event-routes";
 import { eventTypeRoutes } from "./routes/event-type-routes";
@@ -77,6 +79,18 @@ function buildApiApp(dependencies: ServerDependencies) {
           loggerService: dependencies.loggerService,
         }),
       )
+      // Audit trail: every successful authenticated write is recorded
+      // (default-on, like the auth gate — see audit-middleware.ts).
+      .use(
+        "*",
+        createAuditMiddleware({
+          auditLogRepository: dependencies.auditLogRepository,
+          registrationRepository: dependencies.registrationRepository,
+          roomRepository: dependencies.roomRepository,
+          eventHotelRepository: dependencies.eventHotelRepository,
+          loggerService: dependencies.loggerService,
+        }),
+      )
       // Single place unexpected/domain errors are turned into responses + logged.
       .onError((error, c) => {
         const ctx = c.get("requestContext");
@@ -132,6 +146,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", accommodationRoutes(dependencies))
       .route("/", accommodationHotelRoutes(dependencies))
       .route("/", accommodationOpsRoutes(dependencies))
+      .route("/", auditRoutes(dependencies))
   );
 }
 

@@ -13,6 +13,7 @@ import { CatalogPage } from './pages/admin/CatalogPage';
 import { EventOverviewPage } from './pages/admin/EventOverviewPage';
 import { ParticipantsPage } from './pages/admin/ParticipantsPage';
 import { AdmissionPage } from './pages/admin/AdmissionPage';
+import { AuditLogPage } from './pages/admin/AuditLogPage';
 import { EventCategoriesPage } from './pages/admin/EventCategoriesPage';
 import { EventScoringPage } from './pages/admin/EventScoringPage';
 import { JuryAssignmentsPage } from './pages/admin/JuryAssignmentsPage';
@@ -152,6 +153,13 @@ const eventExportsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: 'exports',
   component: EventExportsPage
+});
+
+// Audit trail of write requests; gated on read:audit inside the page.
+const eventAuditLogRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: 'audit-log',
+  component: AuditLogPage
 });
 
 const eventSettingsRoute = createRoute({
@@ -307,6 +315,7 @@ const routeTree = rootRoute.addChildren([
       eventResultsRoute,
       eventTransportRoute,
       eventExportsRoute,
+      eventAuditLogRoute,
       eventSettingsRoute
     ])
   ]),

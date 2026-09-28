@@ -20,3 +20,47 @@ export function formatDateTime(iso: string | null | undefined): string {
 
 export const isOverAge = (birthdate: Date, age: number) =>
   new Date() >= new Date(birthdate.getFullYear() + age, birthdate.getMonth(), birthdate.getDate());
+
+/**
+ * The event's own wall clock. Staff screens show registration and audit times
+ * in Sofia time regardless of where the viewer's browser is.
+ */
+const SOFIA_TZ = 'Europe/Sofia';
+
+const sofiaParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SOFIA_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+});
+
+function partsInSofia(iso: string) {
+  const parts = Object.fromEntries(
+    sofiaParts.formatToParts(new Date(iso)).map(p => [p.type, p.value])
+  );
+  return parts as Record<'year' | 'month' | 'day' | 'hour' | 'minute' | 'second', string>;
+}
+
+/** `dd.MM.yyyy` in Europe/Sofia; `—` when absent. */
+export function formatSofiaDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const p = partsInSofia(iso);
+  return `${p.day}.${p.month}.${p.year}`;
+}
+
+/** `dd.MM.yyyy HH:mm:ss` in Europe/Sofia; `—` when absent. */
+export function formatSofiaDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const p = partsInSofia(iso);
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
+}
+
+/** The Europe/Sofia calendar day as a sortable `yyyy-MM-dd` key. */
+export function sofiaDayKey(iso: string): string {
+  const p = partsInSofia(iso);
+  return `${p.year}-${p.month}-${p.day}`;
+}

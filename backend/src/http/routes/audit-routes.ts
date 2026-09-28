@@ -1,0 +1,41 @@
+import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { listAuditLogFn } from "../../app/audit/listAuditLogFn";
+import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
+import { listAuditLogQuerySchema } from "../../core";
+import { requireScopes } from "../middleware/auth-middleware";
+import {
+  bearer,
+  errors,
+  jsonResponse,
+  Tags,
+  validateQuery,
+} from "../openapi/helpers";
+import { auditLogPageSchema } from "../openapi/schemas";
+import type { AppEnv } from "../types";
+
+/** Read side of the audit trail written by `audit-middleware.ts`. */
+export function auditRoutes(dependencies: ServerDependencies) {
+  return new Hono<AppEnv>().get(
+    "/audit-log",
+    describeRoute({
+      tags: [Tags.audit],
+      summary: "Browse the audit trail of write requests",
+      description:
+        "Requires scope `read:audit`. Newest first. Every successful " +
+        "authenticated write is recorded (self-service routes without their " +
+        "body). Page with `before` = the previous page's `nextBefore`.",
+      security: bearer,
+      responses: {
+        200: jsonResponse("A page of entries", auditLogPageSchema),
+        400: errors[400]("Invalid query parameters"),
+        401: errors[401](),
+        403: errors[403](),
+      },
+    }),
+    requireScopes("read:audit"),
+    validateQuery(listAuditLogQuerySchema, "Invalid audit log query"),
+    async (c) =>
+      c.json(await listAuditLogFn(c.req.valid("query"), dependencies)),
+  );
+}

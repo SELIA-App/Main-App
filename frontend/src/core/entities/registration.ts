@@ -5,7 +5,8 @@ export type ParticipationRole =
   | "teacher"
   | "director"
   | "parent"
-  | "chaperone";
+  | "chaperone"
+  | "driver";
 
 export type Diet = "omnivore" | "no_pork" | "vegetarian";
 export type TshirtSize = "xs" | "s" | "m" | "l" | "xl" | "xxl";
@@ -106,6 +107,7 @@ export const PARTICIPATION_ROLE_LABELS: Record<ParticipationRole, string> = {
   director: "Директор",
   parent: "Родител",
   chaperone: "Придружител",
+  driver: "Шофьор на групата",
 };
 
 export const DIET_LABELS: Record<Diet, string> = {

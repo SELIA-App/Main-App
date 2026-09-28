@@ -1,5 +1,6 @@
 import type {
   ArrivalStatus,
+  CallStatus,
   PaymentStatus,
   TransportationType,
 } from "@/core/entities/accommodation";
@@ -16,6 +17,20 @@ export const ARRIVAL_STATUS_LABELS: Record<ArrivalStatus, string> = {
   boarded: "Качен",
   arrived: "Дошъл",
   not_coming: "Няма да дойде",
+};
+
+/** Legacy "СТАТУС НА ОБАЖДАНЕ" wording (the round toggle's tooltip). */
+export const CALL_STATUS_LABELS: Record<CallStatus, string> = {
+  not_called: "Не е звъняно",
+  call_again: "Прозвънян, но трябва още веднъж",
+  called: "Прозвънян",
+};
+
+/** Legacy's red / yellow / green round toggle. */
+export const CALL_STATUS_TONE: Record<CallStatus, string> = {
+  not_called: "bg-destructive text-destructive-foreground",
+  call_again: "bg-warning text-warning-foreground",
+  called: "bg-success text-success-foreground",
 };
 
 /** Row tint per status, matching legacy: green arrived, amber boarded. */
@@ -54,6 +69,77 @@ export function payerLabel(value: string): string {
   return PAYER_LABELS[value] ?? '-';
 }
 
+type PaymentInfoLike = {
+  payerType?: string | null;
+  grantSource?: string | null;
+  invoiceDetails?: {
+    eik?: string | null;
+    name?: string | null;
+    address?: string | null;
+    vat?: string | null;
+    mol?: string | null;
+  } | null;
+} | null | undefined;
+
+type PaymentLike = {
+  all?: PaymentInfoLike;
+  accommodation?: PaymentInfoLike;
+  transport?: PaymentInfoLike;
+} | null | undefined;
+
+/**
+ * "Кой плаща" for staff screens, from `registration.payment`. The register
+ * form stores either one `all` answer or separate `accommodation`/`transport`
+ * answers, so this renders `all` alone, or both halves labelled when they
+ * were answered separately. A grant carries its source in parens. `—` when
+ * nothing was answered.
+ */
+export function payerSummary(payment: PaymentLike): string {
+  const one = (info: PaymentInfoLike): string | null => {
+    if (!info?.payerType) return null;
+    const label = payerLabel(info.payerType);
+    return info.payerType === "grant" && info.grantSource
+      ? `${label} (${info.grantSource})`
+      : label;
+  };
+  const all = one(payment?.all);
+  if (all) return all;
+  const parts = [
+    ["Настаняване", one(payment?.accommodation)],
+    ["Транспорт", one(payment?.transport)],
+  ].filter((entry): entry is [string, string] => entry[1] !== null);
+  return parts.length > 0
+    ? parts.map(([what, who]) => `${what}: ${who}`).join("; ")
+    : "—";
+}
+
+/**
+ * The first invoice-details block on the registration (`all`, then
+ * `accommodation`, then `transport`) that has any field filled in — the
+ * company the invoice is issued to. `null` when no invoice was requested.
+ */
+export function invoiceDetailsOf(payment: PaymentLike): {
+  eik: string | null;
+  name: string | null;
+  address: string | null;
+  vat: string | null;
+  mol: string | null;
+} | null {
+  for (const info of [payment?.all, payment?.accommodation, payment?.transport]) {
+    const d = info?.invoiceDetails;
+    if (d && (d.eik || d.name || d.address || d.vat || d.mol)) {
+      return {
+        eik: d.eik ?? null,
+        name: d.name ?? null,
+        address: d.address ?? null,
+        vat: d.vat ?? null,
+        mol: d.mol ?? null,
+      };
+    }
+  }
+  return null;
+}
+
 export const TRANSACTION_LABELS: Record<string, string> = {
   cash: "В брой",
   'bank-transfer': "По банков път"
@@ -70,8 +156,9 @@ export const TRANSPORT_LABELS: Record<TransportationType, string> = {
 };
 
 /**
- * Participation roles. `Шофьор на групата` exists in the legacy data but NOT in
- * this API's enum (spec §7 gap 4) — no `driver` key here on purpose.
+ * Participation roles, including legacy's `Шофьор на групата` (`driver`) —
+ * its own entry everywhere roles are listed (person-type filter, group-card
+ * adult lines), as legacy had it, never folded into "accompanying adults".
  */
 export const ROLE_LABELS: Record<string, string> = {
   student: "Ученик",
@@ -79,6 +166,7 @@ export const ROLE_LABELS: Record<string, string> = {
   director: "Директор",
   parent: "Родител",
   chaperone: "Придружител",
+  driver: "Шофьор на групата",
 };
 
 export function roleLabel(role: string): string {

@@ -5,7 +5,9 @@ import {
   setArrivalStatusFn,
   setAttendanceIntentFn,
   setBoardingFn,
+  setCallStatusFn,
   setParticipantPaymentFn,
+  setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
 import { listOperationalParticipantsFn } from "../../app/accommodation/viewFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -16,7 +18,9 @@ import {
   setArrivalStatusBodySchema,
   setAttendanceIntentBodySchema,
   setBoardingBodySchema,
+  setCallStatusBodySchema,
   setParticipantPaymentBodySchema,
+  setStaffNoteBodySchema,
 } from "../../core";
 import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
@@ -46,6 +50,13 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
     "manage:boarding",
     "manage:arrivals",
     "read:accommodation",
+  ];
+  // The desks that work the participant list itself (legacy admin / hotel /
+  // registrar): attendance intent, call status and the staff note.
+  const STAFF_DESKS = [
+    "manage:accommodation",
+    "manage:accommodation:rooms",
+    "manage:arrivals",
   ];
 
   return (
@@ -222,11 +233,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        requireAnyScope(
-          "manage:accommodation",
-          "manage:accommodation:rooms",
-          "manage:arrivals",
-        ),
+        requireAnyScope(...STAFF_DESKS),
         validateJson(setAttendanceIntentBodySchema, "Invalid attendance intent"),
         async (c) => {
           const logistics = await setAttendanceIntentFn(
@@ -234,6 +241,80 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
               eventId: c.req.param("eventId"),
               registrationId: c.req.param("registrationId"),
               willAttend: c.req.valid("json").willAttend,
+            },
+            dependencies,
+          );
+          return c.json({ logistics });
+        },
+      )
+
+      .patch(
+        "/events/:eventId/participants/:registrationId/call-status",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Record whether staff have reached a participant by phone",
+          description:
+            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
+            "`manage:arrivals`. Send the target state (`not_called` / " +
+            "`call_again` / `called`); the server never cycles it.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: envelope("State", "logistics", participantLogisticsSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+          },
+        }),
+        requireAnyScope(...STAFF_DESKS),
+        validateJson(setCallStatusBodySchema, "Invalid call status"),
+        async (c) => {
+          const logistics = await setCallStatusFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              callStatus: c.req.valid("json").callStatus,
+            },
+            dependencies,
+          );
+          return c.json({ logistics });
+        },
+      )
+
+      .patch(
+        "/events/:eventId/participants/:registrationId/note",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Set the staff-only note on a participant",
+          description:
+            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
+            "`manage:arrivals`. Free text up to 2000 characters (e.g. rooming " +
+            "requests); `null` or blank clears it. Never shown to the participant.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: envelope("State", "logistics", participantLogisticsSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+          },
+        }),
+        requireAnyScope(...STAFF_DESKS),
+        validateJson(setStaffNoteBodySchema, "Invalid note"),
+        async (c) => {
+          const logistics = await setStaffNoteFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              note: c.req.valid("json").note,
             },
             dependencies,
           );

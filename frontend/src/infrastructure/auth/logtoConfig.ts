@@ -5,7 +5,6 @@ import { env } from "@/config/env";
 // is governed by the user's Logto role.
 export const API_SCOPES = [
   "read:registrations",
-  "write:registrations",
   "manage:events",
   "delete:events",
   "manage:registrations",
@@ -18,6 +17,8 @@ export const API_SCOPES = [
   "manage:accommodation:rooms",
   "manage:boarding",
   "manage:arrivals",
+  // Audit trail (`GET /audit-log`) — the admin console's Дневник на действията.
+  "read:audit",
 ];
 
 export const logtoConfig: LogtoConfig = {

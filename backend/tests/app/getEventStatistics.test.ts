@@ -265,6 +265,7 @@ describe("getEventStatisticsFn", () => {
       { role: "director", count: 1 },
       { role: "parent", count: 1 },
       { role: "chaperone", count: 0 },
+      { role: "driver", count: 0 },
     ]);
     expect(result.bySettlement).toEqual([
       { settlement: "София", count: 2 },

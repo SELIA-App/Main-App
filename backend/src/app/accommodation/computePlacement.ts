@@ -82,10 +82,10 @@ function isOrganizedTransport(value: string | null): boolean {
 }
 
 /**
- * Roles that count as an adult accompanying the group. `participationRole` has
- * no `driver` value even though the legacy data and the hotel view both show
- * "Шофьор на групата" as its own role — a gap flagged in Phase 2, not papered
- * over here. Drivers registered as `chaperone` are counted correctly regardless.
+ * Roles that count as an adult accompanying the group. `driver` ("Шофьор на
+ * групата") is deliberately NOT one: driving the coach is not supervising the
+ * students, so a group whose only adult is its driver still gets the
+ * student-only warning.
  */
 const ACCOMPANYING_ROLES = new Set(["teacher", "director", "parent", "chaperone"]);
 

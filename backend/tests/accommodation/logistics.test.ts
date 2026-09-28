@@ -4,9 +4,15 @@ import {
   setArrivalStatusFn,
   setAttendanceIntentFn,
   setBoardingFn,
+  setCallStatusFn,
   setParticipantPaymentFn,
+  setStaffNoteFn,
 } from "../../src/app/accommodation/logisticsFns";
-import { deriveArrivalStatus } from "../../src/core";
+import {
+  deriveArrivalStatus,
+  setStaffNoteBodySchema,
+  STAFF_NOTE_MAX_LENGTH,
+} from "../../src/core";
 import { makeAccommodationDeps, registration } from "./fakes";
 
 /**
@@ -272,5 +278,68 @@ describe("setParticipantPaymentFn", () => {
     );
 
     expect(payment.transportStatus).toBeNull();
+  });
+});
+
+describe("call status and staff note", () => {
+  test("setting the call status leaves presence and the note alone", async () => {
+    const { dependencies } = setup();
+    await setArrivalStatusFn(
+      { eventId: EVENT, registrationId: "r1", status: "arrived", actor: "desk", at: AT },
+      dependencies,
+    );
+    await setStaffNoteFn(
+      { eventId: EVENT, registrationId: "r1", note: "настанени заедно" },
+      dependencies,
+    );
+    const state = await setCallStatusFn(
+      { eventId: EVENT, registrationId: "r1", callStatus: "call_again" },
+      dependencies,
+    );
+
+    expect(state.callStatus).toBe("call_again");
+    expect(state.note).toBe("настанени заедно");
+    expect(state.arrivedAt).toEqual(AT);
+  });
+
+  test("the call status is set, not cycled: repeating a write is idempotent", async () => {
+    const { dependencies } = setup();
+    const payload = { eventId: EVENT, registrationId: "r1", callStatus: "called" } as const;
+    await setCallStatusFn(payload, dependencies);
+    const state = await setCallStatusFn(payload, dependencies);
+    expect(state.callStatus).toBe("called");
+  });
+
+  test("a null note clears it", async () => {
+    const { dependencies } = setup();
+    await setStaffNoteFn({ eventId: EVENT, registrationId: "r1", note: "x" }, dependencies);
+    const state = await setStaffNoteFn(
+      { eventId: EVENT, registrationId: "r1", note: null },
+      dependencies,
+    );
+    expect(state.note).toBeNull();
+  });
+
+  test("writes are refused for a registration from another event", async () => {
+    const { dependencies } = setup();
+    await expect(
+      setCallStatusFn(
+        { eventId: EVENT, registrationId: "r2", callStatus: "called" },
+        dependencies,
+      ),
+    ).rejects.toThrow("Registration not found in this event");
+    await expect(
+      setStaffNoteFn({ eventId: EVENT, registrationId: "r2", note: "x" }, dependencies),
+    ).rejects.toThrow("Registration not found in this event");
+  });
+
+  test("the note body trims, collapses blank to null and caps its length", () => {
+    expect(setStaffNoteBodySchema.parse({ note: "  стая 12  " }).note).toBe("стая 12");
+    expect(setStaffNoteBodySchema.parse({ note: "   " }).note).toBeNull();
+    expect(setStaffNoteBodySchema.parse({ note: null }).note).toBeNull();
+    expect(
+      setStaffNoteBodySchema.safeParse({ note: "a".repeat(STAFF_NOTE_MAX_LENGTH + 1) })
+        .success,
+    ).toBe(false);
   });
 });

@@ -91,6 +91,7 @@ const roles: ParticipationRole[] = [
   "director",
   "parent",
   "chaperone",
+  "driver",
 ];
 
 function compareParticipantNames(

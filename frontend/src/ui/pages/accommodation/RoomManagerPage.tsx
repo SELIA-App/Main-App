@@ -441,18 +441,41 @@ export function RoomManagerPage() {
                                 ? "bg-muted text-muted-foreground"
                                 : "bg-secondary text-secondary-foreground"
                           } ${isPending ? "opacity-50" : ""}`}
-                          title={
+                          title={[
                             room
                               ? `Стая ${room.label} · ${roleLabel(m.participationRole)}`
-                              : roleLabel(m.participationRole)
-                          }
+                              : roleLabel(m.participationRole),
+                            m.row?.logistics.note
+                              ? `Бележка: ${m.row.logistics.note}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join("\n")}
                         >
                           {m.row?.participant?.name ?? "—"}
                           {room ? ` · ${room.label}` : ""}
+                          {m.row?.logistics.note ? " ✎" : ""}
                         </button>
                       );
                     })}
                   </div>
+                  {/* Staff notes (legacy коментар) — the rooming requests
+                      the receptionist honours, e.g. "настанени заедно".
+                      Read-only here; written from Участници/Регистратура. */}
+                  {members.some((m) => m.row?.logistics.note) ? (
+                    <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
+                      {members
+                        .filter((m) => m.row?.logistics.note)
+                        .map((m) => (
+                          <li key={m.registrationId} className="break-words">
+                            <span className="font-medium">
+                              {m.row?.participant?.name ?? "—"}:
+                            </span>{" "}
+                            {m.row?.logistics.note}
+                          </li>
+                        ))}
+                    </ul>
+                  ) : null}
                 </article>
               );
             })}
@@ -620,6 +643,11 @@ export function RoomManagerPage() {
                                 <div className="truncate text-[10px] text-muted-foreground">
                                   {occupantRow.school.name} -{" "}
                                   {occupantRow.school.settlement}
+                                </div>
+                              ) : null}
+                              {occupantRow?.logistics.note ? (
+                                <div className="break-words text-[10px] text-muted-foreground italic">
+                                  {occupantRow.logistics.note}
                                 </div>
                               ) : null}
                             </div>

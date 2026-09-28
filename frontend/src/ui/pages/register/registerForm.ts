@@ -35,7 +35,7 @@ import {
   Utensils
 } from 'lucide-react';
 
-export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'chaperone'] as const;
+export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'chaperone', 'driver'] as const;
 
 export const ShirtSize = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
 export const ShirtGender = ['male', 'female'] as const;
@@ -416,7 +416,8 @@ export const getRegistrationFormFields = (
                   { label: 'Учител', value: 'teacher', icon: GraduationCap },
                   { label: 'Директор', value: 'director', icon: Landmark },
                   { label: 'Родител', value: 'parent', icon: HandHeart },
-                  { label: 'Придружител', value: 'chaperone', icon: ShieldUser }
+                  { label: 'Придружител', value: 'chaperone', icon: ShieldUser },
+                  { label: 'Шофьор на групата', value: 'driver', icon: Bus }
                 ] as const)
               : [])
           ]

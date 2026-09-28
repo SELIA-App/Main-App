@@ -1,0 +1,162 @@
+import { createMiddleware } from "hono/factory";
+import { routePath } from "hono/route";
+import type {
+  AuditLogRepository,
+  EventHotelRepository,
+  LoggerService,
+  RegistrationRepository,
+  RoomRepository,
+} from "../../core";
+import type { AppEnv } from "../types";
+
+interface Dependencies {
+  auditLogRepository: AuditLogRepository;
+  registrationRepository: RegistrationRepository;
+  roomRepository: RoomRepository;
+  eventHotelRepository: EventHotelRepository;
+  loggerService: LoggerService;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const asUuid = (value: string | undefined): string | null =>
+  value && UUID.test(value) ? value : null;
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** Bodies larger than this are recorded as `{ truncated: true, bytes }`. */
+const MAX_BODY_BYTES = 16_384;
+
+/**
+ * Writes that are recorded **without their body**. These are self-service
+ * routes: their payload is the caller's own profile / enrollment data, which
+ * belongs in Logto (or the registration row) — not copied into an audit table.
+ * The fact that the write happened, and by whom, is still recorded.
+ * Paths are route patterns relative to the API mount.
+ */
+const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
+  { method: "POST", path: /^\/events\/:eventId\/registrations$/ },
+  { method: "*", path: /^\/events\/:eventId\/registrations\/me$/ },
+  { method: "*", path: /^\/me(\/|$)/ },
+];
+
+/**
+ * Writes that are not recorded at all: POSTs that compute something without
+ * changing state.
+ */
+const NOT_AUDITED: { method: string; path: RegExp }[] = [
+  {
+    method: "POST",
+    path: /^\/events\/:eventId\/accommodation\/placement-preview$/,
+  },
+];
+
+function matches(
+  list: { method: string; path: RegExp }[],
+  method: string,
+  route: string,
+): boolean {
+  return list.some(
+    (entry) =>
+      (entry.method === "*" || entry.method === method) &&
+      entry.path.test(route),
+  );
+}
+
+async function readBody(c: {
+  req: { json: () => Promise<unknown> };
+}): Promise<unknown> {
+  // Hono caches the parsed body, so this re-reads what the validator already
+  // parsed rather than consuming the stream a second time.
+  const body = await c.req.json().catch(() => null);
+  if (body === null || body === undefined) return null;
+  const bytes = JSON.stringify(body).length;
+  return bytes > MAX_BODY_BYTES ? { truncated: true, bytes } : body;
+}
+
+/**
+ * Which event and registration an entry is about, so the viewer can filter by
+ * them. Taken from the path where the route names them; for the few staff
+ * routes that address a row by its own id (`PATCH /registrations/:id`,
+ * `/rooms/:roomId…`) the event is looked up, because "everything that happened
+ * in this event" is the question the log exists to answer.
+ */
+async function resolveTarget(
+  route: string,
+  params: Record<string, string>,
+  dependencies: Dependencies,
+): Promise<{ eventId: string | null; registrationId: string | null }> {
+  let eventId =
+    asUuid(params.eventId) ??
+    (route.startsWith("/events/:id") ? asUuid(params.id) : null);
+  const registrationId =
+    asUuid(params.registrationId) ??
+    (route.startsWith("/registrations/:id") ? asUuid(params.id) : null);
+
+  if (!eventId && registrationId) {
+    const registration =
+      await dependencies.registrationRepository.get(registrationId);
+    eventId = registration?.eventId ?? null;
+  }
+  const roomId = asUuid(params.roomId);
+  if (!eventId && roomId) {
+    const room = await dependencies.roomRepository.get(roomId);
+    const eventHotel = room
+      ? await dependencies.eventHotelRepository.get(room.eventHotelId)
+      : null;
+    eventId = eventHotel?.eventId ?? null;
+  }
+  return { eventId, registrationId };
+}
+
+/**
+ * The audit trail (legacy "Дневник на действията"), applied once for the whole
+ * API right after authentication. Like the auth gate it is **default-on**:
+ * every successful authenticated write is recorded, so a new route is audited
+ * without anyone remembering to call a logger. Reads, failed requests (4xx/5xx)
+ * and anonymous requests are not recorded.
+ *
+ * The entry is written after the handler has produced its response. A failure
+ * to record is logged and swallowed — the change it describes has already been
+ * committed, and failing the request would only make the caller retry it.
+ */
+export function createAuditMiddleware(dependencies: Dependencies) {
+  const { auditLogRepository, loggerService } = dependencies;
+
+  return createMiddleware<AppEnv>(async (c, next) => {
+    await next();
+
+    const method = c.req.method;
+    const principal = c.get("principal");
+    if (!MUTATING_METHODS.has(method) || !principal) return;
+    if (c.res.status >= 400) return;
+
+    const route = routePath(c, -1).replace(/^\/api(?=\/|$)/, "") || "/";
+    if (matches(NOT_AUDITED, method, route)) return;
+
+    const params = c.req.param() as Record<string, string>;
+    try {
+      const target = await resolveTarget(route, params, dependencies);
+      await auditLogRepository.record({
+        ...target,
+        actorSubject: principal.subject,
+        actorKind: principal.type,
+        method,
+        route,
+        params,
+        body: matches(BODY_NOT_RETAINED, method, route)
+          ? null
+          : await readBody(c),
+        status: c.res.status,
+      });
+    } catch (error) {
+      loggerService.error({
+        message: "Failed to record audit entry",
+        requestId: c.get("requestContext")?.requestId,
+        method,
+        route,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+}

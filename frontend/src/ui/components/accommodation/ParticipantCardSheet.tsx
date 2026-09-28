@@ -9,11 +9,14 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import {
+  CALL_STATUS_LABELS,
   DIET_LABELS,
   TRANSPORT_LABELS,
   TSHIRT_LABELS,
   dash,
   genderLabel,
+  invoiceDetailsOf,
+  payerSummary,
   paymentLabel,
 } from "./labels";
 
@@ -31,7 +34,8 @@ function DefItem({ label, value }: { label: string; value: ReactNode }) {
 /**
  * `Картон на участник` (Task 19) — opened by the ДЕЙСТВИЯ column's Детайли
  * button. Reproduces legacy's layout: name heading, then the two-column
- * definition list grouped as legacy had it, then the invoice block.
+ * definition list grouped as legacy had it, then the invoice block, then
+ * the staff-only note (Бележки).
  *
  * Two data sources, joined by the caller (see `useParticipantActionsColumn`):
  * `row` is the page's own `OperationalParticipantDto` (hotel/room/group/
@@ -54,6 +58,10 @@ export function ParticipantCardSheet({
   const open = row !== null;
   const registration = full?.registration;
   const participant = full?.participant;
+
+  // `registration.payment` rides on the operational row itself, so "who
+  // pays" and the invoice block don't depend on the `full` join.
+  const invoice = invoiceDetailsOf(row?.registration.payment);
 
   const accommodation = row?.hotel
     ? row.room
@@ -131,12 +139,42 @@ export function ParticipantCardSheet({
                 </div>
               </div>
 
-              {/*
-                Legacy's Бележки (free-text notes) section is deliberately
-                omitted: there is no notes field anywhere in this API — the
-                same gap that keeps the ДЕЙСТВИЯ column's Коментар button
-                off this card. Recorded here, not silently dropped.
-              */}
+              <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                <div className="space-y-3">
+                  <DefItem
+                    label="Кой плаща"
+                    value={payerSummary(row.registration.payment)}
+                  />
+                  <DefItem
+                    label="Статус на обаждане"
+                    value={CALL_STATUS_LABELS[row.logistics.callStatus]}
+                  />
+                </div>
+                {invoice ? (
+                  <div className="space-y-3">
+                    <DefItem label="Фактура – фирма" value={dash(invoice.name)} />
+                    <DefItem label="ЕИК" value={dash(invoice.eik)} />
+                    <DefItem label="ДДС №" value={dash(invoice.vat)} />
+                    <DefItem label="МОЛ" value={dash(invoice.mol)} />
+                    <DefItem label="Адрес" value={dash(invoice.address)} />
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Legacy's Бележки — the staff-only note (never shown to the
+                  participant). Edited from the ДЕЙСТВИЯ column's Коментар. */}
+              <div className="border-t border-border pt-4">
+                <DefItem
+                  label="Бележки"
+                  value={
+                    row.logistics.note ? (
+                      <span className="whitespace-pre-wrap">{row.logistics.note}</span>
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
+              </div>
             </>
           )}
         </div>

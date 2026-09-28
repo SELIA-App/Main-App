@@ -25,6 +25,7 @@ export const ROLE_LABELS: Record<ParticipationRole, string> = {
   director: "Директор",
   parent: "Родител",
   chaperone: "Придружител",
+  driver: "Шофьор на групата",
 };
 
 export const STATUS_LABELS: Record<RegistrationStatus, string> = {
