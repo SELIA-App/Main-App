@@ -1024,22 +1024,46 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 @media (max-width: 1023px) {
   .registration-detail-status ol {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative;
+    width: 100%;
   }
 
   .registration-detail-status li {
-    position: relative;
+    position: static;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-    align-items: center;
+    flex: none;
   }
 
-  .registration-detail-status li > div {
+  .registration-detail-status li:first-child {
+    align-items: flex-start;
+  }
+
+  .registration-detail-status li:first-child > div {
     flex-direction: column;
     gap: 0.625rem;
-    width: 100%;
-    padding-inline: 0.25rem;
-    text-align: center;
+    width: auto;
+    padding-inline: 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .registration-detail-status li:last-child {
+    align-items: flex-end;
+  }
+
+  .registration-detail-status li:last-child > div {
+    flex-direction: column;
+    gap: 0.625rem;
+    width: auto;
+    padding-inline: 0;
+    align-items: flex-end;
+    text-align: right;
   }
 
   .registration-detail-status li > div > span:last-child {
@@ -1050,8 +1074,9 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   .registration-detail-status li > span {
     position: absolute;
     top: 1rem;
-    left: calc(50% + 1.25rem);
-    width: calc(100% - 2.5rem);
+    left: 2.375rem;
+    right: 2.375rem;
+    width: auto;
     height: 1px;
     margin: 0;
   }

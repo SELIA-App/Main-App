@@ -40,7 +40,7 @@ export function StatusTrack({
   ];
 
   return (
-    <ol className="flex items-center">
+    <ol className="flex items-center w-full">
       {steps.map((s, i) => (
         <li key={s.label} className="flex flex-1 items-center last:flex-none">
           <div className="flex items-center gap-2">
