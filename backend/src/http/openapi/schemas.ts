@@ -149,7 +149,7 @@ export const eventStatisticsSchema = z.object({
       settlement: z.string().nullable(),
       grade: z.number().int().nullable(),
       category: z.string().nullable(),
-      /** `false` for a waitlisted registration — its place is not secured yet. */
+      /** False for waitlisted registrations. */
       isConfirmed: z.boolean(),
     }),
   ),

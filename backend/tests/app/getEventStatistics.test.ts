@@ -311,8 +311,7 @@ describe("getEventStatisticsFn", () => {
       category: "teacher",
       isConfirmed: true,
     });
-    // The waitlisted chaperone is counted everywhere a confirmed one is, but
-    // flagged so the public page can mark the place as not secured.
+    // The waitlisted chaperone is counted, but marked as not confirmed.
     expect(
       result.participants.find((row) => row.familyName === "Тодорова"),
     ).toEqual({
@@ -332,7 +331,7 @@ describe("getEventStatisticsFn", () => {
         .filter((row) => row.familyName !== "Тодорова")
         .every((row) => row.isConfirmed),
     ).toBe(true);
-    // Cancelled attempts are history and stay out of the public projection.
+    // The cancelled student is not counted.
     expect(
       result.participants.some((row) => row.settlement === "Пловдив"),
     ).toBe(false);

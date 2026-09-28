@@ -70,7 +70,7 @@ function dependencies(
     status?: Event["status"];
     eventExists?: boolean;
     registrationCount?: number;
-    /** Registration statuses to cycle through for the generated rows. */
+    /** Status assigned to each generated registration, cycling through the list. */
     statuses?: Registration["status"][];
   } = {},
 ): ServerDependencies {

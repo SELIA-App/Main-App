@@ -23,10 +23,9 @@ export function eventStatisticsRoutes(dependencies: ServerDependencies) {
         tags: [Tags.events, Tags.registrations],
         summary: "Get event statistics",
         description:
-          "Statistics and safe participant rows for every active " +
-          "registration of the event — confirmed and waitlisted together, " +
-          "with `isConfirmed` telling the two apart. Cancelled registrations " +
-          "are excluded. No Logto token or scope is required.",
+          "Statistics and participant rows for the event's confirmed and " +
+          "waitlisted registrations. Cancelled registrations are excluded. " +
+          "No Logto token or scope is required.",
         parameters: [pathParam("idOrSlug", "Event UUID or slug.")],
         responses: {
           200: envelope(

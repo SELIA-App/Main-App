@@ -46,7 +46,7 @@ export interface EventStatisticsParticipant {
   grade: number | null;
   /** Category name for students; participation role code for everyone else. */
   category: string | null;
-  /** `false` for a waitlisted registration — its place is not secured yet. */
+  /** False for waitlisted registrations. */
   isConfirmed: boolean;
 }
 
@@ -96,9 +96,7 @@ const roles: ParticipationRole[] = [
   "driver",
 ];
 
-/** The active set of registrations — the same statuses the partial unique indexes
- *  on `registrations` treat as "occupying" a slot for the event. Cancelled rows
- *  are history and are never part of the public projection. */
+// Cancelled registrations are history, not participants: they are left out.
 const activeStatuses: RegistrationStatus[] = ["confirmed", "waitlisted"];
 
 function compareParticipantNames(
@@ -119,10 +117,8 @@ function compareParticipantNames(
 }
 
 /**
- * Safe statistics projection for one event. Every count and participant row derives
- * from the same active registration collection — confirmed and waitlisted together,
- * so the public page can tell a confirmed place from a pending one. Cancelled rows
- * are excluded.
+ * Statistics for one event. Every count and participant row comes from the same
+ * registrations: `confirmed` and `waitlisted`, but not cancelled.
  */
 export async function getEventStatisticsFn(
   payload: Payload,
