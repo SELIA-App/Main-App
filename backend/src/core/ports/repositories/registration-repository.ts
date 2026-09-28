@@ -1,20 +1,21 @@
 import type {
   CreateRegistrationInput,
   Registration,
-  RegistrationStatus,
 } from "../../entities/registration";
 import type { GenericRepository } from "./generic-repository";
 
 export interface RegistrationRepository
   extends GenericRepository<Registration, CreateRegistrationInput> {
+  /** Current active registration, or null if the participant has none. */
   findBySubjectAndEvent(
+    logtoSubject: string,
+    eventId: string,
+  ): Promise<Registration | null>;
+  /** Historical admin cancellation, which permanently blocks re-registration. */
+  findAdminCancelledBySubjectAndEvent(
     logtoSubject: string,
     eventId: string,
   ): Promise<Registration | null>;
   listByEvent(eventId: string): Promise<Registration[]>;
   listBySubject(logtoSubject: string): Promise<Registration[]>;
-  updateStatus(
-    id: string,
-    status: RegistrationStatus,
-  ): Promise<Registration | null>;
 }

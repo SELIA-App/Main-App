@@ -80,7 +80,7 @@ function toGroupable(registration: Registration): GroupableRegistration {
 
 /** Cancelled registrations don't travel, so they aren't grouped or placed. */
 function isActive(registration: Registration): boolean {
-  return registration.status !== "cancelled";
+  return registration.status !== "cancelled_by_participant" && registration.status !== "cancelled_by_admin";
 }
 
 /**

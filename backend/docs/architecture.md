@@ -151,6 +151,23 @@ rows within the same UnitOfWork transaction, alongside accommodation defaults.
 After creation, the event configuration is completely independent of the event
 type template, and `eventTypeId` is immutable (cannot be modified via update).
 All events own their category configuration directly.
+### Registration cancellation and history
+
+A registration row represents one attempt to enter an event. Cancelling it keeps
+the row and sets its status to `cancelled_by_participant` or
+`cancelled_by_admin`, along with the optional/required reason, timestamp, and
+acting Logto subject. Participants must supply a reason; administrators may
+leave it blank. Participant cancellation is available only while the
+registration period is open. Cancelled rows are immutable history and cannot be
+reactivated through the admin edit endpoint.
+
+The unique indexes on `(event_id, logto_subject)` and `(event_id, code)` apply
+only to active rows (`confirmed` and `waitlisted`). This permits a participant to
+submit a fresh registration after cancelling their own previous registration;
+the new attempt receives a new registration ID while the old row remains in the
+admin roster. An administrator-cancelled registration blocks future attempts
+for that participant and event in the registration use case. The admin
+participant projection includes both current and cancelled attempts.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -198,7 +215,7 @@ the still-open questions are in
 - **Presence is orthogonal facts, not a status enum** (`will_attend`,
   `boarded_at`, `arrived_at`), projected onto the UI's single status by
   `deriveArrivalStatus`. `will_attend = false` is a staff-set logistics flag and
-  is deliberately **not** `registrations.status = "cancelled"`.
+  is deliberately **not** either registration cancellation status.
   The same `participant_logistics` row also carries the pre-event **call status**
   (`call_status`: `not_called` / `call_again` / `called`, legacy `is_called`)
   and the staff-only **note** (`note`, e.g. rooming requests) — migration

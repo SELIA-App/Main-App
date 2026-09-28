@@ -94,6 +94,12 @@ export async function createRegistrationFn(
     throw new RegistrationConflictError();
   }
 
+  const administrativelyCancelled =
+    await registrationRepository.findAdminCancelledBySubjectAndEvent(subject, eventId);
+  if (administrativelyCancelled) {
+    throw new RegistrationConflictError("An administrator cancelled this registration; you cannot register again for this event");
+  }
+
   // Resolve the participant's global 5-digit id — allocated once, then the same
   // for this person across every event. Reused as this registration's `code`.
   const code = await participantRepository.ensureCode(subject);

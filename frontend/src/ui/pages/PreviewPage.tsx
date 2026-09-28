@@ -39,7 +39,7 @@ type ScreenKey = (typeof SCREENS)[number]["key"];
 const SAMPLE_REGS: DashboardRegItem[] = [
   { eventId: "e1", eventName: "Математика 2026", code: "SELIA-2026-4821", status: "confirmed", attended: false, categoryLabel: "Математика", roleLabel: "Ученик" },
   { eventId: "e2", eventName: "Информатика · Пролет", code: "SELIA-2026-5140", status: "waitlisted", attended: false, categoryLabel: "Programming", roleLabel: "Ученик" },
-  { eventId: "e3", eventName: "Физика 2025", code: "SELIA-2025-3007", status: "cancelled", attended: false, categoryLabel: "Физика", roleLabel: "Ученик" },
+  { eventId: "e3", eventName: "Физика 2025", code: "SELIA-2025-3007", status: "cancelled_by_participant", attended: false, categoryLabel: "Физика", roleLabel: "Ученик" },
 ];
 
 const SAMPLE_OPEN: { id: string; name: string; slug: string; status: EventStatus }[] = [
@@ -69,10 +69,10 @@ const SAMPLE_SECTIONS: DetailSection[] = [
 ];
 
 const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
-  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: true, scoreState: "assignable" },
-  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", teacherSubject: null, status: "waitlisted", attended: false, scoreState: "unassigned" },
-  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: false, scoreState: "assignable" },
-  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled", attended: false, scoreState: "no-category" },
+  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: true, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
+  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", teacherSubject: null, status: "waitlisted", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "unassigned" },
+  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
+  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled_by_admin", attended: false, cancellationReason: "Requested by school", cancelledAt: "2026-03-15T10:00:00Z", cancelledBySubject: "admin-1", cancellationActorName: "Администратор", scoreState: "no-category" },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [

@@ -3,8 +3,9 @@ import { baseEntitySchema } from "./base";
 
 export const registrationStatusSchema = z.enum([
   "confirmed",
-  "cancelled",
   "waitlisted",
+  "cancelled_by_participant",
+  "cancelled_by_admin",
 ]);
 export type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
 
@@ -143,6 +144,9 @@ export const registrationDataSchema = z.object({
   payment: paymentSchema.nullable(),
   attended: z.boolean(),
   status: registrationStatusSchema,
+  cancellationReason: z.string().nullable(),
+  cancelledAt: z.date().nullable(),
+  cancelledBySubject: z.string().nullable(),
 });
 
 export type RegistrationData = z.infer<typeof registrationDataSchema>;
@@ -237,11 +241,25 @@ export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
   .extend({
-    status: registrationStatusSchema.optional(),
+    // Cancellation must go through its dedicated action so actor/reason/time
+    // are always captured and cancelled rows cannot be reactivated by editing.
+    status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
+
+export const cancelMyRegistrationSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});
+export type CancelMyRegistration = z.infer<typeof cancelMyRegistrationSchema>;
+
+export const adminCancelRegistrationSchema = z.object({
+  reason: z.string().trim().min(3).max(1000).optional(),
+});
+export type AdminCancelRegistration = z.infer<
+  typeof adminCancelRegistrationSchema
+>;
 
 export const createRegistrationInputSchema = registrationFormBaseSchema.extend({
   logtoSubject: z.string().min(1),

@@ -36,6 +36,7 @@ function deps(code: string, groups: TransportOptionGroup[] = []) {
     } as unknown as EventRepository,
     registrationRepository: {
       findBySubjectAndEvent: async () => null,
+      findAdminCancelledBySubjectAndEvent: async () => null,
       create: async (data: Record<string, unknown>) => ({ id: "r", ...data }),
     } as unknown as RegistrationRepository,
     participantRepository: {
