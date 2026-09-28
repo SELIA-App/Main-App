@@ -1,0 +1,431 @@
+import { describe, expect, test } from "bun:test";
+import {
+  cancelMyRegistrationFn,
+  cancelRegistrationFn,
+  RegistrationCancellationError,
+} from "../../src/app/registration/cancelRegistrationFns";
+import {
+  updateRegistrationFn,
+  CancelledRegistrationImmutableError,
+} from "../../src/app/registration/updateRegistrationFn";
+import {
+  createRegistrationFn,
+  RegistrationConflictError,
+} from "../../src/app/registration/createRegistrationFn";
+import type {
+  Event,
+  EventRepository,
+  ParticipantRepository,
+  Registration,
+  RegistrationRepository,
+  TransportOptionGroupRepository,
+} from "../../src/core";
+
+const mockEvent = (overrides: Partial<Event> = {}): Event =>
+  ({
+    id: "event-1",
+    slug: "spring-2026",
+    name: "Spring 2026",
+    status: "open",
+    registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
+    registrationClosesAt: new Date("2026-09-30T23:59:59Z"),
+    startsAt: new Date("2026-10-15T00:00:00Z"),
+    endsAt: new Date("2026-10-18T00:00:00Z"),
+    eventTypeId: "type-1",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  }) as Event;
+
+const mockRegistration = (overrides: Partial<Registration> = {}): Registration =>
+  ({
+    id: "reg-1",
+    code: "12345",
+    logtoSubject: "user-1",
+    eventId: "event-1",
+    participationRole: "student",
+    categoryId: null,
+    subcategoryId: null,
+    grade: 10,
+    schoolId: null,
+    participantGroupId: null,
+    region: null,
+    settlement: null,
+    diet: null,
+    tshirtSize: null,
+    tshirtGender: null,
+    guardianType: null,
+    parentName: null,
+    parentPhoneNumber: null,
+    guardianName: null,
+    guardianPhoneNumber: null,
+    guardianSubject: null,
+    transportationType: null,
+    transportationOptions: null,
+    accommodationType: null,
+    payment: null,
+    attended: false,
+    status: "confirmed",
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
+    createdAt: new Date("2026-09-05T10:00:00Z"),
+    updatedAt: new Date("2026-09-05T10:00:00Z"),
+    ...overrides,
+  }) as Registration;
+
+describe("cancelMyRegistrationFn (participant self-service cancellation)", () => {
+  test("successfully cancels registration within the open period", async () => {
+    let updatedPayload: Partial<Registration> | null = null;
+    const reg = mockRegistration();
+    const event = mockEvent();
+    const fixedNow = new Date("2026-09-10T12:00:00Z");
+
+    const result = await cancelMyRegistrationFn(
+      {
+        subject: "user-1",
+        eventId: "event-1",
+        reason: "Cannot attend due to exams",
+        now: fixedNow,
+      },
+      {
+        registrationRepository: {
+          findBySubjectAndEvent: async () => reg,
+          update: async (_id, data) => {
+            updatedPayload = data;
+            return { ...reg, ...data } as Registration;
+          },
+        } as unknown as RegistrationRepository,
+        eventRepository: {
+          get: async () => event,
+        } as unknown as EventRepository,
+      },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.status).toBe("cancelled_by_participant");
+    expect(updatedPayload).toEqual({
+      status: "cancelled_by_participant",
+      cancellationReason: "Cannot attend due to exams",
+      cancelledAt: fixedNow,
+      cancelledBySubject: "user-1",
+    });
+  });
+
+  test("returns null when no active registration exists for the user", async () => {
+    const result = await cancelMyRegistrationFn(
+      {
+        subject: "unknown-user",
+        eventId: "event-1",
+        reason: "Changed my mind",
+      },
+      {
+        registrationRepository: {
+          findBySubjectAndEvent: async () => null,
+        } as unknown as RegistrationRepository,
+        eventRepository: {
+          get: async () => mockEvent(),
+        } as unknown as EventRepository,
+      },
+    );
+
+    expect(result).toBeNull();
+  });
+
+  test("rejects cancellation when the event is not in 'open' status", async () => {
+    await expect(
+      cancelMyRegistrationFn(
+        {
+          subject: "user-1",
+          eventId: "event-1",
+          reason: "Trying to cancel closed event",
+        },
+        {
+          registrationRepository: {
+            findBySubjectAndEvent: async () => mockRegistration(),
+          } as unknown as RegistrationRepository,
+          eventRepository: {
+            get: async () => mockEvent({ status: "closed" }),
+          } as unknown as EventRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(RegistrationCancellationError);
+  });
+
+  test("rejects cancellation before registration period has opened", async () => {
+    const beforeOpen = new Date("2026-08-30T00:00:00Z");
+
+    await expect(
+      cancelMyRegistrationFn(
+        {
+          subject: "user-1",
+          eventId: "event-1",
+          reason: "Too early",
+          now: beforeOpen,
+        },
+        {
+          registrationRepository: {
+            findBySubjectAndEvent: async () => mockRegistration(),
+          } as unknown as RegistrationRepository,
+          eventRepository: {
+            get: async () => mockEvent(),
+          } as unknown as EventRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(RegistrationCancellationError);
+  });
+
+  test("rejects cancellation after registration period has closed", async () => {
+    const afterClose = new Date("2026-10-01T00:00:00Z");
+
+    await expect(
+      cancelMyRegistrationFn(
+        {
+          subject: "user-1",
+          eventId: "event-1",
+          reason: "Too late",
+          now: afterClose,
+        },
+        {
+          registrationRepository: {
+            findBySubjectAndEvent: async () => mockRegistration(),
+          } as unknown as RegistrationRepository,
+          eventRepository: {
+            get: async () => mockEvent(),
+          } as unknown as EventRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(RegistrationCancellationError);
+  });
+});
+
+describe("cancelRegistrationFn (administrator cancellation)", () => {
+  test("successfully cancels registration with actor, timestamp and optional reason", async () => {
+    let updatedPayload: Partial<Registration> | null = null;
+    const reg = mockRegistration();
+    const fixedNow = new Date("2026-09-12T15:30:00Z");
+
+    const result = await cancelRegistrationFn(
+      {
+        id: "reg-1",
+        actorSubject: "admin-subject-123",
+        reason: "Disqualified per rule 4",
+        now: fixedNow,
+      },
+      {
+        registrationRepository: {
+          get: async () => reg,
+          update: async (_id, data) => {
+            updatedPayload = data;
+            return { ...reg, ...data } as Registration;
+          },
+        } as unknown as RegistrationRepository,
+      },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.status).toBe("cancelled_by_admin");
+    expect(updatedPayload).toEqual({
+      status: "cancelled_by_admin",
+      cancellationReason: "Disqualified per rule 4",
+      cancelledAt: fixedNow,
+      cancelledBySubject: "admin-subject-123",
+    });
+  });
+
+  test("allows admin cancellation without providing a reason", async () => {
+    let updatedPayload: Partial<Registration> | null = null;
+    const reg = mockRegistration();
+    const fixedNow = new Date("2026-09-12T15:30:00Z");
+
+    const result = await cancelRegistrationFn(
+      {
+        id: "reg-1",
+        actorSubject: "admin-subject-123",
+        now: fixedNow,
+      },
+      {
+        registrationRepository: {
+          get: async () => reg,
+          update: async (_id, data) => {
+            updatedPayload = data;
+            return { ...reg, ...data } as Registration;
+          },
+        } as unknown as RegistrationRepository,
+      },
+    );
+
+    expect(result?.cancellationReason).toBeNull();
+    expect(updatedPayload?.cancellationReason).toBeNull();
+  });
+
+  test("returns null when registration is not found", async () => {
+    const result = await cancelRegistrationFn(
+      {
+        id: "non-existent-id",
+        actorSubject: "admin-1",
+      },
+      {
+        registrationRepository: {
+          get: async () => null,
+        } as unknown as RegistrationRepository,
+      },
+    );
+
+    expect(result).toBeNull();
+  });
+
+  test("rejects cancelling a registration that was already cancelled by participant", async () => {
+    const alreadyCancelled = mockRegistration({
+      status: "cancelled_by_participant",
+      cancelledAt: new Date(),
+    });
+
+    await expect(
+      cancelRegistrationFn(
+        {
+          id: "reg-1",
+          actorSubject: "admin-1",
+        },
+        {
+          registrationRepository: {
+            get: async () => alreadyCancelled,
+          } as unknown as RegistrationRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(RegistrationCancellationError);
+  });
+
+  test("rejects cancelling a registration that was already cancelled by admin", async () => {
+    const alreadyCancelled = mockRegistration({
+      status: "cancelled_by_admin",
+      cancelledAt: new Date(),
+    });
+
+    await expect(
+      cancelRegistrationFn(
+        {
+          id: "reg-1",
+          actorSubject: "admin-1",
+        },
+        {
+          registrationRepository: {
+            get: async () => alreadyCancelled,
+          } as unknown as RegistrationRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(RegistrationCancellationError);
+  });
+});
+
+describe("updateRegistrationFn — cancelled immutability", () => {
+  test("throws CancelledRegistrationImmutableError when trying to edit participant-cancelled registration", async () => {
+    const cancelled = mockRegistration({ status: "cancelled_by_participant" });
+
+    await expect(
+      updateRegistrationFn(
+        { id: "reg-1", input: { attended: true } },
+        {
+          registrationRepository: {
+            get: async () => cancelled,
+          } as unknown as RegistrationRepository,
+          transportOptionGroupRepository: {
+            listByEvent: async () => [],
+          } as unknown as TransportOptionGroupRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(CancelledRegistrationImmutableError);
+  });
+
+  test("throws CancelledRegistrationImmutableError when trying to edit admin-cancelled registration", async () => {
+    const cancelled = mockRegistration({ status: "cancelled_by_admin" });
+
+    await expect(
+      updateRegistrationFn(
+        { id: "reg-1", input: { status: "confirmed" } },
+        {
+          registrationRepository: {
+            get: async () => cancelled,
+          } as unknown as RegistrationRepository,
+          transportOptionGroupRepository: {
+            listByEvent: async () => [],
+          } as unknown as TransportOptionGroupRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(CancelledRegistrationImmutableError);
+  });
+});
+
+describe("createRegistrationFn — re-registration policies", () => {
+  test("blocks re-registration when previously cancelled by an administrator", async () => {
+    const adminCancelled = mockRegistration({
+      status: "cancelled_by_admin",
+    });
+
+    const deps = {
+      eventRepository: {
+        get: async () => mockEvent(),
+      } as unknown as EventRepository,
+      registrationRepository: {
+        findBySubjectAndEvent: async () => null,
+        findAdminCancelledBySubjectAndEvent: async () => adminCancelled,
+      } as unknown as RegistrationRepository,
+      participantRepository: {
+        ensureCode: async () => "12345",
+      } as unknown as ParticipantRepository,
+      transportOptionGroupRepository: {
+        listByEvent: async () => [],
+      } as unknown as TransportOptionGroupRepository,
+    };
+
+    await expect(
+      createRegistrationFn(
+        {
+          subject: "user-1",
+          eventId: "event-1",
+          form: { participationRole: "student" },
+        },
+        deps,
+      ),
+    ).rejects.toThrow(RegistrationConflictError);
+  });
+
+  test("allows re-registration when previously cancelled by participant", async () => {
+    let createdRecord: Record<string, unknown> | null = null;
+
+    const deps = {
+      eventRepository: {
+        get: async () => mockEvent(),
+      } as unknown as EventRepository,
+      registrationRepository: {
+        // Active registration returns null (since cancelled_by_participant is not active)
+        findBySubjectAndEvent: async () => null,
+        // Admin cancelled returns null
+        findAdminCancelledBySubjectAndEvent: async () => null,
+        create: async (data: Record<string, unknown>) => {
+          createdRecord = data;
+          return { id: "new-reg-id", ...data } as unknown as Registration;
+        },
+      } as unknown as RegistrationRepository,
+      participantRepository: {
+        ensureCode: async () => "12345",
+      } as unknown as ParticipantRepository,
+      transportOptionGroupRepository: {
+        listByEvent: async () => [],
+      } as unknown as TransportOptionGroupRepository,
+    };
+
+    const result = await createRegistrationFn(
+      {
+        subject: "user-1",
+        eventId: "event-1",
+        form: { participationRole: "student" },
+      },
+      deps,
+    );
+
+    expect(result).not.toBeNull();
+    expect(createdRecord).not.toBeNull();
+    expect((result as Registration).code).toBe("12345");
+  });
+});
