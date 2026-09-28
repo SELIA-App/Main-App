@@ -1,9 +1,10 @@
 import { ArrowRight, Check, FileSpreadsheet, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
-
 import type { RegistrationStatus } from "@/core/entities";
 import {
+  ACTIVE_REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
   REGISTRATION_STATUSES,
+  isCancelledRegistrationStatus,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
@@ -32,8 +33,9 @@ export type ScoreState = "assignable" | "unassigned" | "no-category";
  */
 const STATUS_DOT: Record<RegistrationStatus, string> = {
   confirmed: "bg-[var(--success)]",
-  waitlisted: "bg-[var(--warning)]",
-  cancelled: "bg-[var(--destructive)]",
+  waitlisted: "bg-yellow-400 dark:bg-yellow-300 ring-1 ring-yellow-500/50",
+  cancelled_by_participant: "border border-[var(--destructive)] bg-transparent",
+  cancelled_by_admin: "bg-[var(--destructive)]",
 };
 
 export interface AdminParticipant {
@@ -47,6 +49,10 @@ export interface AdminParticipant {
   teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  cancelledBySubject: string | null;
+  cancellationActorName: string | null;
   scoreState: ScoreState;
 }
 
@@ -63,6 +69,9 @@ export function AdminParticipantsView({
   onQueryChange,
   loading,
   showScore,
+  activeStatus,
+  statusCounts,
+  onFilterStatus,
   filterLabel,
   onClearFilter,
   onStatusChange,
@@ -79,6 +88,9 @@ export function AdminParticipantsView({
   onQueryChange: (q: string) => void;
   loading?: boolean;
   showScore?: boolean;
+  activeStatus?: RegistrationStatus | null;
+  statusCounts?: Record<string, number>;
+  onFilterStatus?: (status: RegistrationStatus | null) => void;
   filterLabel?: string;
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
@@ -127,31 +139,84 @@ export function AdminParticipantsView({
                 onChange={(e) => onQueryChange(e.target.value)}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-semibold">Status:</span>
-              {REGISTRATION_STATUSES.map((st) => (
-                <span key={st} className="inline-flex items-center gap-1.5">
-                  <span className={cn("size-2 rounded-full", STATUS_DOT[st])} />
-                  {REGISTRATION_STATUS_LABELS[st]}
-                </span>
-              ))}
-            </div>
-            {filterLabel ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
               <button
                 type="button"
-                onClick={onClearFilter}
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-accent/70"
+                onClick={() => onFilterStatus?.(null)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
+                  !activeStatus && !filterLabel
+                    ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
+                    : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+                )}
               >
-                {filterLabel}
-                <X className="size-3" />
+                <span>Всички</span>
+                {statusCounts?.all !== undefined && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                      !activeStatus && !filterLabel
+                        ? "bg-primary/20 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {statusCounts.all}
+                  </span>
+                )}
               </button>
-            ) : null}
+
+              {REGISTRATION_STATUSES.map((st) => {
+                const isSelected = activeStatus === st;
+                const count = statusCounts?.[st];
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => onFilterStatus?.(isSelected ? null : st)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
+                      isSelected
+                        ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
+                        : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[st])} />
+                    <span>{REGISTRATION_STATUS_LABELS[st]}</span>
+                    {count !== undefined && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                          isSelected
+                            ? "bg-primary/20 text-primary"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {filterLabel && (
+                <button
+                  type="button"
+                  onClick={onClearFilter}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-semibold text-primary transition-colors hover:bg-primary/20"
+                >
+                  <span>{filterLabel}</span>
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
           </div>
           {loading ? (
             <p className="p-6 text-sm text-muted-foreground">Loading…</p>
           ) : participants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
-              No registrations for this event yet.
+              {query || activeStatus || filterLabel
+                ? "Няма намерени участници за избрания филтър."
+                : "No registrations for this event yet."}
             </p>
           ) : (
             <ul className="max-h-[560px] overflow-y-auto">
@@ -161,26 +226,36 @@ export function AdminParticipantsView({
                     type="button"
                     onClick={() => onSelect(p.id)}
                     className={cn(
-                      "flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
+                      "flex w-full items-center justify-between gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
                     )}
                   >
-                    <span
-                      title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        STATUS_DOT[p.status],
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{p.name}</span>
-                      <span className="block truncate text-sm text-muted-foreground">
-                        {p.category} · {p.role}
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <span
+                        title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          STATUS_DOT[p.status],
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate font-bold">{p.name}</span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {p.category} · {p.role}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge
+                        variant={registrationStatusBadgeVariant(p.status)}
+                        className="text-[11px] font-medium"
+                      >
+                        {REGISTRATION_STATUS_LABELS[p.status]}
+                      </Badge>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {p.code}
                       </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      {p.code}
-                    </span>
+                    </div>
                   </button>
                 </li>
               ))}
@@ -223,79 +298,141 @@ export function AdminParticipantsView({
                 <Row label="Category" value={selected.category} />
                 <Row label="Role" value={selected.role} />
                 {selected.teacherSubject !== null && (
-                  <Row label="Teacher subject" value={selected.teacherSubject} />
+                  <Row
+                    label="Teacher subject"
+                    value={selected.teacherSubject}
+                  />
                 )}
               </dl>
 
-              <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                  Actions
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant={selected.attended ? "default" : "outline"}
-                    size="sm"
-                    disabled={updating}
-                    onClick={() =>
-                      onToggleAttended?.(selected.id, !selected.attended)
-                    }
-                  >
-                    <Check /> {selected.attended ? "Checked in" : "Check in"}
-                  </Button>
+              {isCancelledRegistrationStatus(selected.status) && (
+                <section
+                  className={cn(
+                    "space-y-2 rounded-lg border p-4",
+                    selected.status === "cancelled_by_participant"
+                      ? "border-dashed border-destructive/40 bg-destructive/5"
+                      : "border-destructive/30 bg-destructive/10",
+                  )}
+                >
+                  <h4 className="text-sm font-bold">Cancellation details</h4>
+                  <dl className="space-y-2 text-sm">
+                    <Row
+                      label="Cancelled by"
+                      value={
+                        selected.status === "cancelled_by_participant"
+                          ? "Participant"
+                          : "Administrator"
+                      }
+                    />
+                    {selected.cancelledAt && (
+                      <Row
+                        label="Date"
+                        value={new Date(selected.cancelledAt).toLocaleString()}
+                      />
+                    )}
+                    {selected.cancellationReason && (
+                      <Row label="Reason" value={selected.cancellationReason} />
+                    )}
+                    {selected.status === "cancelled_by_admin" && (
+                      <Row
+                        label="Administrator"
+                        value={
+                          selected.cancellationActorName ??
+                          selected.cancelledBySubject ??
+                          "Unknown"
+                        }
+                      />
+                    )}
+                  </dl>
+                </section>
+              )}
 
-                  {showScore && selected.scoreState === "assignable" && (
+              {!isCancelledRegistrationStatus(selected.status) && (
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                    Actions
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
-                      variant="outline"
+                      variant={selected.attended ? "default" : "outline"}
                       size="sm"
-                      onClick={() => onScore?.(selected.id)}
-                    >
-                      <Star /> Score
-                    </Button>
-                  )}
-
-                  {showScore && selected.scoreState === "unassigned" && (
-                    <>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                            <Lock className="size-3.5" /> Can't score
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                          You're not assigned as a juror for{" "}
-                          <span className="font-semibold">
-                            {selected.category}
-                          </span>
-                          . Scoring is limited to assigned jurors — add an
-                          assignment in the Jury tab to score this participant.
-                        </TooltipContent>
-                      </Tooltip>
-                      <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                        Assign in Jury <ArrowRight />
-                      </Button>
-                    </>
-                  )}
-
-                  {showScore && selected.scoreState === "no-category" && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Lock className="size-3.5" /> No category to score
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {REGISTRATION_STATUSES.map((s) => (
-                    <Button
-                      key={s}
-                      size="sm"
-                      variant={selected.status === s ? "secondary" : "ghost"}
                       disabled={updating}
-                      onClick={() => onStatusChange?.(selected.id, s)}
+                      onClick={() =>
+                        onToggleAttended?.(selected.id, !selected.attended)
+                      }
                     >
-                      {REGISTRATION_STATUS_LABELS[s]}
+                      <Check /> {selected.attended ? "Checked in" : "Check in"}
                     </Button>
-                  ))}
+
+                    {showScore && selected.scoreState === "assignable" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onScore?.(selected.id)}
+                      >
+                        <Star /> Score
+                      </Button>
+                    )}
+
+                    {showScore && selected.scoreState === "unassigned" && (
+                      <>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+                              <Lock className="size-3.5" /> Can't score
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                            You're not assigned as a juror for{" "}
+                            <span className="font-semibold">
+                              {selected.category}
+                            </span>
+                            . Scoring is limited to assigned jurors — add an
+                            assignment in the Jury tab to score this
+                            participant.
+                          </TooltipContent>
+                        </Tooltip>
+                        <Button variant="ghost" size="sm" onClick={onOpenJury}>
+                          Assign in Jury <ArrowRight />
+                        </Button>
+                      </>
+                    )}
+
+                    {showScore && selected.scoreState === "no-category" && (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Lock className="size-3.5" /> No category to score
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {ACTIVE_REGISTRATION_STATUSES.map((s) => (
+                      <Button
+                        key={s}
+                        size="sm"
+                        variant={selected.status === s ? "secondary" : "ghost"}
+                        disabled={updating}
+                        onClick={() => onStatusChange?.(selected.id, s)}
+                      >
+                        {REGISTRATION_STATUS_LABELS[s]}
+                      </Button>
+                    ))}
+                    <Button
+                      size="sm"
+                      variant={
+                        selected.status === "cancelled_by_admin"
+                          ? "secondary"
+                          : "ghost"
+                      }
+                      disabled={updating}
+                      onClick={() =>
+                        onStatusChange?.(selected.id, "cancelled_by_admin")
+                      }
+                    >
+                      {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </aside>

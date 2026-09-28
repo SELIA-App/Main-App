@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BedDouble, ClipboardList, ShieldCheck } from "lucide-react";
+import { ArrowRight, BedDouble, Scale, ShieldCheck } from "lucide-react";
 import { DemoBanner } from "../components/DemoBanner";
 import { Logo } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Display, Eyebrow } from "../components/ui/typography";
 
 export function HomePage() {
   return (
@@ -20,35 +19,26 @@ export function HomePage() {
           <div className="mb-6 flex justify-center">
             <Logo />
           </div>
-          <Eyebrow className="mb-3">SELIA · Платформа за регистрации</Eyebrow>
-          <Display className="mx-auto max-w-3xl">
-            Демо на регистрационната платформа
-          </Display>
-          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
-            Изберете кой поток искате да разгледате. Модулите са отделни
-            приложения — участнически, административен и оперативен.
-          </p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
           {/* Participant demo — light. Enters at the dashboard (home). */}
           <Link
-            to="/me"
+            to="/scoring"
             className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
           >
             <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />
             <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-accent text-primary">
-              <ClipboardList className="h-7 w-7" />
+              <Scale className="h-7 w-7" />
             </span>
             <h2 className="mt-5 text-2xl font-bold tracking-tight">
-              Регистрация
+              Оценяване
             </h2>
             <p className="mt-2 flex-1 text-sm text-muted-foreground">
-              Погледът на участника: избор на събитие и категория, попълване на
-              данни и записване. Вход при подаване на регистрацията.
+              Оперативната конзола за оценяване на участниците.
             </p>
             <span className="mt-6 inline-flex items-center gap-2 font-semibold text-primary">
-              Отвори демото
+              Отвори
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </span>
           </Link>

@@ -3,7 +3,6 @@ import {
   type DatabaseService,
   type Registration,
   type RegistrationRepository,
-  type RegistrationStatus,
 } from "../core";
 import { DatabaseTable } from "./config";
 import { getGenericRepository } from "./generic-repository";
@@ -26,6 +25,22 @@ export function getRegistrationRepository(
       return base.findOne([
         { field: "eventId", operator: "eq", value: eventId },
         { field: "logtoSubject", operator: "eq", value: logtoSubject },
+        {
+          field: "status",
+          operator: "in",
+          value: ["confirmed", "waitlisted"],
+        },
+      ]);
+    },
+    findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string) {
+      return base.findOne([
+        { field: "eventId", operator: "eq", value: eventId },
+        { field: "logtoSubject", operator: "eq", value: logtoSubject },
+        {
+          field: "status",
+          operator: "eq",
+          value: "cancelled_by_admin",
+        },
       ]);
     },
     listByEvent(eventId: string) {
@@ -39,9 +54,6 @@ export function getRegistrationRepository(
           { field: "logtoSubject", operator: "eq", value: logtoSubject },
         ],
       });
-    },
-    updateStatus(id: string, status: RegistrationStatus) {
-      return base.update(id, { status });
     },
   };
 }

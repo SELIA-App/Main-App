@@ -161,12 +161,6 @@ declare const createSchoolInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
-declare const registrationStatusSchema: z.ZodEnum<{
-    confirmed: "confirmed";
-    cancelled: "cancelled";
-    waitlisted: "waitlisted";
-}>;
-type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
 declare const participationRoleSchema: z.ZodEnum<{
     student: "student";
     teacher: "teacher";
@@ -301,9 +295,13 @@ declare const registrationSchema: z.ZodObject<{
     attended: z.ZodBoolean;
     status: z.ZodEnum<{
         confirmed: "confirmed";
-        cancelled: "cancelled";
         waitlisted: "waitlisted";
+        cancelled_by_participant: "cancelled_by_participant";
+        cancelled_by_admin: "cancelled_by_admin";
     }>;
+    cancellationReason: z.ZodNullable<z.ZodString>;
+    cancelledAt: z.ZodNullable<z.ZodDate>;
+    cancelledBySubject: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type Registration = z.infer<typeof registrationSchema>;
 declare const createRegistrationInputSchema: z.ZodObject<{
@@ -1422,10 +1420,12 @@ interface PhaseRepository extends GenericRepository<Phase, CreatePhaseInput> {
 }
 
 interface RegistrationRepository extends GenericRepository<Registration, CreateRegistrationInput> {
+    /** Current active registration, or null if the participant has none. */
     findBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
+    /** Historical admin cancellation, which permanently blocks re-registration. */
+    findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     listByEvent(eventId: string): Promise<Registration[]>;
     listBySubject(logtoSubject: string): Promise<Registration[]>;
-    updateStatus(id: string, status: RegistrationStatus): Promise<Registration | null>;
 }
 
 interface SchoolTypeRepository extends GenericRepository<SchoolType, CreateSchoolTypeInput> {
@@ -2782,7 +2782,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -2877,7 +2880,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -3092,7 +3098,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -3100,18 +3109,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/registrations/me": {
-        $delete: {
+    "/events/:eventId/registrations/me/cancel": {
+        $post: {
             input: {
-                param: {
-                    eventId: string;
+                json: {
+                    reason: string;
                 };
-            };
-            output: null;
-            outputFormat: "body";
-            status: 204;
-        } | {
-            input: {
+            } & {
                 param: {
                     eventId: string;
                 };
@@ -3121,6 +3125,93 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: 404;
+        } | {
+            input: {
+                json: {
+                    reason: string;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                registration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 } & {
@@ -3211,7 +3302,116 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:id/cancel": {
+        $post: {
+            input: {
+                json: {
+                    reason?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    reason?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                registration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -3280,7 +3480,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
-                    status?: "confirmed" | "cancelled" | "waitlisted" | undefined;
+                    status?: "confirmed" | "waitlisted" | undefined;
                     attended?: boolean | undefined;
                 };
             } & {
@@ -3353,7 +3553,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
-                    status?: "confirmed" | "cancelled" | "waitlisted" | undefined;
+                    status?: "confirmed" | "waitlisted" | undefined;
                     attended?: boolean | undefined;
                 };
             } & {
@@ -3430,7 +3630,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -3514,7 +3717,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -3599,9 +3805,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null;
                         attended: boolean;
-                        status: "confirmed" | "cancelled" | "waitlisted";
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                        cancellationReason: string | null;
+                        cancelledAt: string | null;
+                        cancelledBySubject: string | null;
                     };
                     participant: {
+                        id: string;
+                        username: string | null;
+                        email: string | null;
+                        phone: string | null;
+                        name: string | null;
+                        givenName: string | null;
+                        middleName: string | null;
+                        familyName: string | null;
+                        birthdate: string | null;
+                        gender: string | null;
+                        githubUsername: string | null;
+                        discordId: string | null;
+                        avatar: string | null;
+                        customData: {
+                            [x: string]: hono_utils_types.JSONValue;
+                        };
+                    } | null;
+                    cancellationActor: {
                         id: string;
                         username: string | null;
                         email: string | null;
@@ -3662,7 +3889,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     columns?: string[] | undefined;
                     filters?: {
                         roles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | undefined;
-                        status?: ("confirmed" | "cancelled" | "waitlisted")[] | undefined;
+                        status?: ("confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin")[] | undefined;
                         attended?: boolean | undefined;
                         categoryId?: string | undefined;
                         subcategoryId?: string | undefined;
@@ -4426,7 +4653,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
-                    status: "confirmed" | "cancelled" | "waitlisted";
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
                 };
             };
             outputFormat: "json";
@@ -4996,7 +5226,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null;
                         attended: boolean;
-                        status: "confirmed" | "cancelled" | "waitlisted";
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                        cancellationReason: string | null;
+                        cancelledAt: string | null;
+                        cancelledBySubject: string | null;
                     }[];
                 }[];
             };
@@ -5114,7 +5347,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                            cancellationReason: string | null;
+                            cancelledAt: string | null;
+                            cancelledBySubject: string | null;
                         }[];
                         placement: {
                             id: string;
@@ -5703,7 +5939,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                            cancellationReason: string | null;
+                            cancelledAt: string | null;
+                            cancelledBySubject: string | null;
                         }[];
                         placement: {
                             id: string;
@@ -5934,7 +6173,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null;
                             attended: boolean;
-                            status: "confirmed" | "cancelled" | "waitlisted";
+                            status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                            cancellationReason: string | null;
+                            cancelledAt: string | null;
+                            cancelledBySubject: string | null;
                         };
                         participant: {
                             id: string;

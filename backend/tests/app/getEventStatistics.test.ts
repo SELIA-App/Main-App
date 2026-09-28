@@ -214,7 +214,7 @@ describe("getEventStatisticsFn", () => {
         subcategoryId: "grades-10-12",
       }),
       registration("cancelled", "student", {
-        status: "cancelled",
+        status: "cancelled_by_participant",
         schoolId: "school-cancelled",
         settlement: "Пловдив",
         categoryId: art.id,
@@ -525,7 +525,7 @@ describe("getEventStatisticsFn", () => {
         registration(`subject-${i}`, "student"),
       ),
       registration("waitlisted", "student", { status: "waitlisted" }),
-      registration("cancelled", "student", { status: "cancelled" }),
+      registration("cancelled", "student", { status: "cancelled_by_participant" }),
     ];
 
     const { dependencies } = fixture({ registrations });
@@ -556,7 +556,7 @@ describe("getEventStatisticsFn", () => {
     const { dependencies } = fixture({
       registrations: [
         registration("waitlisted", "student", { status: "waitlisted" }),
-        registration("cancelled", "student", { status: "cancelled" }),
+        registration("cancelled", "student", { status: "cancelled_by_participant" }),
       ],
     });
     dependencies.participantDirectory = {

@@ -1,6 +1,17 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { RegistrationStatus } from "@/core/entities";
+import { isCancelledRegistrationStatus } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/components/ui/dialog";
+import { Label } from "@/ui/components/ui/label";
+import { Textarea } from "@/ui/components/ui/textarea";
 import { Eyebrow, PageTitle } from "@/ui/components/ui/typography";
 import { StatusTrack } from "@/ui/pages/participant/StatusTrack";
 
@@ -20,10 +31,11 @@ export interface RegistrationDetailViewProps {
   code: string;
   status: RegistrationStatus;
   attended: boolean;
+  cancellationAllowed?: boolean;
   sections: DetailSection[];
   back?: ReactNode;
   cancelling?: boolean;
-  onCancel?: () => void;
+  onCancel?: (reason: string) => void;
 }
 
 export function RegistrationDetailView({
@@ -31,11 +43,16 @@ export function RegistrationDetailView({
   code,
   status,
   attended,
+  cancellationAllowed = true,
   sections,
   back,
   cancelling = false,
-  onCancel
+  onCancel,
 }: RegistrationDetailViewProps) {
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const trimmedReason = reason.trim();
+
   return (
     <div className="registration-detail space-y-7">
       {back && <div className="registration-detail-back">{back}</div>}
@@ -69,8 +86,7 @@ export function RegistrationDetailView({
           </aside>
 
           <div className="registration-detail-info relative min-w-0 flex-1 bg-card p-6 lg:p-10">
-          {sections.map((section) =>
-            (
+            {sections.map((section) => (
               <section
                 key={section.key}
                 aria-labelledby={`detail-section-${section.key}`}
@@ -87,27 +103,83 @@ export function RegistrationDetailView({
                         key={r.label}
                         className="grid gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6"
                       >
-                        <dt className="text-sm text-muted-foreground">
-                          {r.label}
-                        </dt>
+                        <dt className="text-sm text-muted-foreground">{r.label}</dt>
                         <dd className="min-w-0 break-words font-medium sm:text-right">{r.value}</dd>
                       </div>
                     ))}
                 </dl>
               </section>
-            )
-          )}
+            ))}
 
-          {status !== "cancelled" && onCancel && (
-            <div className="border-t pt-6">
-              <Button className="min-h-11 w-full whitespace-normal sm:w-auto" variant="destructive" onClick={onCancel} disabled={cancelling}>
-                {cancelling ? "Отказване…" : "Откажи регистрацията"}
-              </Button>
-            </div>
-          )}
+            {!isCancelledRegistrationStatus(status) && cancellationAllowed && (
+              <div className="border-t pt-6">
+                <Button
+                  variant="destructive"
+                  className="min-h-11 w-full whitespace-normal sm:w-auto"
+                  onClick={() => setCancelDialogOpen(true)}
+                  disabled={cancelling}
+                >
+                  {cancelling ? "Отказване…" : "Откажи регистрацията"}
+                </Button>
+              </div>
+            )}
+
+            {!isCancelledRegistrationStatus(status) && !cancellationAllowed && (
+              <p className="border-t pt-6 text-sm text-muted-foreground">
+                Отказът е недостъпен след края на регистрационния период.
+              </p>
+            )}
           </div>
         </div>
       </div>
+
+      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Отказ на регистрацията</DialogTitle>
+            <DialogDescription>
+              Потвърдете отказа и посочете причина. Тя ще бъде видима за организаторите.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="participant-cancellation-reason">
+              Причина за отказа
+            </Label>
+            <Textarea
+              id="participant-cancellation-reason"
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Напишете причината…"
+              disabled={cancelling}
+            />
+            <p className="text-xs text-muted-foreground">
+              Въведете поне 3 символа.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCancelDialogOpen(false)}
+              disabled={cancelling}
+            >
+              Назад
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling || trimmedReason.length < 3}
+              onClick={() => {
+                onCancel?.(trimmedReason);
+                setCancelDialogOpen(false);
+              }}
+            >
+              {cancelling ? "Отказване…" : "Потвърди отказа"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

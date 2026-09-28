@@ -38,6 +38,14 @@ export function isAdmin(principal: Principal | undefined): boolean {
   );
 }
 
+/**
+ * Organizer/Admin role only. Narrower than {@link isAdmin}: desk staff also
+ * hold `manage:registrations`, but only organizers hold `manage:events`.
+ */
+export function isOrganizer(principal: Principal | undefined): boolean {
+  return principal?.scopes.includes("manage:events") ?? false;
+}
+
 /** Jury members (and admins granted the scope) may score participants. */
 export function canScore(principal: Principal | undefined): boolean {
   return principal?.scopes.includes("manage:scores") ?? false;

@@ -67,7 +67,7 @@ describe("syncTravelGroupsFn", () => {
         { id: "s1", fullName: "School One", shortName: "S1", settlement: "Sofia" },
       ],
       registrations: [
-        registration({ id: "r1", schoolId: "s1", status: "cancelled" }),
+        registration({ id: "r1", schoolId: "s1", status: "cancelled_by_participant" }),
       ],
     });
 

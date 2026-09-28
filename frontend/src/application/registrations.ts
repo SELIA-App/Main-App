@@ -74,9 +74,20 @@ export function useUpdateMyRegistration(eventId: string) {
 export function useCancelMyRegistration(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => gateways.registrations.cancelMine(eventId),
+    mutationFn: (reason: string) =>
+      gateways.registrations.cancelMine(eventId, reason),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) }),
+  });
+}
+
+export function useAdminCancelRegistration(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; reason?: string }) =>
+      gateways.registrations.adminCancel(vars.id, vars.reason),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
   });
 }
 

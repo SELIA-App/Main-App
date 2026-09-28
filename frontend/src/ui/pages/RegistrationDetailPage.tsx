@@ -78,6 +78,10 @@ export function RegistrationDetailPage() {
     );
   }
 
+  const cancellationAllowed = event?.registrationClosesAt
+    ? new Date(event.registrationClosesAt) > new Date()
+    : true;
+
   return (
     <RegistrationLayout photoBackground recitalTheme>
       <DetailContent
@@ -85,6 +89,7 @@ export function RegistrationDetailPage() {
         eventName={event?.name ?? 'Събитие'}
         registration={reg.data}
         profile={profile.data ?? null}
+        cancellationAllowed={cancellationAllowed}
       />
     </RegistrationLayout>
   );
@@ -249,12 +254,14 @@ function DetailContent({
   eventId,
   eventName,
   registration: r,
-  profile
+  profile,
+  cancellationAllowed,
 }: {
   eventId: string;
   eventName: string;
   registration: RegistrationDto;
   profile: ParticipantProfileDto | null;
+  cancellationAllowed: boolean;
 }) {
   const navigate = useNavigate();
 
@@ -289,18 +296,17 @@ function DetailContent({
       status={r.status}
       attended={r.attended}
       sections={sections}
+      cancellationAllowed={cancellationAllowed}
       cancelling={cancel.isPending}
-      onCancel={() => {
+      onCancel={(reason) => {
         if (cancel.isPending) return;
-        if (window.confirm('Да откажем ли регистрацията?')) {
-          cancel.mutate(undefined, {
-            onSuccess: () => {
-              toast.success('Регистрацията е отказана');
-              navigate({ to: '/me' });
-            },
-            onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Възникна грешка')
-          });
-        }
+        cancel.mutate(reason, {
+          onSuccess: () => {
+            toast.success("Регистрацията е отказана");
+            navigate({ to: "/me" });
+          },
+          onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Възникна грешка")
+        });
       }}
       back={
         <Link

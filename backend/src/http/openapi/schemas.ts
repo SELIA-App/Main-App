@@ -102,6 +102,7 @@ export const accountLinkingOptionsSchema = z.object({
 export const eventParticipantSchema = z.object({
   registration: registrationSchema,
   participant: participantProfileSchema.nullable(),
+  cancellationActor: participantProfileSchema.nullable(),
 });
 
 /** `EventStatistics` — src/app/registration/getEventStatisticsFn.ts */

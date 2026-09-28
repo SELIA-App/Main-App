@@ -1,0 +1,173 @@
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { ArrowLeft, ChevronsUpDown, LogIn, LogOut } from "lucide-react";
+import { useMyProfile } from "@/application/me";
+import { useAuth } from "../hooks/useAuth";
+import { ThemeToggle } from "./ThemeToggle";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { Separator } from "./ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "./ui/sidebar";
+
+/**
+ * The one sidebar shell every organizer module uses (admin console,
+ * accommodation), so they share a single header, collapse behaviour and
+ * account menu. The brand lives only on ModuleShell's rail; the sidebar
+ * header just names the module.
+ *
+ * Collapse is offcanvas, not icon: beside the rail, an icon-collapsed sidebar
+ * would be a second strip of icons.
+ */
+export function ModuleSidebarShell({
+  title,
+  subtitle,
+  nav,
+  children,
+}: {
+  title: string;
+  /** Under the title in the sidebar header — e.g. the event switcher. */
+  subtitle?: ReactNode;
+  /** SidebarGroup(s) with the module's navigation. */
+  nav: ReactNode;
+  /** Everything right of the sidebar, below the top bar. */
+  children: ReactNode;
+}) {
+  return (
+    <SidebarProvider>
+      <CloseMobileOnNavigate />
+      {/* Shifted past ModuleShell's rail (0 when the rail is hidden). */}
+      <Sidebar collapsible="offcanvas" className="md:left-(--rail-width)">
+        <SidebarHeader className="px-4 py-3">
+          <span className="truncate font-semibold">{title}</span>
+          {subtitle}
+        </SidebarHeader>
+        <SidebarContent>{nav}</SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <UserMenu />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <span className="truncate text-sm font-semibold">{title}</span>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
+        </header>
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+/**
+ * The mobile sheet doesn't close itself when a link inside it navigates, and
+ * left open it covers the screen the user just picked. Watching the location
+ * covers every link without wiring each one.
+ */
+function CloseMobileOnNavigate() {
+  const { openMobile, setOpenMobile } = useSidebar();
+  const href = useRouterState({ select: (s) => s.location.href });
+  const [seen, setSeen] = useState(href);
+  if (href !== seen) {
+    setSeen(href);
+    if (openMobile) setOpenMobile(false);
+  }
+  return null;
+}
+
+/** Sidebar-footer account control: profile + sign out, or a sign-in button. */
+function UserMenu() {
+  const { isAuthenticated, login, logout } = useAuth();
+  const profile = useMyProfile(isAuthenticated);
+
+  if (!isAuthenticated) {
+    return (
+      <SidebarMenuButton onClick={() => login(window.location.pathname)}>
+        <LogIn />
+        <span>Вход</span>
+      </SidebarMenuButton>
+    );
+  }
+
+  const p = profile.data;
+  const name =
+    [p?.givenName, p?.familyName].filter(Boolean).join(" ") ||
+    p?.name ||
+    p?.username ||
+    "Организатор";
+  const initials = name.charAt(0).toUpperCase() || "?";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <SidebarMenuButton
+          size="lg"
+          className="data-[state=open]:bg-sidebar-accent"
+        >
+          <Avatar className="size-8 rounded-lg">
+            {p?.avatar ? <AvatarImage src={p.avatar} alt={name} /> : null}
+            <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="grid flex-1 text-left leading-tight">
+            <span className="truncate font-medium">{name}</span>
+            {p?.email ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {p.email}
+              </span>
+            ) : null}
+          </div>
+          <ChevronsUpDown className="ml-auto size-4" />
+        </SidebarMenuButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="grid leading-tight">
+            <span className="truncate font-medium">{name}</span>
+            {p?.email ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {p.email}
+              </span>
+            ) : null}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/">
+            <ArrowLeft /> Към таблото
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => logout()}>
+          <LogOut /> Изход
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

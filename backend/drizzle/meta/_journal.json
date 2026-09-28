@@ -92,6 +92,13 @@
       "when": 1790433377510,
       "tag": "0012_logistics_parity",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790629371628,
+      "tag": "0013_registration_cancellation",
+      "breakpoints": true
     }
   ]
 }
