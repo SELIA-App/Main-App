@@ -655,7 +655,8 @@ export function EventExportsPage() {
                 <SelectItem value="all">Всички статуси</SelectItem>
                 <SelectItem value="confirmed">Потвърдени</SelectItem>
                 <SelectItem value="waitlisted">В списък на чакащи</SelectItem>
-                <SelectItem value="cancelled">Отказани</SelectItem>
+                <SelectItem value="cancelled_by_participant">Отказани от участника</SelectItem>
+                <SelectItem value="cancelled_by_admin">Отказани от администратора</SelectItem>
               </SelectContent>
             </Select>
           </div>
