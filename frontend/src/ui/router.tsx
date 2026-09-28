@@ -1,5 +1,6 @@
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import { AdminLayout } from './components/AdminLayout';
+import { ModuleShell } from './components/ModuleRail';
 import { EventScopeLayout } from './components/admin/EventScopeLayout';
 import { CallbackPage } from './pages/CallbackPage';
 import { HomePage } from './pages/HomePage';
@@ -37,9 +38,64 @@ import { StatisticsPage } from './pages/accommodation/StatisticsPage';
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from './pages/accommodation/ParticipantsPage';
 
-// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher),
-// so the root is just an outlet — no shared chrome.
-const rootRoute = createRootRoute({ component: Outlet });
+export const SUBDOMAINS = ['portal', 'backoffice'] as const;
+export type Subdomain = (typeof SUBDOMAINS)[number];
+
+type SubdomainConfig = {
+  allowedPaths: RegExp[];
+  forbiddenPathFallback: string;
+};
+
+export const DEFAULT_SUBDOMAIN: Subdomain = 'portal';
+
+const GLOBAL_PATHS = [
+  /^\/account(\/|$)/,
+  /^\/callback\/?$/,
+  /^\/styleguide\/?$/,
+  /^\/preview\/?$/
+];
+
+const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
+  ['portal', {
+    allowedPaths: [
+      ...GLOBAL_PATHS,
+      /^\/register(\/|$)/,
+      /^\/me(\/|$)/
+    ],
+    forbiddenPathFallback: '/me'
+  }],
+  ['backoffice', {
+    allowedPaths: [
+      ...GLOBAL_PATHS,
+      /^\/$/,
+      /^\/admin(\/|$)/,
+      /^\/accommodation(\/|$)/,
+      /^\/scoring(\/|$)/
+    ],
+    forbiddenPathFallback: '/'
+  }]
+]);
+
+// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher);
+// the root only adds the staff module rail, mounted once so it never remounts.
+const rootRoute = createRootRoute({
+  component: ModuleShell,
+  beforeLoad: ({ location }) => {
+    const url = new URL(location.pathname, window.location.origin);
+    const subdomain = url.hostname.split('.')[0];
+
+    const subdomainConfig = SUBDOMAIN_CONFIGS.get(subdomain as Subdomain);
+    if (subdomainConfig == null) {
+      url.hostname = `${DEFAULT_SUBDOMAIN}.${url.hostname}`;
+      throw redirect({ href: url.toString() });
+    }
+
+    if (!subdomainConfig.allowedPaths.some(pattern => pattern.test(url.pathname))) {
+      url.pathname = subdomainConfig.forbiddenPathFallback;
+      throw redirect({ href: url.toString() });
+    }
+  }
+});
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
