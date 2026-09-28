@@ -27,4 +27,5 @@ export enum DatabaseTable {
   TRANSPORT_OPTION_GROUPS = "transport_option_groups",
   PARTICIPANT_LOGISTICS = "participant_logistics",
   PARTICIPANT_PAYMENTS = "participant_payments",
+  AUDIT_LOG = "audit_log",
 }

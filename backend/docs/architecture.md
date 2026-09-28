@@ -89,6 +89,32 @@ Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
 
+### Audit trail
+
+Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`
+returning < 400) is appended to the `audit_log` table by one global middleware
+(`http/middleware/audit-middleware.ts`, applied right after authentication in
+`create-app.ts`). Like the auth gate it is **default-on**: a new route is audited
+without opting in. An entry holds the actor (Logto subject + `user`/`service`),
+method, matched route pattern, path params, response status, the event and
+registration it concerns (from the path, or looked up for `PATCH
+/registrations/:id` and `/rooms/:roomId…`), and the request body — i.e. the new
+value, so a field's previous value is the previous entry for the same target.
+
+- **Self-service bodies are not retained** (`POST /events/:eventId/registrations`,
+  `/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
+  recorded, the payload (the caller's own profile/enrollment data) is not.
+- Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
+  16 KB are stored as `{ truncated, bytes }`.
+- The table has **no foreign keys** so entries outlive the rows they describe.
+- Recording happens after the handler; a failed insert is logged and swallowed
+  (the change is already committed), so the trail is best-effort, not
+  transactional.
+
+Read it via `GET /audit-log` (scope `read:audit`), newest first, filterable by
+`eventId`, `registrationId` and `actorSubject`, paged with `before`. Actor
+names are resolved from Logto at read time, never stored.
+
 ### Deletion Guards & Relational Integrity (409 Conflict)
 
 To prevent accidental data destruction and orphaned records, all deletion and
@@ -152,6 +178,7 @@ of school groups into hotels, coaches and boarding, day-of presence/badges, and
 `rooms`, `travel_groups`, `travel_group_overrides`, `placement_runs`,
 `group_placements`, `room_assignments`, `buses`, `bus_assignments`,
 `transport_option_groups`, `participant_logistics`, `participant_payments`.
+(`audit_log` is cross-cutting, not part of this module — see "Audit trail".)
 Entities live in `core/entities/accommodation/`.
 
 Three shape decisions worth knowing before touching it — the full reasoning and
@@ -172,6 +199,16 @@ the still-open questions are in
   `boarded_at`, `arrived_at`), projected onto the UI's single status by
   `deriveArrivalStatus`. `will_attend = false` is a staff-set logistics flag and
   is deliberately **not** `registrations.status = "cancelled"`.
+  The same `participant_logistics` row also carries the pre-event **call status**
+  (`call_status`: `not_called` / `call_again` / `called`, legacy `is_called`)
+  and the staff-only **note** (`note`, e.g. rooming requests) — migration
+  `0012`. Clients always send the target call status; the server never cycles
+  it, so concurrent clicks converge.
+
+`participation_role` includes `driver` ("Шофьор на групата", migration `0012`).
+A driver is a member of the school's travel group but is **not** an
+accompanying adult for the placement engine's student-only-group warning —
+driving the coach is not supervising the students.
 
 **Transport options are per-event configuration, not code** (migration `0010`).
 A `transport_option_group` is one admin-defined question for one organised
@@ -188,6 +225,16 @@ existing answers in place as orphans — staff still want to see what people
 said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
 option groups describe the *route*, which is why they hang off the
 `transportation_type` rather than off a bus.
+
+**Legacy features deliberately not carried over** (legacy Laravel logistics app,
+reviewed for SELIA#88): staff hard-deleting a participant or mass-deleting a
+whole group (cancel the registration instead — `status = "cancelled"` removes
+them from every operational view and keeps the record); a server-side
+"advance to next state" toggle; the separate three-value
+Банка/Брой/Проформа payment vocabulary alongside the seven-value payment status
+(one vocabulary here); an all-participants data API that checked no role; free
+text hotel/bus names; user administration inside the app (Logto owns users and
+roles); and live geocoding of participant cities through a third-party service.
 
 `participant_payments` is finance state, not accommodation state. It lives here
 only because the bus and hotel views cannot function without it, and it is

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import {
+  auditEntrySchema,
+  callStatusSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
 } from "../../core";
-
 
 /**
  * Zod schemas used *only* to document response shapes that have no counterpart
@@ -325,6 +326,8 @@ export const operationalParticipantSchema = z.object({
     arrivedAt: z.date().nullable(),
     badgeIssuedAt: z.date().nullable(),
     status: z.enum(["not_boarded", "boarded", "arrived", "not_coming"]),
+    callStatus: callStatusSchema,
+    note: z.string().nullable(),
   }),
   payment: z.object({
     accommodationStatus: z.string().nullable(),
@@ -345,6 +348,14 @@ export const operationalViewSchema = z.object({
     needAccommodation: z.number().int(),
     organisedTransport: z.number().int(),
   }),
+});
+
+/** `AuditLogPage` — src/app/audit/listAuditLogFn.ts */
+export const auditLogPageSchema = z.object({
+  entries: z.array(
+    auditEntrySchema.extend({ actorName: z.string().nullable() }),
+  ),
+  nextBefore: z.number().int().nullable(),
 });
 
 /** Result of `setRoomOccupantsFn` — src/app/accommodation/inventoryFns.ts */

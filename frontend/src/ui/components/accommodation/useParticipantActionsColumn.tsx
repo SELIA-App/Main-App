@@ -8,7 +8,8 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { ActionsCell } from "./ActionsCell";
 import { ParticipantCardSheet } from "./ParticipantCardSheet";
 import { ParticipantEditSheet } from "./ParticipantEditSheet";
-import { canManageRegistrations } from "./scopes";
+import { StaffNoteDialog } from "./StaffNoteDialog";
+import { canManageRegistrations, canWriteStaffNote } from "./scopes";
 
 /**
  * Shared wiring for the ДЕЙСТВИЯ column (Task 19) on the four row screens
@@ -22,14 +23,22 @@ import { canManageRegistrations } from "./scopes";
  *   need, joined against the page's own `OperationalParticipantDto` rows by
  *   registration id (per the task brief — two data sources, one join);
  * - the category-id -> name lookup both sheets need for `КАТЕГОРИЯ`;
- * - the open/close state for both sheets.
+ * - the open/close state for both sheets;
+ * - opt-in (`{ withNote: true }`): the Коментар button + its staff-note
+ *   dialog, gated on `canWriteStaffNote` independently of the other two
+ *   buttons. Off by default so the bus screens keep their compact column.
  *
  * Each of the four pages calls this once, appends `column` as its LAST
  * `ColumnDef`, and renders `sheets` once alongside its `<OpsTable>`.
  */
-export function useParticipantActionsColumn(eventId: string) {
+export function useParticipantActionsColumn(
+  eventId: string,
+  options: { withNote?: boolean } = {},
+) {
+  const { withNote = false } = options;
   const me = useMe();
   const mayManage = canManageRegistrations(me.data);
+  const mayWriteNote = canWriteStaffNote(me.data);
   const participants = useEventParticipants(eventId, mayManage);
   const categories = useCategories(eventId);
 
@@ -39,6 +48,7 @@ export function useParticipantActionsColumn(eventId: string) {
   const [editingRow, setEditingRow] = useState<OperationalParticipantDto | null>(
     null,
   );
+  const [noteRow, setNoteRow] = useState<OperationalParticipantDto | null>(null);
 
   const fullById = useMemo(() => {
     const map = new Map<string, EventParticipant>();
@@ -58,13 +68,22 @@ export function useParticipantActionsColumn(eventId: string) {
   // rather than relying on that as an implicit side effect).
   const column: ColumnDef<OperationalParticipantDto> = {
     header: "ДЕЙСТВИЯ",
-    size: 80,
+    size: withNote ? 108 : 80,
     enableSorting: false,
     cell: ({ row }) => (
       <ActionsCell
         disabled={!mayManage}
         onView={() => setViewingRow(row.original)}
         onEdit={() => setEditingRow(row.original)}
+        note={
+          withNote
+            ? {
+                onOpen: () => setNoteRow(row.original),
+                hasNote: Boolean(row.original.logistics.note),
+                disabled: !mayWriteNote,
+              }
+            : undefined
+        }
       />
     ),
   };
@@ -87,6 +106,15 @@ export function useParticipantActionsColumn(eventId: string) {
           if (!open) setEditingRow(null);
         }}
       />
+      {withNote ? (
+        <StaffNoteDialog
+          eventId={eventId}
+          row={noteRow}
+          onOpenChange={(open) => {
+            if (!open) setNoteRow(null);
+          }}
+        />
+      ) : null}
     </>
   );
 

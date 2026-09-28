@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   deriveArrivalStatus,
   type ArrivalStatus,
+  type CallStatus,
   type OperationalParticipantDto,
   type OperationalViewDto,
   type PaymentStatus,
@@ -325,6 +326,8 @@ function foldLogistics(
     arrivedAt: raw.arrivedAt,
     badgeIssuedAt: raw.badgeIssuedAt,
     status: deriveArrivalStatus(raw),
+    callStatus: raw.callStatus,
+    note: raw.note,
   };
 }
 
@@ -373,6 +376,45 @@ export function useSetAttendanceIntent(eventId: string) {
         vars.registrationId,
         vars.willAttend,
       ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Set the call status (legacy "СТАТУС НА ОБАЖДАНЕ"). `callStatus` is the
+ * TARGET state the caller computed (see `nextCallStatus`) — the server never
+ * cycles, so two desks clicking at once each land on an explicit value rather
+ * than racing each other through the cycle.
+ */
+export function useSetCallStatus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; callStatus: CallStatus }) =>
+      gateways.accommodation.setCallStatus(
+        eventId,
+        vars.registrationId,
+        vars.callStatus,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/** Set (or, with `null`/blank, clear) the staff-only note on a participant. */
+export function useSetStaffNote(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; note: string | null }) =>
+      gateways.accommodation.setStaffNote(eventId, vars.registrationId, vars.note),
     onSuccess: (raw, vars) =>
       patchRow(qc, eventId, vars.registrationId, (row) => ({
         ...row,

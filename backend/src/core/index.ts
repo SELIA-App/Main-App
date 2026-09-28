@@ -18,6 +18,7 @@ export * from "./entities/scoring/participant-group";
 export * from "./entities/scoring/results";
 export * from "./entities/scoring/ingest";
 export * from "./entities/accommodation/index";
+export * from "./entities/audit";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -50,6 +51,7 @@ export * from "./ports/repositories/event-scoring-config-repository";
 export * from "./ports/repositories/jury-assignment-repository";
 export * from "./ports/repositories/participant-group-repository";
 export * from "./ports/repositories/accommodation-repository";
+export * from "./ports/repositories/audit-log-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

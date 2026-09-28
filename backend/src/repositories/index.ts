@@ -30,6 +30,7 @@ import {
   getTravelGroupOverrideRepository,
   getTravelGroupRepository,
 } from "./accommodation-repository";
+import { getAuditLogRepository } from "./audit-log-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -112,5 +113,8 @@ export const repositoryHost: RepositoryHost = {
   },
   getParticipantPaymentRepository(databaseService: DatabaseService) {
     return getParticipantPaymentRepository(databaseService);
+  },
+  getAuditLogRepository(databaseService: DatabaseService) {
+    return getAuditLogRepository(databaseService);
   },
 };

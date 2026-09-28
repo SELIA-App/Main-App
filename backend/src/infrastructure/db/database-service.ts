@@ -103,6 +103,7 @@ const TABLES: Record<string, PgTable> = {
   transport_option_groups: schema.transportOptionGroups,
   participant_logistics: schema.participantLogistics,
   participant_payments: schema.participantPayments,
+  audit_log: schema.auditLog,
 };
 
 function resolveTable(table: string): PgTable {

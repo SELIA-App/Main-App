@@ -1,4 +1,5 @@
 import type {
+  AuditLogRepository,
   BusAssignmentRepository,
   BusRepository,
   CategoryRepository,
@@ -75,6 +76,7 @@ export interface ServerDependencies {
   transportOptionGroupRepository: TransportOptionGroupRepository;
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
+  auditLogRepository: AuditLogRepository;
 }
 
 export function createServerDependencies(): ServerDependencies {
@@ -132,6 +134,8 @@ export function createServerDependencies(): ServerDependencies {
     repositoryHost.getParticipantLogisticsRepository(databaseService);
   const participantPaymentRepository =
     repositoryHost.getParticipantPaymentRepository(databaseService);
+  const auditLogRepository =
+    repositoryHost.getAuditLogRepository(databaseService);
 
   return {
     serviceHost,
@@ -169,5 +173,6 @@ export function createServerDependencies(): ServerDependencies {
     transportOptionGroupRepository,
     participantLogisticsRepository,
     participantPaymentRepository,
+    auditLogRepository,
   };
 }

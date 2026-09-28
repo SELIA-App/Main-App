@@ -27,6 +27,7 @@ import {
   TSHIRT_LABELS,
 } from "@/ui/components/accommodation/labels";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
+import { formatSofiaDate, sofiaDayKey } from "@/lib/datetime";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
@@ -136,12 +137,13 @@ function dietBreakdown(
  * `useParticipantActionsColumn`/`AllDataPage` already do. Gender, unlike
  * size/diet, was never one of the omitted fields — it comes straight off the
  * accommodation projection's own `participant.gender` and needed no join.
- * The registration timeline is still genuinely not exposed by this API
- * (spec §7) and stays omitted.
+ * The registration timeline (`Регистрации по дни`) counts rows per Europe/
+ * Sofia calendar day of `registration.createdAt`, which the accommodation
+ * projection carries on every row — no join needed.
  *
- * The joined data needs `manage:registrations` (`canManageRegistrations`);
- * every operational role holds it today, but `По размери`/`По тип храна`
- * degrade to an all-"Без размер"/all-"Неуточнена" reading rather than
+ * The joined data needs `manage:registrations` (`canManageRegistrations`),
+ * which only the Organizer / Admin role holds, so for the hotel/bus/arrivals
+ * desks `По размери`/`По тип храна` degrade to an all-"Без размер"/all-"Неуточнена" reading rather than
  * breaking if a principal ever lacks it (same "—"-on-missing-data contract
  * as the rest of this module).
  *
@@ -231,6 +233,26 @@ export function StatisticsPage() {
       }
     }
     return [...map.values()];
+  }, [all]);
+
+  // Oldest day first, with a running total — legacy's timeline read top to
+  // bottom as the registration campaign progressed. Days with no
+  // registrations are simply absent (not zero-filled).
+  const timeline = useMemo(() => {
+    const map = new Map<string, { date: string; count: number }>();
+    for (const r of all) {
+      const key = sofiaDayKey(r.registration.createdAt);
+      const entry = map.get(key);
+      if (entry) entry.count += 1;
+      else map.set(key, { date: formatSofiaDate(r.registration.createdAt), count: 1 });
+    }
+    const days = [...map].sort(([a], [b]) => a.localeCompare(b));
+    const result: { date: string; count: number; cumulative: number }[] = [];
+    for (const [, { date, count }] of days) {
+      const previous = result.at(-1)?.cumulative ?? 0;
+      result.push({ date, count, cumulative: previous + count });
+    }
+    return result;
   }, [all]);
 
   // Gate on categories and the joined registrations too, not just the
@@ -345,6 +367,66 @@ export function StatisticsPage() {
         </SectionLabel>
         <SchoolStatsTable data={schools} />
       </section>
+
+      <section>
+        <SectionLabel className="inline-flex items-baseline gap-2 normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <span>Регистрации по дни</span>
+          <span className="tabular-nums">{timeline.length}</span>
+        </SectionLabel>
+        <RegistrationTimeline data={timeline} />
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Registrations per calendar day. A plain table with an inline CSS bar —
+ * this page draws no charts and takes no charting dependency.
+ */
+function RegistrationTimeline({
+  data,
+}: {
+  data: { date: string; count: number; cumulative: number }[];
+}) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  if (data.length === 0) {
+    return <p className="text-sm text-muted-foreground">Няма регистрации.</p>;
+  }
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-muted">
+          <tr>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+              Дата
+            </th>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+              Бройка
+            </th>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+              Общо до момента
+            </th>
+            <th className="w-1/2 px-3 py-2" aria-hidden="true" />
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((d) => (
+            <tr key={d.date} className="border-t border-border">
+              <td className="px-3 py-2 tabular-nums">{d.date}</td>
+              <td className="px-3 py-2 font-medium tabular-nums">{d.count}</td>
+              <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                {d.cumulative}
+              </td>
+              <td className="px-3 py-2" aria-hidden="true">
+                <div
+                  className="h-2 rounded-full bg-primary/70"
+                  style={{ width: `${(d.count / max) * 100}%` }}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

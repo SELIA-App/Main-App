@@ -9,3 +9,4 @@ export * from "./scoring-results-gateway";
 export * from "./me-gateway";
 export * from "./account-gateway";
 export * from "./accommodation-gateway";
+export * from "./audit-gateway";

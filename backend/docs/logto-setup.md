@@ -82,9 +82,11 @@ algorithm. The one shared read is
 `requireAnyScope(...)` (one-of) rather than `requireScopes(...)` (all-of) — the
 views render the same population with different columns.
 
-Two writes are intentionally shared, because more than one desk legitimately
-performs them: `…/attendance-intent` (admin, hotel, admissioner) and `…/payment`
-(admin, hotel, bus).
+Some writes are intentionally shared, because more than one desk legitimately
+performs them: `…/attendance-intent`, `…/call-status` and `…/note` (admin,
+hotel, admissioner — any of `manage:accommodation`,
+`manage:accommodation:rooms`, `manage:arrivals`), and `…/payment` (admin,
+hotel, bus).
 
 See `docs/accommodation-phase0.md` for the reasoning and the open questions.
 
@@ -99,7 +101,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events. Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants and export them to Excel (admin). |
+| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`) and edit a registration as staff (`PATCH /registrations/:id`). |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory, travel groups, run and commit placement. |
@@ -107,6 +109,7 @@ you only assign roles to **admins** and **service** apps.
 | `manage:boarding` | Bus staff: mark participants aboard a coach. |
 | `manage:arrivals` | Admissioner desk: set arrival status and record badge handovers. |
 | `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
+| `read:audit` | Browse the audit trail of write requests (`GET /audit-log`). |
 
 (The event/category/school catalog is public — no `read:events` scope exists.)
 
@@ -125,7 +128,7 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
 | Event deletion administrator | Every scope assigned to Organizer / Admin, plus `delete:events`. |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
 | Hotel reception | `manage:accommodation:rooms` |
@@ -137,7 +140,8 @@ Only these need roles (participants need none):
 The three operational roles are expected to be **shared accounts** (one login per
 desk, as the legacy system used), but nothing in the model assumes it — assigning
 the same role to individual staff users works unchanged and gives better audit
-trails, since every write records the acting subject.
+trails, since every write is recorded in the audit log with the acting subject
+(see "Audit trail" in [architecture.md](./architecture.md)).
 
 Assign the admin role to your organizers in the Logto console. The mapping lives
 in Logto, not in code.
@@ -157,8 +161,9 @@ only in an event's **Settings → Опасна зона** for a principal whose 
 `delete:events`. Before the API accepts the request, the caller must submit the
 exact current event name and a trimmed deletion reason of 10–500 characters.
 The backend checks both values itself; hiding the UI is only an additional
-usability safeguard. The reason is a required confirmation message for now and
-is not persisted as an audit record.
+usability safeguard. The reason is not stored on any domain row, but the
+request (including the typed name and reason) is recorded in the audit log
+like every other successful write.
 
 To configure another environment or a new deletion administrator in Logto:
 

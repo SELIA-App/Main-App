@@ -2,6 +2,19 @@ import { z } from "zod";
 import { baseEntitySchema } from "../base";
 
 /**
+ * Whether staff have reached a participant by phone before the event. Legacy
+ * `is_called` (0/1/2): not called yet, called but must be called again, done.
+ * Named values instead of the legacy integers, and always *set* explicitly by
+ * the caller — never cycled server-side, so two desks clicking at once can't
+ * race each other into the wrong state.
+ */
+export const callStatusSchema = z.enum(["not_called", "call_again", "called"]);
+export type CallStatus = z.infer<typeof callStatusSchema>;
+
+/** Upper bound for the staff note — a rooming request, not a document. */
+export const STAFF_NOTE_MAX_LENGTH = 2000;
+
+/**
  * Day-of operational state for one registration. These are **orthogonal facts,
  * not one status enum** — a participant on their own transport arrives without
  * ever boarding, which a single enum could not express.
@@ -24,6 +37,13 @@ export const participantLogisticsDataSchema = z.object({
   badgeIssuedAt: z.date().nullable(),
   /** Logto subject of the admissioner who handed over the badge. */
   badgeIssuedBy: z.string().nullable(),
+  callStatus: callStatusSchema,
+  /**
+   * Staff-only free text (legacy "коментар"), e.g. rooming requests such as
+   * "настанени заедно". Never shown to the participant — it is only returned
+   * by the operational projection, which requires an operational scope.
+   */
+  note: z.string().nullable(),
 });
 export type ParticipantLogisticsData = z.infer<
   typeof participantLogisticsDataSchema
@@ -44,6 +64,8 @@ export const upsertParticipantLogisticsInputSchema = z.object({
   arrivedBy: z.string().nullish(),
   badgeIssuedAt: z.date().nullish(),
   badgeIssuedBy: z.string().nullish(),
+  callStatus: callStatusSchema.optional(),
+  note: z.string().nullish(),
 });
 export type UpsertParticipantLogisticsInput = z.infer<
   typeof upsertParticipantLogisticsInputSchema
@@ -103,3 +125,25 @@ export const issueBadgeBodySchema = z.object({
   issued: z.boolean().default(true),
 });
 export type IssueBadgeBody = z.infer<typeof issueBadgeBodySchema>;
+
+/** The participants table's call-status control. */
+export const setCallStatusBodySchema = z.object({
+  callStatus: callStatusSchema,
+});
+export type SetCallStatusBody = z.infer<typeof setCallStatusBodySchema>;
+
+/**
+ * The staff note. Whitespace-only collapses to `null` (cleared), so "empty"
+ * has exactly one representation in the database.
+ */
+export const setStaffNoteBodySchema = z.object({
+  note: z
+    .string()
+    .max(STAFF_NOTE_MAX_LENGTH)
+    .nullable()
+    .transform((value) => {
+      const trimmed = value?.trim() ?? "";
+      return trimmed === "" ? null : trimmed;
+    }),
+});
+export type SetStaffNoteBody = z.infer<typeof setStaffNoteBodySchema>;

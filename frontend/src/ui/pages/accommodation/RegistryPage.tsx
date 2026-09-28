@@ -62,8 +62,10 @@ export function RegistryPage() {
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  // `withNote`: the admissioner desk may read/write the staff-only note too
+  // (`manage:arrivals` is in `PATCH …/note`'s scope set).
   const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId);
+    useParticipantActionsColumn(eventId, { withNote: true });
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();

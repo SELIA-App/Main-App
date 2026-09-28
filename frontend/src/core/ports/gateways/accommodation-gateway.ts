@@ -10,6 +10,7 @@ import type {
   RoomDto,
   TravelGroupDto,
   ArrivalStatus,
+  CallStatus,
 } from "@/core/entities/accommodation";
 
 export interface AccommodationGateway {
@@ -60,6 +61,18 @@ export interface AccommodationGateway {
     registrationId: string,
     willAttend: boolean,
   ): Promise<OperationalParticipantLogistics>;
+  /** Sends the TARGET state — the server never cycles it. */
+  setCallStatus(
+    eventId: string,
+    registrationId: string,
+    callStatus: CallStatus,
+  ): Promise<OperationalParticipantLogistics>;
+  /** Staff-only note; `null` (or blank, server-side) clears it. Max 2000 chars. */
+  setStaffNote(
+    eventId: string,
+    registrationId: string,
+    note: string | null,
+  ): Promise<OperationalParticipantLogistics>;
   /** Send ONLY the field the calling screen owns. Omitted = untouched; null = cleared. */
   setPayment(
     eventId: string,
@@ -98,4 +111,6 @@ export interface OperationalParticipantLogistics {
   boardedAt: string | null;
   arrivedAt: string | null;
   badgeIssuedAt: string | null;
+  callStatus: CallStatus;
+  note: string | null;
 }

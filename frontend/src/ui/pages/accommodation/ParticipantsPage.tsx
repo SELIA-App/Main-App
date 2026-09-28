@@ -9,6 +9,7 @@ import {
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
@@ -22,6 +23,7 @@ import {
 } from "@/ui/components/accommodation/labels";
 import {
   canWriteAttendanceIntent,
+  canWriteCallStatus,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
@@ -46,8 +48,11 @@ export function ParticipantsPage() {
   // remove the column so the table still matches legacy's layout.
   const mayWritePayment = canWritePayment(me.data);
   const mayWriteAttendance = canWriteAttendanceIntent(me.data);
+  const mayWriteCallStatus = canWriteCallStatus(me.data);
+  // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
+  // this screen's ДЕЙСТВИЯ column.
   const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId);
+    useParticipantActionsColumn(eventId, { withNote: true });
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
   // on every change (not just mount), so navigating Beta -> Alpha -> Без
@@ -186,12 +191,27 @@ export function ParticipantsPage() {
       ),
     },
     {
-      // Read-only: legacy's round toggle here was a call-status flag with no
-      // backend counterpart (spec §7 gap 1). Render the arrival status as text.
+      // Read-only arrival status as text (the projection's derived status).
       header: "СТАТУС",
       accessorFn: (r) => r.logistics.status,
       size: 128,
       cell: ({ row }) => ARRIVAL_STATUS_LABELS[row.original.logistics.status],
+    },
+    {
+      // Legacy's round red/yellow/green toggle on this screen: the call
+      // status ("СТАТУС НА ОБАЖДАНЕ"). The toggle computes the next state and
+      // sends it explicitly — see `CallStatusToggle`.
+      header: "ОБАЖДАНЕ",
+      accessorFn: (r) => r.logistics.callStatus,
+      size: 104,
+      cell: ({ row }) => (
+        <CallStatusToggle
+          eventId={eventId}
+          registrationId={row.original.registration.id}
+          value={row.original.logistics.callStatus}
+          scopeDisabled={!mayWriteCallStatus}
+        />
+      ),
     },
     {
       header: "ЩЕ ДОЙДЕ?",

@@ -4,6 +4,7 @@ import { createLogtoAccountClient } from "@/infrastructure/http/logtoAccountClie
 import {
   createAccommodationGateway,
   createAccountGateway,
+  createAuditGateway,
   createCategoryGateway,
   createEventGateway,
   createEventTypeGateway,
@@ -37,4 +38,5 @@ export const gateways = {
   me: createMeGateway(apiClient),
   account: createAccountGateway(logtoAccountClient),
   accommodation: createAccommodationGateway(apiClient),
+  audit: createAuditGateway(apiClient),
 };

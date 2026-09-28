@@ -85,6 +85,13 @@
       "when": 1788871082909,
       "tag": "0011_volatile_lord_tyger",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790433377510,
+      "tag": "0012_logistics_parity",
+      "breakpoints": true
     }
   ]
 }

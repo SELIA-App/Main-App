@@ -2,6 +2,7 @@ import {
   deriveArrivalStatus,
   type ArrivalStatus,
   type BusAssignmentRepository,
+  type CallStatus,
   type BusRepository,
   type EventHotelRepository,
   type GroupPlacementRepository,
@@ -52,6 +53,9 @@ export interface OperationalParticipant {
     badgeIssuedAt: Date | null;
     /** Projected through the single canonical mapping. */
     status: ArrivalStatus;
+    callStatus: CallStatus;
+    /** Staff-only note (rooming requests etc.). */
+    note: string | null;
   };
   payment: {
     accommodationStatus: PaymentStatus | null;
@@ -99,6 +103,8 @@ const EMPTY_LOGISTICS = {
   boardedAt: null,
   arrivedAt: null,
   badgeIssuedAt: null,
+  callStatus: "not_called",
+  note: null,
 } as const;
 
 /**
@@ -276,6 +282,8 @@ export async function listOperationalParticipantsFn(
           arrivedAt: state.arrivedAt,
           badgeIssuedAt: state.badgeIssuedAt,
           status: deriveArrivalStatus(state),
+          callStatus: state.callStatus,
+          note: state.note,
         },
         payment: {
           accommodationStatus: payment?.accommodationStatus ?? null,

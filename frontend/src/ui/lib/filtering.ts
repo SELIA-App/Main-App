@@ -52,6 +52,9 @@ function haystack(row: OperationalParticipantDto): string {
     row.room?.label,
     row.bus?.name,
     row.travelGroup?.name,
+    // Staff-only note (e.g. "настанени заедно с …") — searchable so a desk
+    // can find everyone a rooming request mentions.
+    row.logistics.note,
   ]
     .filter(Boolean)
     .join(" ")

@@ -1,4 +1,5 @@
 import {
+  bigserial,
   boolean,
   doublePrecision,
   index,
@@ -32,6 +33,7 @@ export const participationRole = pgEnum("participation_role", [
   "director",
   "parent",
   "chaperone",
+  "driver",
 ]);
 
 export const diet = pgEnum("diet", ["omnivore", "no_pork", "vegetarian"]);
@@ -623,6 +625,13 @@ export const paymentStatus = pgEnum("payment_status", [
   "paid_return",
 ]);
 
+/** Phone outreach before the event (legacy `is_called` 0/1/2). */
+export const callStatus = pgEnum("call_status", [
+  "not_called",
+  "call_again",
+  "called",
+]);
+
 /** Hotel catalog (admin-managed reference data, reused across editions). */
 export const hotels = pgTable("hotels", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1027,6 +1036,9 @@ export const participantLogistics = pgTable(
     badgeIssuedAt: timestamp("badge_issued_at", { withTimezone: true }),
     /** Logto subject of the admissioner who handed over the badge. */
     badgeIssuedBy: text("badge_issued_by"),
+    callStatus: callStatus("call_status").notNull().default("not_called"),
+    /** Staff-only free text (rooming requests etc.). Never shown to the participant. */
+    note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1073,5 +1085,52 @@ export const participantPayments = pgTable(
       table.registrationId,
     ),
     index("participant_payments_event_idx").on(table.eventId),
+  ],
+);
+
+/**
+ * Append-only trail of successful write requests (legacy "Дневник на
+ * действията"). Recorded by one global middleware for every mutating API
+ * request, so a new route is audited by default — nobody has to remember to
+ * call a logger.
+ *
+ * Stores **references, not people**: `actorSubject` is a Logto subject and
+ * `params` holds ids. The request `body` is kept for staff writes (it is the
+ * "new value") but omitted for self-service routes, whose bodies can carry the
+ * participant's own profile data that belongs in Logto, not here.
+ *
+ * Deliberately **no foreign keys**: the trail must outlive the rows it
+ * describes (a deleted registration or event is exactly what it should show).
+ */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * Insertion order, and the paging cursor. `created_at` can't be: Postgres
+     * keeps microseconds but a JS `Date` only milliseconds, so a timestamp
+     * cursor would skip entries written within the same millisecond.
+     */
+    seq: bigserial("seq", { mode: "number" }).notNull().unique(),
+    /** Null when the route isn't event-scoped (e.g. `PATCH /rooms/:roomId`). */
+    eventId: uuid("event_id"),
+    /** Set when the route targets one registration. */
+    registrationId: uuid("registration_id"),
+    actorSubject: text("actor_subject").notNull(),
+    /** `user` or `service` (M2M). */
+    actorKind: text("actor_kind").notNull(),
+    method: text("method").notNull(),
+    /** The matched route pattern, e.g. `/events/:eventId/participants/:registrationId/payment`. */
+    route: text("route").notNull(),
+    params: jsonb("params").$type<Record<string, string>>().notNull(),
+    body: jsonb("body").$type<unknown>(),
+    status: integer("status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("audit_log_event_seq_idx").on(table.eventId, table.seq),
+    index("audit_log_registration_seq_idx").on(table.registrationId, table.seq),
   ],
 );

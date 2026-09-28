@@ -14,6 +14,7 @@ export const participationRoleSchema = z.enum([
   "director",
   "parent",
   "chaperone",
+  "driver",
 ]);
 export type ParticipationRole = z.infer<typeof participationRoleSchema>;
 

@@ -2,6 +2,7 @@ import {
   DomainError,
   deriveArrivalStatus,
   type ArrivalStatus,
+  type CallStatus,
   type ParticipantLogistics,
   type ParticipantLogisticsRepository,
   type ParticipantPayment,
@@ -183,6 +184,33 @@ export function issueBadgeFn(
       : { badgeIssuedAt: null, badgeIssuedBy: null },
     dependencies,
   );
+}
+
+/**
+ * The participants table's call-status control. The caller sends the state it
+ * wants (not "advance"), so concurrent clicks converge instead of racing.
+ */
+export function setCallStatusFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    callStatus: CallStatus;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  return writeState(payload, { callStatus: payload.callStatus }, dependencies);
+}
+
+/** Staff note; `null` clears it. Only touches the note column. */
+export function setStaffNoteFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    note: string | null;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  return writeState(payload, { note: payload.note }, dependencies);
 }
 
 // --- Payments --------------------------------------------------------------
