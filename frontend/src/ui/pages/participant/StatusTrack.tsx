@@ -5,13 +5,16 @@ import { cn } from "@/lib/utils";
 
 /**
  * Horizontal progress track for a registration:
- * Подадена → Потвърдена/В изчакване. Cancelled renders as a pill.
+ * Подадена → Потвърдена/В изчакване → optional Чек-ин. Cancelled renders as a pill.
  */
 export function StatusTrack({
   status,
+  attended = false,
+  showCheckIn = true,
 }: {
   status: RegistrationStatus;
-  attended?: boolean;
+  attended: boolean;
+  showCheckIn?: boolean;
 }) {
   if (status === "cancelled_by_participant") {
     return (
@@ -37,6 +40,7 @@ export function StatusTrack({
       done: confirmed,
       current: !confirmed,
     },
+    ...(showCheckIn ? [{ label: "Чек-ин", done: attended, current: confirmed && !attended }] : []),
   ];
 
   return (

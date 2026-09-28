@@ -13,10 +13,12 @@ export function RegistrationLayout({
   children,
   photoBackground = false,
   recitalTheme = false,
+  dashboardTheme = false,
 }: {
   children: ReactNode;
   photoBackground?: boolean;
   recitalTheme?: boolean;
+  dashboardTheme?: boolean;
 }) {
   const { isAuthenticated, login, logout } = useAuth();
 
@@ -25,6 +27,7 @@ export function RegistrationLayout({
       "registration-shell",
       photoBackground && "registration-shell--photo",
       recitalTheme && "registration-shell--recital",
+      dashboardTheme && "registration-shell--dashboard",
     ].filter(Boolean).join(" ")}>
       <div className="registration-brand-strip w-full" />
 

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
-import type { EventStatus } from "@/core/entities";
+import { useCurrentTime } from "@/ui/hooks/useCurrentTime";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
 import { Button } from "@/ui/components/ui/button";
 import {
   DashboardView,
   type DashboardRegItem,
+  type DashboardViewProps,
 } from "@/ui/pages/participant/DashboardView";
 import {
   RegistrationDetailView,
@@ -37,14 +38,15 @@ const SCREENS = [
 type ScreenKey = (typeof SCREENS)[number]["key"];
 
 const SAMPLE_REGS: DashboardRegItem[] = [
-  { eventId: "e1", eventName: "Математика 2026", code: "SELIA-2026-4821", status: "confirmed", attended: false, categoryLabel: "Математика", roleLabel: "Ученик" },
-  { eventId: "e2", eventName: "Информатика · Пролет", code: "SELIA-2026-5140", status: "waitlisted", attended: false, categoryLabel: "Programming", roleLabel: "Ученик" },
-  { eventId: "e3", eventName: "Физика 2025", code: "SELIA-2025-3007", status: "cancelled_by_participant", attended: false, categoryLabel: "Физика", roleLabel: "Ученик" },
+  { eventId: "e1", eventName: "Математика 2026", eventStartsAt: "2026-11-14T08:00:00+02:00", eventEndsAt: "2026-11-15T18:00:00+02:00", code: "SELIA-2026-4821", status: "confirmed", attended: false, categoryLabel: "Математика", roleLabel: "Ученик" },
+  { eventId: "e2", eventName: "Информатика · Есен", eventStartsAt: "2026-10-17T09:00:00+03:00", eventEndsAt: "2026-10-18T18:00:00+03:00", code: "SELIA-2026-5140", status: "waitlisted", attended: false, categoryLabel: "Програмиране", roleLabel: "Ученик" },
+  { eventId: "e3", eventName: "Физика 2025", eventStartsAt: "2025-11-08T09:00:00+02:00", eventEndsAt: "2025-11-09T18:00:00+02:00", code: "SELIA-2025-3007", status: "cancelled_by_participant", attended: false, categoryLabel: "Физика", roleLabel: "Ученик" },
+  { eventId: "e4", eventName: "Информатика · Пролет", eventStartsAt: "2026-05-16T09:00:00+03:00", eventEndsAt: "2026-05-17T18:00:00+03:00", code: "SELIA-2026-2108", status: "confirmed", attended: true, categoryLabel: "Програмиране", roleLabel: "Ученик" },
 ];
 
-const SAMPLE_OPEN: { id: string; name: string; slug: string; status: EventStatus }[] = [
-  { id: "o1", name: "IT 2026", slug: "it-2026", status: "open" },
-  { id: "o2", name: "Роботика · Есен", slug: "robotics", status: "open" },
+const SAMPLE_OPEN: DashboardViewProps['openEvents'] = [
+  { id: "o1", name: "IT 2026", slug: "it-2026", status: "open", registrationClosesAt: "2026-10-10T23:59:00+03:00" },
+  { id: "o2", name: "Роботика · Есен", slug: "robotics", status: "open", registrationClosesAt: "2026-10-25T18:00:00+02:00" },
 ];
 
 const SAMPLE_SECTIONS: DetailSection[] = [
@@ -108,6 +110,7 @@ const FILTER_LABELS: Record<string, string> = {
 };
 
 export function PreviewPage() {
+  const now = useCurrentTime();
   const [screen, setScreen] = useState<ScreenKey>("dashboard");
   const [selPart, setSelPart] = useState<string | null>("p1");
   const [partQuery, setPartQuery] = useState("");
@@ -122,7 +125,7 @@ export function PreviewPage() {
   );
 
   return (
-    <RegistrationLayout photoBackground={screen === "detail"} recitalTheme={screen === "detail"}>
+    <RegistrationLayout photoBackground={screen === "detail"} recitalTheme={screen === "detail"} dashboardTheme={screen === "dashboard"}>
       <div className="mb-8 flex flex-wrap gap-2 rounded-xl border border-dashed bg-card/50 p-2">
         {SCREENS.map((s) => (
           <Button
@@ -137,7 +140,7 @@ export function PreviewPage() {
       </div>
 
       {screen === "dashboard" && (
-        <DashboardView name="Митьо" registrations={SAMPLE_REGS} openEvents={SAMPLE_OPEN} />
+        <DashboardView now={now} registrations={SAMPLE_REGS} openEvents={SAMPLE_OPEN} />
       )}
 
       {screen === "detail" && (
