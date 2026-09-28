@@ -50,13 +50,6 @@ const FILTER_LABELS: Record<string, string> = {
   attended: "Checked in",
 };
 
-const STATUS_ORDER: Record<RegistrationStatus, number> = {
-  confirmed: 0,
-  waitlisted: 1,
-  cancelled_by_participant: 2,
-  cancelled_by_admin: 3,
-};
-
 export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
@@ -101,13 +94,7 @@ export function ParticipantsPage() {
       return assigned ? "assignable" : "unassigned";
     };
 
-    const sorted = [...(participants.data ?? [])].sort((a, b) => {
-      const statusDiff = (STATUS_ORDER[a.registration.status] ?? 99) - (STATUS_ORDER[b.registration.status] ?? 99);
-      if (statusDiff !== 0) return statusDiff;
-      return new Date(a.registration.createdAt).getTime() - new Date(b.registration.createdAt).getTime();
-    });
-
-    return sorted.map((p) => ({
+    return (participants.data ?? []).map((p) => ({
       id: p.registration.id,
       code: p.registration.code,
       name: displayName(p),

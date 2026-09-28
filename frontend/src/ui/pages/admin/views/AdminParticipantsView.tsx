@@ -154,7 +154,7 @@ export function AdminParticipantsView({
                 {statusCounts?.all !== undefined && (
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.2 text-[10px] font-semibold",
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
                       !activeStatus && !filterLabel
                         ? "bg-primary/20 text-primary"
                         : "bg-muted text-muted-foreground",
@@ -185,7 +185,7 @@ export function AdminParticipantsView({
                     {count !== undefined && (
                       <span
                         className={cn(
-                          "rounded-full px-1.5 py-0.2 text-[10px] font-semibold",
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
                           isSelected
                             ? "bg-primary/20 text-primary"
                             : "bg-muted text-muted-foreground",
