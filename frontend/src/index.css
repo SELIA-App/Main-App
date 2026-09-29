@@ -1486,11 +1486,13 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile {
   color: var(--foreground);
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button']:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard:hover,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile:hover,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile[data-status='active'] {
   border-color: var(--border);
