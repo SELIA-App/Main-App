@@ -322,12 +322,6 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   color: #1b6ab4;
 }
 
-.registration-nav-dashboard {
-  border-color: #dbe8f5;
-  background: #edf4fb;
-  color: #1b6ab4;
-}
-
 .registration-nav-logout {
   border-color: #dbe4ee;
   background: #ffffff;
@@ -1492,11 +1486,13 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile {
   color: var(--foreground);
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button']:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard:hover,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile:hover,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile[data-status='active'] {
   border-color: var(--border);

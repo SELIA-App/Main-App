@@ -23,19 +23,22 @@ export function DashboardPage() {
   if (!isAuthenticated) {
     return (
       <RegistrationLayout dashboardTheme>
-        <EmptyState
-          icon={LogIn}
-          title="Влезте в акаунта си или се регистрирайте"
-          description="За да видите състезанията, влезте в акаунта си."
-          action={
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button onClick={() => login("/me")}>Вход</Button>
-              <Button variant="outline" onClick={() => register("/me")}>
-                Регистрирай се
-              </Button>
-            </div>
-          }
-        />
+        <div className="dashboard-sign-in-wrap">
+          <EmptyState
+            className="dashboard-sign-in"
+            icon={LogIn}
+            title="Влезте в акаунта си или се регистрирайте"
+            description="За да видите състезанията, влезте в акаунта си."
+            action={
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button onClick={() => login("/me")}>Вход</Button>
+                <Button variant="outline" onClick={() => register("/me")}>
+                  Регистрирай се
+                </Button>
+              </div>
+            }
+          />
+        </div>
       </RegistrationLayout>
     );
   }

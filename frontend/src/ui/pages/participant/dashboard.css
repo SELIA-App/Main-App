@@ -131,6 +131,14 @@
 .dashboard-empty p, .dashboard-no-events p { max-width: 22rem; margin: .5rem 0 1rem; color: var(--dashboard-muted); font-size: .9rem; line-height: 1.6; }
 .dashboard-no-events { margin-top: 1.5rem; padding: 1.25rem; border-radius: 12px; background: var(--dashboard-surface); }
 .dashboard-no-events > svg { color: var(--dashboard-green); }
+.dashboard-sign-in { width: min(100%, 38rem); margin: 1rem auto; padding: 2.25rem 2rem; border: 1px solid color-mix(in srgb, var(--dashboard-blue) 26%, var(--dashboard-border)); border-top: 4px solid var(--dashboard-blue); border-radius: 22px; background: color-mix(in srgb, var(--dashboard-blue-soft) 68%, var(--dashboard-surface)); box-shadow: 0 10px 30px #20324a09; }
+.dashboard-sign-in-wrap { width: 100%; }
+.dashboard-sign-in > svg { display: inline-flex; box-sizing: content-box; width: 1.45rem; height: 1.45rem; margin-bottom: 1rem; padding: .7rem; border-radius: .85rem; background: var(--dashboard-blue); color: var(--dashboard-action-ink); }
+.dashboard-sign-in > div:first-of-type { color: var(--dashboard-ink); font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
+.dashboard-sign-in > p { margin-top: .5rem; color: var(--dashboard-muted); line-height: 1.6; }
+.dashboard-sign-in > div:last-child { margin-top: 1.5rem; }
+.dashboard-sign-in [data-slot='button'] { min-height: 42px; border-radius: 9px; font-weight: 750; }
+.dashboard-sign-in [data-slot='button'][data-variant='outline'] { border-color: color-mix(in srgb, var(--dashboard-blue) 28%, var(--dashboard-border)); background: var(--dashboard-surface); color: var(--dashboard-blue); }
 
 .dark .registration-shell--dashboard,
 .dark .participant-dashboard {
@@ -158,6 +166,8 @@
 @media (max-width: 1023px) {
   .dashboard-columns { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .dashboard-discover { order: -1; }
+  .registration-shell--dashboard .registration-content:has(.dashboard-sign-in-wrap) { display: flex; align-items: center; min-height: calc(100dvh - 4.25rem); }
+  .dashboard-sign-in { margin-top: 0; margin-bottom: 0; }
 
   .dashboard-registration-progress ol li > div { flex-direction: column; gap: .4rem; }
   .dashboard-registration-progress ol li > span { margin-left: .5rem; margin-right: .5rem; }

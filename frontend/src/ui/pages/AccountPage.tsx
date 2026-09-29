@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, LogIn, Mail, Pencil, Phone, Unlink } from "lucide-react";
+import { Link2, LogIn, Mail, Pencil, Phone, Unlink, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAccount, useAccountLinking } from "@/application/account";
 import { useMyProfile, useUpdateMyProfile } from "@/application/me";
@@ -20,17 +20,9 @@ import {
   type ProfileDetailsFormValue,
 } from "../components/account/ProfileDetailsForm";
 import { Button } from "../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
-import { PageHeader } from "../components/admin/PageHeader";
-import { SectionCard } from "../components/ui/section-card";
 import { LINK_CALLBACK_PATH, stashPendingLink } from "../lib/socialLink";
+import "./account-profile.css";
 
 type PendingAction =
   | { kind: "link" | "unlink"; connector: SocialConnectorInfo }
@@ -62,21 +54,17 @@ export function AccountPage() {
 
   if (!isLoading && !isAuthenticated) {
     return (
-      <RegistrationLayout>
-        <Card>
-          <CardHeader>
-            <CardTitle>Профил</CardTitle>
-            <CardDescription>
-              Влезте, за да управлявате свързаните си профили.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => login("/account")}>
+      <RegistrationLayout dashboardTheme>
+        <section className="account-sign-in" aria-labelledby="account-sign-in-title">
+          <span className="account-card-icon account-card-icon--blue" aria-hidden="true"><UserRound /></span>
+          <p className="account-eyebrow">ЛИЧЕН ПРОФИЛ</p>
+          <h1 id="account-sign-in-title">Влезте в профила си</h1>
+          <p>Влезте, за да прегледате личните си данни и начините за вход.</p>
+          <Button className="account-primary-action" onClick={() => login("/account")}>
               <LogIn className="h-4 w-4" />
               Вход
-            </Button>
-          </CardContent>
-        </Card>
+          </Button>
+        </section>
       </RegistrationLayout>
     );
   }
@@ -179,13 +167,22 @@ export function AccountPage() {
   }
 
   return (
-    <RegistrationLayout>
-      <PageHeader
-        eyebrow="Профил"
-        title="Моят профил"
-        description="Прегледайте и редактирайте личните си данни и начините за вход."
-      />
-      <SectionCard title="Лични данни">
+    <RegistrationLayout dashboardTheme>
+      <div className="account-profile">
+        <header className="account-profile-heading">
+          <p className="account-eyebrow">ЛИЧЕН ПРОФИЛ</p>
+          <h1>Моят профил</h1>
+          <p>Прегледайте и редактирайте личните си данни и начините за вход.</p>
+        </header>
+
+        <div className="account-profile-grid">
+          <section className="account-profile-card account-profile-card--details" aria-labelledby="account-details-title">
+            <div className="account-card-heading">
+              <span className="account-card-icon account-card-icon--purple" aria-hidden="true"><UserRound /></span>
+              <div>
+                <h2 id="account-details-title">Лични данни</h2>
+              </div>
+            </div>
         {profile.isLoading ? (
           <p className="text-sm text-muted-foreground">Зареждане…</p>
         ) : profile.data ? (
@@ -199,13 +196,20 @@ export function AccountPage() {
             Профилните данни не могат да бъдат заредени в момента.
           </p>
         )}
-      </SectionCard>
+          </section>
 
-      <SectionCard title="Контакти">
+          <div className="account-profile-side">
+            <section className="account-profile-card account-profile-card--contacts" aria-labelledby="account-contacts-title">
+              <div className="account-card-heading">
+                <span className="account-card-icon account-card-icon--blue" aria-hidden="true"><Mail /></span>
+                <div>
+                  <h2 id="account-contacts-title">Контакти</h2>
+                </div>
+              </div>
         {account.isLoading ? (
           <p className="text-sm text-muted-foreground">Зареждане…</p>
         ) : account.data ? (
-          <div className="divide-y rounded-lg border">
+          <div className="account-contact-list">
             {[
               {
                 type: "email" as const,
@@ -253,9 +257,15 @@ export function AccountPage() {
           Новият имейл или телефон се активира едва след потвърждение с код от
           Logto.
         </p>
-      </SectionCard>
+            </section>
 
-      <SectionCard title="Свързани профили">
+            <section className="account-profile-card account-profile-card--links" aria-labelledby="account-links-title">
+              <div className="account-card-heading">
+                <span className="account-card-icon account-card-icon--green" aria-hidden="true"><Link2 /></span>
+                <div>
+                  <h2 id="account-links-title">Свързани профили</h2>
+                </div>
+              </div>
         <div className="grid gap-4">
           {linking.isLoading ? (
             <p className="text-sm text-muted-foreground">Зареждане…</p>
@@ -322,7 +332,10 @@ export function AccountPage() {
             })
           )}
         </div>
-      </SectionCard>
+            </section>
+          </div>
+        </div>
+      </div>
 
       {account.data ? (
         <IdentityVerifyDialog
