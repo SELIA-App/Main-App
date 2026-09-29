@@ -20,7 +20,7 @@ export function CallbackPage() {
 
   return (
     <div className="py-16 text-center text-muted-foreground">
-      {isLoading ? "Signing you in…" : "Redirecting…"}
+      {isLoading ? "Влизане в профила…" : "Пренасочване…"}
     </div>
   );
 }

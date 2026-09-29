@@ -42,49 +42,49 @@ export function EmptyAccountsPage() {
   return (
     <div>
       <PageHeader
-        title="Empty Accounts"
-        description="Logto accounts with no registration for any event. Staff accounts are excluded."
+        title="Профили без данни"
+        description="Профили в Logto без регистрация за състезание. Служебните профили не се показват."
       />
 
       {me.isLoading || accountsQuery.isLoading ? (
         <Skeleton className="h-96 w-full" />
       ) : accountsQuery.isError ? (
         <p className="text-sm text-destructive">
-          Empty accounts could not be loaded.
+          Профилите без данни не можаха да бъдат заредени.
         </p>
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Input
               type="search"
-              aria-label="Search empty accounts"
-              placeholder="Search name, email, or phone"
+              aria-label="Търсене на профили без данни"
+              placeholder="Търсене по име, имейл или телефон"
               className="max-w-sm"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
             <p className="text-sm text-muted-foreground">
-              {filteredAccounts.length} of {accounts.length} accounts
+              {filteredAccounts.length} от {accounts.length} профила
             </p>
           </div>
 
           {accounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No empty accounts found.
+              Не са открити профили без данни.
             </p>
           ) : filteredAccounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No accounts match your search.
+              Няма профили, отговарящи на търсенето.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Registered</TableHead>
+                    <TableHead>Име</TableHead>
+                    <TableHead>Имейл</TableHead>
+                    <TableHead>Телефон</TableHead>
+                    <TableHead>Регистриран на</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

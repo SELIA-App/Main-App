@@ -39,7 +39,7 @@ export function DataTable<TData, TValue>({
   searchPlaceholder,
   toolbar,
   loading = false,
-  emptyMessage = "No results.",
+  emptyMessage = "Няма резултати.",
   pageSize = 10,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -132,12 +132,13 @@ export function DataTable<TData, TValue>({
       {table.getPageCount() > 1 && (
         <div className="flex items-center justify-end gap-2">
           <span className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
+            Страница {table.getState().pagination.pageIndex + 1} от{" "}
             {table.getPageCount()}
           </span>
           <Button
             variant="outline"
             size="sm"
+            aria-label="Предходна страница"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
@@ -146,6 +147,7 @@ export function DataTable<TData, TValue>({
           <Button
             variant="outline"
             size="sm"
+            aria-label="Следваща страница"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >

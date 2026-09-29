@@ -31,7 +31,7 @@ export function DemoBanner({ className }: { className?: string }) {
             <span className="font-semibold">не е финален</span> и служи
             единствено за демонстрация на процеса. ·{" "}
             <span className="italic">
-              Demo only — flow showcase, design is not final.
+              Само демонстрация на процеса; дизайнът не е финален.
             </span>
           </p>
         </div>

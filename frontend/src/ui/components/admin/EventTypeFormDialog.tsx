@@ -27,7 +27,7 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 
-const schema = z.object({ name: z.string().min(1, "Name is required") });
+const schema = z.object({ name: z.string().min(1, "Името е задължително") });
 type FormValues = z.infer<typeof schema>;
 
 export function EventTypeFormDialog({
@@ -53,11 +53,11 @@ export function EventTypeFormDialog({
 
   function onSubmit(values: FormValues) {
     const onDone = () => {
-      toast.success(editing ? "Type renamed" : "Type created");
+      toast.success(editing ? "Типът е преименуван" : "Типът е създаден");
       onOpenChange(false);
     };
     const onError = (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+      toast.error(e instanceof Error ? e.message : "Възникна неочаквана грешка");
     if (eventType) {
       update.mutate({ id: eventType.id, input: values }, { onSuccess: onDone, onError });
     } else {
@@ -71,7 +71,7 @@ export function EventTypeFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? "Rename event type" : "New event type"}</DialogTitle>
+          <DialogTitle>{editing ? "Преименувай типа състезание" : "Нов тип състезание"}</DialogTitle>
           <DialogDescription>
             Categories and grade groups are defined per type and reused across
             editions.
@@ -84,7 +84,7 @@ export function EventTypeFormDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Име</FormLabel>
                   <FormControl>
                     <Input placeholder="IT" {...field} />
                   </FormControl>
@@ -97,7 +97,7 @@ export function EventTypeFormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save" : "Create"}
+                {pending ? "Запазване…" : editing ? "Запази" : "Създай"}
               </Button>
             </DialogFooter>
           </form>

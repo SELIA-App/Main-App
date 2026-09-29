@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useMe } from "@/application/me";
-import { EVENT_STATUS_STYLES, type Principal } from "@/core/entities";
+import { EVENT_STATUS_LABELS, EVENT_STATUS_STYLES, type Principal } from "@/core/entities";
 import { canReadAudit } from "@/ui/components/accommodation/scopes";
 import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -31,22 +31,22 @@ const TABS: {
   /** Hide the tab from principals who couldn't use the page anyway. */
   visible?: (p: Principal | undefined) => boolean;
 }[] = [
-  { to: "/admin/events/$eventSlug", label: "Overview", icon: LayoutDashboard, exact: true },
-  { to: "/admin/events/$eventSlug/participants", label: "Participants", icon: Users },
-  { to: "/admin/events/$eventSlug/admission", label: "Admission", icon: ClipboardCheck },
-  { to: "/admin/events/$eventSlug/categories", label: "Categories", icon: ListChecks },
-  { to: "/admin/events/$eventSlug/scoring", label: "Scoring", icon: SlidersHorizontal },
-  { to: "/admin/events/$eventSlug/jury", label: "Jury", icon: Gavel },
-  { to: "/admin/events/$eventSlug/results", label: "Results", icon: Trophy },
-  { to: "/admin/events/$eventSlug/transport", label: "Transport", icon: Bus },
-  { to: "/admin/events/$eventSlug/exports", label: "Exports", icon: FileSpreadsheet },
+  { to: "/admin/events/$eventSlug", label: "Преглед", icon: LayoutDashboard, exact: true },
+  { to: "/admin/events/$eventSlug/participants", label: "Участници", icon: Users },
+  { to: "/admin/events/$eventSlug/admission", label: "Допускане", icon: ClipboardCheck },
+  { to: "/admin/events/$eventSlug/categories", label: "Категории", icon: ListChecks },
+  { to: "/admin/events/$eventSlug/scoring", label: "Оценяване", icon: SlidersHorizontal },
+  { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
+  { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
+  { to: "/admin/events/$eventSlug/transport", label: "Транспорт", icon: Bus },
+  { to: "/admin/events/$eventSlug/exports", label: "Експортиране", icon: FileSpreadsheet },
   {
     to: "/admin/events/$eventSlug/audit-log",
-    label: "Audit log",
+    label: "Одитен журнал",
     icon: History,
     visible: canReadAudit,
   },
-  { to: "/admin/events/$eventSlug/settings", label: "Settings", icon: Settings },
+  { to: "/admin/events/$eventSlug/settings", label: "Настройки", icon: Settings },
 ];
 
 /**
@@ -67,18 +67,18 @@ export function EventScopeLayout() {
           to="/admin"
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          ← All events
+          ← Всички състезания
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {isLoading ? (
               <Skeleton className="h-8 w-48" />
             ) : (
-              <PageTitle>{event?.name ?? "Unknown event"}</PageTitle>
+              <PageTitle>{event?.name ?? "Неизвестно състезание"}</PageTitle>
             )}
             {event ? (
               <Badge className={EVENT_STATUS_STYLES[event.status]}>
-                {event.status}
+                {EVENT_STATUS_LABELS[event.status]}
               </Badge>
             ) : null}
           </div>
@@ -108,4 +108,3 @@ export function EventScopeLayout() {
     </div>
   );
 }
-

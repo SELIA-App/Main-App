@@ -38,10 +38,10 @@ import {
 } from "../ui/select";
 
 const schema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Името е задължително"),
   operator: z.string(),
   capacity: z.string().refine((v) => v === "" || /^[1-9]\d*$/.test(v), {
-    message: "Capacity must be a positive whole number",
+    message: "Капацитетът трябва да е положително цяло число",
   }),
   transportationType: z.enum(["organized_sofia", "organized_plovdiv"]),
   departurePoint: z.string(),
@@ -100,7 +100,7 @@ export function BusFormDialog({
       departsAt: fromDateTimeLocal(values.departsAt) ?? null,
     };
     const onSuccess = () => {
-      toast.success(editing ? "Coach updated" : "Coach added");
+      toast.success(editing ? "Автобусът е обновен" : "Автобусът е добавен");
       onOpenChange(false);
     };
     if (bus) {
@@ -116,7 +116,7 @@ export function BusFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit coach" : "Add coach"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактирай автобус" : "Добави автобус"}</DialogTitle>
           <DialogDescription>
             A vehicle the operations team assigns participants to. The route decides
             which participants can be seated on it.
@@ -130,7 +130,7 @@ export function BusFormDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Име</FormLabel>
                   <FormControl>
                     <Input placeholder="Автобус 1" {...field} />
                   </FormControl>
@@ -143,7 +143,7 @@ export function BusFormDialog({
               name="transportationType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Route</FormLabel>
+                  <FormLabel>Маршрут</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -167,9 +167,9 @@ export function BusFormDialog({
               name="operator"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Operator</FormLabel>
+                  <FormLabel>Превозвач</FormLabel>
                   <FormControl>
-                    <Input placeholder="optional" {...field} />
+                    <Input placeholder="незадължително" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -180,9 +180,9 @@ export function BusFormDialog({
               name="capacity"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Capacity</FormLabel>
+                  <FormLabel>Капацитет</FormLabel>
                   <FormControl>
-                    <Input type="number" min={1} step={1} placeholder="seats" {...field} />
+                    <Input type="number" min={1} step={1} placeholder="места" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -193,9 +193,9 @@ export function BusFormDialog({
               name="departurePoint"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Departure point</FormLabel>
+                  <FormLabel>Място на отпътуване</FormLabel>
                   <FormControl>
-                    <Input placeholder="optional" {...field} />
+                    <Input placeholder="незадължително" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -206,7 +206,7 @@ export function BusFormDialog({
               name="departsAt"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Departs at</FormLabel>
+                  <FormLabel>Час на отпътуване</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -220,7 +220,7 @@ export function BusFormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save" : "Add"}
+                {pending ? "Запазване…" : editing ? "Запази" : "Добави"}
               </Button>
             </DialogFooter>
           </form>

@@ -28,7 +28,7 @@ interface ScoreParticipantSheetProps {
 }
 
 const errMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong";
+  e instanceof Error ? e.message : "Възникна неочаквана грешка";
 
 export function ScoreParticipantSheet({
   registrationId,
@@ -68,7 +68,7 @@ export function ScoreParticipantSheet({
 
   const handleSave = () =>
     submit.mutate(toScoreInputs(), {
-      onSuccess: () => toast.success("Draft saved"),
+      onSuccess: () => toast.success("Черновата е запазена"),
       onError: (e) => toast.error(errMessage(e)),
     });
 
@@ -78,7 +78,7 @@ export function ScoreParticipantSheet({
       onSuccess: () =>
         finish.mutate(undefined, {
           onSuccess: () => {
-            toast.success("Scoring finished");
+            toast.success("Оценяването е приключено");
             onOpenChange(false);
           },
           onError: (e) => toast.error(errMessage(e)),
@@ -96,20 +96,20 @@ export function ScoreParticipantSheet({
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            Score participant
-            {readOnly && <Badge variant="success">Finished</Badge>}
+            Оценяване на участник
+            {readOnly && <Badge variant="success">Приключено</Badge>}
           </SheetTitle>
           <SheetDescription>
             {participantLabel
-              ? `Scoring ${participantLabel}.`
-              : "Enter a value for each criterion."}
+              ? `Оценяване на участник ${participantLabel}.`
+              : "Въведете стойност за всеки критерий."}
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-4">
           {context.isLoading && (
             <p className="py-6 text-sm text-muted-foreground">
-              Loading criteria…
+              Зареждане на критериите…
             </p>
           )}
 
@@ -123,7 +123,7 @@ export function ScoreParticipantSheet({
             <div className="flex flex-col gap-4 py-2">
               {data.criteria.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  No jury criteria apply to this participant.
+                  Няма критерии на журито за този участник.
                 </p>
               )}
               {data.criteria.map((c) => (
@@ -155,7 +155,7 @@ export function ScoreParticipantSheet({
 
               {data.criteria.length > 0 && (
                 <div className="flex items-center justify-between border-t pt-3 text-sm font-medium">
-                  <span>Total</span>
+                  <span>Общо</span>
                   <span className="tabular-nums">{total}</span>
                 </div>
               )}
@@ -169,15 +169,15 @@ export function ScoreParticipantSheet({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Close
+            Затвори
           </Button>
           {data && !readOnly && data.criteria.length > 0 && (
             <>
               <Button variant="secondary" onClick={handleSave} disabled={pending}>
-                Save draft
+                Запази чернова
               </Button>
               <Button onClick={handleFinish} disabled={pending}>
-                Finish
+                Приключи
               </Button>
             </>
           )}

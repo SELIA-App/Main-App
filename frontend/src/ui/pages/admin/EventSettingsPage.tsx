@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useDeleteEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
 import { canDeleteEvents, useMe } from "@/application/me";
-import { EVENT_DATE_HINTS, EVENT_STATUS_STYLES } from "@/core/entities";
+import { EVENT_DATE_HINTS, EVENT_STATUS_LABELS, EVENT_STATUS_STYLES } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { DeleteEventDialog } from "@/ui/components/admin/DeleteEventDialog";
 import { EditEventDialog } from "@/ui/components/admin/EditEventDialog";
@@ -35,21 +35,21 @@ export function EventSettingsPage() {
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Event settings</CardTitle>
+          <CardTitle className="text-base">Настройки на състезанието</CardTitle>
           <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
-            Edit
+            Редактирай
           </Button>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="grid gap-3 sm:grid-cols-3">
-          <Detail label="Name" value={event?.name ?? "—"} />
-          <Detail label="Type" value={typeName} />
+          <Detail label="Име" value={event?.name ?? "—"} />
+          <Detail label="Тип" value={typeName} />
           <Detail
-            label="Status"
+            label="Статус"
             value={
               event ? (
                 <Badge className={EVENT_STATUS_STYLES[event.status]}>
-                  {event.status}
+                  {EVENT_STATUS_LABELS[event.status]}
                 </Badge>
               ) : (
                 "—"
@@ -58,26 +58,26 @@ export function EventSettingsPage() {
           />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Detail label="Slug" value={event?.slug ?? "—"} />
+            <Detail label="Кратко име в адреса" value={event?.slug ?? "—"} />
             <Detail label="ID" value={event ? event.id : "—"} />
           </div>
           <Detail
-            label="Starts"
+            label="Начало"
             value={formatDateTime(event?.startsAt ?? null)}
             hint={EVENT_DATE_HINTS.startsAt}
           />
           <Detail
-            label="Ends"
+            label="Край"
             value={formatDateTime(event?.endsAt ?? null)}
             hint={EVENT_DATE_HINTS.endsAt}
           />
           <Detail
-            label="Registration opens"
+            label="Начало на регистрацията"
             value={formatDateTime(event?.registrationOpensAt ?? null)}
             hint={EVENT_DATE_HINTS.registrationOpensAt}
           />
           <Detail
-            label="Registration closes"
+            label="Край на регистрацията"
             value={formatDateTime(event?.registrationClosesAt ?? null)}
             hint={EVENT_DATE_HINTS.registrationClosesAt}
           />

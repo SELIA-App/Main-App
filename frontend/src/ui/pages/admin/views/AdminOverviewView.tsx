@@ -40,7 +40,7 @@ export function AdminOverviewView({
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Event" title="Overview" />
+      <PageHeader eyebrow="Състезание" title="Преглед" />
 
 
       {/* Actionable KPIs */}
@@ -135,7 +135,7 @@ export function AdminOverviewView({
         </SectionCard>
 
         {/* Recent activity */}
-        <SectionCard title="Recent activity">
+        <SectionCard title="Скорошна активност">
           <ul className="space-y-3">
             {activity.map((a, i) => (
               <li key={i} className="flex items-start justify-between gap-4">

@@ -29,19 +29,19 @@ const NAV: {
 }[] = [
   {
     to: "/admin",
-    label: "Events",
+    label: "Състезания",
     icon: Calendar,
     match: (p) => p === "/admin" || p.startsWith("/admin/events"),
   },
   {
     to: "/admin/catalog",
-    label: "Defaults",
+    label: "Настройки по подразбиране",
     icon: Layers,
     match: (p) => p.startsWith("/admin/catalog"),
   },
   {
     to: "/admin/empty-accounts",
-    label: "Empty Accounts",
+    label: "Профили без данни",
     icon: UserX,
     match: (p) => p.startsWith("/admin/empty-accounts"),
   },
@@ -110,15 +110,15 @@ function AdminGate({
     return (
       <Card className="mx-auto max-w-md">
         <CardHeader>
-          <CardTitle>Administrator sign in</CardTitle>
+          <CardTitle>Вход за администратори</CardTitle>
           <CardDescription>
-            This console is restricted to organizers. Sign in with an admin
-            account to continue.
+            Тази конзола е достъпна само за организатори. Влезте с администраторски
+            профил, за да продължите.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button onClick={onSignIn}>
-            <LogIn /> Sign in
+            <LogIn /> Вход
           </Button>
         </CardContent>
       </Card>
@@ -138,10 +138,10 @@ function AdminGate({
     return (
       <Card className="mx-auto max-w-md border-destructive">
         <CardHeader>
-          <CardTitle>Not authorized</CardTitle>
+          <CardTitle>Нямате права за достъп</CardTitle>
           <CardDescription>
-            Your account lacks the admin role (manage:events /
-            manage:registrations). Assign it in the Logto console.
+            В профила ви липсва администраторска роля (manage:events /
+            manage:registrations). Задайте я в конзолата на Logto.
           </CardDescription>
         </CardHeader>
       </Card>

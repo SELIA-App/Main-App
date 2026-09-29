@@ -25,7 +25,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const errMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong";
+  e instanceof Error ? e.message : "Възникна неочаквана грешка";
 
 export function EventScoringPage() {
   const { eventId } = useScopedEvent();
@@ -35,9 +35,9 @@ export function EventScoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Event"
-        title="Scoring"
-        description="Configure how each category is scored — settings, phases, and criteria."
+        eyebrow="Състезание"
+        title="Оценяване"
+        description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
       />
 
       <ConfigCard
@@ -67,22 +67,22 @@ function ConfigCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Category settings</CardTitle>
+        <CardTitle className="text-base">Настройки на категориите</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         {loading || configs.isLoading ? (
           <Skeleton className="m-6 h-24" />
         ) : scored.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-            No scored categories in this event yet.
+            Все още няма категории с оценяване в това състезание.
           </p>
         ) : (
           <div className="divide-y">
             <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
-              <span>Category</span>
-              <span className="text-right">Point step</span>
-              <span className="text-right">Max examiners</span>
-              <span className="text-right">Top-N</span>
+              <span>Категория</span>
+              <span className="text-right">Стъпка на оценяване</span>
+              <span className="text-right">Максимален брой оценители</span>
+              <span className="text-right">Топ N</span>
               <span />
             </div>
             {scored.map((c) => (
@@ -131,7 +131,7 @@ function CategoryConfigRow({
         topN: topN.trim() === "" ? null : Number(topN),
       },
       {
-        onSuccess: () => toast.success(`Saved “${category.name}”`),
+        onSuccess: () => toast.success(`Настройките за „${category.name}“ са запазени`),
         onError: (e) => toast.error(errMessage(e)),
       },
     );
@@ -164,7 +164,7 @@ function CategoryConfigRow({
         onChange={(e) => setTopN(e.target.value)}
       />
       <Button size="sm" onClick={onSave} disabled={upsert.isPending}>
-        Save
+        Запази
       </Button>
     </div>
   );
@@ -184,7 +184,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
       { name, slug, order: (phases.data?.length ?? 0) + 1 },
       {
         onSuccess: () => {
-          toast.success("Phase added");
+          toast.success("Етапът е добавен");
           setName("");
           setSlug("");
         },
@@ -196,24 +196,24 @@ function PhasesCard({ eventId }: { eventId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Phases</CardTitle>
+        <CardTitle className="text-base">Етапи</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <Input
-            placeholder="Name (e.g. Standard)"
+            placeholder="Име (напр. Основен етап)"
             className="w-48"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           <Input
-            placeholder="slug (e.g. standard)"
+            placeholder="Кратко име за адреса (напр. osnovен-etap)"
             className="w-48"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
           <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
-            Add phase
+            Добави етап
           </Button>
         </div>
 
@@ -221,7 +221,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
           <Skeleton className="h-16" />
         ) : (phases.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No phases. Criteria without a phase are grouped as “none”.
+            Няма етапи. Критериите без етап се групират в „без етап“.
           </p>
         ) : (
           <ul className="divide-y rounded-md border">
@@ -237,7 +237,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={del.isPending ? "Deleting phase" : "Delete phase"}
+                  aria-label={del.isPending ? "Изтриване на етап" : "Изтрий етапа"}
                   disabled={del.isPending}
                   onClick={() =>
                     del.mutate(p.id, {
@@ -270,19 +270,19 @@ function CriteriaSummaryCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Criteria</CardTitle>
+        <CardTitle className="text-base">Критерии</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Criteria are edited per category under{" "}
+          Критериите се редактират за всяка категория в{" "}
           <Link to="/admin/catalog" className="text-primary hover:underline">
-            Defaults
+            каталога с настройки по подразбиране
           </Link>
           .
         </p>
         {scored.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No categories in this event are scored yet.
+            Все още няма категории с оценяване в това състезание.
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -304,7 +304,7 @@ function CriteriaSummaryCard({
                               : "bg-secondary text-secondary-foreground"
                           }
                         >
-                          {crit.computed ? "auto" : "jury"}
+                          {crit.computed ? "автоматично" : "жури"}
                         </Badge>
                       </span>
                       <span className="tabular-nums text-muted-foreground">

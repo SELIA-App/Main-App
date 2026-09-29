@@ -20,16 +20,22 @@ export const EVENT_STATUS_STYLES: Record<EventStatus, string> = {
   closed: "bg-destructive",
 };
 
+export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  draft: "Чернова",
+  open: "Отворено",
+  closed: "Затворено",
+};
+
 /**
  * What each of an event's four dates actually governs. Four bare datetime
  * pickers are indistinguishable to whoever sets an event up, so the same
  * wording is shown on the create/edit form and on the settings page.
  */
 export const EVENT_DATE_HINTS = {
-  startsAt: "First day of the competition itself.",
-  endsAt: "Last day of the competition itself.",
+  startsAt: "Първият ден на самото състезание.",
+  endsAt: "Последният ден на самото състезание.",
   registrationOpensAt:
-    "Participants can start registering. Leave empty to accept registrations as soon as the event is open.",
+    "От този момент участниците могат да се регистрират. Оставете празно, за да приемате регистрации веднага след отваряне на състезанието.",
   registrationClosesAt:
-    "Last moment a participant can register. Leave empty for no deadline.",
+    "Последният момент, в който участник може да се регистрира. Оставете празно, за да няма краен срок.",
 } as const;

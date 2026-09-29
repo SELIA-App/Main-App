@@ -39,9 +39,9 @@ export function CatalogPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Platform"
-        title="Catalog"
-        description="Event types own their categories; categories own their grade groups. Registrations pick from these."
+        eyebrow="Платформа"
+        title="Каталог"
+        description="Всеки тип състезание има свои категории, а всяка категория — групи по клас. При регистрация се избира от този каталог."
       />
 
       <div className="grid min-h-[460px] gap-4 lg:grid-cols-3">
@@ -138,7 +138,7 @@ function Row({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
             Delete
           </DropdownMenuItem>
@@ -168,11 +168,11 @@ function TypesColumn({
   const [del, setDel] = useState<EventTypeDto | null>(null);
 
   return (
-    <Column title="Event types" onAdd={() => setCreateOpen(true)}>
+    <Column title="Типове състезания" onAdd={() => setCreateOpen(true)}>
       {types.isLoading ? (
-        <Hint>Loading…</Hint>
+        <Hint>Зареждане…</Hint>
       ) : (types.data ?? []).length === 0 ? (
-        <Hint>No types yet.</Hint>
+        <Hint>Все още няма типове състезания.</Hint>
       ) : (
         (types.data ?? []).map((t) => (
           <Row
@@ -196,18 +196,18 @@ function TypesColumn({
       <ConfirmDialog
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
-        title={`Delete “${del?.name}”?`}
-        description="Deletes the type and all its categories and grade groups."
+        title={`Изтриване на „${del?.name}“?`}
+        description="Ще бъдат изтрити типът, всички негови категории и групи по клас."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
           remove.mutate(del.id, {
             onSuccess: () => {
-              toast.success("Type deleted");
+              toast.success("Типът е изтрит");
               setDel(null);
             },
             onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
+              toast.error(e instanceof Error ? e.message : "Неуспешно изтриване"),
           });
         }}
       />
@@ -234,18 +234,18 @@ function CategoriesColumn({
 
   if (!typeId) {
     return (
-      <Column title="Categories">
-        <Hint>Select an event type</Hint>
+      <Column title="Категории">
+        <Hint>Изберете тип състезание</Hint>
       </Column>
     );
   }
 
   return (
-    <Column title="Categories" onAdd={() => setCreateOpen(true)}>
+    <Column title="Категории" onAdd={() => setCreateOpen(true)}>
       {categories.isLoading ? (
-        <Hint>Loading…</Hint>
+        <Hint>Зареждане…</Hint>
       ) : (categories.data ?? []).length === 0 ? (
-        <Hint>No categories yet.</Hint>
+        <Hint>Все още няма категории.</Hint>
       ) : (
         (categories.data ?? []).map((c) => (
           <Row
@@ -281,18 +281,18 @@ function CategoriesColumn({
       <ConfirmDialog
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
-        title={`Delete “${del?.name}”?`}
-        description="Deletes the category and its grade groups."
+        title={`Изтриване на „${del?.name}“?`}
+        description="Ще бъдат изтрити категорията и нейните групи по клас."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
           remove.mutate(del.id, {
             onSuccess: () => {
-              toast.success("Category deleted");
+              toast.success("Категорията е изтрита");
               setDel(null);
             },
             onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
+              toast.error(e instanceof Error ? e.message : "Неуспешно изтриване"),
           });
         }}
       />
@@ -311,8 +311,8 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
 
   if (!categoryId) {
     return (
-      <Column title="Grade groups">
-        <Hint>Select a category</Hint>
+      <Column title="Групи по клас">
+        <Hint>Изберете категория</Hint>
       </Column>
     );
   }
@@ -323,11 +323,11 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
   };
 
   return (
-    <Column title="Grade groups" onAdd={() => setCreateOpen(true)}>
+    <Column title="Групи по клас" onAdd={() => setCreateOpen(true)}>
       {groups.isLoading ? (
-        <Hint>Loading…</Hint>
+        <Hint>Зареждане…</Hint>
       ) : (groups.data ?? []).length === 0 ? (
-        <Hint>No grade groups yet.</Hint>
+        <Hint>Все още няма групи по клас.</Hint>
       ) : (
         (groups.data ?? []).map((g) => (
           <Row
@@ -354,17 +354,17 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
       <ConfirmDialog
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
-        title={`Delete “${del?.name}”?`}
+        title={`Изтриване на „${del?.name}“?`}
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
           remove.mutate(del.id, {
             onSuccess: () => {
-              toast.success("Grade group deleted");
+              toast.success("Групата по клас е изтрита");
               setDel(null);
             },
             onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
+              toast.error(e instanceof Error ? e.message : "Неуспешно изтриване"),
           });
         }}
       />

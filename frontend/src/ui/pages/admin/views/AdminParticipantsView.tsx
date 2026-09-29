@@ -106,9 +106,9 @@ export function AdminParticipantsView({
   return (
     <div>
       <PageHeader
-        eyebrow="Event"
-        title="Participants"
-        description="Review registrations and update status, attendance or scoring."
+        eyebrow="Състезание"
+        title="Участници"
+        description="Преглеждайте регистрациите и променяйте статуса, присъствието или оценяването."
         actions={
           onExport ? (
             <Button
@@ -134,7 +134,7 @@ export function AdminParticipantsView({
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
-                placeholder="Search by name, ID, phone…"
+                placeholder="Търсене по име, идентификатор или телефон…"
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
               />
@@ -211,12 +211,12 @@ export function AdminParticipantsView({
             </div>
           </div>
           {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+            <p className="p-6 text-sm text-muted-foreground">Зареждане…</p>
           ) : participants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
               {query || activeStatus || filterLabel
                 ? "Няма намерени участници за избрания филтър."
-                : "No registrations for this event yet."}
+                : "Все още няма регистрации за това състезание."}
             </p>
           ) : (
             <ul className="max-h-[560px] overflow-y-auto">
@@ -232,7 +232,7 @@ export function AdminParticipantsView({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span
-                        title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
+                        title={`Статус: ${REGISTRATION_STATUS_LABELS[p.status]}`}
                         className={cn(
                           "size-2 shrink-0 rounded-full",
                           STATUS_DOT[p.status],
@@ -295,11 +295,11 @@ export function AdminParticipantsView({
               </div>
 
               <dl className="divide-y border-y">
-                <Row label="Category" value={selected.category} />
-                <Row label="Role" value={selected.role} />
+                <Row label="Категория" value={selected.category} />
+                <Row label="Роля" value={selected.role} />
                 {selected.teacherSubject !== null && (
                   <Row
-                    label="Teacher subject"
+                    label="Предмет на преподаване"
                     value={selected.teacherSubject}
                   />
                 )}
@@ -314,32 +314,32 @@ export function AdminParticipantsView({
                       : "border-destructive/30 bg-destructive/10",
                   )}
                 >
-                  <h4 className="text-sm font-bold">Cancellation details</h4>
+                  <h4 className="text-sm font-bold">Подробности за отказа</h4>
                   <dl className="space-y-2 text-sm">
                     <Row
-                      label="Cancelled by"
+                      label="Отказана от"
                       value={
                         selected.status === "cancelled_by_participant"
-                          ? "Participant"
-                          : "Administrator"
+                          ? "Участник"
+                          : "Администратор"
                       }
                     />
                     {selected.cancelledAt && (
                       <Row
-                        label="Date"
+                        label="Дата"
                         value={new Date(selected.cancelledAt).toLocaleString()}
                       />
                     )}
                     {selected.cancellationReason && (
-                      <Row label="Reason" value={selected.cancellationReason} />
+                      <Row label="Причина" value={selected.cancellationReason} />
                     )}
                     {selected.status === "cancelled_by_admin" && (
                       <Row
-                        label="Administrator"
+                        label="Администратор"
                         value={
                           selected.cancellationActorName ??
                           selected.cancelledBySubject ??
-                          "Unknown"
+                          "Неизвестен"
                         }
                       />
                     )}
@@ -361,7 +361,7 @@ export function AdminParticipantsView({
                         onToggleAttended?.(selected.id, !selected.attended)
                       }
                     >
-                      <Check /> {selected.attended ? "Checked in" : "Check in"}
+                      <Check /> {selected.attended ? "Регистриран на място" : "Отбележи пристигане"}
                     </Button>
 
                     {showScore && selected.scoreState === "assignable" && (
@@ -379,7 +379,7 @@ export function AdminParticipantsView({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Can't score
+                              <Lock className="size-3.5" /> Няма право да оценява
                             </span>
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
@@ -400,7 +400,7 @@ export function AdminParticipantsView({
 
                     {showScore && selected.scoreState === "no-category" && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Lock className="size-3.5" /> No category to score
+                        <Lock className="size-3.5" /> Няма категория за оценяване
                       </span>
                     )}
                   </div>

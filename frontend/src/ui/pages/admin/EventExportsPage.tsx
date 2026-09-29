@@ -88,7 +88,7 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
-  { id: "attended", label: "Присъствие (Check-in)", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
+  { id: "attended", label: "Присъствие (регистрация на място)", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус & Администрация", defaultSelected: false },
 ];
 
@@ -539,8 +539,8 @@ export function EventExportsPage() {
     <div className="space-y-6 w-full min-w-0 max-w-full">
       {/* Page Header with Action Buttons */}
       <PageHeader
-        eyebrow="Event"
-        title="Exports"
+        eyebrow="Състезание"
+        title="Експортиране"
         description={`Генерирайте и изтеглете структурирани файлове за участници${
           event?.name ? ` в ${event.name}` : ""
         } в Microsoft Excel (.xlsx) и CSV формати.`}

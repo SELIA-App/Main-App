@@ -47,8 +47,8 @@ export function StyleguidePage() {
       <div className="mx-auto max-w-4xl px-6 py-10">
         <header className="mb-8 flex items-center justify-between gap-4">
           <div>
-            <Eyebrow>SELIA · Design system</Eyebrow>
-            <PageTitle className="mt-2">Styleguide</PageTitle>
+            <Eyebrow>SELIA · Дизайн система</Eyebrow>
+            <PageTitle className="mt-2">Ръководство за стил</PageTitle>
           </div>
           <div className="flex items-center gap-2">
             {(["blue", "green", "purple"] as Accent[]).map((a) => (
@@ -67,14 +67,14 @@ export function StyleguidePage() {
                         : "#7e5ea4",
                   borderColor: accent === a ? "var(--foreground)" : "transparent",
                 }}
-                aria-label={`Accent ${a}`}
+                aria-label={`Акцентен цвят: ${{ blue: "син", green: "зелен", purple: "лилав" }[a]}`}
               />
             ))}
             <ThemeToggle />
           </div>
         </header>
 
-        <Demo title="Typography">
+        <Demo title="Типография">
           <div className="space-y-4">
             <Display>Един процес. Два входа.</Display>
             <PageTitle>Регистрация за събитие</PageTitle>
@@ -88,41 +88,41 @@ export function StyleguidePage() {
           </div>
         </Demo>
 
-        <Demo title="Buttons">
+        <Demo title="Бутони">
           <div className="flex flex-wrap items-center gap-3">
             <Button size="xl">Нова регистрация</Button>
             <Button>Запази</Button>
             <Button variant="secondary">Вторичен</Button>
             <Button variant="outline">Контур</Button>
-            <Button variant="ghost">Ghost</Button>
+            <Button variant="ghost">Без фон</Button>
             <Button variant="destructive">Изтрий</Button>
             <Button variant="link">Връзка</Button>
             <Button size="sm">Малък</Button>
           </div>
         </Demo>
 
-        <Demo title="Badges">
+        <Demo title="Етикети">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge>Default</Badge>
+            <Badge>По подразбиране</Badge>
             <Badge variant="success">Потвърдена</Badge>
             <Badge variant="yellow">Чакаща</Badge>
             <Badge variant="destructive-outline">Отказана (участник)</Badge>
             <Badge variant="destructive">Отказана (админ)</Badge>
-            <Badge variant="neutral">Чек-ин</Badge>
-            <Badge variant="secondary">Secondary</Badge>
-            <Badge variant="outline">Outline</Badge>
+            <Badge variant="neutral">Регистриран на място</Badge>
+            <Badge variant="secondary">Вторичен</Badge>
+            <Badge variant="outline">Контур</Badge>
           </div>
         </Demo>
 
-        <Demo title="Stat tiles">
+        <Demo title="Статистически показатели">
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatTile label="Registrations" value="128" />
-            <StatTile label="Confirmed" value="97" tone="success" />
-            <StatTile label="Checked in" value="0" tone="muted" />
+            <StatTile label="Регистрации" value="128" />
+            <StatTile label="Потвърдени" value="97" tone="success" />
+            <StatTile label="Регистрирани на място" value="0" tone="muted" />
           </div>
         </Demo>
 
-        <Demo title="Section card">
+        <Demo title="Секционна карта">
           <SectionCard
             title="Категории"
             actions={
@@ -135,7 +135,7 @@ export function StyleguidePage() {
           </SectionCard>
         </Demo>
 
-        <Demo title="Empty state">
+        <Demo title="Празно състояние">
           <EmptyState
             icon={Inbox}
             title="Няма регистрации"
@@ -144,7 +144,7 @@ export function StyleguidePage() {
           />
         </Demo>
 
-        <Demo title="Radio cards">
+        <Demo title="Карти за избор">
           <RadioCardGroup
             value={pay}
             onChange={setPay}
@@ -165,7 +165,7 @@ export function StyleguidePage() {
           />
         </Demo>
 
-        <Demo title="Combobox (searchable)">
+        <Demo title="Падащ списък с търсене">
           <div className="max-w-sm">
             <Combobox
               value={school}
@@ -183,7 +183,7 @@ export function StyleguidePage() {
           </div>
         </Demo>
 
-        <Demo title="Page header">
+        <Demo title="Заглавна част на страница">
           <PageHeader
             eyebrow="Нова регистрация"
             title="Регистрация за събитие"
@@ -192,7 +192,7 @@ export function StyleguidePage() {
           />
         </Demo>
 
-        <Demo title="Stepper — vertical / horizontal">
+        <Demo title="Стъпки — вертикално / хоризонтално">
           <div className="grid gap-10 sm:grid-cols-2">
             <Stepper
               orientation="vertical"

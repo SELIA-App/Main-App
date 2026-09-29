@@ -33,37 +33,37 @@ export function EventOverviewPage() {
   const dash = participants.isLoading ? "…" : undefined;
 
   const stats: OverviewStat[] = [
-    { key: "regs", label: "Registrations", value: dash ?? rows.length },
-    { key: "confirmed", label: "Confirmed", value: dash ?? confirmed, tone: "success" },
+    { key: "regs", label: "Регистрации", value: dash ?? rows.length },
+    { key: "confirmed", label: "Потвърдени", value: dash ?? confirmed, tone: "success" },
     {
       key: "pending",
-      label: "Pending admission",
+      label: "Очакват допускане",
       value: dash ?? waitlisted,
       tone: "warning",
-      hint: waitlisted > 0 ? "Review →" : undefined,
+      hint: waitlisted > 0 ? "Преглед →" : undefined,
     },
-    { key: "checkedin", label: "Checked in", value: dash ?? attended },
+    { key: "checkedin", label: "Регистрирани на място", value: dash ?? attended },
   ];
 
   const checklist: ChecklistItem[] = [
     {
       key: "categories",
-      label: "Categories configured",
+      label: "Настроени категории",
       done: (categories.data?.length ?? 0) > 0,
     },
     {
       key: "scoring",
-      label: "Scoring criteria set",
+      label: "Зададени критерии за оценяване",
       // A category is "scored" when it has a scoreTemplate with criteria — the
       // same source the Scoring tab lists under "Criteria".
       done: (categories.data ?? []).some(
         (c) => (c.scoreTemplate?.criteria?.length ?? 0) > 0,
       ),
     },
-    { key: "jury", label: "Jury assigned", done: (jury.data?.length ?? 0) > 0 },
+    { key: "jury", label: "Разпределено жури", done: (jury.data?.length ?? 0) > 0 },
     {
       key: "registration",
-      label: "Registration opened",
+      label: "Регистрацията е отворена",
       done: event?.status === "open",
     },
   ];
@@ -76,7 +76,7 @@ export function EventOverviewPage() {
     .map((p) => ({
       text: `${
         p.participant?.name ?? p.participant?.username ?? p.registration.code
-      } · registered`,
+      } · регистрация`,
       when: formatDateTime(p.registration.createdAt),
     }));
 

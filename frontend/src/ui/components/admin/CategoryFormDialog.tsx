@@ -32,7 +32,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 
 const criterionSchema = z.object({
-  label: z.string().min(1, "Required"),
+  label: z.string().min(1, "Задължително поле"),
   maxPoints: z.coerce.number().min(0, "≥ 0"),
   computed: z.boolean(),
   minScore: z
@@ -42,7 +42,7 @@ const criterionSchema = z.object({
 });
 
 const schema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "Името е задължително"),
   criteria: z.array(criterionSchema),
 });
 type FormValues = z.input<typeof schema>;
@@ -100,11 +100,11 @@ export function CategoryFormDialog({
       parsed.criteria.length > 0 ? { criteria: parsed.criteria } : null;
     const payload = { name: parsed.name, scoreTemplate };
     const onDone = () => {
-      toast.success(editing ? "Category updated" : "Category created");
+      toast.success(editing ? "Категорията е обновена" : "Категорията е създадена");
       onOpenChange(false);
     };
     const onError = (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+      toast.error(e instanceof Error ? e.message : "Възникна неочаквана грешка");
     if (category) {
       update.mutate({ id: category.id, input: payload }, { onSuccess: onDone, onError });
     } else {
@@ -118,11 +118,11 @@ export function CategoryFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit category" : "New category"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактирай категория" : "Нова категория"}</DialogTitle>
           <DialogDescription>
             {isEvent
-              ? "This category is specific to this event."
-              : "Categories belong to this event type and apply to all its editions."}
+              ? "Тази категория важи само за това състезание."
+              : "Категориите принадлежат към този тип състезание и важат за всичките му издания."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -132,9 +132,9 @@ export function CategoryFormDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Име</FormLabel>
                   <FormControl>
-                    <Input placeholder="Programming" {...field} />
+                    <Input placeholder="Програмиране" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -143,7 +143,7 @@ export function CategoryFormDialog({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <FormLabel>Scoring criteria</FormLabel>
+                <FormLabel>Критерии за оценяване</FormLabel>
                 <Button
                   type="button"
                   size="sm"
@@ -157,21 +157,21 @@ export function CategoryFormDialog({
                     })
                   }
                 >
-                  <Plus className="h-4 w-4" /> Add criterion
+                  <Plus className="h-4 w-4" /> Добави критерий
                 </Button>
               </div>
 
               {criteria.fields.length === 0 ? (
                 <p className="rounded-md border border-dashed py-4 text-center text-sm text-muted-foreground">
-                  No scoring — this category is not judged. Add criteria to score it.
+                  Оценяването не е настроено за тази категория. Добавете критерии, за да я оценявате.
                 </p>
               ) : (
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
-                    <span>Criterion</span>
-                    <span>Max</span>
-                    <span>Min</span>
-                    <span className="whitespace-nowrap">Auto</span>
+                    <span>Критерий</span>
+                    <span>Макс.</span>
+                    <span>Мин.</span>
+                    <span className="whitespace-nowrap">Автоматично</span>
                     <span />
                   </div>
                   {criteria.fields.map((f, i) => (
@@ -180,7 +180,7 @@ export function CategoryFormDialog({
                       className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2"
                     >
                       <Input
-                        placeholder="Correctness"
+                        placeholder="Коректност"
                         {...form.register(`criteria.${i}.label`)}
                       />
                       <Input
@@ -193,7 +193,7 @@ export function CategoryFormDialog({
                         placeholder="—"
                         {...form.register(`criteria.${i}.minScore`)}
                       />
-                      <label className="flex justify-center" title="Auto-scored (no jury input)">
+                      <label className="flex justify-center" title="Автоматично оценяване (без оценка от журито)">
                         <Checkbox
                           checked={form.watch(`criteria.${i}.computed`)}
                           onCheckedChange={(c) =>
@@ -225,7 +225,7 @@ export function CategoryFormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save changes" : "Create category"}
+                {pending ? "Запазване…" : editing ? "Запази промените" : "Създай категория"}
               </Button>
             </DialogFooter>
           </form>
