@@ -39,7 +39,13 @@ export function ModuleShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const subdomain = useSubdomain();
 
-  const showRail = isAuthenticated && isOrganizer(me.data) && subdomain === 'backoffice';
+  const isAccommodation =
+    pathname === "/accommodation" || pathname.startsWith("/accommodation/");
+  const showRail =
+    isAuthenticated &&
+    isOrganizer(me.data) &&
+    subdomain === 'backoffice' &&
+    !isAccommodation;
   const modules = showRail ? MODULES.filter((m) => m.visible(me.data)) : [];
 
   // ponytail: rail hidden below md — each module already has its own mobile
