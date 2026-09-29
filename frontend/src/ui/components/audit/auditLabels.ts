@@ -1,0 +1,109 @@
+import type { AuditEntryDto } from "@/core/entities";
+
+/**
+ * Human-readable Bulgarian action labels for audit trail entries.
+ * Keyed by `METHOD route-pattern` matching the route recorded by the audit middleware.
+ */
+export const ACTION_LABELS: Record<string, string> = {
+  // --- Регистрации (Registrations) ---
+  "POST /events/:eventId/registrations": "Нова регистрация",
+  "PATCH /events/:eventId/registrations/me": "Промяна на регистрацията от участник",
+  "POST /events/:eventId/registrations/me/cancel": "Отказване на регистрация от участник",
+  "DELETE /events/:eventId/registrations/me": "Отказване на регистрация от участник",
+  "PATCH /registrations/:id": "Промяна на регистрацията от админ",
+  "POST /registrations/:id/cancel": "Отказване на регистрация от админ",
+  "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
+
+  // --- Оперативно бюро и присъствие (Accommodation Ops) ---
+  "POST /events/:eventId/participants/:registrationId/arrival": "Отбелязване на пристигане",
+  "POST /events/:eventId/participants/:registrationId/badge": "Издаване на бадж",
+  "POST /events/:eventId/participants/:registrationId/boarding": "Качване в автобус",
+  "PATCH /events/:eventId/participants/:registrationId/attendance-intent": "Потвърждение за присъствие",
+  "PATCH /events/:eventId/participants/:registrationId/call-status": "Статус на телефонно обаждане",
+  "PATCH /events/:eventId/participants/:registrationId/note": "Служебна бележка за участник",
+  "PATCH /events/:eventId/participants/:registrationId/payment": "Отразяване на плащане",
+
+  // --- Логистика, автобуси и настаняване (Accommodation & Transport) ---
+  "PATCH /events/:eventId/participants/:registrationId/bus": "Разпределяне в автобус",
+  "PATCH /events/:eventId/participants/:registrationId/travel-group": "Промяна на група за пътуване",
+  "POST /events/:eventId/accommodation/placement-runs": "Генериране на разпределение",
+  "POST /events/:eventId/accommodation/placement-runs/:runId/commit": "Прилагане на разпределение",
+  "POST /events/:eventId/accommodation/placement-runs/:runId/discard": "Отказване на разпределение",
+  "PATCH /events/:eventId/accommodation/placements/:travelGroupId": "Преместване на група в друг хотел",
+  "POST /events/:eventId/hotels": "Добавяне на хотел към събитие",
+  "PATCH /events/:eventId/hotels/:eventHotelId": "Редакция на хотел за събитие",
+  "DELETE /events/:eventId/hotels/:eventHotelId": "Премахване на хотел от събитие",
+  "POST /hotels": "Създаване на хотел в каталога",
+  "PATCH /hotels/:hotelId": "Редакция на хотел в каталога",
+  "POST /events/:eventId/buses": "Създаване на автобус",
+  "PATCH /events/:eventId/buses/:busId": "Редакция на автобус",
+  "DELETE /events/:eventId/buses/:busId": "Изтриване на автобус",
+  "POST /events/:eventId/transport-options": "Създаване на транспортна опция",
+  "PATCH /events/:eventId/transport-options/:groupId": "Редакция на транспортна опция",
+  "DELETE /events/:eventId/transport-options/:groupId": "Изтриване на транспортна опция",
+
+  // --- Стаи (Rooms) ---
+  "POST /events/:eventId/hotels/:eventHotelId/rooms": "Създаване на стая",
+  "PATCH /rooms/:roomId": "Редакция на стая",
+  "DELETE /rooms/:roomId": "Изтриване на стая",
+  "PUT /rooms/:roomId/occupants": "Настаняване на участници в стая",
+
+  // --- Оценяване и жури (Scoring & Jury) ---
+  "POST /registrations/:registrationId/scores": "Въвеждане на оценки от жури",
+  "POST /registrations/:registrationId/scores/finish": "Приключване на оценяване от жури",
+  "POST /events/:eventId/scores/ingest": "Автоматично импортиране на оценки",
+  "POST /events/:eventId/phases": "Създаване на състезателен етап",
+  "PATCH /phases/:id": "Редакция на състезателен етап",
+  "DELETE /phases/:id": "Изтриване на състезателен етап",
+  "POST /events/:eventId/criteria": "Създаване на критерий за оценяване",
+  "PATCH /criteria/:id": "Редакция на критерий за оценяване",
+  "DELETE /criteria/:id": "Изтриване на критерий за оценяване",
+  "PUT /events/:eventId/scoring-config": "Настройка на правила за оценяване",
+  "POST /events/:eventId/jury": "Разпределяне на член на журито",
+  "DELETE /jury/:id": "Премахване на разпределение на жури",
+  "POST /events/:eventId/scoring/copy-from/:sourceEventId": "Копиране на конфигурация за оценяване",
+  "POST /events/:eventId/categories/:categoryId/participant-groups": "Създаване на отбор",
+  "DELETE /participant-groups/:id": "Изтриване на отбор",
+  "PATCH /registrations/:registrationId/participant-group": "Разпределяне на участник в отбор",
+
+  // --- Събития, шаблони и категории (Events, Types, Categories) ---
+  "POST /events": "Създаване на събитие",
+  "PATCH /events/:id": "Редакция на събитие",
+  "DELETE /events/:id": "Изтриване на събитие",
+  "POST /events/:eventId/categories": "Създаване на категория към събитие",
+  "POST /event-types": "Създаване на тип събитие",
+  "PATCH /event-types/:id": "Редакция на тип събитие",
+  "DELETE /event-types/:id": "Изтриване на тип събитие",
+  "POST /event-types/:typeId/categories": "Създаване на шаблонна категория",
+  "PATCH /categories/:id": "Редакция на категория",
+  "DELETE /categories/:id": "Изтриване на категория",
+  "POST /categories/:categoryId/subcategories": "Създаване на подкатегория",
+  "PATCH /subcategories/:id": "Редакция на подкатегория",
+  "DELETE /subcategories/:id": "Изтриване на подкатегория",
+
+  // --- Потребителски профил (User Profile) ---
+  "PATCH /me/profile": "Промяна на личния профил",
+};
+
+/**
+ * Returns a human-friendly Bulgarian label for an audit entry.
+ * Falls back to a clean Bulgarian method description instead of raw technical codes.
+ */
+export function actionLabel(entry: AuditEntryDto): string {
+  const key = `${entry.method} ${entry.route}`;
+  if (ACTION_LABELS[key]) {
+    return ACTION_LABELS[key];
+  }
+
+  // Graceful fallback for unexpected or future routes
+  const methodLabel =
+    entry.method === "POST"
+      ? "Създаване"
+      : entry.method === "PATCH" || entry.method === "PUT"
+        ? "Редакция"
+        : entry.method === "DELETE"
+          ? "Изтриване"
+          : entry.method;
+
+  return `${methodLabel} (${entry.route})`;
+}

@@ -88,6 +88,7 @@ function buildApiApp(dependencies: ServerDependencies) {
           registrationRepository: dependencies.registrationRepository,
           roomRepository: dependencies.roomRepository,
           eventHotelRepository: dependencies.eventHotelRepository,
+          categoryRepository: dependencies.categoryRepository,
           loggerService: dependencies.loggerService,
         }),
       )

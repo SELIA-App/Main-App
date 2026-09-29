@@ -1,7 +1,9 @@
+import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import type {
   AuditLogRepository,
+  CategoryRepository,
   EventHotelRepository,
   LoggerService,
   RegistrationRepository,
@@ -14,6 +16,7 @@ interface Dependencies {
   registrationRepository: RegistrationRepository;
   roomRepository: RoomRepository;
   eventHotelRepository: EventHotelRepository;
+  categoryRepository?: CategoryRepository;
   loggerService: LoggerService;
 }
 
@@ -85,11 +88,12 @@ async function resolveTarget(
   route: string,
   params: Record<string, string>,
   dependencies: Dependencies,
+  c: Context<AppEnv>,
 ): Promise<{ eventId: string | null; registrationId: string | null }> {
   let eventId =
     asUuid(params.eventId) ??
     (route.startsWith("/events/:id") ? asUuid(params.id) : null);
-  const registrationId =
+  let registrationId =
     asUuid(params.registrationId) ??
     (route.startsWith("/registrations/:id") ? asUuid(params.id) : null);
 
@@ -106,6 +110,52 @@ async function resolveTarget(
       : null;
     eventId = eventHotel?.eventId ?? null;
   }
+  if (
+    !eventId &&
+    dependencies.categoryRepository &&
+    route.startsWith("/categories/:id")
+  ) {
+    const catId = asUuid(params.id);
+    if (catId) {
+      const category = await dependencies.categoryRepository.get(catId);
+      eventId = category?.eventId ?? null;
+    }
+  }
+
+  // Self-service registration routes and event creation return the entity in the response
+  if ((!registrationId || !eventId) && c.res.status < 400) {
+    try {
+      const cloned = await c.res.clone().json().catch(() => null);
+      if (cloned && typeof cloned === "object") {
+        const reg = (
+          cloned as { registration?: { id?: unknown; eventId?: unknown } }
+        ).registration;
+        if (
+          !registrationId &&
+          reg &&
+          typeof reg.id === "string" &&
+          asUuid(reg.id)
+        ) {
+          registrationId = reg.id;
+        }
+        if (
+          !eventId &&
+          reg &&
+          typeof reg.eventId === "string" &&
+          asUuid(reg.eventId)
+        ) {
+          eventId = reg.eventId;
+        }
+        const ev = (cloned as { event?: { id?: unknown } }).event;
+        if (!eventId && ev && typeof ev.id === "string" && asUuid(ev.id)) {
+          eventId = ev.id;
+        }
+      }
+    } catch {
+      // Response body stream cannot be parsed as JSON, ignore
+    }
+  }
+
   return { eventId, registrationId };
 }
 
@@ -136,7 +186,7 @@ export function createAuditMiddleware(dependencies: Dependencies) {
 
     const params = c.req.param() as Record<string, string>;
     try {
-      const target = await resolveTarget(route, params, dependencies);
+      const target = await resolveTarget(route, params, dependencies, c);
       await auditLogRepository.record({
         ...target,
         actorSubject: principal.subject,
