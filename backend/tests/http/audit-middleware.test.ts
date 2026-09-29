@@ -45,7 +45,7 @@ class Conflict extends DomainError {
   readonly status = 409 as const;
 }
 
-function buildApp(options: { failRecord?: boolean } = {}) {
+function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean } = {}) {
   const recorded: CreateAuditEntryInput[] = [];
   const errors: unknown[] = [];
 
@@ -118,6 +118,12 @@ function buildApp(options: { failRecord?: boolean } = {}) {
     });
 
   const app = new Hono<AppEnv>().route("/api", api);
+  if (options.withStaticCatchAll) {
+    app.use("/*", async (_c, next) => {
+      await next();
+    });
+    app.get("/*", (c) => c.text("html"));
+  }
   return { app, recorded, errors };
 }
 
@@ -240,5 +246,21 @@ describe("audit middleware", () => {
     );
     expect(res.status).toBe(200);
     expect(errors).toHaveLength(1);
+  });
+
+  test("records correct route pattern even with catch-all static middleware present (production parity)", async () => {
+    const { app, recorded } = buildApp({ withStaticCatchAll: true });
+    const res = await send(
+      app,
+      "PATCH",
+      `/events/${EVENT}/participants/${REG}/payment`,
+      { transportStatus: "cash" },
+    );
+
+    expect(res.status).toBe(200);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.route).toBe(
+      "/events/:eventId/participants/:registrationId/payment",
+    );
   });
 });

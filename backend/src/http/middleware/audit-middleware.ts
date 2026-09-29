@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { routePath } from "hono/route";
+import { matchedRoutes, routePath } from "hono/route";
 import type {
   AuditLogRepository,
   CategoryRepository,
@@ -181,7 +181,13 @@ export function createAuditMiddleware(dependencies: Dependencies) {
     if (!MUTATING_METHODS.has(method) || !principal) return;
     if (c.res.status >= 400) return;
 
-    const route = routePath(c, -1).replace(/^\/api(?=\/|$)/, "") || "/";
+    // Prefer the matched route matching the mutating method to avoid picking up
+    // trailing catch-all middlewares (like production SPA serveStatic "/*").
+    const matched =
+      matchedRoutes(c).find(
+        (r) => r.method === method && r.path !== "/*" && !r.path.endsWith("/*"),
+      )?.path ?? routePath(c);
+    const route = matched.replace(/^\/api(?=\/|$)/, "") || "/";
     if (matches(NOT_AUDITED, method, route)) return;
 
     const params = c.req.param() as Record<string, string>;
