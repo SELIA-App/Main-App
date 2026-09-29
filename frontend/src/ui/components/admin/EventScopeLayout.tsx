@@ -61,7 +61,7 @@ export function EventScopeLayout() {
   const tabs = TABS.filter((tab) => !tab.visible || tab.visible(me.data));
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <div className="mb-6">
         <Link
           to="/admin"

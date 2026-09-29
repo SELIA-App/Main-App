@@ -77,8 +77,8 @@ export function AdminLayout() {
     >
       <DemoBanner />
 
-      <main className="flex-1 p-4 lg:p-8">
-        <div className="mx-auto w-full max-w-6xl">
+      <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
+        <div className="mx-auto w-full max-w-6xl min-w-0">
           <AdminGate
             authorized={authorized}
             loading={me.isLoading}
