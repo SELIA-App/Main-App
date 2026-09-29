@@ -372,7 +372,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "attended",
-    label: "Присъствие (Check-in)",
+    label: "Присъствие",
     group: "status",
     width: 16,
     defaultSelected: true,
@@ -452,4 +452,3 @@ export const participantExportDefinition: ExportDefinition<ParticipantExportRow>
     sheetName: "Участници",
     columns: participantExportColumns,
   };
-

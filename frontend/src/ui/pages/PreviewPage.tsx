@@ -80,7 +80,7 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
 const SAMPLE_STATS: OverviewStat[] = [
   { key: "regs", label: "Регистрации", value: 128 },
   { key: "confirmed", label: "Потвърдени", value: 97, tone: "success" },
-  { key: "pending", label: "Чакащи потвърждение", value: 6, tone: "warning", hint: "Преглед →" },
+  { key: "pending", label: "В изчакване", value: 6, tone: "warning", hint: "Преглед →" },
   { key: "checkedin", label: "Присъстващи", value: 0 },
 ];
 
@@ -105,7 +105,7 @@ const STAT_FILTER: Record<string, string | null> = {
 };
 const FILTER_LABELS: Record<string, string> = {
   confirmed: "Потвърдени",
-  waitlisted: "Чакащи потвърждение",
+  waitlisted: "В изчакване",
   attended: "Присъстващи",
 };
 

@@ -204,8 +204,8 @@ export function isCancelledRegistrationStatus(
 export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
   confirmed: "Потвърдена",
   cancelled_by_participant: "Отказана от участника",
-  cancelled_by_admin: "Отказана от администратора",
-  waitlisted: "Изчакваща",
+  cancelled_by_admin: "Отказана от администратор",
+  waitlisted: "В изчакване",
 };
 
 export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {

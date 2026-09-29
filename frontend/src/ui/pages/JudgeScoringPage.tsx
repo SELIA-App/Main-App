@@ -23,7 +23,7 @@ const STATE_STYLE: Record<ScoringState, string> = {
 };
 const STATE_LABEL: Record<ScoringState, string> = {
   todo: "За оценяване",
-  draft: "Незавършено",
+  draft: "Чернова",
   finished: "Оценено",
 };
 

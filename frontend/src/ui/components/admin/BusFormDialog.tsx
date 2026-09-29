@@ -119,7 +119,7 @@ export function BusFormDialog({
           <DialogTitle>{editing ? "Редактиране на автобус" : "Добавяне на автобус"}</DialogTitle>
           <DialogDescription>
             Превозно средство, в което екипът разпределя участниците. Маршрутът
-            определя кои участници могат да бъдат настанявани в него.
+            определя кои участници могат да бъдат превозвани с него.
           </DialogDescription>
         </DialogHeader>
 

@@ -78,11 +78,11 @@ function ConfigCard({
           </p>
         ) : (
           <div className="divide-y">
-            <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
+            <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
               <span>Категория</span>
-              <span className="text-right">Стъпка точки</span>
-              <span className="text-right">Макс. жури</span>
-              <span className="text-right">Топ-N</span>
+              <span className="text-right">Стъпка на оценката</span>
+              <span className="text-right">Макс. брой жури</span>
+              <span className="text-right">Топ класирани</span>
               <span />
             </div>
             {scored.map((c) => (
@@ -138,7 +138,7 @@ function CategoryConfigRow({
   };
 
   return (
-    <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-3">
+    <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-3">
       <span className="font-medium">{category.name}</span>
       <Input
         type="number"
@@ -207,7 +207,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
             onChange={(e) => setName(e.target.value)}
           />
           <Input
-            placeholder="Слъг за URL (напр. osnovna-faza)"
+            placeholder="Кратко име за адреса (напр. osnovna-faza)"
             className="w-48"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}

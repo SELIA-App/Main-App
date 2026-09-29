@@ -58,7 +58,7 @@ export function EventSettingsPage() {
           />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Detail label="Слъг (URL)" value={event?.slug ?? "—"} />
+            <Detail label="Кратък адрес (URL)" value={event?.slug ?? "—"} />
             <Detail label="ID" value={event ? event.id : "—"} />
           </div>
           <Detail

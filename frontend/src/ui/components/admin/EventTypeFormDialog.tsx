@@ -74,7 +74,7 @@ export function EventTypeFormDialog({
           <DialogTitle>{editing ? "Редактиране на тип събитие" : "Нов тип събитие"}</DialogTitle>
           <DialogDescription>
             Категориите и възрастовите групи се дефинират за тип събитие и се
-            преизползват във всички негови издания.
+            използват повторно във всички негови издания.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

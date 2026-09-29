@@ -37,7 +37,7 @@ export function EventOverviewPage() {
     { key: "confirmed", label: "Потвърдени", value: dash ?? confirmed, tone: "success" },
     {
       key: "pending",
-      label: "Чакащи потвърждение",
+      label: "В изчакване",
       value: dash ?? waitlisted,
       tone: "warning",
       hint: waitlisted > 0 ? "Преглед →" : undefined,

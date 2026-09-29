@@ -68,7 +68,7 @@ export function ScoreParticipantSheet({
 
   const handleSave = () =>
     submit.mutate(toScoreInputs(), {
-      onSuccess: () => toast.success("Запазено като незавършено"),
+      onSuccess: () => toast.success("Оценката е запазена като чернова"),
       onError: (e) => toast.error(errMessage(e)),
     });
 
@@ -174,7 +174,7 @@ export function ScoreParticipantSheet({
           {data && !readOnly && data.criteria.length > 0 && (
             <>
               <Button variant="secondary" onClick={handleSave} disabled={pending}>
-                Запази като незавършено
+                Запази чернова
               </Button>
               <Button onClick={handleFinish} disabled={pending}>
                 Приключи оценяването

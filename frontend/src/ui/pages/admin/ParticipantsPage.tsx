@@ -44,7 +44,7 @@ function displayName(p: EventParticipant): string {
 /** Labels for the drilldown filter arriving from the Overview KPIs. */
 const FILTER_LABELS: Record<string, string> = {
   confirmed: "Потвърдени",
-  waitlisted: "Чакащи потвърждение",
+  waitlisted: "В изчакване",
   cancelled_by_participant: "Отказани от участника",
   cancelled_by_admin: "Отказани от администратор",
   attended: "Присъстващи",
