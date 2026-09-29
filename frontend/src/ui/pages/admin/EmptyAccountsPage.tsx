@@ -42,22 +42,22 @@ export function EmptyAccountsPage() {
   return (
     <div>
       <PageHeader
-        title="Профили без данни"
-        description="Профили в Logto без регистрация за състезание. Служебните профили не се показват."
+        title="Профили без регистрации"
+        description="Потребителски профили без регистрация за събитие. Служебните профили не се показват."
       />
 
       {me.isLoading || accountsQuery.isLoading ? (
         <Skeleton className="h-96 w-full" />
       ) : accountsQuery.isError ? (
         <p className="text-sm text-destructive">
-          Профилите без данни не можаха да бъдат заредени.
+          Профилите без регистрации не можаха да бъдат заредени.
         </p>
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Input
               type="search"
-              aria-label="Търсене на профили без данни"
+              aria-label="Търсене на профили без регистрации"
               placeholder="Търсене по име, имейл или телефон"
               className="max-w-sm"
               value={search}
@@ -70,7 +70,7 @@ export function EmptyAccountsPage() {
 
           {accounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Не са открити профили без данни.
+              Не са открити профили без регистрации.
             </p>
           ) : filteredAccounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">

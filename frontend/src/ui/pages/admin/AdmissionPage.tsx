@@ -93,11 +93,11 @@ export function AdmissionPage() {
     <div>
       <PageHeader
         eyebrow="Състезание"
-        title="Допускане"
-        description="Регистрация на място: намерете участник, отбележете присъствието му и отпечатайте бадж."
+        title="Регистратура"
+        description="Регистратура в деня на събитието: намерете участник, отбележете присъствие и отпечатайте бадж."
         actions={
           <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {checkedIn} / {rows.length} регистрирани на място
+            {checkedIn} / {rows.length} присъстващи
           </span>
         }
       />
@@ -152,7 +152,7 @@ export function AdmissionPage() {
 
                 {isCancelledRegistrationStatus(r.status) ? (
                   <span className="text-sm text-muted-foreground">
-                    Cancelled
+                    Отказана
                   </span>
                 ) : (
                   <Select
@@ -186,7 +186,7 @@ export function AdmissionPage() {
                   disabled={pending || isCancelledRegistrationStatus(r.status)}
                   onClick={() => updateRegistration(r.id, { attended: !r.attended })}
                 >
-                  <Check /> {pending ? "Запазване…" : r.attended ? "Регистриран на място" : "Отбележи пристигане"}
+                  <Check /> {pending ? "Запазване…" : r.attended ? "Присъства" : "Маркирай присъствие"}
                 </Button>
 
                 <Button

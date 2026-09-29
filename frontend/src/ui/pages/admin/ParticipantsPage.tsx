@@ -43,11 +43,11 @@ function displayName(p: EventParticipant): string {
 
 /** Labels for the drilldown filter arriving from the Overview KPIs. */
 const FILTER_LABELS: Record<string, string> = {
-  confirmed: "Потвърдена",
-  waitlisted: "Очаква допускане",
-  cancelled_by_participant: "Отказана от участника",
-  cancelled_by_admin: "Отказана от администратор",
-  attended: "Регистриран на място",
+  confirmed: "Потвърдени",
+  waitlisted: "Чакащи потвърждение",
+  cancelled_by_participant: "Отказани от участника",
+  cancelled_by_admin: "Отказани от администратор",
+  attended: "Присъстващи",
 };
 
 export function ParticipantsPage() {
@@ -231,10 +231,10 @@ export function ParticipantsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Откажи регистрацията</DialogTitle>
+            <DialogTitle>Отказ на регистрация</DialogTitle>
             <DialogDescription>
               При отказ от администратор участникът няма да може да се
-              регистрира повторно за това състезание. Причината не е задължителна.
+              регистрира повторно за това събитие. Причината не е задължителна.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -254,7 +254,7 @@ export function ParticipantsPage() {
               onClick={() => setCancellationId(null)}
               disabled={cancel.isPending}
             >
-              Назад
+              Отказ
             </Button>
             <Button
               variant="destructive"

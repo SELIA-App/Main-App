@@ -80,7 +80,7 @@ export function GradeGroupFormDialog({
       maxGrade: values.maxGrade ? Number(values.maxGrade) : null,
     };
     const onDone = () => {
-      toast.success(editing ? "Групата по клас е обновена" : "Групата по клас е създадена");
+      toast.success(editing ? "Възрастовата група е обновена" : "Възрастовата група е създадена");
       onOpenChange(false);
     };
     const onError = (e: unknown) =>
@@ -99,10 +99,10 @@ export function GradeGroupFormDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {editing ? "Редактирай групата по клас" : "Нова група по клас"}
+            {editing ? "Редактиране на възрастова група" : "Нова възрастова група"}
           </DialogTitle>
           <DialogDescription>
-            A grade bracket within the category (e.g. “8–9 клас”).
+            Възрастова група в категорията (напр. „8–9 клас“).
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -156,14 +156,14 @@ export function GradeGroupFormDialog({
                   size="sm"
                   onClick={onDelete}
                 >
-                  Delete
+                  Изтрий
                 </Button>
               ) : (
                 <div />
               )}
               <div className="flex items-center gap-2">
                 <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                  Cancel
+                  Отказ
                 </Button>
                 <Button type="submit" disabled={pending}>
                   {pending ? "Запазване…" : editing ? "Запази промените" : "Създай"}

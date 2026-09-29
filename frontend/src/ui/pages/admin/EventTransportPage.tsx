@@ -78,7 +78,7 @@ export function EventTransportPage() {
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
         Участниците, избрали организиран маршрут, отговарят на въпросите по-долу
-        при регистрация. Настройте ги според състезанието — часове на пристигане,
+        при регистрация. Настройте ги според събитието — часове на пристигане,
         спирки и указания — вместо да използвате фиксирани отговори във формуляра.
       </p>
 
@@ -286,7 +286,7 @@ function RowMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => voi
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
         <DropdownMenuItem className="text-destructive" onClick={onDelete}>
-          Delete
+          Изтрий
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

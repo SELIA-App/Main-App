@@ -80,8 +80,8 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
 const SAMPLE_STATS: OverviewStat[] = [
   { key: "regs", label: "Регистрации", value: 128 },
   { key: "confirmed", label: "Потвърдени", value: 97, tone: "success" },
-  { key: "pending", label: "Очакват допускане", value: 6, tone: "warning", hint: "Преглед →" },
-  { key: "checkedin", label: "Регистрирани на място", value: 0 },
+  { key: "pending", label: "Чакащи потвърждение", value: 6, tone: "warning", hint: "Преглед →" },
+  { key: "checkedin", label: "Присъстващи", value: 0 },
 ];
 
 const SAMPLE_CHECKLIST: ChecklistItem[] = [
@@ -92,9 +92,9 @@ const SAMPLE_CHECKLIST: ChecklistItem[] = [
 ];
 
 const SAMPLE_ACTIVITY = [
-  { text: "Иван Петров е регистриран на място", when: "преди 2 мин." },
+  { text: "Иван Петров присъства", when: "преди 2 мин." },
   { text: "Нова регистрация · Математика", when: "преди 18 мин." },
-  { text: "Мария Георгиева очаква допускане", when: "преди 1 ч." },
+  { text: "Мария Георгиева очаква потвърждение", when: "преди 1 ч." },
 ];
 
 const STAT_FILTER: Record<string, string | null> = {
@@ -104,9 +104,9 @@ const STAT_FILTER: Record<string, string | null> = {
   checkedin: "attended",
 };
 const FILTER_LABELS: Record<string, string> = {
-  confirmed: "Потвърдена",
-  waitlisted: "Очаква допускане",
-  attended: "Регистриран на място",
+  confirmed: "Потвърдени",
+  waitlisted: "Чакащи потвърждение",
+  attended: "Присъстващи",
 };
 
 export function PreviewPage() {

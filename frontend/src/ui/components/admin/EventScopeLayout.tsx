@@ -33,16 +33,16 @@ const TABS: {
 }[] = [
   { to: "/admin/events/$eventSlug", label: "Преглед", icon: LayoutDashboard, exact: true },
   { to: "/admin/events/$eventSlug/participants", label: "Участници", icon: Users },
-  { to: "/admin/events/$eventSlug/admission", label: "Допускане", icon: ClipboardCheck },
+  { to: "/admin/events/$eventSlug/admission", label: "Регистратура", icon: ClipboardCheck },
   { to: "/admin/events/$eventSlug/categories", label: "Категории", icon: ListChecks },
   { to: "/admin/events/$eventSlug/scoring", label: "Оценяване", icon: SlidersHorizontal },
   { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Транспорт", icon: Bus },
-  { to: "/admin/events/$eventSlug/exports", label: "Експортиране", icon: FileSpreadsheet },
+  { to: "/admin/events/$eventSlug/exports", label: "Експорт", icon: FileSpreadsheet },
   {
     to: "/admin/events/$eventSlug/audit-log",
-    label: "Одитен журнал",
+    label: "История",
     icon: History,
     visible: canReadAudit,
   },
@@ -67,14 +67,14 @@ export function EventScopeLayout() {
           to="/admin"
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          ← Всички състезания
+          ← Всички събития
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {isLoading ? (
               <Skeleton className="h-8 w-48" />
             ) : (
-              <PageTitle>{event?.name ?? "Неизвестно състезание"}</PageTitle>
+              <PageTitle>{event?.name ?? "Неизвестно събитие"}</PageTitle>
             )}
             {event ? (
               <Badge className={EVENT_STATUS_STYLES[event.status]}>

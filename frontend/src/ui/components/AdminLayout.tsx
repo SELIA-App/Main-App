@@ -29,19 +29,19 @@ const NAV: {
 }[] = [
   {
     to: "/admin",
-    label: "Състезания",
+    label: "Събития",
     icon: Calendar,
     match: (p) => p === "/admin" || p.startsWith("/admin/events"),
   },
   {
     to: "/admin/catalog",
-    label: "Настройки по подразбиране",
+    label: "Типове събития",
     icon: Layers,
     match: (p) => p.startsWith("/admin/catalog"),
   },
   {
     to: "/admin/empty-accounts",
-    label: "Профили без данни",
+    label: "Профили без регистрации",
     icon: UserX,
     match: (p) => p.startsWith("/admin/empty-accounts"),
   },

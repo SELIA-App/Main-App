@@ -23,8 +23,8 @@ const STATE_STYLE: Record<ScoringState, string> = {
 };
 const STATE_LABEL: Record<ScoringState, string> = {
   todo: "За оценяване",
-  draft: "Чернова",
-  finished: "Приключено",
+  draft: "Незавършено",
+  finished: "Оценено",
 };
 
 /**
@@ -62,9 +62,9 @@ export function JudgeScoringPage() {
       {!isAuthenticated ? (
         <Card className="mx-auto max-w-md">
           <CardHeader>
-            <CardTitle>Вход за оценители</CardTitle>
+            <CardTitle>Вход за жури</CardTitle>
             <CardDescription>
-              Влезте с профила си на оценител, за да оценявате разпределените към вас участници.
+              Влезте с профила си на жури, за да оценявате разпределените към вас участници.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -81,10 +81,10 @@ export function JudgeScoringPage() {
       ) : !allowed ? (
         <Card className="mx-auto max-w-md border-destructive">
           <CardHeader>
-            <CardTitle>Нямате роля на оценител</CardTitle>
+            <CardTitle>Нямате права за жури</CardTitle>
             <CardDescription>
               В профила ви липсва разрешение <code>manage:scores</code>. Помолете
-              организатор да ви даде роля на оценител в Logto.
+              организатор да ви даде роля на жури в Logto.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -122,7 +122,7 @@ export function JudgeScoringPage() {
       ) : (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Все още нямате участници за оценяване. Организаторът разпределя оценителите към категориите.
+            Все още нямате участници за оценяване. Организаторите разпределят журито по категории.
           </CardContent>
         </Card>
       )}

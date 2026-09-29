@@ -116,10 +116,10 @@ export function BusFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Редактирай автобус" : "Добави автобус"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактиране на автобус" : "Добавяне на автобус"}</DialogTitle>
           <DialogDescription>
-            A vehicle the operations team assigns participants to. The route decides
-            which participants can be seated on it.
+            Превозно средство, в което екипът разпределя участниците. Маршрутът
+            определя кои участници могат да бъдат настанявани в него.
           </DialogDescription>
         </DialogHeader>
 
@@ -217,7 +217,7 @@ export function BusFormDialog({
 
             <DialogFooter className="sm:col-span-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
+                Отказ
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending ? "Запазване…" : editing ? "Запази" : "Добави"}

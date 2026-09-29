@@ -37,12 +37,12 @@ export function EventOverviewPage() {
     { key: "confirmed", label: "Потвърдени", value: dash ?? confirmed, tone: "success" },
     {
       key: "pending",
-      label: "Очакват допускане",
+      label: "Чакащи потвърждение",
       value: dash ?? waitlisted,
       tone: "warning",
       hint: waitlisted > 0 ? "Преглед →" : undefined,
     },
-    { key: "checkedin", label: "Регистрирани на място", value: dash ?? attended },
+    { key: "checkedin", label: "Присъстващи", value: dash ?? attended },
   ];
 
   const checklist: ChecklistItem[] = [

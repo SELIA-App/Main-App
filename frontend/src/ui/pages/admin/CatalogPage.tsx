@@ -40,8 +40,8 @@ export function CatalogPage() {
     <div>
       <PageHeader
         eyebrow="Платформа"
-        title="Каталог"
-        description="Всеки тип състезание има свои категории, а всяка категория — групи по клас. При регистрация се избира от този каталог."
+        title="Типове събития"
+        description="Всеки тип събитие има свои категории, а всяка категория — възрастови групи. При регистрация се избира от тези типове."
       />
 
       <div className="grid min-h-[460px] gap-4 lg:grid-cols-3">
@@ -80,7 +80,7 @@ function Column({
         <span className="font-extrabold">{title}</span>
         {onAdd ? (
           <Button variant="outline" size="sm" onClick={onAdd}>
-            <Plus /> New
+            <Plus /> Добави
           </Button>
         ) : null}
       </div>
@@ -140,7 +140,7 @@ function Row({
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
-            Delete
+            Изтрий
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -168,11 +168,11 @@ function TypesColumn({
   const [del, setDel] = useState<EventTypeDto | null>(null);
 
   return (
-    <Column title="Типове състезания" onAdd={() => setCreateOpen(true)}>
+    <Column title="Типове събития" onAdd={() => setCreateOpen(true)}>
       {types.isLoading ? (
         <Hint>Зареждане…</Hint>
       ) : (types.data ?? []).length === 0 ? (
-        <Hint>Все още няма типове състезания.</Hint>
+        <Hint>Все още няма типове събития.</Hint>
       ) : (
         (types.data ?? []).map((t) => (
           <Row
@@ -197,7 +197,7 @@ function TypesColumn({
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
         title={`Изтриване на „${del?.name}“?`}
-        description="Ще бъдат изтрити типът, всички негови категории и групи по клас."
+        description="Ще бъдат изтрити типът, всички негови категории и възрастови групи."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
@@ -235,7 +235,7 @@ function CategoriesColumn({
   if (!typeId) {
     return (
       <Column title="Категории">
-        <Hint>Изберете тип състезание</Hint>
+        <Hint>Изберете тип събитие</Hint>
       </Column>
     );
   }
@@ -256,7 +256,7 @@ function CategoriesColumn({
             badge={
               c.scoreTemplate ? (
                 <Badge variant="neutral" className="shrink-0">
-                  scored
+                  оценяване
                 </Badge>
               ) : undefined
             }
@@ -282,7 +282,7 @@ function CategoriesColumn({
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
         title={`Изтриване на „${del?.name}“?`}
-        description="Ще бъдат изтрити категорията и нейните групи по клас."
+        description="Ще бъдат изтрити категорията и нейните възрастови групи."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
@@ -311,7 +311,7 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
 
   if (!categoryId) {
     return (
-      <Column title="Групи по клас">
+      <Column title="Възрастови групи">
         <Hint>Изберете категория</Hint>
       </Column>
     );
@@ -323,11 +323,11 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
   };
 
   return (
-    <Column title="Групи по клас" onAdd={() => setCreateOpen(true)}>
+    <Column title="Възрастови групи" onAdd={() => setCreateOpen(true)}>
       {groups.isLoading ? (
         <Hint>Зареждане…</Hint>
       ) : (groups.data ?? []).length === 0 ? (
-        <Hint>Все още няма групи по клас.</Hint>
+        <Hint>Все още няма възрастови групи.</Hint>
       ) : (
         (groups.data ?? []).map((g) => (
           <Row
@@ -360,7 +360,7 @@ function GradeGroupsColumn({ categoryId }: { categoryId: string | null }) {
           if (!del) return;
           remove.mutate(del.id, {
             onSuccess: () => {
-              toast.success("Групата по клас е изтрита");
+              toast.success("Възрастовата група е изтрита");
               setDel(null);
             },
             onError: (e) =>

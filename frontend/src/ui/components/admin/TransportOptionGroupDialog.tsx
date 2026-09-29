@@ -129,10 +129,10 @@ export function TransportOptionGroupDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Редактирай въпроса" : "Добави въпрос"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактиране на въпрос" : "Добавяне на въпрос"}</DialogTitle>
           <DialogDescription>
-            Participants who pick this route answer it during registration.
-            Existing answers are kept verbatim even if you change the choices.
+            Участниците, избрали този маршрут, отговарят на въпроса при регистрация.
+            Вече дадените отговори се запазват, дори ако промените опциите.
           </DialogDescription>
         </DialogHeader>
 
@@ -233,7 +233,7 @@ export function TransportOptionGroupDialog({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
+                Отказ
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending ? "Запазване…" : editing ? "Запази" : "Добави"}

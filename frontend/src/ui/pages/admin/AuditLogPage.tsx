@@ -187,7 +187,7 @@ export function AuditLogPage() {
   if (!mayRead) {
     return (
       <p className="text-sm text-muted-foreground">
-        Нямате достъп до дневника на действията (изисква се `read:audit`).
+        Нямате достъп до историята на промените (изисква се `read:audit`).
       </p>
     );
   }
@@ -195,8 +195,9 @@ export function AuditLogPage() {
   return (
     <div>
       <PageHeader
-        title="Дневник на действията"
-        description="Всяка промяна, направена от екипа или от участниците, най-новите първи."
+        eyebrow="Събитие"
+        title="История на промените"
+        description="Хронология на всички редакции и действия, извършени от екипа или участниците."
       />
 
       {/* Toolbar: Search input & Participant selector */}
@@ -266,7 +267,7 @@ export function AuditLogPage() {
         <Skeleton className="h-96 w-full" />
       ) : log.isError ? (
         <p className="text-sm text-destructive">
-          Дневникът не можа да бъде зареден.
+          Историята на промените не можа да бъде заредена.
         </p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">Няма записи.</p>

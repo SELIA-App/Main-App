@@ -106,7 +106,7 @@ export function AdminParticipantsView({
   return (
     <div>
       <PageHeader
-        eyebrow="Състезание"
+        eyebrow="Събитие"
         title="Участници"
         description="Преглеждайте регистрациите и променяйте статуса, присъствието или оценяването."
         actions={
@@ -216,7 +216,7 @@ export function AdminParticipantsView({
             <p className="p-6 text-sm text-muted-foreground">
               {query || activeStatus || filterLabel
                 ? "Няма намерени участници за избрания филтър."
-                : "Все още няма регистрации за това състезание."}
+                : "Все още няма регистрации за това събитие."}
             </p>
           ) : (
             <ul className="max-h-[560px] overflow-y-auto">
@@ -267,7 +267,7 @@ export function AdminParticipantsView({
         <aside className="rounded-xl border bg-card p-6">
           {!selected ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              Select a participant to see details.
+              Изберете участник, за да видите подробности.
             </p>
           ) : (
             <div className="space-y-6">
@@ -350,7 +350,7 @@ export function AdminParticipantsView({
               {!isCancelledRegistrationStatus(selected.status) && (
                 <div className="space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                    Actions
+                    Действия
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -361,7 +361,7 @@ export function AdminParticipantsView({
                         onToggleAttended?.(selected.id, !selected.attended)
                       }
                     >
-                      <Check /> {selected.attended ? "Регистриран на място" : "Отбележи пристигане"}
+                      <Check /> {selected.attended ? "Присъства" : "Маркирай присъствие"}
                     </Button>
 
                     {showScore && selected.scoreState === "assignable" && (
@@ -370,7 +370,7 @@ export function AdminParticipantsView({
                         size="sm"
                         onClick={() => onScore?.(selected.id)}
                       >
-                        <Star /> Score
+                        <Star /> Оцени
                       </Button>
                     )}
 
@@ -379,21 +379,21 @@ export function AdminParticipantsView({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Няма право да оценява
+                              <Lock className="size-3.5" /> Нямате права за оценяване
                             </span>
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
-                            You're not assigned as a juror for{" "}
+                            Не сте разпределени в журито за{" "}
                             <span className="font-semibold">
                               {selected.category}
                             </span>
-                            . Scoring is limited to assigned jurors — add an
-                            assignment in the Jury tab to score this
-                            participant.
+                            . Оценяването е достъпно само за разпределено жури — добавете
+                            разпределение в раздел „Жури“, за да оценявате този
+                            участник.
                           </TooltipContent>
                         </Tooltip>
                         <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                          Assign in Jury <ArrowRight />
+                          Разпредели в Жури <ArrowRight />
                         </Button>
                       </>
                     )}

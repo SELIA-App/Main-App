@@ -54,7 +54,7 @@ export function ResultsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Състезание"
+        eyebrow="Събитие"
         title="Резултати"
         description="Класиране по категории с разбивка по критерии."
       />
@@ -111,7 +111,7 @@ export function ResultsPage() {
               className="ml-auto"
               onClick={() => exportCsv(active.data!, categoryName)}
             >
-              <Download /> Експортирай CSV
+              <Download /> Експорт на CSV
             </Button>
           )}
         </CardContent>
@@ -167,7 +167,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="px-4 py-2 font-medium">Място</th>
-              <th className="px-4 py-2 font-medium">ID</th>
+              <th className="px-4 py-2 font-medium">Номер</th>
               {juryCriteria.map((c) => (
                 <th key={c.id} className="px-4 py-2 text-right font-medium">
                   {c.name}
@@ -228,7 +228,7 @@ function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
   }
   return (
     <Badge className="bg-muted text-muted-foreground">
-      Pending · {participant.eligibleJuryCount} done
+      В очакване · {participant.eligibleJuryCount} оценени
     </Badge>
   );
 }
@@ -238,7 +238,7 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const header = [
     "Място",
-    "ID",
+    "Номер",
     ...juryCriteria.map((c) => c.name),
     "Жури",
     "Външна оценка",

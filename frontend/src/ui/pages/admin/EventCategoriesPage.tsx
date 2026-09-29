@@ -43,7 +43,7 @@ export function EventCategoriesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Категории за това състезание.
+          Категории за това събитие.
         </p>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" /> Нова категория
@@ -53,7 +53,7 @@ export function EventCategoriesPage() {
       {list.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Все още няма настроени категории за това състезание. Изберете „Нова категория“, за да добавите.
+            Все още няма настроени категории за това събитие. Изберете „Нова категория“, за да добавите.
           </CardContent>
         </Card>
       ) : (
@@ -80,7 +80,7 @@ export function EventCategoriesPage() {
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
         title={`Изтриване на „${del?.name}“?`}
-        description="Категорията и групите ѝ по клас ще бъдат изтрити от това състезание."
+        description="Категорията и нейните възрастови групи ще бъдат изтрити от това събитие."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
@@ -118,7 +118,7 @@ function EventCategoryCard({
         <CardTitle className="text-base">
           {category.name}
           {category.scoreTemplate ? (
-            <Badge className="ml-2 bg-brand-purple">scored</Badge>
+            <Badge className="ml-2 bg-brand-purple">оценяване</Badge>
           ) : null}
         </CardTitle>
         <DropdownMenu>
@@ -130,7 +130,7 @@ function EventCategoryCard({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setCreateGroup(true)}>
-              Добави група по клас
+              Добави възрастова група
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
               Изтрий
@@ -143,14 +143,14 @@ function EventCategoryCard({
           {groups.isLoading ? (
             <Skeleton className="h-5 w-24" />
           ) : (groups.data ?? []).length === 0 ? (
-            <span className="text-sm text-muted-foreground">Няма групи по клас</span>
+            <span className="text-sm text-muted-foreground">Няма възрастови групи</span>
           ) : (
             (groups.data ?? []).map((g) => (
               <button
                 key={g.id}
                 onClick={() => setEditGroup(g)}
                 className="rounded-md"
-                title="Редактирай групата по клас"
+                title="Редактиране на възрастовата група"
               >
                 <Badge className="bg-secondary text-secondary-foreground hover:opacity-80">
                   {g.name}
@@ -177,7 +177,7 @@ function EventCategoryCard({
             if (!editGroup) return;
             removeGroup.mutate(editGroup.id, {
               onSuccess: () => {
-                toast.success("Групата по клас е изтрита");
+                toast.success("Възрастовата група е изтрита");
                 setEditGroup(null);
               },
               onError: (e) =>

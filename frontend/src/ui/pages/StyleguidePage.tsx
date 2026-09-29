@@ -108,7 +108,7 @@ export function StyleguidePage() {
             <Badge variant="yellow">Чакаща</Badge>
             <Badge variant="destructive-outline">Отказана (участник)</Badge>
             <Badge variant="destructive">Отказана (админ)</Badge>
-            <Badge variant="neutral">Регистриран на място</Badge>
+            <Badge variant="neutral">Присъства</Badge>
             <Badge variant="secondary">Вторичен</Badge>
             <Badge variant="outline">Контур</Badge>
           </div>
@@ -118,7 +118,7 @@ export function StyleguidePage() {
           <div className="grid gap-4 sm:grid-cols-3">
             <StatTile label="Регистрации" value="128" />
             <StatTile label="Потвърдени" value="97" tone="success" />
-            <StatTile label="Регистрирани на място" value="0" tone="muted" />
+            <StatTile label="Присъстващи" value="0" tone="muted" />
           </div>
         </Demo>
 

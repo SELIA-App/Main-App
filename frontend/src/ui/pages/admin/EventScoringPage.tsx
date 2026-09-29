@@ -35,7 +35,7 @@ export function EventScoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Състезание"
+        eyebrow="Събитие"
         title="Оценяване"
         description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
       />
@@ -74,15 +74,15 @@ function ConfigCard({
           <Skeleton className="m-6 h-24" />
         ) : scored.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-            Все още няма категории с оценяване в това състезание.
+            Все още няма категории с оценяване в това събитие.
           </p>
         ) : (
           <div className="divide-y">
             <div className="grid grid-cols-[1fr_6rem_6rem_6rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
               <span>Категория</span>
-              <span className="text-right">Стъпка на оценяване</span>
-              <span className="text-right">Максимален брой оценители</span>
-              <span className="text-right">Топ N</span>
+              <span className="text-right">Стъпка точки</span>
+              <span className="text-right">Макс. жури</span>
+              <span className="text-right">Топ-N</span>
               <span />
             </div>
             {scored.map((c) => (
@@ -207,7 +207,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
             onChange={(e) => setName(e.target.value)}
           />
           <Input
-            placeholder="Кратко име за адреса (напр. osnovен-etap)"
+            placeholder="Слъг за URL (напр. osnovna-faza)"
             className="w-48"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
@@ -276,13 +276,13 @@ function CriteriaSummaryCard({
         <p className="text-sm text-muted-foreground">
           Критериите се редактират за всяка категория в{" "}
           <Link to="/admin/catalog" className="text-primary hover:underline">
-            каталога с настройки по подразбиране
+            Типове събития
           </Link>
           .
         </p>
         {scored.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Все още няма категории с оценяване в това състезание.
+            Все още няма категории с оценяване в това събитие.
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -309,7 +309,7 @@ function CriteriaSummaryCard({
                       </span>
                       <span className="tabular-nums text-muted-foreground">
                         {crit.minScore != null ? `${crit.minScore}–` : ""}
-                        {crit.maxPoints} pts
+                        {crit.maxPoints} т.
                       </span>
                     </li>
                   ))}

@@ -161,10 +161,10 @@ export function EditEventDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Редакция на състезание</DialogTitle>
+          <DialogTitle>Редактиране на събитие</DialogTitle>
           <DialogDescription>
             Промяна на график и статус за „{currentEvent?.name}“. Типът на
-            състезанието е фиксиран.
+            събитието е фиксиран.
           </DialogDescription>
         </DialogHeader>
 

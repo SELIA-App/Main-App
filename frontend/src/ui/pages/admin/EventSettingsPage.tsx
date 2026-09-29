@@ -35,7 +35,7 @@ export function EventSettingsPage() {
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Настройки на състезанието</CardTitle>
+          <CardTitle className="text-base">Настройки на събитието</CardTitle>
           <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
             Редактирай
           </Button>
@@ -58,7 +58,7 @@ export function EventSettingsPage() {
           />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Detail label="Кратко име в адреса" value={event?.slug ?? "—"} />
+            <Detail label="Слъг (URL)" value={event?.slug ?? "—"} />
             <Detail label="ID" value={event ? event.id : "—"} />
           </div>
           <Detail
@@ -97,7 +97,7 @@ export function EventSettingsPage() {
               onClick={() => setDeleteOpen(true)}
               disabled={!event}
             >
-              Изтрий състезанието
+              Изтрий събитието
             </Button>
           </CardContent>
         </Card>
@@ -119,7 +119,7 @@ export function EventSettingsPage() {
             { id: event.id, input },
             {
               onSuccess: () => {
-                toast.success(`Състезанието „${event.name}“ беше изтрито`);
+                toast.success(`Събитието „${event.name}“ беше изтрито`);
                 navigate({ to: "/admin" });
               },
               onError: (e) =>

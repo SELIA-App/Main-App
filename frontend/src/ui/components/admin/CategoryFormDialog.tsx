@@ -118,11 +118,11 @@ export function CategoryFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{editing ? "Редактирай категория" : "Нова категория"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактиране на категория" : "Нова категория"}</DialogTitle>
           <DialogDescription>
             {isEvent
-              ? "Тази категория важи само за това състезание."
-              : "Категориите принадлежат към този тип състезание и важат за всичките му издания."}
+              ? "Тази категория е специфична за настоящото събитие."
+              : "Категориите принадлежат към този тип събитие и се прилагат за всички негови издания."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -222,7 +222,7 @@ export function CategoryFormDialog({
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
+                Отказ
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending ? "Запазване…" : editing ? "Запази промените" : "Създай категория"}

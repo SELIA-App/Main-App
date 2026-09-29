@@ -72,7 +72,7 @@ export function JuryAssignmentsPage() {
       },
       {
         onSuccess: () => {
-          toast.success("Оценителят е разпределен");
+          toast.success("Членът на журито е разпределен");
           setJudge("");
           setCategoryId("");
           setSubcategoryId(ALL);
@@ -85,22 +85,22 @@ export function JuryAssignmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Състезание"
+        eyebrow="Събитие"
         title="Жури"
-        description="Разпределете оценителите към категориите и подкатегориите, които ще оценяват."
+        description="Разпределете журито към категориите и възрастовите групи, които ще оценява."
       />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Разпредели оценител</CardTitle>
+          <CardTitle className="text-base">Разпределяне на жури</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
-          <Field label="Оценител">
+          <Field label="Член на журито">
             <Select value={judge} onValueChange={setJudge}>
               <SelectTrigger className="w-56">
                 <SelectValue
                   placeholder={
-                    judges.isLoading ? "Зареждане…" : "Избери оценител"
+                    judges.isLoading ? "Зареждане…" : "Изберете жури"
                   }
                 />
               </SelectTrigger>
@@ -136,7 +136,7 @@ export function JuryAssignmentsPage() {
             </Select>
           </Field>
 
-          <Field label="Подкатегория">
+          <Field label="Възрастова група">
             <Select
               value={subcategoryId}
               onValueChange={setSubcategoryId}
@@ -146,7 +146,7 @@ export function JuryAssignmentsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Всички подкатегории</SelectItem>
+                <SelectItem value={ALL}>Всички възрастови групи</SelectItem>
                 {(subcategories.data ?? []).map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -157,7 +157,7 @@ export function JuryAssignmentsPage() {
           </Field>
 
           <Button onClick={onAdd} disabled={!canAdd}>
-            Assign
+            Разпредели
           </Button>
         </CardContent>
       </Card>
@@ -171,7 +171,7 @@ export function JuryAssignmentsPage() {
             <Skeleton className="m-6 h-24" />
           ) : (assignments.data ?? []).length === 0 ? (
             <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              Все още няма разпределени оценители.
+              Все още няма разпределено жури.
             </p>
           ) : (
             <ul className="divide-y">
@@ -231,8 +231,8 @@ function AssignmentRow({
   );
   const subName = a.subcategoryId
     ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ??
-      "subcategory")
-    : "Всички подкатегории";
+      "възрастова група")
+    : "Всички възрастови групи";
 
   return (
     <li className="flex items-center justify-between gap-4 px-6 py-3">

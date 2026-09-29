@@ -71,10 +71,10 @@ export function EventTypeFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? "Преименувай типа състезание" : "Нов тип състезание"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактиране на тип събитие" : "Нов тип събитие"}</DialogTitle>
           <DialogDescription>
-            Categories and grade groups are defined per type and reused across
-            editions.
+            Категориите и възрастовите групи се дефинират за тип събитие и се
+            преизползват във всички негови издания.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -86,7 +86,7 @@ export function EventTypeFormDialog({
                 <FormItem>
                   <FormLabel>Име</FormLabel>
                   <FormControl>
-                    <Input placeholder="IT" {...field} />
+                    <Input placeholder="ИТ състезание" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -94,7 +94,7 @@ export function EventTypeFormDialog({
             />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
+                Отказ
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending ? "Запазване…" : editing ? "Запази" : "Създай"}

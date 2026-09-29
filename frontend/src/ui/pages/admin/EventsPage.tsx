@@ -129,11 +129,11 @@ export function EventsPage() {
     <div>
       <PageHeader
         eyebrow="Платформа"
-        title="Състезания"
-        description="Изберете състезание, за да управлявате участниците, допускането, категориите и оценяването, или създайте ново."
+        title="Събития"
+        description="Изберете събитие, за да управлявате участниците, регистратурата, категориите и оценяването, или създайте ново."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Ново състезание
+            <Plus className="h-4 w-4" /> Ново събитие
           </Button>
         }
       />
@@ -142,8 +142,8 @@ export function EventsPage() {
         columns={columns}
         data={events.data ?? []}
         loading={events.isLoading}
-        searchPlaceholder="Търсене на състезания…"
-        emptyMessage="Все още няма състезания. Създайте първото."
+        searchPlaceholder="Търсене на събития…"
+        emptyMessage="Все още няма събития. Създайте първото."
       />
 
       <CreateEventDialog open={createOpen} onOpenChange={setCreateOpen} />
