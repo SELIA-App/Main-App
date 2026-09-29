@@ -1,8 +1,9 @@
-import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
 import { useAuditLog } from "@/application/audit";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
+import type { AuditEntryDto } from "@/core/entities";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import {
   canManageRegistrations,
@@ -12,6 +13,7 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { actionLabel } from "@/ui/components/audit/auditLabels";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -23,9 +25,59 @@ import {
 } from "@/ui/components/ui/table";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+/** Maximum number of sequential pages to auto-fetch per search query burst */
+const MAX_AUTO_FETCH_PAGES = 10;
+/** Minimum matching rows to reach before pausing auto-fetch */
+const TARGET_MATCHES_PER_QUERY = 25;
+
+/** Checks if an audit entry matches the search term across any of its columns or payload */
+function matchesAuditSearch(
+  entry: AuditEntryDto,
+  term: string,
+  participantName: string | undefined,
+): boolean {
+  if (!term) return true;
+
+  // 1. Date & time (formatted as Sofia time)
+  const dateStr = formatSofiaDateTime(entry.createdAt).toLowerCase();
+  if (dateStr.includes(term)) return true;
+
+  // 2. Actor (name, subject, or service)
+  const actor = (entry.actorName ?? entry.actorSubject ?? "").toLowerCase();
+  if (actor.includes(term)) return true;
+  if (entry.actorKind && entry.actorKind.toLowerCase().includes(term)) return true;
+  if (entry.actorKind === "service" && "услуга".includes(term)) return true;
+
+  // 3. Action label, method, and route
+  const label = actionLabel(entry).toLowerCase();
+  if (label.includes(term)) return true;
+  if (entry.method.toLowerCase().includes(term)) return true;
+  if (entry.route.toLowerCase().includes(term)) return true;
+
+  // 4. Participant (name or registrationId)
+  if (participantName && participantName.toLowerCase().includes(term)) return true;
+  if (entry.registrationId && entry.registrationId.toLowerCase().includes(term)) return true;
+
+  // 5. Result status code
+  if (String(entry.status).includes(term)) return true;
+
+  // 6. Request payload / body
+  if (entry.body !== null && entry.body !== undefined) {
+    try {
+      const bodyStr = JSON.stringify(entry.body).toLowerCase();
+      if (bodyStr.includes(term)) return true;
+    } catch {
+      // Ignore circular or unstringifiable bodies
+    }
+  }
+
+  return false;
+}
+
 /**
  * `Дневник на действията` — the event's audit trail (`GET /audit-log`,
- * scope `read:audit`), newest first, paged with Зареди още.
+ * scope `read:audit`), newest first, paged with Зареди още and client-side
+ * multi-column search with automatic background fetching of older pages.
  *
  * Participant names are resolved from `useEventParticipants` (the admin
  * participants list, `manage:registrations`) — the same cached query the
@@ -41,10 +93,28 @@ export function AuditLogPage() {
   const [registrationId, setRegistrationId] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
+  // Search input state and debounced query
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [autoFetchCount, setAutoFetchCount] = useState(0);
+
   const log = useAuditLog(
     { eventId, registrationId: registrationId || undefined },
     mayRead && Boolean(eventId),
   );
+
+  // Debounce search input by 300ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim().toLowerCase());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Reset auto-fetch counter when search query or participant filter changes
+  useEffect(() => {
+    setAutoFetchCount(0);
+  }, [debouncedQuery, registrationId]);
 
   const nameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -66,6 +136,43 @@ export function AuditLogPage() {
     () => log.data?.pages.flatMap((page) => page.entries) ?? [],
     [log.data],
   );
+
+  // Filter entries across all columns and payload
+  const filteredEntries = useMemo(() => {
+    if (!debouncedQuery) return entries;
+    return entries.filter((entry) =>
+      matchesAuditSearch(
+        entry,
+        debouncedQuery,
+        entry.registrationId ? nameById.get(entry.registrationId) : undefined,
+      ),
+    );
+  }, [entries, debouncedQuery, nameById]);
+
+  // Automatic background fetching of older pages when a search query is active
+  useEffect(() => {
+    if (!debouncedQuery) return;
+
+    if (
+      log.hasNextPage &&
+      !log.isFetchingNextPage &&
+      filteredEntries.length < TARGET_MATCHES_PER_QUERY &&
+      autoFetchCount < MAX_AUTO_FETCH_PAGES
+    ) {
+      const timer = setTimeout(() => {
+        setAutoFetchCount((prev) => prev + 1);
+        void log.fetchNextPage();
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    debouncedQuery,
+    log.hasNextPage,
+    log.isFetchingNextPage,
+    filteredEntries.length,
+    autoFetchCount,
+    log.fetchNextPage,
+  ]);
 
   const toggle = (id: string) =>
     setExpanded((prev) => {
@@ -90,10 +197,35 @@ export function AuditLogPage() {
       <PageHeader
         title="Дневник на действията"
         description="Всяка промяна, направена от екипа или от участниците, най-новите първи."
-        actions={
-          mayResolveNames ? (
+      />
+
+      {/* Toolbar: Search input & Participant selector */}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9 pr-8"
+            placeholder="Търсене във всички колони..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              title="Изчистване на търсенето"
+            >
+              <X className="size-4" />
+              <span className="sr-only">Изчистване на търсенето</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {mayResolveNames ? (
             <select
-              className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               value={registrationId}
               onChange={(e) => {
                 setRegistrationId(e.target.value);
@@ -107,9 +239,28 @@ export function AuditLogPage() {
                 </option>
               ))}
             </select>
-          ) : null
-        }
-      />
+          ) : null}
+        </div>
+      </div>
+
+      {/* Search feedback & auto-fetch indicators */}
+      {debouncedQuery ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <span>
+              Намерени <strong>{filteredEntries.length}</strong> {filteredEntries.length === 1 ? "съвпадение" : "съвпадения"}
+              {" "}(от общо {entries.length} прегледани записа)
+            </span>
+          </div>
+
+          {log.isFetchingNextPage ? (
+            <div className="inline-flex items-center gap-1.5 text-primary">
+              <Loader2 className="size-3.5 animate-spin" />
+              <span>Претърсване на по-стари страници…</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {log.isLoading ? (
         <Skeleton className="h-96 w-full" />
@@ -119,6 +270,28 @@ export function AuditLogPage() {
         </p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">Няма записи.</p>
+      ) : filteredEntries.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          {log.isFetchingNextPage ? (
+            <div className="flex flex-col items-center gap-2">
+              <Loader2 className="size-5 animate-spin text-primary" />
+              <p>Търсене в по-старите страници на дневника…</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p>Няма намерени записи, отговарящи на „{searchQuery}“ в заредените {entries.length} записа.</p>
+              {log.hasNextPage ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAutoFetchCount(0)}
+                >
+                  Претърси още страници назад в историята
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -134,7 +307,7 @@ export function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((entry) => {
+                {filteredEntries.map((entry) => {
                   const isOpen = expanded.has(entry.id);
                   return (
                     <Fragment key={entry.id}>
@@ -209,15 +382,34 @@ export function AuditLogPage() {
             </Table>
           </div>
 
+          {/* Pagination & Load More controls */}
           {log.hasNextPage ? (
-            <div className="mt-4 flex justify-center">
-              <Button
-                variant="outline"
-                disabled={log.isFetchingNextPage}
-                onClick={() => void log.fetchNextPage()}
-              >
-                {log.isFetchingNextPage ? "Зареждане…" : "Зареди още"}
-              </Button>
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {debouncedQuery && autoFetchCount >= MAX_AUTO_FETCH_PAGES && !log.isFetchingNextPage ? (
+                <div className="text-center space-y-1.5">
+                  <p className="text-xs text-muted-foreground">
+                    Бяха автоматично прегледани {entries.length} записа. Има още по-стари страници.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAutoFetchCount(0);
+                      void log.fetchNextPage();
+                    }}
+                  >
+                    Продължи претърсването в още страници
+                  </Button>
+                </div>
+              ) : !debouncedQuery ? (
+                <Button
+                  variant="outline"
+                  disabled={log.isFetchingNextPage}
+                  onClick={() => void log.fetchNextPage()}
+                >
+                  {log.isFetchingNextPage ? "Зареждане…" : "Зареди още"}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </>
