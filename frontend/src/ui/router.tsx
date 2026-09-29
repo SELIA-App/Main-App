@@ -11,6 +11,7 @@ import { AccountPage } from './pages/AccountPage';
 import { LinkCallbackPage } from './pages/LinkCallbackPage';
 import { EventsPage } from './pages/admin/EventsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
+import { EmptyAccountsPage } from './pages/admin/EmptyAccountsPage';
 import { EventOverviewPage } from './pages/admin/EventOverviewPage';
 import { ParticipantsPage } from './pages/admin/ParticipantsPage';
 import { AdmissionPage } from './pages/admin/AdmissionPage';
@@ -144,6 +145,12 @@ const adminCatalogRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: 'catalog',
   component: CatalogPage
+});
+
+const adminEmptyAccountsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'empty-accounts',
+  component: EmptyAccountsPage
 });
 
 // Event scope: everything below is bound to one event.
@@ -361,6 +368,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,
+    adminEmptyAccountsRoute,
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,

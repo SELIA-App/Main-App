@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Calendar, Layers, LogIn } from "lucide-react";
+import { Calendar, Layers, LogIn, UserX } from "lucide-react";
 import { isAdmin, useMe } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
@@ -38,6 +38,12 @@ const NAV: {
     label: "Defaults",
     icon: Layers,
     match: (p) => p.startsWith("/admin/catalog"),
+  },
+  {
+    to: "/admin/empty-accounts",
+    label: "Empty Accounts",
+    icon: UserX,
+    match: (p) => p.startsWith("/admin/empty-accounts"),
   },
 ];
 

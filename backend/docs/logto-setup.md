@@ -68,6 +68,10 @@ Not everything is scope-gated. The endpoints fall into three tiers:
   Being an authenticated **user** principal is enough (service/M2M tokens are
   rejected). **Participants need no Logto role.**
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
+  Specifically, `GET /accounts/empty` is available to any principal with
+  `manage:events` or `manage:registrations`; it excludes subjects registered as
+  participants or guardians, including cancelled registrations, and all users
+  holding any Logto user role.
 
 ### Accommodation & logistics: capability scoping, not row scoping
 
@@ -101,9 +105,9 @@ you only assign roles to **admins** and **service** apps.
 |---|---|
 | `read:registrations` | Read registrations over M2M (other services / admin). |
 | `read:scores` | Read a registration's score (judges / M2M). |
-| `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events. Does **not** allow permanent event deletion. |
+| `manage:events` | Create and update events; administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`). |
+| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
 | `manage:scores` | Create/update scores (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory, travel groups, run and commit placement. |
@@ -190,8 +194,9 @@ which scopes appear in the token.
   credentials.
 - **Machine-to-machine app** (this service): create a M2M application; put its id
   and secret in `LOGTO_M2M_CLIENT_ID`/`LOGTO_M2M_CLIENT_SECRET`. Grant it access
-  to the **Logto Management API** (for the ParticipantDirectory). It obtains its
-  own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
+  to the **Logto Management API** (for the ParticipantDirectory and the
+  empty-accounts listing of user profiles, creation times and role memberships).
+  It obtains its own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
   Other microservices that call this service's read endpoints use their **own**
   M2M apps, granted `read:registrations` / `read:scores` on this API resource.
 

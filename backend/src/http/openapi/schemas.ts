@@ -84,6 +84,18 @@ export const participantProfileSchema = z.object({
   customData: z.record(z.string(), z.unknown()),
 });
 
+/** `EmptyAccount` — src/app/participant/listEmptyAccountsFn.ts */
+export const emptyAccountSchema = z.object({
+  id: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  name: z.string().nullable(),
+  givenName: z.string().nullable(),
+  middleName: z.string().nullable(),
+  familyName: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+
 /** `SocialConnectorSummary` — src/core/ports/services/account-center-directory.ts */
 const socialConnectorSummarySchema = z.object({
   id: z.string(),

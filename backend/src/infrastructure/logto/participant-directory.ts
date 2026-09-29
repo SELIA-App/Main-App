@@ -1,4 +1,4 @@
-import type { ParticipantDirectory, ParticipantProfile, PatchParticipantProfileFields } from "../../core";
+import type { DirectoryAccount, ParticipantDirectory, ParticipantProfile, PatchParticipantProfileFields } from "../../core";
 import type { ManagementTokenProvider } from "./management-token-provider";
 
 export interface LogtoParticipantDirectoryConfig {
@@ -75,6 +75,7 @@ interface LogtoIdentity {
 
 interface LogtoUser {
   id: string;
+  createdAt: number;
   username: string | null;
   primaryEmail: string | null;
   primaryPhone: string | null;
@@ -135,6 +136,7 @@ function toProfile(user: LogtoUser): ParticipantProfile {
 interface LogtoRole {
   id: string;
   name: string;
+  type?: string;
 }
 
 interface LogtoScope {
@@ -150,6 +152,7 @@ export function createLogtoParticipantDirectory(
   const ttlMs = config.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
   const profileCache = createTtlCache<ParticipantProfile | null>(ttlMs);
   const scopeCache = createTtlCache<ParticipantProfile[]>(ttlMs);
+  const accountsCache = createTtlCache<DirectoryAccount[]>(ttlMs);
 
   async function getJson<T>(path: string): Promise<T> {
     const token = await config.tokenProvider.getToken();
@@ -203,6 +206,30 @@ export function createLogtoParticipantDirectory(
     return toProfile(user);
   }
 
+  async function fetchAccounts(): Promise<DirectoryAccount[]> {
+    const [users, roles] = await Promise.all([
+      getAllPaged<LogtoUser>("/api/users"),
+      getAllPaged<LogtoRole>("/api/roles"),
+    ]);
+    const userRoles = roles.filter((role) => role.type !== "MachineToMachine");
+    const roleUsers = await Promise.all(
+      userRoles.map((role) =>
+        getAllPaged<LogtoUser>(
+          `/api/roles/${encodeURIComponent(role.id)}/users`,
+        ),
+      ),
+    );
+    const staffIds = new Set(
+      roleUsers.flatMap((roleMembers) => roleMembers.map((user) => user.id)),
+    );
+
+    return users.map((user) => ({
+      ...toProfile(user),
+      createdAt: new Date(user.createdAt),
+      hasRole: staffIds.has(user.id),
+    }));
+  }
+
   async function fetchByScope(
     scopeName: string,
   ): Promise<ParticipantProfile[]> {
@@ -233,6 +260,9 @@ export function createLogtoParticipantDirectory(
     listByScope(scopeName: string): Promise<ParticipantProfile[]> {
       return scopeCache.resolve(scopeName, () => fetchByScope(scopeName));
     },
+    listAccounts(): Promise<DirectoryAccount[]> {
+      return accountsCache.resolve("all", fetchAccounts);
+    },
     async patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean> {
       const token = await config.tokenProvider.getToken();
       const response = await fetch(
@@ -261,6 +291,7 @@ export function createLogtoParticipantDirectory(
       await response.text();
       profileCache.delete(subject);
       scopeCache.clear();
+      accountsCache.clear();
       return true;
     }
   };

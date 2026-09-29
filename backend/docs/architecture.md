@@ -94,6 +94,14 @@ exposes registration data without a token. It projects `confirmed` and
 `waitlisted` registrations, excludes cancelled ones, and marks each row with
 `isConfirmed`.
 
+`GET /accounts/empty` lists Logto accounts with no registration for any event.
+A subject is considered registered if it appears as either the participant or
+guardian subject on any registration, including cancelled registrations. Accounts
+holding at least one Logto user role are excluded as staff. The result includes
+the account's Logto creation time and basic contact/name fields; filtering is
+client-side in the admin SPA and access requires `manage:events` or
+`manage:registrations`.
+
 ### Audit trail
 
 Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`

@@ -12,3 +12,4 @@ export * from "./gateways/invoice-gateway";
 export * from "./gateways/account-gateway";
 export * from "./gateways/accommodation-gateway";
 export * from "./gateways/audit-gateway";
+export * from "./gateways/empty-accounts-gateway";

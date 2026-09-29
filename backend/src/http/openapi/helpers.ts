@@ -28,6 +28,7 @@ export const Tags = {
   accommodationHotel: "Accommodation (hotel)",
   accommodationOps: "Accommodation (bus & arrivals)",
   audit: "Audit log",
+  accounts: "Accounts",
 } as const;
 
 /** Bearer (Logto access token) security requirement for protected routes. */

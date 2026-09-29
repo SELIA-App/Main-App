@@ -1265,6 +1265,13 @@ interface ParticipantProfile {
     /** Extended/custom fields stored on the Logto user. */
     customData: Record<string, unknown>;
 }
+/** A complete Logto account directory entry, including account age and staff status. */
+interface DirectoryAccount extends ParticipantProfile {
+    /** When the Logto account was created. */
+    createdAt: Date;
+    /** True when the user holds at least one Logto user role (staff). */
+    hasRole: boolean;
+}
 interface PatchParticipantProfileFields {
     givenName?: string | undefined;
     middleName?: string | undefined;
@@ -1283,6 +1290,8 @@ interface ParticipantDirectory {
      * list judges). Resolved via the Management API's roles → scopes → users.
      */
     listByScope(scopeName: string): Promise<ParticipantProfile[]>;
+    /** Every Logto user account, with creation time and whether it holds any user role. */
+    listAccounts(): Promise<DirectoryAccount[]>;
     patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
 }
 
@@ -1426,6 +1435,8 @@ interface RegistrationRepository extends GenericRepository<Registration, CreateR
     findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     listByEvent(eventId: string): Promise<Registration[]>;
     listBySubject(logtoSubject: string): Promise<Registration[]>;
+    /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
+    listSubjectsWithRegistrations(): Promise<string[]>;
 }
 
 interface SchoolTypeRepository extends GenericRepository<SchoolType, CreateSchoolTypeInput> {
@@ -6531,6 +6542,26 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                 }[];
                 nextBefore: number | null;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/accounts/empty": {
+        $get: {
+            input: {};
+            output: {
+                accounts: {
+                    id: string;
+                    email: string | null;
+                    phone: string | null;
+                    name: string | null;
+                    givenName: string | null;
+                    middleName: string | null;
+                    familyName: string | null;
+                    createdAt: string;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

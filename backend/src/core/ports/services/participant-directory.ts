@@ -30,6 +30,14 @@ export interface ParticipantProfile {
   customData: Record<string, unknown>;
 }
 
+/** A complete Logto account directory entry, including account age and staff status. */
+export interface DirectoryAccount extends ParticipantProfile {
+  /** When the Logto account was created. */
+  createdAt: Date;
+  /** True when the user holds at least one Logto user role (staff). */
+  hasRole: boolean;
+}
+
 export interface PatchParticipantProfileFields {
   givenName?: string | undefined;
   middleName?: string | undefined;
@@ -49,5 +57,7 @@ export interface ParticipantDirectory {
    * list judges). Resolved via the Management API's roles → scopes → users.
    */
   listByScope(scopeName: string): Promise<ParticipantProfile[]>;
+  /** Every Logto user account, with creation time and whether it holds any user role. */
+  listAccounts(): Promise<DirectoryAccount[]>;
   patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
 }
