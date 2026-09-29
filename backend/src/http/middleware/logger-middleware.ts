@@ -15,7 +15,7 @@ export function createLoggerMiddleware(dependencies: Dependencies) {
 
     await next();
 
-    loggerService.info({
+    loggerService.debug({
       message: "HTTP request completed",
       requestId: requestContext.requestId,
       method: c.req.method,
