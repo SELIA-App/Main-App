@@ -1,6 +1,5 @@
 import { LogIn } from "lucide-react";
 import { useEvents } from "@/application/events";
-import { useMyProfile } from "@/application/me";
 import { useMyRegistrations } from "@/application/registrations";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
@@ -12,37 +11,41 @@ import {
   type DashboardRegItem,
 } from "@/ui/pages/participant/DashboardView";
 import { useAuth } from "@/ui/hooks/useAuth";
+import { useCurrentTime } from "@/ui/hooks/useCurrentTime";
+import { isRegistrationOpen } from "@/ui/pages/participant/dashboard-data";
 
 export function DashboardPage() {
   const { isAuthenticated, login, register } = useAuth();
-  const profile = useMyProfile(isAuthenticated);
   const regs = useMyRegistrations(isAuthenticated);
   const events = useEvents();
-  const firstName = profile.data?.givenName || profile.data?.name || "";
+  const now = useCurrentTime();
 
   if (!isAuthenticated) {
     return (
-      <RegistrationLayout>
-        <EmptyState
-          icon={LogIn}
-          title="Влезте в акаунта си или се регистрирайте"
-          description="За да видите състезанията, влезте в акаунта си."
-          action={
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button onClick={() => login("/me")}>Вход</Button>
-              <Button variant="outline" onClick={() => register("/me")}>
-                Регистрирай се
-              </Button>
-            </div>
-          }
-        />
+      <RegistrationLayout dashboardTheme>
+        <div className="dashboard-sign-in-wrap">
+          <EmptyState
+            className="dashboard-sign-in"
+            icon={LogIn}
+            title="Влезте в акаунта си или се регистрирайте"
+            description="За да видите състезанията, влезте в акаунта си."
+            action={
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button onClick={() => login("/me")}>Вход</Button>
+                <Button variant="outline" onClick={() => register("/me")}>
+                  Регистрирай се
+                </Button>
+              </div>
+            }
+          />
+        </div>
       </RegistrationLayout>
     );
   }
 
   if (regs.isLoading) {
     return (
-      <RegistrationLayout>
+      <RegistrationLayout dashboardTheme>
         <div className="space-y-3">
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
@@ -54,6 +57,8 @@ export function DashboardPage() {
   const items: DashboardRegItem[] = regs.data.map(({ event, registration }) => ({
     eventId: event.id,
     eventName: event.name,
+    eventStartsAt: event.startsAt,
+    eventEndsAt: event.endsAt,
     code: registration.code,
     status: registration.status,
     attended: registration.attended,
@@ -65,16 +70,14 @@ export function DashboardPage() {
   const registeredIds = new Set(items.map((i) => i.eventId));
   const openEvents = (events.data ?? []).filter(
     (e) => 
-      e.status === "open" &&
-      new Date(e.registrationOpensAt!).getTime() <= Date.now() &&
-      Date.now() <= new Date(e.registrationClosesAt!).getTime() &&
+      isRegistrationOpen(e, now) &&
       !registeredIds.has(e.id)
   );
 
   return (
-    <RegistrationLayout>
+    <RegistrationLayout dashboardTheme>
       <DashboardView
-        name={firstName}
+        now={now}
         registrations={items}
         openEvents={openEvents}
       />

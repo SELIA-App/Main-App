@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { LogIn, LogOut, UserRound } from "lucide-react";
+import { LayoutDashboard, LogIn, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./ThemeToggle";
@@ -13,10 +13,12 @@ export function RegistrationLayout({
   children,
   photoBackground = false,
   recitalTheme = false,
+  dashboardTheme = false,
 }: {
   children: ReactNode;
   photoBackground?: boolean;
   recitalTheme?: boolean;
+  dashboardTheme?: boolean;
 }) {
   const { isAuthenticated, login, logout } = useAuth();
 
@@ -25,6 +27,7 @@ export function RegistrationLayout({
       "registration-shell",
       photoBackground && "registration-shell--photo",
       recitalTheme && "registration-shell--recital",
+      dashboardTheme && "registration-shell--dashboard",
     ].filter(Boolean).join(" ")}>
       <div className="registration-brand-strip w-full" />
 
@@ -37,6 +40,12 @@ export function RegistrationLayout({
             <span className="registration-nav-theme"><ThemeToggle /></span>
             {isAuthenticated ? (
               <>
+                <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-dashboard">
+                  <Link to="/me" aria-label="Табло" title="Табло">
+                    <LayoutDashboard aria-hidden="true" className="size-4" />
+                    <span className="registration-nav-action-label registration-nav-dashboard-label">Табло</span>
+                  </Link>
+                </Button>
                 <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-profile">
                   <Link to="/account" aria-label="Профил">
                     <UserRound aria-hidden="true" className="size-4" />

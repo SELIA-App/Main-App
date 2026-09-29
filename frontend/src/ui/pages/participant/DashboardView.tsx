@@ -1,20 +1,18 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
-import type { EventDto, RegistrationStatus } from '@/core/entities';
-import { isCancelledRegistrationStatus } from '@/core/entities';
-import { Display, Eyebrow, SectionLabel } from '@/ui/components/ui/typography';
-import { Button } from '@/ui/components/ui/button';
-import { EmptyState } from '@/ui/components/ui/empty-state';
+import { ArrowRight, CalendarDays, Check, Clock3, X } from 'lucide-react';
+import { isCancelledRegistrationStatus, REGISTRATION_STATUS_LABELS, type EventDto, type RegistrationStatus } from '@/core/entities';
+import { formatSofiaDate } from '@/lib/datetime';
 import { StatusTrack } from '@/ui/pages/participant/StatusTrack';
-import { cn } from '@/lib/utils';
+import { formatRegistrationDeadline, getRegistrationGroup, type RegistrationGroup } from './dashboard-data';
+import './dashboard.css';
 
-/**
- * Presentational participant dashboard. Data comes in as props so it can be
- * driven by real hooks (DashboardPage) or sample data (the /preview route).
- */
+/** Shared by the live dashboard and the development preview. */
 export interface DashboardRegItem {
   eventId: string;
   eventName: string;
+  eventStartsAt: string | null;
+  eventEndsAt: string | null;
   code: string;
   status: RegistrationStatus;
   attended: boolean;
@@ -23,72 +21,87 @@ export interface DashboardRegItem {
 }
 
 export interface DashboardViewProps {
-  name: string;
+  now: number;
   registrations: DashboardRegItem[];
-  openEvents: Pick<EventDto, 'id' | 'name' | 'slug' | 'status'>[];
+  openEvents: Pick<EventDto, 'id' | 'name' | 'slug' | 'status' | 'registrationClosesAt'>[];
 }
 
-export function DashboardView({ name, registrations, openEvents }: DashboardViewProps) {
-  const confirmed = registrations.filter(r => r.status === 'confirmed').length;
-  const active = registrations.filter(r => !isCancelledRegistrationStatus(r.status)).length;
+type RegistrationFilter = RegistrationGroup | 'all';
+
+export function DashboardView({ now, registrations, openEvents }: DashboardViewProps) {
+  const [filter, setFilter] = useState<RegistrationFilter>('current');
+  const groups = registrations.map(reg => ({ reg, group: getRegistrationGroup(reg, now) }));
+  const visibleRegistrations = groups.filter(item => filter === 'all' || item.group === filter);
+  const filters: { value: RegistrationFilter; label: string; count: number }[] = [
+    { value: 'current', label: 'Настоящи', count: groups.filter(item => item.group === 'current').length },
+    { value: 'past', label: 'Минали', count: groups.filter(item => item.group === 'past').length },
+    { value: 'cancelled', label: 'Отказани', count: groups.filter(item => item.group === 'cancelled').length },
+    { value: 'all', label: 'Всички', count: registrations.length },
+  ];
+  const emptyTitles: Record<RegistrationFilter, string> = {
+    current: 'Нямате настоящи регистрации',
+    past: 'Все още нямате минали участия',
+    cancelled: 'Нямате отказани регистрации',
+    all: 'Все още нямате регистрации',
+  };
 
   return (
-    <div className='space-y-10'>
-      {/* Hero band */}
-      <header className='border-b pb-8'>
-        <Eyebrow>Табло</Eyebrow>
-        <div className='mt-3 flex flex-wrap items-end justify-between gap-6'>
-          <Display className='max-w-xl'>{name ? `Здравейте, ${name}` : 'Моите регистрации'}</Display>
-        </div>
-        {registrations.length > 0 && (
-          <p className='mt-5 text-sm text-muted-foreground'>
-            <span className='font-bold text-foreground'>{active}</span> активни регистрации
-            <span className='mx-2 text-border'>·</span>
-            <span className='font-bold text-[var(--success)]'>{confirmed}</span> потвърдени
-          </p>
-        )}
+    <div className='participant-dashboard'>
+      <header className='dashboard-heading'>
+        <h1>Моето табло</h1>
       </header>
 
-      {/* Asymmetric hub: registrations (wide) + open events (rail) */}
-      <div className='grid gap-8 lg:grid-cols-[1.7fr_1fr]'>
-        <section className='space-y-4'>
-          <SectionLabel className='text-muted-foreground'>Моите регистрации</SectionLabel>
-
-          {registrations.length === 0 ? (
-            <EmptyState
-              title='Още нямате регистрации'
-              description='Изберете събитие отдясно, за да се запишете.'
-            />
-          ) : (
-            <div className='space-y-4'>
-              {registrations.map(r => (
-                <RegistrationCard key={r.eventId} reg={r} />
-              ))}
-            </div>
-          )}
+      <div className='dashboard-columns'>
+        <section className='dashboard-panel dashboard-registrations' aria-labelledby='dashboard-registrations-title'>
+          <div className='dashboard-section-heading'>
+            <div><p className='dashboard-eyebrow'>ВАШЕТО УЧАСТИЕ</p><h2 id='dashboard-registrations-title'>Моите регистрации</h2></div>
+          </div>
+          <div className='dashboard-filters' role='group' aria-label='Филтрирай регистрациите'>
+            {filters.map(item => (
+              <button key={item.value} type='button' aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+                {item.label}<span>{item.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className='dashboard-registration-list' aria-live='polite'>
+            {visibleRegistrations.length > 0 ? visibleRegistrations.map(({ reg, group }) => (
+              <RegistrationCard key={reg.eventId} reg={reg} past={group === 'past'} />
+            )) : (
+              <div className='dashboard-empty'>
+                <span className='dashboard-empty-icon' aria-hidden='true'>—</span>
+                <h3>{emptyTitles[filter]}</h3>
+                <p>{filter === 'current' || registrations.length === 0 ? 'Разгледайте отворените събития и изберете следващото си предизвикателство.' : 'Тук ще се появят регистрациите от тази група.'}</p>
+                {filter !== 'current' && registrations.length > 0 && (
+                  <button type='button' className='dashboard-text-action' onClick={() => setFilter('all')}>Покажи всички <ArrowRight aria-hidden='true' size={16} /></button>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
-        <aside className='space-y-4'>
-          <SectionLabel className='text-muted-foreground'>Запиши се за събитие</SectionLabel>
+        <aside id='dashboard-open-events' className='dashboard-panel dashboard-discover' aria-labelledby='dashboard-events-title' tabIndex={-1}>
+          <div className='dashboard-section-heading'>
+            <div><p className='dashboard-eyebrow'>ЗАПИШЕТЕ СЕ СЕГА</p><h2 id='dashboard-events-title'>Отворени събития</h2></div>
+          </div>
           {openEvents.length === 0 ? (
-            <p className='rounded-xl border border-dashed bg-card/50 p-5 text-sm text-muted-foreground'>
-              Няма отворени събития в момента.
-            </p>
+            <div className='dashboard-no-events'>
+              <CalendarDays aria-hidden='true' size={22} />
+              <h3>Новите събития предстоят.</h3>
+              <p>В момента няма отворени събития за записване. Очакваме ви отново тук!</p>
+            </div>
           ) : (
-            <div className='space-y-3'>
-              {openEvents.map(ev => (
-                <Link
-                  key={ev.id}
-                  to='/register/$eventId'
-                  params={{ eventId: ev.id }}
-                  className='group flex items-center justify-between gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50'>
-                  <div className='min-w-0'>
-                    <div className='truncate font-bold'>{ev.name}</div>
-                    <div className='mt-0.5 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--success)]'>
-                      Отворено за записване
-                    </div>
-                  </div>
-                  <ArrowRight className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary' />
+            <div className='dashboard-event-list'>
+              {openEvents.map((event) => (
+                <Link key={event.id} to='/register/$eventId' params={{ eventId: event.id }} className='dashboard-event' data-tone='green'>
+                  <span className='dashboard-event-top'><span><i />Отворено за записване</span></span>
+                  <span className='dashboard-event-deadline'>
+                    <Clock3 aria-hidden='true' size={13} />
+                    {event.registrationClosesAt && Number.isFinite(Date.parse(event.registrationClosesAt)) ? (
+                      <time dateTime={event.registrationClosesAt} title='Краен срок за записване, българско време'>{formatRegistrationDeadline(event.registrationClosesAt)}</time>
+                    ) : <span>{formatRegistrationDeadline(null)}</span>}
+                  </span>
+                  <h3>{event.name}</h3>
+                  <span className='dashboard-event-action'>Запиши се <ArrowRight aria-hidden='true' size={17} /></span>
                 </Link>
               ))}
             </div>
@@ -99,36 +112,36 @@ export function DashboardView({ name, registrations, openEvents }: DashboardView
   );
 }
 
-function RegistrationCard({ reg }: { reg: DashboardRegItem }) {
+function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean }) {
   const cancelled = isCancelledRegistrationStatus(reg.status);
+  const statusLabel = cancelled ? REGISTRATION_STATUS_LABELS[reg.status] : reg.attended ? 'Присъствал/а' : past ? 'Приключило събитие' : reg.status === 'confirmed' ? 'Потвърдена' : 'В изчакване';
+  const StatusIcon = cancelled ? X : reg.attended || reg.status === 'confirmed' ? Check : Clock3;
+  const startsAt = reg.eventStartsAt && Number.isFinite(Date.parse(reg.eventStartsAt)) ? reg.eventStartsAt : null;
+  const endsAt = reg.eventEndsAt && Number.isFinite(Date.parse(reg.eventEndsAt)) ? reg.eventEndsAt : null;
+
   return (
-    <div
-      className={cn(
-        'rounded-2xl border bg-card p-6 transition-shadow hover:shadow-[0_6px_24px_rgba(20,20,20,0.06)]',
-        cancelled && 'opacity-70'
-      )}>
-      <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <h3 className='text-xl font-extrabold leading-tight tracking-[-0.01em]'>{reg.eventName}</h3>
-          <p className='mt-1 text-sm text-muted-foreground'>
-            {[reg.categoryLabel, reg.roleLabel].filter(Boolean).join(' · ')}
-            <span className='mx-2 text-border'>·</span>
-            <span className='font-mono'>{reg.code}</span>
-          </p>
-        </div>
+    <article className='dashboard-registration' data-status={reg.status} data-past={past}>
+      <div className='dashboard-registration-top'>
+        <span className='dashboard-registration-reference' title={`Референтен номер: ${reg.code}`}>
+          <span>ID</span>{reg.code}
+        </span>
+        <span className='dashboard-status'><StatusIcon aria-hidden='true' size={13} />{statusLabel}</span>
       </div>
-
-      <div className='my-5'>
-        <StatusTrack status={reg.status} attended={reg.attended} />
+      <h3>{reg.eventName}</h3>
+      <p className='dashboard-registration-meta'>{[reg.categoryLabel, reg.roleLabel].filter(Boolean).join(' · ')}</p>
+      <p className='dashboard-registration-date'>
+        <CalendarDays aria-hidden='true' size={14} />
+        <span><span className='dashboard-date-label'>Дата на събитието:</span>{' '}
+          {startsAt ? <><time dateTime={startsAt}>{formatSofiaDate(startsAt)}</time>{endsAt && formatSofiaDate(startsAt) !== formatSofiaDate(endsAt) && <> – <time dateTime={endsAt}>{formatSofiaDate(endsAt)}</time></>}</>
+            : endsAt ? <>До <time dateTime={endsAt}>{formatSofiaDate(endsAt)}</time></> : 'Предстои да бъде обявена'}
+        </span>
+      </p>
+      {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} /></div>}
+      <div className='dashboard-registration-footer'>
+        <Link className='dashboard-detail-link' to='/me/$eventId' params={{ eventId: reg.eventId }} aria-label={`Виж детайли за ${reg.eventName}`}>
+          Виж детайли <ArrowRight aria-hidden='true' size={16} />
+        </Link>
       </div>
-
-      <div className='flex items-center gap-2 border-t pt-4'>
-        <Button asChild size='sm'>
-          <Link to='/me/$eventId' params={{ eventId: reg.eventId }}>
-            Отвори
-          </Link>
-        </Button>
-      </div>
-    </div>
+    </article>
   );
 }
