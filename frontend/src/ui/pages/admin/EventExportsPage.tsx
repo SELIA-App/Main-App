@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
-  ArrowDown,
-  ArrowUp,
   Download,
   FileSpreadsheet,
   Filter,
@@ -354,27 +352,6 @@ export function EventExportsPage() {
   const handleClearAll = () => {
     setSelectedColumnIds([]);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
-  };
-
-  const handleMoveColumn = (colId: string, direction: "up" | "down") => {
-    const visibleIndex = filteredSelectedColumns.findIndex((c) => c.id === colId);
-    if (visibleIndex === -1) return;
-
-    const targetVisibleIndex = direction === "up" ? visibleIndex - 1 : visibleIndex + 1;
-    if (targetVisibleIndex < 0 || targetVisibleIndex >= filteredSelectedColumns.length) return;
-
-    const targetCol = filteredSelectedColumns[targetVisibleIndex];
-
-    setSelectedColumnIds((prev) => {
-      const list = prev.filter((id) => id !== colId);
-      const targetIndex = list.indexOf(targetCol.id);
-      if (targetIndex === -1) return prev;
-
-      const insertIndex = direction === "up" ? targetIndex : targetIndex + 1;
-      list.splice(insertIndex, 0, colId);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      return list;
-    });
   };
 
   // Drag-and-drop column reordering state & handlers
@@ -804,7 +781,7 @@ export function EventExportsPage() {
           >
             {/* Table Column Header */}
             <div className="sticky top-0 z-20 flex items-center gap-3 bg-muted/95 backdrop-blur-xs px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b shadow-2xs select-none">
-              <div className="w-20 shrink-0 text-center">Ред</div>
+              <div className="w-14 shrink-0 text-center">Ред</div>
               <div className="w-8 shrink-0 text-center">Избор</div>
               <div className="flex-1 min-w-0">Колона за експорт</div>
             </div>
@@ -817,7 +794,7 @@ export function EventExportsPage() {
                   Избрани колони ({selectedColumns.length})
                 </span>
                 <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                  — Подредете чрез влачене или стрелките
+                  — Подредете чрез влачене (Drag & Drop)
                 </span>
               </div>
             </div>
@@ -855,13 +832,11 @@ export function EventExportsPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
-                {filteredSelectedColumns.map((col, visibleIndex) => {
+                {filteredSelectedColumns.map((col) => {
                   const index = selectedColumnIds.indexOf(col.id);
                   const isBeingDragged = draggedColId === col.id;
                   const showTopLine = dropTargetColId === col.id && dropPosition === "before";
                   const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
-                  const isFirstVisible = visibleIndex === 0;
-                  const isLastVisible = visibleIndex === filteredSelectedColumns.length - 1;
 
                   return (
                     <div
@@ -884,40 +859,12 @@ export function EventExportsPage() {
                         <div className="pointer-events-none absolute -bottom-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
                       )}
 
-                      {/* 1. Drag grip & Order # & Touch/Keyboard Reordering buttons */}
-                      <div className="flex w-20 shrink-0 items-center justify-between gap-1">
-                        <div className="flex items-center gap-1">
-                          <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
-                          <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
-                            {index + 1}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleMoveColumn(col.id, "up");
-                            }}
-                            disabled={isFirstVisible}
-                            className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 disabled:pointer-events-none transition-colors"
-                            title="Премести нагоре"
-                          >
-                            <ArrowUp className="size-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleMoveColumn(col.id, "down");
-                            }}
-                            disabled={isLastVisible}
-                            className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 disabled:pointer-events-none transition-colors"
-                            title="Премести надолу"
-                          >
-                            <ArrowDown className="size-3" />
-                          </button>
-                        </div>
+                      {/* 1. Drag grip & Order # */}
+                      <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
+                        <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
+                        <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
+                          {index + 1}
+                        </span>
                       </div>
 
                       {/* 2. Checkbox */}
@@ -980,7 +927,7 @@ export function EventExportsPage() {
                       )}
                     >
                       {/* 1. Empty spacer / dash */}
-                      <div className="flex w-20 shrink-0 items-center justify-center text-muted-foreground/30">
+                      <div className="flex w-14 shrink-0 items-center justify-center text-muted-foreground/30">
                         —
                       </div>
 
