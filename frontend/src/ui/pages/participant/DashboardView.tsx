@@ -136,7 +136,7 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
             : endsAt ? <>До <time dateTime={endsAt}>{formatSofiaDate(endsAt)}</time></> : 'Предстои да бъде обявена'}
         </span>
       </p>
-      {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} showCheckIn={false} /></div>}
+      {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} /></div>}
       <div className='dashboard-registration-footer'>
         <Link className='dashboard-detail-link' to='/me/$eventId' params={{ eventId: reg.eventId }} aria-label={`Виж детайли за ${reg.eventName}`}>
           Виж детайли <ArrowRight aria-hidden='true' size={16} />
