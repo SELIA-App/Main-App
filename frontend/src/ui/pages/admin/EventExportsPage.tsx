@@ -278,9 +278,9 @@ export function EventExportsPage() {
   const [selectedColumnIds, setSelectedColumnIds] = useState<string[]>(() => {
     try {
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
@@ -356,13 +356,22 @@ export function EventExportsPage() {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
   };
 
-  const handleMoveColumn = (index: number, direction: "up" | "down") => {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= selectedColumnIds.length) return;
+  const handleMoveColumn = (colId: string, direction: "up" | "down") => {
+    const visibleIndex = filteredSelectedColumns.findIndex((c) => c.id === colId);
+    if (visibleIndex === -1) return;
+
+    const targetVisibleIndex = direction === "up" ? visibleIndex - 1 : visibleIndex + 1;
+    if (targetVisibleIndex < 0 || targetVisibleIndex >= filteredSelectedColumns.length) return;
+
+    const targetCol = filteredSelectedColumns[targetVisibleIndex];
+
     setSelectedColumnIds((prev) => {
-      const list = [...prev];
-      const [moved] = list.splice(index, 1);
-      list.splice(targetIndex, 0, moved);
+      const list = prev.filter((id) => id !== colId);
+      const targetIndex = list.indexOf(targetCol.id);
+      if (targetIndex === -1) return prev;
+
+      const insertIndex = direction === "up" ? targetIndex : targetIndex + 1;
+      list.splice(insertIndex, 0, colId);
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
       return list;
     });
@@ -846,11 +855,13 @@ export function EventExportsPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
-                {filteredSelectedColumns.map((col) => {
+                {filteredSelectedColumns.map((col, visibleIndex) => {
                   const index = selectedColumnIds.indexOf(col.id);
                   const isBeingDragged = draggedColId === col.id;
                   const showTopLine = dropTargetColId === col.id && dropPosition === "before";
                   const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
+                  const isFirstVisible = visibleIndex === 0;
+                  const isLastVisible = visibleIndex === filteredSelectedColumns.length - 1;
 
                   return (
                     <div
@@ -886,9 +897,9 @@ export function EventExportsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleMoveColumn(index, "up");
+                              handleMoveColumn(col.id, "up");
                             }}
-                            disabled={index === 0}
+                            disabled={isFirstVisible}
                             className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 disabled:pointer-events-none transition-colors"
                             title="Премести нагоре"
                           >
@@ -898,9 +909,9 @@ export function EventExportsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleMoveColumn(index, "down");
+                              handleMoveColumn(col.id, "down");
                             }}
-                            disabled={index === selectedColumnIds.length - 1}
+                            disabled={isLastVisible}
                             className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 disabled:pointer-events-none transition-colors"
                             title="Премести надолу"
                           >
