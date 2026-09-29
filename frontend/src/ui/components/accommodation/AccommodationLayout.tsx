@@ -366,7 +366,7 @@ export function AccommodationLayout() {
             />
           ) : null}
 
-          <Link to="/accommodation" className="shrink-0">
+          <Link to="/" className="shrink-0">
             <Logo />
           </Link>
 
