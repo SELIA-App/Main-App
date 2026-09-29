@@ -3,6 +3,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '../ui/
 import type { RegisterOptions, UseFormReturn } from 'react-hook-form';
 import { RadioCardGroup } from '@/ui/components/ui/radio-card-group';
 import { Combobox } from '@/ui/components/ui/combobox';
+import { BirthdayField } from '@/ui/components/BirthdayField';
 import { Input } from '@/ui/components/ui/input';
 import type { ComponentType } from 'react';
 
@@ -10,6 +11,7 @@ export const FormFieldType = {
   Group: 'group',
   Text: 'text',
   Date: 'date',
+  Birthday: 'birthday',
   Select: 'select',
   RadioCard: 'radio-card'
 } as const;
@@ -48,6 +50,11 @@ export type DateFormField<Name = string> = BaseFormField<Name> & {
   placeholder?: string;
 };
 
+export type BirthdayFormField<Name = string> = BaseFormField<Name> & {
+  type: (typeof FormFieldType)['Birthday'];
+  label: string;
+};
+
 export type SelectOption<T = any> = {
   label: string;
   value: T;
@@ -78,6 +85,7 @@ export type FormField<T = any, Name = string> =
   | (T extends Record<string, any> ? GroupFormField<T, Name> : never)
   | (T extends string ? TextFormField<Name> : never)
   | (T extends string ? DateFormField<Name> : never)
+  | (T extends string ? BirthdayFormField<Name> : never)
   | SelectFormField<T, Name>
   | RadioCardFormField<T, Name>;
 
@@ -146,6 +154,20 @@ export function FormFromField<T extends Record<string, any>>({
           floatingTextLabels={floatingTextLabels}
         />
       </div>
+    );
+
+  if (field.type === FormFieldType.Birthday)
+    return (
+      <BirthdayField
+        control={form.control}
+        name={name}
+        label={field.label}
+        rules={field.rules as any}
+        className={field.className}
+        disabled={field.disabled}
+        dataFieldName={String(field.name)}
+        onChange={() => clearDependentFields(field)}
+      />
     );
 
   return (

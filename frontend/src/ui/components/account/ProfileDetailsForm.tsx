@@ -8,6 +8,8 @@ import {
   type ParticipantGender,
   type ParticipantProfileDto,
 } from "@/core/entities";
+import { getBirthdateRange } from "@/lib/datetime";
+import { BirthdayField } from "@/ui/components/BirthdayField";
 import { Button } from "../ui/button";
 import {
   Form,
@@ -45,8 +47,12 @@ const profileDetailsSchema = z.object({
   birthdate: z.iso
     .date("Въведете валидна рождена дата.")
     .refine(
-      (value) => value <= new Date().toISOString().slice(0, 10),
+      (value) => value <= getBirthdateRange().max,
       "Датата не може да е в бъдещето.",
+    )
+    .refine(
+      (value) => value >= getBirthdateRange().min,
+      "Рождената дата не може да е преди повече от 100 години.",
     ),
   gender: z
     .enum(["male", "female"])
@@ -137,22 +143,10 @@ export function ProfileDetailsForm({
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <FormField
+          <BirthdayField
             control={form.control}
             name="birthdate"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Рождена дата</FormLabel>
-                <FormControl>
-                  <Input
-                    type="date"
-                    max={new Date().toISOString().slice(0, 10)}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label="Рождена дата"
           />
           <FormField
             control={form.control}

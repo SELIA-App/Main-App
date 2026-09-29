@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   auditEntrySchema,
   callStatusSchema,
+  isBirthdateInRange,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -47,7 +48,7 @@ export const patchProfileFieldsSchema = z.object({
   givenName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
   middleName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
   familyName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
-  birthdate: z.iso.date().optional(),
+  birthdate: z.iso.date().refine((v) => isBirthdateInRange(v), "Birthdate must be within the last 100 years and not in the future").optional(),
   gender: z.enum(["male", "female"]).optional()
 });
 
