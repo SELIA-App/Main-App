@@ -154,8 +154,9 @@ function dietBreakdown(
  * else means they never wanted organized accommodation. See `hotelGroups`'s
  * own comment.
  */
-export function StatisticsPage() {
-  const { eventId } = useOperationalEvent();
+export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = {}) {
+  const operational = useOperationalEvent();
+  const eventId = propEventId ?? operational.eventId;
   const view = useOperationalParticipants(eventId);
   const categories = useCategories(eventId);
   const me = useMe();
@@ -261,6 +262,7 @@ export function StatisticsPage() {
   // храна) would briefly render with every value falling back to its
   // unknown bucket and flip to real data once the slower query settles.
   if (
+    !eventId ||
     view.isLoading ||
     categories.isLoading ||
     participants.isLoading ||
@@ -796,16 +798,32 @@ function EventSummary({
       })),
     );
 
-  const shirtItems = (gender: TshirtGender) => {
-    const sizes = shirtSizes.get(gender)!;
-    return [
-      ...TSHIRT_SIZES.map((size) => ({
+  const femaleSizes = shirtSizes.get("female")!;
+  const maleSizes = shirtSizes.get("male")!;
+  const unspecifiedSizes = shirtSizes.get("unspecified")!;
+
+  const tshirtRows = [
+    ...TSHIRT_SIZES.map((size) => {
+      const female = femaleSizes.get(size) ?? 0;
+      const male = maleSizes.get(size) ?? 0;
+      const unspecified = unspecifiedSizes.get(size) ?? 0;
+      return {
         label: TSHIRT_LABELS[size],
-        value: sizes.get(size) ?? 0,
-      })),
-      { label: NO_SIZE, value: sizes.get("unspecified") ?? 0 },
-    ];
-  };
+        total: female + male + unspecified,
+        female,
+        male,
+      };
+    }),
+    {
+      label: NO_SIZE,
+      total:
+        (femaleSizes.get("unspecified") ?? 0) +
+        (maleSizes.get("unspecified") ?? 0) +
+        (unspecifiedSizes.get("unspecified") ?? 0),
+      female: femaleSizes.get("unspecified") ?? 0,
+      male: maleSizes.get("unspecified") ?? 0,
+    },
+  ];
 
   return (
     <section className="space-y-6 border-y border-border pb-6">
@@ -849,27 +867,53 @@ function EventSummary({
             { label: "Неуточнен", value: rows.length - female - male },
           ]}
         />
-        <div className="self-start border-l-2 border-primary/70 pl-4 lg:col-span-2 2xl:col-span-3">
+        <div className="self-start border-l-2 border-primary/70 pl-4">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Тениски</h3>
             <span className="text-sm font-semibold text-muted-foreground">
-              Общо {(shirtTotals.get("female") ?? 0) + (shirtTotals.get("male") ?? 0)}
+              Общо {(shirtTotals.get("female") ?? 0) + (shirtTotals.get("male") ?? 0) + (shirtTotals.get("unspecified") ?? 0)}
             </span>
           </div>
-          <div className="mt-2 grid gap-5 lg:grid-cols-2">
-            <TshirtGroup
-              title="Дамски"
-              total={shirtTotals.get("female") ?? 0}
-              items={shirtItems("female")}
-            />
-            <TshirtGroup
-              title="Мъжки"
-              total={shirtTotals.get("male") ?? 0}
-              items={shirtItems("male")}
-            />
+          <div className="mt-2 overflow-hidden rounded-r-lg border border-l-0 border-border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-muted">
+                <tr>
+                  <th className="px-3.5 py-2 text-left text-xs font-semibold text-muted-foreground">
+                    Размер
+                  </th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                    Общо
+                  </th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                    Дамски
+                  </th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                    Мъжки
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {tshirtRows.map((row) => (
+                  <tr key={row.label} className="transition-colors hover:bg-muted/50">
+                    <td className="px-3.5 py-1.5 font-medium text-muted-foreground">
+                      {row.label}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                      {row.total}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
+                      {row.female}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
+                      {row.male}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           {(shirtTotals.get("unspecified") ?? 0) > 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Без избран вид тениска: {shirtTotals.get("unspecified")}
             </p>
           )}
@@ -990,30 +1034,6 @@ function CategorySummary({
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">Няма категории.</p>
       )}
-    </div>
-  );
-}
-
-function TshirtGroup({
-  title,
-  total,
-  items,
-}: {
-  title: string;
-  total: number;
-  items: { label: string; value: number }[];
-}) {
-  return (
-    <div className="rounded-r-lg border border-l-0 border-border bg-card px-4">
-      <div className="flex items-baseline justify-between gap-3 py-3">
-        <h4 className="font-semibold">{title}</h4>
-        <span className="text-lg font-bold leading-none tabular-nums">{total}</span>
-      </div>
-      <dl className="divide-y divide-border/70 border-t border-border">
-        {items.map(({ label, value }) => (
-          <SummaryRow key={label} label={label} value={value} />
-        ))}
-      </dl>
     </div>
   );
 }
