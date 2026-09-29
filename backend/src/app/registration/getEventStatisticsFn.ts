@@ -140,9 +140,7 @@ export async function getEventStatisticsFn(
     throw new EventStatisticsNotFoundError();
   }
 
-  const registrations = await registrationRepository.listByEvent(
-    event.id,
-  );
+  const registrations = await registrationRepository.listByEvent(event.id);
   const activeRegistrations = registrations.filter((registration) =>
     activeStatuses.includes(registration.status),
   );
@@ -219,10 +217,7 @@ export async function getEventStatisticsFn(
         familyName: participant?.familyName ?? null,
         settlement: registration.settlement,
         grade: registration.grade,
-        category:
-          registration.participationRole === "student"
-            ? (categoryNames.get(registration.categoryId ?? "") ?? null)
-            : registration.participationRole,
+        category: getCategoryName(registration, categoryNames),
         isConfirmed: registration.status === "confirmed",
       };
     },
@@ -261,4 +256,37 @@ export async function getEventStatisticsFn(
     categories: categoryStatistics,
     participants,
   };
+}
+
+function getCategoryName(
+  registration: {
+    participationRole:
+      | "student"
+      | "teacher"
+      | "director"
+      | "parent"
+      | "chaperone"
+      | "driver";
+    categoryId: string | null;
+  },
+  categoryNames: Map<string, string>,
+): string | null {
+  const roleName = registration.participationRole;
+  if (roleName === "student") {
+    return categoryNames.get(registration.categoryId ?? "") ?? null;
+  }
+  switch (roleName) {
+    case "teacher":
+      return "Учител";
+    case "director":
+      return "Директор";
+    case "parent":
+      return "Родител";
+    case "chaperone":
+      return "Придружител";
+    case "driver":
+      return "Шофьор";
+    default:
+      return roleName;
+  }
 }
