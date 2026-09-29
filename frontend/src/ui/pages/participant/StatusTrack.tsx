@@ -5,14 +5,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * Horizontal progress track for a registration:
- * Подадена → Потвърдена/В изчакване → Чек-ин. Cancelled renders as a pill.
+ * Подадена → Потвърдена/В изчакване. Cancelled renders as a pill.
  */
 export function StatusTrack({
   status,
-  attended,
 }: {
   status: RegistrationStatus;
-  attended: boolean;
+  attended?: boolean;
 }) {
   if (status === "cancelled_by_participant") {
     return (
@@ -38,11 +37,10 @@ export function StatusTrack({
       done: confirmed,
       current: !confirmed,
     },
-    { label: "Чек-ин", done: attended, current: confirmed && !attended },
   ];
 
   return (
-    <ol className="flex items-center">
+    <ol className="flex items-center w-full">
       {steps.map((s, i) => (
         <li key={s.label} className="flex flex-1 items-center last:flex-none">
           <div className="flex items-center gap-2">

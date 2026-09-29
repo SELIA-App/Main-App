@@ -119,7 +119,7 @@ export const PARTICIPATION_ROLE_LABELS: Record<ParticipationRole, string> = {
 };
 
 export const DIET_LABELS: Record<Diet, string> = {
-  omnivore: "Всеяден",
+  omnivore: "Всичко",
   no_pork: "Без свинско",
   vegetarian: "Вегетарианско",
 };
