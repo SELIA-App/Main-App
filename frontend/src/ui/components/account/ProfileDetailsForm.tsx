@@ -109,7 +109,7 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Собствено име</FormLabel>
                 <FormControl>
-                  <Input autoComplete="given-name" {...field} />
+                  <Input className="account-profile-input" autoComplete="given-name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -122,7 +122,7 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Бащино име</FormLabel>
                 <FormControl>
-                  <Input autoComplete="additional-name" {...field} />
+                  <Input className="account-profile-input" autoComplete="additional-name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -135,7 +135,7 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Фамилия</FormLabel>
                 <FormControl>
-                  <Input autoComplete="family-name" {...field} />
+                  <Input className="account-profile-input" autoComplete="family-name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -147,6 +147,7 @@ export function ProfileDetailsForm({
             control={form.control}
             name="birthdate"
             label="Рождена дата"
+            className="account-profile-input"
           />
           <FormField
             control={form.control}
@@ -156,7 +157,7 @@ export function ProfileDetailsForm({
                 <FormLabel>Пол</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger className="account-profile-input w-full">
                       <SelectValue placeholder="Изберете пол…" />
                     </SelectTrigger>
                   </FormControl>
@@ -171,7 +172,7 @@ export function ProfileDetailsForm({
           />
         </div>
         <Button
-          className="justify-self-start"
+          className="account-profile-save justify-self-start"
           type="submit"
           disabled={isSaving || !form.formState.isDirty}
         >
