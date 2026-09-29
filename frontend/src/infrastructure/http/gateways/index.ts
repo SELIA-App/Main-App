@@ -10,3 +10,4 @@ export * from "./me-gateway";
 export * from "./account-gateway";
 export * from "./accommodation-gateway";
 export * from "./audit-gateway";
+export * from "./empty-accounts-gateway";

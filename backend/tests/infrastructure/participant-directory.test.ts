@@ -55,4 +55,68 @@ describe("Logto participant directory profile cache", () => {
     expect((await directory.findById("participant-1"))?.givenName).toBe("Ново");
     expect(profileReadCount).toBe(2);
   });
+
+  test("lists paged accounts with creation times and only user-role membership", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `account-${index}`,
+      createdAt: Date.UTC(2025, 0, 1) + index,
+      username: null,
+      primaryEmail: `account-${index}@example.com`,
+      primaryPhone: null,
+      name: null,
+      avatar: null,
+    }));
+    const requestedUrls: string[] = [];
+    globalThis.fetch = mock(async (input) => {
+      const url = new URL(String(input));
+      requestedUrls.push(url.pathname + url.search);
+      if (url.pathname === "/api/users") {
+        return Response.json(
+          url.searchParams.get("page") === "1"
+            ? firstPage
+            : [
+                {
+                  id: "account-100",
+                  createdAt: 1735689600100,
+                  username: null,
+                  primaryEmail: "account-100@example.com",
+                  primaryPhone: null,
+                  name: null,
+                  avatar: null,
+                },
+              ],
+        );
+      }
+      if (url.pathname === "/api/roles") {
+        return Response.json([
+          { id: "organizer", name: "Organizer", type: "User" },
+          { id: "m2m", name: "Service", type: "MachineToMachine" },
+        ]);
+      }
+      if (url.pathname === "/api/roles/organizer/users") {
+        return Response.json([{ id: "account-0" }]);
+      }
+      throw new Error(`Unexpected Logto request: ${url}`);
+    }) as typeof fetch;
+
+    const directory = createLogtoParticipantDirectory({
+      endpoint: "https://logto.example.com",
+      tokenProvider: { getToken: async () => "token" },
+      cacheTtlMs: 60_000,
+    });
+    const accounts = await directory.listAccounts();
+
+    expect(accounts).toHaveLength(101);
+    expect(accounts[0]?.createdAt).toEqual(new Date(Date.UTC(2025, 0, 1)));
+    expect(accounts[0]?.hasRole).toBe(true);
+    expect(accounts[1]?.hasRole).toBe(false);
+    expect(requestedUrls).toContain("/api/users?page=1&page_size=100");
+    expect(requestedUrls).toContain("/api/users?page=2&page_size=100");
+    expect(requestedUrls).toContain(
+      "/api/roles/organizer/users?page=1&page_size=100",
+    );
+    expect(requestedUrls.some((url) => url.includes("/roles/m2m/users"))).toBe(
+      false,
+    );
+  });
 });

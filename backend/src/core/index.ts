@@ -19,6 +19,7 @@ export * from "./entities/scoring/results";
 export * from "./entities/scoring/ingest";
 export * from "./entities/accommodation/index";
 export * from "./entities/audit";
+export * from "./entities/birthdate";
 
 // Service Ports
 export * from "./ports/services/database-service";

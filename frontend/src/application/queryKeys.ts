@@ -32,6 +32,7 @@ export const qk = {
   myProfile: ["me", "profile"] as const,
   account: ["account"] as const,
   accountLinking: ["account", "linking-options"] as const,
+  emptyAccounts: ["accounts", "empty"] as const,
   hotelCatalog: ["hotels"] as const,
   accommodationParticipants: (eventId: string) =>
     ["events", eventId, "accommodation", "participants"] as const,

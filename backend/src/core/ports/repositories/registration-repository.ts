@@ -18,4 +18,6 @@ export interface RegistrationRepository
   ): Promise<Registration | null>;
   listByEvent(eventId: string): Promise<Registration[]>;
   listBySubject(logtoSubject: string): Promise<Registration[]>;
+  /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
+  listSubjectsWithRegistrations(): Promise<string[]>;
 }

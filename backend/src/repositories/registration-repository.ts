@@ -55,5 +55,16 @@ export function getRegistrationRepository(
         ],
       });
     },
+    async listSubjectsWithRegistrations() {
+      const rows = await base.getAll({
+        columns: ["logtoSubject", "guardianSubject"],
+      });
+      const subjects = new Set<string>();
+      for (const row of rows) {
+        subjects.add(row.logtoSubject);
+        if (row.guardianSubject) subjects.add(row.guardianSubject);
+      }
+      return [...subjects];
+    },
   };
 }

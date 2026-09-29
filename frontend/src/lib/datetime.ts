@@ -64,3 +64,21 @@ export function sofiaDayKey(iso: string): string {
   const p = partsInSofia(iso);
   return `${p.year}-${p.month}-${p.day}`;
 }
+
+/** Oldest accepted age in years. Copied (not shared) from backend/src/core/entities/birthdate.ts — keep in sync. */
+export const MAX_BIRTHDATE_AGE_YEARS = 100;
+
+/** Inclusive `yyyy-MM-dd` bounds for a birthdate: today (Europe/Sofia) minus 100 years … today. */
+export function getBirthdateRange(today: Date = new Date()): { min: string; max: string } {
+  const max = sofiaDayKey(today.toISOString());
+  const [year, month, day] = max.split('-').map(Number);
+  const oldestDay = month === 2 && day === 29 ? 28 : day;
+  const min = `${String(year! - MAX_BIRTHDATE_AGE_YEARS).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(oldestDay).padStart(2, '0')}`;
+  return { min, max };
+}
+
+/** True when `value` (`yyyy-MM-dd`) lies within getBirthdateRange(today). */
+export function isBirthdateInRange(value: string, today: Date = new Date()): boolean {
+  const { min, max } = getBirthdateRange(today);
+  return value >= min && value <= max;
+}

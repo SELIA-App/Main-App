@@ -24,6 +24,17 @@ export interface AccountSummary {
   identities: LinkedIdentity[];
 }
 
+export interface EmptyAccountDto {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  name: string | null;
+  givenName: string | null;
+  middleName: string | null;
+  familyName: string | null;
+  createdAt: string;
+}
+
 export type AccountIdentifierType = "email" | "phone";
 
 /** Supported values for the participant's standard Logto profile gender. */

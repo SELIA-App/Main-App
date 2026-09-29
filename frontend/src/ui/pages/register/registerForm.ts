@@ -360,13 +360,12 @@ export const getRegistrationFormFields = (
           ]
         },
         {
-          type: FormFieldType.Date,
+          type: FormFieldType.Birthday,
           name: 'birthdate',
           className: 'w-full',
           label: 'Рожденна дата',
           rules: {
-            required: 'Въведете вашата рожденна дата',
-            max: new Date().toISOString().split('T')[0]
+            required: 'Въведете вашата рожденна дата'
           },
           dependentFields: ['me.role']
         },
