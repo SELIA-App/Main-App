@@ -276,9 +276,9 @@ export function EventExportsPage() {
   const [selectedColumnIds, setSelectedColumnIds] = useState<string[]>(() => {
     try {
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
@@ -341,6 +341,17 @@ export function EventExportsPage() {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+  };
+
+  const handleSelectAll = () => {
+    const allIds = columns.map((c) => c.id);
+    setSelectedColumnIds(allIds);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allIds));
+  };
+
+  const handleClearAll = () => {
+    setSelectedColumnIds([]);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
   };
 
   // Drag-and-drop column reordering state & handlers
@@ -525,7 +536,7 @@ export function EventExportsPage() {
     onlyAttended;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full min-w-0 max-w-full">
       {/* Page Header with Action Buttons */}
       <PageHeader
         eyebrow="Event"
@@ -534,11 +545,12 @@ export function EventExportsPage() {
           event?.name ? ` в ${event.name}` : ""
         } в Microsoft Excel (.xlsx) и CSV формати.`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="flex-1 sm:flex-none justify-center"
               onClick={handleDownloadCsv}
               disabled={exportMutation.isPending || selectedColumnIds.length === 0}
             >
@@ -548,7 +560,7 @@ export function EventExportsPage() {
             <Button
               type="button"
               size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs flex-1 sm:flex-none justify-center"
               onClick={handleDownloadExcel}
               disabled={exportMutation.isPending || selectedColumnIds.length === 0}
             >
@@ -591,9 +603,9 @@ export function EventExportsPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0 items-end">
           {/* Role Filter */}
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-5">
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium text-foreground block">Роля</Label>
               {selectedRoles.length > 0 && (
@@ -602,12 +614,12 @@ export function EventExportsPage() {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
                 variant={selectedRoles.length === 0 ? "default" : "outline"}
-                className="h-8 text-xs px-2.5 shrink-0"
+                className="h-8 text-xs px-2.5"
                 onClick={() => setSelectedRoles([])}
               >
                 Всички
@@ -616,7 +628,7 @@ export function EventExportsPage() {
                 type="button"
                 size="sm"
                 variant={selectedRoles.includes("student") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5 shrink-0"
+                className="h-8 text-xs px-2.5"
                 onClick={() => handleToggleRole("student")}
               >
                 Ученици
@@ -625,7 +637,7 @@ export function EventExportsPage() {
                 type="button"
                 size="sm"
                 variant={selectedRoles.includes("teacher") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5 shrink-0"
+                className="h-8 text-xs px-2.5"
                 onClick={() => handleToggleRole("teacher")}
               >
                 Учители
@@ -634,7 +646,7 @@ export function EventExportsPage() {
                 type="button"
                 size="sm"
                 variant={selectedRoles.includes("director") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5 shrink-0"
+                className="h-8 text-xs px-2.5"
                 onClick={() => handleToggleRole("director")}
               >
                 Директори
@@ -643,7 +655,7 @@ export function EventExportsPage() {
           </div>
 
           {/* Status Filter */}
-          <div className="space-y-1.5 sm:col-span-1 lg:col-span-2">
+          <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground block truncate">
               Статус
             </Label>
@@ -662,7 +674,7 @@ export function EventExportsPage() {
           </div>
 
           {/* Category Filter */}
-          <div className="space-y-1.5 sm:col-span-1 lg:col-span-3">
+          <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground block truncate">
               Състезателна категория
             </Label>
@@ -682,7 +694,7 @@ export function EventExportsPage() {
           </div>
 
           {/* Check-in Filter */}
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+          <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground block truncate">
               Присъствие
             </Label>
@@ -712,15 +724,15 @@ export function EventExportsPage() {
         </div>
 
         <div className="rounded-xl border bg-card shadow-2xs overflow-hidden">
-          {/* Toolbar: Search input */}
-          <div className="p-3 sm:px-4 border-b bg-muted/20">
-            <div className="relative max-w-sm">
+          {/* Toolbar: Search input & Quick Select All / Clear All */}
+          <div className="p-3 sm:px-4 border-b bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
               <Input
                 placeholder="Търсене на колона…"
                 value={columnSearch}
                 onChange={(e) => setColumnSearch(e.target.value)}
-                className="h-8 pl-8 pr-7 text-xs bg-background"
+                className="h-8 pl-8 pr-7 text-xs bg-background w-full"
               />
               {columnSearch && (
                 <button
@@ -731,6 +743,28 @@ export function EventExportsPage() {
                   <X className="size-3.5" />
                 </button>
               )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-muted-foreground hover:text-foreground px-2"
+                onClick={handleSelectAll}
+              >
+                Избери всички
+              </Button>
+              <span className="text-muted-foreground/40 text-xs">•</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-muted-foreground hover:text-foreground px-2"
+                onClick={handleClearAll}
+              >
+                Изчисти всички
+              </Button>
             </div>
           </div>
 
@@ -753,14 +787,16 @@ export function EventExportsPage() {
             </div>
 
             {/* SECTION 1: Selected Columns (Drag & Drop Reordering) */}
-            <div className="sticky top-[33px] z-10 flex items-center gap-2 bg-primary/10 px-3 py-1.5 border-b backdrop-blur-xs select-none">
-              <ListOrdered className="size-3.5 text-primary" />
-              <span className="text-xs font-bold text-foreground">
-                Избрани колони ({selectedColumns.length})
-              </span>
-              <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                — Подредете чрез влачене (Drag & Drop)
-              </span>
+            <div className="sticky top-[33px] z-10 flex items-center justify-between gap-2 bg-primary/10 px-3 py-1.5 border-b backdrop-blur-xs select-none">
+              <div className="flex items-center gap-2 min-w-0 truncate">
+                <ListOrdered className="size-3.5 text-primary shrink-0" />
+                <span className="text-xs font-bold text-foreground">
+                  Избрани колони ({selectedColumns.length})
+                </span>
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                  — Подредете чрез влачене (Drag & Drop)
+                </span>
+              </div>
             </div>
 
             {filteredSelectedColumns.length === 0 ? (
@@ -923,10 +959,10 @@ export function EventExportsPage() {
       </div>
 
       {/* 3. Live Preview Table */}
-      <div className="rounded-xl border bg-card p-5 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-b pb-3">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="size-4 text-emerald-600" />
+      <div className="rounded-xl border bg-card p-5 shadow-2xs space-y-3 w-full min-w-0 max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border-b pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <FileSpreadsheet className="size-4 text-emerald-600 shrink-0" />
             <span className="font-bold text-foreground">
               3. Преглед на данните за експорт
             </span>
@@ -958,7 +994,7 @@ export function EventExportsPage() {
         </div>
 
         {previewRows.length > 0 && selectedColumnIds.length > 0 ? (
-          <div className="overflow-auto rounded-lg border bg-muted/10 max-h-[320px]">
+          <div className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto rounded-lg border bg-muted/10 max-h-[340px]">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 z-10">
                 <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
@@ -997,11 +1033,12 @@ export function EventExportsPage() {
           Формати: <strong>Microsoft Excel OpenXML (.xlsx)</strong> и <strong>CSV (UTF-8)</strong>
         </div>
 
-        <div className="flex items-center gap-2.5 justify-end">
+        <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="flex-1 sm:flex-none justify-center"
             onClick={handleDownloadCsv}
             disabled={exportMutation.isPending || selectedColumnIds.length === 0}
           >
@@ -1012,7 +1049,7 @@ export function EventExportsPage() {
           <Button
             type="button"
             size="sm"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 shadow-sm"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 shadow-sm flex-1 sm:flex-none justify-center"
             onClick={handleDownloadExcel}
             disabled={exportMutation.isPending || selectedColumnIds.length === 0}
           >

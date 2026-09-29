@@ -56,7 +56,10 @@ export function ModuleSidebarShell({
     <SidebarProvider>
       <CloseMobileOnNavigate />
       {/* Shifted past ModuleShell's rail (0 when the rail is hidden). */}
-      <Sidebar collapsible="offcanvas" className="md:left-(--rail-width)">
+      <Sidebar
+        collapsible="offcanvas"
+        className="md:left-(--rail-width) group-data-[collapsible=offcanvas]:md:left-[calc(var(--sidebar-width)*-1)]"
+      >
         <SidebarHeader className="px-4 py-3">
           <span className="truncate font-semibold">{title}</span>
           {subtitle}
