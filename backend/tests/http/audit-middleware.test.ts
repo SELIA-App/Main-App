@@ -31,6 +31,7 @@ const noopLogger: LoggerService = {
 const EVENT = "11111111-1111-4111-8111-111111111111";
 const REG = "22222222-2222-4222-8222-222222222222";
 const ROOM = "33333333-3333-4333-8333-333333333333";
+const CAT = "44444444-4444-4444-8444-444444444444";
 
 const fakeVerifier: TokenVerifier = {
   async verify(token: string): Promise<Principal> {
@@ -75,6 +76,9 @@ function buildApp(options: { failRecord?: boolean } = {}) {
         eventHotelRepository: {
           get: async (id: string) => (id === "eh-1" ? { id, eventId: EVENT } : null),
         } as never,
+        categoryRepository: {
+          get: async (id: string) => (id === CAT ? { id: CAT, eventId: EVENT } : null),
+        } as never,
         loggerService: { ...noopLogger, error: (entry) => errors.push(entry) },
       }),
     )
@@ -90,9 +94,13 @@ function buildApp(options: { failRecord?: boolean } = {}) {
     .get("/events/:eventId/accommodation/participants", (c) => c.json({}))
     .post("/events/:eventId/registrations", async (c) => {
       await c.req.json();
-      return c.json({}, 201);
+      return c.json({ registration: { id: REG, eventId: c.req.param("eventId") } }, 201);
     })
     .patch("/me/profile", async (c) => {
+      await c.req.json();
+      return c.json({});
+    })
+    .patch("/categories/:id", async (c) => {
       await c.req.json();
       return c.json({});
     })
@@ -176,16 +184,16 @@ describe("audit middleware", () => {
     expect(recorded).toEqual([]);
   });
 
-  test("self-service writes are recorded without their body", async () => {
+  test("self-service writes are recorded without their body but resolve registrationId from response", async () => {
     const { app, recorded } = buildApp();
     await send(app, "POST", `/events/${EVENT}/registrations`, {
       guardianPhoneNumber: "0888",
     });
     await send(app, "PATCH", "/me/profile", { givenName: "Мария" });
 
-    expect(recorded.map((entry) => [entry.route, entry.body])).toEqual([
-      ["/events/:eventId/registrations", null],
-      ["/me/profile", null],
+    expect(recorded.map((entry) => [entry.route, entry.body, entry.registrationId])).toEqual([
+      ["/events/:eventId/registrations", null, REG],
+      ["/me/profile", null, null],
     ]);
   });
 
@@ -193,9 +201,11 @@ describe("audit middleware", () => {
     const { app, recorded } = buildApp();
     await send(app, "PATCH", `/registrations/${REG}`, { grade: 9 });
     await send(app, "PUT", `/rooms/${ROOM}/occupants`, { registrationIds: [REG] });
+    await send(app, "PATCH", `/categories/${CAT}`, { name: "Информатика" });
 
     expect(recorded.map((entry) => [entry.eventId, entry.registrationId])).toEqual([
       [EVENT, REG],
+      [EVENT, null],
       [EVENT, null],
     ]);
   });

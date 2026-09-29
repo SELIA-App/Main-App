@@ -3,13 +3,13 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useAuditLog } from "@/application/audit";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
-import type { AuditEntryDto } from "@/core/entities";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import {
   canManageRegistrations,
   canReadAudit,
 } from "@/ui/components/accommodation/scopes";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { actionLabel } from "@/ui/components/audit/auditLabels";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -22,53 +22,6 @@ import {
   TableRow,
 } from "@/ui/components/ui/table";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-
-/**
- * Human labels for the writes staff actually perform, keyed by
- * `METHOD route-pattern` exactly as the audit middleware records them
- * (patterns relative to the `/api` mount). Anything not listed falls back to
- * the raw `METHOD route` — never hidden.
- */
-const ACTION_LABELS: Record<string, string> = {
-  // Accommodation ops (row screens)
-  "POST /events/:eventId/participants/:registrationId/arrival": "Статус на пристигане",
-  "POST /events/:eventId/participants/:registrationId/badge": "Издаден бадж",
-  "POST /events/:eventId/participants/:registrationId/boarding": "Качване в автобус",
-  "PATCH /events/:eventId/participants/:registrationId/attendance-intent": "Ще дойде?",
-  "PATCH /events/:eventId/participants/:registrationId/call-status": "Статус на обаждане",
-  "PATCH /events/:eventId/participants/:registrationId/note": "Бележка",
-  "PATCH /events/:eventId/participants/:registrationId/payment": "Плащане",
-  "PATCH /events/:eventId/participants/:registrationId/bus": "Автобус на участник",
-  "PATCH /events/:eventId/participants/:registrationId/travel-group": "Група на участник",
-  // Rooms
-  "POST /events/:eventId/hotels/:eventHotelId/rooms": "Нова стая",
-  "PATCH /rooms/:roomId": "Промяна на стая",
-  "DELETE /rooms/:roomId": "Изтрита стая",
-  "PUT /rooms/:roomId/occupants": "Настаняване в стая",
-  // Accommodation admin
-  "POST /events/:eventId/hotels": "Добавен хотел към събитието",
-  "PATCH /events/:eventId/hotels/:eventHotelId": "Промяна на хотел за събитието",
-  "DELETE /events/:eventId/hotels/:eventHotelId": "Премахнат хотел от събитието",
-  "POST /events/:eventId/buses": "Нов автобус",
-  "PATCH /events/:eventId/buses/:busId": "Промяна на автобус",
-  "DELETE /events/:eventId/buses/:busId": "Изтрит автобус",
-  "POST /events/:eventId/accommodation/placement-runs": "Ново разпределение",
-  "POST /events/:eventId/accommodation/placement-runs/:runId/commit": "Потвърдено разпределение",
-  "POST /events/:eventId/accommodation/placement-runs/:runId/discard": "Отхвърлено разпределение",
-  "PATCH /events/:eventId/accommodation/placements/:travelGroupId": "Преместена група",
-  // Registrations
-  "POST /events/:eventId/registrations": "Нова регистрация",
-  "PATCH /events/:eventId/registrations/me": "Участникът промени регистрацията си",
-  "DELETE /events/:eventId/registrations/me": "Участникът отказа регистрацията си",
-  "PATCH /registrations/:id": "Редакция на регистрация",
-};
-
-function actionLabel(entry: AuditEntryDto): string {
-  return (
-    ACTION_LABELS[`${entry.method} ${entry.route}`] ??
-    `${entry.method} ${entry.route}`
-  );
-}
 
 /**
  * `Дневник на действията` — the event's audit trail (`GET /audit-log`,
@@ -259,10 +212,9 @@ export function AuditLogPage() {
           {log.hasNextPage ? (
             <div className="mt-4 flex justify-center">
               <Button
-                type="button"
-                variant="secondary"
+                variant="outline"
                 disabled={log.isFetchingNextPage}
-                onClick={() => log.fetchNextPage()}
+                onClick={() => void log.fetchNextPage()}
               >
                 {log.isFetchingNextPage ? "Зареждане…" : "Зареди още"}
               </Button>
