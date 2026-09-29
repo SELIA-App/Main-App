@@ -296,6 +296,9 @@ describe("getEventStatisticsFn", () => {
     expect(
       result.participants.map((participant) => participant.givenName),
     ).toEqual(["Анна", "Борис", "Борис", "Веселина", "Яна"]);
+    expect(
+      result.participants.map((participant) => participant.category),
+    ).toEqual(["Родител", "Директор", "Учител", "Придружител", "Програмиране"]);
     expect(result.participants[1]?.familyName).toBe("Ангелов");
     expect(result.participants[2]?.familyName).toBe("Борисов");
     expect(
@@ -308,7 +311,7 @@ describe("getEventStatisticsFn", () => {
       familyName: "Борисов",
       settlement: "Бургас",
       grade: null,
-      category: "teacher",
+      category: "Учител",
       isConfirmed: true,
     });
     // The waitlisted chaperone is counted, but marked as not confirmed.
@@ -320,7 +323,7 @@ describe("getEventStatisticsFn", () => {
       familyName: "Тодорова",
       settlement: "Варна",
       grade: null,
-      category: "chaperone",
+      category: "Придружител",
       isConfirmed: false,
     });
     expect(
@@ -481,7 +484,7 @@ describe("getEventStatisticsFn", () => {
         familyName: null,
         settlement: "София",
         grade: null,
-        category: "chaperone",
+        category: "Придружител",
         isConfirmed: true,
       },
     ]);
@@ -617,7 +620,9 @@ describe("getEventStatisticsFn", () => {
         registration(`subject-${i}`, "student"),
       ),
       registration("waitlisted", "student", { status: "waitlisted" }),
-      registration("cancelled", "student", { status: "cancelled_by_participant" }),
+      registration("cancelled", "student", {
+        status: "cancelled_by_participant",
+      }),
     ];
 
     const { dependencies } = fixture({ registrations });
@@ -675,7 +680,9 @@ describe("getEventStatisticsFn", () => {
 
   test("cold request: propagates Logto 429 Too Many Requests rate limit error", async () => {
     let callCount = 0;
-    const rateLimitError = new Error("429 Too Many Requests: Rate limit exceeded");
+    const rateLimitError = new Error(
+      "429 Too Many Requests: Rate limit exceeded",
+    );
 
     const mockDirectory: ParticipantDirectory = {
       findById: async () => {
