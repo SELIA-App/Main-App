@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, CalendarDays, Check, Clock3, Ticket, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Clock3, X } from 'lucide-react';
 import { isCancelledRegistrationStatus, REGISTRATION_STATUS_LABELS, type EventDto, type RegistrationStatus } from '@/core/entities';
 import { formatSofiaDate } from '@/lib/datetime';
 import { StatusTrack } from '@/ui/pages/participant/StatusTrack';
@@ -32,11 +32,11 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
   const [filter, setFilter] = useState<RegistrationFilter>('current');
   const groups = registrations.map(reg => ({ reg, group: getRegistrationGroup(reg, now) }));
   const visibleRegistrations = groups.filter(item => filter === 'all' || item.group === filter);
-  const filters: { value: RegistrationFilter; label: string }[] = [
-    { value: 'current', label: 'Настоящи' },
-    { value: 'past', label: 'Минали' },
-    { value: 'cancelled', label: 'Отказани' },
-    { value: 'all', label: 'Всички' },
+  const filters: { value: RegistrationFilter; label: string; count: number }[] = [
+    { value: 'current', label: 'Настоящи', count: groups.filter(item => item.group === 'current').length },
+    { value: 'past', label: 'Минали', count: groups.filter(item => item.group === 'past').length },
+    { value: 'cancelled', label: 'Отказани', count: groups.filter(item => item.group === 'cancelled').length },
+    { value: 'all', label: 'Всички', count: registrations.length },
   ];
   const emptyTitles: Record<RegistrationFilter, string> = {
     current: 'Нямате настоящи регистрации',
@@ -59,7 +59,7 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
           <div className='dashboard-filters' role='group' aria-label='Филтрирай регистрациите'>
             {filters.map(item => (
               <button key={item.value} type='button' aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
-                {item.label}
+                {item.label}<span>{item.count}</span>
               </button>
             ))}
           </div>
@@ -68,12 +68,10 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
               <RegistrationCard key={reg.eventId} reg={reg} past={group === 'past'} />
             )) : (
               <div className='dashboard-empty'>
-                <span className='dashboard-empty-icon'><Ticket aria-hidden='true' size={26} /></span>
+                <span className='dashboard-empty-icon' aria-hidden='true'>—</span>
                 <h3>{emptyTitles[filter]}</h3>
                 <p>{filter === 'current' || registrations.length === 0 ? 'Разгледайте отворените събития и изберете следващото си предизвикателство.' : 'Тук ще се появят регистрациите от тази група.'}</p>
-                {filter === 'current' || registrations.length === 0 ? (
-                  <a className='dashboard-text-action' href='#dashboard-open-events'>Към събитията <ArrowRight aria-hidden='true' size={16} /></a>
-                ) : (
+                {filter !== 'current' && registrations.length > 0 && (
                   <button type='button' className='dashboard-text-action' onClick={() => setFilter('all')}>Покажи всички <ArrowRight aria-hidden='true' size={16} /></button>
                 )}
               </div>
@@ -93,17 +91,17 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
             </div>
           ) : (
             <div className='dashboard-event-list'>
-              {openEvents.map((event, index) => (
-                <Link key={event.id} to='/register/$eventId' params={{ eventId: event.id }} className='dashboard-event' data-tone={index % 2 === 0 ? 'purple' : 'blue'}>
-                  <span className='dashboard-event-top'><CalendarDays aria-hidden='true' size={20} /><span><i />Отворено за записване</span></span>
-                  <h3>{event.name}</h3>
-                  <span className='dashboard-event-action'>Запиши се <ArrowRight aria-hidden='true' size={17} /></span>
+              {openEvents.map((event) => (
+                <Link key={event.id} to='/register/$eventId' params={{ eventId: event.id }} className='dashboard-event' data-tone='green'>
+                  <span className='dashboard-event-top'><span><i />Отворено за записване</span></span>
                   <span className='dashboard-event-deadline'>
                     <Clock3 aria-hidden='true' size={13} />
                     {event.registrationClosesAt && Number.isFinite(Date.parse(event.registrationClosesAt)) ? (
                       <time dateTime={event.registrationClosesAt} title='Краен срок за записване, българско време'>{formatRegistrationDeadline(event.registrationClosesAt)}</time>
                     ) : <span>{formatRegistrationDeadline(null)}</span>}
                   </span>
+                  <h3>{event.name}</h3>
+                  <span className='dashboard-event-action'>Запиши се <ArrowRight aria-hidden='true' size={17} /></span>
                 </Link>
               ))}
             </div>
@@ -124,7 +122,9 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
   return (
     <article className='dashboard-registration' data-status={reg.status} data-past={past}>
       <div className='dashboard-registration-top'>
-        <span className='dashboard-registration-icon'><Ticket aria-hidden='true' size={21} /></span>
+        <span className='dashboard-registration-reference' title={`Референтен номер: ${reg.code}`}>
+          <span>ID</span>{reg.code}
+        </span>
         <span className='dashboard-status'><StatusIcon aria-hidden='true' size={13} />{statusLabel}</span>
       </div>
       <h3>{reg.eventName}</h3>
@@ -138,7 +138,6 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
       </p>
       {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} showCheckIn={false} /></div>}
       <div className='dashboard-registration-footer'>
-        <div><span className='dashboard-code-label'>КОД НА РЕГИСТРАЦИЯТА</span><span className='dashboard-code'>{reg.code}</span></div>
         <Link className='dashboard-detail-link' to='/me/$eventId' params={{ eventId: reg.eventId }} aria-label={`Виж детайли за ${reg.eventName}`}>
           Виж детайли <ArrowRight aria-hidden='true' size={16} />
         </Link>
