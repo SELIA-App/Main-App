@@ -38,14 +38,14 @@ export function RegistrationLayout({
           </Link>
           <nav className="registration-nav-actions" aria-label="Профил и настройки">
             <span className="registration-nav-theme"><ThemeToggle /></span>
-            <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-dashboard">
-              <Link to="/me" aria-label="Табло" title="Табло">
-                <LayoutDashboard aria-hidden="true" className="size-4" />
-                <span className="registration-nav-action-label registration-nav-dashboard-label">Табло</span>
-              </Link>
-            </Button>
             {isAuthenticated ? (
               <>
+                <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-dashboard">
+                  <Link to="/me" aria-label="Табло" title="Табло">
+                    <LayoutDashboard aria-hidden="true" className="size-4" />
+                    <span className="registration-nav-action-label registration-nav-dashboard-label">Табло</span>
+                  </Link>
+                </Button>
                 <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-profile">
                   <Link to="/account" aria-label="Профил">
                     <UserRound aria-hidden="true" className="size-4" />
