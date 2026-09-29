@@ -6,6 +6,7 @@ import { useAdminEvents } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
 import {
   EVENT_STATUS_STYLES,
+  EVENT_STATUS_LABELS,
   type EventDto,
   type EventStatus,
 } from "@/core/entities";
@@ -24,7 +25,7 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 
 function StatusBadge({ status }: { status: EventStatus }) {
-  return <Badge className={EVENT_STATUS_STYLES[status]}>{status}</Badge>;
+  return <Badge className={EVENT_STATUS_STYLES[status]}>{EVENT_STATUS_LABELS[status]}</Badge>;
 }
 
 export function EventsPage() {
@@ -45,7 +46,7 @@ export function EventsPage() {
         accessorKey: "name",
         header: ({ column }) => (
           <SortableHeader
-            label="Name"
+            label="Име"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           />
         ),
@@ -61,7 +62,7 @@ export function EventsPage() {
       },
       {
         id: "type",
-        header: "Type",
+        header: "Тип",
         accessorFn: (e) => typeName(e.eventTypeId),
         cell: ({ getValue }) => (
           <span className="text-muted-foreground">{getValue<string>()}</span>
@@ -69,12 +70,12 @@ export function EventsPage() {
       },
       {
         accessorKey: "status",
-        header: "Status",
+        header: "Статус",
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
         id: "runs",
-        header: "Runs",
+        header: "Провеждане",
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-muted-foreground">
             {formatDateTime(row.original.startsAt)}
@@ -84,7 +85,7 @@ export function EventsPage() {
       },
       {
         id: "registration",
-        header: "Registration",
+        header: "Регистрация",
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-muted-foreground">
             {formatDateTime(row.original.registrationOpensAt)}
@@ -109,11 +110,11 @@ export function EventsPage() {
                     to="/admin/events/$eventSlug"
                     params={{ eventSlug: row.original.slug }}
                   >
-                    Open
+                    Отвори
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setEditEvent(row.original)}>
-                  Edit
+                  Редактирай
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -127,12 +128,12 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Platform"
-        title="Events"
-        description="Select an event to manage its participants, admission, categories and scoring — or create a new one."
+        eyebrow="Платформа"
+        title="Събития"
+        description="Изберете събитие, за да управлявате участниците, регистратурата, категориите и оценяването, или създайте ново."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> New event
+            <Plus className="h-4 w-4" /> Ново събитие
           </Button>
         }
       />
@@ -141,8 +142,8 @@ export function EventsPage() {
         columns={columns}
         data={events.data ?? []}
         loading={events.isLoading}
-        searchPlaceholder="Search events…"
-        emptyMessage="No events yet. Create your first one."
+        searchPlaceholder="Търсене на събития…"
+        emptyMessage="Все още няма събития. Създайте първото."
       />
 
       <CreateEventDialog open={createOpen} onOpenChange={setCreateOpen} />

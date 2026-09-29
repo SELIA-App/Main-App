@@ -31,8 +31,8 @@ import {
 const SCREENS = [
   { key: "dashboard", label: "Табло" },
   { key: "detail", label: "Детайл" },
-  { key: "adminOverview", label: "Admin · Overview" },
-  { key: "adminParticipants", label: "Admin · Participants" },
+  { key: "adminOverview", label: "Админ · Преглед" },
+  { key: "adminParticipants", label: "Админ · Участници" },
 ] as const;
 
 type ScreenKey = (typeof SCREENS)[number]["key"];
@@ -45,7 +45,7 @@ const SAMPLE_REGS: DashboardRegItem[] = [
 ];
 
 const SAMPLE_OPEN: DashboardViewProps['openEvents'] = [
-  { id: "o1", name: "IT 2026", slug: "it-2026", status: "open", registrationClosesAt: "2026-10-10T23:59:00+03:00" },
+  { id: "o1", name: "ИТ 2026", slug: "it-2026", status: "open", registrationClosesAt: "2026-10-10T23:59:00+03:00" },
   { id: "o2", name: "Роботика · Есен", slug: "robotics", status: "open", registrationClosesAt: "2026-10-25T18:00:00+02:00" },
 ];
 
@@ -74,27 +74,27 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
   { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: true, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
   { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", teacherSubject: null, status: "waitlisted", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "unassigned" },
   { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
-  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled_by_admin", attended: false, cancellationReason: "Requested by school", cancelledAt: "2026-03-15T10:00:00Z", cancelledBySubject: "admin-1", cancellationActorName: "Администратор", scoreState: "no-category" },
+  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled_by_admin", attended: false, cancellationReason: "По искане на училището", cancelledAt: "2026-03-15T10:00:00Z", cancelledBySubject: "admin-1", cancellationActorName: "Администратор", scoreState: "no-category" },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [
-  { key: "regs", label: "Registrations", value: 128 },
-  { key: "confirmed", label: "Confirmed", value: 97, tone: "success" },
-  { key: "pending", label: "Pending admission", value: 6, tone: "warning", hint: "Review →" },
-  { key: "checkedin", label: "Checked in", value: 0 },
+  { key: "regs", label: "Регистрации", value: 128 },
+  { key: "confirmed", label: "Потвърдени", value: 97, tone: "success" },
+  { key: "pending", label: "В изчакване", value: 6, tone: "warning", hint: "Преглед →" },
+  { key: "checkedin", label: "Присъстващи", value: 0 },
 ];
 
 const SAMPLE_CHECKLIST: ChecklistItem[] = [
-  { key: "categories", label: "Categories configured", done: true },
-  { key: "scoring", label: "Scoring criteria set", done: true },
-  { key: "jury", label: "Jury assigned", done: false },
-  { key: "registration", label: "Registration opened", done: true },
+  { key: "categories", label: "Настроени категории", done: true },
+  { key: "scoring", label: "Зададени критерии за оценяване", done: true },
+  { key: "jury", label: "Разпределено жури", done: false },
+  { key: "registration", label: "Регистрацията е отворена", done: true },
 ];
 
 const SAMPLE_ACTIVITY = [
-  { text: "Иван Петров checked in", when: "2m" },
-  { text: "New registration · Математика", when: "18m" },
-  { text: "Мария Георгиева waitlisted", when: "1h" },
+  { text: "Иван Петров присъства", when: "преди 2 мин." },
+  { text: "Нова регистрация · Математика", when: "преди 18 мин." },
+  { text: "Мария Георгиева очаква потвърждение", when: "преди 1 ч." },
 ];
 
 const STAT_FILTER: Record<string, string | null> = {
@@ -104,9 +104,9 @@ const STAT_FILTER: Record<string, string | null> = {
   checkedin: "attended",
 };
 const FILTER_LABELS: Record<string, string> = {
-  confirmed: "Confirmed",
-  waitlisted: "Pending admission",
-  attended: "Checked in",
+  confirmed: "Потвърдени",
+  waitlisted: "В изчакване",
+  attended: "Присъстващи",
 };
 
 export function PreviewPage() {
@@ -171,7 +171,7 @@ export function PreviewPage() {
             setScreen("adminParticipants");
           }}
           onSetup={(key) =>
-            toast(`In the app this opens the “${key}” setup tab.`)
+            toast(`В приложението тук се отваря разделът за настройка „${key}“.`)
           }
         />
       )}
@@ -188,7 +188,7 @@ export function PreviewPage() {
           }
           onClearFilter={() => setStatFilter(null)}
           showScore
-          onOpenJury={() => toast("In the app this opens the Jury tab.")}
+          onOpenJury={() => toast("В приложението тук се отваря разделът „Жури“.")}
         />
       )}
     </RegistrationLayout>

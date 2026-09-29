@@ -55,7 +55,7 @@ export function ConfirmDialog({
               onConfirm();
             }}
           >
-            {loading ? "Working…" : confirmLabel}
+            {loading ? "Обработване…" : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

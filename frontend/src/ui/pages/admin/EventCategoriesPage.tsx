@@ -43,17 +43,17 @@ export function EventCategoriesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Categories for this event.
+          Категории за това събитие.
         </p>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> New category
+          <Plus className="h-4 w-4" /> Нова категория
         </Button>
       </div>
 
       {list.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            No categories configured for this event yet. Click &ldquo;New category&rdquo; to add one.
+            Все още няма настроени категории за това събитие. Изберете „Нова категория“, за да добавите.
           </CardContent>
         </Card>
       ) : (
@@ -79,18 +79,18 @@ export function EventCategoriesPage() {
       <ConfirmDialog
         open={del !== null}
         onOpenChange={(o) => !o && setDel(null)}
-        title={`Delete “${del?.name}”?`}
-        description="Deletes the category and its grade groups from this event."
+        title={`Изтриване на „${del?.name}“?`}
+        description="Категорията и нейните възрастови групи ще бъдат изтрити от това събитие."
         loading={remove.isPending}
         onConfirm={() => {
           if (!del) return;
           remove.mutate(del.id, {
             onSuccess: () => {
-              toast.success("Category deleted");
+              toast.success("Категорията е изтрита");
               setDel(null);
             },
             onError: (e) =>
-              toast.error(e instanceof Error ? e.message : "Delete failed"),
+              toast.error(e instanceof Error ? e.message : "Неуспешно изтриване"),
           });
         }}
       />
@@ -118,7 +118,7 @@ function EventCategoryCard({
         <CardTitle className="text-base">
           {category.name}
           {category.scoreTemplate ? (
-            <Badge className="ml-2 bg-brand-purple">scored</Badge>
+            <Badge className="ml-2 bg-brand-purple">оценяване</Badge>
           ) : null}
         </CardTitle>
         <DropdownMenu>
@@ -128,12 +128,12 @@ function EventCategoryCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+            <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setCreateGroup(true)}>
-              Add grade group
+              Добави възрастова група
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
-              Delete
+              Изтрий
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -143,14 +143,14 @@ function EventCategoryCard({
           {groups.isLoading ? (
             <Skeleton className="h-5 w-24" />
           ) : (groups.data ?? []).length === 0 ? (
-            <span className="text-sm text-muted-foreground">No grade groups</span>
+            <span className="text-sm text-muted-foreground">Няма възрастови групи</span>
           ) : (
             (groups.data ?? []).map((g) => (
               <button
                 key={g.id}
                 onClick={() => setEditGroup(g)}
                 className="rounded-md"
-                title="Edit grade group"
+                title="Редактиране на възрастовата група"
               >
                 <Badge className="bg-secondary text-secondary-foreground hover:opacity-80">
                   {g.name}
@@ -177,11 +177,11 @@ function EventCategoryCard({
             if (!editGroup) return;
             removeGroup.mutate(editGroup.id, {
               onSuccess: () => {
-                toast.success("Grade group deleted");
+                toast.success("Възрастовата група е изтрита");
                 setEditGroup(null);
               },
               onError: (e) =>
-                toast.error(e instanceof Error ? e.message : "Delete failed"),
+                toast.error(e instanceof Error ? e.message : "Неуспешно изтриване"),
             });
           }}
         />

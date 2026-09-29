@@ -30,11 +30,11 @@ import { Input } from "../ui/input";
 const gradeField = z
   .string()
   .refine((v) => v === "" || !Number.isNaN(Number(v)), {
-    message: "Must be a number",
+    message: "Стойността трябва да е число",
   });
 
 const schema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "Името е задължително"),
   minGrade: gradeField,
   maxGrade: gradeField,
 });
@@ -80,11 +80,11 @@ export function GradeGroupFormDialog({
       maxGrade: values.maxGrade ? Number(values.maxGrade) : null,
     };
     const onDone = () => {
-      toast.success(editing ? "Grade group updated" : "Grade group created");
+      toast.success(editing ? "Възрастовата група е обновена" : "Възрастовата група е създадена");
       onOpenChange(false);
     };
     const onError = (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+      toast.error(e instanceof Error ? e.message : "Възникна неочаквана грешка");
     if (gradeGroup) {
       update.mutate({ id: gradeGroup.id, input: payload }, { onSuccess: onDone, onError });
     } else {
@@ -99,10 +99,10 @@ export function GradeGroupFormDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {editing ? "Edit grade group" : "New grade group"}
+            {editing ? "Редактиране на възрастова група" : "Нова възрастова група"}
           </DialogTitle>
           <DialogDescription>
-            A grade bracket within the category (e.g. “8–9 клас”).
+            Възрастова група в категорията (напр. „8–9 клас“).
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -112,7 +112,7 @@ export function GradeGroupFormDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Име</FormLabel>
                   <FormControl>
                     <Input placeholder="8–9 клас" {...field} />
                   </FormControl>
@@ -126,7 +126,7 @@ export function GradeGroupFormDialog({
                 name="minGrade"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Min grade</FormLabel>
+                    <FormLabel>Минимален клас</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="8" {...field} />
                     </FormControl>
@@ -139,7 +139,7 @@ export function GradeGroupFormDialog({
                 name="maxGrade"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Max grade</FormLabel>
+                    <FormLabel>Максимален клас</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="9" {...field} />
                     </FormControl>
@@ -156,17 +156,17 @@ export function GradeGroupFormDialog({
                   size="sm"
                   onClick={onDelete}
                 >
-                  Delete
+                  Изтрий
                 </Button>
               ) : (
                 <div />
               )}
               <div className="flex items-center gap-2">
                 <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                  Cancel
+                  Отказ
                 </Button>
                 <Button type="submit" disabled={pending}>
-                  {pending ? "Saving…" : editing ? "Save changes" : "Create"}
+                  {pending ? "Запазване…" : editing ? "Запази промените" : "Създай"}
                 </Button>
               </div>
             </DialogFooter>

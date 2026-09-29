@@ -57,39 +57,39 @@ import { cn } from "@/lib/utils";
 const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
 
 const DEFAULT_COLUMNS: ExportColumnDto[] = [
-  { id: "code", label: "Код", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: true },
-  { id: "name", label: "Трите имена", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: true },
-  { id: "givenName", label: "Собствено име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
-  { id: "middleName", label: "Бащино име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
-  { id: "familyName", label: "Фамилно име", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
-  { id: "gender", label: "Пол", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
-  { id: "birthdate", label: "Дата на раждане", group: "identity", groupLabel: "Идентичност & Име", defaultSelected: false },
+  { id: "code", label: "Код", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
+  { id: "name", label: "Трите имена", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
+  { id: "givenName", label: "Собствено име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
+  { id: "middleName", label: "Бащино име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
+  { id: "familyName", label: "Фамилно име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
+  { id: "gender", label: "Пол", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
+  { id: "birthdate", label: "Дата на раждане", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
   { id: "email", label: "Имейл", group: "contact", groupLabel: "Контакти", defaultSelected: true },
   { id: "phone", label: "Телефон", group: "contact", groupLabel: "Контакти", defaultSelected: true },
   { id: "githubUsername", label: "GitHub", group: "contact", groupLabel: "Контакти", defaultSelected: false },
   { id: "discordId", label: "Discord", group: "contact", groupLabel: "Контакти", defaultSelected: false },
-  { id: "participationRole", label: "Роля", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
-  { id: "schoolFullName", label: "Училище (пълно име)", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
-  { id: "schoolShortName", label: "Училище (кратко)", group: "academic", groupLabel: "Училище & Клас", defaultSelected: false },
-  { id: "settlement", label: "Населено място", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
-  { id: "region", label: "Област", group: "academic", groupLabel: "Училище & Клас", defaultSelected: false },
-  { id: "grade", label: "Клас", group: "academic", groupLabel: "Училище & Клас", defaultSelected: true },
+  { id: "participationRole", label: "Роля", group: "academic", groupLabel: "Училище и клас", defaultSelected: true },
+  { id: "schoolFullName", label: "Училище (пълно име)", group: "academic", groupLabel: "Училище и клас", defaultSelected: true },
+  { id: "schoolShortName", label: "Училище (кратко)", group: "academic", groupLabel: "Училище и клас", defaultSelected: false },
+  { id: "settlement", label: "Населено място", group: "academic", groupLabel: "Училище и клас", defaultSelected: true },
+  { id: "region", label: "Област", group: "academic", groupLabel: "Училище и клас", defaultSelected: false },
+  { id: "grade", label: "Клас", group: "academic", groupLabel: "Училище и клас", defaultSelected: true },
   { id: "categoryName", label: "Категория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
   { id: "subcategoryName", label: "Възрастова група / Подкатегория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
   { id: "teacherSubject", label: "Учебен предмет", group: "competition", groupLabel: "Състезание", defaultSelected: false },
-  { id: "diet", label: "Меню / Хранене", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
-  { id: "tshirtSize", label: "Размер тениска", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
-  { id: "tshirtGender", label: "Кройка тениска", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
-  { id: "accommodationType", label: "Тип настаняване", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
-  { id: "transportationType", label: "Тип транспорт", group: "preferences", groupLabel: "Мерки & Меню", defaultSelected: false },
+  { id: "diet", label: "Меню / Хранене", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
+  { id: "tshirtSize", label: "Размер тениска", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
+  { id: "tshirtGender", label: "Кройка тениска", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
+  { id: "accommodationType", label: "Тип настаняване", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
+  { id: "transportationType", label: "Тип транспорт", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
   { id: "guardianType", label: "Тип настойник", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "parentName", label: "Име на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
-  { id: "status", label: "Статус", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
-  { id: "attended", label: "Присъствие (Check-in)", group: "status", groupLabel: "Статус & Администрация", defaultSelected: true },
-  { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус & Администрация", defaultSelected: false },
+  { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
+  { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
+  { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
 ];
 
 function getParticipantDisplayName(p: EventParticipant): string {
@@ -539,8 +539,8 @@ export function EventExportsPage() {
     <div className="space-y-6 w-full min-w-0 max-w-full">
       {/* Page Header with Action Buttons */}
       <PageHeader
-        eyebrow="Event"
-        title="Exports"
+        eyebrow="Събитие"
+        title="Експорт"
         description={`Генерирайте и изтеглете структурирани файлове за участници${
           event?.name ? ` в ${event.name}` : ""
         } в Microsoft Excel (.xlsx) и CSV формати.`}
@@ -794,7 +794,7 @@ export function EventExportsPage() {
                   Избрани колони ({selectedColumns.length})
                 </span>
                 <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                  — Подредете чрез влачене (Drag & Drop)
+                  — Пренареждане чрез влачене (Drag & Drop)
                 </span>
               </div>
             </div>
@@ -1030,7 +1030,7 @@ export function EventExportsPage() {
       {/* 4. Bottom Action Bar */}
       <div className="rounded-xl border bg-muted/20 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="text-xs text-muted-foreground">
-          Формати: <strong>Microsoft Excel OpenXML (.xlsx)</strong> и <strong>CSV (UTF-8)</strong>
+          Формати: <strong>Excel (.xlsx)</strong> и <strong>CSV (UTF-8)</strong>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">

@@ -54,14 +54,14 @@ export function ResultsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Event"
-        title="Results"
-        description="Ranked results per category, with per-criterion breakdown."
+        eyebrow="Събитие"
+        title="Резултати"
+        description="Класиране по категории с разбивка по критерии."
       />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Scope</CardTitle>
+          <CardTitle className="text-base">Обхват</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <Select
@@ -74,7 +74,7 @@ export function ResultsPage() {
             <SelectTrigger className="w-56">
               <SelectValue
                 placeholder={
-                  categories.isLoading ? "Loading…" : "Select a category"
+                  categories.isLoading ? "Зареждане…" : "Избери категория"
                 }
               />
             </SelectTrigger>
@@ -96,7 +96,7 @@ export function ResultsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>Whole category</SelectItem>
+              <SelectItem value={ALL}>Цялата категория</SelectItem>
               {(subcategories.data ?? []).map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.name}
@@ -111,7 +111,7 @@ export function ResultsPage() {
               className="ml-auto"
               onClick={() => exportCsv(active.data!, categoryName)}
             >
-              <Download /> Export CSV
+              <Download /> Експорт на CSV
             </Button>
           )}
         </CardContent>
@@ -120,7 +120,7 @@ export function ResultsPage() {
       {!categoryId ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Select a category to see its ranking.
+            Изберете категория, за да видите класирането.
           </CardContent>
         </Card>
       ) : active.isLoading ? (
@@ -130,7 +130,7 @@ export function ResultsPage() {
           <CardContent className="py-12 text-center text-sm text-destructive">
             {active.error instanceof Error
               ? active.error.message
-              : "Failed to load results"}
+              : "Резултатите не можаха да бъдат заредени"}
           </CardContent>
         </Card>
       ) : active.data ? (
@@ -154,7 +154,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-muted-foreground">
-          No participants in this scope yet.
+          Все още няма участници в този обхват.
         </CardContent>
       </Card>
     );
@@ -166,17 +166,17 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">Rank</th>
-              <th className="px-4 py-2 font-medium">ID</th>
+              <th className="px-4 py-2 font-medium">Място</th>
+              <th className="px-4 py-2 font-medium">Номер</th>
               {juryCriteria.map((c) => (
                 <th key={c.id} className="px-4 py-2 text-right font-medium">
                   {c.name}
                 </th>
               ))}
-              <th className="px-4 py-2 text-right font-medium">Jury</th>
-              <th className="px-4 py-2 text-right font-medium">External</th>
-              <th className="px-4 py-2 text-right font-medium">Total</th>
-              <th className="px-4 py-2 font-medium">Status</th>
+              <th className="px-4 py-2 text-right font-medium">Жури</th>
+              <th className="px-4 py-2 text-right font-medium">Външна оценка</th>
+              <th className="px-4 py-2 text-right font-medium">Общо</th>
+              <th className="px-4 py-2 font-medium">Статус</th>
             </tr>
           </thead>
           <tbody>
@@ -224,11 +224,11 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
 
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
   if (participant.status === "official") {
-    return <Badge variant="success">Official</Badge>;
+    return <Badge variant="success">Официален</Badge>;
   }
   return (
     <Badge className="bg-muted text-muted-foreground">
-      Pending · {participant.eligibleJuryCount} done
+      В очакване · {participant.eligibleJuryCount} оценени
     </Badge>
   );
 }
@@ -237,13 +237,13 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
   const codeOf = new Map(data.registrations.map((r) => [r.id, r.code]));
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const header = [
-    "Rank",
-    "ID",
+    "Място",
+    "Номер",
     ...juryCriteria.map((c) => c.name),
-    "Jury",
-    "External",
-    "Total",
-    "Status",
+    "Жури",
+    "Външна оценка",
+    "Общо",
+    "Статус",
   ];
   const rows = [...data.results.participants]
     .sort((a, b) => b.total - a.total)

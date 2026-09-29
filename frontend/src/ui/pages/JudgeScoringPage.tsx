@@ -22,9 +22,9 @@ const STATE_STYLE: Record<ScoringState, string> = {
   finished: "bg-emerald-600",
 };
 const STATE_LABEL: Record<ScoringState, string> = {
-  todo: "To score",
-  draft: "Draft",
-  finished: "Finished",
+  todo: "За оценяване",
+  draft: "Чернова",
+  finished: "Оценено",
 };
 
 /**
@@ -47,14 +47,14 @@ export function JudgeScoringPage() {
     <div className="mx-auto max-w-3xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Scoring</h1>
+          <h1 className="text-2xl font-semibold">Оценяване</h1>
           <p className="text-sm text-muted-foreground">
-            Participants assigned to you, grouped by event.
+            Участниците, разпределени към вас, подредени по състезание.
           </p>
         </div>
         {isAuthenticated && (
           <Button variant="ghost" size="sm" onClick={() => logout()}>
-            <LogOut /> Sign out
+            <LogOut /> Изход
           </Button>
         )}
       </div>
@@ -62,14 +62,14 @@ export function JudgeScoringPage() {
       {!isAuthenticated ? (
         <Card className="mx-auto max-w-md">
           <CardHeader>
-            <CardTitle>Judge sign in</CardTitle>
+            <CardTitle>Вход за жури</CardTitle>
             <CardDescription>
-              Sign in with your judge account to score assigned participants.
+              Влезте с профила си на жури, за да оценявате разпределените към вас участници.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button onClick={() => login()}>
-              <LogIn /> Sign in
+              <LogIn /> Вход
             </Button>
           </CardContent>
         </Card>
@@ -81,10 +81,10 @@ export function JudgeScoringPage() {
       ) : !allowed ? (
         <Card className="mx-auto max-w-md border-destructive">
           <CardHeader>
-            <CardTitle>Not a judge</CardTitle>
+            <CardTitle>Нямате права за жури</CardTitle>
             <CardDescription>
-              Your account lacks the <code>manage:scores</code> scope. Ask an
-              organizer to grant the judge role in Logto.
+              В профила ви липсва разрешение <code>manage:scores</code>. Помолете
+              организатор да ви даде роля на жури в Logto.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -97,8 +97,9 @@ export function JudgeScoringPage() {
               <CardHeader>
                 <CardTitle className="text-base">{event.eventName}</CardTitle>
                 <CardDescription>
-                  {event.participants.length} participant
-                  {event.participants.length === 1 ? "" : "s"} to score
+                  {event.participants.length === 1
+                    ? "1 участник за оценяване"
+                    : `${event.participants.length} участници за оценяване`}
                 </CardDescription>
               </CardHeader>
               <CardContent className="divide-y p-0">
@@ -121,8 +122,7 @@ export function JudgeScoringPage() {
       ) : (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            You have no participants to score yet. An organizer assigns judges to
-            categories.
+            Все още нямате участници за оценяване. Организаторите разпределят журито по категории.
           </CardContent>
         </Card>
       )}
@@ -157,7 +157,7 @@ function QueueRow({
       <div className="flex items-center gap-3">
         <Badge className={STATE_STYLE[p.state]}>{STATE_LABEL[p.state]}</Badge>
         <Button variant="outline" size="sm" onClick={onScore}>
-          {p.state === "finished" ? "Review" : "Score"}
+          {p.state === "finished" ? "Преглед" : "Оцени"}
         </Button>
       </div>
     </div>

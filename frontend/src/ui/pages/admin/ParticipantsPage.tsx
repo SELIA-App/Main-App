@@ -43,11 +43,11 @@ function displayName(p: EventParticipant): string {
 
 /** Labels for the drilldown filter arriving from the Overview KPIs. */
 const FILTER_LABELS: Record<string, string> = {
-  confirmed: "Confirmed",
-  waitlisted: "Pending admission",
-  cancelled_by_participant: "Cancelled by participant",
-  cancelled_by_admin: "Cancelled by administrator",
-  attended: "Checked in",
+  confirmed: "Потвърдени",
+  waitlisted: "В изчакване",
+  cancelled_by_participant: "Отказани от участника",
+  cancelled_by_admin: "Отказани от администратор",
+  attended: "Присъстващи",
 };
 
 export function ParticipantsPage() {
@@ -72,7 +72,7 @@ export function ParticipantsPage() {
 
 
   const onError = (e: unknown) =>
-    toast.error(e instanceof Error ? e.message : "Update failed");
+    toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
 
   const categoryName = useMemo(() => {
     const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
@@ -231,20 +231,20 @@ export function ParticipantsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancel registration</DialogTitle>
+            <DialogTitle>Отказ на регистрация</DialogTitle>
             <DialogDescription>
-              This administrative cancellation prevents the participant from
-              registering again for this event. A reason is optional.
+              При отказ от администратор участникът няма да може да се
+              регистрира повторно за това събитие. Причината не е задължителна.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="admin-cancellation-reason">Reason (optional)</Label>
+            <Label htmlFor="admin-cancellation-reason">Причина (незадължително)</Label>
             <Textarea
               id="admin-cancellation-reason"
               value={cancellationReason}
               maxLength={1000}
               onChange={(event) => setCancellationReason(event.target.value)}
-              placeholder="Enter a reason…"
+              placeholder="Въведете причина…"
               disabled={cancel.isPending}
             />
           </div>
@@ -254,7 +254,7 @@ export function ParticipantsPage() {
               onClick={() => setCancellationId(null)}
               disabled={cancel.isPending}
             >
-              Back
+              Отказ
             </Button>
             <Button
               variant="destructive"
@@ -269,7 +269,7 @@ export function ParticipantsPage() {
                     onSuccess: () => {
                       setCancellationId(null);
                       setCancellationReason("");
-                      toast.success("Registration cancelled");
+                      toast.success("Регистрацията е отказана");
                     },
                     onError,
                   },
@@ -277,7 +277,7 @@ export function ParticipantsPage() {
               }}
               disabled={cancel.isPending}
             >
-              {cancel.isPending ? "Cancelling…" : "Cancel registration"}
+              {cancel.isPending ? "Отказване…" : "Откажи регистрацията"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -285,4 +285,3 @@ export function ParticipantsPage() {
     </div>
   );
 }
-

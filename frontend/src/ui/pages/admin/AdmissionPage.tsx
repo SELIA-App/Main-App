@@ -48,7 +48,7 @@ export function AdmissionPage() {
   );
 
   const onError = (e: unknown) =>
-    toast.error(e instanceof Error ? e.message : "Update failed");
+    toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
 
   function updateRegistration(
     id: string,
@@ -92,12 +92,12 @@ export function AdmissionPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Event"
-        title="Admission"
-        description="On-site check-in: find a participant, mark attendance and print a badge."
+        eyebrow="Състезание"
+        title="Регистратура"
+        description="Регистратура в деня на събитието: намерете участник, отбележете присъствие и отпечатайте бадж."
         actions={
           <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {checkedIn} / {rows.length} checked in
+            {checkedIn} / {rows.length} присъстващи
           </span>
         }
       />
@@ -109,7 +109,7 @@ export function AdmissionPage() {
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, ID or phone…"
+          placeholder="Търсене по име, идентификатор или телефон…"
           className="h-14 rounded-xl pl-12 text-lg"
         />
       </div>
@@ -118,7 +118,7 @@ export function AdmissionPage() {
         <Skeleton className="h-64 w-full" />
       ) : filtered.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          {query ? "No matching participants." : "No registrations yet."}
+          {query ? "Няма намерени участници." : "Все още няма регистрации."}
         </p>
       ) : (
         <ul className="space-y-2.5">
@@ -152,7 +152,7 @@ export function AdmissionPage() {
 
                 {isCancelledRegistrationStatus(r.status) ? (
                   <span className="text-sm text-muted-foreground">
-                    Cancelled
+                    Отказана
                   </span>
                 ) : (
                   <Select
@@ -186,13 +186,13 @@ export function AdmissionPage() {
                   disabled={pending || isCancelledRegistrationStatus(r.status)}
                   onClick={() => updateRegistration(r.id, { attended: !r.attended })}
                 >
-                  <Check /> {pending ? "Saving…" : r.attended ? "Checked in" : "Check in"}
+                  <Check /> {pending ? "Запазване…" : r.attended ? "Присъства" : "Маркирай присъствие"}
                 </Button>
 
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Print badge"
+                  aria-label="Отпечатай бадж"
                   onClick={() =>
                     printBadge({
                       code: r.code,

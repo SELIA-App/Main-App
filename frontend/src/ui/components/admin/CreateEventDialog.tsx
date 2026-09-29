@@ -160,10 +160,10 @@ export function CreateEventDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Ново състезание</DialogTitle>
+          <DialogTitle>Ново събитие</DialogTitle>
           <DialogDescription>
-            Въведете основните параметри. При избор на тип състезание,
-            категориите, подкатегориите и конфигурациите за настаняване ще бъдат
+            Въведете основните параметри. При избор на тип събитие,
+            категориите, възрастовите групи и конфигурациите за настаняване ще бъдат
             автоматично копирани като шаблон.
           </DialogDescription>
         </DialogHeader>
@@ -314,7 +314,7 @@ export function CreateEventDialog({
                 Отказ
               </Button>
               <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? "Създаване…" : "Създай състезание"}
+                {create.isPending ? "Създаване…" : "Създай събитие"}
               </Button>
             </DialogFooter>
           </form>

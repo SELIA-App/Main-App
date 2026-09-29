@@ -106,9 +106,9 @@ export function AdminParticipantsView({
   return (
     <div>
       <PageHeader
-        eyebrow="Event"
-        title="Participants"
-        description="Review registrations and update status, attendance or scoring."
+        eyebrow="Събитие"
+        title="Участници"
+        description="Преглеждайте регистрациите и променяйте статуса, присъствието или оценяването."
         actions={
           onExport ? (
             <Button
@@ -134,7 +134,7 @@ export function AdminParticipantsView({
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
-                placeholder="Search by name, ID, phone…"
+                placeholder="Търсене по име, идентификатор или телефон…"
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
               />
@@ -211,12 +211,12 @@ export function AdminParticipantsView({
             </div>
           </div>
           {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+            <p className="p-6 text-sm text-muted-foreground">Зареждане…</p>
           ) : participants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
               {query || activeStatus || filterLabel
                 ? "Няма намерени участници за избрания филтър."
-                : "No registrations for this event yet."}
+                : "Все още няма регистрации за това събитие."}
             </p>
           ) : (
             <ul className="max-h-[560px] overflow-y-auto">
@@ -232,7 +232,7 @@ export function AdminParticipantsView({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span
-                        title={`Status: ${REGISTRATION_STATUS_LABELS[p.status]}`}
+                        title={`Статус: ${REGISTRATION_STATUS_LABELS[p.status]}`}
                         className={cn(
                           "size-2 shrink-0 rounded-full",
                           STATUS_DOT[p.status],
@@ -267,7 +267,7 @@ export function AdminParticipantsView({
         <aside className="rounded-xl border bg-card p-6">
           {!selected ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              Select a participant to see details.
+              Изберете участник, за да видите подробности.
             </p>
           ) : (
             <div className="space-y-6">
@@ -295,11 +295,11 @@ export function AdminParticipantsView({
               </div>
 
               <dl className="divide-y border-y">
-                <Row label="Category" value={selected.category} />
-                <Row label="Role" value={selected.role} />
+                <Row label="Категория" value={selected.category} />
+                <Row label="Роля" value={selected.role} />
                 {selected.teacherSubject !== null && (
                   <Row
-                    label="Teacher subject"
+                    label="Предмет на преподаване"
                     value={selected.teacherSubject}
                   />
                 )}
@@ -314,32 +314,32 @@ export function AdminParticipantsView({
                       : "border-destructive/30 bg-destructive/10",
                   )}
                 >
-                  <h4 className="text-sm font-bold">Cancellation details</h4>
+                  <h4 className="text-sm font-bold">Подробности за отказа</h4>
                   <dl className="space-y-2 text-sm">
                     <Row
-                      label="Cancelled by"
+                      label="Отказана от"
                       value={
                         selected.status === "cancelled_by_participant"
-                          ? "Participant"
-                          : "Administrator"
+                          ? "Участник"
+                          : "Администратор"
                       }
                     />
                     {selected.cancelledAt && (
                       <Row
-                        label="Date"
+                        label="Дата"
                         value={new Date(selected.cancelledAt).toLocaleString()}
                       />
                     )}
                     {selected.cancellationReason && (
-                      <Row label="Reason" value={selected.cancellationReason} />
+                      <Row label="Причина" value={selected.cancellationReason} />
                     )}
                     {selected.status === "cancelled_by_admin" && (
                       <Row
-                        label="Administrator"
+                        label="Администратор"
                         value={
                           selected.cancellationActorName ??
                           selected.cancelledBySubject ??
-                          "Unknown"
+                          "Неизвестен"
                         }
                       />
                     )}
@@ -350,7 +350,7 @@ export function AdminParticipantsView({
               {!isCancelledRegistrationStatus(selected.status) && (
                 <div className="space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                    Actions
+                    Действия
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -361,7 +361,7 @@ export function AdminParticipantsView({
                         onToggleAttended?.(selected.id, !selected.attended)
                       }
                     >
-                      <Check /> {selected.attended ? "Checked in" : "Check in"}
+                      <Check /> {selected.attended ? "Присъства" : "Маркирай присъствие"}
                     </Button>
 
                     {showScore && selected.scoreState === "assignable" && (
@@ -370,7 +370,7 @@ export function AdminParticipantsView({
                         size="sm"
                         onClick={() => onScore?.(selected.id)}
                       >
-                        <Star /> Score
+                        <Star /> Оцени
                       </Button>
                     )}
 
@@ -379,28 +379,28 @@ export function AdminParticipantsView({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Can't score
+                              <Lock className="size-3.5" /> Нямате права за оценяване
                             </span>
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
-                            You're not assigned as a juror for{" "}
+                            Не сте разпределени в журито за{" "}
                             <span className="font-semibold">
                               {selected.category}
                             </span>
-                            . Scoring is limited to assigned jurors — add an
-                            assignment in the Jury tab to score this
-                            participant.
+                            . Оценяването е достъпно само за разпределено жури — добавете
+                            разпределение в раздел „Жури“, за да оценявате този
+                            участник.
                           </TooltipContent>
                         </Tooltip>
                         <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                          Assign in Jury <ArrowRight />
+                          Разпредели в Жури <ArrowRight />
                         </Button>
                       </>
                     )}
 
                     {showScore && selected.scoreState === "no-category" && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Lock className="size-3.5" /> No category to score
+                        <Lock className="size-3.5" /> Няма категория за оценяване
                       </span>
                     )}
                   </div>

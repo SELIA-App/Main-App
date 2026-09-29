@@ -8,13 +8,13 @@ export type ColumnGroup =
   | "status";
 
 export const COLUMN_GROUP_LABELS: Record<ColumnGroup, string> = {
-  identity: "Идентичност & Име",
+  identity: "Основни данни",
   contact: "Контакти",
-  academic: "Училище & Клас",
+  academic: "Училище и клас",
   competition: "Състезание",
-  preferences: "Мерки & Меню",
+  preferences: "Предпочитания и логистика",
   guardian: "Настойник / Родител",
-  status: "Статус & Администрация",
+  status: "Статус и администрация",
 };
 
 export interface ExportColumn<TRow> {

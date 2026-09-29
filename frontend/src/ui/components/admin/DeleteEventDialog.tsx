@@ -62,7 +62,7 @@ export function DeleteEventDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Изтриване на „{event.name}“?</AlertDialogTitle>
               <AlertDialogDescription>
-                Състезанието ще бъде окончателно изтрито. Ако в него вече има
+                Събитието ще бъде окончателно изтрито. Ако в него вече има
                 регистрирани участници, изтриването ще бъде блокирано.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -78,7 +78,7 @@ export function DeleteEventDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Потвърдете изтриването</AlertDialogTitle>
               <AlertDialogDescription>
-                Въведете точното име на състезанието и посочете причината за
+                Въведете точното име на събитието и посочете причината за
                 изтриването.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -116,7 +116,7 @@ export function DeleteEventDialog({
                   id="delete-event-reason"
                   value={deletionReason}
                   onChange={(e) => setDeletionReason(e.target.value)}
-                  placeholder="Обяснете защо състезанието трябва да бъде окончателно изтрито."
+                  placeholder="Обяснете защо събитието трябва да бъде окончателно изтрито."
                   maxLength={500}
                   aria-invalid={deletionReason.length > 0 && !reasonIsValid}
                   aria-describedby="delete-event-reason-message"

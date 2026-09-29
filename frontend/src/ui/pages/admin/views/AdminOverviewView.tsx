@@ -40,7 +40,7 @@ export function AdminOverviewView({
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Event" title="Overview" />
+      <PageHeader eyebrow="Събитие" title="Преглед" />
 
 
       {/* Actionable KPIs */}
@@ -79,14 +79,14 @@ export function AdminOverviewView({
         <SectionCard
           title={
             <span className="flex items-center gap-2">
-              Readiness
+              Готовност
               {remaining > 0 ? (
                 <span className="rounded-full bg-[color-mix(in_oklab,var(--warning)_16%,transparent)] px-2 py-0.5 text-xs font-bold text-[var(--warning)]">
-                  {remaining} left
+                  {remaining} оставащи
                 </span>
               ) : (
                 <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-2 py-0.5 text-xs font-bold text-[var(--success)]">
-                  ready
+                  готово
                 </span>
               )}
             </span>
@@ -126,7 +126,7 @@ export function AdminOverviewView({
                     className="ml-auto"
                     onClick={() => onSetup?.(c.key)}
                   >
-                    Setup
+                    Настрой
                   </Button>
                 )}
               </li>
@@ -135,7 +135,7 @@ export function AdminOverviewView({
         </SectionCard>
 
         {/* Recent activity */}
-        <SectionCard title="Recent activity">
+        <SectionCard title="Скорошна активност">
           <ul className="space-y-3">
             {activity.map((a, i) => (
               <li key={i} className="flex items-start justify-between gap-4">

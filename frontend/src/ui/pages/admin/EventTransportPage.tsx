@@ -77,9 +77,9 @@ export function EventTransportPage() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Participants who choose an organised route answer the questions below
-        during registration. Configure them per event — arrival windows, stops,
-        directions — instead of relying on fixed choices in the form.
+        Участниците, избрали организиран маршрут, отговарят на въпросите по-долу
+        при регистрация. Настройте ги според събитието — часове на пристигане,
+        спирки и указания — вместо да използвате фиксирани отговори във формуляра.
       </p>
 
       {ORGANIZED_TRANSPORTATION_TYPES.map((route) => {
@@ -88,14 +88,14 @@ export function EventTransportPage() {
           <Card key={route}>
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base">
-                Questions — {TRANSPORT_ROUTE_LABELS[route]}
+                Въпроси — {TRANSPORT_ROUTE_LABELS[route]}
               </CardTitle>
               <Button
                 size="sm"
                 disabled={!eventId}
                 onClick={() => setGroupDialog({ open: true, route, group: null })}
               >
-                <Plus className="mr-1 h-4 w-4" /> Add question
+                <Plus className="mr-1 h-4 w-4" /> Добави въпрос
               </Button>
             </CardHeader>
             <CardContent>
@@ -103,8 +103,8 @@ export function EventTransportPage() {
                 <Skeleton className="h-16 w-full" />
               ) : routeGroups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No questions yet — participants on this route are only asked which
-                  route they take.
+                  Все още няма въпроси — участниците по този маршрут ще бъдат попитани
+                  само кой маршрут ще използват.
                 </p>
               ) : (
                 <ul className="divide-y">
@@ -114,10 +114,10 @@ export function EventTransportPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">{group.label}</span>
                           <Badge variant={group.required ? "default" : "secondary"}>
-                            {group.required ? "required" : "optional"}
+                            {group.required ? "задължителен" : "незадължителен"}
                           </Badge>
                           <span className="text-xs text-muted-foreground">
-                            order {group.sortOrder}
+                            поредност {group.sortOrder}
                           </span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -144,38 +144,38 @@ export function EventTransportPage() {
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Bus className="h-4 w-4" /> Coaches
+            <Bus className="h-4 w-4" /> Автобуси
           </CardTitle>
           <Button
             size="sm"
             disabled={!eventId || !canManageBuses}
             onClick={() => setBusDialog({ open: true, route: "organized_sofia", bus: null })}
           >
-            <Plus className="mr-1 h-4 w-4" /> Add coach
+            <Plus className="mr-1 h-4 w-4" /> Добави автобус
           </Button>
         </CardHeader>
         <CardContent>
           {!canManageBuses ? (
             <p className="text-sm text-muted-foreground">
-              Managing coaches needs the <code>manage:accommodation</code> scope.
+              За управление на автобусите е необходимо разрешение <code>manage:accommodation</code>.
             </p>
           ) : buses.isLoading ? (
             <Skeleton className="h-16 w-full" />
           ) : (buses.data ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No coaches yet. Add the vehicles the operations team will seat
-              participants on.
+              Все още няма автобуси. Добавете превозните средства, с които екипът
+              ще превозва участниците.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Route</TableHead>
-                    <TableHead>Operator</TableHead>
-                    <TableHead className="text-right">Capacity</TableHead>
-                    <TableHead>Departure</TableHead>
+                    <TableHead>Име</TableHead>
+                    <TableHead>Маршрут</TableHead>
+                    <TableHead>Превозвач</TableHead>
+                    <TableHead className="text-right">Капацитет</TableHead>
+                    <TableHead>Отпътуване</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
@@ -242,14 +242,14 @@ export function EventTransportPage() {
       <ConfirmDialog
         open={groupToDelete != null}
         onOpenChange={(open) => !open && setGroupToDelete(null)}
-        title={`Delete “${groupToDelete?.label}”?`}
-        description="The question disappears from the registration form. Answers already given stay on the registrations."
+        title={`Изтриване на „${groupToDelete?.label}“?`}
+        description="Въпросът ще бъде премахнат от регистрационната форма. Вече подадените отговори ще останат в регистрациите."
         loading={deleteGroup.isPending}
         onConfirm={() => {
           if (!groupToDelete) return;
           deleteGroup.mutate(groupToDelete.id, {
             onSuccess: () => {
-              toast.success("Question deleted");
+              toast.success("Въпросът е изтрит");
               setGroupToDelete(null);
             },
           });
@@ -258,14 +258,14 @@ export function EventTransportPage() {
       <ConfirmDialog
         open={busToDelete != null}
         onOpenChange={(open) => !open && setBusToDelete(null)}
-        title={`Delete coach “${busToDelete?.name}”?`}
-        description="Refused while passengers are still assigned to it."
+        title={`Изтриване на автобус „${busToDelete?.name}“?`}
+        description="Автобусът не може да бъде изтрит, докато има разпределени към него пътници."
         loading={deleteBus.isPending}
         onConfirm={() => {
           if (!busToDelete) return;
           deleteBus.mutate(busToDelete.id, {
             onSuccess: () => {
-              toast.success("Coach deleted");
+              toast.success("Автобусът е изтрит");
               setBusToDelete(null);
             },
           });
@@ -279,14 +279,14 @@ function RowMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => voi
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Actions">
+        <Button variant="ghost" size="icon" aria-label="Действия">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onClick={onEdit}>Редактирай</DropdownMenuItem>
         <DropdownMenuItem className="text-destructive" onClick={onDelete}>
-          Delete
+          Изтрий
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

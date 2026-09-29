@@ -31,7 +31,7 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 const ALL = "__all__";
 
 const errMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong";
+  e instanceof Error ? e.message : "Възникна неочаквана грешка";
 
 export function JuryAssignmentsPage() {
   const { eventId } = useScopedEvent();
@@ -72,7 +72,7 @@ export function JuryAssignmentsPage() {
       },
       {
         onSuccess: () => {
-          toast.success("Judge assigned");
+          toast.success("Членът на журито е разпределен");
           setJudge("");
           setCategoryId("");
           setSubcategoryId(ALL);
@@ -85,22 +85,22 @@ export function JuryAssignmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Event"
-        title="Jury"
-        description="Assign judges to the categories (and subcategories) they score."
+        eyebrow="Събитие"
+        title="Жури"
+        description="Разпределете журито към категориите и възрастовите групи, които ще оценява."
       />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Assign a judge</CardTitle>
+          <CardTitle className="text-base">Разпределяне на жури</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
-          <Field label="Judge">
+          <Field label="Член на журито">
             <Select value={judge} onValueChange={setJudge}>
               <SelectTrigger className="w-56">
                 <SelectValue
                   placeholder={
-                    judges.isLoading ? "Loading…" : "Select a judge"
+                    judges.isLoading ? "Зареждане…" : "Изберете жури"
                   }
                 />
               </SelectTrigger>
@@ -115,7 +115,7 @@ export function JuryAssignmentsPage() {
             </Select>
           </Field>
 
-          <Field label="Category">
+          <Field label="Категория">
             <Select
               value={categoryId}
               onValueChange={(v) => {
@@ -124,7 +124,7 @@ export function JuryAssignmentsPage() {
               }}
             >
               <SelectTrigger className="w-48">
-                <SelectValue placeholder="Select a category" />
+                <SelectValue placeholder="Избери категория" />
               </SelectTrigger>
               <SelectContent>
                 {(categories.data ?? []).map((c) => (
@@ -136,7 +136,7 @@ export function JuryAssignmentsPage() {
             </Select>
           </Field>
 
-          <Field label="Subcategory">
+          <Field label="Възрастова група">
             <Select
               value={subcategoryId}
               onValueChange={setSubcategoryId}
@@ -146,7 +146,7 @@ export function JuryAssignmentsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All subcategories</SelectItem>
+                <SelectItem value={ALL}>Всички възрастови групи</SelectItem>
                 {(subcategories.data ?? []).map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -157,21 +157,21 @@ export function JuryAssignmentsPage() {
           </Field>
 
           <Button onClick={onAdd} disabled={!canAdd}>
-            Assign
+            Разпредели
           </Button>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Assignments</CardTitle>
+          <CardTitle className="text-base">Разпределения</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {assignments.isLoading ? (
             <Skeleton className="m-6 h-24" />
           ) : (assignments.data ?? []).length === 0 ? (
             <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              No judges assigned yet.
+              Все още няма разпределено жури.
             </p>
           ) : (
             <ul className="divide-y">
@@ -231,8 +231,8 @@ function AssignmentRow({
   );
   const subName = a.subcategoryId
     ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ??
-      "subcategory")
-    : "All subcategories";
+      "възрастова група")
+    : "Всички възрастови групи";
 
   return (
     <li className="flex items-center justify-between gap-4 px-6 py-3">
@@ -247,7 +247,7 @@ function AssignmentRow({
         size="icon"
         disabled={removing}
         onClick={onRemove}
-        aria-label={removing ? "Removing assignment" : "Remove assignment"}
+        aria-label={removing ? "Премахване на разпределението" : "Премахни разпределението"}
       >
         <Trash2 className="h-4 w-4 text-destructive" />
       </Button>

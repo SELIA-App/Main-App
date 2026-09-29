@@ -45,13 +45,13 @@ import { parseChoices } from "@/lib/choices";
 
 const schema = z.object({
   transportationType: z.enum(["organized_sofia", "organized_plovdiv"]),
-  label: z.string().trim().min(1, "Enter the question").max(200),
+  label: z.string().trim().min(1, "Въведете въпрос").max(200),
   required: z.boolean(),
-  sortOrder: z.string().regex(/^-?\d+$/, "Order must be a whole number"),
+  sortOrder: z.string().regex(/^-?\d+$/, "Поредността трябва да е цяло число"),
   choices: z
     .string()
-    .refine((raw) => parseChoices(raw).length >= 1, "Enter at least one choice")
-    .refine((raw) => parseChoices(raw).length <= 30, "At most 30 choices"),
+    .refine((raw) => parseChoices(raw).length >= 1, "Въведете поне един отговор")
+    .refine((raw) => parseChoices(raw).length <= 30, "Може да има най-много 30 отговора"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -113,7 +113,7 @@ export function TransportOptionGroupDialog({
       choices: parseChoices(values.choices),
     };
     const onSuccess = () => {
-      toast.success(editing ? "Question updated" : "Question added");
+      toast.success(editing ? "Въпросът е обновен" : "Въпросът е добавен");
       onOpenChange(false);
     };
     if (group) {
@@ -129,10 +129,10 @@ export function TransportOptionGroupDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit question" : "Add question"}</DialogTitle>
+          <DialogTitle>{editing ? "Редактиране на въпрос" : "Добавяне на въпрос"}</DialogTitle>
           <DialogDescription>
-            Participants who pick this route answer it during registration.
-            Existing answers are kept verbatim even if you change the choices.
+            Участниците, избрали този маршрут, отговарят на въпроса при регистрация.
+            Вече дадените отговори се запазват, дори ако промените опциите.
           </DialogDescription>
         </DialogHeader>
 
@@ -143,7 +143,7 @@ export function TransportOptionGroupDialog({
               name="transportationType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Route</FormLabel>
+                  <FormLabel>Маршрут</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -168,7 +168,7 @@ export function TransportOptionGroupDialog({
               name="label"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Question</FormLabel>
+                  <FormLabel>Въпрос</FormLabel>
                   <FormControl>
                     <Input placeholder="Кога пристигаш в Пловдив?" {...field} />
                   </FormControl>
@@ -182,7 +182,7 @@ export function TransportOptionGroupDialog({
               name="choices"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Choices</FormLabel>
+                  <FormLabel>Възможни отговори</FormLabel>
                   <FormControl>
                     <Textarea
                       rows={5}
@@ -190,7 +190,7 @@ export function TransportOptionGroupDialog({
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription>One choice per line, in display order.</FormDescription>
+                  <FormDescription>Въвеждайте по един отговор на ред, в реда на показване.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -202,11 +202,11 @@ export function TransportOptionGroupDialog({
                 name="sortOrder"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Order</FormLabel>
+                    <FormLabel>Поредност</FormLabel>
                     <FormControl>
                       <Input type="number" step={1} {...field} />
                     </FormControl>
-                    <FormDescription>Lower numbers are asked first.</FormDescription>
+                    <FormDescription>Въпросите с по-малък номер се задават първи.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -223,8 +223,8 @@ export function TransportOptionGroupDialog({
                       />
                     </FormControl>
                     <div className="space-y-1 leading-none">
-                      <FormLabel>Required</FormLabel>
-                      <FormDescription>Must be answered to register.</FormDescription>
+                      <FormLabel>Задължителен</FormLabel>
+                      <FormDescription>Трябва да се отговори, за да се завърши регистрацията.</FormDescription>
                     </div>
                   </FormItem>
                 )}
@@ -233,10 +233,10 @@ export function TransportOptionGroupDialog({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
+                Отказ
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : editing ? "Save" : "Add"}
+                {pending ? "Запазване…" : editing ? "Запази" : "Добави"}
               </Button>
             </DialogFooter>
           </form>
