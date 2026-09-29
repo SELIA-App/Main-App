@@ -162,7 +162,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     expect(body.statistics.summary.totalParticipants).toBe(105);
     expect(body.statistics.participants).toHaveLength(105);
     expect(body.statistics.participants[0].isConfirmed).toBe(true);
-    expect(body.statistics.participants[0].category).toBe("teacher");
+    expect(body.statistics.participants[0].category).toBe("Учител");
 
     const participant = body.statistics.participants[0];
     expect(Object.keys(participant).sort()).toEqual(
