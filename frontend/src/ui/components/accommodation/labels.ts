@@ -113,31 +113,47 @@ export function payerSummary(payment: PaymentLike): string {
     : "—";
 }
 
-/**
- * The first invoice-details block on the registration (`all`, then
- * `accommodation`, then `transport`) that has any field filled in — the
- * company the invoice is issued to. `null` when no invoice was requested.
- */
-export function invoiceDetailsOf(payment: PaymentLike): {
+export type InvoiceDetails = {
   eik: string | null;
   name: string | null;
   address: string | null;
   vat: string | null;
   mol: string | null;
-} | null {
-  for (const info of [payment?.all, payment?.accommodation, payment?.transport]) {
-    const d = info?.invoiceDetails;
-    if (d && (d.eik || d.name || d.address || d.vat || d.mol)) {
-      return {
-        eik: d.eik ?? null,
-        name: d.name ?? null,
-        address: d.address ?? null,
-        vat: d.vat ?? null,
-        mol: d.mol ?? null,
-      };
-    }
+};
+
+function invoiceOf(info: PaymentInfoLike): InvoiceDetails | null {
+  const d = info?.invoiceDetails;
+  if (!d || !(d.eik || d.name || d.address || d.vat || d.mol)) return null;
+  return {
+    eik: d.eik ?? null,
+    name: d.name ?? null,
+    address: d.address ?? null,
+    vat: d.vat ?? null,
+    mol: d.mol ?? null,
+  };
+}
+
+/**
+ * The invoice details for each service, from `registration.payment`. The
+ * register form stores either one `all` answer (`shared`: the same details
+ * cover accommodation and transport) or separate `accommodation`/`transport`
+ * answers, each with its own details — possibly two different companies. A
+ * service is `null` when no invoice was requested for it.
+ */
+export function invoicesOf(payment: PaymentLike): {
+  shared: boolean;
+  accommodation: InvoiceDetails | null;
+  transport: InvoiceDetails | null;
+} {
+  if (payment?.all?.payerType) {
+    const all = invoiceOf(payment.all);
+    return { shared: true, accommodation: all, transport: all };
   }
-  return null;
+  return {
+    shared: false,
+    accommodation: invoiceOf(payment?.accommodation),
+    transport: invoiceOf(payment?.transport),
+  };
 }
 
 export const TRANSACTION_LABELS: Record<string, string> = {
