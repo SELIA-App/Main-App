@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   flexRender,
@@ -14,7 +14,10 @@ import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import { useTransportOptions } from "@/application/transportOptions";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
-import type { EventParticipant, TransportOptionGroupDto } from "@/core/entities";
+import { useQueries } from "@tanstack/react-query";
+import { qk } from "@/application/queryKeys";
+import { gateways } from "@/services/container";
+import type { CategoryDto, EventParticipant, SubcategoryDto, TransportOptionGroupDto } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import {
   TSHIRT_SIZES,
@@ -159,6 +162,25 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
   const eventId = propEventId ?? operational.eventId;
   const view = useOperationalParticipants(eventId);
   const categories = useCategories(eventId);
+  const subcategoryQueries = useQueries({
+    queries: (categories.data ?? []).map((cat) => ({
+      queryKey: qk.subcategories(cat.id),
+      queryFn: () => gateways.categories.listSubcategories(cat.id),
+      enabled: Boolean(cat.id),
+    })),
+  });
+
+  const subcategoriesByCategory = useMemo(() => {
+    const map = new Map<string, SubcategoryDto[]>();
+    (categories.data ?? []).forEach((cat, index) => {
+      const q = subcategoryQueries[index];
+      if (q?.data) {
+        map.set(cat.id, q.data);
+      }
+    });
+    return map;
+  }, [categories.data, subcategoryQueries]);
+
   const me = useMe();
   const mayManage = canManageRegistrations(me.data);
   const participants = useEventParticipants(eventId, mayManage);
@@ -198,11 +220,7 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     return [...map];
   }, [all]);
 
-  const categoryName = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of categories.data ?? []) map.set(c.id, c.name);
-    return map;
-  }, [categories.data]);
+
 
   // Objects rather than tuples: `CityStatsTable` sorts via TanStack Table's
   // `accessorKey`, which needs named fields to key off. No longer pre-sorted
@@ -256,17 +274,47 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     return result;
   }, [all]);
 
+  const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
+    () => [
+      "Общо за всички хотели",
+      "Не са настанени (чакат стая)",
+      "Без настаняване (собствено)",
+    ] as const,
+    [],
+  );
+
+  const regularHotelGroups = useMemo(
+    () =>
+      hotelGroups.filter(
+        ([name]) =>
+          !BOTTOM_HOTEL_SECTION_NAMES.includes(
+            name as (typeof BOTTOM_HOTEL_SECTION_NAMES)[number],
+          ),
+      ),
+    [hotelGroups, BOTTOM_HOTEL_SECTION_NAMES],
+  );
+
+  const bottomHotelGroups = useMemo(() => {
+    const map = new Map(hotelGroups);
+    return BOTTOM_HOTEL_SECTION_NAMES.flatMap((name) => {
+      const rows = map.get(name);
+      return rows ? [[name, rows] as [string, OperationalParticipantDto[]]] : [];
+    });
+  }, [hotelGroups, BOTTOM_HOTEL_SECTION_NAMES]);
+
   // Gate on categories and the joined registrations too, not just the
   // accommodation view (matches RegistryPage's/AllDataPage's convention):
   // otherwise the category × grade matrix (and, now, По размери/По тип
   // храна) would briefly render with every value falling back to its
   // unknown bucket and flip to real data once the slower query settles.
+  const isSubcategoriesLoading = subcategoryQueries.some((q) => q.isLoading);
   if (
     !eventId ||
     view.isLoading ||
     categories.isLoading ||
     participants.isLoading ||
-    transportOptions.isLoading
+    transportOptions.isLoading ||
+    isSubcategoriesLoading
   ) {
     return <Skeleton className="h-96 w-full" />;
   }
@@ -279,80 +327,21 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         rows={all}
         fullById={fullById}
         hotelGroups={hotelGroups}
-        categoryName={categoryName}
+        categories={categories.data ?? []}
+        subcategoriesByCategory={subcategoriesByCategory}
         transportGroups={transportOptions.data ?? []}
       />
 
-      {hotelGroups.map(([name, rows]) => {
-        // `participant.gender` is the OIDC `gender` claim, passed through by
-        // Logto unmodified — NOT verified against local data (Task 11 finding
-        // #4/#6): every row in the local seed has `participant: null` (no
-        // Logto directory lookup ran), so "male"/"female" have never actually
-        // been observed here, only assumed from the OIDC convention. Anything
-        // else (including the null every seeded row resolves to) falls into
-        // "Неуточнен".
-        const male = rows.filter((r) => r.participant?.gender === "male").length;
-        const female = rows.filter((r) => r.participant?.gender === "female").length;
-
-        const buses = new Map<string, number>();
-        for (const r of rows) {
-          const k = r.bus?.name ?? "Без разпределен автобус";
-          buses.set(k, (buses.get(k) ?? 0) + 1);
-        }
-
-        const sizes = tshirtBreakdown(rows, fullById);
-        const diets = dietBreakdown(rows, fullById);
-
-        return (
-          <section key={name}>
-            <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {name}
-            </SectionLabel>
-            <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <StatCard title="Общо">
-                <p className="text-3xl font-semibold">{rows.length}</p>
-              </StatCard>
-
-              <StatCard title="По пол">
-                <dl className="space-y-1 text-sm">
-                  <Row label={GENDER_LABELS.male} value={male} />
-                  <Row label={GENDER_LABELS.female} value={female} />
-                  <Row label="Неуточнен" value={rows.length - male - female} />
-                </dl>
-              </StatCard>
-
-              <StatCard title="По размери">
-                <dl className="space-y-1 text-sm">
-                  {TSHIRT_SIZES.map((size) => (
-                    <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
-                  ))}
-                  <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
-                </dl>
-              </StatCard>
-
-              <StatCard title="Храна">
-                <dl className="space-y-1 text-sm">
-                  <Row label="Месо" value={diets.omnivore + diets.no_pork} />
-                  <Row label="Вегетарианско" value={diets.vegetarian} />
-                  <Row label={NO_DIET} value={diets.unspecified} />
-                </dl>
-              </StatCard>
-
-              <StatCard title="Разпределение по автобус">
-                <dl className="space-y-1 text-sm">
-                  {[...buses].map(([k, v]) => (
-                    <Row key={k} label={k} value={v} />
-                  ))}
-                </dl>
-              </StatCard>
-
-              <StatCard title="Категории и класове">
-                <CategoryGradeMatrix rows={rows} categoryName={categoryName} />
-              </StatCard>
-            </div>
-          </section>
-        );
-      })}
+      {regularHotelGroups.map(([name, rows]) => (
+        <HotelSection
+          key={name}
+          name={name}
+          rows={rows}
+          fullById={fullById}
+          categories={categories.data ?? []}
+          subcategoriesByCategory={subcategoriesByCategory}
+        />
+      ))}
 
       <section>
         <SectionLabel className="inline-flex items-baseline gap-2 normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
@@ -377,7 +366,98 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         </SectionLabel>
         <RegistrationTimeline data={timeline} />
       </section>
+
+      {bottomHotelGroups.map(([name, rows]) => (
+        <HotelSection
+          key={name}
+          name={name}
+          rows={rows}
+          fullById={fullById}
+          categories={categories.data ?? []}
+          subcategoriesByCategory={subcategoriesByCategory}
+        />
+      ))}
     </div>
+  );
+}
+
+function HotelSection({
+  name,
+  rows,
+  fullById,
+  categories,
+  subcategoriesByCategory,
+}: {
+  name: string;
+  rows: OperationalParticipantDto[];
+  fullById: Map<string, EventParticipant>;
+  categories: CategoryDto[];
+  subcategoriesByCategory: Map<string, SubcategoryDto[]>;
+}) {
+  const male = rows.filter((r) => r.participant?.gender === "male").length;
+  const female = rows.filter((r) => r.participant?.gender === "female").length;
+
+  const buses = new Map<string, number>();
+  for (const r of rows) {
+    const k = r.bus?.name ?? "Без разпределен автобус";
+    buses.set(k, (buses.get(k) ?? 0) + 1);
+  }
+
+  const sizes = tshirtBreakdown(rows, fullById);
+  const diets = dietBreakdown(rows, fullById);
+
+  return (
+    <section key={name}>
+      <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
+        {name}
+      </SectionLabel>
+      <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Общо">
+          <p className="text-3xl font-semibold">{rows.length}</p>
+        </StatCard>
+
+        <StatCard title="По пол">
+          <dl className="space-y-1 text-sm">
+            <Row label={GENDER_LABELS.male} value={male} />
+            <Row label={GENDER_LABELS.female} value={female} />
+            <Row label="Неуточнен" value={rows.length - male - female} />
+          </dl>
+        </StatCard>
+
+        <StatCard title="По размери">
+          <dl className="space-y-1 text-sm">
+            {TSHIRT_SIZES.map((size) => (
+              <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
+            ))}
+            <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
+          </dl>
+        </StatCard>
+
+        <StatCard title="Храна">
+          <dl className="space-y-1 text-sm">
+            <Row label="Месо" value={diets.omnivore + diets.no_pork} />
+            <Row label="Вегетарианско" value={diets.vegetarian} />
+            <Row label={NO_DIET} value={diets.unspecified} />
+          </dl>
+        </StatCard>
+
+        <StatCard title="Разпределение по автобус">
+          <dl className="space-y-1 text-sm">
+            {[...buses].map(([k, v]) => (
+              <Row key={k} label={k} value={v} />
+            ))}
+          </dl>
+        </StatCard>
+
+        <StatCard title="Категории и класове" className="md:col-span-2 xl:col-span-4">
+          <CategoryGradeTable
+            rows={rows}
+            categories={categories}
+            subcategoriesByCategory={subcategoriesByCategory}
+          />
+        </StatCard>
+      </div>
+    </section>
   );
 }
 
@@ -676,9 +756,17 @@ function SchoolStatsTable({ data }: { data: SchoolStat[] }) {
   );
 }
 
-function StatCard({ title, children }: { title: string; children: ReactNode }) {
+function StatCard({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className={`rounded-lg border border-border bg-card p-4 ${className ?? ""}`.trim()}>
       <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground">
         {title}
       </h3>
@@ -696,13 +784,15 @@ function EventSummary({
   rows,
   fullById,
   hotelGroups,
-  categoryName,
+  categories,
+  subcategoriesByCategory,
   transportGroups,
 }: {
   rows: OperationalParticipantDto[];
   fullById: Map<string, EventParticipant>;
   hotelGroups: [string, OperationalParticipantDto[]][];
-  categoryName: Map<string, string>;
+  categories: CategoryDto[];
+  subcategoriesByCategory: Map<string, SubcategoryDto[]>;
   transportGroups: TransportOptionGroupDto[];
 }) {
   const grades = gradeCountMap();
@@ -761,34 +851,7 @@ function EventSummary({
       label: grade === null ? "Без клас" : `${grade}. клас`,
       value,
     }));
-  const categoryCounts = new Map<
-    string,
-    { name: string; total: number; grades: Map<number | null, number> }
-  >();
-  for (const [id, name] of categoryName) {
-    categoryCounts.set(id, { name, total: 0, grades: gradeCountMap() });
-  }
-  for (const row of rows) {
-    const id = row.registration.categoryId ?? "uncategorized";
-    const category =
-      categoryCounts.get(id) ??
-      { name: "Без категория", total: 0, grades: gradeCountMap() };
-    category.total += 1;
-    const grade = row.registration.grade;
-    category.grades.set(grade, (category.grades.get(grade) ?? 0) + 1);
-    categoryCounts.set(id, category);
-  }
-  const categoryStats = [...categoryCounts.values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "bg"))
-    .map((category) => ({
-      ...category,
-      gradeItems: [...category.grades]
-        .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
-        .map(([grade, value]) => ({
-          label: grade === null ? "Без клас" : `${grade}. клас`,
-          value,
-        })),
-    }));
+
   const transportOptionItems = [...transportGroups]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .flatMap((group) =>
@@ -919,7 +982,21 @@ function EventSummary({
           )}
         </div>
       </div>
-      <CategorySummary categories={categoryStats} />
+      <div className="border-l-2 border-primary/70 pl-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Категории и класове</h3>
+          <span className="text-sm font-semibold text-muted-foreground">
+            Общо {rows.length}
+          </span>
+        </div>
+        <div className="mt-3 overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card">
+          <CategoryGradeTable
+            rows={rows}
+            categories={categories}
+            subcategoriesByCategory={subcategoriesByCategory}
+          />
+        </div>
+      </div>
     </section>
   );
 }
@@ -995,135 +1072,321 @@ function SummaryRow({
   );
 }
 
-function CategorySummary({
-  categories,
-}: {
-  categories: Array<{
-    name: string;
-    total: number;
-    gradeItems: { label: string; value: number }[];
-  }>;
-}) {
-  return (
-    <div className="border-l-2 border-primary/70 pl-4">
-      <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Категории</h3>
-      {categories.length ? (
-        <div className="mt-2 grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
-          {categories.map((category) => (
-            <div key={category.name} className="rounded-r-lg border border-l-0 border-border bg-card px-4">
-              <div className="flex items-baseline justify-between gap-3 py-3">
-                <h4 className="font-semibold">{category.name}</h4>
-                <span className="text-lg font-bold leading-none tabular-nums">
-                  {category.total}
-                </span>
-              </div>
-              {category.gradeItems.length ? (
-                <dl className="divide-y divide-border/70 border-t border-border">
-                  {category.gradeItems.map(({ label, value }) => (
-                    <SummaryRow key={label} label={label} value={value} />
-                  ))}
-                </dl>
-              ) : (
-                <p className="border-t border-border py-3 text-sm text-muted-foreground">
-                  Няма участници.
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm text-muted-foreground">Няма категории.</p>
-      )}
-    </div>
-  );
+interface TopSegment {
+  type: "group" | "single";
+  name?: string;
+  colSpan: number;
+  count: number;
+  key: string;
 }
 
-/**
- * `Категории и класове` — a category × grade matrix (spec §4.8), replacing
- * what used to be a flat per-category count. `registration.grade` (a numeric
- * grade level, or `null`) is the column axis; category name (joined from
- * `useCategories`, same as the rest of this page) is the row axis. Both axes
- * get an explicit unknown bucket (`—`) rather than dropping rows with no
- * category or no grade — consistent with this page's other tables (`Без
- * автобус`, city's `Неуточнен`).
- */
-function CategoryGradeMatrix({
+function buildTopSegments(
+  gradeColumns: string[],
+  catSubs: SubcategoryDto[],
+  catRows: OperationalParticipantDto[],
+): TopSegment[] {
+  const subRanges = catSubs
+    .map((s) => {
+      let min = s.minGrade;
+      let max = s.maxGrade;
+      if (min == null || max == null) {
+        const m = s.name.match(/(\d+)\s*[-–]\s*(\d+)/);
+        if (m) {
+          min = min ?? parseInt(m[1], 10);
+          max = max ?? parseInt(m[2], 10);
+        }
+      }
+      return {
+        sub: s,
+        min: min ?? -Infinity,
+        max: max ?? Infinity,
+      };
+    })
+    .sort((a, b) => a.min - b.min);
+
+  const segments: TopSegment[] = [];
+  let i = 0;
+  while (i < gradeColumns.length) {
+    const col = gradeColumns[i];
+    const gradeNum = col !== UNKNOWN_GRADE && !Number.isNaN(Number(col)) ? Number(col) : null;
+    const matchingRange =
+      gradeNum !== null ? subRanges.find((r) => gradeNum >= r.min && gradeNum <= r.max) : null;
+
+    if (matchingRange) {
+      let span = 1;
+      while (i + span < gradeColumns.length) {
+        const nextCol = gradeColumns[i + span];
+        const nextNum =
+          nextCol !== UNKNOWN_GRADE && !Number.isNaN(Number(nextCol)) ? Number(nextCol) : null;
+        if (nextNum !== null && nextNum >= matchingRange.min && nextNum <= matchingRange.max) {
+          span++;
+        } else {
+          break;
+        }
+      }
+
+      const groupSub = matchingRange.sub;
+      const count = catRows.filter(
+        (r) =>
+          r.registration.subcategoryId === groupSub.id ||
+          (r.registration.grade !== null &&
+            r.registration.grade >= matchingRange.min &&
+            r.registration.grade <= matchingRange.max),
+      ).length;
+
+      segments.push({
+        type: "group",
+        name: groupSub.name,
+        colSpan: span,
+        count,
+        key: `group-${groupSub.id}-${col}`,
+      });
+      i += span;
+    } else {
+      const count = catRows.filter((r) =>
+        col === UNKNOWN_GRADE ? r.registration.grade === null : String(r.registration.grade) === col,
+      ).length;
+
+      segments.push({
+        type: "single",
+        colSpan: 1,
+        count,
+        key: `single-${col}`,
+      });
+      i++;
+    }
+  }
+
+  return segments;
+}
+
+function CategoryGradeTable({
   rows,
-  categoryName,
+  categories,
+  subcategoriesByCategory,
 }: {
   rows: OperationalParticipantDto[];
-  categoryName: Map<string, string>;
+  categories: CategoryDto[];
+  subcategoriesByCategory: Map<string, SubcategoryDto[]>;
 }) {
-  const counts = new Map<string, Map<string, number>>();
   const grades = new Set<string>(STANDARD_GRADES.map(String));
-
-  for (const name of categoryName.values()) {
-    counts.set(name, new Map(STANDARD_GRADES.map((grade) => [String(grade), 0])));
-  }
+  let hasUnknownGrade = false;
 
   for (const r of rows) {
-    const category = r.registration.categoryId
-      ? categoryName.get(r.registration.categoryId) ?? "—"
-      : "—";
-    const grade =
-      r.registration.grade !== null ? String(r.registration.grade) : UNKNOWN_GRADE;
-    grades.add(grade);
-    const byGrade =
-      counts.get(category) ??
-      new Map(STANDARD_GRADES.map((knownGrade) => [String(knownGrade), 0]));
-    byGrade.set(grade, (byGrade.get(grade) ?? 0) + 1);
-    counts.set(category, byGrade);
+    if (r.registration.grade !== null) {
+      grades.add(String(r.registration.grade));
+    } else {
+      hasUnknownGrade = true;
+    }
   }
 
-  const categories = [...counts.keys()].sort((a, b) => a.localeCompare(b, "bg"));
-  const gradeColumns = [...grades].sort((a, b) => {
-    if (a === UNKNOWN_GRADE) return 1;
-    if (b === UNKNOWN_GRADE) return -1;
-    return Number(a) - Number(b);
-  });
-
-  if (categories.length === 0) {
-    return <p className="text-sm text-muted-foreground">Няма данни.</p>;
+  const gradeColumns = [...grades].sort((a, b) => Number(a) - Number(b));
+  if (hasUnknownGrade) {
+    gradeColumns.push(UNKNOWN_GRADE);
   }
+
+  const categoryList = useMemo(() => {
+    const sorted = [...categories].sort((a, b) => a.name.localeCompare(b.name, "bg"));
+    const hasUncategorized = rows.some((r) => !r.registration.categoryId);
+    return {
+      list: sorted,
+      hasUncategorized,
+    };
+  }, [categories, rows]);
+
+  if (categoryList.list.length === 0 && !categoryList.hasUncategorized) {
+    return <p className="p-4 text-sm text-muted-foreground">Няма категории.</p>;
+  }
+
+  const rowData = [
+    ...categoryList.list.map((cat) => {
+      const catRows = rows.filter((r) => r.registration.categoryId === cat.id);
+      const catSubs = subcategoriesByCategory.get(cat.id) ?? [];
+      const gradeCounts = new Map<string, number>();
+      for (const g of gradeColumns) {
+        const c = catRows.filter((r) =>
+          g === UNKNOWN_GRADE ? r.registration.grade === null : String(r.registration.grade) === g,
+        ).length;
+        gradeCounts.set(g, c);
+      }
+      const topSegments = buildTopSegments(gradeColumns, catSubs, catRows);
+      return {
+        id: cat.id,
+        name: cat.name,
+        total: catRows.length,
+        hasGroups: catSubs.length > 0,
+        gradeCounts,
+        topSegments,
+      };
+    }),
+    ...(categoryList.hasUncategorized
+      ? (() => {
+          const catRows = rows.filter((r) => !r.registration.categoryId);
+          const gradeCounts = new Map<string, number>();
+          for (const g of gradeColumns) {
+            const c = catRows.filter((r) =>
+              g === UNKNOWN_GRADE ? r.registration.grade === null : String(r.registration.grade) === g,
+            ).length;
+            gradeCounts.set(g, c);
+          }
+          return [
+            {
+              id: "uncategorized",
+              name: "Без категория",
+              total: catRows.length,
+              hasGroups: false,
+              gradeCounts,
+              topSegments: [],
+            },
+          ];
+        })()
+      : []),
+  ];
+
+  // Column totals across all categories for each grade
+  const gradeTotals = new Map<string, number>();
+  for (const g of gradeColumns) {
+    const sum = rowData.reduce((acc, r) => acc + (r.gradeCounts.get(g) ?? 0), 0);
+    gradeTotals.set(g, sum);
+  }
+  const grandTotal = rowData.reduce((acc, r) => acc + r.total, 0);
 
   return (
     <div className="overflow-x-auto">
-      <table className="text-sm">
-        <thead>
-          <tr>
-            <th className="pr-3 text-left text-xs font-semibold text-muted-foreground">
+      <table className="w-full border-collapse text-base">
+        <thead className="bg-muted">
+          <tr className="border-b border-border">
+            <th className="border-r border-border/60 px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Категория
             </th>
             {gradeColumns.map((g) => (
               <th
                 key={g}
-                className="px-2 text-right text-xs font-semibold text-muted-foreground"
+                className="border-r border-border/60 px-3.5 py-3 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap"
               >
-                {g === UNKNOWN_GRADE ? g : `${g} клас`}
+                {g === UNKNOWN_GRADE ? "Без клас" : `${g}. клас`}
               </th>
             ))}
-            <th className="pl-2 text-right text-xs font-semibold text-muted-foreground">
+            <th className="px-4 py-3 text-right text-xs font-bold text-foreground uppercase tracking-wider whitespace-nowrap">
               Общо
             </th>
           </tr>
         </thead>
-        <tbody>
-          {categories.map((category) => {
-            const byGrade = counts.get(category) ?? new Map<string, number>();
-            const total = [...byGrade.values()].reduce((a, b) => a + b, 0);
+        <tbody className="divide-y divide-border/60">
+          {rowData.map((row, idx) => {
+            const isEven = idx % 2 === 0;
+            // Alternating zebra background matching the page theme
+            const zebraClass = isEven
+              ? "bg-muted/35 hover:bg-muted/50"
+              : "bg-card hover:bg-muted/40";
+
+            if (row.hasGroups) {
+              return (
+                <Fragment key={row.id}>
+                  {/* Top sub-row: Grade Groups / merged cells */}
+                  <tr className={`${zebraClass} transition-colors`}>
+                    <td
+                      rowSpan={2}
+                      className="border-r border-border/70 px-4 py-2.5 text-base font-semibold text-foreground align-middle whitespace-nowrap"
+                    >
+                      {row.name}
+                    </td>
+                    {row.topSegments.map((seg) => {
+                      if (seg.type === "group") {
+                        return (
+                          <td
+                            key={seg.key}
+                            colSpan={seg.colSpan}
+                            className={`border-x-2 border-foreground/35 border-b-0 px-3.5 py-2 text-center font-bold text-base text-foreground tabular-nums ${
+                              isEven ? "bg-muted/70" : "bg-muted/40"
+                            }`}
+                            title={`Група ${seg.name}: ${seg.count}`}
+                          >
+                            {seg.count}
+                          </td>
+                        );
+                      }
+                      return (
+                        <td
+                          key={seg.key}
+                          className="border-r border-b-0 px-3.5 py-2 text-right text-base text-muted-foreground/50 tabular-nums"
+                        >
+                          {seg.count}
+                        </td>
+                      );
+                    })}
+                    <td
+                      rowSpan={2}
+                      className="border-l border-border/70 px-4 py-2.5 text-right text-base font-bold text-foreground align-middle tabular-nums"
+                    >
+                      {row.total}
+                    </td>
+                  </tr>
+
+                  {/* Bottom sub-row: Individual class counts */}
+                  <tr className={`${zebraClass} transition-colors`}>
+                    {gradeColumns.map((g) => {
+                      const count = row.gradeCounts.get(g) ?? 0;
+                      return (
+                        <td
+                          key={g}
+                          className={`border-r border-border/40 px-3.5 py-2 text-right text-base tabular-nums ${
+                            count > 0 ? "font-semibold text-foreground" : "text-muted-foreground/60"
+                          }`}
+                        >
+                          {count}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </Fragment>
+              );
+            }
+
+            // Categories without groups (single row)
             return (
-              <tr key={category} className="border-t border-border">
-                <td className="whitespace-nowrap pr-3 py-1">{category}</td>
-                {gradeColumns.map((g) => (
-                  <td key={g} className="px-2 py-1 text-right text-muted-foreground">
-                    {byGrade.get(g) ?? 0}
-                  </td>
-                ))}
-                <td className="pl-2 py-1 text-right font-medium">{total}</td>
+              <tr key={row.id} className={`${zebraClass} transition-colors`}>
+                <td className="border-r border-border/70 px-4 py-2.5 text-base font-semibold text-foreground whitespace-nowrap">
+                  {row.name}
+                </td>
+                {gradeColumns.map((g) => {
+                  const count = row.gradeCounts.get(g) ?? 0;
+                  return (
+                    <td
+                      key={g}
+                      className={`border-r border-border/40 px-3.5 py-2.5 text-right text-base tabular-nums ${
+                        count > 0 ? "font-semibold text-foreground" : "text-muted-foreground/60"
+                      }`}
+                    >
+                      {count}
+                    </td>
+                  );
+                })}
+                <td className="border-l border-border/70 px-4 py-2.5 text-right text-base font-bold text-foreground tabular-nums">
+                  {row.total}
+                </td>
               </tr>
             );
           })}
         </tbody>
+        <tfoot className="border-t-2 border-border bg-muted/60 font-semibold">
+          <tr>
+            <td className="border-r border-border/70 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Общо
+            </td>
+            {gradeColumns.map((g) => (
+              <td
+                key={g}
+                className="border-r border-border/40 px-3.5 py-3 text-right text-base font-bold tabular-nums text-foreground"
+              >
+                {gradeTotals.get(g) ?? 0}
+              </td>
+            ))}
+            <td className="border-l border-border/70 px-4 py-3 text-right text-lg font-black tabular-nums text-foreground">
+              {grandTotal}
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   );
