@@ -91,7 +91,13 @@
 .dashboard-filters button:hover { color: var(--dashboard-blue); background: var(--dashboard-blue-soft); }
 .dashboard-filters button[aria-pressed='true'] { background: var(--dashboard-blue); border-color: var(--dashboard-blue); color: var(--dashboard-action-ink); box-shadow: 0 2px 3px #20324a05; }
 .dashboard-registrations .dashboard-filters button:hover { color: var(--dashboard-purple); background: var(--dashboard-purple-soft); }
-.dashboard-registrations .dashboard-filters button[aria-pressed='true'] { background: var(--dashboard-purple); border-color: var(--dashboard-purple); }
+.dashboard-registrations .dashboard-filters button[aria-pressed='true'],
+.dashboard-registrations .dashboard-filters button[aria-pressed='true']:hover,
+.dashboard-registrations .dashboard-filters button[aria-pressed='true']:focus-visible {
+  background: var(--dashboard-purple);
+  border-color: var(--dashboard-purple);
+  color: var(--dashboard-action-ink);
+}
 .dashboard-registration-list { display: grid; gap: 1rem; }
 .dashboard-registration { min-width: 0; border: 1px solid var(--dashboard-border); border-radius: 16px; padding: 1.4rem; background: var(--dashboard-surface); }
 .dashboard-registration-top { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .85rem; }
