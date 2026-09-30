@@ -90,9 +90,9 @@ and a 10–500 character deletion reason. The use case re-checks the confirmatio
 against the stored event inside a serializable transaction before deleting.
 
 `GET /events/:idOrSlug/statistics` is public and is the only endpoint that
-exposes registration data without a token. It projects `confirmed` and
-`waitlisted` registrations, excludes cancelled ones, and marks each row with
-`isConfirmed`.
+exposes registration data without a token. It projects all registrations
+(including waitlisted and cancelled ones, marked with `isConfirmed: false`),
+counts bus drivers as chaperones, and marks each row with `isConfirmed`.
 
 `GET /accounts/empty` lists Logto accounts with no registration for any event.
 A subject is considered registered if it appears as either the participant or

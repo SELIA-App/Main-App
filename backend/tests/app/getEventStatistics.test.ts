@@ -186,7 +186,7 @@ function fixture(options: FixtureOptions = {}) {
 }
 
 describe("getEventStatisticsFn", () => {
-  test("derives every statistic and row from active registrations only", async () => {
+  test("derives every statistic and row from all registrations including cancelled", async () => {
     const programming = category("category-programming", "Програмиране");
     const art = category("category-art", "Изкуство");
     const registrations = [
@@ -236,6 +236,11 @@ describe("getEventStatisticsFn", () => {
         "Веселина",
         "Тодорова",
       ),
+      "subject-cancelled": profile(
+        "subject-cancelled",
+        "Георги",
+        "Димитров",
+      ),
     };
     const { dependencies } = fixture({
       registrations,
@@ -260,23 +265,23 @@ describe("getEventStatisticsFn", () => {
       slug: "sastezanie",
     });
     expect(result.summary).toEqual({
-      totalParticipants: 5,
-      schoolCount: 3,
-      settlementCount: 4,
+      totalParticipants: 6,
+      schoolCount: 4,
+      settlementCount: 5,
     });
     expect(result.byRole).toEqual([
-      { role: "student", count: 1 },
+      { role: "student", count: 2 },
       { role: "teacher", count: 1 },
       { role: "director", count: 1 },
       { role: "parent", count: 1 },
       { role: "chaperone", count: 1 },
-      { role: "driver", count: 0 },
     ]);
     expect(result.bySettlement).toEqual([
       { settlement: "София", count: 2 },
       { settlement: "Асеновград", count: 1 },
       { settlement: "Бургас", count: 1 },
       { settlement: "Варна", count: 1 },
+      { settlement: "Пловдив", count: 1 },
     ]);
     expect(result.categories).toEqual([
       {
@@ -289,16 +294,16 @@ describe("getEventStatisticsFn", () => {
       },
       {
         name: "Изкуство",
-        total: 0,
-        gradeGroups: [{ name: "Всички класове", count: 0 }],
+        total: 1,
+        gradeGroups: [{ name: "Всички класове", count: 1 }],
       },
     ]);
     expect(
       result.participants.map((participant) => participant.givenName),
-    ).toEqual(["Анна", "Борис", "Борис", "Веселина", "Яна"]);
+    ).toEqual(["Анна", "Борис", "Борис", "Веселина", "Георги", "Яна"]);
     expect(
       result.participants.map((participant) => participant.category),
-    ).toEqual(["Родител", "Директор", "Учител", "Придружител", "Програмиране"]);
+    ).toEqual(["Родител", "Директор", "Учител", "Придружител", "Изкуство", "Програмиране"]);
     expect(result.participants[1]?.familyName).toBe("Ангелов");
     expect(result.participants[2]?.familyName).toBe("Борисов");
     expect(
@@ -326,18 +331,26 @@ describe("getEventStatisticsFn", () => {
       category: "Придружител",
       isConfirmed: false,
     });
+    // The cancelled student is counted, but marked as not confirmed.
+    expect(
+      result.participants.find((row) => row.familyName === "Димитров"),
+    ).toEqual({
+      givenName: "Георги",
+      middleName: null,
+      familyName: "Димитров",
+      settlement: "Пловдив",
+      grade: null,
+      category: "Изкуство",
+      isConfirmed: false,
+    });
     expect(
       result.participants.find((row) => row.givenName === "Яна")?.middleName,
     ).toBe("Б.");
     expect(
       result.participants
-        .filter((row) => row.familyName !== "Тодорова")
+        .filter((row) => row.familyName !== "Тодорова" && row.familyName !== "Димитров")
         .every((row) => row.isConfirmed),
     ).toBe(true);
-    // The cancelled student is not counted.
-    expect(
-      result.participants.some((row) => row.settlement === "Пловдив"),
-    ).toBe(false);
 
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("Борисовна");
@@ -408,7 +421,6 @@ describe("getEventStatisticsFn", () => {
       { role: "director", count: 0 },
       { role: "parent", count: 0 },
       { role: "chaperone", count: 0 },
-      { role: "driver", count: 0 },
     ]);
     expect(result.bySettlement).toEqual([{ settlement: "София", count: 2 }]);
     expect(result.categories).toEqual([
@@ -599,7 +611,7 @@ describe("getEventStatisticsFn", () => {
     expect(artStats?.gradeGroups[0]?.count).toBe(0);
   });
 
-  test("cold request: bounds lookups while returning all 400 active participants", async () => {
+  test("cold request: bounds lookups while returning all 402 participants including waitlisted and cancelled", async () => {
     let inFlight = 0;
     let peakConcurrency = 0;
     const lookedUpSubjects: string[] = [];
@@ -633,15 +645,20 @@ describe("getEventStatisticsFn", () => {
       dependencies,
     );
 
-    expect(result.summary.totalParticipants).toBe(401);
-    expect(result.participants).toHaveLength(401);
-    expect(lookedUpSubjects).toHaveLength(401);
-    expect(new Set(lookedUpSubjects).size).toBe(401);
+    expect(result.summary.totalParticipants).toBe(402);
+    expect(result.participants).toHaveLength(402);
+    expect(lookedUpSubjects).toHaveLength(402);
+    expect(new Set(lookedUpSubjects).size).toBe(402);
     expect(lookedUpSubjects).toContain("subject-waitlisted");
-    expect(lookedUpSubjects).not.toContain("subject-cancelled");
+    expect(lookedUpSubjects).toContain("subject-cancelled");
     expect(
       result.participants.find(
         (participant) => participant.givenName === "Име-subject-waitlisted",
+      )?.isConfirmed,
+    ).toBe(false);
+    expect(
+      result.participants.find(
+        (participant) => participant.givenName === "Име-subject-cancelled",
       )?.isConfirmed,
     ).toBe(false);
     expect(peakConcurrency).toBeLessThanOrEqual(15);
@@ -653,14 +670,10 @@ describe("getEventStatisticsFn", () => {
     );
   });
 
-  test("performs no directory lookups when there are no active registrations", async () => {
+  test("performs no directory lookups when there are no registrations", async () => {
     let calls = 0;
     const { dependencies } = fixture({
-      registrations: [
-        registration("cancelled", "student", {
-          status: "cancelled_by_participant",
-        }),
-      ],
+      registrations: [],
     });
     dependencies.participantDirectory = {
       findById: async () => {
@@ -676,6 +689,65 @@ describe("getEventStatisticsFn", () => {
     expect(result.participants).toEqual([]);
     expect(result.summary.totalParticipants).toBe(0);
     expect(calls).toBe(0);
+  });
+
+  test("counts driver towards chaperone in byRole and displays driver with chaperone role", async () => {
+    const driver = registration("driver-1", "driver", {
+      status: "confirmed",
+      settlement: "София",
+    });
+    const chaperone = registration("chaperone-1", "chaperone", {
+      status: "confirmed",
+      settlement: "Пловдив",
+    });
+    const waitlistedDriver = registration("driver-2", "driver", {
+      status: "waitlisted",
+      settlement: "Варна",
+    });
+    const cancelledDriver = registration("driver-3", "driver", {
+      status: "cancelled_by_admin",
+      settlement: "Бургас",
+    });
+
+    const { dependencies } = fixture({
+      registrations: [driver, chaperone, waitlistedDriver, cancelledDriver],
+      profiles: {
+        "subject-driver-1": profile("subject-driver-1", "Димитър", "Шофьоров"),
+        "subject-chaperone-1": profile("subject-chaperone-1", "Петър", "Придружителев"),
+        "subject-driver-2": profile("subject-driver-2", "Иван", "Втори"),
+        "subject-driver-3": profile("subject-driver-3", "Стоян", "Трети"),
+      },
+    });
+
+    const result = await getEventStatisticsFn(
+      { idOrSlug: EVENT_ID },
+      dependencies,
+    );
+
+    expect(result.summary.totalParticipants).toBe(4);
+    // driver is not returned in byRole, but counted under chaperone
+    expect(result.byRole).toEqual([
+      { role: "student", count: 0 },
+      { role: "teacher", count: 0 },
+      { role: "director", count: 0 },
+      { role: "parent", count: 0 },
+      { role: "chaperone", count: 4 },
+    ]);
+    expect(result.byRole.some((r) => (r.role as string) === "driver")).toBe(false);
+
+    // Every driver has category "Придружител"
+    for (const participant of result.participants) {
+      expect(participant.category).toBe("Придружител");
+    }
+
+    const driver1 = result.participants.find((p) => p.givenName === "Димитър");
+    expect(driver1?.isConfirmed).toBe(true);
+
+    const driver2 = result.participants.find((p) => p.givenName === "Иван");
+    expect(driver2?.isConfirmed).toBe(false);
+
+    const driver3 = result.participants.find((p) => p.givenName === "Стоян");
+    expect(driver3?.isConfirmed).toBe(false);
   });
 
   test("cold request: propagates Logto 429 Too Many Requests rate limit error", async () => {

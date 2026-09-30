@@ -5,7 +5,6 @@ import {
   type ParticipantDirectory,
   type ParticipationRole,
   type RegistrationRepository,
-  type RegistrationStatus,
   type SubcategoryRepository,
 } from "../../core";
 import { mapConcurrent } from "../shared/mapConcurrent";
@@ -44,9 +43,9 @@ export interface EventStatisticsParticipant {
   familyName: string | null;
   settlement: string | null;
   grade: number | null;
-  /** Category name for students; participation role code for everyone else. */
+  /** Category name for students; participation role name for everyone else. */
   category: string | null;
-  /** False for waitlisted registrations. */
+  /** False for waitlisted and cancelled registrations. */
   isConfirmed: boolean;
 }
 
@@ -87,17 +86,14 @@ interface Dependencies {
   participantDirectory: ParticipantDirectory;
 }
 
+// Drivers are counted towards chaperones and not returned as a separate role.
 const roles: ParticipationRole[] = [
   "student",
   "teacher",
   "director",
   "parent",
   "chaperone",
-  "driver",
 ];
-
-// Cancelled registrations are history, not participants: they are left out.
-const activeStatuses: RegistrationStatus[] = ["confirmed", "waitlisted"];
 
 function compareParticipantNames(
   left: EventStatisticsParticipant,
@@ -117,8 +113,8 @@ function compareParticipantNames(
 }
 
 /**
- * Statistics for one event. Every count and participant row comes from the same
- * registrations: `confirmed` and `waitlisted`, but not cancelled.
+ * Statistics for one event. Every count and participant row comes from all
+ * registrations: `confirmed`, `waitlisted`, and cancelled.
  */
 export async function getEventStatisticsFn(
   payload: Payload,
@@ -141,9 +137,6 @@ export async function getEventStatisticsFn(
   }
 
   const registrations = await registrationRepository.listByEvent(event.id);
-  const activeRegistrations = registrations.filter((registration) =>
-    activeStatuses.includes(registration.status),
-  );
 
   const categories = await categoryRepository.listByEvent(event.id);
   const categoryConfigurations = await Promise.all(
@@ -160,11 +153,12 @@ export async function getEventStatisticsFn(
     roles.map((role) => [role, 0]),
   );
   const settlementCounts = new Map<string, number>();
-  for (const registration of activeRegistrations) {
-    roleCounts.set(
-      registration.participationRole,
-      (roleCounts.get(registration.participationRole) ?? 0) + 1,
-    );
+  for (const registration of registrations) {
+    const role: ParticipationRole =
+      registration.participationRole === "driver"
+        ? "chaperone"
+        : registration.participationRole;
+    roleCounts.set(role, (roleCounts.get(role) ?? 0) + 1);
 
     if (registration.settlement?.trim()) {
       settlementCounts.set(
@@ -176,7 +170,7 @@ export async function getEventStatisticsFn(
 
   const categoryTotals = new Map<string, number>();
   const subcategoryCounts = new Map<string, number>();
-  for (const registration of activeRegistrations) {
+  for (const registration of registrations) {
     if (
       registration.participationRole === "student" &&
       registration.categoryId
@@ -204,7 +198,7 @@ export async function getEventStatisticsFn(
   );
 
   const participants = await mapConcurrent(
-    activeRegistrations,
+    registrations,
     PARTICIPANT_LOOKUP_CONCURRENCY,
     async (registration): Promise<EventStatisticsParticipant> => {
       const participant = await participantDirectory.findById(
@@ -227,14 +221,14 @@ export async function getEventStatisticsFn(
   return {
     event: { name: event.name, slug: event.slug },
     summary: {
-      totalParticipants: activeRegistrations.length,
+      totalParticipants: registrations.length,
       schoolCount: new Set(
-        activeRegistrations
+        registrations
           .map((registration) => registration.schoolId)
           .filter((schoolId): schoolId is string => schoolId !== null),
       ).size,
       settlementCount: new Set(
-        activeRegistrations
+        registrations
           .map((registration) => registration.settlement)
           .filter(
             (settlement): settlement is string =>
@@ -271,7 +265,10 @@ function getCategoryName(
   },
   categoryNames: Map<string, string>,
 ): string | null {
-  const roleName = registration.participationRole;
+  const roleName =
+    registration.participationRole === "driver"
+      ? "chaperone"
+      : registration.participationRole;
   if (roleName === "student") {
     return categoryNames.get(registration.categoryId ?? "") ?? null;
   }
@@ -284,8 +281,6 @@ function getCategoryName(
       return "Родител";
     case "chaperone":
       return "Придружител";
-    case "driver":
-      return "Шофьор";
     default:
       return roleName;
   }
