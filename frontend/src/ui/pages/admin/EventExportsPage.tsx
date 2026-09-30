@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
   Download,
@@ -56,6 +56,24 @@ import { cn } from "@/lib/utils";
 
 const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
 
+const PARTICIPATION_ROLES: ParticipationRole[] = [
+  "student",
+  "teacher",
+  "director",
+  "parent",
+  "chaperone",
+  "driver",
+];
+
+const PARTICIPATION_ROLE_FILTER_LABELS: Record<ParticipationRole, string> = {
+  student: "Ученици",
+  teacher: "Учители",
+  director: "Директори",
+  parent: "Родители",
+  chaperone: "Придружители",
+  driver: "Шофьори",
+};
+
 const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "code", label: "Код", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
   { id: "name", label: "Трите имена", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
@@ -87,6 +105,11 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "companyEik", label: "Фирма — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "companyName", label: "Фирма — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "companyAddress", label: "Фирма — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "companyVat", label: "Фирма — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "companyMol", label: "Фирма — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
@@ -108,6 +131,22 @@ const GUARDIAN_TYPE_LABELS: Record<string, string> = {
   parent: "Родител",
   other: "Друг придружител",
 };
+
+type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
+
+function getCompanyInvoiceValue(
+  p: EventParticipant,
+  field: CompanyInvoiceField,
+  fallback: string,
+): string {
+  const values = (["all", "accommodation", "transport"] as const)
+    .map((paymentKey) => p.registration.payment?.[paymentKey])
+    .filter((payment) => payment?.payerType === "company")
+    .map((payment) => payment?.invoiceDetails?.[field]?.trim())
+    .filter((value): value is string => Boolean(value));
+
+  return [...new Set(values)].join(" / ") || fallback;
+}
 
 function formatParticipantExportValue(
   colId: string,
@@ -207,6 +246,16 @@ function formatParticipantExportValue(
       return reg.guardianName ?? fallback;
     case "guardianPhone":
       return reg.guardianPhoneNumber ?? fallback;
+    case "companyEik":
+      return getCompanyInvoiceValue(p, "eik", fallback);
+    case "companyName":
+      return getCompanyInvoiceValue(p, "name", fallback);
+    case "companyAddress":
+      return getCompanyInvoiceValue(p, "address", fallback);
+    case "companyVat":
+      return getCompanyInvoiceValue(p, "vat", fallback);
+    case "companyMol":
+      return getCompanyInvoiceValue(p, "mol", fallback);
     case "status":
       return REGISTRATION_STATUS_LABELS[reg.status] ?? reg.status ?? fallback;
     case "attended":
@@ -258,6 +307,15 @@ export function EventExportsPage() {
     return map;
   }, [subcategoryQueries]);
 
+  const gradeGroups = useMemo(() => {
+    return categories.flatMap((category, index) =>
+      (subcategoryQueries[index]?.data ?? []).map((gradeGroup) => ({
+        ...gradeGroup,
+        categoryName: category.name,
+      })),
+    );
+  }, [categories, subcategoryQueries]);
+
   const catMap = useMemo(() => {
     return new Map(categories.map((c) => [c.id, c.name]));
   }, [categories]);
@@ -293,11 +351,34 @@ export function EventExportsPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [onlyAttended, setOnlyAttended] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedGradeGroup, setSelectedGradeGroup] = useState<string>("all");
 
   const handleToggleRole = (role: ParticipationRole) => {
-    setSelectedRoles((prev) =>
-      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
-    );
+    const next = selectedRoles.includes(role)
+      ? selectedRoles.filter((selectedRole) => selectedRole !== role)
+      : [...selectedRoles, role];
+    setSelectedRoles(next);
+    if (!next.includes("student")) setSelectedGradeGroup("all");
+  };
+
+  const availableGradeGroups = useMemo(() => {
+    return selectedCategory === "all"
+      ? gradeGroups
+      : gradeGroups.filter((gradeGroup) => gradeGroup.categoryId === selectedCategory);
+  }, [gradeGroups, selectedCategory]);
+
+  const handleCategoryChange = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    if (
+      selectedGradeGroup !== "all" &&
+      categoryId !== "all" &&
+      !gradeGroups.some(
+        (gradeGroup) =>
+          gradeGroup.id === selectedGradeGroup && gradeGroup.categoryId === categoryId,
+      )
+    ) {
+      setSelectedGradeGroup("all");
+    }
   };
 
   // Checklist Search state
@@ -438,9 +519,19 @@ export function EventExportsPage() {
       if (selectedCategory !== "all") {
         if (p.registration.categoryId !== selectedCategory) return false;
       }
+      if (selectedGradeGroup !== "all") {
+        if (p.registration.subcategoryId !== selectedGradeGroup) return false;
+      }
       return true;
     });
-  }, [participants, selectedRoles, selectedStatus, onlyAttended, selectedCategory]);
+  }, [
+    participants,
+    selectedRoles,
+    selectedStatus,
+    onlyAttended,
+    selectedCategory,
+    selectedGradeGroup,
+  ]);
 
   // Preview limit state (defaults to 10 rows for optimal performance)
   const [previewLimit, setPreviewLimit] = useState<number>(10);
@@ -476,6 +567,8 @@ export function EventExportsPage() {
           status: selectedStatus !== "all" ? [selectedStatus as RegistrationStatus] : undefined,
           attended: onlyAttended ? true : undefined,
           categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
+          subcategoryId:
+            selectedGradeGroup !== "all" ? selectedGradeGroup : undefined,
         },
       });
 
@@ -533,7 +626,36 @@ export function EventExportsPage() {
     selectedRoles.length > 0 ||
     selectedStatus !== "all" ||
     selectedCategory !== "all" ||
+    selectedGradeGroup !== "all" ||
     onlyAttended;
+
+  const [previewOverflow, setPreviewOverflow] = useState({
+    left: false,
+    right: false,
+  });
+
+  const previewScrollRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+
+    const measure = () => {
+      const maxScrollLeft = element.scrollWidth - element.clientWidth;
+      setPreviewOverflow({
+        left: element.scrollLeft > 1,
+        right: element.scrollLeft < maxScrollLeft - 1,
+      });
+    };
+
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+
+    return () => {
+      element.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
 
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
@@ -595,6 +717,7 @@ export function EventExportsPage() {
                 setSelectedRoles([]);
                 setSelectedStatus("all");
                 setSelectedCategory("all");
+                setSelectedGradeGroup("all");
                 setOnlyAttended(false);
               }}
             >
@@ -603,7 +726,7 @@ export function EventExportsPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0 items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 [&>*]:min-w-0 items-end">
           {/* Role Filter */}
           <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between">
@@ -620,39 +743,50 @@ export function EventExportsPage() {
                 size="sm"
                 variant={selectedRoles.length === 0 ? "default" : "outline"}
                 className="h-8 text-xs px-2.5"
-                onClick={() => setSelectedRoles([])}
+                onClick={() => {
+                  setSelectedRoles([]);
+                  setSelectedGradeGroup("all");
+                }}
               >
                 Всички
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("student") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("student")}
-              >
-                Ученици
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("teacher") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("teacher")}
-              >
-                Учители
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("director") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("director")}
-              >
-                Директори
-              </Button>
+              {PARTICIPATION_ROLES.map((role) => (
+                <Button
+                  key={role}
+                  type="button"
+                  size="sm"
+                  variant={selectedRoles.includes(role) ? "default" : "outline"}
+                  className="h-8 text-xs px-2.5"
+                  onClick={() => handleToggleRole(role)}
+                >
+                  {PARTICIPATION_ROLE_FILTER_LABELS[role]}
+                </Button>
+              ))}
             </div>
           </div>
+
+          {/* Grade-group Filter (only students have grade groups) */}
+          {selectedRoles.includes("student") && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground block truncate">
+                Възрастова група
+              </Label>
+              <Select value={selectedGradeGroup} onValueChange={setSelectedGradeGroup}>
+                <SelectTrigger className="h-8 text-xs bg-background w-full">
+                  <SelectValue placeholder="Всички възрастови групи" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Всички възрастови групи</SelectItem>
+                  {availableGradeGroups.map((gradeGroup) => (
+                    <SelectItem key={gradeGroup.id} value={gradeGroup.id}>
+                      {gradeGroup.name}
+                      {selectedCategory === "all" ? ` — ${gradeGroup.categoryName}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Status Filter */}
           <div className="space-y-1.5">
@@ -678,7 +812,7 @@ export function EventExportsPage() {
             <Label className="text-xs font-medium text-foreground block truncate">
               Състезателна категория
             </Label>
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+            <Select value={selectedCategory} onValueChange={handleCategoryChange}>
               <SelectTrigger className="h-8 text-xs bg-background w-full">
                 <SelectValue placeholder="Всички категории" />
               </SelectTrigger>
@@ -994,29 +1128,55 @@ export function EventExportsPage() {
         </div>
 
         {previewRows.length > 0 && selectedColumnIds.length > 0 ? (
-          <div className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto rounded-lg border bg-muted/10 max-h-[340px]">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
-                  {selectedColumnIds.map((id) => (
-                    <th key={id} className="whitespace-nowrap px-3 py-2 text-[11px] font-bold">
-                      {columnMap.get(id)?.label ?? id}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {previewRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-muted/40 transition-colors">
+          <div className="relative overflow-hidden rounded-lg border bg-muted/10">
+            <div
+              ref={previewScrollRef}
+              tabIndex={0}
+              role="region"
+              aria-label="Преглед на данните — превъртете хоризонтално за още колони"
+              className="w-full min-w-0 max-w-full overflow-auto overscroll-x-contain max-h-[340px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
+            >
+              <table className="w-max min-w-full text-left text-xs border-collapse">
+                <thead className="sticky top-0 z-10">
+                  <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
                     {selectedColumnIds.map((id) => (
-                      <td key={id} className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground font-mono">
-                        {row[id] || "—"}
-                      </td>
+                      <th
+                        key={id}
+                        className="min-w-32 max-w-56 whitespace-normal break-words px-3 py-2 text-[11px] font-bold"
+                      >
+                        {columnMap.get(id)?.label ?? id}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {previewRows.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-muted/40 transition-colors">
+                      {selectedColumnIds.map((id) => (
+                        <td
+                          key={id}
+                          className="min-w-32 max-w-56 whitespace-normal break-words px-3 py-2 text-xs text-muted-foreground font-mono"
+                        >
+                          {row[id] || "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {previewOverflow.left && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 bg-gradient-to-r from-foreground/10 via-foreground/[0.03] via-35% to-transparent"
+              />
+            )}
+            {previewOverflow.right && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 z-20 w-5 bg-gradient-to-l from-foreground/10 via-foreground/[0.03] via-35% to-transparent"
+              />
+            )}
           </div>
         ) : (
           <div className="py-8 text-center text-xs text-muted-foreground">

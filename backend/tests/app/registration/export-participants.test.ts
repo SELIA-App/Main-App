@@ -144,13 +144,16 @@ const mockProfiles = new Map([
   ],
 ]);
 
-function createMockDeps(): ExportParticipantsDependencies {
+function createMockDeps(
+  registrations: Registration[] = mockRegistrations,
+): ExportParticipantsDependencies {
   return {
     eventRepository: {
-      get: async (id: string) => (id === mockEvent.id ? (mockEvent as any) : null),
+      get: async (id: string) =>
+        id === mockEvent.id ? (mockEvent as any) : null,
     } as any,
     registrationRepository: {
-      listByEvent: async () => mockRegistrations,
+      listByEvent: async () => registrations,
     } as any,
     schoolRepository: {
       get: async (id: string) => mockSchools.get(id) ?? null,
@@ -188,10 +191,7 @@ function createMockDeps(): ExportParticipantsDependencies {
 describe("exportParticipantsFn", () => {
   it("resolves all relations and generates an Excel export with default columns", async () => {
     const deps = createMockDeps();
-    const result = await exportParticipantsFn(
-      { eventId: mockEvent.id },
-      deps,
-    );
+    const result = await exportParticipantsFn({ eventId: mockEvent.id }, deps);
 
     expect(result.rowCount).toBe(2);
     expect(result.filename).toContain("selia-2026");
@@ -242,6 +242,88 @@ describe("exportParticipantsFn", () => {
     );
     expect(confirmedResult.rowCount).toBe(1);
     expect(confirmedResult.rowCount).toBe(1);
+  });
+
+  it("filters participants by grade group", async () => {
+    const deps = createMockDeps();
+    const result = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        filters: { subcategoryId: "subcat1" },
+      },
+      deps,
+    );
+
+    expect(result.rowCount).toBe(1);
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    expect(wb.worksheets[0].getRow(2).getCell(1).value).toBe("10001");
+  });
+
+  it("exports invoice details only for company payers", async () => {
+    const companyRegistration: Registration = {
+      ...mockRegistrations[0],
+      payment: {
+        all: {
+          payerType: "company",
+          transactionType: "bank-transfer",
+          invoiceDetails: {
+            eik: "123456789",
+            name: "Тестова фирма ООД",
+            address: "гр. Русе, ул. Тест 1",
+            vat: "BG123456789",
+            mol: "Мария Иванова",
+          },
+        },
+      },
+    };
+    const schoolRegistration: Registration = {
+      ...mockRegistrations[0],
+      id: "r-school-payer",
+      code: "10003",
+      payment: {
+        all: {
+          payerType: "school",
+          invoiceDetails: {
+            eik: "987654321",
+            name: "Училищни фактурни данни",
+          },
+        },
+      },
+    };
+    const deps = createMockDeps([companyRegistration, schoolRegistration]);
+    const result = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        columns: [
+          "companyEik",
+          "companyName",
+          "companyAddress",
+          "companyVat",
+          "companyMol",
+        ],
+      },
+      deps,
+    );
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    const ws = wb.worksheets[0];
+
+    expect(ws.getRow(2).values.slice(1)).toEqual([
+      "123456789",
+      "Тестова фирма ООД",
+      "гр. Русе, ул. Тест 1",
+      "BG123456789",
+      "Мария Иванова",
+    ]);
+    expect(
+      ws
+        .getRow(3)
+        .values.slice(1)
+        .every((value) => !value),
+    ).toBe(true);
   });
 
   it("respects custom column order", async () => {

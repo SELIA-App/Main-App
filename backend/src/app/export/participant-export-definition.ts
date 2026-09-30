@@ -77,6 +77,27 @@ function formatDate(d: Date | string | null | undefined): string {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
+
+/**
+ * A registration may split accommodation and transport payments. Export every
+ * distinct company value without leaking invoice data entered for a school
+ * payer. The latter is especially important for students, whose school payer
+ * choice deliberately has no company details in the registration form.
+ */
+function getCompanyInvoiceValue(
+  registration: Registration,
+  field: CompanyInvoiceField,
+): string {
+  const values = (["all", "accommodation", "transport"] as const)
+    .map((paymentKey) => registration.payment?.[paymentKey])
+    .filter((payment) => payment?.payerType === "company")
+    .map((payment) => payment?.invoiceDetails?.[field]?.trim())
+    .filter((value): value is string => Boolean(value));
+
+  return [...new Set(values)].join(" / ");
+}
+
 export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   // 1. Идентичност & Име
   {
@@ -208,8 +229,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     group: "academic",
     width: 18,
     defaultSelected: true,
-    getValue: (r) =>
-      r.registration.settlement ?? r.school?.settlement ?? "",
+    getValue: (r) => r.registration.settlement ?? r.school?.settlement ?? "",
   },
   {
     id: "region",
@@ -266,7 +286,9 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     width: 18,
     defaultSelected: false,
     getValue: (r) =>
-      r.registration.diet ? DIET_LABELS[r.registration.diet] ?? r.registration.diet : "",
+      r.registration.diet
+        ? (DIET_LABELS[r.registration.diet] ?? r.registration.diet)
+        : "",
   },
   {
     id: "tshirtSize",
@@ -297,8 +319,8 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     defaultSelected: false,
     getValue: (r) =>
       r.registration.accommodationType
-        ? ACCOMMODATION_LABELS[r.registration.accommodationType] ??
-          r.registration.accommodationType
+        ? (ACCOMMODATION_LABELS[r.registration.accommodationType] ??
+          r.registration.accommodationType)
         : "",
   },
   {
@@ -309,8 +331,8 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     defaultSelected: false,
     getValue: (r) =>
       r.registration.transportationType
-        ? TRANSPORT_LABELS[r.registration.transportationType] ??
-          r.registration.transportationType
+        ? (TRANSPORT_LABELS[r.registration.transportationType] ??
+          r.registration.transportationType)
         : "",
   },
 
@@ -323,8 +345,8 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     defaultSelected: false,
     getValue: (r) =>
       r.registration.guardianType
-        ? GUARDIAN_TYPE_LABELS[r.registration.guardianType] ??
-          r.registration.guardianType
+        ? (GUARDIAN_TYPE_LABELS[r.registration.guardianType] ??
+          r.registration.guardianType)
         : "",
   },
   {
@@ -360,7 +382,49 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     getValue: (r) => r.registration.guardianPhoneNumber ?? "",
   },
 
-  // 7. Статус & Логистика
+  // 7. Фирмени данни
+  {
+    id: "companyEik",
+    label: "Фирма — ЕИК",
+    group: "billing",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) => getCompanyInvoiceValue(r.registration, "eik"),
+  },
+  {
+    id: "companyName",
+    label: "Фирма — име",
+    group: "billing",
+    width: 28,
+    defaultSelected: false,
+    getValue: (r) => getCompanyInvoiceValue(r.registration, "name"),
+  },
+  {
+    id: "companyAddress",
+    label: "Фирма — адрес",
+    group: "billing",
+    width: 32,
+    defaultSelected: false,
+    getValue: (r) => getCompanyInvoiceValue(r.registration, "address"),
+  },
+  {
+    id: "companyVat",
+    label: "Фирма — ДДС номер",
+    group: "billing",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => getCompanyInvoiceValue(r.registration, "vat"),
+  },
+  {
+    id: "companyMol",
+    label: "Фирма — МОЛ",
+    group: "billing",
+    width: 24,
+    defaultSelected: false,
+    getValue: (r) => getCompanyInvoiceValue(r.registration, "mol"),
+  },
+
+  // 8. Статус & Логистика
   {
     id: "status",
     label: "Статус",
@@ -399,7 +463,8 @@ export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
   {
     id: "badges",
     name: "Баджове",
-    description: "Код, трите имена, роля, училище, населено място, категория и клас",
+    description:
+      "Код, трите имена, роля, училище, населено място, категория и клас",
     columns: [
       "code",
       "name",
@@ -413,7 +478,8 @@ export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
   {
     id: "certificates",
     name: "Грамоти & Сертификати",
-    description: "Трите имена, училище, населено място, категория, подкатегория, клас и роля",
+    description:
+      "Трите имена, училище, населено място, категория, подкатегория, клас и роля",
     columns: [
       "name",
       "schoolFullName",
@@ -427,7 +493,8 @@ export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
   {
     id: "catering",
     name: "Тениски & Меню",
-    description: "Код, трите имена, роля, хранителен режим, размер и кройка на тениска, телефон",
+    description:
+      "Код, трите имена, роля, хранителен режим, размер и кройка на тениска, телефон",
     columns: [
       "code",
       "name",
