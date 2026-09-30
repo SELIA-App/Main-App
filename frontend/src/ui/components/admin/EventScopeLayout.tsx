@@ -51,86 +51,61 @@ const TABS: {
   { to: "/admin/events/$eventSlug/settings", label: "Настройки", icon: Settings },
 ];
 
+/**
+ * Scoped workspace for a single event. Everything under
+ * `/admin/events/$eventSlug` runs in this event's context — the child pages read
+ * the event from the route (via `useScopedEvent`), so none of them ask the
+ * admin to pick an event again.
+ */
 export function EventScopeLayout() {
-  const { event, isLoading, error } = useScopedEvent();
+  const { eventSlug, event, isLoading } = useScopedEvent();
   const me = useMe();
-
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-
-  if (error || !event) {
-    return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-destructive">
-        <h2 className="text-lg font-semibold">Събитието не е намерено</h2>
-        <p className="mt-1 text-sm text-destructive/80">
-          Събитието, което търсите, не съществува или нямате достъп до него.
-        </p>
-      </div>
-    );
-  }
-
-  const visibleTabs = TABS.filter((t) => !t.visible || t.visible(me.data));
+  const tabs = TABS.filter((tab) => !tab.visible || tab.visible(me.data));
 
   return (
-    <div className="space-y-6">
-      {/* Event Header Banner */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="w-full min-w-0">
+      <div className="mb-6">
+        <Link
+          to="/admin"
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← Всички събития
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <PageTitle>{event.name}</PageTitle>
-            <Badge variant="outline" className={EVENT_STATUS_STYLES[event.status]}>
-              {EVENT_STATUS_LABELS[event.status]}
-            </Badge>
+            {isLoading ? (
+              <Skeleton className="h-8 w-48" />
+            ) : (
+              <PageTitle>{event?.name ?? "Неизвестно събитие"}</PageTitle>
+            )}
+            {event ? (
+              <Badge className={EVENT_STATUS_STYLES[event.status]}>
+                {EVENT_STATUS_LABELS[event.status]}
+              </Badge>
+            ) : null}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {event.dates.start.toLocaleDateString("bg-BG", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}{" "}
-            —{" "}
-            {event.dates.end.toLocaleDateString("bg-BG", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <nav
-        aria-label="Секции на събитието"
-        className="flex gap-1 overflow-x-auto border-b border-border pb-px"
-      >
-        {visibleTabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              activeOptions={{ exact: tab.exact ?? false }}
-              className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-              activeProps={{
-                className:
-                  "flex items-center gap-2 border-b-2 border-primary px-3 py-2 text-sm font-medium whitespace-nowrap text-primary",
-              }}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </Link>
-          );
-        })}
+      <nav className="mb-6 flex flex-wrap gap-1 border-b">
+        {tabs.map(({ to, label, icon: Icon, exact }) => (
+          <Link
+            key={to}
+            to={to}
+            params={{ eventSlug }}
+            activeOptions={{ exact: Boolean(exact) }}
+            className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{
+              className:
+                "flex items-center gap-2 border-b-2 border-primary px-3 py-2 text-sm font-medium text-primary",
+            }}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </Link>
+        ))}
       </nav>
 
-      {/* Child Route Content */}
       <Outlet />
     </div>
   );
