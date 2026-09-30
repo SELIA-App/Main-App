@@ -225,7 +225,10 @@ export async function getEventStatisticsFn(
       schoolCount: new Set(
         registrations
           .map((registration) => registration.schoolId)
-          .filter((schoolId): schoolId is string => schoolId !== null),
+          .filter(
+            (schoolId): schoolId is string =>
+              schoolId !== null && schoolId.trim().length > 0,
+          ),
       ).size,
       settlementCount: new Set(
         registrations

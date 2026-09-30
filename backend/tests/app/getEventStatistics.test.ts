@@ -750,6 +750,58 @@ describe("getEventStatisticsFn", () => {
     expect(driver3?.isConfirmed).toBe(false);
   });
 
+  test("counts schools from drivers, chaperones, and parents correctly in summary", async () => {
+    const student = registration("student-1", "student", {
+      schoolId: "school-A",
+      settlement: "София",
+    });
+    const driverSameSchool = registration("driver-1", "driver", {
+      schoolId: "school-A",
+      settlement: "София",
+    });
+    const driverNewSchool = registration("driver-2", "driver", {
+      schoolId: "school-B",
+      settlement: "Пловдив",
+    });
+    const chaperoneSchool = registration("chaperone-1", "chaperone", {
+      schoolId: "school-C",
+      settlement: "Варна",
+    });
+    const parentSchool = registration("parent-1", "parent", {
+      schoolId: "school-D",
+      settlement: "Бургас",
+    });
+    const parentNoSchool = registration("parent-2", "parent", {
+      schoolId: null,
+      settlement: "Русе",
+    });
+    const driverWhitespaceSchool = registration("driver-3", "driver", {
+      schoolId: "   ",
+      settlement: "Стара Загора",
+    });
+
+    const { dependencies } = fixture({
+      registrations: [
+        student,
+        driverSameSchool,
+        driverNewSchool,
+        chaperoneSchool,
+        parentSchool,
+        parentNoSchool,
+        driverWhitespaceSchool,
+      ],
+    });
+
+    const result = await getEventStatisticsFn(
+      { idOrSlug: EVENT_ID },
+      dependencies,
+    );
+
+    expect(result.summary.totalParticipants).toBe(7);
+    // Distinct non-empty schools are school-A, school-B, school-C, school-D
+    expect(result.summary.schoolCount).toBe(4);
+  });
+
   test("cold request: propagates Logto 429 Too Many Requests rate limit error", async () => {
     let callCount = 0;
     const rateLimitError = new Error(
