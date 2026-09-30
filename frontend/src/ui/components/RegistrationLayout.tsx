@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { LayoutDashboard, LogIn, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
-import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Participant-facing shell: light, friendly, "SELIA" brand.
@@ -37,7 +36,6 @@ export function RegistrationLayout({
             <h3 className="registration-nav-logo-text">SELIA</h3>
           </Link>
           <nav className="registration-nav-actions" aria-label="Профил и настройки">
-            <span className="registration-nav-theme"><ThemeToggle /></span>
             {isAuthenticated ? (
               <>
                 <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-dashboard">
