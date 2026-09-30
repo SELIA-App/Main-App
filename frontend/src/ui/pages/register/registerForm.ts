@@ -48,6 +48,8 @@ export const FoodType = ['omnivore', 'vegetarian'] as const;
 export const TransportType = ['personal', 'organized'] as const;
 export const TransportLocation = ['sofia', 'plovdiv'] as const;
 
+const BULGARIAN_PHONE_PATTERN = /^(?:08\d{8}|098\d{7})$/;
+
 /** The registration enum value for a wizard location ("plovdiv" → "organized_plovdiv"). */
 export const transportRouteFor = (
   location: (typeof TransportLocation)[number]
@@ -540,8 +542,8 @@ export const getRegistrationFormFields = (
               rules: {
                 required: 'Въведете телефонния номер на ваш родител',
                 pattern: {
-                  value: /^08\d{8}$/,
-                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                  value: BULGARIAN_PHONE_PATTERN,
+                  message: 'Телефонът трябва да започва с 08 или 098 и да съдържа общо 10 цифри.'
                 }
               },
               placeholder: 'Телефонния номер на ваш родител…'
@@ -595,8 +597,8 @@ export const getRegistrationFormFields = (
               rules: {
                 required: 'Въведете телефонния номер на вашия придружител',
                 pattern: {
-                  value: /^08\d{8}$/,
-                  message: 'Телефонът трябва да започва с 08 и да съдържа общо 10 цифри.'
+                  value: BULGARIAN_PHONE_PATTERN,
+                  message: 'Телефонът трябва да започва с 08 или 098 и да съдържа общо 10 цифри.'
                 }
               },
               hidden:
