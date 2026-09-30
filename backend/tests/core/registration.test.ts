@@ -80,9 +80,9 @@ describe("registration contact validation", () => {
     const result = registrationFormSchema.safeParse({
       ...studentRegistration,
       parentName: "Мария Иванова",
-      parentPhoneNumber: "0881234567",
+      parentPhoneNumber: "0981234567",
       guardianName: "Иван Петров",
-      guardianPhoneNumber: "0891234567",
+      guardianPhoneNumber: "0881234567",
     });
 
     expect(result.success).toBe(true);
@@ -112,7 +112,7 @@ describe("registration contact validation", () => {
     }
   });
 
-  test("rejects parent and guardian phone numbers outside the 08 format", () => {
+  test("rejects parent and guardian phone numbers outside the 08 and 098 formats", () => {
     for (const contact of [
       { parentPhoneNumber: "+359881234567" },
       { guardianPhoneNumber: "088123456" },
