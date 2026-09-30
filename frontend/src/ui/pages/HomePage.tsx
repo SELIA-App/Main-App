@@ -2,17 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, BedDouble, Scale, ShieldCheck } from "lucide-react";
 import { DemoBanner } from "../components/DemoBanner";
 import { Logo } from "../components/Logo";
-import { ThemeToggle } from "../components/ThemeToggle";
 
 export function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <div className="h-1.5 w-full bg-destructive" />
       <DemoBanner />
-
-      <div className="mx-auto flex w-full max-w-5xl justify-end px-4 pt-4">
-        <ThemeToggle />
-      </div>
 
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-12">
         <div className="mb-10 text-center">

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { Banknote, Inbox, Landmark } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Stepper } from "@/ui/components/registration/Stepper";
@@ -70,7 +69,6 @@ export function StyleguidePage() {
                 aria-label={`Акцентен цвят: ${{ blue: "син", green: "зелен", purple: "лилав" }[a]}`}
               />
             ))}
-            <ThemeToggle />
           </div>
         </header>
 

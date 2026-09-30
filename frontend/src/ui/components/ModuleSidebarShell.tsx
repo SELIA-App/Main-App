@@ -3,7 +3,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronsUpDown, LogIn, LogOut } from "lucide-react";
 import { useMyProfile } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
-import { ThemeToggle } from "./ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import {
   DropdownMenu,
@@ -80,9 +79,6 @@ export function ModuleSidebarShell({
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <span className="truncate text-sm font-semibold">{title}</span>
-          <div className="ml-auto">
-            <ThemeToggle />
-          </div>
         </header>
         {children}
       </SidebarInset>
