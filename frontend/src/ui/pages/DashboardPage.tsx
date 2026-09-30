@@ -32,7 +32,10 @@ export function DashboardPage() {
             action={
               <div className="flex flex-wrap justify-center gap-3">
                 <Button onClick={() => login("/me")}>Вход</Button>
-                <Button variant="outline" onClick={() => register("/me")}>
+                <Button
+                  className="bg-brand-red text-white hover:bg-brand-red/90"
+                  onClick={() => register("/me")}
+                >
                   Регистрирай се
                 </Button>
               </div>
