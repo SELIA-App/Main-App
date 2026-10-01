@@ -8,6 +8,17 @@ const studentRegistration = {
 };
 
 describe("registration payment validation", () => {
+  const companyPayment = {
+    payerType: "company",
+    transactionType: "cash",
+    invoiceDetails: {
+      eik: "123456789",
+      name: "Фирма АД",
+      address: "ул. Примерна 1",
+      mol: "Иван Иванов",
+    },
+  };
+
   test("accepts a scholarship payment with its source", () => {
     const result = registrationFormSchema.safeParse({
       ...studentRegistration,
@@ -54,6 +65,32 @@ describe("registration payment validation", () => {
     expect(result.success).toBe(false);
   });
 
+  test("requires a scholarship source between 2 and 128 characters", () => {
+    for (const [grantSource, valid] of [
+      ["А", false],
+      ["А".repeat(128), true],
+      ["А".repeat(129), false],
+    ] as const) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          payment: { all: { payerType: "grant", grantSource } },
+        }).success,
+      ).toBe(valid);
+    }
+  });
+
+  test("accepts a scholarship source containing an apostrophe", () => {
+    const result = registrationFormSchema.safeParse({
+      ...studentRegistration,
+      payment: {
+        all: { payerType: "grant", grantSource: "Ученик'ска програма" },
+      },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   test("rejects a scholarship source written in Latin characters", () => {
     const result = registrationFormSchema.safeParse({
       ...studentRegistration,
@@ -72,6 +109,105 @@ describe("registration payment validation", () => {
     });
 
     expect(result.success).toBe(true);
+  });
+
+  test("accepts complete company invoice details", () => {
+    expect(
+      registrationFormSchema.safeParse({
+        ...studentRegistration,
+        payment: { all: companyPayment },
+      }).success,
+    ).toBe(true);
+  });
+
+  test("requires a payment method and complete invoice details for a company", () => {
+    const result = registrationFormSchema.safeParse({
+      ...studentRegistration,
+      payment: {
+        all: {
+          payerType: "company",
+          invoiceDetails: { eik: "", name: " ", address: "ул", mol: "А" },
+        },
+      },
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual(
+        expect.arrayContaining([
+          ["payment", "all", "transactionType"],
+          ["payment", "all", "invoiceDetails", "eik"],
+          ["payment", "all", "invoiceDetails", "name"],
+          ["payment", "all", "invoiceDetails", "address"],
+          ["payment", "all", "invoiceDetails", "mol"],
+        ]),
+      );
+    }
+  });
+
+  test("accepts only 9- or 13-digit EIK values", () => {
+    for (const [eik, valid] of [
+      ["123456789", true],
+      ["1234567890123", true],
+      ["1234567890", false],
+      ["123456789012", false],
+      ["12345678901234", false],
+    ] as const) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          payment: {
+            all: {
+              ...companyPayment,
+              invoiceDetails: { ...companyPayment.invoiceDetails, eik },
+            },
+          },
+        }).success,
+      ).toBe(valid);
+    }
+  });
+
+  test("rejects invalid invoice text fields", () => {
+    for (const invoiceDetails of [
+      { ...companyPayment.invoiceDetails, name: "А" },
+      { ...companyPayment.invoiceDetails, address: "ул" },
+      { ...companyPayment.invoiceDetails, mol: "А" },
+      { ...companyPayment.invoiceDetails, name: "Company Ltd" },
+      { ...companyPayment.invoiceDetails, address: "Street 1" },
+      { ...companyPayment.invoiceDetails, mol: "John Doe" },
+      { ...companyPayment.invoiceDetails, name: "А".repeat(129) },
+      { ...companyPayment.invoiceDetails, address: "А".repeat(257) },
+      { ...companyPayment.invoiceDetails, mol: "А".repeat(129) },
+    ] as const) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          payment: { all: { ...companyPayment, invoiceDetails } },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  test("allows an empty VAT number but validates it when supplied", () => {
+    for (const [vat, valid] of [
+      ["", true],
+      ["123456789", true],
+      ["BG1234567890", true],
+      ["BG12345678901", false],
+      ["not-a-vat", false],
+    ] as const) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          payment: {
+            all: {
+              ...companyPayment,
+              invoiceDetails: { ...companyPayment.invoiceDetails, vat },
+            },
+          },
+        }).success,
+      ).toBe(valid);
+    }
   });
 });
 

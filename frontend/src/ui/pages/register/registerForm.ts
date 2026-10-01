@@ -85,6 +85,48 @@ export const TransportType = ['personal', 'organized'] as const;
 export const TransportLocation = ['sofia', 'plovdiv'] as const;
 
 const BULGARIAN_PHONE_PATTERN = /^(?:08\d{8}|098\d{7})$/;
+export const COMPANY_EIK_PATTERN = /^(?:\d{9}|\d{13})$/;
+const VAT_NUMBER_PATTERN = /^(?:BG)?\d{9,10}$/i;
+const CYRILLIC_LETTER_PATTERN = /[А-Яа-яЁёЍѝ]/;
+const CYRILLIC_INVOICE_TEXT_PATTERN = /^[А-Яа-яЁёЍѝ0-9№.,;:()'’"\-–/\\\s]+$/;
+
+const invoiceTextRules = (
+  requiredMessage: string,
+  minLength: number,
+  maxLength: number,
+  pattern = CYRILLIC_INVOICE_TEXT_PATTERN,
+  patternMessage = 'Използвайте само кирилица, цифри и стандартни символи.'
+) => ({
+  required: requiredMessage,
+  maxLength: {
+    value: maxLength,
+    message: `Полето не може да надвишава ${maxLength} символа.`
+  },
+  validate: {
+    trimmedLength: (value: string) => {
+      const length = value.trim().length;
+      if (length < minLength) return `Полето трябва да съдържа поне ${minLength} символа.`;
+      if (length > maxLength) return `Полето не може да надвишава ${maxLength} символа.`;
+      return true;
+    },
+    characters: (value: string) => {
+      const trimmedValue = value.trim();
+      return (
+        (trimmedValue.length === 0 ||
+          (CYRILLIC_LETTER_PATTERN.test(trimmedValue) && pattern.test(trimmedValue))) ||
+        patternMessage
+      );
+    }
+  }
+});
+
+const MOL_RULES = invoiceTextRules(
+  'Въведете МОЛ',
+  2,
+  128,
+  PERSON_NAME_PATTERN,
+  'Използвайте само кирилица, единични интервали, тирета или апострофи.'
+);
 
 /** The registration enum value for a wizard location ("plovdiv" → "organized_plovdiv"). */
 export const transportRouteFor = (
@@ -289,7 +331,20 @@ export const getRegistrationFormFields = (
           className: 'w-full',
           rules: {
             required: 'Въведете откъде е взета стипендията',
-            validate: value => value?.trim().length > 0 || 'Въведете откъде е взета стипендията',
+            minLength: {
+              value: 2,
+              message: 'Източникът на стипендията трябва да съдържа поне 2 символа.'
+            },
+            maxLength: {
+              value: 128,
+              message: 'Източникът на стипендията не може да надвишава 128 символа.'
+            },
+            validate: value => {
+              const length = value?.trim().length ?? 0;
+              if (length < 2) return 'Източникът на стипендията трябва да съдържа поне 2 символа.';
+              if (length > 128) return 'Източникът на стипендията не може да надвишава 128 символа.';
+              return true;
+            },
             pattern: {
               value: CYRILLIC_NAME_PATTERN,
               message: 'Източникът на стипендията трябва да бъде изписан на кирилица.'
@@ -316,34 +371,64 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               name: 'eik',
               label: 'ЕИК',
-              rules: { required: 'Въведете ЕИК', pattern: /^[0-9]{9,13}$/ },
+              rules: {
+                required: 'Въведете ЕИК',
+                maxLength: {
+                  value: 13,
+                  message: 'ЕИК не може да надвишава 13 цифри.'
+                },
+                validate: (value: string) =>
+                  COMPANY_EIK_PATTERN.test(value.trim()) || 'ЕИК трябва да съдържа точно 9 или 13 цифри.'
+              },
               placeholder: 'ЕИК…'
             },
             {
               type: FormFieldType.Text,
               name: 'name',
               label: 'Име на фирма/училище',
-              rules: { required: 'Въведете име' },
+              rules: invoiceTextRules('Въведете име на фирма/училище', 2, 128),
               placeholder: 'Име…'
             },
             {
               type: FormFieldType.Text,
               name: 'address',
               label: 'Адрес на фирма/училище',
-              rules: { required: 'Въведете адрес' },
+              rules: invoiceTextRules('Въведете адрес на фирма/училище', 3, 256),
               placeholder: 'Адрес…'
             },
             {
               type: FormFieldType.Text,
               name: 'mol',
               label: 'МОЛ',
-              rules: { required: 'Въведете МОЛ' },
+              rules: {
+                ...MOL_RULES,
+                validate: {
+                  ...MOL_RULES.validate,
+                  letters: (value: string) =>
+                    hasAtLeastTwoCyrillicLettersPerWord(value) ||
+                    'Всяка част от името трябва да съдържа поне 2 букви.'
+                }
+              },
               placeholder: 'МОЛ…'
             },
             {
               type: FormFieldType.Text,
               name: 'vat',
               label: 'Номер по ДДС',
+              rules: {
+                maxLength: {
+                  value: 12,
+                  message: 'Номерът по ДДС не може да надвишава 12 символа.'
+                },
+                validate: (value: string | undefined) => {
+                  const vat = value?.trim() ?? '';
+                  return (
+                    vat.length === 0 ||
+                    VAT_NUMBER_PATTERN.test(vat) ||
+                    'Номерът по ДДС трябва да съдържа 9 или 10 цифри, по избор с префикс BG.'
+                  );
+                }
+              },
               placeholder: 'Номер по ДДС…'
             }
           ]

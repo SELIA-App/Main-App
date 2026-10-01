@@ -17,6 +17,7 @@ import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
+  COMPANY_EIK_PATTERN,
   isGradeGroupEquivalent,
   resolveSubcategory,
   transportGroupsFor,
@@ -35,6 +36,17 @@ import { registerRoute } from '../router';
 import { gateways } from '../../services/container';
 import { useMyProfile } from '@/application/me';
 import { Skeleton } from '../components/ui/skeleton';
+import { ApiError } from '@/infrastructure/http/apiClient';
+
+type ValidationIssue = {
+  path?: Array<string | number>;
+  message?: string;
+};
+
+function getValidationIssues(error: unknown): ValidationIssue[] {
+  if (!(error instanceof ApiError) || error.status !== 400) return [];
+  return Array.isArray(error.issues) ? (error.issues as ValidationIssue[]) : [];
+}
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
@@ -354,10 +366,10 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }, [eventId, form]);
 
   async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
-    const eik = value.payment[paymentName].invoiceDetails.eik;
-    if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
+    const eik = value.payment[paymentName].invoiceDetails.eik?.trim() ?? '';
+    if (!COMPANY_EIK_PATTERN.test(eik) || isLoadingCompanyDetails.current === eik) return;
 
-    isLoadingCompanyDetails.current = eik ?? null;
+    isLoadingCompanyDetails.current = eik;
 
     try {
       const companyDetails = await gateways.invoice.getCompanyDetails(eik!);
@@ -453,7 +465,32 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
       await register.mutateAsync(payload);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Възникна грешка');
+      const validationIssues = getValidationIssues(e).filter(
+        issue => issue.path != null && issue.path.length > 0 && issue.message != null
+      );
+
+      if (validationIssues.length > 0) {
+        for (const issue of validationIssues) {
+          const fieldName = issue.path!.map(String).join('.');
+          form.setError(fieldName as any, { type: 'server', message: issue.message });
+        }
+
+        const invalidStep = validationIssues
+          .map(issue => String(issue.path![0]))
+          .find((name): name is RegistrationFormStep => steps.includes(name as RegistrationFormStep));
+        if (invalidStep != null) {
+          setStep(invalidStep);
+          setValidationAttemptedStep(invalidStep);
+        }
+      } else {
+        toast.error(
+          e instanceof ApiError && e.status === 400 && e.message === 'Invalid registration'
+            ? 'Проверете въведените данни.'
+            : e instanceof Error
+              ? e.message
+              : 'Възникна грешка'
+        );
+      }
       submittingRef.current = false;
       setIsSubmitting(false);
       return;

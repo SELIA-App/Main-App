@@ -72,12 +72,73 @@ const bulgarianPhoneNumberSchema = z
   .string()
   .regex(/^(?:08\d{8}|098\d{7})$/);
 
+const companyEikPattern = /^(?:\d{9}|\d{13})$/;
+const vatNumberPattern = /^(?:BG)?\d{9,10}$/i;
+const cyrillicLetterPattern = /[А-Яа-яЁёЍѝ]/;
+const cyrillicInvoiceTextPattern = /^[А-Яа-яЁёЍѝ0-9№.,;:()'’"\-–/\\\s]+$/;
+const cyrillicPersonNamePattern =
+  /^[А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*(?: [А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*)*$/;
+
+function hasAtLeastTwoCyrillicLettersPerNamePart(value: string): boolean {
+  return value
+    .split(" ")
+    .every((word) => (word.match(/[А-Яа-яЁёЍѝ]/g)?.length ?? 0) >= 2);
+}
+
 export const invoiceSchema = z.object({
-  eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),
-  name: z.string().nullish(),
-  address: z.string().nullish(),
-  vat: z.string().nullish(),
-  mol: z.string().nullish()
+  eik: z
+    .string()
+    .trim()
+    .max(13, "ЕИК не може да надвишава 13 цифри.")
+    .refine(
+      (value) => value.length === 0 || companyEikPattern.test(value),
+      "ЕИК трябва да съдържа точно 9 или 13 цифри.",
+    )
+    .nullish(),
+  name: z
+    .string()
+    .trim()
+    .max(128, "Името не може да надвишава 128 символа.")
+    .refine(
+      (value) =>
+        value.length === 0 ||
+        (cyrillicLetterPattern.test(value) && cyrillicInvoiceTextPattern.test(value)),
+      "Използвайте само кирилица, цифри и стандартни символи.",
+    )
+    .nullish(),
+  address: z
+    .string()
+    .trim()
+    .max(256, "Адресът не може да надвишава 256 символа.")
+    .refine(
+      (value) =>
+        value.length === 0 ||
+        (cyrillicLetterPattern.test(value) && cyrillicInvoiceTextPattern.test(value)),
+      "Използвайте само кирилица, цифри и стандартни символи.",
+    )
+    .nullish(),
+  vat: z
+    .string()
+    .trim()
+    .max(12, "Номерът по ДДС не може да надвишава 12 символа.")
+    .refine(
+      (value) => value.length === 0 || vatNumberPattern.test(value),
+      "Номерът по ДДС трябва да съдържа 9 или 10 цифри, по избор с префикс BG.",
+    )
+    .nullish(),
+  mol: z
+    .string()
+    .trim()
+    .max(128, "МОЛ не може да надвишава 128 символа.")
+    .refine(
+      (value) => value.length === 0 || cyrillicPersonNamePattern.test(value),
+      "Използвайте само кирилица, единични интервали, тирета или апострофи.",
+    )
+    .refine(
+      (value) => value.length === 0 || hasAtLeastTwoCyrillicLettersPerNamePart(value),
+      "Всяка част от името трябва да съдържа поне 2 букви.",
+    )
+    .nullish(),
 });
 
 export type Invoice = z.infer<typeof invoiceSchema>;
@@ -87,11 +148,15 @@ export const paymentInfoSchema = z.object({
   grantSource: z
     .string()
     .trim()
-    .min(1)
-    .regex(/^[А-Яа-яЁёЍѝ\-\s]+$/)
+    .min(2, "Източникът на стипендията трябва да съдържа поне 2 символа.")
+    .max(128, "Източникът на стипендията не може да надвишава 128 символа.")
+    .regex(
+      /^[А-Яа-яЁёЍѝ'’\-\s]+$/,
+      "Източникът на стипендията трябва да бъде изписан на кирилица.",
+    )
     .nullish(),
   transactionType: transactionTypeSchema.nullish(),
-  invoiceDetails: invoiceSchema.nullish()
+  invoiceDetails: invoiceSchema.nullish(),
 });
 
 export type PaymentInfo = z.infer<typeof paymentInfoSchema>;
@@ -99,7 +164,7 @@ export type PaymentInfo = z.infer<typeof paymentInfoSchema>;
 export const paymentSchema = z.object({
   all: paymentInfoSchema.nullish(),
   accommodation: paymentInfoSchema.nullish(),
-  transport: paymentInfoSchema.nullish()
+  transport: paymentInfoSchema.nullish(),
 });
 
 export type Payment = z.infer<typeof paymentSchema>;
@@ -208,25 +273,95 @@ function requireGrantSources(
 
   for (const name of ["all", "accommodation", "transport"] as const) {
     const paymentInfo = value.payment[name];
-    if (paymentInfo?.payerType !== "grant" || paymentInfo.grantSource) continue;
+    if (paymentInfo?.payerType !== "grant" || paymentInfo.grantSource?.trim())
+      continue;
 
     ctx.addIssue({
       code: "custom",
       path: ["payment", name, "grantSource"],
-      message: "Scholarship source is required for grant payments",
+      message: "Въведете откъде е взета стипендията.",
     });
+  }
+}
+
+function requirePaymentDetails(
+  value: { participationRole: ParticipationRole; payment?: Payment | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (!value.payment) return;
+
+  for (const name of ["all", "accommodation", "transport"] as const) {
+    const paymentInfo = value.payment[name];
+    if (paymentInfo == null) continue;
+
+    if (!paymentInfo.payerType) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["payment", name, "payerType"],
+        message: "Изберете кой ще заплати.",
+      });
+      continue;
+    }
+
+    const schoolPaysForStudent =
+      paymentInfo.payerType === "school" &&
+      value.participationRole === "student";
+    if (
+      paymentInfo.payerType !== "grant" &&
+      !schoolPaysForStudent &&
+      !paymentInfo.transactionType
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["payment", name, "transactionType"],
+        message: "Изберете метод на плащане.",
+      });
+    }
+
+    if (
+      paymentInfo.payerType !== "company" &&
+      !schoolPaysForStudent &&
+      paymentInfo.payerType !== "school"
+    )
+      continue;
+    if (schoolPaysForStudent) continue;
+
+    const invoice = paymentInfo.invoiceDetails;
+    const requiredFields: Array<[keyof Invoice, string, number]> = [
+      ["eik", "Въведете ЕИК.", 1],
+      ["name", "Въведете име на фирма/училище.", 2],
+      ["address", "Въведете адрес на фирма/училище.", 3],
+      ["mol", "Въведете МОЛ.", 2],
+    ];
+
+    for (const [field, requiredMessage, minimumLength] of requiredFields) {
+      const fieldValue = invoice?.[field];
+      if (
+        typeof fieldValue === "string" &&
+        fieldValue.trim().length >= minimumLength
+      )
+        continue;
+
+      ctx.addIssue({
+        code: "custom",
+        path: ["payment", name, "invoiceDetails", field],
+        message: fieldValue?.trim()
+          ? `Полето трябва да съдържа поне ${minimumLength} символа.`
+          : requiredMessage,
+      });
+    }
   }
 }
 
 /**
  * Self-registration body: subject from the token, event from the path.
- * Invoice fields (benefactorEik / benefactorCompanyName) are optional — an
- * invoice is opt-in ("Искам фактура") even when the school is the payer, so the
- * frontend enforces their presence only when requested.
+ * Payment information is checked according to the selected payer so clients
+ * cannot bypass the invoice fields required for a company or a school.
  */
-export const registrationFormSchema = registrationFormBaseSchema.superRefine(
-  requireCategoryForStudents,
-).superRefine(requireGrantSources);
+export const registrationFormSchema = registrationFormBaseSchema
+  .superRefine(requireCategoryForStudents)
+  .superRefine(requireGrantSources)
+  .superRefine(requirePaymentDetails);
 
 /** Participant editing their own enrollment (no status/attendance). */
 export const updateMyRegistrationSchema = registrationFormBaseSchema
