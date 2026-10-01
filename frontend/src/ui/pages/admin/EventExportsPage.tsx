@@ -97,19 +97,72 @@ const COMPANY_GROUP_COLUMN_IDS = new Set<string>(
   COMPANY_COLUMN_GROUPS.flatMap((group) => group.columnIds),
 );
 
+type CompanyColumnGroupDefinition = (typeof COMPANY_COLUMN_GROUPS)[number];
+
+type SelectedColumnItem =
+  | {
+      kind: "column";
+      id: string;
+      column: ExportColumnDto;
+      index: number;
+    }
+  | {
+      kind: "company-group";
+      id: string;
+      groupId: string;
+      label: string;
+      columnIds: readonly string[];
+      columns: ExportColumnDto[];
+      index: number;
+    };
+
+function companyGroupForColumnId(
+  columnId: string,
+): CompanyColumnGroupDefinition | undefined {
+  return COMPANY_COLUMN_GROUPS.find((group) =>
+    group.columnIds.some((id) => id === columnId),
+  );
+}
+
+function normalizeSelectedColumnIds(value: readonly string[]): string[] {
+  const result: string[] = [];
+  const seenColumnIds = new Set<string>();
+  const seenGroupIds = new Set<string>();
+
+  for (const columnId of value) {
+    const group = companyGroupForColumnId(columnId);
+    if (group) {
+      if (seenGroupIds.has(group.id)) continue;
+      seenGroupIds.add(group.id);
+      for (const groupedColumnId of group.columnIds) {
+        if (!seenColumnIds.has(groupedColumnId)) {
+          seenColumnIds.add(groupedColumnId);
+          result.push(groupedColumnId);
+        }
+      }
+      continue;
+    }
+
+    if (!seenColumnIds.has(columnId)) {
+      seenColumnIds.add(columnId);
+      result.push(columnId);
+    }
+  }
+
+  return result;
+}
+
 function companyFieldLabel(label: string): string {
   const separatorIndex = label.lastIndexOf(" — ");
   return separatorIndex >= 0 ? label.slice(separatorIndex + 3) : label;
 }
 
 function migrateSelectedColumnIds(value: unknown[]): string[] {
-  return [
-    ...new Set(
-      value.flatMap((id) =>
-        typeof id === "string" ? (LEGACY_COMPANY_COLUMN_IDS[id] ?? [id]) : [],
-      ),
+  return normalizeSelectedColumnIds(
+    value.flatMap((id) =>
+      typeof id === "string" ? (LEGACY_COMPANY_COLUMN_IDS[id] ?? [id]) : [],
     ),
-  ];
+  );
 }
 
 const PARTICIPATION_ROLES: ParticipationRole[] = [
@@ -418,7 +471,9 @@ export function EventExportsPage() {
     } catch {
       // Fallback
     }
-    return DEFAULT_COLUMNS.filter((c) => c.defaultSelected).map((c) => c.id);
+    return normalizeSelectedColumnIds(
+      DEFAULT_COLUMNS.filter((c) => c.defaultSelected).map((c) => c.id),
+    );
   });
 
   // Filter States
@@ -498,14 +553,65 @@ export function EventExportsPage() {
     );
   }, [unselectedColumns]);
 
+  const selectedColumnItems = useMemo<SelectedColumnItem[]>(() => {
+    const items: SelectedColumnItem[] = [];
+    const emittedGroupIds = new Set<string>();
+
+    selectedColumnIds.forEach((id, index) => {
+      const groupDefinition = companyGroupForColumnId(id);
+      if (groupDefinition) {
+        if (emittedGroupIds.has(groupDefinition.id)) return;
+        emittedGroupIds.add(groupDefinition.id);
+
+        const group = companyColumnGroups.find(
+          (candidate) => candidate.id === groupDefinition.id,
+        );
+        if (!group || group.columns.length === 0) return;
+
+        items.push({
+          kind: "company-group",
+          id: groupDefinition.columnIds[0],
+          groupId: groupDefinition.id,
+          label: groupDefinition.label,
+          columnIds: groupDefinition.columnIds,
+          columns: group.columns,
+          index,
+        });
+        return;
+      }
+
+      const column = columnMap.get(id);
+      if (column) {
+        items.push({ kind: "column", id, column, index });
+      }
+    });
+
+    return items;
+  }, [columnMap, companyColumnGroups, selectedColumnIds]);
+
   // Filtered versions based on search
-  const filteredSelectedColumns = useMemo(() => {
-    if (!columnSearch.trim()) return selectedColumns;
+  const filteredSelectedColumnItems = useMemo(() => {
+    if (!columnSearch.trim()) return selectedColumnItems;
     const query = columnSearch.toLowerCase().trim();
-    return selectedColumns.filter((col) =>
-      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
-    );
-  }, [selectedColumns, columnSearch]);
+
+    return selectedColumnItems.filter((item) => {
+      if (item.kind === "column") {
+        return (
+          item.column.label.toLowerCase().includes(query) ||
+          item.id.toLowerCase().includes(query)
+        );
+      }
+
+      return (
+        item.label.toLowerCase().includes(query) ||
+        item.columns.some(
+          (column) =>
+            column.label.toLowerCase().includes(query) ||
+            column.id.toLowerCase().includes(query),
+        )
+      );
+    });
+  }, [columnSearch, selectedColumnItems]);
 
   const filteredUnselectedColumns = useMemo(() => {
     if (!columnSearch.trim()) return unselectedStandaloneColumns;
@@ -519,36 +625,44 @@ export function EventExportsPage() {
     const query = columnSearch.toLowerCase().trim();
 
     return companyColumnGroups.flatMap((group) => {
-      const selectedCount = group.columns.filter((column) =>
+      const isSelected = group.columns.some((column) =>
         selectedColumnIds.includes(column.id),
-      ).length;
-      const unselectedGroupColumns = group.columns.filter(
-        (column) => !selectedColumnIds.includes(column.id),
       );
-      const groupMatches = !query || group.label.toLowerCase().includes(query);
-      const matchingColumns = groupMatches
-        ? unselectedGroupColumns
-        : unselectedGroupColumns.filter(
-            (column) =>
-              column.label.toLowerCase().includes(query) ||
-              column.id.toLowerCase().includes(query),
-          );
+      if (isSelected) return [];
 
-      return matchingColumns.length > 0
-        ? [
-            {
-              ...group,
-              columns: matchingColumns,
-              selectedCount,
-              totalCount: group.columns.length,
-            },
-          ]
-        : [];
+      const matches =
+        !query ||
+        group.label.toLowerCase().includes(query) ||
+        group.columns.some(
+          (column) =>
+            column.label.toLowerCase().includes(query) ||
+            column.id.toLowerCase().includes(query),
+        );
+
+      return matches ? [group] : [];
     });
   }, [columnSearch, companyColumnGroups, selectedColumnIds]);
 
+  const handleToggleColumnGroup = (columnIds: readonly string[]) => {
+    setSelectedColumnIds((prev) => {
+      const allSelected =
+        columnIds.length > 0 && columnIds.every((id) => prev.includes(id));
+      const next = allSelected
+        ? prev.filter((id) => !columnIds.includes(id))
+        : normalizeSelectedColumnIds([...prev, ...columnIds]);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
   // Toggle single column (select moves it to top, deselect removes it)
   const handleToggleColumn = (id: string) => {
+    const group = companyGroupForColumnId(id);
+    if (group) {
+      handleToggleColumnGroup(group.columnIds);
+      return;
+    }
+
     setSelectedColumnIds((prev) => {
       const next = prev.includes(id)
         ? prev.filter((colId) => colId !== id)
@@ -558,21 +672,8 @@ export function EventExportsPage() {
     });
   };
 
-  const handleSelectColumnGroup = (columnIds: readonly string[]) => {
-    setSelectedColumnIds((prev) => {
-      const missingIds = columnIds.filter(
-        (id) => columnMap.has(id) && !prev.includes(id),
-      );
-      if (missingIds.length === 0) return prev;
-
-      const next = [...prev, ...missingIds];
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
-
   const handleSelectAll = () => {
-    const allIds = columns.map((c) => c.id);
+    const allIds = normalizeSelectedColumnIds(columns.map((c) => c.id));
     setSelectedColumnIds(allIds);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allIds));
   };
@@ -624,20 +725,30 @@ export function EventExportsPage() {
     }
 
     setSelectedColumnIds((prev) => {
-      const isAlreadySelected = prev.includes(draggedColId);
-      let list = [...prev];
-      if (isAlreadySelected) {
-        list = list.filter((id) => id !== draggedColId);
-      }
-      const targetIndex = list.indexOf(targetId);
-      if (targetIndex === -1) {
-        list.push(draggedColId);
+      const draggedGroup = companyGroupForColumnId(draggedColId);
+      const draggedIds = draggedGroup
+        ? [...draggedGroup.columnIds]
+        : [draggedColId];
+      const targetGroup = companyGroupForColumnId(targetId);
+      const targetIds = targetGroup ? targetGroup.columnIds : [targetId];
+      const list = prev.filter((id) => !draggedIds.includes(id));
+      const targetIndexes = targetIds
+        .map((id) => list.indexOf(id))
+        .filter((index) => index >= 0);
+
+      if (targetIndexes.length === 0) {
+        list.push(...draggedIds);
       } else {
-        const insertIndex = dropPosition === "before" ? targetIndex : targetIndex + 1;
-        list.splice(insertIndex, 0, draggedColId);
+        const insertIndex =
+          dropPosition === "before"
+            ? Math.min(...targetIndexes)
+            : Math.max(...targetIndexes) + 1;
+        list.splice(insertIndex, 0, ...draggedIds);
       }
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      return list;
+
+      const next = normalizeSelectedColumnIds(list);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
     });
 
     setDraggedColId(null);
@@ -1080,7 +1191,7 @@ export function EventExportsPage() {
               </div>
             </div>
 
-            {filteredSelectedColumns.length === 0 ? (
+            {filteredSelectedColumnItems.length === 0 ? (
               <div
                 className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-background/50"
                 onDragOver={(e) => {
@@ -1091,7 +1202,14 @@ export function EventExportsPage() {
                   e.preventDefault();
                   if (draggedColId) {
                     setSelectedColumnIds((prev) => {
-                      const next = prev.includes(draggedColId) ? prev : [draggedColId, ...prev];
+                      const draggedGroup = companyGroupForColumnId(draggedColId);
+                      const draggedIds = draggedGroup
+                        ? [...draggedGroup.columnIds]
+                        : [draggedColId];
+                      const next = normalizeSelectedColumnIds([
+                        ...draggedIds,
+                        ...prev.filter((id) => !draggedIds.includes(id)),
+                      ]);
                       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
                       return next;
                     });
@@ -1113,11 +1231,118 @@ export function EventExportsPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
-                {filteredSelectedColumns.map((col) => {
-                  const index = selectedColumnIds.indexOf(col.id);
-                  const isBeingDragged = draggedColId === col.id;
-                  const showTopLine = dropTargetColId === col.id && dropPosition === "before";
-                  const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
+                {filteredSelectedColumnItems.map((item) => {
+                  const isBeingDragged = draggedColId === item.id;
+                  const showTopLine =
+                    dropTargetColId === item.id && dropPosition === "before";
+                  const showBottomLine =
+                    dropTargetColId === item.id && dropPosition === "after";
+
+                  if (item.kind === "company-group") {
+                    const isExpanded =
+                      expandedCompanyGroups.has(item.groupId) ||
+                      columnSearch.trim().length > 0;
+
+                    return (
+                      <div
+                        key={`selected-${item.groupId}`}
+                        className={cn(
+                          "relative bg-primary/[0.03]",
+                          isBeingDragged &&
+                            "opacity-35 bg-primary/5 border-dashed border-primary",
+                        )}
+                      >
+                        {showTopLine && (
+                          <div className="pointer-events-none absolute -top-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                        )}
+                        {showBottomLine && (
+                          <div className="pointer-events-none absolute -bottom-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                        )}
+
+                        <div
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, item.id)}
+                          onDragOver={(e) => handleDragOver(e, item.id)}
+                          onDrop={(e) => handleDrop(e, item.id)}
+                          onDragEnd={handleDragEnd}
+                          className="group flex cursor-grab select-none items-center gap-3 bg-primary/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-primary/10 active:cursor-grabbing"
+                        >
+                          <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
+                            <GripVertical className="size-3.5 shrink-0 cursor-grab text-muted-foreground/60 group-hover:text-foreground active:cursor-grabbing" />
+                            <span className="rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
+                              {item.index + 1}–{item.index + item.columns.length}
+                            </span>
+                          </div>
+
+                          <div className="flex w-8 shrink-0 items-center justify-center">
+                            <Checkbox
+                              checked={true}
+                              onCheckedChange={() =>
+                                handleToggleColumnGroup(item.columnIds)
+                              }
+                              aria-label={`Премахни всички полета от ${item.label}`}
+                              title="Премахни цялата група"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleCompanyGroup(item.groupId)
+                            }
+                            aria-expanded={isExpanded}
+                            aria-controls={`selected-company-fields-${item.groupId}`}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold text-foreground">
+                              <ChevronRight
+                                className={cn(
+                                  "size-3.5 shrink-0 transition-transform",
+                                  isExpanded && "rotate-90",
+                                )}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 px-1.5 py-0 text-[9px] font-bold uppercase tracking-wide"
+                            >
+                              {item.columns.length} колони
+                            </Badge>
+                          </button>
+                        </div>
+
+                        {isExpanded && (
+                          <div
+                            id={`selected-company-fields-${item.groupId}`}
+                            className="divide-y divide-border/20 border-t border-border/40"
+                          >
+                            {item.columns.map((column, childIndex) => (
+                              <div
+                                key={`selected-${column.id}`}
+                                className="flex items-center gap-3 bg-background/60 px-3 py-2 text-xs"
+                              >
+                                <div className="flex w-14 shrink-0 items-center justify-center gap-1.5 text-muted-foreground/50">
+                                  <span>↳</span>
+                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 font-mono text-[9px] font-bold text-primary">
+                                    {item.index + childIndex + 1}
+                                  </span>
+                                </div>
+                                <div className="flex w-8 shrink-0 items-center justify-center">
+                                  <span className="size-1.5 rounded-full bg-primary/50" />
+                                </div>
+                                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                                  {companyFieldLabel(column.label)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const col = item.column;
 
                   return (
                     <div
@@ -1144,7 +1369,7 @@ export function EventExportsPage() {
                       <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
                         <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
                         <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
-                          {index + 1}
+                          {item.index + 1}
                         </span>
                       </div>
 
@@ -1212,11 +1437,9 @@ export function EventExportsPage() {
 
                         <div className="flex w-8 shrink-0 items-center justify-center">
                           <Checkbox
-                            checked={
-                              group.selectedCount > 0 ? "indeterminate" : false
-                            }
+                            checked={false}
                             onCheckedChange={() =>
-                              handleSelectColumnGroup(group.columnIds)
+                              handleToggleColumnGroup(group.columnIds)
                             }
                             aria-label={`Добави всички полета от ${group.label}`}
                             title="Добави всички полета от групата"
@@ -1240,7 +1463,7 @@ export function EventExportsPage() {
                             <span className="truncate">{group.label}</span>
                           </span>
                           <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">
-                            {group.selectedCount}/{group.totalCount} избрани
+                            {group.columns.length} полета · добавят се заедно
                           </span>
                         </button>
                       </div>
@@ -1251,39 +1474,21 @@ export function EventExportsPage() {
                           className="divide-y divide-border/20 border-t border-border/40"
                         >
                           {group.columns.map((col) => {
-                            const isBeingDragged = draggedColId === col.id;
-
                             return (
                               <div
                                 key={`unselected-${col.id}`}
-                                draggable
-                                onDragStart={(e) => handleDragStart(e, col.id)}
-                                onDragEnd={handleDragEnd}
-                                onClick={() => handleToggleColumn(col.id)}
-                                className={cn(
-                                  "group flex cursor-pointer select-none items-center gap-3 bg-background/60 px-3 py-2 text-xs transition-colors hover:bg-muted/40",
-                                  isBeingDragged && "opacity-35 bg-primary/5",
-                                )}
+                                className="flex select-none items-center gap-3 bg-background/60 px-3 py-2 text-xs"
                               >
                                 <div className="flex w-14 shrink-0 items-center justify-center text-muted-foreground/50">
                                   ↳
                                 </div>
 
-                                <div
-                                  className="flex w-8 shrink-0 items-center justify-center"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <Checkbox
-                                    checked={false}
-                                    onCheckedChange={() =>
-                                      handleToggleColumn(col.id)
-                                    }
-                                    title="Добави полето в експорта"
-                                  />
+                                <div className="flex w-8 shrink-0 items-center justify-center">
+                                  <span className="size-1.5 rounded-full bg-muted-foreground/40" />
                                 </div>
 
                                 <div className="min-w-0 flex-1">
-                                  <span className="block truncate text-muted-foreground transition-colors group-hover:text-foreground">
+                                  <span className="block truncate text-muted-foreground">
                                     {companyFieldLabel(col.label)}
                                   </span>
                                 </div>
