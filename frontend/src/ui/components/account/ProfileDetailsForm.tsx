@@ -108,7 +108,7 @@ export function ProfileDetailsForm({
   return (
     <Form {...form}>
       <form className="grid gap-5" onSubmit={form.handleSubmit(onSubmit)}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-3">
           <FormField
             control={form.control}
             name="givenName"
@@ -167,7 +167,7 @@ export function ProfileDetailsForm({
             )}
           />
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-3">
           <BirthdayField
             control={form.control}
             name="birthdate"
