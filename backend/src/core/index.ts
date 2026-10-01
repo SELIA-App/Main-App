@@ -3,6 +3,7 @@ export * from "./errors";
 
 // Entities
 export * from "./entities/base";
+export * from "./entities/person-name";
 export * from "./entities/event-type";
 export * from "./entities/event";
 export * from "./entities/category";

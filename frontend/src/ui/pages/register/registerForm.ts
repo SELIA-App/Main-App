@@ -1,6 +1,10 @@
 import {
   TRANSPORT_ROUTE_LABELS,
   CYRILLIC_NAME_PATTERN,
+  hasAtLeastTwoCyrillicLettersPerWord,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PERSON_NAME_PATTERN,
   type CategoryDto,
   type OrganizedTransportationType,
   type ParticipantGender,
@@ -38,6 +42,28 @@ import {
 export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'chaperone', 'driver'] as const;
 
 export const ShirtSize = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
+
+const PERSON_NAME_LENGTH_RULES = {
+  minLength: {
+    value: PERSON_NAME_MIN_LENGTH,
+    message: 'Името трябва да съдържа поне 2 символа.'
+  },
+  maxLength: {
+    value: PERSON_NAME_MAX_LENGTH,
+    message: 'Името не може да надвишава 128 символа.'
+  },
+  validate: {
+    trimmedLength: (value: string) => {
+      const length = value.trim().length;
+      if (length < PERSON_NAME_MIN_LENGTH) return 'Името трябва да съдържа поне 2 символа.';
+      if (length > PERSON_NAME_MAX_LENGTH) return 'Името не може да надвишава 128 символа.';
+      return true;
+    },
+    letters: (value: string) =>
+      hasAtLeastTwoCyrillicLettersPerWord(value) ||
+      'Всяка част от името трябва да съдържа поне 2 букви.'
+  }
+} as const;
 export const ShirtGender = ['male', 'female'] as const;
 
 export const ChaperoneType = ['standalone', 'teacher', 'parent', 'other'] as const;
@@ -325,10 +351,12 @@ export const getRegistrationFormFields = (
               label: 'Собствено име',
               name: 'first',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето собствено име на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Мария'
@@ -338,10 +366,12 @@ export const getRegistrationFormFields = (
               label: 'Бащино име',
               name: 'middle',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето бащино име на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Димитрова'
@@ -351,10 +381,12 @@ export const getRegistrationFormFields = (
               label: 'Фамилия',
               name: 'last',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашата фамилия на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Карапеева'
@@ -527,10 +559,12 @@ export const getRegistrationFormFields = (
               name: 'parentName',
               label: 'Име на ваш родител',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете името на ваш родител',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Името на ваш родител…'
@@ -577,10 +611,12 @@ export const getRegistrationFormFields = (
               name: 'name',
               label: value.chaperone.type === 'teacher' ? 'Име на учителя' : 'Име на придружителя',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете името на вашия придружител',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               hidden:

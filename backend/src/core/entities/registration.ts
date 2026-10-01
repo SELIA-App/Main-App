@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
+import { personNameSchema } from "./person-name";
 
 export const registrationStatusSchema = z.enum([
   "confirmed",
@@ -66,12 +67,6 @@ export type PayerType = z.infer<typeof payerTypeSchema>;
 
 export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
-
-const cyrillicNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/);
 
 const bulgarianPhoneNumberSchema = z
   .string()
@@ -169,9 +164,9 @@ export const registrationFormBaseSchema = z.object({
   tshirtSize: tshirtSizeSchema.nullish(),
   tshirtGender: tshirtGenderSchema.nullish(),
   guardianType: guardianTypeSchema.nullish(),
-  parentName: cyrillicNameSchema.nullish(),
+  parentName: personNameSchema.nullish(),
   parentPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
-  guardianName: cyrillicNameSchema.nullish(),
+  guardianName: personNameSchema.nullish(),
   guardianPhoneNumber: bulgarianPhoneNumberSchema.nullish(),
   guardianSubject: z.string().nullish(),
   transportationType: transportationTypeSchema.nullish(),

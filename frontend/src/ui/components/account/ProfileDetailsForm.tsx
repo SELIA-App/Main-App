@@ -4,7 +4,10 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
-  CYRILLIC_NAME_PATTERN,
+  hasAtLeastTwoCyrillicLettersPerWord,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PERSON_NAME_PATTERN,
   type ParticipantGender,
   type ParticipantProfileDto,
 } from "@/core/entities";
@@ -28,22 +31,26 @@ import {
   SelectValue,
 } from "../ui/select";
 
+const profileNameSchema = (requiredMessage: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, requiredMessage)
+    .min(PERSON_NAME_MIN_LENGTH, "Името трябва да съдържа поне 2 символа.")
+    .max(PERSON_NAME_MAX_LENGTH, "Името не може да надвишава 128 символа.")
+    .regex(
+      PERSON_NAME_PATTERN,
+      "Използвайте само кирилица, единични интервали, тирета или апострофи.",
+    )
+    .refine(
+      hasAtLeastTwoCyrillicLettersPerWord,
+      "Всяка част от името трябва да съдържа поне 2 букви.",
+    );
+
 const profileDetailsSchema = z.object({
-  givenName: z
-    .string()
-    .trim()
-    .min(1, "Въведете собствено име.")
-    .regex(CYRILLIC_NAME_PATTERN, "Използвайте кирилица."),
-  middleName: z
-    .string()
-    .trim()
-    .min(1, "Въведете бащино име.")
-    .regex(CYRILLIC_NAME_PATTERN, "Използвайте кирилица."),
-  familyName: z
-    .string()
-    .trim()
-    .min(1, "Въведете фамилия.")
-    .regex(CYRILLIC_NAME_PATTERN, "Използвайте кирилица."),
+  givenName: profileNameSchema("Въведете собствено име."),
+  middleName: profileNameSchema("Въведете бащино име."),
+  familyName: profileNameSchema("Въведете фамилия."),
   birthdate: z.iso
     .date("Въведете валидна рождена дата.")
     .refine(
@@ -109,7 +116,13 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Собствено име</FormLabel>
                 <FormControl>
-                  <Input className="account-profile-input" autoComplete="given-name" {...field} />
+                  <Input
+                    className="account-profile-input"
+                    autoComplete="given-name"
+                    minLength={PERSON_NAME_MIN_LENGTH}
+                    maxLength={PERSON_NAME_MAX_LENGTH}
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -122,7 +135,13 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Бащино име</FormLabel>
                 <FormControl>
-                  <Input className="account-profile-input" autoComplete="additional-name" {...field} />
+                  <Input
+                    className="account-profile-input"
+                    autoComplete="additional-name"
+                    minLength={PERSON_NAME_MIN_LENGTH}
+                    maxLength={PERSON_NAME_MAX_LENGTH}
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -135,7 +154,13 @@ export function ProfileDetailsForm({
               <FormItem>
                 <FormLabel>Фамилия</FormLabel>
                 <FormControl>
-                  <Input className="account-profile-input" autoComplete="family-name" {...field} />
+                  <Input
+                    className="account-profile-input"
+                    autoComplete="family-name"
+                    minLength={PERSON_NAME_MIN_LENGTH}
+                    maxLength={PERSON_NAME_MAX_LENGTH}
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

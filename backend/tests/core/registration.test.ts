@@ -98,6 +98,73 @@ describe("registration contact validation", () => {
     expect(result.success).toBe(true);
   });
 
+  test("accepts correctly placed hyphens and spaces in contact names", () => {
+    const result = registrationFormSchema.safeParse({
+      ...studentRegistration,
+      parentName: "Анна-Мария Иванова",
+      guardianName: "Иван Петров-Стоянов",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  test("requires parent and guardian names to be between 2 and 128 characters", () => {
+    for (const field of ["parentName", "guardianName"] as const) {
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          [field]: "А",
+        }).success,
+      ).toBe(false);
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          [field]: "АБ",
+        }).success,
+      ).toBe(true);
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          [field]: "А".repeat(128),
+        }).success,
+      ).toBe(true);
+      expect(
+        registrationFormSchema.safeParse({
+          ...studentRegistration,
+          [field]: "А".repeat(129),
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  test("rejects blank contact names and values without two letters", () => {
+    for (const field of ["parentName", "guardianName"] as const) {
+      for (const value of [
+        "",
+        " ",
+        "   ",
+        "\t\n",
+        "--",
+        "А-",
+        "-Аб",
+        "Аб-",
+        "А----Б",
+        "А  Б",
+        "А\tБ",
+        "А\nБ",
+        "''Аб",
+        "А Б",
+      ]) {
+        expect(
+          registrationFormSchema.safeParse({
+            ...studentRegistration,
+            [field]: value,
+          }).success,
+        ).toBe(false);
+      }
+    }
+  });
+
   test("rejects parent and guardian names written in Latin characters", () => {
     for (const contact of [
       { parentName: "Maria Ivanova" },
