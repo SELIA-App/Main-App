@@ -268,6 +268,7 @@ export function makeAccommodationDeps(seed: {
     participantDirectory: {
       findById: async () => null,
       listByScope: async () => [],
+      ensureAllIds: async () => {}
     },
   };
 

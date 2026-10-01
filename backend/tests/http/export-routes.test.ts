@@ -58,6 +58,7 @@ function createTestApp() {
     },
     participantDirectory: {
       findById: async () => null,
+      ensureAllIds: async () => {}
     },
   };
 

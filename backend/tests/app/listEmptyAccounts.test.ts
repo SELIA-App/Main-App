@@ -38,6 +38,7 @@ describe("listEmptyAccountsFn", () => {
           account("newest", "2024-06-01T00:00:00.000Z"),
           account("guardian-registration", "2024-05-01T00:00:00.000Z"),
         ],
+        ensureAllIds: async () => {}
       } as never,
       registrationRepository: {
         listSubjectsWithRegistrations: async () => [
