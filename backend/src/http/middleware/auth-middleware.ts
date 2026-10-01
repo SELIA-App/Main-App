@@ -90,17 +90,59 @@ export function createAuthGate() {
     if (isPublicRoute(c.req.method, path)) {
       return next();
     }
-    if (!c.get("principal")) {
+
+    const principal = c.get("principal");
+    if (!principal) {
       return c.json({ message: "Unauthorized" }, 401);
+    }
+
+    return next();
+  });
+}
+
+/**
+ * Scope enforcement: ALL listed scopes must be held by the principal. Must be
+ * used on an authenticated route (the auth gate already denied anonymous calls).
+ */
+export function requireScopes(...requiredScopes: string[]) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const principal = c.get("principal");
+    if (!principal) {
+      return c.json({ message: "Unauthorized" }, 401);
+    }
+    if (!principalHasScopes(principal, requiredScopes)) {
+      return c.json({ message: "Forbidden" }, 403);
     }
     return next();
   });
 }
 
 /**
- * Requires a USER principal (a logged-in human), not a service (M2M) token.
- * Used for self-service actions like registering yourself. No scope needed —
- * any authenticated user qualifies. Runs after the global authentication/gate.
+ * Disjunctive scope enforcement: the principal must hold AT LEAST ONE of the
+ * listed scopes. Use when multiple distinct roles may perform an action (e.g.
+ * both `manage:events` and `manage:registrations` reading participant data,
+ * or three desk roles operating on the shared arrivals board).
+ */
+export function requireAnyScope(...scopes: string[]) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const principal = c.get("principal");
+    if (!principal) {
+      return c.json({ message: "Unauthorized" }, 401);
+    }
+    const hasAny = scopes.some((scope) =>
+      principalHasScopes(principal, [scope]),
+    );
+    if (!hasAny) {
+      return c.json({ message: "Forbidden" }, 403);
+    }
+    return next();
+  });
+}
+
+/**
+ * Restricts an endpoint to interactive user principals only. Reject machine-to-
+ * machine (service) tokens, e.g. for endpoints that read or act on the caller's
+ * own profile (`/me/*`).
  */
 export function requireUser() {
   return createMiddleware<AppEnv>(async (c, next) => {
@@ -111,52 +153,6 @@ export function requireUser() {
     if (principal.type !== "user") {
       return c.json({ message: "Forbidden" }, 403);
     }
-    return next();
-  });
-}
-
-/**
- * Authorizes a request against ANY ONE of the given scopes (`requireScopes` is
- * all-of; this is one-of). Needed where several roles legitimately read the same
- * resource — e.g. the accommodation participant projection, which the admin,
- * hotel, bus and admissioner views all render with different columns.
- *
- * Prefer `requireScopes` for writes: a route that any of four roles may *change*
- * usually wants its own narrower scope instead.
- */
-export function requireAnyScope(...allowed: string[]) {
-  return createMiddleware<AppEnv>(async (c, next) => {
-    const principal = c.get("principal");
-
-    if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
-    }
-
-    if (!allowed.some((scope) => principal.scopes.includes(scope))) {
-      return c.json({ message: "Forbidden" }, 403);
-    }
-
-    return next();
-  });
-}
-
-/**
- * Authorizes a request against required scopes. Runs after the global
- * authentication/gate. Returns 401 if unauthenticated, 403 if the principal
- * lacks any required scope.
- */
-export function requireScopes(...required: string[]) {
-  return createMiddleware<AppEnv>(async (c, next) => {
-    const principal = c.get("principal");
-
-    if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
-    }
-
-    if (!principalHasScopes(principal, required)) {
-      return c.json({ message: "Forbidden" }, 403);
-    }
-
     return next();
   });
 }

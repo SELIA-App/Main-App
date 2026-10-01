@@ -47,12 +47,33 @@ export const schoolSchema = baseEntitySchema.merge(schoolDataSchema);
 export type School = z.infer<typeof schoolSchema>;
 
 export const createSchoolInputSchema = z.object({
-  fullName: z.string().min(1),
-  shortName: z.string().nullable().optional(),
-  region: z.string().min(1),
-  settlement: z.string().min(1),
+  fullName: z.string().trim().min(1),
+  shortName: z
+    .string()
+    .trim()
+    .transform((val) => (val === "" ? null : val))
+    .nullable()
+    .optional(),
+  region: z.string().trim().min(1),
+  settlement: z.string().trim().min(1),
   ownership: schoolOwnershipSchema,
   operationStatus: schoolOperationStatusSchema.optional(),
   typeId: z.uuid(),
 });
 export type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
+
+export const updateSchoolInputSchema = z.object({
+  fullName: z.string().trim().min(1).optional(),
+  shortName: z
+    .string()
+    .trim()
+    .transform((val) => (val === "" ? null : val))
+    .nullable()
+    .optional(),
+  region: z.string().trim().min(1).optional(),
+  settlement: z.string().trim().min(1).optional(),
+  ownership: schoolOwnershipSchema.optional(),
+  operationStatus: schoolOperationStatusSchema.optional(),
+  typeId: z.uuid().optional(),
+});
+export type UpdateSchoolInput = z.infer<typeof updateSchoolInputSchema>;

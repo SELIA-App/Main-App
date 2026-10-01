@@ -1,11 +1,32 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  CreateSchoolDto,
+  ListSchoolsQuery,
+  UpdateSchoolDto,
+} from "@/core/entities";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
 export function useSchools(region?: string) {
   return useQuery({
     queryKey: qk.schools(region),
-    queryFn: () => gateways.schools.list(region),
+    // Admin exports still need names for registrations whose school was later
+    // deactivated; registration selectors use the active-only city endpoints.
+    queryFn: () => gateways.schools.list({ region, status: "all" }),
+  });
+}
+
+export function useSchoolsQuery(query?: ListSchoolsQuery) {
+  return useQuery({
+    queryKey: qk.schoolsQuery(query),
+    queryFn: () => gateways.schools.list(query),
+  });
+}
+
+export function useSchoolTypes() {
+  return useQuery({
+    queryKey: qk.schoolTypes,
+    queryFn: () => gateways.schools.listTypes(),
   });
 }
 
@@ -23,5 +44,26 @@ export function useSchoolsByCity(city: string | undefined) {
     queryKey: qk.schoolsByCity(city ?? ""),
     queryFn: () => gateways.schools.listByCity(city!),
     enabled: Boolean(city),
+  });
+}
+
+export function useCreateSchool() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateSchoolDto) => gateways.schools.create(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["schools"] });
+    },
+  });
+}
+
+export function useUpdateSchool() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateSchoolDto }) =>
+      gateways.schools.update(id, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["schools"] });
+    },
   });
 }

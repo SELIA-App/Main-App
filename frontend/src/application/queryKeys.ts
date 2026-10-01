@@ -10,6 +10,13 @@ export const qk = {
   subcategories: (categoryId: string) =>
     ["categories", categoryId, "subcategories"] as const,
   schools: (region?: string) => ["schools", region ?? "all"] as const,
+  schoolsQuery: (query?: {
+    region?: string;
+    city?: string;
+    search?: string;
+    status?: string;
+  }) => ["schools", "query", query ?? {}] as const,
+  schoolTypes: ["schools", "types"] as const,
   schoolsByCity: (city: string) => ["schools", "city", city] as const,
   schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
@@ -64,4 +71,3 @@ export const qk = {
       filter.actorSubject ?? "all",
     ] as const,
 };
-

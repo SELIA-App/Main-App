@@ -106,6 +106,12 @@ declare const createSubcategoryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSubcategoryInput = z.infer<typeof createSubcategoryInputSchema>;
 
+declare const schoolOperationStatusSchema: z.ZodEnum<{
+    active: "active";
+    temporarily_inactive: "temporarily_inactive";
+    inactive: "inactive";
+}>;
+type SchoolOperationStatus = z.infer<typeof schoolOperationStatusSchema>;
 declare const schoolTypeSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -142,7 +148,7 @@ declare const schoolSchema: z.ZodObject<{
 type School = z.infer<typeof schoolSchema>;
 declare const createSchoolInputSchema: z.ZodObject<{
     fullName: z.ZodString;
-    shortName: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    shortName: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
     region: z.ZodString;
     settlement: z.ZodString;
     ownership: z.ZodEnum<{
@@ -1447,11 +1453,19 @@ interface SchoolCity {
     settlement: string;
     region: string;
 }
+interface ListSchoolsFilter {
+    region?: string;
+    city?: string;
+    search?: string;
+    status?: SchoolOperationStatus | "all";
+}
 interface SchoolRepository extends GenericRepository<School, CreateSchoolInput> {
     listByRegion(region: string): Promise<School[]>;
     listByCity(settlement: string): Promise<School[]>;
     /** Distinct { settlement, region } pairs, ordered by settlement. */
     listCities(): Promise<SchoolCity[]>;
+    /** Search and filter schools */
+    searchSchools(filter: ListSchoolsFilter): Promise<School[]>;
 }
 
 interface ScoreRepository extends GenericRepository<Score, CreateScoreInput> {
@@ -3932,12 +3946,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/schools/types": {
+        $get: {
+            input: {};
+            output: {
+                types: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/schools": {
         $get: {
             input: {
                 query: {
                     region?: string | undefined;
                     city?: string | undefined;
+                    search?: string | undefined;
+                    status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
                 };
             };
             output: {
@@ -3953,6 +3985,95 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     operationStatus: "active" | "temporarily_inactive" | "inactive";
                     typeId: string;
                 }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/schools": {
+        $post: {
+            input: {
+                json: {
+                    fullName: string;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    typeId: string;
+                    shortName?: string | null | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                };
+            };
+            output: {
+                school: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    fullName: string;
+                    shortName: string | null;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    operationStatus: "active" | "temporarily_inactive" | "inactive";
+                    typeId: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/schools/:id": {
+        $patch: {
+            input: {
+                json: {
+                    fullName?: string | undefined;
+                    shortName?: string | null | undefined;
+                    region?: string | undefined;
+                    settlement?: string | undefined;
+                    ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                    typeId?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    fullName?: string | undefined;
+                    shortName?: string | null | undefined;
+                    region?: string | undefined;
+                    settlement?: string | undefined;
+                    ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                    typeId?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                school: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    fullName: string;
+                    shortName: string | null;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    operationStatus: "active" | "temporarily_inactive" | "inactive";
+                    typeId: string;
+                };
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

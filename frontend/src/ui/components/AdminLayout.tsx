@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Calendar, Layers, LogIn, UserX } from "lucide-react";
-import { isAdmin, useMe } from "@/application/me";
+import { Calendar, GraduationCap, Layers, LogIn, UserX } from "lucide-react";
+import { isAdmin, isOrganizer, useMe } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
 import { ModuleSidebarShell } from "./ModuleSidebarShell";
@@ -26,6 +26,7 @@ const NAV: {
   label: string;
   icon: ComponentType<{ className?: string }>;
   match: (pathname: string) => boolean;
+  visible?: (principal: Parameters<typeof isAdmin>[0]) => boolean;
 }[] = [
   {
     to: "/admin",
@@ -45,6 +46,13 @@ const NAV: {
     icon: UserX,
     match: (p) => p.startsWith("/admin/empty-accounts"),
   },
+  {
+    to: "/admin/schools",
+    label: "Училища",
+    icon: GraduationCap,
+    match: (p) => p.startsWith("/admin/schools"),
+    visible: isOrganizer,
+  },
 ];
 
 export function AdminLayout() {
@@ -52,6 +60,8 @@ export function AdminLayout() {
   const me = useMe(isAuthenticated);
   const authorized = isAuthenticated && isAdmin(me.data);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isSchoolsPage = pathname.startsWith("/admin/schools");
+  const canManageSchools = isOrganizer(me.data);
 
   return (
     <ModuleSidebarShell
@@ -60,93 +70,74 @@ export function AdminLayout() {
         authorized ? (
           <SidebarGroup>
             <SidebarMenu>
-              {NAV.map(({ to, label, icon: Icon, match }) => (
-                <SidebarMenuItem key={to}>
-                  <SidebarMenuButton asChild isActive={match(pathname)}>
-                    <Link to={to}>
-                      <Icon />
-                      <span>{label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {NAV.map((item) => {
+                if (item.visible && !item.visible(me.data)) return null;
+                const Icon = item.icon;
+                const active = item.match(pathname);
+                return (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton asChild isActive={active}>
+                      <Link to={item.to}>
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroup>
         ) : null
       }
     >
       <DemoBanner />
-
       <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
         <div className="mx-auto w-full max-w-6xl min-w-0">
-          <AdminGate
-            authorized={authorized}
-            loading={me.isLoading}
-            authenticated={isAuthenticated}
-            onSignIn={() => login("/admin")}
-          >
+          {!isAuthenticated ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Вход за администратори</CardTitle>
+                <CardDescription>
+                  Тази секция изисква автентикация с администраторски профил.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={() => void login()}>
+                  <LogIn className="mr-2 h-4 w-4" />
+                  Вход с Logto
+                </Button>
+              </CardContent>
+            </Card>
+          ) : me.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : !authorized ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Нямате достъп</CardTitle>
+                <CardDescription>
+                  Профилът ви няма администраторски права. Свържете се с
+                  организаторите, ако смятате, че това е грешка.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : isSchoolsPage && !canManageSchools ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Нямате достъп</CardTitle>
+                <CardDescription>
+                  Управлението на училищния справочник е достъпно само за
+                  организатори.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : (
             <Outlet />
-          </AdminGate>
+          )}
         </div>
       </main>
     </ModuleSidebarShell>
   );
-}
-
-function AdminGate({
-  authenticated,
-  authorized,
-  loading,
-  onSignIn,
-  children,
-}: {
-  authenticated: boolean;
-  authorized: boolean;
-  loading: boolean;
-  onSignIn: () => void;
-  children: React.ReactNode;
-}) {
-  if (!authenticated) {
-    return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle>Вход за администратори</CardTitle>
-          <CardDescription>
-            Тази конзола е достъпна само за организатори. Влезте с администраторски
-            профил, за да продължите.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={onSignIn}>
-            <LogIn /> Вход
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-
-  if (!authorized) {
-    return (
-      <Card className="mx-auto max-w-md border-destructive">
-        <CardHeader>
-          <CardTitle>Нямате права за достъп</CardTitle>
-          <CardDescription>
-            В профила ви липсва администраторска роля (manage:events /
-            manage:registrations). Задайте я в конзолата на Logto.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  return <>{children}</>;
 }
