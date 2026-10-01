@@ -136,7 +136,7 @@ export function RegisterPage() {
           <PageHeader
             eyebrow='Нова регистрация'
             title='Регистрация за събитие'
-            description='Може да се върнете назад без да губите въведеното.'
+            description='Може да се върнете назад, без да губите въведеното.'
           />
         </div>
 
