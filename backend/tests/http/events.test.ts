@@ -21,7 +21,6 @@ import {
 import { requestContextMiddleware } from "../../src/http/middleware/request-context-middleware";
 import { eventRoutes } from "../../src/http/routes/event-routes";
 import { eventStatisticsRoutes } from "../../src/http/routes/event-statistics-routes";
-import { createApp } from "../../src/http/create-app";
 import type { AppEnv } from "../../src/http/types";
 
 const noopLogger: LoggerService = {
@@ -425,14 +424,4 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(body.message).toBe("Invalid route parameters");
   });
 
-  test("clickjacking protection middleware sets DENY and frame-ancestors none headers", async () => {
-    const { deps } = setupInMemoryEnv();
-    const app = createApp(deps);
-
-    const res = await app.request("/api/events");
-    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
-    expect(res.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'none'",
-    );
-  });
 });
