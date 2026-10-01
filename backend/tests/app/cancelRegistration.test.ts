@@ -384,6 +384,7 @@ describe("createRegistrationFn — re-registration policies", () => {
           subject: "user-1",
           eventId: "event-1",
           form: { participationRole: "student" },
+          now: new Date("2026-09-10T12:00:00Z"),
         },
         deps,
       ),
@@ -420,6 +421,7 @@ describe("createRegistrationFn — re-registration policies", () => {
         subject: "user-1",
         eventId: "event-1",
         form: { participationRole: "student" },
+        now: new Date("2026-09-10T12:00:00Z"),
       },
       deps,
     );

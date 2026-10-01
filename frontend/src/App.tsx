@@ -5,6 +5,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { env } from '@/config/env';
 import { logtoConfig } from '@/infrastructure/auth/logtoConfig';
 import { setApiTokenProvider } from '@/infrastructure/http/apiClient';
+import { identifyUser } from '@/infrastructure/analytics/posthog';
 import { logtoAccountClient } from '@/services/container';
 import { queryClient } from '@/services/queryClient';
 import { router } from '@/ui/router';
@@ -15,7 +16,20 @@ import { useAuth } from './ui/hooks/useAuth';
 
 /** Bridges the Logto SDK's token into the framework-agnostic API client. */
 function AuthBridge() {
-  const { getAccessToken, isAuthenticated } = useLogto();
+  const { getAccessToken, getIdTokenClaims, isAuthenticated, isLoading } =
+    useLogto();
+
+  // Link PostHog sessions/errors to the Logto user (no-op when disabled).
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      identifyUser(undefined);
+      return;
+    }
+    getIdTokenClaims()
+      .then((claims) => identifyUser(claims?.sub))
+      .catch(() => {});
+  }, [getIdTokenClaims, isAuthenticated, isLoading]);
 
   useEffect(() => {
     setApiTokenProvider(async () => {
