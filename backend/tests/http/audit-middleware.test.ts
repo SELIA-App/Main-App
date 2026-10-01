@@ -190,15 +190,14 @@ describe("audit middleware", () => {
     expect(recorded).toEqual([]);
   });
 
-  test("self-service writes are recorded without their body but resolve registrationId from response", async () => {
+  test("initial registration retains its body and resolves registrationId, while self-service profile edits do not retain body", async () => {
     const { app, recorded } = buildApp();
-    await send(app, "POST", `/events/${EVENT}/registrations`, {
-      guardianPhoneNumber: "0888",
-    });
+    const regPayload = { guardianPhoneNumber: "0888" };
+    await send(app, "POST", `/events/${EVENT}/registrations`, regPayload);
     await send(app, "PATCH", "/me/profile", { givenName: "Мария" });
 
     expect(recorded.map((entry) => [entry.route, entry.body, entry.registrationId])).toEqual([
-      ["/events/:eventId/registrations", null, REG],
+      ["/events/:eventId/registrations", regPayload, REG],
       ["/me/profile", null, null],
     ]);
   });

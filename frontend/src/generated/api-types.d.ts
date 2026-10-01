@@ -2119,12 +2119,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:eventId/categories": {
         $get: {
             input: {
-                query: {
-                    scope?: "own" | undefined;
-                };
-            } & {
                 param: {
                     eventId: string;
+                };
+            } & {
+                query: {
+                    scope?: "own" | undefined;
                 };
             };
             output: {
@@ -2210,6 +2210,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:id": {
         $patch: {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     name?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
@@ -2217,10 +2221,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: {
@@ -2230,6 +2230,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: 404;
         } | {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     name?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
@@ -2237,10 +2241,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: {
@@ -2266,13 +2266,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:id": {
         $delete: {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     confirmationName: string;
                     deletionReason: string;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: null;
@@ -2284,6 +2284,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:eventId/categories": {
         $post: {
             input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
                 json: {
                     name: string;
                     scoreTemplate?: {
@@ -2294,10 +2298,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
-                };
-            } & {
-                param: {
-                    eventId: string;
                 };
             };
             output: {

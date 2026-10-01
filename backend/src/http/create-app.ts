@@ -211,6 +211,12 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
 export function createApp(dependencies: ServerDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
+  app.use("*", async (c, next) => {
+    await next();
+    c.res.headers.set("X-Frame-Options", "DENY");
+    c.res.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  });
+
   app.route("/api", createApiApp(dependencies));
 
   // Co-shipped SPA (production image): serve built static assets, falling back

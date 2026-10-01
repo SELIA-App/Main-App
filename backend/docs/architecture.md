@@ -114,8 +114,7 @@ registration it concerns (from the path, or looked up for `PATCH
 /registrations/:id` and `/rooms/:roomId…`), and the request body — i.e. the new
 value, so a field's previous value is the previous entry for the same target.
 
-- **Self-service bodies are not retained** (`POST /events/:eventId/registrations`,
-  `/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
+- **Self-service bodies are not retained** (`/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
   recorded, the payload (the caller's own profile/enrollment data) is not.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.

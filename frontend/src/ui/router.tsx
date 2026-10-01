@@ -79,6 +79,8 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
   }]
 ]);
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher);
 // the root only adds the staff module rail, mounted once so it never remounts.
 const rootRoute = createRootRoute({
@@ -109,6 +111,11 @@ const indexRoute = createRoute({
 export const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register/$eventId',
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: '/me' });
+    }
+  },
   component: RegisterPage
 });
 
@@ -123,6 +130,11 @@ const dashboardRoute = createRoute({
 const registrationDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/me/$eventId',
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: '/me' });
+    }
+  },
   component: RegistrationDetailPage
 });
 
