@@ -61,7 +61,7 @@ const OWNERSHIP_LABELS: Record<string, string> = {
   international_contract: "Международен договор",
 };
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
   const [searchInput, setSearchInput] = useState("");
@@ -117,7 +117,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "bg"));
   }, [allSchools]);
 
-  // Client-side pagination to render max 50 DOM rows at once
+  // Client-side pagination to render max 25 DOM rows at once
   const totalCount = allSchools.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
