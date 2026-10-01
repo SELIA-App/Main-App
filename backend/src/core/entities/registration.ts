@@ -10,6 +10,24 @@ export const registrationStatusSchema = z.enum([
 ]);
 export type RegistrationStatus = z.infer<typeof registrationStatusSchema>;
 
+const cancellationReasonTextPattern = new RegExp(
+  "^[А-Яа-яЁёЍѝ0-9№.,;:!?()'\"„“”«»–—/\\s-]+$",
+);
+
+export const cancellationReasonSchema = z
+  .string({ error: "Cancellation reason must be a string" })
+  .trim()
+  .min(3, "Cancellation reason must contain at least 3 characters")
+  .max(512, "Cancellation reason must not exceed 512 characters")
+  .regex(
+    cancellationReasonTextPattern,
+    "Cancellation reason must use Cyrillic text and standard punctuation",
+  )
+  .refine(
+    (value) => (value.match(/[А-Яа-яЁёЍѝ]/g)?.length ?? 0) >= 2,
+    "Cancellation reason must contain at least two Cyrillic letters",
+  );
+
 export const participationRoleSchema = z.enum([
   "student",
   "teacher",
@@ -382,12 +400,12 @@ export const updateRegistrationSchema = registrationFormBaseSchema
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 
 export const cancelMyRegistrationSchema = z.object({
-  reason: z.string().trim().min(3).max(1000),
+  reason: cancellationReasonSchema,
 });
 export type CancelMyRegistration = z.infer<typeof cancelMyRegistrationSchema>;
 
 export const adminCancelRegistrationSchema = z.object({
-  reason: z.string().trim().min(3).max(1000).optional(),
+  reason: cancellationReasonSchema.optional(),
 });
 export type AdminCancelRegistration = z.infer<
   typeof adminCancelRegistrationSchema

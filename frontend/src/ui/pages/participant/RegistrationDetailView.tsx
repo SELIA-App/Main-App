@@ -1,6 +1,11 @@
 import { useState, type ReactNode } from "react";
-import type { RegistrationStatus } from "@/core/entities";
-import { isCancelledRegistrationStatus } from "@/core/entities";
+import {
+  CANCELLATION_REASON_MAX_LENGTH,
+  CANCELLATION_REASON_INPUT_MAX_LENGTH,
+  getCancellationReasonError,
+  isCancelledRegistrationStatus,
+  type RegistrationStatus,
+} from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -52,6 +57,7 @@ export function RegistrationDetailView({
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [reason, setReason] = useState("");
   const trimmedReason = reason.trim();
+  const reasonError = reason.length > 0 ? getCancellationReasonError(reason) : null;
 
   return (
     <div className="registration-detail space-y-7">
@@ -148,13 +154,19 @@ export function RegistrationDetailView({
             <Textarea
               id="participant-cancellation-reason"
               value={reason}
-              maxLength={1000}
+              maxLength={CANCELLATION_REASON_INPUT_MAX_LENGTH}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Напишете причината…"
               disabled={cancelling}
+              aria-invalid={Boolean(reasonError)}
+              aria-describedby="participant-cancellation-reason-message"
             />
-            <p className="text-xs text-muted-foreground">
-              Въведете поне 3 символа.
+            <p
+              id="participant-cancellation-reason-message"
+              className={reasonError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+            >
+              {reasonError ??
+                `Въведете причина от 3 до ${CANCELLATION_REASON_MAX_LENGTH} символа на кирилица.`}
             </p>
           </div>
           <DialogFooter>
@@ -169,7 +181,7 @@ export function RegistrationDetailView({
             <Button
               type="button"
               variant="destructive"
-              disabled={cancelling || trimmedReason.length < 3}
+              disabled={cancelling || Boolean(getCancellationReasonError(trimmedReason))}
               onClick={() => {
                 onCancel?.(trimmedReason);
                 setCancelDialogOpen(false);

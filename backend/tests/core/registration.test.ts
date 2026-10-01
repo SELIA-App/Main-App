@@ -1,11 +1,56 @@
 import { describe, expect, test } from "bun:test";
-import { registrationFormSchema } from "../../src/core";
+import {
+  adminCancelRegistrationSchema,
+  cancelMyRegistrationSchema,
+  registrationFormSchema,
+} from "../../src/core";
 
 const studentRegistration = {
   participationRole: "student",
   categoryId: "00000000-0000-4000-8000-000000000001",
   subcategoryId: "00000000-0000-4000-8000-000000000002",
 };
+
+describe("registration cancellation reason validation", () => {
+  test("accepts a meaningful Cyrillic reason from 3 to 512 characters", () => {
+    expect(
+      cancelMyRegistrationSchema.safeParse({
+        reason: "Не мога да присъствам поради важни лични причини.",
+      }).success,
+    ).toBe(true);
+    expect(
+      cancelMyRegistrationSchema.safeParse({ reason: "А".repeat(512) }).success,
+    ).toBe(true);
+  });
+
+  test("rejects blank, too short, too long, or Latin reasons", () => {
+    for (const reason of [
+      "   ",
+      "АБ",
+      "А".repeat(513),
+      "Cannot attend",
+      "123",
+    ]) {
+      expect(cancelMyRegistrationSchema.safeParse({ reason }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  test("allows an administrator to omit the reason but validates it when present", () => {
+    expect(adminCancelRegistrationSchema.safeParse({}).success).toBe(true);
+    expect(
+      adminCancelRegistrationSchema.safeParse({ reason: "Не може да участва." })
+        .success,
+    ).toBe(true);
+    expect(
+      adminCancelRegistrationSchema.safeParse({ reason: "Reason" }).success,
+    ).toBe(false);
+    expect(
+      adminCancelRegistrationSchema.safeParse({ reason: "   " }).success,
+    ).toBe(false);
+  });
+});
 
 describe("registration payment validation", () => {
   const companyPayment = {

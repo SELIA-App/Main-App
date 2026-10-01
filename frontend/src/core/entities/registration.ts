@@ -27,6 +27,34 @@ export type RegistrationStatus =
   | "cancelled_by_participant"
   | "cancelled_by_admin";
 
+export const CANCELLATION_REASON_MIN_LENGTH = 3;
+export const CANCELLATION_REASON_MAX_LENGTH = 512;
+export const CANCELLATION_REASON_INPUT_MAX_LENGTH = 1000;
+const CANCELLATION_REASON_PATTERN = new RegExp(
+  "^[А-Яа-яЁёЍѝ0-9№.,;:!?()'\"„“”«»–—/\\s-]+$",
+);
+
+export function getCancellationReasonError(value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed.length < CANCELLATION_REASON_MIN_LENGTH) {
+    return "Причината трябва да съдържа поне 3 символа.";
+  }
+  if (trimmed.length > CANCELLATION_REASON_MAX_LENGTH) {
+    return "Моля, съкратете причината до 512 символа.";
+  }
+  if (!CANCELLATION_REASON_PATTERN.test(trimmed)) {
+    return "Използвайте кирилица и стандартни препинателни знаци.";
+  }
+  if ((trimmed.match(/[А-Яа-яЁёЍѝ]/g)?.length ?? 0) < 2) {
+    return "Причината трябва да съдържа поне 2 букви на кирилица.";
+  }
+  return null;
+}
+
+export function isValidCancellationReason(value: string): boolean {
+  return getCancellationReasonError(value) === null;
+}
+
 export type PaymentInfo = {
   payerType?: 'self' | 'school' | 'company' | 'grant' | null;
   grantSource?: string | null;
