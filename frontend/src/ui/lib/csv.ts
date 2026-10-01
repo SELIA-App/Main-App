@@ -4,40 +4,10 @@ function cell(value: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-export interface CsvOptions {
-  /**
-   * Excel infers long digit strings in CSV files as numbers. Cells at these
-   * indexes are emitted as escaped string-literal formulas so identifiers keep
-   * their full value, leading zeroes, and optional `+` prefix.
-   */
-  excelTextColumnIndexes?: ReadonlySet<number>;
-}
-
-function excelText(value: unknown): string {
-  const s = value === null || value === undefined ? "" : String(value);
-  if (s.length === 0) return "";
-
-  // Doubling quotes keeps the value inside the Excel string literal and
-  // prevents user-controlled content from breaking out into a formula.
-  return `="${s.replace(/"/g, '""')}"`;
-}
-
-export function toCsv(
-  headers: string[],
-  rows: unknown[][],
-  options: CsvOptions = {},
-): string {
-  const { excelTextColumnIndexes } = options;
-  return [
-    headers.map(cell).join(","),
-    ...rows.map((row) =>
-      row
-        .map((value, index) =>
-          cell(excelTextColumnIndexes?.has(index) ? excelText(value) : value),
-        )
-        .join(","),
-    ),
-  ].join("\r\n");
+export function toCsv(headers: string[], rows: unknown[][]): string {
+  return [headers.map(cell).join(","), ...rows.map((r) => r.map(cell).join(","))].join(
+    "\r\n",
+  );
 }
 
 /**
