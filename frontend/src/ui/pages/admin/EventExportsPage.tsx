@@ -23,6 +23,7 @@ import { useSchools } from "@/application/schools";
 import { qk } from "@/application/queryKeys";
 import { gateways } from "@/services/container";
 import { formatDateTime } from "@/lib/datetime";
+import { downloadCsv, toCsv } from "@/ui/lib/csv";
 import type {
   CategoryDto,
   EventParticipant,
@@ -55,6 +56,13 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { cn } from "@/lib/utils";
 
 const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
+
+const EXCEL_TEXT_COLUMN_IDS = new Set([
+  "phone",
+  "parentPhone",
+  "guardianPhone",
+  "companyEik",
+]);
 
 const PARTICIPATION_ROLES: ParticipationRole[] = [
   "student",
@@ -594,31 +602,26 @@ export function EventExportsPage() {
     }
 
     const headers = selectedColumnIds.map((id) => columnMap.get(id)?.label ?? id);
-    const rows = filteredParticipants.map((p) => {
-      return selectedColumnIds.map((colId) => {
-        const val = formatParticipantExportValue(colId, p, {
+    const rows = filteredParticipants.map((p) =>
+      selectedColumnIds.map((colId) =>
+        formatParticipantExportValue(colId, p, {
           catMap,
           subcatMap,
           schoolMap,
           fallback: "",
-        });
-        return `"${val.replace(/"/g, '""')}"`;
-      });
-    });
+        }),
+      ),
+    );
+    const excelTextColumnIndexes = new Set(
+      selectedColumnIds.flatMap((id, index) =>
+        EXCEL_TEXT_COLUMN_IDS.has(id) ? [index] : [],
+      ),
+    );
 
-    const csvContent =
-      "\uFEFF" +
-      [headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `participants-${eventSlug}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      `participants-${eventSlug}.csv`,
+      toCsv(headers, rows, { excelTextColumnIndexes }),
+    );
     toast.success("CSV файлът беше изтеглен успешно!");
   };
 
