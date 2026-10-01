@@ -25,6 +25,9 @@ import {
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
+  CANCELLATION_REASON_MAX_LENGTH,
+  CANCELLATION_REASON_INPUT_MAX_LENGTH,
+  getCancellationReasonError,
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
@@ -122,6 +125,9 @@ export function ParticipantsPage() {
   const [scoringLabel, setScoringLabel] = useState<string>();
   const [cancellationId, setCancellationId] = useState<string | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
+  const cancellationReasonError = cancellationReason
+    ? getCancellationReasonError(cancellationReason)
+    : null;
 
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
@@ -370,11 +376,20 @@ export function ParticipantsPage() {
             <Textarea
               id="admin-cancellation-reason"
               value={cancellationReason}
-              maxLength={1000}
+              maxLength={CANCELLATION_REASON_INPUT_MAX_LENGTH}
               onChange={(event) => setCancellationReason(event.target.value)}
               placeholder="Въведете причина…"
               disabled={cancel.isPending}
+              aria-invalid={Boolean(cancellationReasonError)}
+              aria-describedby="admin-cancellation-reason-message"
             />
+            <p
+              id="admin-cancellation-reason-message"
+              className={cancellationReasonError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+            >
+              {cancellationReasonError ??
+                `Незадължително: до ${CANCELLATION_REASON_MAX_LENGTH} символа на кирилица.`}
+            </p>
           </div>
           <DialogFooter>
             <Button
@@ -404,7 +419,7 @@ export function ParticipantsPage() {
                   },
                 );
               }}
-              disabled={cancel.isPending}
+              disabled={cancel.isPending || Boolean(cancellationReasonError)}
             >
               {cancel.isPending ? "Отказване…" : "Откажи регистрацията"}
             </Button>

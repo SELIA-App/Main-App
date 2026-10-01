@@ -1,6 +1,11 @@
 import {
   TRANSPORT_ROUTE_LABELS,
   CYRILLIC_NAME_PATTERN,
+  hasAtLeastTwoCyrillicLettersPerWord,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PERSON_NAME_PATTERN,
+  SINGLE_PERSON_NAME_MAX_LENGTH,
   type CategoryDto,
   type OrganizedTransportationType,
   type ParticipantGender,
@@ -38,6 +43,37 @@ import {
 export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'chaperone', 'driver'] as const;
 
 export const ShirtSize = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
+
+const createPersonNameLengthRules = (maxLength: number, maxMessage: string) => ({
+  minLength: {
+    value: PERSON_NAME_MIN_LENGTH,
+    message: 'Името трябва да съдържа поне 2 символа.'
+  },
+  maxLength: {
+    value: maxLength,
+    message: maxMessage
+  },
+  validate: {
+    trimmedLength: (value: string) => {
+      const length = value.trim().length;
+      if (length < PERSON_NAME_MIN_LENGTH) return 'Името трябва да съдържа поне 2 символа.';
+      if (length > maxLength) return maxMessage;
+      return true;
+    },
+    letters: (value: string) =>
+      hasAtLeastTwoCyrillicLettersPerWord(value) ||
+      'Всяка част от името трябва да съдържа поне 2 букви.'
+  }
+});
+
+const PERSON_NAME_LENGTH_RULES = createPersonNameLengthRules(
+  PERSON_NAME_MAX_LENGTH,
+  'Името не може да надвишава 128 символа.'
+);
+const SINGLE_PERSON_NAME_LENGTH_RULES = createPersonNameLengthRules(
+  SINGLE_PERSON_NAME_MAX_LENGTH,
+  'Името не може да надвишава 32 символа.'
+);
 export const ShirtGender = ['male', 'female'] as const;
 
 export const ChaperoneType = ['standalone', 'teacher', 'parent', 'other'] as const;
@@ -49,6 +85,48 @@ export const TransportType = ['personal', 'organized'] as const;
 export const TransportLocation = ['sofia', 'plovdiv'] as const;
 
 const BULGARIAN_PHONE_PATTERN = /^(?:08\d{8}|098\d{7})$/;
+export const COMPANY_EIK_PATTERN = /^(?:\d{9}|\d{13})$/;
+const VAT_NUMBER_PATTERN = /^(?:BG)?\d{9,10}$/i;
+const CYRILLIC_LETTER_PATTERN = /[А-Яа-яЁёЍѝ]/;
+const CYRILLIC_INVOICE_TEXT_PATTERN = /^[А-Яа-яЁёЍѝ0-9№.,;:()'’"\-–/\\\s]+$/;
+
+const invoiceTextRules = (
+  requiredMessage: string,
+  minLength: number,
+  maxLength: number,
+  pattern = CYRILLIC_INVOICE_TEXT_PATTERN,
+  patternMessage = 'Използвайте само кирилица, цифри и стандартни символи.'
+) => ({
+  required: requiredMessage,
+  maxLength: {
+    value: maxLength,
+    message: `Полето не може да надвишава ${maxLength} символа.`
+  },
+  validate: {
+    trimmedLength: (value: string) => {
+      const length = value.trim().length;
+      if (length < minLength) return `Полето трябва да съдържа поне ${minLength} символа.`;
+      if (length > maxLength) return `Полето не може да надвишава ${maxLength} символа.`;
+      return true;
+    },
+    characters: (value: string) => {
+      const trimmedValue = value.trim();
+      return (
+        (trimmedValue.length === 0 ||
+          (CYRILLIC_LETTER_PATTERN.test(trimmedValue) && pattern.test(trimmedValue))) ||
+        patternMessage
+      );
+    }
+  }
+});
+
+const MOL_RULES = invoiceTextRules(
+  'Въведете МОЛ',
+  2,
+  128,
+  PERSON_NAME_PATTERN,
+  'Използвайте само кирилица, единични интервали, тирета или апострофи.'
+);
 
 /** The registration enum value for a wizard location ("plovdiv" → "organized_plovdiv"). */
 export const transportRouteFor = (
@@ -78,6 +156,22 @@ export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[
     subcategories.find(
       s => (s.minGrade == null || grade >= s.minGrade) && (s.maxGrade == null || grade <= s.maxGrade)
     ) ?? null
+  );
+}
+
+export function isGradeGroupEquivalent(
+  grade: number,
+  previousSubcategories: SubcategoryDto[],
+  nextSubcategories: SubcategoryDto[]
+): boolean {
+  const previousGroup = resolveSubcategory(grade, previousSubcategories);
+  const nextGroup = resolveSubcategory(grade, nextSubcategories);
+
+  return (
+    previousGroup != null &&
+    nextGroup != null &&
+    previousGroup.minGrade === nextGroup.minGrade &&
+    previousGroup.maxGrade === nextGroup.maxGrade
   );
 }
 
@@ -237,7 +331,20 @@ export const getRegistrationFormFields = (
           className: 'w-full',
           rules: {
             required: 'Въведете откъде е взета стипендията',
-            validate: value => value?.trim().length > 0 || 'Въведете откъде е взета стипендията',
+            minLength: {
+              value: 2,
+              message: 'Източникът на стипендията трябва да съдържа поне 2 символа.'
+            },
+            maxLength: {
+              value: 128,
+              message: 'Източникът на стипендията не може да надвишава 128 символа.'
+            },
+            validate: value => {
+              const length = value?.trim().length ?? 0;
+              if (length < 2) return 'Източникът на стипендията трябва да съдържа поне 2 символа.';
+              if (length > 128) return 'Източникът на стипендията не може да надвишава 128 символа.';
+              return true;
+            },
             pattern: {
               value: CYRILLIC_NAME_PATTERN,
               message: 'Източникът на стипендията трябва да бъде изписан на кирилица.'
@@ -264,34 +371,64 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               name: 'eik',
               label: 'ЕИК',
-              rules: { required: 'Въведете ЕИК', pattern: /^[0-9]{9,13}$/ },
+              rules: {
+                required: 'Въведете ЕИК',
+                maxLength: {
+                  value: 13,
+                  message: 'ЕИК не може да надвишава 13 цифри.'
+                },
+                validate: (value: string) =>
+                  COMPANY_EIK_PATTERN.test(value.trim()) || 'ЕИК трябва да съдържа точно 9 или 13 цифри.'
+              },
               placeholder: 'ЕИК…'
             },
             {
               type: FormFieldType.Text,
               name: 'name',
               label: 'Име на фирма/училище',
-              rules: { required: 'Въведете име' },
+              rules: invoiceTextRules('Въведете име на фирма/училище', 2, 128),
               placeholder: 'Име…'
             },
             {
               type: FormFieldType.Text,
               name: 'address',
               label: 'Адрес на фирма/училище',
-              rules: { required: 'Въведете адрес' },
+              rules: invoiceTextRules('Въведете адрес на фирма/училище', 3, 256),
               placeholder: 'Адрес…'
             },
             {
               type: FormFieldType.Text,
               name: 'mol',
               label: 'МОЛ',
-              rules: { required: 'Въведете МОЛ' },
+              rules: {
+                ...MOL_RULES,
+                validate: {
+                  ...MOL_RULES.validate,
+                  letters: (value: string) =>
+                    hasAtLeastTwoCyrillicLettersPerWord(value) ||
+                    'Всяка част от името трябва да съдържа поне 2 букви.'
+                }
+              },
               placeholder: 'МОЛ…'
             },
             {
               type: FormFieldType.Text,
               name: 'vat',
               label: 'Номер по ДДС',
+              rules: {
+                maxLength: {
+                  value: 12,
+                  message: 'Номерът по ДДС не може да надвишава 12 символа.'
+                },
+                validate: (value: string | undefined) => {
+                  const vat = value?.trim() ?? '';
+                  return (
+                    vat.length === 0 ||
+                    VAT_NUMBER_PATTERN.test(vat) ||
+                    'Номерът по ДДС трябва да съдържа 9 или 10 цифри, по избор с префикс BG.'
+                  );
+                }
+              },
               placeholder: 'Номер по ДДС…'
             }
           ]
@@ -325,10 +462,12 @@ export const getRegistrationFormFields = (
               label: 'Собствено име',
               name: 'first',
               rules: {
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето собствено име на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Мария'
@@ -338,10 +477,12 @@ export const getRegistrationFormFields = (
               label: 'Бащино име',
               name: 'middle',
               rules: {
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето бащино име на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Димитрова'
@@ -351,10 +492,12 @@ export const getRegistrationFormFields = (
               label: 'Фамилия',
               name: 'last',
               rules: {
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашата фамилия на кирилица',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Карапеева'
@@ -458,12 +601,11 @@ export const getRegistrationFormFields = (
           rules: { required: 'Изберете категория' },
           hidden: value.me.role !== 'student',
           className: 'w-full',
-          placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете категория…',
+          placeholder: categories.isLoading ? 'Зареждане…' : 'Изберете категория…',
           options: (categories.data ?? []).map(c => ({
             value: c.id,
             label: c.name
-          })),
-          dependentFields: ['me.grade']
+          }))
         },
         {
           type: FormFieldType.Select,
@@ -472,7 +614,7 @@ export const getRegistrationFormFields = (
           rules: { required: 'Изберете клас' },
           hidden: value.me.role !== 'student',
           className: 'w-full',
-          placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете клас…',
+          placeholder: subcategories.isLoading ? 'Зареждане…' : 'Изберете клас…',
           options: gradeOptions
         },
         {
@@ -527,10 +669,12 @@ export const getRegistrationFormFields = (
               name: 'parentName',
               label: 'Име на ваш родител',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете името на ваш родител',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               placeholder: 'Името на ваш родител…'
@@ -577,10 +721,12 @@ export const getRegistrationFormFields = (
               name: 'name',
               label: value.chaperone.type === 'teacher' ? 'Име на учителя' : 'Име на придружителя',
               rules: {
+                ...PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете името на вашия придружител',
                 pattern: {
-                  value: CYRILLIC_NAME_PATTERN,
-                  message: 'Името трябва да бъде изписано на кирилица.'
+                  value: PERSON_NAME_PATTERN,
+                  message:
+                    'Използвайте само кирилица, единични интервали, тирета или апострофи.'
                 }
               },
               hidden:

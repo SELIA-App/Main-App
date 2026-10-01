@@ -306,17 +306,15 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 }
 
 .registration-nav-theme [data-slot='button'],
-.registration-nav-dashboard,
-.registration-nav-profile {
+.registration-nav-link {
   border: 1px solid transparent;
   background: transparent;
   color: #334b66;
 }
 
 .registration-nav-theme [data-slot='button']:hover,
-.registration-nav-dashboard:hover,
-.registration-nav-profile:hover,
-.registration-nav-profile[data-status='active'] {
+.registration-nav-link:hover,
+.registration-nav-link--active {
   border-color: #dbe8f5;
   background: #edf4fb;
   color: #1b6ab4;
@@ -352,17 +350,6 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 @media (min-width: 480px) {
   .registration-nav-action-label {
-    display: inline;
-  }
-}
-
-/* Keep the dashboard action icon-only through tablet widths so the nav stays compact. */
-.registration-nav-dashboard-label {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .registration-nav-dashboard-label {
     display: inline;
   }
 }
@@ -732,6 +719,10 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   .registration-participation-fields > [data-field-name='teacherSubject'],
   .registration-participation-fields > .grid:not([data-slot='form-item']) {
     grid-column: 1 / -1;
+  }
+
+  .registration-participation-fields > [data-field-name] {
+    align-self: start;
   }
 }
 
@@ -1168,15 +1159,15 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 .registration-shell--recital .registration-nav-brand,
 .registration-shell--recital .registration-nav-theme [data-slot='button'],
-.registration-shell--recital .registration-nav-profile,
+.registration-shell--recital .registration-nav-link,
 .registration-shell--recital .registration-nav-logout {
   color: #0e1a2a;
 }
 
 .registration-shell--recital .registration-nav-brand:hover,
 .registration-shell--recital .registration-nav-theme [data-slot='button']:hover,
-.registration-shell--recital .registration-nav-profile:hover,
-.registration-shell--recital .registration-nav-profile[data-status='active'] {
+.registration-shell--recital .registration-nav-link:hover,
+.registration-shell--recital .registration-nav-link--active {
   border-color: #dfe4e9;
   background: #f1f3f5;
   color: #0e1a2a;
@@ -1486,15 +1477,13 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
-.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard,
-.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile {
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-link {
   color: var(--foreground);
 }
 
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button']:hover,
-.dark .registration-shell:not(.registration-shell--recital) .registration-nav-dashboard:hover,
-.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile:hover,
-.dark .registration-shell:not(.registration-shell--recital) .registration-nav-profile[data-status='active'] {
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-link:hover,
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-link--active {
   border-color: var(--border);
   background: var(--accent);
   color: var(--accent-foreground);
@@ -1553,15 +1542,15 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
 
 .dark .registration-shell--recital .registration-nav-brand,
 .dark .registration-shell--recital .registration-nav-theme [data-slot='button'],
-.dark .registration-shell--recital .registration-nav-profile,
+.dark .registration-shell--recital .registration-nav-link,
 .dark .registration-shell--recital .registration-nav-logout {
   color: #edf3f7;
 }
 
 .dark .registration-shell--recital .registration-nav-brand:hover,
 .dark .registration-shell--recital .registration-nav-theme [data-slot='button']:hover,
-.dark .registration-shell--recital .registration-nav-profile:hover,
-.dark .registration-shell--recital .registration-nav-profile[data-status='active'] {
+.dark .registration-shell--recital .registration-nav-link:hover,
+.dark .registration-shell--recital .registration-nav-link--active {
   border-color: #4b5c6b;
   background: #263543;
   color: #ffffff;

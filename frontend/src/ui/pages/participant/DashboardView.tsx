@@ -35,7 +35,7 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
   const filters: { value: RegistrationFilter; label: string; count: number }[] = [
     { value: 'current', label: 'Настоящи', count: groups.filter(item => item.group === 'current').length },
     { value: 'past', label: 'Минали', count: groups.filter(item => item.group === 'past').length },
-    { value: 'cancelled', label: 'Отказани', count: groups.filter(item => item.group === 'cancelled').length },
+    { value: 'cancelled', label: 'Отказани от организацията', count: groups.filter(item => item.group === 'cancelled').length },
     { value: 'all', label: 'Всички', count: registrations.length },
   ];
   const emptyTitles: Record<RegistrationFilter, string> = {
@@ -58,8 +58,14 @@ export function DashboardView({ now, registrations, openEvents }: DashboardViewP
           </div>
           <div className='dashboard-filters' role='group' aria-label='Филтрирай регистрациите'>
             {filters.map(item => (
-              <button key={item.value} type='button' aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
-                {item.label}<span>{item.count}</span>
+              <button
+                key={item.value}
+                type='button'
+                className={item.value === 'cancelled' ? 'dashboard-filter-cancelled' : undefined}
+                aria-pressed={filter === item.value}
+                onClick={() => setFilter(item.value)}>
+                <span className='dashboard-filter-label'>{item.label}</span>
+                <span className='dashboard-filter-count'>{item.count}</span>
               </button>
             ))}
           </div>

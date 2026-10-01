@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { participantProfileNameSchema } from "../../src/core";
 import { patchProfileFieldsSchema } from "../../src/http/openapi/schemas";
 
 describe("participant profile patch schema", () => {
@@ -25,6 +26,114 @@ describe("participant profile patch schema", () => {
         familyName: "К'Ол",
       }).success,
     ).toBe(true);
+  });
+
+  test("accepts correctly placed hyphens and spaces in profile names", () => {
+    expect(
+      patchProfileFieldsSchema.safeParse({
+        givenName: "Анна-Мария",
+        middleName: "Иванова Петрова",
+        familyName: "Стоянова-Димитрова",
+      }).success,
+    ).toBe(true);
+  });
+
+  test("requires every profile name to be between 2 and 32 characters", () => {
+    for (const field of ["givenName", "middleName", "familyName"] as const) {
+      expect(
+        patchProfileFieldsSchema.safeParse({ [field]: "А" }).success,
+      ).toBe(false);
+      expect(
+        patchProfileFieldsSchema.safeParse({ [field]: "АБ" }).success,
+      ).toBe(true);
+      expect(
+        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(32) })
+          .success,
+      ).toBe(true);
+      expect(
+        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(33) })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  test("rejects blank profile names and values without two letters", () => {
+    for (const field of ["givenName", "middleName", "familyName"] as const) {
+      for (const value of [
+        "",
+        " ",
+        "   ",
+        "\t\n",
+        "--",
+        "А-",
+        "-Аб",
+        "Аб-",
+        "А----Б",
+        "А  Б",
+        "А\tБ",
+        "А\nБ",
+        "''Аб",
+        "А Б",
+      ]) {
+        expect(
+          patchProfileFieldsSchema.safeParse({ [field]: value }).success,
+        ).toBe(false);
+      }
+    }
+  });
+
+  test("returns English diagnostic messages for invalid profile names", () => {
+    for (const [value, message] of [
+      ["А", "Name must contain at least 2 characters"],
+      ["А".repeat(33), "Name must not exceed 32 characters"],
+      [
+        "Ivan",
+        "Name must contain only Cyrillic letters with single spaces, hyphens, or apostrophes",
+      ],
+      [
+        "А Б",
+        "Every part of the name must contain at least two Cyrillic letters",
+      ],
+    ] as const) {
+      const result = patchProfileFieldsSchema.safeParse({ givenName: value });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.message)).toContain(
+          message,
+        );
+      }
+    }
+  });
+
+  test("requires all three valid participant names before registration", () => {
+    const validProfile = {
+      givenName: "Иван",
+      middleName: "Петров",
+      familyName: "Иванов",
+    };
+
+    expect(participantProfileNameSchema.safeParse(validProfile).success).toBe(
+      true,
+    );
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        givenName: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        middleName: "John",
+      }).success,
+    ).toBe(false);
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        familyName: "А".repeat(33),
+      }).success,
+    ).toBe(false);
   });
 
   test("validates birthdate age and allows an omitted birthdate", () => {

@@ -17,6 +17,8 @@ import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
+  COMPANY_EIK_PATTERN,
+  isGradeGroupEquivalent,
   resolveSubcategory,
   transportGroupsFor,
   transportRouteFor,
@@ -34,6 +36,17 @@ import { registerRoute } from '../router';
 import { gateways } from '../../services/container';
 import { useMyProfile } from '@/application/me';
 import { Skeleton } from '../components/ui/skeleton';
+import { ApiError } from '@/infrastructure/http/apiClient';
+
+type ValidationIssue = {
+  path?: Array<string | number>;
+  message?: string;
+};
+
+function getValidationIssues(error: unknown): ValidationIssue[] {
+  if (!(error instanceof ApiError) || error.status !== 400) return [];
+  return Array.isArray(error.issues) ? (error.issues as ValidationIssue[]) : [];
+}
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
@@ -252,6 +265,70 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const categories = useCategories(eventId);
   const subcategories = useSubcategories(value.me?.category);
   const transportOptions = useTransportOptions(eventId);
+  const [isCheckingGradeGroup, setIsCheckingGradeGroup] = useState(false);
+  const previousCategoryRef = useRef(value.me?.category);
+  const previousSubcategoriesRef = useRef<SubcategoryDto[]>(subcategories.data ?? []);
+  const pendingGradeCheckRef = useRef<{ categoryId: string; grade: number; previousGroups: SubcategoryDto[] } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const categoryId = value.me?.category;
+    const previousCategoryId = previousCategoryRef.current;
+
+    if (categoryId !== previousCategoryId) {
+      form.clearErrors('me.grade');
+      const gradeValue = form.getValues('me.grade');
+      const grade = Number(gradeValue);
+
+      pendingGradeCheckRef.current =
+        previousCategoryId != null &&
+        categoryId != null &&
+        gradeValue != null &&
+        gradeValue !== '' &&
+        Number.isInteger(grade)
+          ? {
+              categoryId,
+              grade,
+              previousGroups: previousSubcategoriesRef.current
+            }
+          : null;
+      setIsCheckingGradeGroup(pendingGradeCheckRef.current != null);
+      previousCategoryRef.current = categoryId;
+    }
+
+    const pendingCheck = pendingGradeCheckRef.current;
+    if (categoryId != null && subcategories.data != null) previousSubcategoriesRef.current = subcategories.data;
+
+    if (pendingCheck == null || pendingCheck.categoryId !== categoryId) return;
+
+    if (subcategories.isError) {
+      pendingGradeCheckRef.current = null;
+      setIsCheckingGradeGroup(false);
+      form.setValue('me.grade', undefined, { shouldDirty: true, shouldTouch: false, shouldValidate: false });
+      form.setError('me.grade', {
+        type: 'category-change',
+        message: 'Не успяхме да заредим възрастовите групи. Изберете категорията отново.'
+      });
+      return;
+    }
+
+    if (subcategories.data == null) return;
+
+    pendingGradeCheckRef.current = null;
+    setIsCheckingGradeGroup(false);
+    if (isGradeGroupEquivalent(pendingCheck.grade, pendingCheck.previousGroups, subcategories.data)) return;
+
+    form.setValue('me.grade', undefined, {
+      shouldDirty: true,
+      shouldTouch: false,
+      shouldValidate: false
+    });
+    form.setError('me.grade', {
+      type: 'category-change',
+      message: 'Възрастовите групи за новата категория са различни. Моля, изберете клас отново.'
+    });
+  }, [form, subcategories.data, subcategories.isError, value.me?.category]);
 
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
     const fields = getRegistrationFormFields(
@@ -271,7 +348,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return { fields, stepLabels, steps, stepIndex };
   }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
 
-  const isCurrentStepValid = areFormFieldsValid(
+  const isCurrentStepValid = !isCheckingGradeGroup && areFormFieldsValid(
     fields.filter(field => field.name === step),
     value
   );
@@ -289,10 +366,10 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }, [eventId, form]);
 
   async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
-    const eik = value.payment[paymentName].invoiceDetails.eik;
-    if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
+    const eik = value.payment[paymentName].invoiceDetails.eik?.trim() ?? '';
+    if (!COMPANY_EIK_PATTERN.test(eik) || isLoadingCompanyDetails.current === eik) return;
 
-    isLoadingCompanyDetails.current = eik ?? null;
+    isLoadingCompanyDetails.current = eik;
 
     try {
       const companyDetails = await gateways.invoice.getCompanyDetails(eik!);
@@ -327,7 +404,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
 
   async function next() {
-    if (submittingRef.current) return;
+    if (submittingRef.current || isCheckingGradeGroup) return;
 
     const nextStep = steps[stepIndex + 1];
     const ok = await form.trigger([step], { shouldFocus: true });
@@ -342,7 +419,22 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }
 
   async function submit() {
-    if (submittingRef.current) return;
+    if (submittingRef.current || isCheckingGradeGroup) return;
+
+    if (
+      value.me.role === 'student' &&
+      (value.me.grade == null ||
+        value.me.grade === '' ||
+        resolveSubcategory(Number(value.me.grade), subcategories.data ?? []) == null)
+    ) {
+      setStep('me');
+      setValidationAttemptedStep('me');
+      form.setError('me.grade', {
+        type: 'required',
+        message: 'Изберете клас'
+      });
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -373,7 +465,32 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
       await register.mutateAsync(payload);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Възникна грешка');
+      const validationIssues = getValidationIssues(e).filter(
+        issue => issue.path != null && issue.path.length > 0 && issue.message != null
+      );
+
+      if (validationIssues.length > 0) {
+        for (const issue of validationIssues) {
+          const fieldName = issue.path!.map(String).join('.');
+          form.setError(fieldName as any, { type: 'server', message: issue.message });
+        }
+
+        const invalidStep = validationIssues
+          .map(issue => String(issue.path![0]))
+          .find((name): name is RegistrationFormStep => steps.includes(name as RegistrationFormStep));
+        if (invalidStep != null) {
+          setStep(invalidStep);
+          setValidationAttemptedStep(invalidStep);
+        }
+      } else {
+        toast.error(
+          e instanceof ApiError && e.status === 400 && e.message === 'Invalid registration'
+            ? 'Проверете въведените данни.'
+            : e instanceof Error
+              ? e.message
+              : 'Възникна грешка'
+        );
+      }
       submittingRef.current = false;
       setIsSubmitting(false);
       return;
@@ -441,7 +558,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
                   className='h-12 min-w-40 px-7 text-base'
                   onClick={next}
                   data-incomplete={!isCurrentStepValid ? 'true' : undefined}
-                  disabled={isSubmitting}>
+                  disabled={isSubmitting || isCheckingGradeGroup}>
                   {stepIndex < steps.length - 1
                     ? 'Напред'
                     : isSubmitting
