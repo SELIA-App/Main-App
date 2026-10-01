@@ -1,19 +1,40 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import { createSchoolFn } from "../../app/school/createSchoolFn";
+import { listSchoolTypesFn } from "../../app/school/listSchoolTypesFn";
 import { listSchoolsFn } from "../../app/school/listSchoolsFn";
+import { updateSchoolFn } from "../../app/school/updateSchoolFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { schoolSchema } from "../../core";
-import { envelope, Tags, validateQuery } from "../openapi/helpers";
+import {
+  createSchoolInputSchema,
+  schoolOperationStatusSchema,
+  schoolSchema,
+  schoolTypeSchema,
+  updateSchoolInputSchema,
+} from "../../core";
+import { requireScopes } from "../middleware/auth-middleware";
+import {
+  bearer,
+  envelope,
+  errors,
+  pathParam,
+  Tags,
+  validateJson,
+  validateQuery,
+} from "../openapi/helpers";
 import { schoolCitySchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
+const adminScope = "Requires scope `manage:events`.";
+
 /**
- * School reference data, needed to fill the registration form. Public — it's a
- * non-sensitive lookup catalog.
- *  - `GET /schools?city=<settlement>` or `?region=<region>` filters the list.
- *  - `GET /schools/cities` returns the distinct { settlement, region } pairs
- *    used to power the city selector in registration.
+ * School reference data, used across registration and admin catalog.
+ *  - `GET /schools/cities` returns distinct active { settlement, region } pairs.
+ *  - `GET /schools/types` returns all school classification types.
+ *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`).
+ *  - `POST /schools` creates a new school entry (admin only).
+ *  - `PATCH /schools/:id` updates an existing school entry (admin only).
  */
 export function schoolRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
@@ -35,12 +56,30 @@ export function schoolRoutes(dependencies: ServerDependencies) {
     )
 
     .get(
+      "/schools/types",
+      describeRoute({
+        tags: [Tags.schools],
+        summary: "List school types",
+        description: "School classifications catalog. Public.",
+        responses: {
+          200: envelope("School types", "types", z.array(schoolTypeSchema)),
+        },
+      }),
+      async (c) => {
+        const types = await listSchoolTypesFn({
+          schoolTypeRepository: dependencies.schoolTypeRepository,
+        });
+        return c.json({ types });
+      },
+    )
+
+    .get(
       "/schools",
       describeRoute({
         tags: [Tags.schools],
         summary: "List schools",
         description:
-          "School catalog, optionally filtered by region or city. Public.",
+          "School catalog, optionally filtered by region, city, search query, or operation status. Public.",
         responses: {
           200: envelope("Schools", "schools", z.array(schoolSchema)),
         },
@@ -49,15 +88,82 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         z.object({
           region: z.string().optional(),
           city: z.string().optional(),
+          search: z.string().optional(),
+          status: z
+            .union([schoolOperationStatusSchema, z.literal("all")])
+            .optional(),
         }),
       ),
       async (c) => {
-        const { region, city } = c.req.valid("query");
+        const { region, city, search, status } = c.req.valid("query");
         const schools = await listSchoolsFn(
-          { region: region || undefined, city: city || undefined },
+          {
+            region: region || undefined,
+            city: city || undefined,
+            search: search || undefined,
+            status: status || undefined,
+          },
           { schoolRepository: dependencies.schoolRepository },
         );
         return c.json({ schools });
+      },
+    )
+
+    .post(
+      "/schools",
+      describeRoute({
+        tags: [Tags.schools],
+        summary: "Create school",
+        description: `Create a new school entry. ${adminScope}`,
+        security: bearer,
+        responses: {
+          201: envelope("Created school", "school", schoolSchema),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireScopes("manage:events"),
+      validateJson(createSchoolInputSchema, "Invalid school data"),
+      async (c) => {
+        const school = await createSchoolFn(c.req.valid("json"), {
+          schoolRepository: dependencies.schoolRepository,
+          schoolTypeRepository: dependencies.schoolTypeRepository,
+        });
+        return c.json({ school }, 201);
+      },
+    )
+
+    .patch(
+      "/schools/:id",
+      describeRoute({
+        tags: [Tags.schools],
+        summary: "Update school",
+        description: `Update a school entry. ${adminScope}`,
+        security: bearer,
+        parameters: [pathParam("id", "School id.")],
+        responses: {
+          200: envelope("Updated school", "school", schoolSchema),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("School"),
+        },
+      }),
+      requireScopes("manage:events"),
+      validateJson(updateSchoolInputSchema, "Invalid school update data"),
+      async (c) => {
+        const school = await updateSchoolFn(
+          { id: c.req.param("id"), input: c.req.valid("json") },
+          {
+            schoolRepository: dependencies.schoolRepository,
+            schoolTypeRepository: dependencies.schoolTypeRepository,
+          },
+        );
+        if (!school) {
+          return c.json({ message: "School not found" }, 404);
+        }
+        return c.json({ school });
       },
     );
 }

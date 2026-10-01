@@ -1,25 +1,19 @@
-import type { School, SchoolRepository } from "../../core";
-
-interface Payload {
-  region?: string;
-  city?: string;
-}
+import type { ListSchoolsFilter, School, SchoolRepository } from "../../core";
 
 interface Dependencies {
   schoolRepository: SchoolRepository;
 }
 
 export async function listSchoolsFn(
-  payload: Payload,
+  payload: ListSchoolsFilter,
   dependencies: Dependencies,
 ): Promise<School[]> {
-  if (payload.city) {
-    return dependencies.schoolRepository.listByCity(payload.city);
-  }
-  if (payload.region) {
-    return dependencies.schoolRepository.listByRegion(payload.region);
-  }
-  return dependencies.schoolRepository.getAll({
-    orderBy: { field: "fullName", direction: "asc" },
-  });
+  // Public school selectors should only expose active entries by default;
+  // administrative callers can explicitly request all statuses.
+  const filter: ListSchoolsFilter = {
+    ...payload,
+    status: payload.status ?? "active",
+  };
+
+  return dependencies.schoolRepository.searchSchools(filter);
 }
