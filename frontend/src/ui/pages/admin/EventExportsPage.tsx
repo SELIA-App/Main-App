@@ -71,7 +71,7 @@ const LEGACY_COMPANY_COLUMN_IDS: Record<string, string[]> = {
 const COMPANY_COLUMN_GROUPS = [
   {
     id: "accommodation-company",
-    label: "Фирмени данни за настаняване",
+    label: "Данни за фактура за настаняване",
     columnIds: [
       "accommodationCompanyEik",
       "accommodationCompanyName",
@@ -82,7 +82,7 @@ const COMPANY_COLUMN_GROUPS = [
   },
   {
     id: "transport-company",
-    label: "Фирмени данни за транспорт",
+    label: "Данни за фактура за транспорт",
     columnIds: [
       "transportCompanyEik",
       "transportCompanyName",
@@ -214,16 +214,16 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
-  { id: "accommodationCompanyEik", label: "Фирма за настаняване — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "transportCompanyEik", label: "Фирма за транспорт — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "accommodationCompanyName", label: "Фирма за настаняване — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "transportCompanyName", label: "Фирма за транспорт — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "accommodationCompanyAddress", label: "Фирма за настаняване — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "transportCompanyAddress", label: "Фирма за транспорт — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "accommodationCompanyVat", label: "Фирма за настаняване — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "transportCompanyVat", label: "Фирма за транспорт — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "accommodationCompanyMol", label: "Фирма за настаняване — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "transportCompanyMol", label: "Фирма за транспорт — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyEik", label: "Фактура за настаняване — ЕИК", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyEik", label: "Фактура за транспорт — ЕИК", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyName", label: "Фактура за настаняване — име", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyName", label: "Фактура за транспорт — име", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyAddress", label: "Фактура за настаняване — адрес", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyAddress", label: "Фактура за транспорт — адрес", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyVat", label: "Фактура за настаняване — ДДС номер", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyVat", label: "Фактура за транспорт — ДДС номер", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyMol", label: "Фактура за настаняване — МОЛ", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyMol", label: "Фактура за транспорт — МОЛ", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
@@ -257,7 +257,11 @@ function getCompanyInvoiceValue(
 ): string {
   const payment =
     p.registration.payment?.[paymentKey] ?? p.registration.payment?.all;
-  if (payment?.payerType !== "company") return fallback;
+  const exportsInvoice =
+    payment?.payerType === "company" ||
+    (payment?.payerType === "school" &&
+      p.registration.participationRole === "teacher");
+  if (!exportsInvoice) return fallback;
 
   return payment.invoiceDetails?.[field]?.trim() || fallback;
 }

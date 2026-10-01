@@ -261,7 +261,7 @@ describe("exportParticipantsFn", () => {
     expect(wb.worksheets[0].getRow(2).getCell(1).value).toBe("10001");
   });
 
-  it("exports separate accommodation and transport details only for company payers", async () => {
+  it("exports company details and teacher school invoice details by service", async () => {
     const splitCompanyRegistration: Registration = {
       ...mockRegistrations[0],
       payment: {
@@ -319,10 +319,29 @@ describe("exportParticipantsFn", () => {
         },
       },
     };
+    const teacherSchoolRegistration: Registration = {
+      ...mockRegistrations[1],
+      id: "r-teacher-school-payer",
+      code: "10004",
+      payment: {
+        all: {
+          payerType: "school",
+          transactionType: "bank-transfer",
+          invoiceDetails: {
+            eik: "444444444",
+            name: "Училищни фактурни данни",
+            address: "гр. Русе, ул. Училищна 4",
+            vat: "BG444444444",
+            mol: "Директор на училището",
+          },
+        },
+      },
+    };
     const deps = createMockDeps([
       splitCompanyRegistration,
       sharedCompanyRegistration,
       schoolRegistration,
+      teacherSchoolRegistration,
     ]);
     const result = await exportParticipantsFn(
       {
@@ -377,6 +396,18 @@ describe("exportParticipantsFn", () => {
         .values.slice(1)
         .every((value) => !value),
     ).toBe(true);
+    expect(ws.getRow(5).values.slice(1)).toEqual([
+      "444444444",
+      "444444444",
+      "Училищни фактурни данни",
+      "Училищни фактурни данни",
+      "гр. Русе, ул. Училищна 4",
+      "гр. Русе, ул. Училищна 4",
+      "BG444444444",
+      "BG444444444",
+      "Директор на училището",
+      "Директор на училището",
+    ]);
   });
 
   it("respects custom column order", async () => {

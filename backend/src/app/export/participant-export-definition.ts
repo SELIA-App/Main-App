@@ -81,9 +81,10 @@ type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
 type CompanyPaymentKey = "accommodation" | "transport";
 
 /**
- * Resolve one service's company details. A shared `all` answer applies to both
+ * Resolve one service's invoice details. A shared `all` answer applies to both
  * services, while split payments retain their accommodation/transport owner.
- * School invoice details are deliberately excluded.
+ * Teachers enter their school's invoice details, while student school payments
+ * intentionally remain excluded from these columns.
  */
 function getCompanyInvoiceValue(
   registration: Registration,
@@ -91,7 +92,11 @@ function getCompanyInvoiceValue(
   field: CompanyInvoiceField,
 ): string {
   const payment = registration.payment?.[paymentKey] ?? registration.payment?.all;
-  if (payment?.payerType !== "company") return "";
+  const exportsInvoice =
+    payment?.payerType === "company" ||
+    (payment?.payerType === "school" &&
+      registration.participationRole === "teacher");
+  if (!exportsInvoice) return "";
 
   return payment.invoiceDetails?.[field]?.trim() ?? "";
 }
@@ -380,10 +385,10 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     getValue: (r) => r.registration.guardianPhoneNumber ?? "",
   },
 
-  // 7. Фирмени данни
+  // 7. Данни за фактура
   {
     id: "accommodationCompanyEik",
-    label: "Фирма за настаняване — ЕИК",
+    label: "Фактура за настаняване — ЕИК",
     group: "billing",
     width: 26,
     defaultSelected: false,
@@ -392,7 +397,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "transportCompanyEik",
-    label: "Фирма за транспорт — ЕИК",
+    label: "Фактура за транспорт — ЕИК",
     group: "billing",
     width: 24,
     defaultSelected: false,
@@ -401,7 +406,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "accommodationCompanyName",
-    label: "Фирма за настаняване — име",
+    label: "Фактура за настаняване — име",
     group: "billing",
     width: 32,
     defaultSelected: false,
@@ -410,7 +415,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "transportCompanyName",
-    label: "Фирма за транспорт — име",
+    label: "Фактура за транспорт — име",
     group: "billing",
     width: 30,
     defaultSelected: false,
@@ -419,7 +424,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "accommodationCompanyAddress",
-    label: "Фирма за настаняване — адрес",
+    label: "Фактура за настаняване — адрес",
     group: "billing",
     width: 34,
     defaultSelected: false,
@@ -428,7 +433,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "transportCompanyAddress",
-    label: "Фирма за транспорт — адрес",
+    label: "Фактура за транспорт — адрес",
     group: "billing",
     width: 32,
     defaultSelected: false,
@@ -437,7 +442,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "accommodationCompanyVat",
-    label: "Фирма за настаняване — ДДС номер",
+    label: "Фактура за настаняване — ДДС номер",
     group: "billing",
     width: 30,
     defaultSelected: false,
@@ -446,7 +451,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "transportCompanyVat",
-    label: "Фирма за транспорт — ДДС номер",
+    label: "Фактура за транспорт — ДДС номер",
     group: "billing",
     width: 28,
     defaultSelected: false,
@@ -455,7 +460,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "accommodationCompanyMol",
-    label: "Фирма за настаняване — МОЛ",
+    label: "Фактура за настаняване — МОЛ",
     group: "billing",
     width: 28,
     defaultSelected: false,
@@ -464,7 +469,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "transportCompanyMol",
-    label: "Фирма за транспорт — МОЛ",
+    label: "Фактура за транспорт — МОЛ",
     group: "billing",
     width: 26,
     defaultSelected: false,
