@@ -73,7 +73,9 @@ const cyrillicNameSchema = z
   .min(1)
   .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/);
 
-const bulgarianPhoneNumberSchema = z.string().regex(/^08\d{8}$/);
+const bulgarianPhoneNumberSchema = z
+  .string()
+  .regex(/^(?:08\d{8}|098\d{7})$/);
 
 export const invoiceSchema = z.object({
   eik: z.string().regex(/^[0-9]{9,13}$/).nullish(),

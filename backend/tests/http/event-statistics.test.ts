@@ -181,7 +181,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     ).toBe(404);
   });
 
-  test("returns waitlisted registrations next to confirmed ones and drops cancelled ones", async () => {
+  test("returns waitlisted and cancelled registrations with isConfirmed: false", async () => {
     const app = createTestApp(
       dependencies({
         registrationCount: 3,
@@ -195,17 +195,77 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     );
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.statistics.summary.totalParticipants).toBe(2);
+    expect(body.statistics.summary.totalParticipants).toBe(3);
     expect(
       body.statistics.participants.map(
         (participant: { isConfirmed: boolean }) => participant.isConfirmed,
       ),
-    ).toEqual([true, false]);
+    ).toEqual([true, false, false]);
     expect(
       body.statistics.participants.map(
         (participant: { givenName: string }) => participant.givenName,
       ),
-    ).toEqual(["Име subject-0", "Име subject-1"]);
+    ).toEqual(["Име subject-0", "Име subject-1", "Име subject-2"]);
+  });
+
+  test("counts driver as chaperone and does not expose driver role in byRole", async () => {
+    const deps = dependencies({ registrationCount: 2 });
+    const registrations = [
+      {
+        id: "registration-driver",
+        code: "code-driver",
+        logtoSubject: "subject-driver",
+        eventId: VALID_EVENT_ID,
+        participationRole: "driver",
+        categoryId: null,
+        subcategoryId: null,
+        grade: null,
+        schoolId: null,
+        settlement: "София",
+        attended: false,
+        status: "confirmed",
+      },
+      {
+        id: "registration-chaperone",
+        code: "code-chaperone",
+        logtoSubject: "subject-chaperone",
+        eventId: VALID_EVENT_ID,
+        participationRole: "chaperone",
+        categoryId: null,
+        subcategoryId: null,
+        grade: null,
+        schoolId: null,
+        settlement: "Варна",
+        attended: false,
+        status: "confirmed",
+      },
+    ];
+    deps.registrationRepository.listByEvent = async () =>
+      registrations as any;
+
+    const app = createTestApp(deps);
+    const response = await request(
+      app,
+      `/api/events/${VALID_EVENT_ID}/statistics`,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.statistics.summary.totalParticipants).toBe(2);
+    expect(
+      body.statistics.byRole.find(
+        (r: { role: string }) => r.role === "chaperone",
+      )?.count,
+    ).toBe(2);
+    expect(
+      body.statistics.byRole.some(
+        (r: { role: string }) => r.role === "driver",
+      ),
+    ).toBe(false);
+    expect(
+      body.statistics.participants.every(
+        (p: { category: string }) => p.category === "Придружител",
+      ),
+    ).toBe(true);
   });
 
   test.each(["open", "closed"] as const)(
