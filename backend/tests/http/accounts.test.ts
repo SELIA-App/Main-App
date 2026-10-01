@@ -55,7 +55,7 @@ function createTestApp() {
               : [],
       }),
     },
-    participantDirectory: { listAccounts: async () => [account] },
+    participantDirectory: { listAccounts: async () => [account], ensureAllIds: async () => {} },
     registrationRepository: { listSubjectsWithRegistrations: async () => [] },
   } as unknown as ServerDependencies;
 

@@ -142,6 +142,7 @@ function dependencies(
           givenName: `Име ${subject}`,
           familyName: "Фамилия",
         }) as ParticipantProfile,
+      ensureAllIds: async () => {}
     },
   } as unknown as ServerDependencies;
 }

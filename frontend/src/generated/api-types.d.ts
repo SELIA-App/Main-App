@@ -1284,6 +1284,7 @@ interface PatchParticipantProfileFields {
  * keeping the ownership an implementation detail behind this interface.
  */
 interface ParticipantDirectory {
+    ensureAllIds(subjects: string[], batchSize?: number): Promise<void>;
     findById(subject: string): Promise<ParticipantProfile | null>;
     /**
      * All users whose roles grant the given API scope (e.g. `manage:scores` to

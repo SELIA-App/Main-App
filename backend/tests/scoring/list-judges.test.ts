@@ -19,6 +19,7 @@ describe("listJudgesFn", () => {
           profile("u1", "Alice", "alice@x.io"),
         ];
       },
+      ensureAllIds: async () => {}
     } as unknown as ParticipantDirectory;
 
     const judges = await listJudgesFn({ participantDirectory: directory });

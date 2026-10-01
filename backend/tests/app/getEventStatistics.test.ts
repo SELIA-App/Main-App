@@ -175,6 +175,7 @@ function fixture(options: FixtureOptions = {}) {
         if (options.directoryError) throw options.directoryError;
         return profiles[subject] ?? null;
       },
+      ensureAllIds: async () => {}
     } as unknown as ParticipantDirectory,
   };
 
@@ -625,6 +626,7 @@ describe("getEventStatisticsFn", () => {
         inFlight--;
         return profile(subject, `Име-${subject}`, `Фамилия-${subject}`);
       },
+      ensureAllIds: async () => {}
     } as unknown as ParticipantDirectory;
 
     const registrations = [
@@ -680,6 +682,7 @@ describe("getEventStatisticsFn", () => {
         calls++;
         throw new Error("Unexpected lookup");
       },
+      ensureAllIds: async () => {}
     } as unknown as ParticipantDirectory;
 
     const result = await getEventStatisticsFn(
@@ -814,6 +817,7 @@ describe("getEventStatisticsFn", () => {
         // Simulate Logto rejecting with 429 when hit with cold concurrent requests
         throw rateLimitError;
       },
+      ensureAllIds: async () => {}
     } as unknown as ParticipantDirectory;
 
     const registrations = Array.from({ length: 50 }, (_, i) =>

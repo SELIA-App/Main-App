@@ -12,7 +12,8 @@
  * fields the wire genuinely doesn't carry).
  */
 
-import type { Payment } from "./registration";
+import type { RegistrationDto } from "./registration";
+import type { ParticipantProfileDto } from "./participant";
 
 /** The single status the admissioner's dropdown works in. */
 export type ArrivalStatus = "not_boarded" | "boarded" | "arrived" | "not_coming";
@@ -48,34 +49,10 @@ export type TransportationType =
   | "organized_plovdiv";
 
 export interface OperationalParticipantDto {
-  registration: {
-    id: string;
-    code: string;
-    /** Numeric grade level (e.g. 8th grade), not a letter/string grade. */
-    grade: number | null;
-    participationRole: string;
-    categoryId: string | null;
-    transportationType: TransportationType | null;
-    accommodationType: string | null;
-    status: string;
-    subcategoryId: string | null;
-    /** The registration's "who pays" answers (payer type, invoice details). */
-    payment: Payment | null;
-    /** ISO timestamp — when the participant registered (legacy ДАТА НА РЕГИСТРАЦИЯ). */
-    createdAt: string;
-  };
+  /** The endpoint carries the full registration, including enrollment fields. */
+  registration: RegistrationDto & { participantGroupId: string | null };
   /** Logto profile. Null when the directory lookup fails. */
-  participant: {
-    name: string | null;
-    /** Logto's split OIDC name parts — there is no combined "firstName"/"lastName" on the wire. */
-    givenName: string | null;
-    middleName: string | null;
-    familyName: string | null;
-    phone: string | null;
-    gender: string | null;
-    birthdate: string | null;
-    email: string | null;
-  } | null;
+  participant: ParticipantProfileDto | null;
   guardian: { subject: string; name: string | null; phone: string | null } | null;
   school: { id: string; name: string; settlement: string } | null;
   travelGroup: { id: string; name: string } | null;

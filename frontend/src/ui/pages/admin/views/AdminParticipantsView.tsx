@@ -1,15 +1,77 @@
-import { ArrowRight, Check, FileSpreadsheet, Lock, Mail, Phone, Search, Star, X } from "lucide-react";
-import type { RegistrationStatus } from "@/core/entities";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  FileSpreadsheet,
+  Lock,
+  Mail,
+  Phone,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import type {
+  CategoryDto,
+  ParticipantProfileDto,
+  PaymentInfo,
+  Principal,
+  RegistrationDto,
+  RegistrationStatus,
+  SchoolDto,
+  SubcategoryDto,
+  TransportOptionGroupDto,
+} from "@/core/entities";
+import type { AdminRegistrationUpdate } from "@/core/ports";
+import type {
+  ArrivalStatus,
+  CallStatus,
+  OperationalParticipantDto,
+  PaymentStatus,
+} from "@/core/entities/accommodation";
 import {
   ACTIVE_REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
   REGISTRATION_STATUSES,
   isCancelledRegistrationStatus,
+  ACCOMMODATION_LABELS,
+  DIET_LABELS,
+  PARTICIPATION_ROLE_LABELS,
+  TRANSPORTATION_LABELS,
+  TSHIRT_SIZES,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
+import { Label } from "@/ui/components/ui/label";
+import { Textarea } from "@/ui/components/ui/textarea";
+import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Combobox } from "@/ui/components/ui/combobox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
+import {
+  ARRIVAL_STATUS_LABELS,
+  CALL_STATUS_LABELS,
+  GENDER_LABELS,
+  PAYMENT_STATUS_LABELS,
+  PAYER_LABELS,
+  TRANSACTION_LABELS,
+} from "@/ui/components/accommodation/labels";
+import {
+  canManageArrivals,
+  canManageBoarding,
+  canManageRegistrations,
+  canWriteAttendanceIntent,
+  canWriteCallStatus,
+  canWritePayment,
+  canWriteStaffNote,
+} from "@/ui/components/accommodation/scopes";
 import {
   Tooltip,
   TooltipContent,
@@ -54,6 +116,35 @@ export interface AdminParticipant {
   cancelledBySubject: string | null;
   cancellationActorName: string | null;
   scoreState: ScoreState;
+  registration?: RegistrationDto;
+  profile?: ParticipantProfileDto | null;
+  operational?: OperationalParticipantDto | null;
+}
+
+interface ParticipantDetailsProps {
+  categories: CategoryDto[];
+  subcategories: SubcategoryDto[];
+  schools: SchoolDto[];
+  transportOptions: TransportOptionGroupDto[];
+  principal?: Principal;
+  onSaveRegistration: (
+    id: string,
+    input: AdminRegistrationUpdate,
+  ) => Promise<void>;
+  logisticsUpdating: boolean;
+  onArrivalChange: (id: string, status: ArrivalStatus) => void;
+  onBoardingChange: (id: string, boarded: boolean) => void;
+  onAttendanceIntentChange: (id: string, willAttend: boolean) => void;
+  onCallStatusChange: (id: string, status: CallStatus) => void;
+  onPaymentChange: (
+    id: string,
+    input: {
+      accommodationStatus?: PaymentStatus | null;
+      transportStatus?: PaymentStatus | null;
+    },
+  ) => void;
+  onBadgeChange: (id: string, issued: boolean) => void;
+  onSaveNote: (id: string, note: string | null) => Promise<void>;
 }
 
 /**
@@ -80,6 +171,8 @@ export function AdminParticipantsView({
   onScore,
   onOpenJury,
   onExport,
+  error,
+  participantDetails,
 }: {
   participants: AdminParticipant[];
   selectedId: string | null;
@@ -100,6 +193,8 @@ export function AdminParticipantsView({
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
   onExport?: () => void;
+  error?: string;
+  participantDetails?: ParticipantDetailsProps;
 }) {
   const selected = participants.find((p) => p.id === selectedId) ?? null;
 
@@ -124,7 +219,6 @@ export function AdminParticipantsView({
           ) : undefined
         }
       />
-
 
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* Roster */}
@@ -180,7 +274,12 @@ export function AdminParticipantsView({
                         : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
                     )}
                   >
-                    <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[st])} />
+                    <span
+                      className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        STATUS_DOT[st],
+                      )}
+                    />
                     <span>{REGISTRATION_STATUS_LABELS[st]}</span>
                     {count !== undefined && (
                       <span
@@ -210,7 +309,11 @@ export function AdminParticipantsView({
               )}
             </div>
           </div>
-          {loading ? (
+          {error ? (
+            <p role="alert" className="p-6 text-sm text-destructive">
+              {error}
+            </p>
+          ) : loading ? (
             <p className="p-6 text-sm text-muted-foreground">Зареждане…</p>
           ) : participants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
@@ -239,7 +342,9 @@ export function AdminParticipantsView({
                         )}
                       />
                       <div className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{p.name}</span>
+                        <span className="block truncate font-bold">
+                          {p.name}
+                        </span>
                         <span className="block truncate text-sm text-muted-foreground">
                           {p.category} · {p.role}
                         </span>
@@ -276,7 +381,9 @@ export function AdminParticipantsView({
                   <h3 className="text-xl font-extrabold leading-tight">
                     {selected.name}
                   </h3>
-                  <Badge variant={registrationStatusBadgeVariant(selected.status)}>
+                  <Badge
+                    variant={registrationStatusBadgeVariant(selected.status)}
+                  >
                     {REGISTRATION_STATUS_LABELS[selected.status]}
                   </Badge>
                 </div>
@@ -296,7 +403,7 @@ export function AdminParticipantsView({
 
               <dl className="divide-y border-y">
                 <Row label="Категория" value={selected.category} />
-                <Row label="Роля" value={selected.role} />
+                <Row label="Участва като" value={selected.role} />
                 {selected.teacherSubject !== null && (
                   <Row
                     label="Предмет на преподаване"
@@ -306,7 +413,9 @@ export function AdminParticipantsView({
               </dl>
 
               {isCancelledRegistrationStatus(selected.status) && (
-                <section
+                <DetailSection
+                  title="Подробности за отказа"
+                  defaultOpen
                   className={cn(
                     "space-y-2 rounded-lg border p-4",
                     selected.status === "cancelled_by_participant"
@@ -314,7 +423,6 @@ export function AdminParticipantsView({
                       : "border-destructive/30 bg-destructive/10",
                   )}
                 >
-                  <h4 className="text-sm font-bold">Подробности за отказа</h4>
                   <dl className="space-y-2 text-sm">
                     <Row
                       label="Отказана от"
@@ -331,27 +439,25 @@ export function AdminParticipantsView({
                       />
                     )}
                     {selected.cancellationReason && (
-                      <Row label="Причина" value={selected.cancellationReason} />
+                      <Row
+                        label="Причина"
+                        value={selected.cancellationReason}
+                      />
                     )}
                     {selected.status === "cancelled_by_admin" && (
                       <Row
                         label="Администратор"
                         value={
-                          selected.cancellationActorName ??
-                          selected.cancelledBySubject ??
-                          "Неизвестен"
+                          selected.cancellationActorName ?? "Администратор"
                         }
                       />
                     )}
                   </dl>
-                </section>
+                </DetailSection>
               )}
 
               {!isCancelledRegistrationStatus(selected.status) && (
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                    Действия
-                  </div>
+                <DetailSection title="Действия" defaultOpen>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant={selected.attended ? "default" : "outline"}
@@ -361,7 +467,8 @@ export function AdminParticipantsView({
                         onToggleAttended?.(selected.id, !selected.attended)
                       }
                     >
-                      <Check /> {selected.attended ? "Присъства" : "Маркирай присъствие"}
+                      <Check />{" "}
+                      {selected.attended ? "Присъства" : "Маркирай присъствие"}
                     </Button>
 
                     {showScore && selected.scoreState === "assignable" && (
@@ -379,7 +486,8 @@ export function AdminParticipantsView({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Нямате права за оценяване
+                              <Lock className="size-3.5" /> Нямате права за
+                              оценяване
                             </span>
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
@@ -387,9 +495,9 @@ export function AdminParticipantsView({
                             <span className="font-semibold">
                               {selected.category}
                             </span>
-                            . Оценяването е достъпно само за разпределено жури — добавете
-                            разпределение в раздел „Жури“, за да оценявате този
-                            участник.
+                            . Оценяването е достъпно само за разпределено жури —
+                            добавете разпределение в раздел „Жури“, за да
+                            оценявате този участник.
                           </TooltipContent>
                         </Tooltip>
                         <Button variant="ghost" size="sm" onClick={onOpenJury}>
@@ -400,7 +508,8 @@ export function AdminParticipantsView({
 
                     {showScore && selected.scoreState === "no-category" && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Lock className="size-3.5" /> Няма категория за оценяване
+                        <Lock className="size-3.5" /> Няма категория за
+                        оценяване
                       </span>
                     )}
                   </div>
@@ -431,7 +540,18 @@ export function AdminParticipantsView({
                       {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
                     </Button>
                   </div>
-                </div>
+                </DetailSection>
+              )}
+              {selected.registration && participantDetails && (
+                <ParticipantDetails
+                  key={selected.id}
+                  selected={{
+                    ...selected,
+                    registration: selected.registration,
+                  }}
+                  updating={updating}
+                  {...participantDetails}
+                />
               )}
             </div>
           )}
@@ -443,9 +563,845 @@ export function AdminParticipantsView({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
+    <div className="flex items-start justify-between gap-4 py-2.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
+      <dd className="max-w-[65%] whitespace-pre-wrap break-words text-right font-medium [overflow-wrap:anywhere]">
+        {value}
+      </dd>
     </div>
+  );
+}
+
+const NONE = "__none__";
+
+function FieldSelect({
+  label,
+  value,
+  options,
+  onChange,
+  nullable = true,
+  disabled = false,
+}: {
+  label: string;
+  value: string | null | undefined;
+  options: Record<string, string>;
+  onChange: (value: string | null) => void;
+  nullable?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Select
+        value={value || NONE}
+        onValueChange={(next) => onChange(next === NONE ? null : next)}
+        disabled={disabled}
+      >
+        <SelectTrigger className="w-full" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {nullable && <SelectItem value={NONE}>— Няма —</SelectItem>}
+          {value && !Object.hasOwn(options, value) && (
+            <SelectItem value={value}>Текуща стойност</SelectItem>
+          )}
+          {Object.entries(options).map(([key, text]) => (
+            <SelectItem key={key} value={key}>
+              {text}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function registrationDefaults(r: RegistrationDto): AdminRegistrationUpdate {
+  return {
+    participationRole: r.participationRole,
+    categoryId: r.categoryId,
+    subcategoryId: r.subcategoryId,
+    grade: r.grade,
+    schoolId: r.schoolId,
+    region: r.region,
+    settlement: r.settlement,
+    diet: r.diet,
+    tshirtSize: r.tshirtSize,
+    tshirtGender: r.tshirtGender,
+    guardianType: r.guardianType,
+    parentName: r.parentName,
+    parentPhoneNumber: r.parentPhoneNumber,
+    guardianName: r.guardianName,
+    guardianPhoneNumber: r.guardianPhoneNumber,
+    guardianSubject: r.guardianSubject,
+    transportationType: r.transportationType,
+    transportationOptions: r.transportationOptions,
+    accommodationType: r.accommodationType,
+    payment: r.payment,
+  };
+}
+
+const TEXT_FIELDS = [
+  ["region", "Област"],
+  ["settlement", "Населено място"],
+  ["parentName", "Име на родител"],
+  ["parentPhoneNumber", "Телефон на родител"],
+  ["guardianName", "Име на придружител"],
+  ["guardianPhoneNumber", "Телефон на придружител"],
+] as const;
+
+const PROFILE_LABELS: Record<
+  Exclude<keyof ParticipantProfileDto, "id">,
+  string
+> = {
+  username: "Потребителско име",
+  email: "Имейл",
+  phone: "Телефон",
+  name: "Име",
+  givenName: "Собствено име",
+  middleName: "Бащино име",
+  familyName: "Фамилия",
+  birthdate: "Дата на раждане",
+  gender: "Пол",
+  githubUsername: "GitHub",
+  discordId: "Discord профил",
+  avatar: "Снимка на профила",
+  customData: "Допълнителни данни",
+};
+
+function ParticipantDetails({
+  selected,
+  updating,
+  categories,
+  subcategories,
+  schools,
+  transportOptions,
+  principal,
+  ...actions
+}: ParticipantDetailsProps & {
+  selected: AdminParticipant & { registration: RegistrationDto };
+  updating: boolean;
+}) {
+  const [baseline, setBaseline] = useState(() =>
+    registrationDefaults(selected.registration),
+  );
+  const [draft, setDraft] = useState(baseline);
+  const [saving, setSaving] = useState(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const disabled = updating || saving || !canManageRegistrations(principal);
+  function setField<K extends keyof AdminRegistrationUpdate>(
+    key: K,
+    value: AdminRegistrationUpdate[K],
+  ) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+  const r = selected.registration;
+  const ops = selected.operational;
+  const needsAccommodation = draft.accommodationType === "organized";
+  const needsTransport =
+    draft.transportationType === "organized_sofia" ||
+    draft.transportationType === "organized_plovdiv";
+  const [sharedPayment, setSharedPayment] = useState(
+    () =>
+      Boolean(baseline.payment?.all) ||
+      (!baseline.payment?.accommodation && !baseline.payment?.transport),
+  );
+  const paymentServices: ("all" | "accommodation" | "transport")[] =
+    needsAccommodation && needsTransport && sharedPayment
+      ? ["all"]
+      : [
+          ...(needsAccommodation ? ["accommodation" as const] : []),
+          ...(needsTransport ? ["transport" as const] : []),
+        ];
+
+  function paymentInfoFor(service: "all" | "accommodation" | "transport") {
+    return (
+      draft.payment?.[service] ??
+      (service === "all"
+        ? (draft.payment?.accommodation ?? draft.payment?.transport)
+        : draft.payment?.all) ??
+      null
+    );
+  }
+
+  function setPaymentInfo(
+    service: "all" | "accommodation" | "transport",
+    info: PaymentInfo | null,
+  ) {
+    const payment: NonNullable<RegistrationDto["payment"]> = {};
+    for (const activeService of paymentServices)
+      payment[activeService] = paymentInfoFor(activeService);
+    payment[service] = info;
+    setField("payment", payment);
+  }
+
+  return (
+    <>
+      <DetailSection title="Лични данни">
+        <p className="text-xs text-muted-foreground">
+          Данните от профила са само за преглед.
+        </p>
+        {selected.profile ? (
+          <dl className="divide-y">
+            {(
+              Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]
+            ).map((key) => (
+              <Row
+                key={key}
+                label={PROFILE_LABELS[key]}
+                value={
+                  key === "customData"
+                    ? JSON.stringify(selected.profile?.customData, null, 2)
+                    : key === "gender"
+                      ? (GENDER_LABELS[selected.profile?.gender ?? ""] ??
+                        selected.profile?.gender ??
+                        "—")
+                      : String(selected.profile?.[key] ?? "—")
+                }
+              />
+            ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Профилът не е достъпен.
+          </p>
+        )}
+      </DetailSection>
+
+      {ops ? (
+        <DetailSection title="Пътуване и настаняване" defaultOpen>
+          <dl className="divide-y">
+            <Row
+              label="Придружител"
+              value={
+                ops.guardian
+                  ? `${ops.guardian.name ?? "Придружител"} · ${ops.guardian.phone ?? "—"}`
+                  : "—"
+              }
+            />
+            <Row label="Училище" value={ops.school?.name ?? "—"} />
+            <Row label="Пътуваща група" value={ops.travelGroup?.name ?? "—"} />
+            <Row label="Хотел" value={ops.hotel?.name ?? "—"} />
+            <Row label="Стая" value={ops.room?.label ?? "—"} />
+            <Row label="Автобус" value={ops.bus?.name ?? "—"} />
+            <Row
+              label="Качване в автобуса"
+              value={
+                ops.logistics.boardedAt
+                  ? new Date(ops.logistics.boardedAt).toLocaleString("bg-BG")
+                  : "—"
+              }
+            />
+            <Row
+              label="Пристигане"
+              value={
+                ops.logistics.arrivedAt
+                  ? new Date(ops.logistics.arrivedAt).toLocaleString("bg-BG")
+                  : "—"
+              }
+            />
+            <Row
+              label="Баджът е получен на"
+              value={
+                ops.logistics.badgeIssuedAt
+                  ? new Date(ops.logistics.badgeIssuedAt).toLocaleString(
+                      "bg-BG",
+                    )
+                  : "—"
+              }
+            />
+          </dl>
+          <fieldset disabled={actions.logisticsUpdating} className="space-y-4">
+            <Toggle
+              label="Ще присъства"
+              checked={ops.logistics.willAttend}
+              disabled={!canWriteAttendanceIntent(principal)}
+              onChange={(value) =>
+                actions.onAttendanceIntentChange(selected.id, value)
+              }
+            />
+            <Toggle
+              label="Качен в автобуса"
+              checked={Boolean(ops.logistics.boardedAt)}
+              disabled={!canManageBoarding(principal)}
+              onChange={(value) => actions.onBoardingChange(selected.id, value)}
+            />
+            <Toggle
+              label="Получен бадж"
+              checked={Boolean(ops.logistics.badgeIssuedAt)}
+              disabled={!canManageArrivals(principal)}
+              onChange={(value) => actions.onBadgeChange(selected.id, value)}
+            />
+            <FieldSelect
+              label="Пристигане на участника"
+              value={ops.logistics.status}
+              options={ARRIVAL_STATUS_LABELS}
+              nullable={false}
+              disabled={!canManageArrivals(principal)}
+              onChange={(value) =>
+                actions.onArrivalChange(selected.id, value as ArrivalStatus)
+              }
+            />
+            <FieldSelect
+              label="Телефонна връзка"
+              value={ops.logistics.callStatus}
+              options={CALL_STATUS_LABELS}
+              nullable={false}
+              disabled={!canWriteCallStatus(principal)}
+              onChange={(value) =>
+                actions.onCallStatusChange(selected.id, value as CallStatus)
+              }
+            />
+            <FieldSelect
+              label="Плащане на настаняването"
+              value={ops.payment.accommodationStatus}
+              options={PAYMENT_STATUS_LABELS}
+              disabled={!canWritePayment(principal)}
+              onChange={(value) =>
+                actions.onPaymentChange(selected.id, {
+                  accommodationStatus: value as PaymentStatus | null,
+                })
+              }
+            />
+            <FieldSelect
+              label="Плащане на транспорта"
+              value={ops.payment.transportStatus}
+              options={PAYMENT_STATUS_LABELS}
+              disabled={!canWritePayment(principal)}
+              onChange={(value) =>
+                actions.onPaymentChange(selected.id, {
+                  transportStatus: value as PaymentStatus | null,
+                })
+              }
+            />
+          </fieldset>
+          <DetailSection title="Служебна бележка">
+            <StaffNote
+              key={ops.logistics.note ?? ""}
+              value={ops.logistics.note}
+              disabled={
+                actions.logisticsUpdating || !canWriteStaffNote(principal)
+              }
+              onSave={(value) => actions.onSaveNote(selected.id, value)}
+            />
+          </DetailSection>
+        </DetailSection>
+      ) : (
+        <DetailSection title="Пътуване и настаняване" defaultOpen>
+          <p className="text-sm text-muted-foreground">
+            Няма оперативни логистични данни за отказана регистрация.
+          </p>
+        </DetailSection>
+      )}
+
+      <DetailSection title="Данни за регистрацията" defaultOpen>
+        <dl className="divide-y">
+          <Row label="Номер на участника" value={r.code} />
+          <Row
+            label="Дата на регистрация"
+            value={new Date(r.createdAt).toLocaleString("bg-BG")}
+          />
+          <Row
+            label="Последна промяна"
+            value={new Date(r.updatedAt).toLocaleString("bg-BG")}
+          />
+          <Row label="Присъствие" value={r.attended ? "Да" : "Не"} />
+          <Row label="Статус" value={REGISTRATION_STATUS_LABELS[r.status]} />
+        </dl>
+        <form
+          className="space-y-4"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (disabled || !dirty) return;
+            // Only submit changed fields, so a staff edit does not overwrite
+            // unrelated enrollment changes made since the participant was opened.
+            const input = Object.fromEntries(
+              Object.entries(draft).filter(
+                ([key, value]) =>
+                  JSON.stringify(value) !==
+                  JSON.stringify(
+                    baseline[key as keyof AdminRegistrationUpdate],
+                  ),
+              ),
+            ) as AdminRegistrationUpdate;
+            setSaving(true);
+            try {
+              await actions.onSaveRegistration(selected.id, input);
+              setBaseline(draft);
+            } catch {
+              // The page reports the error. Keep the draft available for retry.
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2">
+            <FieldSelect
+              label="Участва като"
+              value={draft.participationRole}
+              options={PARTICIPATION_ROLE_LABELS}
+              nullable={false}
+              onChange={(value) =>
+                setField(
+                  "participationRole",
+                  value as RegistrationDto["participationRole"],
+                )
+              }
+            />
+            <FieldSelect
+              label="Категория"
+              value={draft.categoryId}
+              options={Object.fromEntries(
+                categories.map((c) => [c.id, c.name]),
+              )}
+              onChange={(value) => {
+                setField("categoryId", value);
+                setField("subcategoryId", null);
+              }}
+            />
+            <FieldSelect
+              label="Група по клас"
+              value={draft.subcategoryId}
+              options={Object.fromEntries(
+                subcategories
+                  .filter((s) => s.categoryId === draft.categoryId)
+                  .map((s) => [s.id, s.name]),
+              )}
+              onChange={(value) => setField("subcategoryId", value)}
+            />
+            <label className="space-y-2 text-sm font-medium">
+              <span>Клас</span>
+              <Input
+                type="number"
+                step="1"
+                value={draft.grade ?? ""}
+                onChange={(event) =>
+                  setField(
+                    "grade",
+                    event.target.value === ""
+                      ? null
+                      : Number(event.target.value),
+                  )
+                }
+              />
+            </label>
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Училище</Label>
+              <Combobox
+                value={draft.schoolId ?? ""}
+                onChange={(value) => setField("schoolId", value || null)}
+                disabled={disabled}
+                placeholder="Изберете училище…"
+                searchPlaceholder="Търсене на училище…"
+                options={[
+                  { value: "", label: "— Без училище —" },
+                  ...(draft.schoolId &&
+                  !schools.some((school) => school.id === draft.schoolId)
+                    ? [
+                        {
+                          value: draft.schoolId,
+                          label: ops?.school?.name ?? "Текущото училище",
+                        },
+                      ]
+                    : []),
+                  ...schools.map((school) => ({
+                    value: school.id,
+                    label: `${school.fullName} · ${school.settlement}`,
+                  })),
+                ]}
+              />
+            </div>
+            {TEXT_FIELDS.map(([key, label]) => (
+              <label key={key} className="space-y-2 text-sm font-medium">
+                <span>{label}</span>
+                <Input
+                  value={draft[key] ?? ""}
+                  onChange={(event) =>
+                    setField(key, event.target.value || null)
+                  }
+                />
+              </label>
+            ))}
+            <FieldSelect
+              label="Храна"
+              value={draft.diet}
+              options={DIET_LABELS}
+              onChange={(value) =>
+                setField("diet", value as RegistrationDto["diet"])
+              }
+            />
+            <FieldSelect
+              label="Размер на тениска"
+              value={draft.tshirtSize}
+              options={Object.fromEntries(
+                TSHIRT_SIZES.map((size) => [size, size.toUpperCase()]),
+              )}
+              onChange={(value) =>
+                setField("tshirtSize", value as RegistrationDto["tshirtSize"])
+              }
+            />
+            <FieldSelect
+              label="Модел на тениска"
+              value={draft.tshirtGender}
+              options={GENDER_LABELS}
+              onChange={(value) =>
+                setField(
+                  "tshirtGender",
+                  value as RegistrationDto["tshirtGender"],
+                )
+              }
+            />
+            <FieldSelect
+              label="Придружаване"
+              value={draft.guardianType}
+              options={{
+                standalone: "Самостоятелно",
+                teacher: "Учител",
+                parent: "Родител",
+                other: "Друг",
+              }}
+              onChange={(value) =>
+                setField(
+                  "guardianType",
+                  value as RegistrationDto["guardianType"],
+                )
+              }
+            />
+            <FieldSelect
+              label="Транспорт"
+              value={draft.transportationType}
+              options={TRANSPORTATION_LABELS}
+              onChange={(value) =>
+                setField(
+                  "transportationType",
+                  value as RegistrationDto["transportationType"],
+                )
+              }
+            />
+            <FieldSelect
+              label="Настаняване"
+              value={draft.accommodationType}
+              options={ACCOMMODATION_LABELS}
+              onChange={(value) =>
+                setField(
+                  "accommodationType",
+                  value as RegistrationDto["accommodationType"],
+                )
+              }
+            />
+            {transportOptions
+              .filter(
+                (option) =>
+                  option.transportationType === draft.transportationType ||
+                  draft.transportationOptions?.[option.id],
+              )
+              .map((option) => (
+                <FieldSelect
+                  key={option.id}
+                  label={option.label}
+                  value={draft.transportationOptions?.[option.id]}
+                  options={Object.fromEntries(
+                    option.choices.map((choice) => [choice, choice]),
+                  )}
+                  onChange={(value) => {
+                    const next = { ...draft.transportationOptions };
+                    if (value) next[option.id] = value;
+                    else delete next[option.id];
+                    setField(
+                      "transportationOptions",
+                      Object.keys(next).length ? next : null,
+                    );
+                  }}
+                />
+              ))}
+            {Object.entries(draft.transportationOptions ?? {})
+              .filter(
+                ([id]) => !transportOptions.some((option) => option.id === id),
+              )
+              .map(([id, value]) => (
+                <label key={id} className="space-y-2 text-sm font-medium">
+                  <span>Допълнителна информация за пътуването</span>
+                  <Input
+                    value={value}
+                    onChange={(event) => {
+                      const next = { ...draft.transportationOptions };
+                      if (event.target.value) next[id] = event.target.value;
+                      else delete next[id];
+                      setField(
+                        "transportationOptions",
+                        Object.keys(next).length ? next : null,
+                      );
+                    }}
+                  />
+                </label>
+              ))}
+          </fieldset>
+          <DetailSection title="Плащане и фактуриране">
+            <fieldset disabled={disabled} className="space-y-4">
+              {needsAccommodation && needsTransport && (
+                <FieldSelect
+                  label="Как се плащат транспортът и настаняването?"
+                  value={sharedPayment ? "shared" : "separate"}
+                  nullable={false}
+                  options={{ shared: "Заедно", separate: "Поотделно" }}
+                  onChange={(value) => {
+                    const shared = value === "shared";
+                    setField(
+                      "payment",
+                      shared
+                        ? { all: paymentInfoFor("all") }
+                        : {
+                            accommodation: paymentInfoFor("accommodation"),
+                            transport: paymentInfoFor("transport"),
+                          },
+                    );
+                    setSharedPayment(shared);
+                  }}
+                />
+              )}
+              {paymentServices.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Не е заявен организиран транспорт или настаняване.
+                </p>
+              )}
+              {paymentServices.map((service) => {
+                const info = paymentInfoFor(service);
+                const schoolPaysForStudent =
+                  info?.payerType === "school" &&
+                  draft.participationRole === "student";
+                const showTransaction =
+                  Boolean(info?.payerType) &&
+                  info?.payerType !== "grant" &&
+                  !schoolPaysForStudent;
+                const showInvoice =
+                  info?.payerType === "company" ||
+                  (info?.payerType === "school" && !schoolPaysForStudent);
+                const setInfo = (patch: Partial<NonNullable<typeof info>>) =>
+                  setPaymentInfo(service, { ...info, ...patch });
+                return (
+                  <DetailSection
+                    key={service}
+                    title={
+                      {
+                        all: "Транспорт и настаняване",
+                        accommodation: "Настаняване",
+                        transport: "Транспорт",
+                      }[service]
+                    }
+                    defaultOpen
+                  >
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <FieldSelect
+                        label="Кой ще плати?"
+                        value={info?.payerType}
+                        options={{
+                          ...PAYER_LABELS,
+                          self: "Участникът или семейството",
+                          company: "Фирма / организация",
+                        }}
+                        onChange={(value) =>
+                          setInfo({
+                            payerType: value as NonNullable<
+                              typeof info
+                            >["payerType"],
+                          })
+                        }
+                      />
+                      {showTransaction && (
+                        <FieldSelect
+                          label="Как ще се плати?"
+                          value={info?.transactionType}
+                          options={TRANSACTION_LABELS}
+                          onChange={(value) =>
+                            setInfo({
+                              transactionType: value as NonNullable<
+                                typeof info
+                              >["transactionType"],
+                            })
+                          }
+                        />
+                      )}
+                      {info?.payerType === "grant" && (
+                        <label className="space-y-2 text-sm font-medium sm:col-span-2">
+                          <span>Кой предоставя стипендията?</span>
+                          <Input
+                            value={info?.grantSource ?? ""}
+                            onChange={(event) =>
+                              setInfo({
+                                grantSource: event.target.value || null,
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                      {showInvoice &&
+                        (["eik", "name", "address", "vat", "mol"] as const).map(
+                          (key) => (
+                            <label
+                              key={key}
+                              className="space-y-2 text-sm font-medium"
+                            >
+                              <span>
+                                {
+                                  {
+                                    eik: "ЕИК",
+                                    name: "Име на организацията",
+                                    address: "Адрес на организацията",
+                                    vat: "Номер по ДДС",
+                                    mol: "Материално отговорно лице",
+                                  }[key]
+                                }
+                              </span>
+                              <Input
+                                value={info?.invoiceDetails?.[key] ?? ""}
+                                onChange={(event) =>
+                                  setInfo({
+                                    invoiceDetails: {
+                                      ...info?.invoiceDetails,
+                                      [key]: event.target.value || null,
+                                    },
+                                  })
+                                }
+                              />
+                            </label>
+                          ),
+                        )}
+                    </div>
+                    {schoolPaysForStudent && (
+                      <p className="text-xs text-muted-foreground">
+                        Плащането и фактурата се уреждат от училището.
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!info}
+                      onClick={() => setPaymentInfo(service, null)}
+                    >
+                      Изчисти данните за плащане
+                    </Button>
+                  </DetailSection>
+                );
+              })}
+            </fieldset>
+          </DetailSection>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={disabled || !dirty}>
+              {saving ? "Запазване…" : "Запази регистрацията"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={updating || saving || !dirty}
+              onClick={() => {
+                const next = registrationDefaults(selected.registration);
+                setDraft(next);
+                setBaseline(next);
+                setSharedPayment(
+                  Boolean(next.payment?.all) ||
+                    (!next.payment?.accommodation && !next.payment?.transport),
+                );
+              }}
+            >
+              Отмени промените
+            </Button>
+          </div>
+        </form>
+      </DetailSection>
+    </>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm font-medium">
+      <Checkbox
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(value) => onChange(value === true)}
+      />
+      {label}
+    </label>
+  );
+}
+
+function StaffNote({
+  value,
+  disabled,
+  onSave,
+}: {
+  value: string | null;
+  disabled: boolean;
+  onSave: (value: string | null) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(value ?? "");
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (disabled) return;
+        try {
+          await onSave(draft.trim() || null);
+        } catch {
+          // The mutation reports the error and the draft remains available.
+        }
+      }}
+    >
+      <Label htmlFor="admin-participant-note">Служебна бележка</Label>
+      <Textarea
+        id="admin-participant-note"
+        value={draft}
+        maxLength={2000}
+        disabled={disabled}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <Button
+        type="submit"
+        size="sm"
+        disabled={disabled || draft === (value ?? "")}
+      >
+        Запази бележката
+      </Button>
+    </form>
+  );
+}
+
+function DetailSection({
+  title,
+  children,
+  defaultOpen = false,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+}) {
+  return (
+    <details
+      open={defaultOpen}
+      className={cn(
+        "rounded-lg border [&[open]>summary>svg]:rotate-180",
+        className,
+      )}
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-bold hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="size-4 shrink-0 transition-transform" />
+      </summary>
+      <div className="space-y-4 border-t p-4">{children}</div>
+    </details>
   );
 }

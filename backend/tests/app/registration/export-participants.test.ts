@@ -181,6 +181,7 @@ function createMockDeps(): ExportParticipantsDependencies {
     } as any,
     participantDirectory: {
       findById: async (subject: string) => mockProfiles.get(subject) ?? null,
+      ensureAllIds: async () => {}
     } as any,
   };
 }
