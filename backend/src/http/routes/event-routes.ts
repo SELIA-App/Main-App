@@ -27,26 +27,39 @@ import {
   pathParam,
   Tags,
   validateJson,
+  validateParam,
   validateQuery,
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
 /** Normal event administration, excluding permanent event deletion. */
 const adminScope = "Requires scope `manage:events`.";
+
+/** Permanent event deletion requires the distinct high-privilege scope. */
 const deleteScope = "Requires scope `delete:events`.";
 
 /**
- * Event endpoints.
- * - Public: open-event catalog + an event's categories (via its type).
- * - Admin (`manage:events`): create/update events, list ALL events.
- * - Event deletion (`delete:events`): permanent deletion after a name and
- *   reason confirmation.
+ * Event catalog and lifecycle routes.
+ *
+ * Public:
+ *   - GET  /events                        List open events
+ *   - GET  /events/:id                    Get one event
+ *   - GET  /events/:eventId/categories    List categories for an event
+ *
+ * Admin (manage:events):
+ *   - GET   /admin/events                 List all events (every status)
+ *   - POST  /events                       Create event (+ seed categories/subcategories/hotels/rooms)
+ *   - PATCH /events/:id                   Update event
+ *   - POST  /events/:eventId/categories   Create event-owned category
+ *
+ * Admin (delete:events):
+ *   - DELETE /events/:id                  Permanent deletion (requires confirmation)
  */
 export function eventRoutes(dependencies: ServerDependencies) {
-  // --- Public catalog ---
-
   return (
     new Hono<AppEnv>()
+      // --- Public ---
+
       .get(
         "/events",
         describeRoute({
@@ -75,12 +88,15 @@ export function eventRoutes(dependencies: ServerDependencies) {
           parameters: [pathParam("id", "Event id.")],
           responses: {
             200: envelope("The event", "event", eventSchema),
+            400: errors[400]("Invalid route parameters"),
             404: errors[404]("Event"),
           },
         }),
+        validateParam(z.object({ id: z.string().uuid() })),
         async (c) => {
+          const { id } = c.req.valid("param");
           const event = await getEventFn(
-            { id: c.req.param("id") },
+            { id },
             { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
@@ -99,11 +115,13 @@ export function eventRoutes(dependencies: ServerDependencies) {
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
             200: envelope("Categories", "categories", z.array(categorySchema)),
+            400: errors[400]("Invalid route parameters"),
           },
         }),
+        validateParam(z.object({ eventId: z.string().uuid() })),
         validateQuery(z.object({ scope: z.enum(["own"]).optional() })),
         async (c) => {
-          const eventId = c.req.param("eventId");
+          const { eventId } = c.req.valid("param");
           const categories = await listCategoriesByEventFn(
             { eventId },
             { categoryRepository: dependencies.categoryRepository },
@@ -180,10 +198,12 @@ export function eventRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:events"),
+        validateParam(z.object({ id: z.string().uuid() })),
         validateJson(updateEventInputSchema, "Invalid event"),
         async (c) => {
+          const { id } = c.req.valid("param");
           const event = await updateEventFn(
-            { id: c.req.param("id"), input: c.req.valid("json") },
+            { id, input: c.req.valid("json") },
             { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
@@ -213,13 +233,14 @@ export function eventRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("delete:events"),
+        validateParam(z.object({ id: z.string().uuid() })),
         validateJson(
           deleteEventBodySchema,
           "Невалидно потвърждение за изтриване",
         ),
         async (c) => {
           const body = c.req.valid("json");
-          const eventId = c.req.param("id");
+          const { id: eventId } = c.req.valid("param");
           const principal = c.get("principal");
           await dependencies.unitOfWork.run(
             (scope) =>
@@ -260,10 +281,12 @@ export function eventRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:events"),
+        validateParam(z.object({ eventId: z.string().uuid() })),
         validateJson(createCategoryBodySchema, "Invalid category"),
         async (c) => {
+          const { eventId } = c.req.valid("param");
           const category = await createCategoryFn(
-            { eventId: c.req.param("eventId"), ...c.req.valid("json") },
+            { eventId, ...c.req.valid("json") },
             { categoryRepository: dependencies.categoryRepository },
           );
           return c.json({ category }, 201);

@@ -48,14 +48,17 @@ function getValidationIssues(error: unknown): ValidationIssue[] {
   return Array.isArray(error.issues) ? (error.issues as ValidationIssue[]) : [];
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
   const events = useEvents();
   const { eventId } = registerRoute.useParams();
-  const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
+  const isValidUuid = UUID_REGEX.test(eventId);
+  const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);
 
-  const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
+  const selectedEvent = isValidUuid ? (events.data ?? []).find(ev => ev.id === eventId) : null;
 
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
@@ -67,16 +70,64 @@ export function RegisterPage() {
   useEffect(() => {
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
+      return;
     }
 
-    if (
-      selectedEvent != null &&
-      (selectedEvent.status !== 'open' ||
+    if (!events.isLoading) {
+      if (!isValidUuid || !selectedEvent) {
+        toast.error('Събитието не съществува или регистрацията не е активна.');
+        navigate({ to: '/me', replace: true });
+        return;
+      }
+
+      if (
+        selectedEvent.status !== 'open' ||
         Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
-        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime())
-    )
-      navigate({ to: '/me' });
-  }, [eventId, selectedEvent, existing, navigate]);
+        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime()
+      ) {
+        toast.error('Регистрацията за това събитие не е активна.');
+        navigate({ to: '/me', replace: true });
+      }
+    }
+  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, navigate]);
+
+  if (events.isLoading) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
+          <Skeleton className='h-10 w-64 mb-4'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+          <Skeleton className='h-5 w-96 mb-8'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+          <Skeleton className='h-96 w-full rounded-xl'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+        </div>
+      </RegistrationLayout>
+    );
+  }
+
+  if (!isValidUuid || !selectedEvent) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='registration-page space-y-8 max-w-md mx-auto py-16 text-center'>
+          <div className='space-y-3'>
+            <h2 className='text-2xl font-bold tracking-tight'>
+              Събитието не е намерено
+            </h2>
+            <p className='text-muted-foreground'>
+              Събитието не съществува или регистрацията за него в момента не е активна.
+            </p>
+          </div>
+          <Button onClick={() => navigate({ to: '/me', replace: true })}>
+            Към началната страница
+          </Button>
+        </div>
+      </RegistrationLayout>
+    );
+  }
 
   return (
     <RegistrationLayout photoBackground recitalTheme>
@@ -85,11 +136,11 @@ export function RegisterPage() {
           <PageHeader
             eyebrow='Нова регистрация'
             title='Регистрация за събитие'
-            description='Може да се върнете назад без да губите въведеното.'
+            description='Може да се върнете назад, без да губите въведеното.'
           />
         </div>
 
-        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent?.name ?? 'Събитие'} />
+        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent.name} />
       </div>
     </RegistrationLayout>
   );

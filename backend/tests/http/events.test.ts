@@ -403,4 +403,25 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(statistics.categories).toHaveLength(1);
     expect(statistics.categories[0]!.name).toBe("Информатика"); // original copied name, not modified template
   });
+
+  test("GET /api/events/:id returns 400 for invalid UUID", async () => {
+    const { deps } = setupInMemoryEnv();
+    const app = createTestApp(deps);
+
+    const res = await app.request("/api/events/not-a-valid-id");
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { message: string };
+    expect(body.message).toBe("Invalid route parameters");
+  });
+
+  test("GET /api/events/:eventId/categories returns 400 for invalid UUID", async () => {
+    const { deps } = setupInMemoryEnv();
+    const app = createTestApp(deps);
+
+    const res = await app.request("/api/events/not-a-valid-id/categories");
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { message: string };
+    expect(body.message).toBe("Invalid route parameters");
+  });
+
 });

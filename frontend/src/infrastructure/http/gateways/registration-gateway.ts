@@ -32,6 +32,13 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         throw error;
       }
     },
+    async listMine() {
+      return (
+        await unwrap(
+          api.me.registrations.$get(),
+        )
+      ).registrations;
+    },
     async updateMine(eventId, input) {
       return (
         await unwrap(
@@ -95,4 +102,3 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
     },
   };
 }
-

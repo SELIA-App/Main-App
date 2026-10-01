@@ -17,6 +17,7 @@ import { Tags } from "./openapi/helpers";
 import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
 import { requestContextMiddleware } from "./middleware/request-context-middleware";
+import { securityHeadersMiddleware } from "./middleware/security-headers-middleware";
 import { accommodationHotelRoutes } from "./routes/accommodation-hotel-routes";
 import { accommodationOpsRoutes } from "./routes/accommodation-ops-routes";
 import { accommodationRoutes } from "./routes/accommodation-routes";
@@ -210,6 +211,8 @@ function createApiApp(dependencies: ServerDependencies): Hono<AppEnv> {
 
 export function createApp(dependencies: ServerDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+
+  app.use("*", securityHeadersMiddleware);
 
   app.route("/api", createApiApp(dependencies));
 

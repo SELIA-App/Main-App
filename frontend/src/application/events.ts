@@ -12,6 +12,8 @@ import type {
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function useEvents() {
   return useQuery({
     queryKey: qk.events,
@@ -33,7 +35,7 @@ export function useCategories(eventId: string | undefined) {
   return useQuery({
     queryKey: qk.categories(eventId ?? ""),
     queryFn: () => gateways.events.listCategories(eventId!),
-    enabled: Boolean(eventId),
+    enabled: Boolean(eventId && UUID_REGEX.test(eventId)),
   });
 }
 

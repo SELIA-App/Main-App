@@ -1,8 +1,11 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
+import { z } from "zod";
 import { getAccountLinkingOptionsFn } from "../../app/account/getAccountLinkingOptionsFn";
 import { getParticipantProfileFn } from "../../app/participant/getParticipantProfileFn";
+import { listMyRegistrationsFn } from "../../app/registration/myRegistrationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
+import { registrationSchema } from "../../core";
 import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
@@ -37,6 +40,34 @@ export function meRoutes(dependencies: ServerDependencies) {
       }),
       (c) => {
         return c.json({ principal: c.get("principal") });
+      },
+    )
+
+    .get(
+      "/me/registrations",
+      describeRoute({
+        tags: [Tags.me],
+        summary: "Caller's registrations across all events",
+        description:
+          "Returns all registrations belonging to the authenticated user.",
+        security: bearer,
+        responses: {
+          200: envelope(
+            "Caller's registrations",
+            "registrations",
+            z.array(registrationSchema),
+          ),
+          401: errors[401](),
+        },
+      }),
+      requireUser(),
+      async (c) => {
+        const principal = c.get("principal");
+        const registrations = await listMyRegistrationsFn(
+          { subject: principal.subject },
+          { registrationRepository: dependencies.registrationRepository },
+        );
+        return c.json({ registrations });
       },
     )
 
