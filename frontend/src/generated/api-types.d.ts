@@ -1656,7 +1656,7 @@ interface RepositoryHost {
 /** Where the caller stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
-type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "status";
+type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "status";
 
 interface ServerDependencies {
     serviceHost: ServiceHost;

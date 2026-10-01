@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Filter,
@@ -56,6 +57,132 @@ import { cn } from "@/lib/utils";
 
 const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
 
+const LEGACY_COMPANY_COLUMN_IDS: Record<string, string[]> = {
+  companyEik: ["accommodationCompanyEik", "transportCompanyEik"],
+  companyName: ["accommodationCompanyName", "transportCompanyName"],
+  companyAddress: [
+    "accommodationCompanyAddress",
+    "transportCompanyAddress",
+  ],
+  companyVat: ["accommodationCompanyVat", "transportCompanyVat"],
+  companyMol: ["accommodationCompanyMol", "transportCompanyMol"],
+};
+
+const COMPANY_COLUMN_GROUPS = [
+  {
+    id: "accommodation-company",
+    label: "Данни за фактура за настаняване",
+    columnIds: [
+      "accommodationCompanyEik",
+      "accommodationCompanyName",
+      "accommodationCompanyAddress",
+      "accommodationCompanyVat",
+      "accommodationCompanyMol",
+    ],
+  },
+  {
+    id: "transport-company",
+    label: "Данни за фактура за транспорт",
+    columnIds: [
+      "transportCompanyEik",
+      "transportCompanyName",
+      "transportCompanyAddress",
+      "transportCompanyVat",
+      "transportCompanyMol",
+    ],
+  },
+] as const;
+
+const COMPANY_GROUP_COLUMN_IDS = new Set<string>(
+  COMPANY_COLUMN_GROUPS.flatMap((group) => group.columnIds),
+);
+
+type CompanyColumnGroupDefinition = (typeof COMPANY_COLUMN_GROUPS)[number];
+
+type SelectedColumnItem =
+  | {
+      kind: "column";
+      id: string;
+      column: ExportColumnDto;
+      index: number;
+    }
+  | {
+      kind: "company-group";
+      id: string;
+      groupId: string;
+      label: string;
+      columnIds: readonly string[];
+      columns: ExportColumnDto[];
+      index: number;
+    };
+
+function companyGroupForColumnId(
+  columnId: string,
+): CompanyColumnGroupDefinition | undefined {
+  return COMPANY_COLUMN_GROUPS.find((group) =>
+    group.columnIds.some((id) => id === columnId),
+  );
+}
+
+function normalizeSelectedColumnIds(value: readonly string[]): string[] {
+  const result: string[] = [];
+  const seenColumnIds = new Set<string>();
+  const seenGroupIds = new Set<string>();
+
+  for (const columnId of value) {
+    const group = companyGroupForColumnId(columnId);
+    if (group) {
+      if (seenGroupIds.has(group.id)) continue;
+      seenGroupIds.add(group.id);
+      for (const groupedColumnId of group.columnIds) {
+        if (!seenColumnIds.has(groupedColumnId)) {
+          seenColumnIds.add(groupedColumnId);
+          result.push(groupedColumnId);
+        }
+      }
+      continue;
+    }
+
+    if (!seenColumnIds.has(columnId)) {
+      seenColumnIds.add(columnId);
+      result.push(columnId);
+    }
+  }
+
+  return result;
+}
+
+function companyFieldLabel(label: string): string {
+  const separatorIndex = label.lastIndexOf(" — ");
+  return separatorIndex >= 0 ? label.slice(separatorIndex + 3) : label;
+}
+
+function migrateSelectedColumnIds(value: unknown[]): string[] {
+  return normalizeSelectedColumnIds(
+    value.flatMap((id) =>
+      typeof id === "string" ? (LEGACY_COMPANY_COLUMN_IDS[id] ?? [id]) : [],
+    ),
+  );
+}
+
+const PARTICIPATION_ROLES: ParticipationRole[] = [
+  "student",
+  "teacher",
+  "director",
+  "parent",
+  "chaperone",
+  "driver",
+];
+
+const PARTICIPATION_ROLE_FILTER_LABELS: Record<ParticipationRole, string> = {
+  student: "Ученици",
+  teacher: "Учители",
+  director: "Директори",
+  parent: "Родители",
+  chaperone: "Придружители",
+  driver: "Шофьори",
+};
+
 const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "code", label: "Код", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
   { id: "name", label: "Трите имена", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
@@ -87,6 +214,16 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
+  { id: "accommodationCompanyEik", label: "Фактура за настаняване — ЕИК", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyEik", label: "Фактура за транспорт — ЕИК", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyName", label: "Фактура за настаняване — име", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyName", label: "Фактура за транспорт — име", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyAddress", label: "Фактура за настаняване — адрес", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyAddress", label: "Фактура за транспорт — адрес", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyVat", label: "Фактура за настаняване — ДДС номер", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyVat", label: "Фактура за транспорт — ДДС номер", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "accommodationCompanyMol", label: "Фактура за настаняване — МОЛ", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
+  { id: "transportCompanyMol", label: "Фактура за транспорт — МОЛ", group: "billing", groupLabel: "Данни за фактура", defaultSelected: false },
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
@@ -108,6 +245,26 @@ const GUARDIAN_TYPE_LABELS: Record<string, string> = {
   parent: "Родител",
   other: "Друг придружител",
 };
+
+type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
+type CompanyPaymentKey = "accommodation" | "transport";
+
+function getCompanyInvoiceValue(
+  p: EventParticipant,
+  paymentKey: CompanyPaymentKey,
+  field: CompanyInvoiceField,
+  fallback: string,
+): string {
+  const payment =
+    p.registration.payment?.[paymentKey] ?? p.registration.payment?.all;
+  const exportsInvoice =
+    payment?.payerType === "company" ||
+    (payment?.payerType === "school" &&
+      p.registration.participationRole === "teacher");
+  if (!exportsInvoice) return fallback;
+
+  return payment.invoiceDetails?.[field]?.trim() || fallback;
+}
 
 function formatParticipantExportValue(
   colId: string,
@@ -207,6 +364,26 @@ function formatParticipantExportValue(
       return reg.guardianName ?? fallback;
     case "guardianPhone":
       return reg.guardianPhoneNumber ?? fallback;
+    case "accommodationCompanyEik":
+      return getCompanyInvoiceValue(p, "accommodation", "eik", fallback);
+    case "transportCompanyEik":
+      return getCompanyInvoiceValue(p, "transport", "eik", fallback);
+    case "accommodationCompanyName":
+      return getCompanyInvoiceValue(p, "accommodation", "name", fallback);
+    case "transportCompanyName":
+      return getCompanyInvoiceValue(p, "transport", "name", fallback);
+    case "accommodationCompanyAddress":
+      return getCompanyInvoiceValue(p, "accommodation", "address", fallback);
+    case "transportCompanyAddress":
+      return getCompanyInvoiceValue(p, "transport", "address", fallback);
+    case "accommodationCompanyVat":
+      return getCompanyInvoiceValue(p, "accommodation", "vat", fallback);
+    case "transportCompanyVat":
+      return getCompanyInvoiceValue(p, "transport", "vat", fallback);
+    case "accommodationCompanyMol":
+      return getCompanyInvoiceValue(p, "accommodation", "mol", fallback);
+    case "transportCompanyMol":
+      return getCompanyInvoiceValue(p, "transport", "mol", fallback);
     case "status":
       return REGISTRATION_STATUS_LABELS[reg.status] ?? reg.status ?? fallback;
     case "attended":
@@ -258,6 +435,15 @@ export function EventExportsPage() {
     return map;
   }, [subcategoryQueries]);
 
+  const gradeGroups = useMemo(() => {
+    return categories.flatMap((category, index) =>
+      (subcategoryQueries[index]?.data ?? []).map((gradeGroup) => ({
+        ...gradeGroup,
+        categoryName: category.name,
+      })),
+    );
+  }, [categories, subcategoryQueries]);
+
   const catMap = useMemo(() => {
     return new Map(categories.map((c) => [c.id, c.name]));
   }, [categories]);
@@ -279,13 +465,19 @@ export function EventExportsPage() {
       if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return parsed;
+          const migrated = migrateSelectedColumnIds(parsed);
+          if (JSON.stringify(migrated) !== JSON.stringify(parsed)) {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(migrated));
+          }
+          return migrated;
         }
       }
     } catch {
       // Fallback
     }
-    return DEFAULT_COLUMNS.filter((c) => c.defaultSelected).map((c) => c.id);
+    return normalizeSelectedColumnIds(
+      DEFAULT_COLUMNS.filter((c) => c.defaultSelected).map((c) => c.id),
+    );
   });
 
   // Filter States
@@ -293,15 +485,50 @@ export function EventExportsPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [onlyAttended, setOnlyAttended] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedGradeGroup, setSelectedGradeGroup] = useState<string>("all");
 
   const handleToggleRole = (role: ParticipationRole) => {
-    setSelectedRoles((prev) =>
-      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
-    );
+    const next = selectedRoles.includes(role)
+      ? selectedRoles.filter((selectedRole) => selectedRole !== role)
+      : [...selectedRoles, role];
+    setSelectedRoles(next);
+    if (!next.includes("student")) setSelectedGradeGroup("all");
+  };
+
+  const availableGradeGroups = useMemo(() => {
+    return selectedCategory === "all"
+      ? gradeGroups
+      : gradeGroups.filter((gradeGroup) => gradeGroup.categoryId === selectedCategory);
+  }, [gradeGroups, selectedCategory]);
+
+  const handleCategoryChange = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    if (
+      selectedGradeGroup !== "all" &&
+      categoryId !== "all" &&
+      !gradeGroups.some(
+        (gradeGroup) =>
+          gradeGroup.id === selectedGradeGroup && gradeGroup.categoryId === categoryId,
+      )
+    ) {
+      setSelectedGradeGroup("all");
+    }
   };
 
   // Checklist Search state
   const [columnSearch, setColumnSearch] = useState("");
+  const [expandedCompanyGroups, setExpandedCompanyGroups] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const handleToggleCompanyGroup = (groupId: string) => {
+    setExpandedCompanyGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  };
 
   // Selected columns in custom order
   const selectedColumns = useMemo(() => {
@@ -315,25 +542,131 @@ export function EventExportsPage() {
     return columns.filter((col) => !selectedColumnIds.includes(col.id));
   }, [columns, selectedColumnIds]);
 
-  // Filtered versions based on search
-  const filteredSelectedColumns = useMemo(() => {
-    if (!columnSearch.trim()) return selectedColumns;
-    const query = columnSearch.toLowerCase().trim();
-    return selectedColumns.filter((col) =>
-      col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
+  const companyColumnGroups = useMemo(() => {
+    return COMPANY_COLUMN_GROUPS.map((group) => ({
+      ...group,
+      columns: group.columnIds
+        .map((id) => columnMap.get(id))
+        .filter((column): column is ExportColumnDto => Boolean(column)),
+    }));
+  }, [columnMap]);
+
+  const unselectedStandaloneColumns = useMemo(() => {
+    return unselectedColumns.filter(
+      (column) => !COMPANY_GROUP_COLUMN_IDS.has(column.id),
     );
-  }, [selectedColumns, columnSearch]);
+  }, [unselectedColumns]);
+
+  const selectedColumnItems = useMemo<SelectedColumnItem[]>(() => {
+    const items: SelectedColumnItem[] = [];
+    const emittedGroupIds = new Set<string>();
+
+    selectedColumnIds.forEach((id, index) => {
+      const groupDefinition = companyGroupForColumnId(id);
+      if (groupDefinition) {
+        if (emittedGroupIds.has(groupDefinition.id)) return;
+        emittedGroupIds.add(groupDefinition.id);
+
+        const group = companyColumnGroups.find(
+          (candidate) => candidate.id === groupDefinition.id,
+        );
+        if (!group || group.columns.length === 0) return;
+
+        items.push({
+          kind: "company-group",
+          id: groupDefinition.columnIds[0],
+          groupId: groupDefinition.id,
+          label: groupDefinition.label,
+          columnIds: groupDefinition.columnIds,
+          columns: group.columns,
+          index,
+        });
+        return;
+      }
+
+      const column = columnMap.get(id);
+      if (column) {
+        items.push({ kind: "column", id, column, index });
+      }
+    });
+
+    return items;
+  }, [columnMap, companyColumnGroups, selectedColumnIds]);
+
+  // Filtered versions based on search
+  const filteredSelectedColumnItems = useMemo(() => {
+    if (!columnSearch.trim()) return selectedColumnItems;
+    const query = columnSearch.toLowerCase().trim();
+
+    return selectedColumnItems.filter((item) => {
+      if (item.kind === "column") {
+        return (
+          item.column.label.toLowerCase().includes(query) ||
+          item.id.toLowerCase().includes(query)
+        );
+      }
+
+      return (
+        item.label.toLowerCase().includes(query) ||
+        item.columns.some(
+          (column) =>
+            column.label.toLowerCase().includes(query) ||
+            column.id.toLowerCase().includes(query),
+        )
+      );
+    });
+  }, [columnSearch, selectedColumnItems]);
 
   const filteredUnselectedColumns = useMemo(() => {
-    if (!columnSearch.trim()) return unselectedColumns;
+    if (!columnSearch.trim()) return unselectedStandaloneColumns;
     const query = columnSearch.toLowerCase().trim();
-    return unselectedColumns.filter((col) =>
+    return unselectedStandaloneColumns.filter((col) =>
       col.label.toLowerCase().includes(query) || col.id.toLowerCase().includes(query),
     );
-  }, [unselectedColumns, columnSearch]);
+  }, [unselectedStandaloneColumns, columnSearch]);
+
+  const filteredCompanyColumnGroups = useMemo(() => {
+    const query = columnSearch.toLowerCase().trim();
+
+    return companyColumnGroups.flatMap((group) => {
+      const isSelected = group.columns.some((column) =>
+        selectedColumnIds.includes(column.id),
+      );
+      if (isSelected) return [];
+
+      const matches =
+        !query ||
+        group.label.toLowerCase().includes(query) ||
+        group.columns.some(
+          (column) =>
+            column.label.toLowerCase().includes(query) ||
+            column.id.toLowerCase().includes(query),
+        );
+
+      return matches ? [group] : [];
+    });
+  }, [columnSearch, companyColumnGroups, selectedColumnIds]);
+
+  const handleToggleColumnGroup = (columnIds: readonly string[]) => {
+    setSelectedColumnIds((prev) => {
+      const allSelected =
+        columnIds.length > 0 && columnIds.every((id) => prev.includes(id));
+      const next = allSelected
+        ? prev.filter((id) => !columnIds.includes(id))
+        : normalizeSelectedColumnIds([...prev, ...columnIds]);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
 
   // Toggle single column (select moves it to top, deselect removes it)
   const handleToggleColumn = (id: string) => {
+    const group = companyGroupForColumnId(id);
+    if (group) {
+      handleToggleColumnGroup(group.columnIds);
+      return;
+    }
+
     setSelectedColumnIds((prev) => {
       const next = prev.includes(id)
         ? prev.filter((colId) => colId !== id)
@@ -344,7 +677,7 @@ export function EventExportsPage() {
   };
 
   const handleSelectAll = () => {
-    const allIds = columns.map((c) => c.id);
+    const allIds = normalizeSelectedColumnIds(columns.map((c) => c.id));
     setSelectedColumnIds(allIds);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allIds));
   };
@@ -396,20 +729,30 @@ export function EventExportsPage() {
     }
 
     setSelectedColumnIds((prev) => {
-      const isAlreadySelected = prev.includes(draggedColId);
-      let list = [...prev];
-      if (isAlreadySelected) {
-        list = list.filter((id) => id !== draggedColId);
-      }
-      const targetIndex = list.indexOf(targetId);
-      if (targetIndex === -1) {
-        list.push(draggedColId);
+      const draggedGroup = companyGroupForColumnId(draggedColId);
+      const draggedIds = draggedGroup
+        ? [...draggedGroup.columnIds]
+        : [draggedColId];
+      const targetGroup = companyGroupForColumnId(targetId);
+      const targetIds = targetGroup ? targetGroup.columnIds : [targetId];
+      const list = prev.filter((id) => !draggedIds.includes(id));
+      const targetIndexes = targetIds
+        .map((id) => list.indexOf(id))
+        .filter((index) => index >= 0);
+
+      if (targetIndexes.length === 0) {
+        list.push(...draggedIds);
       } else {
-        const insertIndex = dropPosition === "before" ? targetIndex : targetIndex + 1;
-        list.splice(insertIndex, 0, draggedColId);
+        const insertIndex =
+          dropPosition === "before"
+            ? Math.min(...targetIndexes)
+            : Math.max(...targetIndexes) + 1;
+        list.splice(insertIndex, 0, ...draggedIds);
       }
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      return list;
+
+      const next = normalizeSelectedColumnIds(list);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+      return next;
     });
 
     setDraggedColId(null);
@@ -438,9 +781,19 @@ export function EventExportsPage() {
       if (selectedCategory !== "all") {
         if (p.registration.categoryId !== selectedCategory) return false;
       }
+      if (selectedGradeGroup !== "all") {
+        if (p.registration.subcategoryId !== selectedGradeGroup) return false;
+      }
       return true;
     });
-  }, [participants, selectedRoles, selectedStatus, onlyAttended, selectedCategory]);
+  }, [
+    participants,
+    selectedRoles,
+    selectedStatus,
+    onlyAttended,
+    selectedCategory,
+    selectedGradeGroup,
+  ]);
 
   // Preview limit state (defaults to 10 rows for optimal performance)
   const [previewLimit, setPreviewLimit] = useState<number>(10);
@@ -476,6 +829,8 @@ export function EventExportsPage() {
           status: selectedStatus !== "all" ? [selectedStatus as RegistrationStatus] : undefined,
           attended: onlyAttended ? true : undefined,
           categoryId: selectedCategory !== "all" ? selectedCategory : undefined,
+          subcategoryId:
+            selectedGradeGroup !== "all" ? selectedGradeGroup : undefined,
         },
       });
 
@@ -533,7 +888,36 @@ export function EventExportsPage() {
     selectedRoles.length > 0 ||
     selectedStatus !== "all" ||
     selectedCategory !== "all" ||
+    selectedGradeGroup !== "all" ||
     onlyAttended;
+
+  const [previewOverflow, setPreviewOverflow] = useState({
+    left: false,
+    right: false,
+  });
+
+  const previewScrollRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+
+    const measure = () => {
+      const maxScrollLeft = element.scrollWidth - element.clientWidth;
+      setPreviewOverflow({
+        left: element.scrollLeft > 1,
+        right: element.scrollLeft < maxScrollLeft - 1,
+      });
+    };
+
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+
+    return () => {
+      element.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
 
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
@@ -595,6 +979,7 @@ export function EventExportsPage() {
                 setSelectedRoles([]);
                 setSelectedStatus("all");
                 setSelectedCategory("all");
+                setSelectedGradeGroup("all");
                 setOnlyAttended(false);
               }}
             >
@@ -605,7 +990,7 @@ export function EventExportsPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0 items-end">
           {/* Role Filter */}
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium text-foreground block">Роля</Label>
               {selectedRoles.length > 0 && (
@@ -620,39 +1005,50 @@ export function EventExportsPage() {
                 size="sm"
                 variant={selectedRoles.length === 0 ? "default" : "outline"}
                 className="h-8 text-xs px-2.5"
-                onClick={() => setSelectedRoles([])}
+                onClick={() => {
+                  setSelectedRoles([]);
+                  setSelectedGradeGroup("all");
+                }}
               >
                 Всички
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("student") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("student")}
-              >
-                Ученици
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("teacher") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("teacher")}
-              >
-                Учители
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedRoles.includes("director") ? "default" : "outline"}
-                className="h-8 text-xs px-2.5"
-                onClick={() => handleToggleRole("director")}
-              >
-                Директори
-              </Button>
+              {PARTICIPATION_ROLES.map((role) => (
+                <Button
+                  key={role}
+                  type="button"
+                  size="sm"
+                  variant={selectedRoles.includes(role) ? "default" : "outline"}
+                  className="h-8 text-xs px-2.5"
+                  onClick={() => handleToggleRole(role)}
+                >
+                  {PARTICIPATION_ROLE_FILTER_LABELS[role]}
+                </Button>
+              ))}
             </div>
           </div>
+
+          {/* Grade-group Filter (only students have grade groups) */}
+          {selectedRoles.includes("student") && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground block truncate">
+                Възрастова група
+              </Label>
+              <Select value={selectedGradeGroup} onValueChange={setSelectedGradeGroup}>
+                <SelectTrigger className="h-8 text-xs bg-background w-full">
+                  <SelectValue placeholder="Всички възрастови групи" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Всички възрастови групи</SelectItem>
+                  {availableGradeGroups.map((gradeGroup) => (
+                    <SelectItem key={gradeGroup.id} value={gradeGroup.id}>
+                      {gradeGroup.name}
+                      {selectedCategory === "all" ? ` — ${gradeGroup.categoryName}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Status Filter */}
           <div className="space-y-1.5">
@@ -678,7 +1074,7 @@ export function EventExportsPage() {
             <Label className="text-xs font-medium text-foreground block truncate">
               Състезателна категория
             </Label>
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+            <Select value={selectedCategory} onValueChange={handleCategoryChange}>
               <SelectTrigger className="h-8 text-xs bg-background w-full">
                 <SelectValue placeholder="Всички категории" />
               </SelectTrigger>
@@ -799,7 +1195,7 @@ export function EventExportsPage() {
               </div>
             </div>
 
-            {filteredSelectedColumns.length === 0 ? (
+            {filteredSelectedColumnItems.length === 0 ? (
               <div
                 className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-background/50"
                 onDragOver={(e) => {
@@ -810,7 +1206,14 @@ export function EventExportsPage() {
                   e.preventDefault();
                   if (draggedColId) {
                     setSelectedColumnIds((prev) => {
-                      const next = prev.includes(draggedColId) ? prev : [draggedColId, ...prev];
+                      const draggedGroup = companyGroupForColumnId(draggedColId);
+                      const draggedIds = draggedGroup
+                        ? [...draggedGroup.columnIds]
+                        : [draggedColId];
+                      const next = normalizeSelectedColumnIds([
+                        ...draggedIds,
+                        ...prev.filter((id) => !draggedIds.includes(id)),
+                      ]);
                       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
                       return next;
                     });
@@ -832,11 +1235,118 @@ export function EventExportsPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
-                {filteredSelectedColumns.map((col) => {
-                  const index = selectedColumnIds.indexOf(col.id);
-                  const isBeingDragged = draggedColId === col.id;
-                  const showTopLine = dropTargetColId === col.id && dropPosition === "before";
-                  const showBottomLine = dropTargetColId === col.id && dropPosition === "after";
+                {filteredSelectedColumnItems.map((item) => {
+                  const isBeingDragged = draggedColId === item.id;
+                  const showTopLine =
+                    dropTargetColId === item.id && dropPosition === "before";
+                  const showBottomLine =
+                    dropTargetColId === item.id && dropPosition === "after";
+
+                  if (item.kind === "company-group") {
+                    const isExpanded =
+                      expandedCompanyGroups.has(item.groupId) ||
+                      columnSearch.trim().length > 0;
+
+                    return (
+                      <div
+                        key={`selected-${item.groupId}`}
+                        className={cn(
+                          "relative bg-primary/[0.03]",
+                          isBeingDragged &&
+                            "opacity-35 bg-primary/5 border-dashed border-primary",
+                        )}
+                      >
+                        {showTopLine && (
+                          <div className="pointer-events-none absolute -top-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                        )}
+                        {showBottomLine && (
+                          <div className="pointer-events-none absolute -bottom-[1.5px] left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500 rounded-full z-30 shadow-xs" />
+                        )}
+
+                        <div
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, item.id)}
+                          onDragOver={(e) => handleDragOver(e, item.id)}
+                          onDrop={(e) => handleDrop(e, item.id)}
+                          onDragEnd={handleDragEnd}
+                          className="group flex cursor-grab select-none items-center gap-3 bg-primary/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-primary/10 active:cursor-grabbing"
+                        >
+                          <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
+                            <GripVertical className="size-3.5 shrink-0 cursor-grab text-muted-foreground/60 group-hover:text-foreground active:cursor-grabbing" />
+                            <span className="rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
+                              {item.index + 1}–{item.index + item.columns.length}
+                            </span>
+                          </div>
+
+                          <div className="flex w-8 shrink-0 items-center justify-center">
+                            <Checkbox
+                              checked={true}
+                              onCheckedChange={() =>
+                                handleToggleColumnGroup(item.columnIds)
+                              }
+                              aria-label={`Премахни всички полета от ${item.label}`}
+                              title="Премахни цялата група"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleCompanyGroup(item.groupId)
+                            }
+                            aria-expanded={isExpanded}
+                            aria-controls={`selected-company-fields-${item.groupId}`}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold text-foreground">
+                              <ChevronRight
+                                className={cn(
+                                  "size-3.5 shrink-0 transition-transform",
+                                  isExpanded && "rotate-90",
+                                )}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 px-1.5 py-0 text-[9px] font-bold uppercase tracking-wide"
+                            >
+                              {item.columns.length} колони
+                            </Badge>
+                          </button>
+                        </div>
+
+                        {isExpanded && (
+                          <div
+                            id={`selected-company-fields-${item.groupId}`}
+                            className="divide-y divide-border/20 border-t border-border/40"
+                          >
+                            {item.columns.map((column, childIndex) => (
+                              <div
+                                key={`selected-${column.id}`}
+                                className="flex items-center gap-3 bg-background/60 px-3 py-2 text-xs"
+                              >
+                                <div className="flex w-14 shrink-0 items-center justify-center gap-1.5 text-muted-foreground/50">
+                                  <span>↳</span>
+                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 font-mono text-[9px] font-bold text-primary">
+                                    {item.index + childIndex + 1}
+                                  </span>
+                                </div>
+                                <div className="flex w-8 shrink-0 items-center justify-center">
+                                  <span className="size-1.5 rounded-full bg-primary/50" />
+                                </div>
+                                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                                  {companyFieldLabel(column.label)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const col = item.column;
 
                   return (
                     <div
@@ -863,7 +1373,7 @@ export function EventExportsPage() {
                       <div className="flex w-14 shrink-0 items-center justify-center gap-1.5">
                         <GripVertical className="size-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0 cursor-grab active:cursor-grabbing" />
                         <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold font-mono text-primary shrink-0">
-                          {index + 1}
+                          {item.index + 1}
                         </span>
                       </div>
 
@@ -896,7 +1406,8 @@ export function EventExportsPage() {
               </span>
             </div>
 
-            {filteredUnselectedColumns.length === 0 ? (
+            {filteredUnselectedColumns.length === 0 &&
+            filteredCompanyColumnGroups.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-6 text-center text-xs text-muted-foreground bg-muted/10">
                 <p className="font-medium">
                   {unselectedColumns.length === 0
@@ -911,6 +1422,89 @@ export function EventExportsPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
+                {filteredCompanyColumnGroups.map((group) => {
+                  const isExpanded =
+                    expandedCompanyGroups.has(group.id) ||
+                    columnSearch.trim().length > 0;
+
+                  return (
+                    <div key={group.id} className="bg-muted/5">
+                      <div className="flex items-center gap-3 bg-muted/35 px-3 py-2.5 text-xs">
+                        <div className="flex w-14 shrink-0 items-center justify-center">
+                          <Badge
+                            variant="outline"
+                            className="px-1.5 py-0 text-[9px] font-bold uppercase tracking-wide"
+                          >
+                            Група
+                          </Badge>
+                        </div>
+
+                        <div className="flex w-8 shrink-0 items-center justify-center">
+                          <Checkbox
+                            checked={false}
+                            onCheckedChange={() =>
+                              handleToggleColumnGroup(group.columnIds)
+                            }
+                            aria-label={`Добави всички полета от ${group.label}`}
+                            title="Добави всички полета от групата"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCompanyGroup(group.id)}
+                          aria-expanded={isExpanded}
+                          aria-controls={`company-fields-${group.id}`}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold text-foreground">
+                            <ChevronRight
+                              className={cn(
+                                "size-3.5 shrink-0 transition-transform",
+                                isExpanded && "rotate-90",
+                              )}
+                            />
+                            <span className="truncate">{group.label}</span>
+                          </span>
+                          <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">
+                            {group.columns.length} полета · добавят се заедно
+                          </span>
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div
+                          id={`company-fields-${group.id}`}
+                          className="divide-y divide-border/20 border-t border-border/40"
+                        >
+                          {group.columns.map((col) => {
+                            return (
+                              <div
+                                key={`unselected-${col.id}`}
+                                className="flex select-none items-center gap-3 bg-background/60 px-3 py-2 text-xs"
+                              >
+                                <div className="flex w-14 shrink-0 items-center justify-center text-muted-foreground/50">
+                                  ↳
+                                </div>
+
+                                <div className="flex w-8 shrink-0 items-center justify-center">
+                                  <span className="size-1.5 rounded-full bg-muted-foreground/40" />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <span className="block truncate text-muted-foreground">
+                                    {companyFieldLabel(col.label)}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
                 {filteredUnselectedColumns.map((col) => {
                   const isBeingDragged = draggedColId === col.id;
 
@@ -994,29 +1588,55 @@ export function EventExportsPage() {
         </div>
 
         {previewRows.length > 0 && selectedColumnIds.length > 0 ? (
-          <div className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto rounded-lg border bg-muted/10 max-h-[340px]">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
-                  {selectedColumnIds.map((id) => (
-                    <th key={id} className="whitespace-nowrap px-3 py-2 text-[11px] font-bold">
-                      {columnMap.get(id)?.label ?? id}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {previewRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-muted/40 transition-colors">
+          <div className="relative overflow-hidden rounded-lg border bg-muted/10">
+            <div
+              ref={previewScrollRef}
+              tabIndex={0}
+              role="region"
+              aria-label="Преглед на данните — превъртете хоризонтално за още колони"
+              className="w-full min-w-0 max-w-full overflow-auto overscroll-x-contain max-h-[340px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
+            >
+              <table className="w-max min-w-full text-left text-xs border-collapse">
+                <thead className="sticky top-0 z-10">
+                  <tr className="border-b bg-muted/95 backdrop-blur-xs font-semibold text-foreground">
                     {selectedColumnIds.map((id) => (
-                      <td key={id} className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground font-mono">
-                        {row[id] || "—"}
-                      </td>
+                      <th
+                        key={id}
+                        className="min-w-32 max-w-56 whitespace-normal break-words px-3 py-2 text-[11px] font-bold"
+                      >
+                        {columnMap.get(id)?.label ?? id}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {previewRows.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-muted/40 transition-colors">
+                      {selectedColumnIds.map((id) => (
+                        <td
+                          key={id}
+                          className="min-w-32 max-w-56 whitespace-normal break-words px-3 py-2 text-xs text-muted-foreground font-mono"
+                        >
+                          {row[id] || "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {previewOverflow.left && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 bg-gradient-to-r from-foreground/10 via-foreground/[0.03] via-35% to-transparent"
+              />
+            )}
+            {previewOverflow.right && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 z-20 w-5 bg-gradient-to-l from-foreground/10 via-foreground/[0.03] via-35% to-transparent"
+              />
+            )}
           </div>
         ) : (
           <div className="py-8 text-center text-xs text-muted-foreground">
