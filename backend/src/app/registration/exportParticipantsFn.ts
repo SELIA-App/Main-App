@@ -131,6 +131,9 @@ export async function exportParticipantsFn(
   const subjects = [
     ...new Set(filteredRegistrations.map((r) => r.logtoSubject)),
   ];
+
+  await participantDirectory.ensureAllIds(subjects);
+
   const profiles = await mapConcurrent(
     subjects,
     10,

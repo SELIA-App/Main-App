@@ -214,6 +214,9 @@ export async function listOperationalParticipantsFn(
         .filter((subject): subject is string => Boolean(subject)),
     ]),
   ];
+
+  await dependencies.participantDirectory.ensureAllIds(subjects);
+
   const profiles = await Promise.all(
     subjects.map(
       async (subject) =>

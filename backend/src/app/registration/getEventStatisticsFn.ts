@@ -197,6 +197,8 @@ export async function getEventStatisticsFn(
     }),
   );
 
+  await participantDirectory.ensureAllIds(registrations.map(r => r.logtoSubject));
+
   const participants = await mapConcurrent(
     registrations,
     PARTICIPANT_LOOKUP_CONCURRENCY,
