@@ -117,6 +117,22 @@ export function resolveSubcategory(grade: number, subcategories: SubcategoryDto[
   );
 }
 
+export function isGradeGroupEquivalent(
+  grade: number,
+  previousSubcategories: SubcategoryDto[],
+  nextSubcategories: SubcategoryDto[]
+): boolean {
+  const previousGroup = resolveSubcategory(grade, previousSubcategories);
+  const nextGroup = resolveSubcategory(grade, nextSubcategories);
+
+  return (
+    previousGroup != null &&
+    nextGroup != null &&
+    previousGroup.minGrade === nextGroup.minGrade &&
+    previousGroup.maxGrade === nextGroup.maxGrade
+  );
+}
+
 export type PaymentFormValue = {
   payerType?: (typeof PayerType)[number];
   grantSource?: string;
@@ -500,12 +516,11 @@ export const getRegistrationFormFields = (
           rules: { required: 'Изберете категория' },
           hidden: value.me.role !== 'student',
           className: 'w-full',
-          placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете категория…',
+          placeholder: categories.isLoading ? 'Зареждане…' : 'Изберете категория…',
           options: (categories.data ?? []).map(c => ({
             value: c.id,
             label: c.name
-          })),
-          dependentFields: ['me.grade']
+          }))
         },
         {
           type: FormFieldType.Select,
@@ -514,7 +529,7 @@ export const getRegistrationFormFields = (
           rules: { required: 'Изберете клас' },
           hidden: value.me.role !== 'student',
           className: 'w-full',
-          placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете клас…',
+          placeholder: subcategories.isLoading ? 'Зареждане…' : 'Изберете клас…',
           options: gradeOptions
         },
         {

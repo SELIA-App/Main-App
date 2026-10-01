@@ -720,6 +720,10 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
   .registration-participation-fields > .grid:not([data-slot='form-item']) {
     grid-column: 1 / -1;
   }
+
+  .registration-participation-fields > [data-field-name] {
+    align-self: start;
+  }
 }
 
 @media (min-width: 1024px) and (max-height: 960px) {
