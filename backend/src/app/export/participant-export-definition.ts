@@ -78,24 +78,22 @@ function formatDate(d: Date | string | null | undefined): string {
 }
 
 type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
+type CompanyPaymentKey = "accommodation" | "transport";
 
 /**
- * A registration may split accommodation and transport payments. Export every
- * distinct company value without leaking invoice data entered for a school
- * payer. The latter is especially important for students, whose school payer
- * choice deliberately has no company details in the registration form.
+ * Resolve one service's company details. A shared `all` answer applies to both
+ * services, while split payments retain their accommodation/transport owner.
+ * School invoice details are deliberately excluded.
  */
 function getCompanyInvoiceValue(
   registration: Registration,
+  paymentKey: CompanyPaymentKey,
   field: CompanyInvoiceField,
 ): string {
-  const values = (["all", "accommodation", "transport"] as const)
-    .map((paymentKey) => registration.payment?.[paymentKey])
-    .filter((payment) => payment?.payerType === "company")
-    .map((payment) => payment?.invoiceDetails?.[field]?.trim())
-    .filter((value): value is string => Boolean(value));
+  const payment = registration.payment?.[paymentKey] ?? registration.payment?.all;
+  if (payment?.payerType !== "company") return "";
 
-  return [...new Set(values)].join(" / ");
+  return payment.invoiceDetails?.[field]?.trim() ?? "";
 }
 
 export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
@@ -384,44 +382,94 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
 
   // 7. Фирмени данни
   {
-    id: "companyEik",
-    label: "Фирма — ЕИК",
+    id: "accommodationCompanyEik",
+    label: "Фирма за настаняване — ЕИК",
     group: "billing",
-    width: 18,
+    width: 26,
     defaultSelected: false,
-    getValue: (r) => getCompanyInvoiceValue(r.registration, "eik"),
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "accommodation", "eik"),
   },
   {
-    id: "companyName",
-    label: "Фирма — име",
-    group: "billing",
-    width: 28,
-    defaultSelected: false,
-    getValue: (r) => getCompanyInvoiceValue(r.registration, "name"),
-  },
-  {
-    id: "companyAddress",
-    label: "Фирма — адрес",
-    group: "billing",
-    width: 32,
-    defaultSelected: false,
-    getValue: (r) => getCompanyInvoiceValue(r.registration, "address"),
-  },
-  {
-    id: "companyVat",
-    label: "Фирма — ДДС номер",
-    group: "billing",
-    width: 20,
-    defaultSelected: false,
-    getValue: (r) => getCompanyInvoiceValue(r.registration, "vat"),
-  },
-  {
-    id: "companyMol",
-    label: "Фирма — МОЛ",
+    id: "transportCompanyEik",
+    label: "Фирма за транспорт — ЕИК",
     group: "billing",
     width: 24,
     defaultSelected: false,
-    getValue: (r) => getCompanyInvoiceValue(r.registration, "mol"),
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "transport", "eik"),
+  },
+  {
+    id: "accommodationCompanyName",
+    label: "Фирма за настаняване — име",
+    group: "billing",
+    width: 32,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "accommodation", "name"),
+  },
+  {
+    id: "transportCompanyName",
+    label: "Фирма за транспорт — име",
+    group: "billing",
+    width: 30,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "transport", "name"),
+  },
+  {
+    id: "accommodationCompanyAddress",
+    label: "Фирма за настаняване — адрес",
+    group: "billing",
+    width: 34,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "accommodation", "address"),
+  },
+  {
+    id: "transportCompanyAddress",
+    label: "Фирма за транспорт — адрес",
+    group: "billing",
+    width: 32,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "transport", "address"),
+  },
+  {
+    id: "accommodationCompanyVat",
+    label: "Фирма за настаняване — ДДС номер",
+    group: "billing",
+    width: 30,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "accommodation", "vat"),
+  },
+  {
+    id: "transportCompanyVat",
+    label: "Фирма за транспорт — ДДС номер",
+    group: "billing",
+    width: 28,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "transport", "vat"),
+  },
+  {
+    id: "accommodationCompanyMol",
+    label: "Фирма за настаняване — МОЛ",
+    group: "billing",
+    width: 28,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "accommodation", "mol"),
+  },
+  {
+    id: "transportCompanyMol",
+    label: "Фирма за транспорт — МОЛ",
+    group: "billing",
+    width: 26,
+    defaultSelected: false,
+    getValue: (r) =>
+      getCompanyInvoiceValue(r.registration, "transport", "mol"),
   },
 
   // 8. Статус & Логистика

@@ -109,8 +109,18 @@ describe("Export HTTP Routes", () => {
     expect(Array.isArray(body.schema.columns)).toBe(true);
     expect(body.schema.columns.length).toBeGreaterThanOrEqual(25);
     expect(
-      body.schema.columns.some((column: any) => column.id === "companyEik"),
+      body.schema.columns.some(
+        (column: any) => column.id === "accommodationCompanyEik",
+      ),
     ).toBe(true);
+    expect(
+      body.schema.columns.some(
+        (column: any) => column.id === "transportCompanyEik",
+      ),
+    ).toBe(true);
+    expect(
+      body.schema.columns.some((column: any) => column.id === "companyEik"),
+    ).toBe(false);
     expect(Array.isArray(body.schema.presets)).toBe(true);
     expect(body.schema.presets.some((p: any) => p.id === "badges")).toBe(true);
   });

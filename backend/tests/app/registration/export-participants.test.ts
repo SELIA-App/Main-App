@@ -261,19 +261,46 @@ describe("exportParticipantsFn", () => {
     expect(wb.worksheets[0].getRow(2).getCell(1).value).toBe("10001");
   });
 
-  it("exports invoice details only for company payers", async () => {
-    const companyRegistration: Registration = {
+  it("exports separate accommodation and transport details only for company payers", async () => {
+    const splitCompanyRegistration: Registration = {
       ...mockRegistrations[0],
+      payment: {
+        accommodation: {
+          payerType: "company",
+          transactionType: "bank-transfer",
+          invoiceDetails: {
+            eik: "111111111",
+            name: "Хотелска фирма ООД",
+            address: "гр. Гама, ул. Хотелска 1",
+            vat: "BG111111111",
+            mol: "Хотелски управител",
+          },
+        },
+        transport: {
+          payerType: "company",
+          transactionType: "bank-transfer",
+          invoiceDetails: {
+            eik: "222222222",
+            name: "Транспортна фирма ООД",
+            address: "гр. София, ул. Транспортна 2",
+            vat: "BG222222222",
+            mol: "Транспортен управител",
+          },
+        },
+      },
+    };
+    const sharedCompanyRegistration: Registration = {
+      ...mockRegistrations[1],
       payment: {
         all: {
           payerType: "company",
           transactionType: "bank-transfer",
           invoiceDetails: {
-            eik: "123456789",
-            name: "Тестова фирма ООД",
-            address: "гр. Русе, ул. Тест 1",
-            vat: "BG123456789",
-            mol: "Мария Иванова",
+            eik: "333333333",
+            name: "Обща фирма ООД",
+            address: "гр. Пловдив, ул. Обща 3",
+            vat: "BG333333333",
+            mol: "Общ управител",
           },
         },
       },
@@ -292,16 +319,25 @@ describe("exportParticipantsFn", () => {
         },
       },
     };
-    const deps = createMockDeps([companyRegistration, schoolRegistration]);
+    const deps = createMockDeps([
+      splitCompanyRegistration,
+      sharedCompanyRegistration,
+      schoolRegistration,
+    ]);
     const result = await exportParticipantsFn(
       {
         eventId: mockEvent.id,
         columns: [
-          "companyEik",
-          "companyName",
-          "companyAddress",
-          "companyVat",
-          "companyMol",
+          "accommodationCompanyEik",
+          "transportCompanyEik",
+          "accommodationCompanyName",
+          "transportCompanyName",
+          "accommodationCompanyAddress",
+          "transportCompanyAddress",
+          "accommodationCompanyVat",
+          "transportCompanyVat",
+          "accommodationCompanyMol",
+          "transportCompanyMol",
         ],
       },
       deps,
@@ -312,15 +348,32 @@ describe("exportParticipantsFn", () => {
     const ws = wb.worksheets[0];
 
     expect(ws.getRow(2).values.slice(1)).toEqual([
-      "123456789",
-      "Тестова фирма ООД",
-      "гр. Русе, ул. Тест 1",
-      "BG123456789",
-      "Мария Иванова",
+      "111111111",
+      "222222222",
+      "Хотелска фирма ООД",
+      "Транспортна фирма ООД",
+      "гр. Гама, ул. Хотелска 1",
+      "гр. София, ул. Транспортна 2",
+      "BG111111111",
+      "BG222222222",
+      "Хотелски управител",
+      "Транспортен управител",
+    ]);
+    expect(ws.getRow(3).values.slice(1)).toEqual([
+      "333333333",
+      "333333333",
+      "Обща фирма ООД",
+      "Обща фирма ООД",
+      "гр. Пловдив, ул. Обща 3",
+      "гр. Пловдив, ул. Обща 3",
+      "BG333333333",
+      "BG333333333",
+      "Общ управител",
+      "Общ управител",
     ]);
     expect(
       ws
-        .getRow(3)
+        .getRow(4)
         .values.slice(1)
         .every((value) => !value),
     ).toBe(true);

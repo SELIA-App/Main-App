@@ -56,6 +56,27 @@ import { cn } from "@/lib/utils";
 
 const LOCAL_STORAGE_KEY = "selia_participant_export_columns";
 
+const LEGACY_COMPANY_COLUMN_IDS: Record<string, string[]> = {
+  companyEik: ["accommodationCompanyEik", "transportCompanyEik"],
+  companyName: ["accommodationCompanyName", "transportCompanyName"],
+  companyAddress: [
+    "accommodationCompanyAddress",
+    "transportCompanyAddress",
+  ],
+  companyVat: ["accommodationCompanyVat", "transportCompanyVat"],
+  companyMol: ["accommodationCompanyMol", "transportCompanyMol"],
+};
+
+function migrateSelectedColumnIds(value: unknown[]): string[] {
+  return [
+    ...new Set(
+      value.flatMap((id) =>
+        typeof id === "string" ? (LEGACY_COMPANY_COLUMN_IDS[id] ?? [id]) : [],
+      ),
+    ),
+  ];
+}
+
 const PARTICIPATION_ROLES: ParticipationRole[] = [
   "student",
   "teacher",
@@ -105,11 +126,16 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "parentPhone", label: "Телефон на родител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianName", label: "Име на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
   { id: "guardianPhone", label: "Телефон на придружител", group: "guardian", groupLabel: "Настойник / Родител", defaultSelected: false },
-  { id: "companyEik", label: "Фирма — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "companyName", label: "Фирма — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "companyAddress", label: "Фирма — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "companyVat", label: "Фирма — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
-  { id: "companyMol", label: "Фирма — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyEik", label: "Фирма за настаняване — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "transportCompanyEik", label: "Фирма за транспорт — ЕИК", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyName", label: "Фирма за настаняване — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "transportCompanyName", label: "Фирма за транспорт — име", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyAddress", label: "Фирма за настаняване — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "transportCompanyAddress", label: "Фирма за транспорт — адрес", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyVat", label: "Фирма за настаняване — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "transportCompanyVat", label: "Фирма за транспорт — ДДС номер", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "accommodationCompanyMol", label: "Фирма за настаняване — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
+  { id: "transportCompanyMol", label: "Фирма за транспорт — МОЛ", group: "billing", groupLabel: "Фирмени данни", defaultSelected: false },
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
@@ -133,19 +159,19 @@ const GUARDIAN_TYPE_LABELS: Record<string, string> = {
 };
 
 type CompanyInvoiceField = "eik" | "name" | "address" | "vat" | "mol";
+type CompanyPaymentKey = "accommodation" | "transport";
 
 function getCompanyInvoiceValue(
   p: EventParticipant,
+  paymentKey: CompanyPaymentKey,
   field: CompanyInvoiceField,
   fallback: string,
 ): string {
-  const values = (["all", "accommodation", "transport"] as const)
-    .map((paymentKey) => p.registration.payment?.[paymentKey])
-    .filter((payment) => payment?.payerType === "company")
-    .map((payment) => payment?.invoiceDetails?.[field]?.trim())
-    .filter((value): value is string => Boolean(value));
+  const payment =
+    p.registration.payment?.[paymentKey] ?? p.registration.payment?.all;
+  if (payment?.payerType !== "company") return fallback;
 
-  return [...new Set(values)].join(" / ") || fallback;
+  return payment.invoiceDetails?.[field]?.trim() || fallback;
 }
 
 function formatParticipantExportValue(
@@ -246,16 +272,26 @@ function formatParticipantExportValue(
       return reg.guardianName ?? fallback;
     case "guardianPhone":
       return reg.guardianPhoneNumber ?? fallback;
-    case "companyEik":
-      return getCompanyInvoiceValue(p, "eik", fallback);
-    case "companyName":
-      return getCompanyInvoiceValue(p, "name", fallback);
-    case "companyAddress":
-      return getCompanyInvoiceValue(p, "address", fallback);
-    case "companyVat":
-      return getCompanyInvoiceValue(p, "vat", fallback);
-    case "companyMol":
-      return getCompanyInvoiceValue(p, "mol", fallback);
+    case "accommodationCompanyEik":
+      return getCompanyInvoiceValue(p, "accommodation", "eik", fallback);
+    case "transportCompanyEik":
+      return getCompanyInvoiceValue(p, "transport", "eik", fallback);
+    case "accommodationCompanyName":
+      return getCompanyInvoiceValue(p, "accommodation", "name", fallback);
+    case "transportCompanyName":
+      return getCompanyInvoiceValue(p, "transport", "name", fallback);
+    case "accommodationCompanyAddress":
+      return getCompanyInvoiceValue(p, "accommodation", "address", fallback);
+    case "transportCompanyAddress":
+      return getCompanyInvoiceValue(p, "transport", "address", fallback);
+    case "accommodationCompanyVat":
+      return getCompanyInvoiceValue(p, "accommodation", "vat", fallback);
+    case "transportCompanyVat":
+      return getCompanyInvoiceValue(p, "transport", "vat", fallback);
+    case "accommodationCompanyMol":
+      return getCompanyInvoiceValue(p, "accommodation", "mol", fallback);
+    case "transportCompanyMol":
+      return getCompanyInvoiceValue(p, "transport", "mol", fallback);
     case "status":
       return REGISTRATION_STATUS_LABELS[reg.status] ?? reg.status ?? fallback;
     case "attended":
@@ -337,7 +373,11 @@ export function EventExportsPage() {
       if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return parsed;
+          const migrated = migrateSelectedColumnIds(parsed);
+          if (JSON.stringify(migrated) !== JSON.stringify(parsed)) {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(migrated));
+          }
+          return migrated;
         }
       }
     } catch {
