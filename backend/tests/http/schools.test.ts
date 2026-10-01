@@ -257,13 +257,25 @@ describe("School HTTP routes", () => {
   test("GET /schools/types returns list of school types", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
     const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
 
-    const res = await app.request("/schools/types");
+    const res = await app.request("/schools/types", {
+      headers: { Authorization: "Bearer admin-token" },
+    });
     expect(res.status).toBe(200);
     const json = (await res.json()) as { types: SchoolType[] };
     expect(json.types).toHaveLength(1);
     expect(json.types[0].name).toBe("Математическа гимназия");
+  });
+
+  test("GET /schools/types rejects anonymous callers", async () => {
+    const schoolRepo = createMockSchoolRepo(initialSchools);
+    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
+    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
+
+    const res = await app.request("/schools/types");
+
+    expect(res.status).toBe(401);
   });
 
   test("POST /schools requires manage:events scope and creates school", async () => {

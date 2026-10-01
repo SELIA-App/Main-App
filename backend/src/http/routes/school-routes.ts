@@ -60,11 +60,15 @@ export function schoolRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.schools],
         summary: "List school types",
-        description: "School classifications catalog. Public.",
+        description: `${adminScope} School classifications catalog.`,
+        security: bearer,
         responses: {
           200: envelope("School types", "types", z.array(schoolTypeSchema)),
+          401: errors[401](),
+          403: errors[403](),
         },
       }),
+      requireScopes("manage:events"),
       async (c) => {
         const types = await listSchoolTypesFn({
           schoolTypeRepository: dependencies.schoolTypeRepository,
