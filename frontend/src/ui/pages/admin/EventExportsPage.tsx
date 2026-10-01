@@ -726,9 +726,9 @@ export function EventExportsPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 [&>*]:min-w-0 items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0 items-end">
           {/* Role Filter */}
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+          <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium text-foreground block">Роля</Label>
               {selectedRoles.length > 0 && (
