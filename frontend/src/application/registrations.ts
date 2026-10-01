@@ -1,6 +1,5 @@
 import {
   useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -22,34 +21,38 @@ export function useRegisterForEvent(eventId: string) {
   return useMutation({
     mutationFn: (form: RegistrationForm) =>
       gateways.registrations.register(eventId, form),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) });
+      qc.invalidateQueries({ queryKey: qk.myRegistrations });
+    },
   });
 }
 
 /**
- * All of the signed-in user's registrations, gathered by querying each event's
- * `getMine` (there is no list-all endpoint). N is the event count; `getMine`
- * 404-maps to null. Reuses `qk.myRegistration` keys so edits/cancels invalidate
- * the dashboard for free.
+ * All of the signed-in user's registrations, fetched via `/api/me/registrations`.
+ * Avoids N fan-out requests and false 404s for events the user hasn't registered for.
  */
 export function useMyRegistrations(enabled = true) {
   const events = useEvents();
-  const list = events.data ?? [];
-  const results = useQueries({
-    queries: list.map((event) => ({
-      queryKey: qk.myRegistration(event.id),
-      queryFn: () => gateways.registrations.getMine(event.id),
-      enabled: enabled && Boolean(event.id),
-    })),
+  const myRegs = useQuery({
+    queryKey: qk.myRegistrations,
+    queryFn: () => gateways.registrations.listMine(),
+    enabled,
   });
-  const data = list
-    .map((event, i) => ({ event, registration: results[i]?.data ?? null }))
-    .filter((x) => x.registration != null) as {
-    event: EventDto;
-    registration: RegistrationDto;
-  }[];
-  const isLoading = events.isLoading || results.some((r) => r.isLoading);
+
+  const eventsList = events.data ?? [];
+  const regsList = myRegs.data ?? [];
+
+  const data = regsList
+    .map((registration) => {
+      const event = eventsList.find((e) => e.id === registration.eventId);
+      return event ? { event, registration } : null;
+    })
+    .filter(
+      (x): x is { event: EventDto; registration: RegistrationDto } => x != null,
+    );
+
+  const isLoading = events.isLoading || myRegs.isLoading;
   return { data, isLoading };
 }
 
@@ -66,8 +69,10 @@ export function useUpdateMyRegistration(eventId: string) {
   return useMutation({
     mutationFn: (input: Partial<RegistrationForm>) =>
       gateways.registrations.updateMine(eventId, input),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) });
+      qc.invalidateQueries({ queryKey: qk.myRegistrations });
+    },
   });
 }
 
@@ -76,8 +81,10 @@ export function useCancelMyRegistration(eventId: string) {
   return useMutation({
     mutationFn: (reason: string) =>
       gateways.registrations.cancelMine(eventId, reason),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) });
+      qc.invalidateQueries({ queryKey: qk.myRegistrations });
+    },
   });
 }
 
@@ -128,4 +135,3 @@ export function useExportParticipants(eventId: string | undefined) {
       gateways.registrations.exportParticipants(eventId!, input),
   });
 }
-

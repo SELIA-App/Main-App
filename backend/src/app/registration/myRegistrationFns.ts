@@ -54,6 +54,16 @@ export async function withCheckedTransportOptions<
   return { ...input, transportationOptions: transportationOptions ?? null };
 }
 
+/** The caller's own registrations across all events (active or cancelled by admin). */
+export async function listMyRegistrationsFn(
+  payload: { subject: string },
+  dependencies: Dependencies,
+): Promise<Registration[]> {
+  const registrations =
+    await dependencies.registrationRepository.listBySubject(payload.subject);
+  return registrations.filter((r) => r.status !== "cancelled_by_participant");
+}
+
 /** The caller's own registration for an event, or null. */
 export async function getMyRegistrationFn(
   payload: { subject: string; eventId: string },

@@ -54,6 +54,7 @@ export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
   listParticipants(eventId: string): Promise<EventParticipant[]>;
   getMine(eventId: string): Promise<RegistrationDto | null>;
+  listMine(): Promise<RegistrationDto[]>;
   updateMine(
     eventId: string,
     input: Partial<RegistrationForm>,
@@ -70,4 +71,3 @@ export interface RegistrationGateway {
     input: ExportParticipantsInput,
   ): Promise<Blob>;
 }
-

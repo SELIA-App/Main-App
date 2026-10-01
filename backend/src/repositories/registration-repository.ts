@@ -52,6 +52,11 @@ export function getRegistrationRepository(
       return base.getAll({
         constraints: [
           { field: "logtoSubject", operator: "eq", value: logtoSubject },
+          {
+            field: "status",
+            operator: "in",
+            value: ["confirmed", "waitlisted", "cancelled_by_admin"],
+          },
         ],
       });
     },
