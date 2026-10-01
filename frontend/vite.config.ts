@@ -9,6 +9,10 @@ export default defineConfig(({ mode }) => {
   const { API_PROXY_TARGET } = loadEnv(mode, process.cwd(), "");
 
   return {
+    // SELIA_POSTHOG_* are the deploy env names (set on Railway); exposing that
+    // narrow prefix lets the same names reach the bundle without a VITE_ alias.
+    // Keep the prefix narrow — anything matching it is inlined into public JS.
+    envPrefix: ["VITE_", "SELIA_POSTHOG_"],
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
