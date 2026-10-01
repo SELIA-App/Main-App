@@ -5,6 +5,7 @@ import {
   PERSON_NAME_MAX_LENGTH,
   PERSON_NAME_MIN_LENGTH,
   PERSON_NAME_PATTERN,
+  SINGLE_PERSON_NAME_MAX_LENGTH,
   type CategoryDto,
   type OrganizedTransportationType,
   type ParticipantGender,
@@ -43,27 +44,36 @@ export const RegistrationRole = ['student', 'teacher', 'director', 'parent', 'ch
 
 export const ShirtSize = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
 
-const PERSON_NAME_LENGTH_RULES = {
+const createPersonNameLengthRules = (maxLength: number, maxMessage: string) => ({
   minLength: {
     value: PERSON_NAME_MIN_LENGTH,
     message: 'Името трябва да съдържа поне 2 символа.'
   },
   maxLength: {
-    value: PERSON_NAME_MAX_LENGTH,
-    message: 'Името не може да надвишава 128 символа.'
+    value: maxLength,
+    message: maxMessage
   },
   validate: {
     trimmedLength: (value: string) => {
       const length = value.trim().length;
       if (length < PERSON_NAME_MIN_LENGTH) return 'Името трябва да съдържа поне 2 символа.';
-      if (length > PERSON_NAME_MAX_LENGTH) return 'Името не може да надвишава 128 символа.';
+      if (length > maxLength) return maxMessage;
       return true;
     },
     letters: (value: string) =>
       hasAtLeastTwoCyrillicLettersPerWord(value) ||
       'Всяка част от името трябва да съдържа поне 2 букви.'
   }
-} as const;
+});
+
+const PERSON_NAME_LENGTH_RULES = createPersonNameLengthRules(
+  PERSON_NAME_MAX_LENGTH,
+  'Името не може да надвишава 128 символа.'
+);
+const SINGLE_PERSON_NAME_LENGTH_RULES = createPersonNameLengthRules(
+  SINGLE_PERSON_NAME_MAX_LENGTH,
+  'Името не може да надвишава 32 символа.'
+);
 export const ShirtGender = ['male', 'female'] as const;
 
 export const ChaperoneType = ['standalone', 'teacher', 'parent', 'other'] as const;
@@ -351,7 +361,7 @@ export const getRegistrationFormFields = (
               label: 'Собствено име',
               name: 'first',
               rules: {
-                ...PERSON_NAME_LENGTH_RULES,
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето собствено име на кирилица',
                 pattern: {
                   value: PERSON_NAME_PATTERN,
@@ -366,7 +376,7 @@ export const getRegistrationFormFields = (
               label: 'Бащино име',
               name: 'middle',
               rules: {
-                ...PERSON_NAME_LENGTH_RULES,
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето бащино име на кирилица',
                 pattern: {
                   value: PERSON_NAME_PATTERN,
@@ -381,7 +391,7 @@ export const getRegistrationFormFields = (
               label: 'Фамилия',
               name: 'last',
               rules: {
-                ...PERSON_NAME_LENGTH_RULES,
+                ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашата фамилия на кирилица',
                 pattern: {
                   value: PERSON_NAME_PATTERN,

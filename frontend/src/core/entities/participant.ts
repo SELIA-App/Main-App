@@ -3,6 +3,7 @@ export const PERSON_NAME_PATTERN =
   /^[А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*(?: [А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*)*$/;
 export const PERSON_NAME_MIN_LENGTH = 2;
 export const PERSON_NAME_MAX_LENGTH = 128;
+export const SINGLE_PERSON_NAME_MAX_LENGTH = 32;
 
 export function hasAtLeastTwoCyrillicLettersPerWord(value: string): boolean {
   const words = value.trim().split(" ");

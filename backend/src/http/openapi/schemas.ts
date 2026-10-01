@@ -3,7 +3,7 @@ import {
   auditEntrySchema,
   callStatusSchema,
   isBirthdateInRange,
-  personNameSchema,
+  singlePersonNameSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -46,9 +46,9 @@ export const companyDetailsSchema = z.object({
 });
 
 export const patchProfileFieldsSchema = z.object({
-  givenName: personNameSchema.optional(),
-  middleName: personNameSchema.optional(),
-  familyName: personNameSchema.optional(),
+  givenName: singlePersonNameSchema.optional(),
+  middleName: singlePersonNameSchema.optional(),
+  familyName: singlePersonNameSchema.optional(),
   birthdate: z.iso.date().refine((v) => isBirthdateInRange(v), "Birthdate must be within the last 100 years and not in the future").optional(),
   gender: z.enum(["male", "female"]).optional()
 });

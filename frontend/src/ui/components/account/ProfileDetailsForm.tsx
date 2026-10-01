@@ -5,9 +5,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   hasAtLeastTwoCyrillicLettersPerWord,
-  PERSON_NAME_MAX_LENGTH,
   PERSON_NAME_MIN_LENGTH,
   PERSON_NAME_PATTERN,
+  SINGLE_PERSON_NAME_MAX_LENGTH,
   type ParticipantGender,
   type ParticipantProfileDto,
 } from "@/core/entities";
@@ -37,7 +37,10 @@ const profileNameSchema = (requiredMessage: string) =>
     .trim()
     .min(1, requiredMessage)
     .min(PERSON_NAME_MIN_LENGTH, "Името трябва да съдържа поне 2 символа.")
-    .max(PERSON_NAME_MAX_LENGTH, "Името не може да надвишава 128 символа.")
+    .max(
+      SINGLE_PERSON_NAME_MAX_LENGTH,
+      "Името не може да надвишава 32 символа.",
+    )
     .regex(
       PERSON_NAME_PATTERN,
       "Използвайте само кирилица, единични интервали, тирета или апострофи.",
@@ -120,7 +123,6 @@ export function ProfileDetailsForm({
                     className="account-profile-input"
                     autoComplete="given-name"
                     minLength={PERSON_NAME_MIN_LENGTH}
-                    maxLength={PERSON_NAME_MAX_LENGTH}
                     {...field}
                   />
                 </FormControl>
@@ -139,7 +141,6 @@ export function ProfileDetailsForm({
                     className="account-profile-input"
                     autoComplete="additional-name"
                     minLength={PERSON_NAME_MIN_LENGTH}
-                    maxLength={PERSON_NAME_MAX_LENGTH}
                     {...field}
                   />
                 </FormControl>
@@ -158,7 +159,6 @@ export function ProfileDetailsForm({
                     className="account-profile-input"
                     autoComplete="family-name"
                     minLength={PERSON_NAME_MIN_LENGTH}
-                    maxLength={PERSON_NAME_MAX_LENGTH}
                     {...field}
                   />
                 </FormControl>

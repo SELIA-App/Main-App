@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-export const personNameSchema = z
+const personNameBaseSchema = z
   .string({ error: "Name must be a string" })
   .trim()
   .min(2, "Name must contain at least 2 characters")
-  .max(128, "Name must not exceed 128 characters")
   .regex(
     /^[А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*(?: [А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*)*$/,
     "Name must contain only Cyrillic letters with single spaces, hyphens, or apostrophes",
@@ -18,3 +17,19 @@ export const personNameSchema = z
         ),
     "Every part of the name must contain at least two Cyrillic letters",
   );
+
+export const personNameSchema = personNameBaseSchema.max(
+  128,
+  "Name must not exceed 128 characters",
+);
+
+export const singlePersonNameSchema = personNameBaseSchema.max(
+  32,
+  "Name must not exceed 32 characters",
+);
+
+export const participantProfileNameSchema = z.object({
+  givenName: singlePersonNameSchema,
+  middleName: singlePersonNameSchema,
+  familyName: singlePersonNameSchema,
+});

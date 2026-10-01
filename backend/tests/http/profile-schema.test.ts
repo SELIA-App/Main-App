@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { participantProfileNameSchema } from "../../src/core";
 import { patchProfileFieldsSchema } from "../../src/http/openapi/schemas";
 
 describe("participant profile patch schema", () => {
@@ -37,7 +38,7 @@ describe("participant profile patch schema", () => {
     ).toBe(true);
   });
 
-  test("requires every profile name to be between 2 and 128 characters", () => {
+  test("requires every profile name to be between 2 and 32 characters", () => {
     for (const field of ["givenName", "middleName", "familyName"] as const) {
       expect(
         patchProfileFieldsSchema.safeParse({ [field]: "А" }).success,
@@ -46,11 +47,11 @@ describe("participant profile patch schema", () => {
         patchProfileFieldsSchema.safeParse({ [field]: "АБ" }).success,
       ).toBe(true);
       expect(
-        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(128) })
+        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(32) })
           .success,
       ).toBe(true);
       expect(
-        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(129) })
+        patchProfileFieldsSchema.safeParse({ [field]: "А".repeat(33) })
           .success,
       ).toBe(false);
     }
@@ -84,7 +85,7 @@ describe("participant profile patch schema", () => {
   test("returns English diagnostic messages for invalid profile names", () => {
     for (const [value, message] of [
       ["А", "Name must contain at least 2 characters"],
-      ["А".repeat(129), "Name must not exceed 128 characters"],
+      ["А".repeat(33), "Name must not exceed 32 characters"],
       [
         "Ivan",
         "Name must contain only Cyrillic letters with single spaces, hyphens, or apostrophes",
@@ -103,6 +104,36 @@ describe("participant profile patch schema", () => {
         );
       }
     }
+  });
+
+  test("requires all three valid participant names before registration", () => {
+    const validProfile = {
+      givenName: "Иван",
+      middleName: "Петров",
+      familyName: "Иванов",
+    };
+
+    expect(participantProfileNameSchema.safeParse(validProfile).success).toBe(
+      true,
+    );
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        givenName: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        middleName: "John",
+      }).success,
+    ).toBe(false);
+    expect(
+      participantProfileNameSchema.safeParse({
+        ...validProfile,
+        familyName: "А".repeat(33),
+      }).success,
+    ).toBe(false);
   });
 
   test("validates birthdate age and allows an omitted birthdate", () => {

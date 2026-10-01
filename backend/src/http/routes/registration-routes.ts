@@ -14,6 +14,7 @@ import { updateRegistrationFn } from "../../app/registration/updateRegistrationF
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   registrationFormSchema,
+  participantProfileNameSchema,
   registrationSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
@@ -78,8 +79,22 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         requireUser(),
         validateJson(registrationFormSchema, "Invalid registration"),
         async (c) => {
+          const subject = c.get("principal").subject;
+          const profile = await dependencies.participantDirectory.findById(
+            subject,
+          );
+          if (!participantProfileNameSchema.safeParse(profile).success) {
+            return c.json(
+              {
+                message:
+                  "A valid given name, middle name, and family name are required before registration",
+              },
+              400,
+            );
+          }
+
           const payload = {
-            subject: c.get("principal").subject,
+            subject,
             eventId: c.req.param("eventId"),
             form: c.req.valid("json"),
           };
