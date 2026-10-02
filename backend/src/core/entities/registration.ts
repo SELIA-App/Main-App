@@ -258,12 +258,36 @@ export const registrationFormBaseSchema = z.object({
   payment: paymentSchema.nullish()
 });
 
-export type RegistrationForm = z.infer<typeof registrationFormBaseSchema>;
+const requiredRegistrationTextSchema = z
+  .string()
+  .trim()
+  .min(1, "Field is required");
+
+export const teacherSubjectSchema = z
+  .string({ error: "Teacher subject must be a string" })
+  .trim()
+  .min(2, "Teacher subject must contain at least 2 characters")
+  .max(128, "Teacher subject must not exceed 128 characters")
+  .regex(
+    /^[А-Яа-яЁёЍѝ'’\-\s]+$/,
+    "Teacher subject must be written in Cyrillic",
+  );
 
 // Students compete, so they must pick a category + grade subcategory
 // (predefined). Accompanying roles (teacher/parent/…) don't need them.
 function requireCategoryForStudents(
-  value: { participationRole: ParticipationRole; categoryId?: unknown; subcategoryId?: unknown },
+  value: {
+    participationRole: ParticipationRole;
+    categoryId?: unknown;
+    subcategoryId?: unknown;
+    grade?: unknown;
+    schoolId?: unknown;
+    guardianType?: GuardianType | null;
+    parentName?: unknown;
+    parentPhoneNumber?: unknown;
+    guardianName?: unknown;
+    guardianPhoneNumber?: unknown;
+  },
   ctx: z.RefinementCtx,
 ): void {
   if (value.participationRole !== "student") return;
@@ -279,6 +303,141 @@ function requireCategoryForStudents(
       code: "custom",
       path: ["subcategoryId"],
       message: "Grade subcategory is required for students",
+    });
+  }
+  if (value.grade == null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["grade"],
+      message: "Grade is required for students",
+    });
+  }
+  if (!value.schoolId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["schoolId"],
+      message: "School is required for students",
+    });
+  }
+  if (!value.guardianType) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["guardianType"],
+      message: "Guardian type is required for students",
+    });
+  }
+  if (!value.parentName) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["parentName"],
+      message: "Parent name is required for students",
+    });
+  }
+  if (!value.parentPhoneNumber) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["parentPhoneNumber"],
+      message: "Parent phone number is required for students",
+    });
+  }
+
+  if (
+    value.guardianType === "teacher" ||
+    value.guardianType === "other"
+  ) {
+    if (!value.guardianName) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guardianName"],
+        message: "Guardian name is required for the selected guardian type",
+      });
+    }
+    if (!value.guardianPhoneNumber) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guardianPhoneNumber"],
+        message:
+          "Guardian phone number is required for the selected guardian type",
+      });
+    }
+  }
+}
+
+function requireSchoolForSchoolRoles(
+  value: { participationRole: ParticipationRole; schoolId?: unknown },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    value.participationRole !== "teacher" &&
+    value.participationRole !== "director"
+  )
+    return;
+  if (!value.schoolId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["schoolId"],
+      message: "School is required for teachers and directors",
+    });
+  }
+}
+
+function requireAccommodationDetails(
+  value: { accommodationType: AccommodationType; diet?: Diet | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.accommodationType === "organized" && !value.diet) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["diet"],
+      message: "Diet is required for organized accommodation",
+    });
+  }
+}
+
+function requirePaymentForSelectedServices(
+  value: {
+    participationRole: ParticipationRole;
+    accommodationType: AccommodationType;
+    transportationType: TransportationType;
+    payment?: Payment | null;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const needsAccommodation = value.accommodationType === "organized";
+  const needsTransport = value.transportationType !== "personal";
+  if (!needsAccommodation && !needsTransport) return;
+
+  const payment = value.payment;
+  if (!payment) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["payment"],
+      message: "Payment details are required for organized services",
+    });
+    return;
+  }
+
+  if (needsAccommodation && needsTransport) {
+    const hasUnified = payment.all != null;
+    const hasSeparate =
+      payment.accommodation != null && payment.transport != null;
+    if (!hasUnified && !hasSeparate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["payment"],
+        message:
+          "Provide unified payment details or separate accommodation and transport payment details",
+      });
+    }
+    return;
+  }
+
+  const requiredService = needsAccommodation ? "accommodation" : "transport";
+  if (payment[requiredService] == null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["payment", requiredService],
+      message: `Payment details for ${requiredService} are required`,
     });
   }
 }
@@ -377,9 +536,22 @@ function requirePaymentDetails(
  * cannot bypass the invoice fields required for a company or a school.
  */
 export const registrationFormSchema = registrationFormBaseSchema
+  .extend({
+    region: requiredRegistrationTextSchema,
+    settlement: requiredRegistrationTextSchema,
+    tshirtSize: tshirtSizeSchema,
+    tshirtGender: tshirtGenderSchema,
+    transportationType: transportationTypeSchema,
+    accommodationType: accommodationTypeSchema,
+  })
   .superRefine(requireCategoryForStudents)
+  .superRefine(requireSchoolForSchoolRoles)
+  .superRefine(requireAccommodationDetails)
+  .superRefine(requirePaymentForSelectedServices)
   .superRefine(requireGrantSources)
   .superRefine(requirePaymentDetails);
+
+export type RegistrationForm = z.infer<typeof registrationFormSchema>;
 
 /** Participant editing their own enrollment (no status/attendance). */
 export const updateMyRegistrationSchema = registrationFormBaseSchema

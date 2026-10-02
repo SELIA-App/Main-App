@@ -111,20 +111,20 @@ export interface RegistrationForm {
   subcategoryId?: string | null;
   grade?: number | null;
   schoolId?: string | null;
-  region?: string | null;
-  settlement?: string | null;
+  region: string;
+  settlement: string;
   diet?: Diet | null;
-  tshirtSize?: TshirtSize | null;
-  tshirtGender?: TshirtGender | null;
+  tshirtSize: TshirtSize;
+  tshirtGender: TshirtGender;
   guardianType?: GuardianType | null;
   parentName?: string | null;
   parentPhoneNumber?: string | null;
   guardianName?: string | null;
   guardianPhoneNumber?: string | null;
   guardianSubject?: string | null;
-  transportationType?: TransportationType | null;
+  transportationType: TransportationType;
   transportationOptions?: TransportationOptions | null;
-  accommodationType?: AccommodationType | null;
+  accommodationType: AccommodationType;
   payment?: Payment | null;
 }
 

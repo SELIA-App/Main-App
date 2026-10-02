@@ -19,7 +19,16 @@ const openEvent = (id: string): Event =>
     registrationClosesAt: null,
   }) as unknown as Event;
 
-const form: RegistrationForm = { participationRole: "teacher" };
+const form: RegistrationForm = {
+  participationRole: "teacher",
+  schoolId: "00000000-0000-4000-8000-000000000003",
+  region: "София-град",
+  settlement: "София",
+  tshirtSize: "m",
+  tshirtGender: "female",
+  transportationType: "personal",
+  accommodationType: "personal",
+};
 
 /**
  * Deps where the participant already has a fixed global code, so both events

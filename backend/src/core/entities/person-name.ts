@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBirthdateInRange } from "./birthdate";
 
 const personNameBaseSchema = z
   .string({ error: "Name must be a string" })
@@ -33,3 +34,16 @@ export const participantProfileNameSchema = z.object({
   middleName: singlePersonNameSchema,
   familyName: singlePersonNameSchema,
 });
+
+/** Profile fields that must exist before a participant can register. */
+export const participantRegistrationProfileSchema =
+  participantProfileNameSchema.extend({
+    birthdate: z
+      .iso.date()
+      .refine(
+        (value) => isBirthdateInRange(value),
+        "Birthdate must be within the last 100 years and not in the future",
+      ),
+    gender: z.enum(["male", "female"]),
+    customData: z.record(z.string(), z.unknown()),
+  });

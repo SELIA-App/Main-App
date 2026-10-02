@@ -4,7 +4,16 @@ import type {
   TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
+import { DomainError, registrationFormSchema } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+
+export class InvalidRegistrationUpdateError extends DomainError {
+  readonly status = 400 as const;
+
+  constructor(readonly issues: unknown) {
+    super("Invalid registration update");
+  }
+}
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
@@ -93,5 +102,9 @@ export async function updateMyRegistrationFn(
     payload.input,
     dependencies,
   );
+  const result = registrationFormSchema.safeParse({ ...existing, ...input });
+  if (!result.success) {
+    throw new InvalidRegistrationUpdateError(result.error.issues);
+  }
   return dependencies.registrationRepository.update(existing.id, input);
 }

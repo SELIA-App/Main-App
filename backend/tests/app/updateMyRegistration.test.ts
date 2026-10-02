@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import {
+  InvalidRegistrationUpdateError,
+  updateMyRegistrationFn,
+} from "../../src/app/registration/myRegistrationFns";
+import type {
+  Registration,
+  RegistrationRepository,
+  TransportOptionGroupRepository,
+} from "../../src/core";
+
+const existing = {
+  id: "registration-1",
+  logtoSubject: "user-1",
+  eventId: "11111111-1111-4111-8111-111111111111",
+  participationRole: "parent",
+  region: "София-град",
+  settlement: "София",
+  tshirtSize: "m",
+  tshirtGender: "female",
+  transportationType: "personal",
+  transportationOptions: null,
+  accommodationType: "personal",
+  payment: null,
+} as Registration;
+
+function dependencies() {
+  let updateCalls = 0;
+  const deps = {
+    registrationRepository: {
+      findBySubjectAndEvent: async () => existing,
+      update: async (_id: string, input: Partial<Registration>) => {
+        updateCalls += 1;
+        return { ...existing, ...input };
+      },
+    } as unknown as RegistrationRepository,
+    transportOptionGroupRepository: {
+      listByEvent: async () => [],
+    } as unknown as TransportOptionGroupRepository,
+  };
+  return { deps, updateCalls: () => updateCalls };
+}
+
+describe("updateMyRegistrationFn required-field invariants", () => {
+  test("rejects clearing a field required for a complete registration", async () => {
+    const { deps, updateCalls } = dependencies();
+
+    await expect(
+      updateMyRegistrationFn(
+        {
+          subject: "user-1",
+          eventId: existing.eventId,
+          input: { settlement: null },
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(InvalidRegistrationUpdateError);
+    expect(updateCalls()).toBe(0);
+  });
+
+  test("allows an update when the resulting registration remains complete", async () => {
+    const { deps, updateCalls } = dependencies();
+
+    const result = await updateMyRegistrationFn(
+      {
+        subject: "user-1",
+        eventId: existing.eventId,
+        input: { tshirtSize: "l" },
+      },
+      deps,
+    );
+
+    expect(result?.tshirtSize).toBe("l");
+    expect(updateCalls()).toBe(1);
+  });
+});

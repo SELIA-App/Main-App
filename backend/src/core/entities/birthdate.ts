@@ -26,3 +26,15 @@ export function isBirthdateInRange(
   const min = `${String(year! - MAX_BIRTHDATE_AGE_YEARS).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(minDay).padStart(2, "0")}`;
   return value >= min && value <= max;
 }
+
+/** True when the participant has reached `age` on the current Sofia date. */
+export function isAtLeastAge(
+  birthdate: string,
+  age: number,
+  today: Date = new Date(),
+): boolean {
+  const current = sofiaDateKey(today);
+  const [year, month, day] = current.split("-");
+  const cutoff = `${String(Number(year) - age).padStart(4, "0")}-${month}-${day}`;
+  return birthdate <= cutoff;
+}

@@ -286,6 +286,10 @@ export function createLogtoParticipantDirectory(
     findById(subject: string): Promise<ParticipantProfile | null> {
       return profileCache.resolve(subject, () => fetchById(subject));
     },
+    async findByIdFresh(subject: string): Promise<ParticipantProfile | null> {
+      profileCache.delete(subject);
+      return profileCache.resolve(subject, () => fetchById(subject));
+    },
     listByScope(scopeName: string): Promise<ParticipantProfile[]> {
       return scopeCache.resolve(scopeName, () => fetchByScope(scopeName));
     },

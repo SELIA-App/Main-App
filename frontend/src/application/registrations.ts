@@ -11,6 +11,7 @@ import type {
 import type {
   AdminRegistrationUpdate,
   ExportParticipantsInput,
+  RegistrationUpdate,
 } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { useEvents } from "./events";
@@ -67,7 +68,7 @@ export function useMyRegistration(eventId: string | undefined, enabled = true) {
 export function useUpdateMyRegistration(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: Partial<RegistrationForm>) =>
+    mutationFn: (input: RegistrationUpdate) =>
       gateways.registrations.updateMine(eventId, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.myRegistration(eventId) });
