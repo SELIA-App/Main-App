@@ -1292,6 +1292,8 @@ interface PatchParticipantProfileFields {
 interface ParticipantDirectory {
     ensureAllIds(subjects: string[], batchSize?: number): Promise<void>;
     findById(subject: string): Promise<ParticipantProfile | null>;
+    /** Bypasses any cached profile so registration checks see the latest data. */
+    findByIdFresh?(subject: string): Promise<ParticipantProfile | null>;
     /**
      * All users whose roles grant the given API scope (e.g. `manage:scores` to
      * list judges). Resolved via the Management API's roles → scopes → users.
@@ -2760,24 +2762,24 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    region: string;
+                    settlement: string;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl";
+                    tshirtGender: "male" | "female";
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    accommodationType: "personal" | "organized";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
-                    region?: string | null | undefined;
-                    settlement?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
-                    tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
-                    tshirtGender?: "male" | "female" | null | undefined;
                     guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
                     parentName?: string | null | undefined;
                     parentPhoneNumber?: string | null | undefined;
                     guardianName?: string | null | undefined;
                     guardianPhoneNumber?: string | null | undefined;
                     guardianSubject?: string | null | undefined;
-                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationOptions?: Record<string, string> | null | undefined;
-                    accommodationType?: "personal" | "organized" | null | undefined;
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
@@ -2831,24 +2833,24 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    region: string;
+                    settlement: string;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl";
+                    tshirtGender: "male" | "female";
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    accommodationType: "personal" | "organized";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
-                    region?: string | null | undefined;
-                    settlement?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
-                    tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
-                    tshirtGender?: "male" | "female" | null | undefined;
                     guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
                     parentName?: string | null | undefined;
                     parentPhoneNumber?: string | null | undefined;
                     guardianName?: string | null | undefined;
                     guardianPhoneNumber?: string | null | undefined;
                     guardianSubject?: string | null | undefined;
-                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationOptions?: Record<string, string> | null | undefined;
-                    accommodationType?: "personal" | "organized" | null | undefined;
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
@@ -3143,6 +3145,77 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: 404;
+        } | {
+            input: {
+                json: {
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
+                    categoryId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
+                    grade?: number | null | undefined;
+                    schoolId?: string | null | undefined;
+                    region?: string | null | undefined;
+                    settlement?: string | null | undefined;
+                    diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
+                    tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
+                    tshirtGender?: "male" | "female" | null | undefined;
+                    guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
+                    parentName?: string | null | undefined;
+                    parentPhoneNumber?: string | null | undefined;
+                    guardianName?: string | null | undefined;
+                    guardianPhoneNumber?: string | null | undefined;
+                    guardianSubject?: string | null | undefined;
+                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
+                    accommodationType?: "personal" | "organized" | null | undefined;
+                    payment?: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 400;
         } | {
             input: {
                 json: {

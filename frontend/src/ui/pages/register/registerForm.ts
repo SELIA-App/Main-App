@@ -586,9 +586,25 @@ export const getRegistrationFormFields = (
           label: 'По какво преподавате?',
           rules: {
             required: 'Въведете предмета, по който преподавате',
+            minLength: {
+              value: 2,
+              message: 'Предметът трябва да съдържа поне 2 символа.'
+            },
+            maxLength: {
+              value: 128,
+              message: 'Предметът не може да надвишава 128 символа.'
+            },
             pattern: {
               value: CYRILLIC_NAME_PATTERN,
               message: 'Предметът трябва да бъде изписан на кирилица.'
+            },
+            validate: {
+              trimmedLength: (subject: string) => {
+                const length = subject.trim().length;
+                if (length < 2) return 'Предметът трябва да съдържа поне 2 символа.';
+                if (length > 128) return 'Предметът не може да надвишава 128 символа.';
+                return true;
+              }
             }
           },
           hidden: value.me.role !== 'teacher',

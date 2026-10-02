@@ -6,16 +6,33 @@ import type {
 
 /**
  * Admin-edit body for `PATCH /registrations/:id` (requires `manage:registrations`).
- * The backend's `updateRegistrationSchema` is `registrationFormBaseSchema.partial()`
- * plus `status`/`attended` — mirrored here as `Partial<RegistrationForm>` (which
- * makes even `participationRole` optional, matching the backend) plus the same
- * two extras. Added for the accommodation module's participant edit sheet,
- * which only ever sends the enrollment-field subset the sheet itself edits.
+ * Creation requires the common registration fields, while update endpoints
+ * deliberately accept nullable partial enrollment data for legacy/admin edits.
  */
-export interface AdminRegistrationUpdate extends Partial<RegistrationForm> {
+type RequiredCreateField =
+  | "region"
+  | "settlement"
+  | "tshirtSize"
+  | "tshirtGender"
+  | "transportationType"
+  | "accommodationType";
+
+export type RegistrationUpdate = Omit<
+  Partial<RegistrationForm>,
+  RequiredCreateField
+> & {
+  region?: RegistrationDto["region"];
+  settlement?: RegistrationDto["settlement"];
+  tshirtSize?: RegistrationDto["tshirtSize"];
+  tshirtGender?: RegistrationDto["tshirtGender"];
+  transportationType?: RegistrationDto["transportationType"];
+  accommodationType?: RegistrationDto["accommodationType"];
+};
+
+export type AdminRegistrationUpdate = RegistrationUpdate & {
   status?: Exclude<RegistrationDto["status"], "cancelled_by_participant" | "cancelled_by_admin">;
   attended?: boolean;
-}
+};
 
 export interface ExportColumnDto {
   id: string;
@@ -57,7 +74,7 @@ export interface RegistrationGateway {
   listMine(): Promise<RegistrationDto[]>;
   updateMine(
     eventId: string,
-    input: Partial<RegistrationForm>,
+    input: RegistrationUpdate,
   ): Promise<RegistrationDto>;
   cancelMine(eventId: string, reason: string): Promise<RegistrationDto>;
   adminCancel(id: string, reason?: string): Promise<RegistrationDto>;

@@ -53,6 +53,8 @@ export interface PatchParticipantProfileFields {
 export interface ParticipantDirectory {
   ensureAllIds(subjects: string[], batchSize?: number): Promise<void>;
   findById(subject: string): Promise<ParticipantProfile | null>;
+  /** Bypasses any cached profile so registration checks see the latest data. */
+  findByIdFresh?(subject: string): Promise<ParticipantProfile | null>;
   /**
    * All users whose roles grant the given API scope (e.g. `manage:scores` to
    * list judges). Resolved via the Management API's roles → scopes → users.

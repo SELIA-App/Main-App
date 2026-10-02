@@ -176,7 +176,13 @@ export function buildPayload(
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
   const payload: RegistrationForm = {
-    participationRole: me.role!
+    participationRole: me.role!,
+    region: cities.find(c => c.settlement === me.city)?.region ?? '',
+    settlement: me.city ?? '',
+    tshirtSize: me.shirt.size!,
+    tshirtGender: me.shirt.gender!,
+    transportationType: transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
+    accommodationType: accommodation.type!
   };
 
   if (me.role === 'student') {
@@ -188,14 +194,8 @@ export function buildPayload(
   if (me.role === 'student' || me.role === 'teacher' || me.role === 'director')
     payload.schoolId = me.school;
 
-  payload.region = cities.find(c => c.settlement === me.city)?.region;
-  payload.settlement = me.city;
-
   if (accommodation.type === 'organized')
     payload.diet = accommodation.food;
-
-  payload.tshirtSize = me.shirt.size;
-  payload.tshirtGender = me.shirt.gender;
 
   if (me.role === 'student') {
     payload.guardianType = chaperone.type;
@@ -209,7 +209,6 @@ export function buildPayload(
     }
   }
 
-  payload.transportationType = transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!);
   if (payload.transportationType !== 'personal') {
     const options = transportGroupsFor(transportOptions, transport.location);
     payload.transportationOptions = Object.fromEntries(
@@ -218,8 +217,6 @@ export function buildPayload(
         .filter(([_, value]) => value != null)
     );
   }
-
-  payload.accommodationType = accommodation.type;
 
   const updatePaymentPayload = (name: 'all' | 'transport' | 'accommodation') => {
     const value = payment[name];

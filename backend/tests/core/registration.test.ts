@@ -9,7 +9,105 @@ const studentRegistration = {
   participationRole: "student",
   categoryId: "00000000-0000-4000-8000-000000000001",
   subcategoryId: "00000000-0000-4000-8000-000000000002",
+  grade: 10,
+  schoolId: "00000000-0000-4000-8000-000000000003",
+  region: "София-град",
+  settlement: "София",
+  tshirtSize: "m",
+  tshirtGender: "female",
+  guardianType: "standalone",
+  parentName: "Мария Иванова",
+  parentPhoneNumber: "0881234567",
+  transportationType: "personal",
+  accommodationType: "personal",
 };
+
+const completeRegistration = (participationRole: string) => ({
+  participationRole,
+  region: "София-град",
+  settlement: "София",
+  tshirtSize: "m",
+  tshirtGender: "female",
+  transportationType: "personal",
+  accommodationType: "personal",
+  ...(participationRole === "teacher" || participationRole === "director"
+    ? { schoolId: "00000000-0000-4000-8000-000000000003" }
+    : {}),
+});
+
+describe("registration required-field validation", () => {
+  test.each([
+    "student",
+    "teacher",
+    "director",
+    "parent",
+    "chaperone",
+    "driver",
+  ])("rejects an incomplete %s registration", (participationRole) => {
+    expect(
+      registrationFormSchema.safeParse({ participationRole }).success,
+    ).toBe(false);
+  });
+
+  test.each(["teacher", "director", "parent", "chaperone", "driver"])(
+    "accepts a complete %s registration",
+    (participationRole) => {
+      expect(
+        registrationFormSchema.safeParse(
+          completeRegistration(participationRole),
+        ).success,
+      ).toBe(true);
+    },
+  );
+
+  test("requires all student-specific fields", () => {
+    for (const field of [
+      "categoryId",
+      "subcategoryId",
+      "grade",
+      "schoolId",
+      "guardianType",
+      "parentName",
+      "parentPhoneNumber",
+    ] as const) {
+      const input = { ...studentRegistration } as Record<string, unknown>;
+      delete input[field];
+      expect(registrationFormSchema.safeParse(input).success).toBe(false);
+    }
+  });
+
+  test("requires guardian contact details for a teacher or other guardian", () => {
+    for (const guardianType of ["teacher", "other"] as const) {
+      const result = registrationFormSchema.safeParse({
+        ...studentRegistration,
+        guardianType,
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.path)).toEqual(
+          expect.arrayContaining([
+            ["guardianName"],
+            ["guardianPhoneNumber"],
+          ]),
+        );
+      }
+    }
+  });
+
+  test("requires diet and payment details for organized services", () => {
+    const result = registrationFormSchema.safeParse({
+      ...completeRegistration("parent"),
+      accommodationType: "organized",
+      transportationType: "organized_sofia",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toEqual(
+        expect.arrayContaining([["diet"], ["payment"]]),
+      );
+    }
+  });
+});
 
 describe("registration cancellation reason validation", () => {
   test("accepts a meaningful Cyrillic reason from 3 to 512 characters", () => {

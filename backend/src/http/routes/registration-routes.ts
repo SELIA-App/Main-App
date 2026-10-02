@@ -14,12 +14,16 @@ import { updateRegistrationFn } from "../../app/registration/updateRegistrationF
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   registrationFormSchema,
-  participantProfileNameSchema,
+  participantRegistrationProfileSchema,
   registrationSchema,
+  teacherSubjectSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
   adminCancelRegistrationSchema,
   cancelMyRegistrationSchema,
+  isAtLeastAge,
+  type GuardianType,
+  type ParticipationRole,
 } from "../../core";
 import { exportParticipantsFn } from "../../app/registration/exportParticipantsFn";
 import { COLUMN_GROUP_LABELS } from "../../app/export/export-definition";
@@ -45,8 +49,45 @@ import {
 import { requireScopes, requireUser } from "../middleware/auth-middleware";
 import type { AppEnv } from "../types";
 
+async function registrationProfileError(
+  dependencies: ServerDependencies,
+  subject: string,
+  participationRole: ParticipationRole,
+  guardianType?: GuardianType | null,
+): Promise<string | null> {
+  const directory = dependencies.participantDirectory;
+  const profile = directory.findByIdFresh
+    ? await directory.findByIdFresh(subject)
+    : await directory.findById(subject);
+  const profileResult = participantRegistrationProfileSchema.safeParse(profile);
+  if (!profileResult.success) {
+    return "Valid given, middle, and family names, birthdate, and gender are required before registration";
+  }
 
-
+  const isAdultRole = participationRole !== "student";
+  if (isAdultRole && !isAtLeastAge(profileResult.data.birthdate, 18)) {
+    return "This participation role requires the participant to be at least 18";
+  }
+  if (!isAdultRole && isAtLeastAge(profileResult.data.birthdate, 20)) {
+    return "Student registration is only available to participants under 20";
+  }
+  if (
+    participationRole === "student" &&
+    guardianType === "standalone" &&
+    !isAtLeastAge(profileResult.data.birthdate, 18)
+  ) {
+    return "Students under 18 must register with a parent or chaperone";
+  }
+  if (
+    participationRole === "teacher" &&
+    !teacherSubjectSchema.safeParse(
+      profileResult.data.customData.teacherSubject,
+    ).success
+  ) {
+    return "A valid teacher subject is required before registering as a teacher";
+  }
+  return null;
+}
 
 export function registrationRoutes(dependencies: ServerDependencies) {
   // Self-registration: any logged-in user (not an M2M service) enrolls
@@ -80,23 +121,21 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         validateJson(registrationFormSchema, "Invalid registration"),
         async (c) => {
           const subject = c.get("principal").subject;
-          const profile = await dependencies.participantDirectory.findById(
+          const form = c.req.valid("json");
+          const profileError = await registrationProfileError(
+            dependencies,
             subject,
+            form.participationRole,
+            form.guardianType,
           );
-          if (!participantProfileNameSchema.safeParse(profile).success) {
-            return c.json(
-              {
-                message:
-                  "A valid given name, middle name, and family name are required before registration",
-              },
-              400,
-            );
+          if (profileError) {
+            return c.json({ message: profileError }, 400);
           }
 
           const payload = {
             subject,
             eventId: c.req.param("eventId"),
-            form: c.req.valid("json"),
+            form,
           };
           // Allocating the participant's code (read-then-write on `participants`)
           // and inserting the registration must be atomic; serializable so a
@@ -170,11 +209,33 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         requireUser(),
         validateJson(updateMyRegistrationSchema, "Invalid update"),
         async (c) => {
+          const input = c.req.valid("json");
+          if (input.participationRole || input.guardianType) {
+            const existing = await getMyRegistrationFn(
+              {
+                subject: c.get("principal").subject,
+                eventId: c.req.param("eventId"),
+              },
+              { registrationRepository: dependencies.registrationRepository },
+            );
+            if (!existing) {
+              return c.json({ message: "Not registered" }, 404);
+            }
+            const profileError = await registrationProfileError(
+              dependencies,
+              c.get("principal").subject,
+              input.participationRole ?? existing.participationRole,
+              input.guardianType ?? existing.guardianType,
+            );
+            if (profileError) {
+              return c.json({ message: profileError }, 400);
+            }
+          }
           const registration = await updateMyRegistrationFn(
             {
               subject: c.get("principal").subject,
               eventId: c.req.param("eventId"),
-              input: c.req.valid("json"),
+              input,
             },
             {
               registrationRepository: dependencies.registrationRepository,
