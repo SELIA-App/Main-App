@@ -14,10 +14,13 @@ import { qk } from "./queryKeys";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function useEvents() {
+export function useEvents(options?: { enabled?: boolean } | boolean) {
+  const enabled =
+    typeof options === "boolean" ? options : (options?.enabled ?? true);
   return useQuery({
     queryKey: qk.events,
     queryFn: () => gateways.events.list(),
+    enabled,
   });
 }
 

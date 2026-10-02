@@ -32,7 +32,7 @@ export function RegistrationDetailPage() {
   const { isAuthenticated, login } = useAuth();
   const params = useParams({ strict: false }) as { eventId?: string };
   const eventId = params.eventId ?? '';
-  const events = useEvents();
+  const events = useEvents(isAuthenticated);
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
@@ -236,7 +236,7 @@ function getDetailSections(
     if (paymentInfo.invoiceDetails != null)
       paymentSection.rows.push(
         { label: 'Фактура - ЕИК', value: paymentInfo.invoiceDetails.eik ?? '-' },
-        { label: 'Фактура - Има на фирма', value: paymentInfo.invoiceDetails.name ?? '-' },
+        { label: 'Фактура - Име на фирма', value: paymentInfo.invoiceDetails.name ?? '-' },
         { label: 'Фактура - Адрес на фирма', value: paymentInfo.invoiceDetails.address ?? '-' },
         { label: 'Фактура - МОЛ', value: paymentInfo.invoiceDetails.mol ?? '-' },
         { label: 'Фактура - ДДС номер', value: paymentInfo.invoiceDetails.vat ?? '-' }
