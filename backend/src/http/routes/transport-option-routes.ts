@@ -30,8 +30,7 @@ const adminScope = "Requires scope `manage:events`.";
 /**
  * Per-event transport option groups — the admin-configured questions (stops,
  * departure times, directions …) asked of participants who pick an organised
- * route. Reading is public because the register flow needs them before the
- * participant has an account; writing is event administration.
+ * route. Reading requires an authenticated user (register flow); writing is event administration.
  */
 export function transportOptionRoutes(dependencies: ServerDependencies) {
   const deps = {
@@ -45,8 +44,9 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
         tags: [Tags.events],
         summary: "List an event's transport option groups",
         description:
-          "Public — reference data for the register flow. Ordered by route, then " +
-          "the admin's `sortOrder`.",
+          "Reference data for the register flow. Ordered by route, then " +
+          "the admin's `sortOrder`. Requires authentication.",
+        security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
           200: envelope(
@@ -54,6 +54,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
             "transportOptions",
             z.array(transportOptionGroupSchema),
           ),
+          401: errors[401](),
         },
       }),
       async (c) =>

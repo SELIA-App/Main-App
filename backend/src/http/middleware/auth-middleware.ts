@@ -54,21 +54,11 @@ export function createAuthentication(dependencies: Dependencies) {
  */
 const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/health$/ },
-  { method: "GET", path: /^\/invoice\/company\-details\/\d+$/ },
   { method: "GET", path: /^\/openapi\.json$/ },
   { method: "GET", path: /^\/docs$/ },
-  // Public catalog + reference data used by the (unauthenticated) register flow.
-  { method: "GET", path: /^\/events$/ },
-  { method: "GET", path: /^\/events\/[^/]+$/ },
-  { method: "GET", path: /^\/events\/[^/]+\/categories$/ },
-  { method: "GET", path: /^\/events\/[^/]+\/transport-options$/ },
+  // Public statistics endpoint for external landing embedding.
   { method: "GET", path: /^\/events\/[^/]+\/statistics$/ },
   { method: "OPTIONS", path: /^\/events\/[^/]+\/statistics$/ },
-  { method: "GET", path: /^\/categories\/[^/]+\/subcategories$/ },
-  { method: "GET", path: /^\/schools$/ },
-  { method: "GET", path: /^\/schools\/cities$/ },
-  { method: "GET", path: /^\/event-types$/ },
-  { method: "GET", path: /^\/event-types\/[^/]+\/categories$/ },
 ];
 
 function isPublicRoute(method: string, path: string): boolean {

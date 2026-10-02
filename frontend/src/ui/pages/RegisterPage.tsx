@@ -53,7 +53,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
-  const events = useEvents();
+  const events = useEvents(isAuthenticated);
   const { eventId } = registerRoute.useParams();
   const isValidUuid = UUID_REGEX.test(eventId);
   const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);
@@ -63,11 +63,13 @@ export function RegisterPage() {
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
     login();
-  }, [isAuthLoading, isAuthenticated]);
+  }, [isAuthLoading, isAuthenticated, login]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
   useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) return;
+
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
       return;
@@ -89,9 +91,9 @@ export function RegisterPage() {
         navigate({ to: '/me', replace: true });
       }
     }
-  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, navigate]);
+  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, isAuthenticated, isAuthLoading, navigate]);
 
-  if (events.isLoading) {
+  if (isAuthLoading || !isAuthenticated || events.isLoading) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
@@ -291,7 +293,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       loadDraft(eventId) ?? {
         profile: { name: {} },
         me: { shirt: {} },
-        chaperone: {},
+        chaperone: { },
         accommodation: {},
         transport: {},
         payment: {
@@ -553,7 +555,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return <Skeleton className='w-full h-100' />;
 
   return (
-      <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
+    <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
       <div className='registration-wizard-body flex min-h-[42rem] flex-col lg:flex-row'>
         <aside className='registration-steps p-6 lg:w-64 lg:shrink-0'>
           <div className='mb-7 pb-1'>
