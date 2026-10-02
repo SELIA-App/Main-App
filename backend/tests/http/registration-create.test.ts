@@ -91,6 +91,7 @@ function createTestApp(
       findById: async () => profile,
       findByIdFresh: async () => profile,
     },
+    registrationRepository: scope.registrationRepository,
     unitOfWork: {
       run: async (work: (dependencies: typeof scope) => Promise<unknown>) =>
         work(scope),
