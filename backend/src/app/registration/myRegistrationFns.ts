@@ -29,6 +29,7 @@ interface Dependencies {
  */
 export async function withCheckedTransportOptions<
   T extends {
+    participationRole?: string;
     transportationType?: string | null;
     transportationOptions?: Record<string, string> | null;
   },
@@ -38,15 +39,20 @@ export async function withCheckedTransportOptions<
   dependencies: { transportOptionGroupRepository: TransportOptionGroupRepository },
   { enforceRequired = true }: { enforceRequired?: boolean } = {},
 ): Promise<T> {
-  const touchesRoute = "transportationType" in input;
-  const touchesOptions = "transportationOptions" in input;
+  const isDriver =
+    (input.participationRole ?? existing.participationRole) === "driver";
+  const normalizedInput = isDriver
+    ? { ...input, transportationType: "personal", transportationOptions: null }
+    : input;
+  const touchesRoute = "transportationType" in normalizedInput;
+  const touchesOptions = "transportationOptions" in normalizedInput;
   if (!touchesRoute && !touchesOptions) return input;
 
   const transportationType = touchesRoute
-    ? input.transportationType
+    ? normalizedInput.transportationType
     : existing.transportationType;
   const transportationOptions = touchesOptions
-    ? input.transportationOptions
+    ? normalizedInput.transportationOptions
     : transportationType === "personal" || transportationType == null
       ? null
       : existing.transportationOptions;
@@ -60,7 +66,10 @@ export async function withCheckedTransportOptions<
     },
     dependencies,
   );
-  return { ...input, transportationOptions: transportationOptions ?? null };
+  return {
+    ...normalizedInput,
+    transportationOptions: transportationOptions ?? null,
+  };
 }
 
 /** The caller's own registrations across all events (active or cancelled by admin). */

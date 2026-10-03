@@ -103,6 +103,25 @@ describe("createRegistrationFn — transport options", () => {
     updatedAt: new Date(),
   } as TransportOptionGroup;
 
+  test("forces group drivers to use personal transport", async () => {
+    const { dependencies } = deps("11111", [arrival]);
+    const reg = await createRegistrationFn(
+      {
+        subject: "u1",
+        eventId: "e1",
+        form: {
+          participationRole: "driver",
+          transportationType: "organized_plovdiv",
+          transportationOptions: { "g-arrival": "след 15:00" },
+        },
+      },
+      dependencies,
+    );
+
+    expect(reg.transportationType).toBe("personal");
+    expect(reg.transportationOptions).toBeNull();
+  });
+
   test("rejects an organised route missing a required configured answer", async () => {
     const { dependencies } = deps("11111", [arrival]);
     await expect(
