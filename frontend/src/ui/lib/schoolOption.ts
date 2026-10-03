@@ -1,5 +1,6 @@
 import type { SchoolDto } from '@/core/entities';
-import { normalizeSearchText, type ComboboxOption } from '@/ui/components/ui/combobox';
+import type { ComboboxOption } from '@/ui/components/ui/combobox';
+import { normalizeSearchText } from '@/ui/lib/searchText';
 
 /**
  * A school as a Combobox option: searchable by its short name too, which is

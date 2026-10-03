@@ -68,6 +68,8 @@ export type SelectFormField<T = any, Name = string> = BaseFormField<Name> & {
   type: (typeof FormFieldType)['Select'];
   isCombobox?: boolean;
   searchPlaceholder?: string;
+  /** Combobox only: hint shown when not all options fit in the list. */
+  moreHint?: string;
   placeholder?: string;
   options: SelectOption<T>[];
 };
@@ -229,6 +231,7 @@ export function FormFromField<T extends Record<string, any>>({
                   onChange={v => (f.onChange(v), clearDependentFields(field))}
                   placeholder={field.placeholder}
                   searchPlaceholder={field.searchPlaceholder}
+                  moreHint={field.moreHint}
                   options={field.options as any}
                   className={field.className}
                   popoverClassName={floatingTextLabels ? 'registration-combobox-content' : undefined}

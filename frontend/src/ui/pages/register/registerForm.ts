@@ -576,6 +576,7 @@ export const getRegistrationFormFields = (
           hidden: value.me.role !== 'student' && value.me.role !== 'teacher' && value.me.role !== 'director',
           placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете училище…',
           searchPlaceholder: 'Търсене на училище…',
+          moreHint: 'Не намираш своето училище? Започни да пишеш името или краткото му име.',
           options: (schools.data ?? []).map(school => schoolOption(school))
         },
         {

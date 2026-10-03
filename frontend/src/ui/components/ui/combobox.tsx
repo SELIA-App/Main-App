@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { normalizeSearchText } from '@/ui/lib/searchText';
 import { Badge } from '@/ui/components/ui/badge';
 import { Button } from '@/ui/components/ui/button';
 import {
@@ -22,15 +23,6 @@ export interface ComboboxOption {
   keywords?: string[];
 }
 
-/** Case-, quote- and whitespace-insensitive form used for searching. */
-export function normalizeSearchText(text: string): string {
-  return text
-    .toLocaleLowerCase('bg')
-    .replace(/["'„“”«»`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function OptionBadge({ text }: { text: string }) {
   return (
     <Badge variant='outline' title={text} className='ml-2 max-w-[45%] shrink-0 truncate font-semibold'>
@@ -49,7 +41,8 @@ export function Combobox({
   disabled,
   className,
   popoverClassName,
-  maxItems
+  maxItems,
+  moreHint = 'Не намираш търсеното? Започни да пишеш.'
 }: {
   options: ComboboxOption[];
   value?: string;
@@ -61,24 +54,30 @@ export function Combobox({
   className?: string;
   popoverClassName?: string;
   maxItems?: number;
+  /**
+   * Shown under the list when, without a search, only the first `maxItems`
+   * options fit — so people know theirs may be among the hidden ones.
+   */
+  moreHint?: string;
 }) {
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
 
   const selected = useMemo(() => options.find(o => o.value === value), [options, value]);
 
-  const filteredOptions = useMemo(() => {
+  const isSearching = normalizeSearchText(search).length > 0;
+  const matchingOptions = useMemo(() => {
     const query = normalizeSearchText(search);
-    return (
-      query.length === 0
-        ? options
-        : options.filter(option =>
-            [option.label, ...(option.keywords ?? [])].some(text =>
-              normalizeSearchText(text).includes(query)
-            )
+    return query.length === 0
+      ? options
+      : options.filter(option =>
+          [option.label, ...(option.keywords ?? [])].some(text =>
+            normalizeSearchText(text).includes(query)
           )
-    ).slice(0, maxItems ?? 10);
-  }, [search, options, maxItems]);
+        );
+  }, [search, options]);
+  const filteredOptions = matchingOptions.slice(0, maxItems ?? 10);
+  const hiddenCount = matchingOptions.length - filteredOptions.length;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -131,6 +130,13 @@ export function Combobox({
               </CommandGroup>
             )}
           </CommandList>
+          {/* Outside the scrolling list so it stays visible. */}
+          {hiddenCount > 0 && (
+            <p role='note' className='border-t px-3 py-2 text-xs text-muted-foreground'>
+              Показани са {filteredOptions.length} от {matchingOptions.length}.{' '}
+              {isSearching ? 'Уточни търсенето.' : moreHint}
+            </p>
+          )}
         </Command>
       </PopoverContent>
     </Popover>
