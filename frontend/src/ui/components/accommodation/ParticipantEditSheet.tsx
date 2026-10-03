@@ -8,6 +8,7 @@ import { qk } from "@/application/queryKeys";
 import { useCategories } from "@/application/events";
 import { useAdminUpdateRegistration } from "@/application/registrations";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
+import { schoolOption } from "@/ui/lib/schoolOption";
 import type {
   AccommodationType,
   Diet,
@@ -345,10 +346,9 @@ export function ParticipantEditSheet({
                             searchPlaceholder="Търсене на училище…"
                             options={[
                               { value: "", label: "— Без училище —" },
-                              ...(schools.data ?? []).map((sc) => ({
-                                value: sc.id,
-                                label: sc.fullName,
-                              })),
+                              ...(schools.data ?? []).map((sc) =>
+                                schoolOption(sc),
+                              ),
                             ]}
                           />
                         </FormControl>

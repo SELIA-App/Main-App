@@ -18,6 +18,7 @@ import {
 import { isOverAge } from '@/lib/datetime';
 import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { schoolOption } from '@/ui/lib/schoolOption';
 import {
   Banknote,
   Bed,
@@ -575,10 +576,7 @@ export const getRegistrationFormFields = (
           hidden: value.me.role !== 'student' && value.me.role !== 'teacher' && value.me.role !== 'director',
           placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете училище…',
           searchPlaceholder: 'Търсене на училище…',
-          options: (schools.data ?? []).map(c => ({
-            value: c.id,
-            label: c.fullName
-          }))
+          options: (schools.data ?? []).map(school => schoolOption(school))
         },
         {
           type: FormFieldType.Text,

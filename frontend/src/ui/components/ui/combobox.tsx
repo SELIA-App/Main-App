@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/ui/components/ui/badge';
 import { Button } from '@/ui/components/ui/button';
 import {
   Command,
@@ -15,6 +16,27 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/ui/components/ui/popo
 export interface ComboboxOption {
   value: string;
   label: string;
+  /** Short text shown as a chip next to the label (e.g. a school's short name). */
+  badge?: string;
+  /** Extra text the search also matches (e.g. a school's short name). */
+  keywords?: string[];
+}
+
+/** Case-, quote- and whitespace-insensitive form used for searching. */
+export function normalizeSearchText(text: string): string {
+  return text
+    .toLocaleLowerCase('bg')
+    .replace(/["'„“”«»`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function OptionBadge({ text }: { text: string }) {
+  return (
+    <Badge variant='outline' title={text} className='ml-2 max-w-[45%] shrink-0 truncate font-semibold'>
+      {text}
+    </Badge>
+  );
 }
 
 export function Combobox({
@@ -45,14 +67,18 @@ export function Combobox({
 
   const selected = useMemo(() => options.find(o => o.value === value), [options, value]);
 
-  const filteredOptions = useMemo(
-    () =>
-      (search.trim().length === 0
+  const filteredOptions = useMemo(() => {
+    const query = normalizeSearchText(search);
+    return (
+      query.length === 0
         ? options
-        : options.filter(option => option.label.toLowerCase().includes(search.toLowerCase()))
-      ).slice(0, maxItems ?? 10),
-    [search, options, maxItems]
-  );
+        : options.filter(option =>
+            [option.label, ...(option.keywords ?? [])].some(text =>
+              normalizeSearchText(text).includes(query)
+            )
+          )
+    ).slice(0, maxItems ?? 10);
+  }, [search, options, maxItems]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -72,6 +98,7 @@ export function Combobox({
           <span className='min-w-0 flex-1 truncate text-left'>
             {selected ? selected.label : placeholder}
           </span>
+          {selected?.badge && <OptionBadge text={selected.badge} />}
           <ChevronDown className='ml-2 size-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
@@ -97,7 +124,8 @@ export function Combobox({
                       setOpen(false);
                     }}>
                     <Check className={cn('mr-2 size-4', o.value === value ? 'opacity-100' : 'opacity-0')} />
-                    <span className='min-w-0 whitespace-normal break-words'>{o.label}</span>
+                    <span className='min-w-0 flex-1 whitespace-normal break-words'>{o.label}</span>
+                    {o.badge && <OptionBadge text={o.badge} />}
                   </CommandItem>
                 ))}
               </CommandGroup>
