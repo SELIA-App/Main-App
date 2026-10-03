@@ -53,6 +53,38 @@ export function toLogtoIdentifierValue({
 }
 
 /**
+ * Canonical representation used only when comparing identifiers in the UI.
+ * Email identifiers are case-insensitive, while Logto stores phone identifiers
+ * as digits without a leading `+`.
+ */
+export function toComparableIdentifierValue({
+  type,
+  value,
+}: {
+  type: AccountIdentifierType;
+  value: string;
+}): string {
+  const normalized = toLogtoIdentifierValue({ type, value });
+  return type === "email" ? normalized.toLowerCase() : normalized;
+}
+
+/** Whether two identifier values resolve to the same Logto identifier. */
+export function areIdentifierValuesEqual({
+  type,
+  first,
+  second,
+}: {
+  type: AccountIdentifierType;
+  first: string;
+  second: string;
+}): boolean {
+  return (
+    toComparableIdentifierValue({ type, value: first }) ===
+    toComparableIdentifierValue({ type, value: second })
+  );
+}
+
+/**
  * Whether self-service linking is usable + the connectors to offer. Served by
  * the registration backend (same origin) rather than read from Logto's
  * non-CORS `.well-known` config directly.

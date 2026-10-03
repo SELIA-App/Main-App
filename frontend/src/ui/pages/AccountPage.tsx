@@ -362,6 +362,11 @@ export function AccountPage() {
             if (!open) setIdentifierChange(null);
           }}
           type={identifierChange.type}
+          currentValue={
+            identifierChange.type === "email"
+              ? account.data?.primaryEmail ?? null
+              : account.data?.primaryPhone ?? null
+          }
           identityVerificationRecordId={
             identifierChange.identityVerificationRecordId
           }
