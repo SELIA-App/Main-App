@@ -16,6 +16,8 @@ type BirthdayFieldProps<T extends FieldValues> = {
   rules?: RegisterOptions<T, FieldPath<T>>;
   className?: string;
   disabled?: boolean;
+  nonEditable?: boolean;
+  description?: string;
   dataFieldName?: string;
   onChange?: () => void;
 };
@@ -27,6 +29,8 @@ export function BirthdayField<T extends FieldValues>({
   rules,
   className,
   disabled,
+  nonEditable,
+  description,
   dataFieldName,
   onChange,
 }: BirthdayFieldProps<T>) {
@@ -70,6 +74,7 @@ export function BirthdayField<T extends FieldValues>({
               min={min}
               max={max}
               className={className}
+              disabled={disabled || nonEditable}
               onChange={(event) => {
                 field.onChange(event);
                 onChange?.();
@@ -77,6 +82,9 @@ export function BirthdayField<T extends FieldValues>({
             />
           </FormControl>
           <FormMessage />
+          {description ? (
+            <p className="text-sm text-muted-foreground">{description}</p>
+          ) : null}
         </FormItem>
       )}
     />
