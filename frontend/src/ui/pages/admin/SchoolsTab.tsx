@@ -86,11 +86,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const {
-    data: schoolTypes = [],
-    isLoading: schoolTypesLoading,
-    isError: schoolTypesError,
-  } = useSchoolTypes();
+  const { data: schoolTypes = [] } = useSchoolTypes();
   const {
     data: allSchools = [],
     isLoading,
@@ -103,10 +99,6 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
 
   const createMutation = useCreateSchool();
   const updateMutation = useUpdateSchool();
-
-  const typesMap = useMemo(() => {
-    return new Map(schoolTypes.map((t) => [t.id, t.name]));
-  }, [schoolTypes]);
 
   // Extract distinct regions for the region filter dropdown
   const availableRegions = useMemo(() => {
@@ -219,7 +211,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Търсене по име, кратко име, град, код..."
+                placeholder="Търсене по име, кратко име, град, код, ЕИК..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9"
@@ -277,7 +269,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[110px]">Код по НЕИСПУО</TableHead>
+              <TableHead className="w-[120px]">Код по НЕИСПУО / ЕИК</TableHead>
               <TableHead className="min-w-[200px] max-w-[360px]">
                 Пълно наименование
               </TableHead>
@@ -348,7 +340,6 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
                   temporarily_inactive: "Временно неактивно",
                   inactive: "Деактивирано",
                 };
-                const typeName = typesMap.get(school.typeId) ?? "—";
                 const ownershipName =
                   OWNERSHIP_LABELS[school.ownership] ?? school.ownership;
 
@@ -358,8 +349,15 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
                     className={!isActive ? "opacity-60 bg-muted/30" : undefined}
                   >
                     <TableCell className="font-mono text-sm tabular-nums">
-                      {school.instid ?? (
-                        <span className="text-muted-foreground">—</span>
+                      <div>
+                        {school.instid ?? (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </div>
+                      {school.eik && (
+                        <div className="text-xs text-muted-foreground">
+                          {school.eik}
+                        </div>
                       )}
                     </TableCell>
                     <TableCell className="max-w-[360px] font-medium">
@@ -403,8 +401,8 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
                       </div>
                     </TableCell>
                     <TableCell className="max-w-[200px]">
-                      <div className="truncate text-sm" title={typeName}>
-                        {typeName}
+                      <div className="truncate text-sm" title={school.type}>
+                        {school.type}
                       </div>
                       <div
                         className="truncate text-xs text-muted-foreground"
@@ -505,8 +503,6 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
         onOpenChange={setDialogOpen}
         school={editingSchool}
         types={schoolTypes}
-        typesLoading={schoolTypesLoading}
-        typesError={schoolTypesError}
         onSubmit={handleSubmitForm}
       />
 

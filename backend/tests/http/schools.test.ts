@@ -6,8 +6,6 @@ import {
   type LoggerService,
   type School,
   type SchoolRepository,
-  type SchoolType,
-  type SchoolTypeRepository,
   type TokenVerifier,
 } from "../../src/core";
 import {
@@ -52,13 +50,16 @@ function createMockSchoolRepo(initialSchools: School[] = []): SchoolRepository {
       const created: School = {
         id: crypto.randomUUID(),
         instid: input.instid,
+        eik: input.eik ?? null,
         fullName: input.fullName,
         shortName: input.shortName ?? null,
         region: input.region,
         settlement: input.settlement,
         ownership: input.ownership,
         operationStatus: input.operationStatus ?? "active",
-        typeId: input.typeId,
+        type: input.type,
+        registeredAddress: input.registeredAddress ?? null,
+        activityAddress: input.activityAddress ?? null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -109,6 +110,9 @@ function createMockSchoolRepo(initialSchools: School[] = []): SchoolRepository {
         region,
       }));
     },
+    async listTypes() {
+      return [...new Set(schools.map((s) => s.type))].sort();
+    },
     async searchSchools(filter) {
       let result = [...schools];
       if (filter.region) {
@@ -135,56 +139,15 @@ function createMockSchoolRepo(initialSchools: School[] = []): SchoolRepository {
   };
 }
 
-function createMockSchoolTypeRepo(types: SchoolType[]): SchoolTypeRepository {
-  return {
-    async get(id) {
-      return types.find((t) => t.id === id) ?? null;
-    },
-    async getAll() {
-      return types;
-    },
-    async findByName(name) {
-      return types.find((t) => t.name === name) ?? null;
-    },
-    async create(input) {
-      const t: SchoolType = {
-        id: crypto.randomUUID(),
-        name: input.name,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      types.push(t);
-      return t;
-    },
-    async update(id, input) {
-      const idx = types.findIndex((t) => t.id === id);
-      if (idx === -1) return null;
-      types[idx] = { ...types[idx], ...input, updatedAt: new Date() };
-      return types[idx];
-    },
-    async delete(id) {
-      // not needed
-    },
-    async findOne() {
-      return types[0] ?? null;
-    },
-  };
-}
-
 function createTestApp(
   tokenVerifier: TokenVerifier,
   schoolRepo: SchoolRepository,
-  schoolTypeRepo: SchoolTypeRepository,
 ) {
   const deps = {
     schoolRepository: schoolRepo,
-    schoolTypeRepository: schoolTypeRepo,
     unitOfWork: {
       run: (fn: (scope: unknown) => unknown) =>
-        fn({
-          schoolRepository: schoolRepo,
-          schoolTypeRepository: schoolTypeRepo,
-        }),
+        fn({ schoolRepository: schoolRepo }),
     },
     tokenVerifier,
     loggerService: noopLogger,
@@ -212,37 +175,36 @@ function createTestApp(
 }
 
 describe("School HTTP routes", () => {
-  const dummyType: SchoolType = {
-    id: "a1111111-1111-4111-a111-111111111111",
-    name: "Математическа гимназия",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
   const initialSchools: School[] = [
     {
       id: "b1111111-1111-4111-a111-111111111111",
       instid: 2206409,
+      eik: "000670587",
       fullName: "Софийска математическа гимназия",
       shortName: "СМГ",
       region: "София-град",
       settlement: "София",
       ownership: "state",
       operationStatus: "active",
-      typeId: dummyType.id,
+      type: "профилирана гимназия",
+      registeredAddress: "1000 София, ул. Екзарх Йосиф 11",
+      activityAddress: "1000 София, ул. Екзарх Йосиф 11",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
     {
       id: "c1111111-1111-4111-a111-111111111111",
       instid: 300100,
+      eik: null,
       fullName: "Закрито училище Варна",
       shortName: "ЗУВ",
       region: "Варна",
       settlement: "Варна",
       ownership: "municipal",
       operationStatus: "inactive",
-      typeId: dummyType.id,
+      type: "основно",
+      registeredAddress: null,
+      activityAddress: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -250,8 +212,7 @@ describe("School HTTP routes", () => {
 
   test("GET /schools returns 401 for anonymous caller", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(anonTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools");
     expect(res.status).toBe(401);
@@ -259,8 +220,7 @@ describe("School HTTP routes", () => {
 
   test("GET /schools/cities returns 401 for anonymous caller", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(anonTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools/cities");
     expect(res.status).toBe(401);
@@ -268,8 +228,7 @@ describe("School HTTP routes", () => {
 
   test("GET /schools/cities returns 200 for authenticated caller", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(userTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(userTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools/cities", {
       headers: { Authorization: "Bearer user-token" },
@@ -284,8 +243,7 @@ describe("School HTTP routes", () => {
 
   test("GET /schools filters active by default and supports search and status=all", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(userTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(userTokenVerifier, schoolRepo);
     const authHeaders = { Authorization: "Bearer user-token" };
 
     // Default: active only
@@ -317,22 +275,19 @@ describe("School HTTP routes", () => {
 
   test("GET /schools/types returns list of school types", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools/types", {
       headers: { Authorization: "Bearer admin-token" },
     });
     expect(res.status).toBe(200);
-    const json = (await res.json()) as { types: SchoolType[] };
-    expect(json.types).toHaveLength(1);
-    expect(json.types[0].name).toBe("Математическа гимназия");
+    const json = (await res.json()) as { types: string[] };
+    expect(json.types).toEqual(["основно", "профилирана гимназия"]);
   });
 
   test("GET /schools/types rejects anonymous callers", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(anonTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools/types");
 
@@ -341,8 +296,7 @@ describe("School HTTP routes", () => {
 
   test("POST /schools requires manage:events scope and creates school", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const payload = {
       instid: 300120,
@@ -351,7 +305,9 @@ describe("School HTTP routes", () => {
       region: "Варна",
       settlement: "Варна",
       ownership: "state",
-      typeId: dummyType.id,
+      type: "профилирана гимназия",
+      eik: " 103567891 ",
+      registeredAddress: "9000 Варна, ул. Цар Симеон I 1",
     };
 
     const res = await app.request("/schools", {
@@ -366,15 +322,20 @@ describe("School HTTP routes", () => {
     expect(res.status).toBe(201);
     const json = (await res.json()) as { school: School };
     expect(json.school.instid).toBe(300120);
+    expect(json.school.eik).toBe("103567891");
+    expect(json.school.type).toBe("профилирана гимназия");
+    expect(json.school.registeredAddress).toBe(
+      "9000 Варна, ул. Цар Симеон I 1",
+    );
+    expect(json.school.activityAddress).toBeNull();
     expect(json.school.fullName).toBe("Първа езикова гимназия");
     expect(json.school.shortName).toBe("1 ЕГ");
     expect(json.school.operationStatus).toBe("active");
   });
 
-  test("POST /schools returns a client error for an unknown school type", async () => {
+  test("POST /schools rejects a type or eik that is too long", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools", {
       method: "POST",
@@ -388,20 +349,17 @@ describe("School HTTP routes", () => {
         region: "София-град",
         settlement: "София",
         ownership: "municipal",
-        typeId: crypto.randomUUID(),
+        type: "x".repeat(129),
+        eik: "1".repeat(17),
       }),
     });
 
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({
-      message: "The selected school type does not exist",
-    });
   });
 
   test("PATCH /schools/:id updates school shortName and status", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const res = await app.request(`/schools/${initialSchools[0].id}`, {
       method: "PATCH",
@@ -423,8 +381,7 @@ describe("School HTTP routes", () => {
 
   test("POST /schools rejects a missing instid", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools", {
       method: "POST",
@@ -437,7 +394,7 @@ describe("School HTTP routes", () => {
         region: "София-град",
         settlement: "София",
         ownership: "municipal",
-        typeId: dummyType.id,
+        type: "основно",
       }),
     });
 
@@ -446,8 +403,7 @@ describe("School HTTP routes", () => {
 
   test("POST /schools returns 409 for an instid already in use", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
 
     const res = await app.request("/schools", {
       method: "POST",
@@ -461,7 +417,7 @@ describe("School HTTP routes", () => {
         region: "София-град",
         settlement: "София",
         ownership: "municipal",
-        typeId: dummyType.id,
+        type: "основно",
       }),
     });
 
@@ -470,8 +426,7 @@ describe("School HTTP routes", () => {
 
   test("PATCH /schools/:id updates instid and rejects one already in use", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(adminTokenVerifier, schoolRepo, schoolTypeRepo);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
     const patch = (instid: number) =>
       app.request(`/schools/${initialSchools[0].id}`, {
         method: "PATCH",
@@ -492,5 +447,29 @@ describe("School HTTP routes", () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { school: School };
     expect(json.school.instid).toBe(2206410);
+  });
+
+  test("PATCH /schools/:id updates type and clears eik with an empty string", async () => {
+    const schoolRepo = createMockSchoolRepo(initialSchools);
+    const app = createTestApp(adminTokenVerifier, schoolRepo);
+
+    const res = await app.request(`/schools/${initialSchools[0].id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer admin-token",
+      },
+      body: JSON.stringify({
+        type: "средно",
+        eik: "",
+        activityAddress: "1000 София, бул. Витоша 1",
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { school: School };
+    expect(json.school.type).toBe("средно");
+    expect(json.school.eik).toBeNull();
+    expect(json.school.activityAddress).toBe("1000 София, бул. Витоша 1");
   });
 });

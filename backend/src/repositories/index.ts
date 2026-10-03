@@ -4,10 +4,7 @@ import { getEventRepository } from "./event-repository";
 import { getEventTypeRepository } from "./event-type-repository";
 import { getParticipantRepository } from "./participant-repository";
 import { getRegistrationRepository } from "./registration-repository";
-import {
-  getSchoolRepository,
-  getSchoolTypeRepository,
-} from "./school-repository";
+import { getSchoolRepository } from "./school-repository";
 import { getSubcategoryRepository } from "./subcategory-repository";
 import { getScoreRepository } from "./score-repository";
 import { getCriterionRepository } from "./criterion-repository";
@@ -53,9 +50,6 @@ export const repositoryHost: RepositoryHost = {
   },
   getSchoolRepository(databaseService: DatabaseService) {
     return getSchoolRepository(databaseService);
-  },
-  getSchoolTypeRepository(databaseService: DatabaseService) {
-    return getSchoolTypeRepository(databaseService);
   },
   getScoreRepository(databaseService: DatabaseService) {
     return getScoreRepository(databaseService);

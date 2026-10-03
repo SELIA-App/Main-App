@@ -29,7 +29,6 @@ import type {
   RegistrationRepository,
   RepositoryHost,
   SchoolRepository,
-  SchoolTypeRepository,
   ScoreRepository,
   ServiceHost,
   SubcategoryRepository,
@@ -56,7 +55,6 @@ export interface ServerDependencies {
   registrationRepository: RegistrationRepository;
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
-  schoolTypeRepository: SchoolTypeRepository;
   scoreRepository: ScoreRepository;
   criterionRepository: CriterionRepository;
   phaseRepository: PhaseRepository;
@@ -99,8 +97,6 @@ export function createServerDependencies(): ServerDependencies {
   const participantRepository =
     repositoryHost.getParticipantRepository(databaseService);
   const schoolRepository = repositoryHost.getSchoolRepository(databaseService);
-  const schoolTypeRepository =
-    repositoryHost.getSchoolTypeRepository(databaseService);
   const scoreRepository = repositoryHost.getScoreRepository(databaseService);
   const criterionRepository =
     repositoryHost.getCriterionRepository(databaseService);
@@ -153,7 +149,6 @@ export function createServerDependencies(): ServerDependencies {
     registrationRepository,
     participantRepository,
     schoolRepository,
-    schoolTypeRepository,
     scoreRepository,
     criterionRepository,
     phaseRepository,

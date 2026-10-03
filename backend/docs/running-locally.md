@@ -76,10 +76,12 @@ bun run db:migrate     # apply migrations (schema + school-catalog seed) to the 
 bun run dev            # start the API on http://localhost:3000 (hot reload)
 ```
 
-The school catalog (types + ~2700 schools) is seeded by migration `0002_seed_schools`,
+The school catalog (~2700 schools) is seeded by migration `0002_seed_schools`,
 so it is always present after `db:migrate` — no separate seed step. Migration
 `0014_schools_instid` then backfills each seeded school's НЕИСПУО institution code
-(`schools.instid`, the `id` in `dev-resources/legacy-data/schools.json`). Event types,
+(`schools.instid`, the `id` in `dev-resources/legacy-data/schools.json`), and
+`0015_schools_registry_fields` moves each school's type into the `schools.type`
+column and drops the old `school_types` table. Event types,
 categories, events, and participants are created through the app.
 
 ## 5. Test

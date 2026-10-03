@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { createSchoolFn } from "../../app/school/createSchoolFn";
-import { listSchoolTypesFn } from "../../app/school/listSchoolTypesFn";
 import { listSchoolsFn } from "../../app/school/listSchoolsFn";
 import { updateSchoolFn } from "../../app/school/updateSchoolFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -10,7 +9,6 @@ import {
   createSchoolInputSchema,
   schoolOperationStatusSchema,
   schoolSchema,
-  schoolTypeSchema,
   updateSchoolInputSchema,
 } from "../../core";
 import { requireScopes } from "../middleware/auth-middleware";
@@ -31,7 +29,7 @@ const adminScope = "Requires scope `manage:events`.";
 /**
  * School reference data, used across registration and admin catalog.
  *  - `GET /schools/cities` returns distinct active { settlement, region } pairs (requires authentication).
- *  - `GET /schools/types` returns all school classification types.
+ *  - `GET /schools/types` returns the distinct school types in use (admin only).
  *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`) (requires authentication).
  *  - `POST /schools` creates a new school entry (admin only).
  *  - `PATCH /schools/:id` updates an existing school entry (admin only).
@@ -62,19 +60,17 @@ export function schoolRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.schools],
         summary: "List school types",
-        description: `${adminScope} School classifications catalog.`,
+        description: `${adminScope} Distinct school types currently used in the catalog, for the admin form.`,
         security: bearer,
         responses: {
-          200: envelope("School types", "types", z.array(schoolTypeSchema)),
+          200: envelope("School types", "types", z.array(z.string())),
           401: errors[401](),
           403: errors[403](),
         },
       }),
       requireScopes("manage:events"),
       async (c) => {
-        const types = await listSchoolTypesFn({
-          schoolTypeRepository: dependencies.schoolTypeRepository,
-        });
+        const types = await dependencies.schoolRepository.listTypes();
         return c.json({ types });
       },
     )

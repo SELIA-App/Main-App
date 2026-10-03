@@ -196,7 +196,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       subcategoryRepository,
       registrationRepository: { listByEvent: async () => [] },
       schoolRepository: { listByIds: async () => [] },
-      schoolTypeRepository: { getAll: async () => [] },
       participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} },
     } as unknown as ServerDependencies;
 

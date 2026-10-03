@@ -6,7 +6,6 @@ export enum DatabaseTable {
   REGISTRATIONS = "registrations",
   PARTICIPANTS = "participants",
   SCHOOLS = "schools",
-  SCHOOL_TYPES = "school_types",
   SCORES = "scores",
   PHASES = "phases",
   CRITERIA = "criteria",
