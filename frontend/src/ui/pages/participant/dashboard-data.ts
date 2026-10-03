@@ -1,4 +1,7 @@
-import { isCancelledRegistrationStatus, type EventDto, type RegistrationStatus } from '@/core/entities';
+import type { EventDto, RegistrationStatus } from '@/core/entities';
+// Relative + .ts so `node --test tests/dashboard-data.test.mjs` can load it
+// without the Vite `@/` alias (type-only imports are erased).
+import { isCancelledRegistrationStatus } from '../../../core/entities/registration.ts';
 
 export type RegistrationGroup = 'current' | 'past' | 'cancelled';
 

@@ -77,7 +77,6 @@ function buildTestApp() {
   const mockEventType: EventType = {
     id: TYPE_ID,
     name: "Competition",
-    slug: "competition",
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -123,10 +122,11 @@ function buildTestApp() {
   const mockTransportGroup: TransportOptionGroup = {
     id: "00000000-0000-0000-0000-000000000006",
     eventId: EVENT_ID,
-    name: "Line A",
-    description: "Main bus",
+    transportationType: "organized_sofia",
+    label: "Line A",
+    required: false,
     sortOrder: 1,
-    options: [],
+    choices: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   };

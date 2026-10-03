@@ -110,6 +110,7 @@ describe("createRegistrationFn — transport options", () => {
         subject: "u1",
         eventId: "e1",
         form: {
+          ...form,
           participationRole: "driver",
           transportationType: "organized_plovdiv",
           transportationOptions: { "g-arrival": "след 15:00" },

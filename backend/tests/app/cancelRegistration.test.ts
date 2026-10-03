@@ -17,6 +17,7 @@ import type {
   EventRepository,
   ParticipantRepository,
   Registration,
+  RegistrationForm,
   RegistrationRepository,
   TransportOptionGroupRepository,
 } from "../../src/core";
@@ -76,7 +77,8 @@ const mockRegistration = (overrides: Partial<Registration> = {}): Registration =
 
 describe("cancelMyRegistrationFn (participant self-service cancellation)", () => {
   test("successfully cancels registration within the open period", async () => {
-    let updatedPayload: Partial<Registration> | null = null;
+    // `as` keeps TS from narrowing this to `null`: it is assigned inside a callback.
+    let updatedPayload = null as Partial<Registration> | null;
     const reg = mockRegistration();
     const event = mockEvent();
     const fixedNow = new Date("2026-09-10T12:00:00Z");
@@ -91,7 +93,7 @@ describe("cancelMyRegistrationFn (participant self-service cancellation)", () =>
       {
         registrationRepository: {
           findBySubjectAndEvent: async () => reg,
-          update: async (_id, data) => {
+          update: async (_id: string, data: Partial<Registration>) => {
             updatedPayload = data;
             return { ...reg, ...data } as Registration;
           },
@@ -201,7 +203,8 @@ describe("cancelMyRegistrationFn (participant self-service cancellation)", () =>
 
 describe("cancelRegistrationFn (administrator cancellation)", () => {
   test("successfully cancels registration with actor, timestamp and optional reason", async () => {
-    let updatedPayload: Partial<Registration> | null = null;
+    // `as` keeps TS from narrowing this to `null`: it is assigned inside a callback.
+    let updatedPayload = null as Partial<Registration> | null;
     const reg = mockRegistration();
     const fixedNow = new Date("2026-09-12T15:30:00Z");
 
@@ -215,7 +218,7 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
       {
         registrationRepository: {
           get: async () => reg,
-          update: async (_id, data) => {
+          update: async (_id: string, data: Partial<Registration>) => {
             updatedPayload = data;
             return { ...reg, ...data } as Registration;
           },
@@ -234,7 +237,8 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
   });
 
   test("allows admin cancellation without providing a reason", async () => {
-    let updatedPayload: Partial<Registration> | null = null;
+    // `as` keeps TS from narrowing this to `null`: it is assigned inside a callback.
+    let updatedPayload = null as Partial<Registration> | null;
     const reg = mockRegistration();
     const fixedNow = new Date("2026-09-12T15:30:00Z");
 
@@ -247,7 +251,7 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
       {
         registrationRepository: {
           get: async () => reg,
-          update: async (_id, data) => {
+          update: async (_id: string, data: Partial<Registration>) => {
             updatedPayload = data;
             return { ...reg, ...data } as Registration;
           },
@@ -383,7 +387,7 @@ describe("createRegistrationFn — re-registration policies", () => {
         {
           subject: "user-1",
           eventId: "event-1",
-          form: { participationRole: "student" },
+          form: { participationRole: "student" } as RegistrationForm,
           now: new Date("2026-09-10T12:00:00Z"),
         },
         deps,
@@ -420,7 +424,7 @@ describe("createRegistrationFn — re-registration policies", () => {
       {
         subject: "user-1",
         eventId: "event-1",
-        form: { participationRole: "student" },
+        form: { participationRole: "student" } as RegistrationForm,
         now: new Date("2026-09-10T12:00:00Z"),
       },
       deps,

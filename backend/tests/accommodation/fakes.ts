@@ -126,11 +126,11 @@ export function makeAccommodationDeps(seed: {
   const rooms = memRepo(seed.rooms ?? [], "room");
   const buses = memRepo(seed.buses ?? [], "bus");
   const travelGroups = memRepo(seed.travelGroups ?? [], "tg");
-  const overrides = memRepo([], "ovr");
+  const overrides = memRepo<Row>([], "ovr");
   const placements = memRepo(seed.placements ?? [], "gp");
   const busAssignments = memRepo(seed.busAssignments ?? [], "ba");
   const roomAssignments = memRepo(seed.roomAssignments ?? [], "ra");
-  const runs = memRepo([], "run");
+  const runs = memRepo<Row>([], "run");
   const logistics = memRepo(seed.logistics ?? [], "log");
   const payments = memRepo(seed.payments ?? [], "pay");
 
