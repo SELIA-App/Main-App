@@ -14,6 +14,7 @@ const existing = {
   logtoSubject: "user-1",
   eventId: "11111111-1111-4111-8111-111111111111",
   participationRole: "parent",
+  schoolId: "00000000-0000-4000-8000-000000000003",
   region: "София-град",
   settlement: "София",
   tshirtSize: "m",
@@ -24,14 +25,14 @@ const existing = {
   payment: null,
 } as Registration;
 
-function dependencies() {
+function dependencies(current: Registration = existing) {
   let updateCalls = 0;
   const deps = {
     registrationRepository: {
-      findBySubjectAndEvent: async () => existing,
+      findBySubjectAndEvent: async () => current,
       update: async (_id: string, input: Partial<Registration>) => {
         updateCalls += 1;
-        return { ...existing, ...input };
+        return { ...current, ...input };
       },
     } as unknown as RegistrationRepository,
     transportOptionGroupRepository: {
@@ -72,5 +73,28 @@ describe("updateMyRegistrationFn required-field invariants", () => {
 
     expect(result?.tshirtSize).toBe("l");
     expect(updateCalls()).toBe(1);
+  });
+
+  test("makes a registration saved without a school pick one on its next edit", async () => {
+    const withoutSchool = { ...existing, schoolId: null } as Registration;
+    const { deps, updateCalls } = dependencies(withoutSchool);
+
+    await expect(
+      updateMyRegistrationFn(
+        { subject: "user-1", eventId: existing.eventId, input: { tshirtSize: "l" } },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(InvalidRegistrationUpdateError);
+    expect(updateCalls()).toBe(0);
+
+    const result = await updateMyRegistrationFn(
+      {
+        subject: "user-1",
+        eventId: existing.eventId,
+        input: { tshirtSize: "l", schoolId: "00000000-0000-4000-8000-000000000003" },
+      },
+      deps,
+    );
+    expect(result?.schoolId).toBe("00000000-0000-4000-8000-000000000003");
   });
 });

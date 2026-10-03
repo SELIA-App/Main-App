@@ -196,8 +196,7 @@ export function buildPayload(
     payload.subcategoryId = resolveSubcategory(payload.grade, subcategories)?.id;
   }
 
-  if (me.role === 'student' || me.role === 'teacher' || me.role === 'director')
-    payload.schoolId = me.school;
+  payload.schoolId = me.school;
 
   if (accommodation.type === 'organized')
     payload.diet = accommodation.food;

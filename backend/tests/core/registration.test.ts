@@ -30,9 +30,7 @@ const completeRegistration = (participationRole: string) => ({
   tshirtGender: "female",
   transportationType: "personal",
   accommodationType: "personal",
-  ...(participationRole === "teacher" || participationRole === "director"
-    ? { schoolId: "00000000-0000-4000-8000-000000000003" }
-    : {}),
+  schoolId: "00000000-0000-4000-8000-000000000003",
 });
 
 describe("registration required-field validation", () => {
@@ -57,6 +55,25 @@ describe("registration required-field validation", () => {
           completeRegistration(participationRole),
         ).success,
       ).toBe(true);
+    },
+  );
+
+  test.each(["student", "teacher", "director", "parent", "chaperone", "driver"])(
+    "requires a school for a %s",
+    (participationRole) => {
+      const input = {
+        ...(participationRole === "student"
+          ? studentRegistration
+          : completeRegistration(participationRole)),
+      } as Record<string, unknown>;
+      delete input.schoolId;
+      const result = registrationFormSchema.safeParse(input);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.path)).toContainEqual([
+          "schoolId",
+        ]);
+      }
     },
   );
 

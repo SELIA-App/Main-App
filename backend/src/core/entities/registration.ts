@@ -312,13 +312,6 @@ function requireCategoryForStudents(
       message: "Grade is required for students",
     });
   }
-  if (!value.schoolId) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["schoolId"],
-      message: "School is required for students",
-    });
-  }
   if (!value.guardianType) {
     ctx.addIssue({
       code: "custom",
@@ -363,20 +356,17 @@ function requireCategoryForStudents(
   }
 }
 
-function requireSchoolForSchoolRoles(
-  value: { participationRole: ParticipationRole; schoolId?: unknown },
+// Every role picks a school: students and staff their own, accompanying roles
+// (parent, chaperone, driver) the school they travel with.
+function requireSchool(
+  value: { schoolId?: unknown },
   ctx: z.RefinementCtx,
 ): void {
-  if (
-    value.participationRole !== "teacher" &&
-    value.participationRole !== "director"
-  )
-    return;
   if (!value.schoolId) {
     ctx.addIssue({
       code: "custom",
       path: ["schoolId"],
-      message: "School is required for teachers and directors",
+      message: "School is required",
     });
   }
 }
@@ -545,7 +535,7 @@ export const registrationFormSchema = registrationFormBaseSchema
     accommodationType: accommodationTypeSchema,
   })
   .superRefine(requireCategoryForStudents)
-  .superRefine(requireSchoolForSchoolRoles)
+  .superRefine(requireSchool)
   .superRefine(requireAccommodationDetails)
   .superRefine(requirePaymentForSelectedServices)
   .superRefine(requireGrantSources)
