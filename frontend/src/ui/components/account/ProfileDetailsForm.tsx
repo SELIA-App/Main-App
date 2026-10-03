@@ -173,6 +173,8 @@ export function ProfileDetailsForm({
             name="birthdate"
             label="Рождена дата"
             className="account-profile-input"
+            nonEditable
+            description="Ако данните за рождената дата са сгрешени, свържете се с нас"
           />
           <FormField
             control={form.control}
