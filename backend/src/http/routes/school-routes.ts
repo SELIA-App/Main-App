@@ -30,9 +30,9 @@ const adminScope = "Requires scope `manage:events`.";
 
 /**
  * School reference data, used across registration and admin catalog.
- *  - `GET /schools/cities` returns distinct active { settlement, region } pairs.
- *  - `GET /schools/types` returns all school classification types.
- *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`).
+ *  - `GET /schools/cities` returns distinct active { settlement, region } pairs (authenticated).
+ *  - `GET /schools/types` returns all school classification types (admin only).
+ *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`) (authenticated).
  *  - `POST /schools` creates a new school entry (admin only).
  *  - `PATCH /schools/:id` updates an existing school entry (admin only).
  */
@@ -44,9 +44,11 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List distinct cities",
         description:
-          "Distinct { settlement, region } pairs that power the city selector. Public.",
+          "Distinct { settlement, region } pairs that power the city selector.",
+        security: bearer,
         responses: {
           200: envelope("Cities", "cities", z.array(schoolCitySchema)),
+          401: errors[401](),
         },
       }),
       async (c) => {
@@ -83,9 +85,11 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List schools",
         description:
-          "School catalog, optionally filtered by region, city, search query, or operation status. Public.",
+          "School catalog, optionally filtered by region, city, search query, or operation status.",
+        security: bearer,
         responses: {
           200: envelope("Schools", "schools", z.array(schoolSchema)),
+          401: errors[401](),
         },
       }),
       validateQuery(

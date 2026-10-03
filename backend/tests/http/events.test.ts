@@ -238,8 +238,10 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(eventOwnedSubs).toHaveLength(1);
     expect(eventOwnedSubs[0]!.name).toBe("8–9 клас");
 
-    // Fetch categories via public route
-    const catRes = await app.request(`/api/events/${body.event.id}/categories`);
+    // Fetch categories via authenticated route
+    const catRes = await app.request(`/api/events/${body.event.id}/categories`, {
+      headers: { Authorization: "Bearer admin-token" },
+    });
     expect(catRes.status).toBe(200);
     const catBody = (await catRes.json()) as { categories: Category[] };
     expect(catBody.categories).toHaveLength(1);
@@ -404,24 +406,33 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(statistics.categories[0]!.name).toBe("Информатика"); // original copied name, not modified template
   });
 
-  test("GET /api/events/:id returns 400 for invalid UUID", async () => {
+  test("GET /api/events/:id returns 401 for anonymous caller and 400 for invalid UUID when authenticated", async () => {
     const { deps } = setupInMemoryEnv();
     const app = createTestApp(deps);
 
-    const res = await app.request("/api/events/not-a-valid-id");
+    const anonRes = await app.request("/api/events/not-a-valid-id");
+    expect(anonRes.status).toBe(401);
+
+    const res = await app.request("/api/events/not-a-valid-id", {
+      headers: { Authorization: "Bearer admin-token" },
+    });
     expect(res.status).toBe(400);
     const body = (await res.json()) as { message: string };
     expect(body.message).toBe("Invalid route parameters");
   });
 
-  test("GET /api/events/:eventId/categories returns 400 for invalid UUID", async () => {
+  test("GET /api/events/:eventId/categories returns 401 for anonymous caller and 400 for invalid UUID when authenticated", async () => {
     const { deps } = setupInMemoryEnv();
     const app = createTestApp(deps);
 
-    const res = await app.request("/api/events/not-a-valid-id/categories");
+    const anonRes = await app.request("/api/events/not-a-valid-id/categories");
+    expect(anonRes.status).toBe(401);
+
+    const res = await app.request("/api/events/not-a-valid-id/categories", {
+      headers: { Authorization: "Bearer admin-token" },
+    });
     expect(res.status).toBe(400);
     const body = (await res.json()) as { message: string };
     expect(body.message).toBe("Invalid route parameters");
   });
-
 });

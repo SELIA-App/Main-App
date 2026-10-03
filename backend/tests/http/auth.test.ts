@@ -56,7 +56,9 @@ function buildApp() {
 
   app.get("/health", (c) => c.text("ok")); // public (allowlist)
   app.get("/events", (c) => c.text("ok")); // public (allowlist)
-  app.get("/events/:id", (c) => c.text("ok")); // public (allowlist)
+  app.get("/events/:id/statistics", (c) => c.text("ok")); // public (allowlist)
+  app.options("/events/:id/statistics", (c) => c.text("ok")); // public (allowlist)
+  app.get("/events/:id", (c) => c.text("ok")); // protected by the gate only
   app.get("/me", (c) => c.text("ok")); // protected by the gate only
   app.get("/registrations/:id", requireScopes("read:registrations"), (c) =>
     c.text("ok"),
@@ -80,11 +82,15 @@ describe("auth gate (default-deny)", () => {
   test("allows public routes without a token", async () => {
     expect((await app.request("/health")).status).toBe(200);
     expect((await app.request("/events")).status).toBe(200);
-    expect((await app.request("/events/e1")).status).toBe(200);
+    expect((await app.request("/events/e1/statistics")).status).toBe(200);
+    expect(
+      (await app.request("/events/e1/statistics", { method: "OPTIONS" })).status,
+    ).toBe(200);
   });
 
   test("denies a non-public route without a token (401)", async () => {
     expect((await app.request("/me")).status).toBe(401);
+    expect((await app.request("/events/e1")).status).toBe(401);
     expect((await app.request("/registrations/r1")).status).toBe(401);
   });
 

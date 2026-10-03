@@ -43,6 +43,8 @@ const deleteScope = "Requires scope `delete:events`.";
  *
  * Public:
  *   - GET  /events                        List open events
+ *
+ * Authenticated:
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
  *
@@ -79,16 +81,20 @@ export function eventRoutes(dependencies: ServerDependencies) {
         },
       )
 
+      // --- Authenticated ---
+
       .get(
         "/events/:id",
         describeRoute({
           tags: [Tags.events],
           summary: "Get an event",
-          description: "Public.",
+          description: "Get one event by ID.",
+          security: bearer,
           parameters: [pathParam("id", "Event id.")],
           responses: {
             200: envelope("The event", "event", eventSchema),
             400: errors[400]("Invalid route parameters"),
+            401: errors[401](),
             404: errors[404]("Event"),
           },
         }),
@@ -111,11 +117,13 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events, Tags.categories],
           summary: "List an event's categories",
-          description: "Public.",
+          description: "List categories for an event.",
+          security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
             200: envelope("Categories", "categories", z.array(categorySchema)),
             400: errors[400]("Invalid route parameters"),
+            401: errors[401](),
           },
         }),
         validateParam(z.object({ eventId: z.string().uuid() })),
