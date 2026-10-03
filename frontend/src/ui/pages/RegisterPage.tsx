@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
-import { useMyRegistration, useRegisterForEvent } from '@/application/registrations';
+import { useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
 import {
   type PaymentInfo,
   type RegistrationForm,
@@ -56,26 +56,26 @@ export function RegisterPage() {
   const events = useEvents(isAuthenticated);
   const { eventId } = registerRoute.useParams();
   const isValidUuid = UUID_REGEX.test(eventId);
-  const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);
+  const myRegs = useMyRegistrations(isAuthenticated);
 
   const selectedEvent = isValidUuid ? (events.data ?? []).find(ev => ev.id === eventId) : null;
 
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
     login();
-  }, [isAuthLoading, isAuthenticated, login]);
+  }, [isAuthLoading, isAuthenticated]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
-  const existing = isAuthenticated ? (myReg.data ?? null) : null;
+  const existing = isAuthenticated
+    ? (myRegs.data.find(r => r.event.id === eventId)?.registration ?? null)
+    : null;
   useEffect(() => {
-    if (isAuthLoading || !isAuthenticated) return;
-
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
       return;
     }
 
-    if (!events.isLoading) {
+    if (!events.isLoading && !myRegs.isLoading) {
       if (!isValidUuid || !selectedEvent) {
         toast.error('Събитието не съществува или регистрацията не е активна.');
         navigate({ to: '/me', replace: true });
@@ -91,9 +91,9 @@ export function RegisterPage() {
         navigate({ to: '/me', replace: true });
       }
     }
-  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, isAuthenticated, isAuthLoading, navigate]);
+  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, myRegs.isLoading, navigate]);
 
-  if (isAuthLoading || !isAuthenticated || events.isLoading) {
+  if (events.isLoading || myRegs.isLoading) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
@@ -177,13 +177,16 @@ export function buildPayload(
   subcategories: SubcategoryDto[],
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
+  const isDriver = me.role === 'driver';
+
   const payload: RegistrationForm = {
     participationRole: me.role!,
     region: cities.find(c => c.settlement === me.city)?.region ?? '',
     settlement: me.city ?? '',
     tshirtSize: me.shirt.size!,
     tshirtGender: me.shirt.gender!,
-    transportationType: transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
+    transportationType:
+      isDriver || transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
     accommodationType: accommodation.type!
   };
 
@@ -240,10 +243,10 @@ export function buildPayload(
     paymentPayload.invoiceDetails = value.invoiceDetails;
   };
 
-  if (transport.type !== 'personal' || accommodation.type !== 'personal') {
+  if (payload.transportationType !== 'personal' || accommodation.type !== 'personal') {
     payload.payment = {};
 
-    if (transport.type === 'personal') updatePaymentPayload('accommodation');
+    if (payload.transportationType === 'personal') updatePaymentPayload('accommodation');
     else if (accommodation.type === 'personal') updatePaymentPayload('transport');
     else if (payment.type === 'unified') updatePaymentPayload('all');
     else {
@@ -293,7 +296,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       loadDraft(eventId) ?? {
         profile: { name: {} },
         me: { shirt: {} },
-        chaperone: { },
+        chaperone: {},
         accommodation: {},
         transport: {},
         payment: {
@@ -307,6 +310,15 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
   const form = useForm({ defaultValues: formInitialValue, mode: 'onChange', reValidateMode: 'onChange' });
   const value = useWatch({ control: form.control }) as RegistrationFormValue;
+
+  useEffect(() => {
+    if (value.me?.role !== 'driver' || value.transport?.type === 'personal') return;
+
+    form.setValue('transport.type', 'personal', {
+      shouldDirty: true,
+      shouldValidate: true
+    });
+  }, [form, value.me?.role, value.transport?.type]);
 
   const register = useRegisterForEvent(eventId);
 
@@ -555,7 +567,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return <Skeleton className='w-full h-100' />;
 
   return (
-    <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
+      <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
       <div className='registration-wizard-body flex min-h-[42rem] flex-col lg:flex-row'>
         <aside className='registration-steps p-6 lg:w-64 lg:shrink-0'>
           <div className='mb-7 pb-1'>

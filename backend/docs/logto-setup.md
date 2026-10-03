@@ -53,22 +53,31 @@ indicator is an identifier, not a URL that must resolve.
 
 ## Access model (important)
 
-Not everything is scope-gated. The endpoints fall into three tiers:
+Not everything is scope-gated. The endpoints fall into four tiers:
 
-- **Public (no token):** the open-event catalog (`GET /events`, `GET /events/:id`,
-  `GET /events/:id/categories`, `GET /events/:id/transport-options`),
-  participant statistics — confirmed **and** waitlisted — for open and closed
-  events (`GET /events/:idOrSlug/statistics`),
-  `GET /schools`, and the API docs
+- **Public (no token):** participant statistics — confirmed **and** waitlisted —
+  for open and closed events (`GET /events/:idOrSlug/statistics`),
+  infrastructure health probes (`GET /health`), and the API docs
   (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
   scope, no role.
 - **Any logged-in user (no scope):** self-registration
-  (`POST /events/:id/registrations`) and cancellation of their own registration
-  during the registration period (`POST /events/:id/registrations/me/cancel`).
+  (`POST /events/:id/registrations`), cancellation of their own registration
+  during the registration period (`POST /events/:id/registrations/me/cancel`),
+  and Bulgarian company lookup for invoice generation
+  (`GET /invoice/company-details/:companyEik`).
   Being an authenticated **user** principal is enough (service/M2M tokens are
   rejected). **Participants need no Logto role.**
+- **Authenticated principal (default auth gate, no specific scope):**
+  open event catalog, event reference data, category templates, and logistics questions
+  needed during the authenticated registration wizard and operational views:
+  `GET /events`, `GET /events/:id`, `GET /events/:eventId/categories`,
+  `GET /categories/:categoryId/subcategories`,
+  `GET /events/:eventId/transport-options`, `GET /schools`, and
+  `GET /schools/cities`.
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
-  Specifically, `GET /accounts/empty` is available to any principal with
+  Specifically, administrative catalog templates (`GET /event-types`, `GET /event-types/:typeId/categories`,
+  `POST/PATCH/DELETE /event-types/*`, `POST /schools`, `PATCH /schools/:id`) require `manage:events`.
+  `GET /accounts/empty` is available to any principal with
   `manage:events` or `manage:registrations`; it excludes subjects registered as
   participants or guardians, including cancelled registrations, and all users
   holding any Logto user role.
@@ -117,7 +126,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
 | `read:audit` | Browse the audit trail of write requests (`GET /audit-log`). |
 
-(The event/category/school catalog is public — no `read:events` scope exists.)
+(Reading events requires an authenticated principal — no special administrative scope is needed.)
 
 Authentication is **global and default-deny**: one middleware verifies the
 token once, then a gate rejects any route that is not on an explicit public

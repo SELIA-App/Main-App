@@ -66,7 +66,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "List open events",
           description:
-            "Catalog of events currently open for registration. Requires authentication.",
+            "Catalog of events currently open for registration.",
           security: bearer,
           responses: {
             200: envelope("Open events", "events", z.array(eventSchema)),
@@ -86,7 +86,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Get an event",
-          description: "Requires authentication.",
+          description: "Get one event by ID.",
           security: bearer,
           parameters: [pathParam("id", "Event id.")],
           responses: {
@@ -115,7 +115,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events, Tags.categories],
           summary: "List an event's categories",
-          description: "Requires authentication.",
+          description: "List categories for an event.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {

@@ -56,7 +56,7 @@ const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/health$/ },
   { method: "GET", path: /^\/openapi\.json$/ },
   { method: "GET", path: /^\/docs$/ },
-  // Public statistics endpoint for external landing embedding.
+  // Public participant statistics.
   { method: "GET", path: /^\/events\/[^/]+\/statistics$/ },
   { method: "OPTIONS", path: /^\/events\/[^/]+\/statistics$/ },
 ];

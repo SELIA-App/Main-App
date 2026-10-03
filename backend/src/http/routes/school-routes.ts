@@ -28,10 +28,10 @@ const adminScope = "Requires scope `manage:events`.";
 
 /**
  * School reference data, used across registration and admin catalog.
- *  - `GET /schools/cities` returns distinct active { settlement, region } pairs (requires authentication).
+ *  - `GET /schools/cities` returns distinct active { settlement, region } pairs (authenticated).
  *  - `GET /schools/types` returns the distinct school types in use (admin only).
  *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`);
- *    `includeId` also returns that school regardless of the filters (requires authentication).
+ *    `includeId` also returns that school regardless of the filters (authenticated).
  *  - `POST /schools` creates a new school entry (admin only).
  *  - `PATCH /schools/:id` updates an existing school entry (admin only).
  */
@@ -43,7 +43,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List distinct cities",
         description:
-          "Distinct { settlement, region } pairs that power the city selector. Requires authentication.",
+          "Distinct { settlement, region } pairs that power the city selector.",
         security: bearer,
         responses: {
           200: envelope("Cities", "cities", z.array(schoolCitySchema)),
@@ -82,7 +82,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List schools",
         description:
-          "School catalog, optionally filtered by region, city, search query, or operation status. `includeId` also returns that school regardless of the filters (e.g. a participant's current school that has since been closed). Requires authentication.",
+          "School catalog, optionally filtered by region, city, search query, or operation status. `includeId` also returns that school regardless of the filters (e.g. a participant's current school that has since been closed).",
         security: bearer,
         responses: {
           200: envelope("Schools", "schools", z.array(schoolSchema)),

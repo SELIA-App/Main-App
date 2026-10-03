@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  areIdentifierValuesEqual,
   toLogtoIdentifierValue,
   type AccountIdentifierType,
 } from "@/core/entities";
@@ -24,12 +25,14 @@ export function IdentifierChangeDialog({
   open,
   onOpenChange,
   type,
+  currentValue,
   identityVerificationRecordId,
   onChanged,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: AccountIdentifierType;
+  currentValue: string | null;
   identityVerificationRecordId: string;
   onChanged: () => void | Promise<void>;
 }) {
@@ -56,12 +59,17 @@ export function IdentifierChangeDialog({
   const isValid = isEmail
     ? EMAIL_PATTERN.test(displayValue)
     : E164_PHONE_PATTERN.test(displayValue);
+  const matchesCurrentValue =
+    currentValue !== null &&
+    areIdentifierValuesEqual({ type, first: value, second: currentValue });
+  const canSendCode = isValid && !matchesCurrentValue;
 
   function fail({ reason, fallback }: { reason: unknown; fallback: string }) {
     setError(reason instanceof ApiError ? reason.message : fallback);
   }
 
   async function sendCode() {
+    if (!canSendCode || newVerificationId) return;
     setBusy(true);
     setError(null);
     try {
@@ -136,7 +144,7 @@ export function IdentifierChangeDialog({
               onChange={(event) => setValue(event.target.value)}
               onKeyDown={(event) =>
                 event.key === "Enter" &&
-                isValid &&
+                canSendCode &&
                 !newVerificationId &&
                 sendCode()
               }
@@ -146,6 +154,10 @@ export function IdentifierChangeDialog({
             <p className="text-sm text-destructive">
               Въведете валиден{" "}
               {isEmail ? "имейл адрес" : "телефон в международен формат"}.
+            </p>
+          ) : matchesCurrentValue ? (
+            <p className="text-sm text-destructive">
+              Новият {isEmail ? "имейл" : "телефон"} съвпада с текущия.
             </p>
           ) : null}
           {newVerificationId ? (
@@ -179,7 +191,7 @@ export function IdentifierChangeDialog({
               {busy ? "Потвърждаване…" : "Потвърди и запази"}
             </Button>
           ) : (
-            <Button onClick={sendCode} disabled={busy || !isValid}>
+            <Button onClick={sendCode} disabled={busy || !canSendCode}>
               {busy ? "Изпращане…" : "Изпрати код"}
             </Button>
           )}

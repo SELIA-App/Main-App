@@ -236,7 +236,7 @@ function getDetailSections(
     if (paymentInfo.invoiceDetails != null)
       paymentSection.rows.push(
         { label: 'Фактура - ЕИК', value: paymentInfo.invoiceDetails.eik ?? '-' },
-        { label: 'Фактура - Име на фирма', value: paymentInfo.invoiceDetails.name ?? '-' },
+        { label: 'Фактура - Има на фирма', value: paymentInfo.invoiceDetails.name ?? '-' },
         { label: 'Фактура - Адрес на фирма', value: paymentInfo.invoiceDetails.address ?? '-' },
         { label: 'Фактура - МОЛ', value: paymentInfo.invoiceDetails.mol ?? '-' },
         { label: 'Фактура - ДДС номер', value: paymentInfo.invoiceDetails.vat ?? '-' }

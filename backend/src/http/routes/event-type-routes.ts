@@ -29,13 +29,12 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-/** Every write here needs the `manage:events` admin scope. */
+/** All operations here need the `manage:events` admin scope. */
 const adminScope = "Requires scope `manage:events`.";
 
 /**
  * Event types + their categories.
- * - Authenticated reads (reference data used by admin and the register flow).
- * - Admin writes (`manage:events`).
+ * Administrative template data: all operations require `manage:events`.
  */
 export function eventTypeRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
@@ -44,14 +43,15 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.eventTypes],
         summary: "List event types",
-        description:
-          "Reference data used by the admin and register flows. Requires authentication.",
+        description: adminScope,
         security: bearer,
         responses: {
           200: envelope("Event types", "eventTypes", z.array(eventTypeSchema)),
           401: errors[401](),
+          403: errors[403](),
         },
       }),
+      requireScopes("manage:events"),
       async (c) => {
         const eventTypes = await listEventTypesFn({
           eventTypeRepository: dependencies.eventTypeRepository,
@@ -143,15 +143,16 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.eventTypes],
         summary: "List an event type's category templates",
-        description:
-          "Reference data (register flow + admin). Requires authentication.",
+        description: adminScope,
         security: bearer,
         parameters: [pathParam("typeId", "Event type id.")],
         responses: {
           200: envelope("Categories", "categories", z.array(categorySchema)),
           401: errors[401](),
+          403: errors[403](),
         },
       }),
+      requireScopes("manage:events"),
       async (c) => {
         const categories = await listCategoriesByEventTypeFn(
           { eventTypeId: c.req.param("typeId") },
