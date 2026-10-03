@@ -41,7 +41,7 @@ const deleteScope = "Requires scope `delete:events`.";
 /**
  * Event catalog and lifecycle routes.
  *
- * Public:
+ * Authenticated:
  *   - GET  /events                        List open events
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
@@ -58,7 +58,7 @@ const deleteScope = "Requires scope `delete:events`.";
 export function eventRoutes(dependencies: ServerDependencies) {
   return (
     new Hono<AppEnv>()
-      // --- Public ---
+      // --- Authenticated ---
 
       .get(
         "/events",
@@ -66,9 +66,11 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "List open events",
           description:
-            "Public catalog of events currently open for registration.",
+            "Catalog of events currently open for registration.",
+          security: bearer,
           responses: {
             200: envelope("Open events", "events", z.array(eventSchema)),
+            401: errors[401](),
           },
         }),
         async (c) => {
@@ -84,11 +86,13 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Get an event",
-          description: "Public.",
+          description: "Get one event by ID.",
+          security: bearer,
           parameters: [pathParam("id", "Event id.")],
           responses: {
             200: envelope("The event", "event", eventSchema),
             400: errors[400]("Invalid route parameters"),
+            401: errors[401](),
             404: errors[404]("Event"),
           },
         }),
@@ -111,11 +115,13 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events, Tags.categories],
           summary: "List an event's categories",
-          description: "Public.",
+          description: "List categories for an event.",
+          security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
             200: envelope("Categories", "categories", z.array(categorySchema)),
             400: errors[400]("Invalid route parameters"),
+            401: errors[401](),
           },
         }),
         validateParam(z.object({ eventId: z.string().uuid() })),

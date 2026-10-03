@@ -1,9 +1,13 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { LogIn } from "lucide-react";
 import { useEvents } from "@/application/events";
+import { Button } from "@/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/card";
+import { EmptyState } from "@/ui/components/ui/empty-state";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useAuth } from "@/ui/hooks/useAuth";
 
 /**
  * Entry point for the module. Legacy had a single implicit event, so this screen
@@ -15,7 +19,8 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
  * event staff work this console against day-of is the one marked `"open"`.
  */
 export function EventPickerPage() {
-  const events = useEvents();
+  const { isAuthenticated, login } = useAuth();
+  const events = useEvents(isAuthenticated);
   const navigate = useNavigate();
   const open = (events.data ?? []).filter((e) => e.status === "open");
 
@@ -28,6 +33,19 @@ export function EventPickerPage() {
       });
     }
   }, [open, navigate]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12">
+        <EmptyState
+          icon={LogIn}
+          title="Влезте в акаунта си"
+          description="За да достъпите оперативната конзола за настаняване и логистика, влезте в акаунта си."
+          action={<Button onClick={() => login("/accommodation")}>Вход</Button>}
+        />
+      </div>
+    );
+  }
 
   if (events.isLoading) {
     return <Skeleton className="h-40 w-full" />;

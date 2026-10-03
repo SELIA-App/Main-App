@@ -34,7 +34,7 @@ const adminScope = "Requires scope `manage:events`.";
 
 /**
  * Category edit/delete + subcategories (grade brackets).
- * - Public: list a category's subcategories (register flow).
+ * - Authenticated: list a category's subcategories.
  * - Admin (`manage:events`): edit/delete categories, manage subcategories.
  */
 export function categoryRoutes(dependencies: ServerDependencies) {
@@ -107,7 +107,8 @@ export function categoryRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.categories],
         summary: "List a category's subcategories",
-        description: "Grade brackets used by the register flow. Public.",
+        description: "Grade brackets for a category.",
+        security: bearer,
         parameters: [pathParam("categoryId", "Category id.")],
         responses: {
           200: envelope(
@@ -115,6 +116,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
             "subcategories",
             z.array(subcategorySchema),
           ),
+          401: errors[401](),
         },
       }),
       async (c) => {
