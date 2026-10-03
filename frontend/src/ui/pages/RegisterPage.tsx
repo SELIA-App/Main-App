@@ -175,13 +175,16 @@ export function buildPayload(
   subcategories: SubcategoryDto[],
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
+  const isDriver = me.role === 'driver';
+
   const payload: RegistrationForm = {
     participationRole: me.role!,
     region: cities.find(c => c.settlement === me.city)?.region ?? '',
     settlement: me.city ?? '',
     tshirtSize: me.shirt.size!,
     tshirtGender: me.shirt.gender!,
-    transportationType: transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
+    transportationType:
+      isDriver || transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
     accommodationType: accommodation.type!
   };
 
@@ -238,10 +241,10 @@ export function buildPayload(
     paymentPayload.invoiceDetails = value.invoiceDetails;
   };
 
-  if (transport.type !== 'personal' || accommodation.type !== 'personal') {
+  if (payload.transportationType !== 'personal' || accommodation.type !== 'personal') {
     payload.payment = {};
 
-    if (transport.type === 'personal') updatePaymentPayload('accommodation');
+    if (payload.transportationType === 'personal') updatePaymentPayload('accommodation');
     else if (accommodation.type === 'personal') updatePaymentPayload('transport');
     else if (payment.type === 'unified') updatePaymentPayload('all');
     else {
@@ -305,6 +308,15 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
   const form = useForm({ defaultValues: formInitialValue, mode: 'onChange', reValidateMode: 'onChange' });
   const value = useWatch({ control: form.control }) as RegistrationFormValue;
+
+  useEffect(() => {
+    if (value.me?.role !== 'driver' || value.transport?.type === 'personal') return;
+
+    form.setValue('transport.type', 'personal', {
+      shouldDirty: true,
+      shouldValidate: true
+    });
+  }, [form, value.me?.role, value.transport?.type]);
 
   const register = useRegisterForEvent(eventId);
 

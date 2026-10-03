@@ -56,6 +56,14 @@ export async function createRegistrationFn(
   dependencies: Dependencies,
 ): Promise<Registration> {
   const { subject, eventId, form, now = new Date() } = payload;
+  const normalizedForm =
+    form.participationRole === "driver"
+      ? {
+          ...form,
+          transportationType: "personal" as const,
+          transportationOptions: null,
+        }
+      : form;
   const {
     registrationRepository,
     eventRepository,
@@ -80,8 +88,8 @@ export async function createRegistrationFn(
   await assertTransportOptionsFn(
     {
       eventId,
-      transportationType: form.transportationType,
-      transportationOptions: form.transportationOptions,
+      transportationType: normalizedForm.transportationType,
+      transportationOptions: normalizedForm.transportationOptions,
     },
     { transportOptionGroupRepository },
   );
@@ -109,7 +117,7 @@ export async function createRegistrationFn(
   // lost race into the same 409 instead of leaking a 500.
   try {
     return await registrationRepository.create({
-      ...form,
+      ...normalizedForm,
       logtoSubject: subject,
       eventId,
       code,

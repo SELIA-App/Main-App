@@ -810,6 +810,7 @@ export const getRegistrationFormFields = (
       label: 'Транспорт',
       name: 'transport',
       className: 'grid gap-4 sm:grid-cols-1',
+      hidden: value.me.role === 'driver',
       fields: [
         {
           type: FormFieldType.RadioCard,
