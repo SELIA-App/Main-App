@@ -34,7 +34,7 @@ export function useRegisterForEvent(eventId: string) {
  * Avoids N fan-out requests and false 404s for events the user hasn't registered for.
  */
 export function useMyRegistrations(enabled = true) {
-  const events = useEvents(enabled);
+  const events = useEvents();
   const myRegs = useQuery({
     queryKey: qk.myRegistrations,
     queryFn: () => gateways.registrations.listMine(),
