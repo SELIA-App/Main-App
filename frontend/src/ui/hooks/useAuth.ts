@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { useLogto } from "@logto/react";
 
 const RETURN_KEY = "postLoginRedirect";
@@ -11,35 +10,26 @@ const RETURN_KEY = "postLoginRedirect";
 export function useAuth() {
   const { isAuthenticated, isLoading, signIn, signOut } = useLogto();
 
-  const rememberReturnTo = useCallback((returnTo?: string) => {
+  const rememberReturnTo = (returnTo?: string) => {
     const target =
       returnTo ?? window.location.pathname + window.location.search;
     sessionStorage.setItem(RETURN_KEY, target);
-  }, []);
+  };
 
-  const login = useCallback(
-    (returnTo?: string) => {
-      rememberReturnTo(returnTo);
-      signIn(`${window.location.origin}/callback`);
-    },
-    [rememberReturnTo, signIn],
-  );
+  const login = (returnTo?: string) => {
+    rememberReturnTo(returnTo);
+    signIn(`${window.location.origin}/callback`);
+  };
 
-  const register = useCallback(
-    (returnTo?: string) => {
-      rememberReturnTo(returnTo);
-      signIn({
-        redirectUri: `${window.location.origin}/callback`,
-        firstScreen: "register",
-      });
-    },
-    [rememberReturnTo, signIn],
-  );
+  const register = (returnTo?: string) => {
+    rememberReturnTo(returnTo);
+    signIn({
+      redirectUri: `${window.location.origin}/callback`,
+      firstScreen: "register",
+    });
+  };
 
-  const logout = useCallback(
-    () => signOut(window.location.origin),
-    [signOut],
-  );
+  const logout = () => signOut(window.location.origin);
 
   return { isAuthenticated, isLoading, login, register, logout };
 }

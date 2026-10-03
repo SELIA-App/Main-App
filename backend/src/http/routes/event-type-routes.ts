@@ -34,7 +34,7 @@ const adminScope = "Requires scope `manage:events`.";
 
 /**
  * Event types + their categories.
- * - Authenticated reads (reference data used by admin and the register flow).
+ * - Public reads (reference data used by admin and the register flow).
  * - Admin writes (`manage:events`).
  */
 export function eventTypeRoutes(dependencies: ServerDependencies) {
@@ -45,11 +45,9 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         tags: [Tags.eventTypes],
         summary: "List event types",
         description:
-          "Reference data used by the admin and register flows. Requires authentication.",
-        security: bearer,
+          "Reference data used by the admin and register flows. Public.",
         responses: {
           200: envelope("Event types", "eventTypes", z.array(eventTypeSchema)),
-          401: errors[401](),
         },
       }),
       async (c) => {
@@ -143,13 +141,10 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.eventTypes],
         summary: "List an event type's category templates",
-        description:
-          "Reference data (register flow + admin). Requires authentication.",
-        security: bearer,
+        description: "Reference data (register flow + admin). Public.",
         parameters: [pathParam("typeId", "Event type id.")],
         responses: {
           200: envelope("Categories", "categories", z.array(categorySchema)),
-          401: errors[401](),
         },
       }),
       async (c) => {

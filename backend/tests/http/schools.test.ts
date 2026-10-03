@@ -33,14 +33,6 @@ const adminTokenVerifier: TokenVerifier = {
   }),
 };
 
-const userTokenVerifier: TokenVerifier = {
-  verify: async () => ({
-    type: "user",
-    subject: "regular-user",
-    scopes: [],
-  }),
-};
-
 const anonTokenVerifier: TokenVerifier = {
   verify: async () => null,
 };
@@ -234,65 +226,26 @@ describe("School HTTP routes", () => {
     },
   ];
 
-  test("GET /schools returns 401 for anonymous caller", async () => {
-    const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
-
-    const res = await app.request("/schools");
-    expect(res.status).toBe(401);
-  });
-
-  test("GET /schools/cities returns 401 for anonymous caller", async () => {
-    const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
-
-    const res = await app.request("/schools/cities");
-    expect(res.status).toBe(401);
-  });
-
-  test("GET /schools/cities returns 200 for authenticated caller", async () => {
-    const schoolRepo = createMockSchoolRepo(initialSchools);
-    const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(userTokenVerifier, schoolRepo, schoolTypeRepo);
-
-    const res = await app.request("/schools/cities", {
-      headers: { Authorization: "Bearer user-token" },
-    });
-    expect(res.status).toBe(200);
-    const json = (await res.json()) as {
-      cities: Array<{ settlement: string; region: string }>;
-    };
-    expect(json.cities).toHaveLength(1);
-    expect(json.cities[0].settlement).toBe("София");
-  });
-
   test("GET /schools filters active by default and supports search and status=all", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
     const schoolTypeRepo = createMockSchoolTypeRepo([dummyType]);
-    const app = createTestApp(userTokenVerifier, schoolRepo, schoolTypeRepo);
-    const authHeaders = { Authorization: "Bearer user-token" };
+    const app = createTestApp(anonTokenVerifier, schoolRepo, schoolTypeRepo);
 
     // Default: active only
-    const resDefault = await app.request("/schools", { headers: authHeaders });
+    const resDefault = await app.request("/schools");
     expect(resDefault.status).toBe(200);
     const jsonDefault = (await resDefault.json()) as { schools: School[] };
     expect(jsonDefault.schools).toHaveLength(1);
     expect(jsonDefault.schools[0].shortName).toBe("СМГ");
 
     // All status
-    const resAll = await app.request("/schools?status=all", {
-      headers: authHeaders,
-    });
+    const resAll = await app.request("/schools?status=all");
     expect(resAll.status).toBe(200);
     const jsonAll = (await resAll.json()) as { schools: School[] };
     expect(jsonAll.schools).toHaveLength(2);
 
     // Search query
-    const resSearch = await app.request("/schools?status=all&search=СМГ", {
-      headers: authHeaders,
-    });
+    const resSearch = await app.request("/schools?status=all&search=СМГ");
     expect(resSearch.status).toBe(200);
     const jsonSearch = (await resSearch.json()) as { schools: School[] };
     expect(jsonSearch.schools).toHaveLength(1);

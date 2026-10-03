@@ -17,7 +17,7 @@ import { isRegistrationOpen } from "@/ui/pages/participant/dashboard-data";
 export function DashboardPage() {
   const { isAuthenticated, login, register } = useAuth();
   const regs = useMyRegistrations(isAuthenticated);
-  const events = useEvents(isAuthenticated);
+  const events = useEvents();
   const now = useCurrentTime();
 
   if (!isAuthenticated) {
