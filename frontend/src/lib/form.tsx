@@ -231,13 +231,20 @@ export function FormFromField<T extends Record<string, any>>({
                 />
               </FormControl>
             ) : (
-              <Select value={f.value ?? ''} onValueChange={v => (f.onChange(v), clearDependentFields(field))}>
+              <Select
+                value={f.value ?? ''}
+                onValueChange={v => (f.onChange(v), clearDependentFields(field))}
+              >
                 <FormControl>
                   <SelectTrigger className={field.className}>
                     <SelectValue placeholder={field.placeholder} />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent className={floatingTextLabels ? 'registration-select-content' : undefined}>
+                <SelectContent
+                  position='popper'
+                  align='start'
+                  className={floatingTextLabels ? 'registration-select-content' : undefined}
+                >
                   {field.options.map(({ label, value }) => (
                     <SelectItem key={value as any} value={value as any}>
                       {label}
@@ -248,13 +255,20 @@ export function FormFromField<T extends Record<string, any>>({
             )
           ) : field.type === FormFieldType.RadioCard ? (
             field.collapseAfterSelection && f.value != null && f.value !== '' ? (
-              <Select value={f.value} onValueChange={v => (f.onChange(v), clearDependentFields(field))}>
+              <Select
+                value={f.value}
+                onValueChange={v => (f.onChange(v), clearDependentFields(field))}
+              >
                 <FormControl>
                   <SelectTrigger className={field.className}>
                     <SelectValue placeholder={field.label ?? 'Изберете…'} />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent className={floatingTextLabels ? 'registration-select-content' : undefined}>
+                <SelectContent
+                  position='popper'
+                  align='start'
+                  className={floatingTextLabels ? 'registration-select-content' : undefined}
+                >
                   {field.options.map(({ label, value }) => (
                     <SelectItem key={value as any} value={value as any}>
                       {label}
