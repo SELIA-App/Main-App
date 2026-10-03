@@ -107,6 +107,7 @@ export function getSchoolRepository(
         const q = filter.search.trim().toLowerCase();
         schools = schools.filter(
           (s) =>
+            (s.instid !== null && String(s.instid) === q) ||
             s.fullName.toLowerCase().includes(q) ||
             (s.shortName && s.shortName.toLowerCase().includes(q)) ||
             s.settlement.toLowerCase().includes(q) ||

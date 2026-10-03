@@ -129,15 +129,18 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           400: errors[400](),
           401: errors[401](),
           403: errors[403](),
+          409: errors[409]("Institution code (instid) already in use"),
         },
       }),
       requireScopes("manage:events"),
       validateJson(createSchoolInputSchema, "Invalid school data"),
       async (c) => {
-        const school = await createSchoolFn(c.req.valid("json"), {
-          schoolRepository: dependencies.schoolRepository,
-          schoolTypeRepository: dependencies.schoolTypeRepository,
-        });
+        // Read-then-write (instid uniqueness check) → serializable.
+        const input = c.req.valid("json");
+        const school = await dependencies.unitOfWork.run(
+          (scope) => createSchoolFn(input, scope),
+          { isolationLevel: "serializable" },
+        );
         return c.json({ school }, 201);
       },
     )
@@ -156,17 +159,17 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("School"),
+          409: errors[409]("Institution code (instid) already in use"),
         },
       }),
       requireScopes("manage:events"),
       validateJson(updateSchoolInputSchema, "Invalid school update data"),
       async (c) => {
-        const school = await updateSchoolFn(
-          { id: c.req.param("id"), input: c.req.valid("json") },
-          {
-            schoolRepository: dependencies.schoolRepository,
-            schoolTypeRepository: dependencies.schoolTypeRepository,
-          },
+        // Read-then-write (instid uniqueness check) → serializable.
+        const payload = { id: c.req.param("id"), input: c.req.valid("json") };
+        const school = await dependencies.unitOfWork.run(
+          (scope) => updateSchoolFn(payload, scope),
+          { isolationLevel: "serializable" },
         );
         if (!school) {
           return c.json({ message: "School not found" }, 404);

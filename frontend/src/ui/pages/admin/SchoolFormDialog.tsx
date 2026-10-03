@@ -56,6 +56,7 @@ export function SchoolFormDialog({
 }: SchoolFormDialogProps) {
   const isEdit = Boolean(school);
 
+  const [instid, setInstid] = useState("");
   const [fullName, setFullName] = useState("");
   const [shortName, setShortName] = useState("");
   const [region, setRegion] = useState("");
@@ -71,6 +72,7 @@ export function SchoolFormDialog({
     if (!open) return;
 
     if (school) {
+      setInstid(school.instid?.toString() ?? "");
       setFullName(school.fullName);
       setShortName(school.shortName ?? "");
       setRegion(school.region);
@@ -79,6 +81,7 @@ export function SchoolFormDialog({
       setTypeId(school.typeId);
       setOperationStatus(school.operationStatus);
     } else {
+      setInstid("");
       setFullName("");
       setShortName("");
       setRegion("");
@@ -100,6 +103,13 @@ export function SchoolFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const instidValue = Number(instid.trim());
+    if (!/^\d+$/.test(instid.trim()) || instidValue <= 0) {
+      setError(
+        "Моля, въведете валиден код по НЕИСПУО (цяло положително число).",
+      );
+      return;
+    }
     if (!fullName.trim()) {
       setError("Моля, въведете пълно наименование на училището.");
       return;
@@ -121,6 +131,7 @@ export function SchoolFormDialog({
       setLoading(true);
       setError(null);
       await onSubmit({
+        instid: instidValue,
         fullName: fullName.trim(),
         shortName: shortName.trim() || null,
         region: region.trim(),
@@ -157,6 +168,20 @@ export function SchoolFormDialog({
               {error}
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="school-instid">
+              Код по НЕИСПУО <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="school-instid"
+              inputMode="numeric"
+              placeholder="напр. 2206409"
+              value={instid}
+              onChange={(e) => setInstid(e.target.value)}
+              required
+            />
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="school-fullName">

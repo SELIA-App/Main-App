@@ -238,6 +238,8 @@ export const schools = pgTable(
   "schools",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Institution code from the national school registry (НЕИСПУО). */
+    instid: integer("instid").unique(),
     fullName: text("full_name").notNull(),
     shortName: text("short_name"),
     region: text("region").notNull(),

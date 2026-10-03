@@ -13,6 +13,8 @@ export interface SchoolTypeDto {
 
 export interface SchoolDto {
   id: string;
+  /** Institution code from the national school registry (НЕИСПУО). */
+  instid: number | null;
   fullName: string;
   shortName: string | null;
   region: string;
@@ -30,6 +32,7 @@ export interface SchoolCityDto {
 }
 
 export interface CreateSchoolDto {
+  instid: number;
   fullName: string;
   shortName?: string | null;
   region: string;
@@ -40,6 +43,7 @@ export interface CreateSchoolDto {
 }
 
 export interface UpdateSchoolDto {
+  instid?: number;
   fullName?: string;
   shortName?: string | null;
   region?: string;

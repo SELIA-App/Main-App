@@ -219,7 +219,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Търсене по име, кратко име, град..."
+                placeholder="Търсене по име, кратко име, град, код..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9"
@@ -277,6 +277,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-[110px]">Код по НЕИСПУО</TableHead>
               <TableHead className="min-w-[200px] max-w-[360px]">
                 Пълно наименование
               </TableHead>
@@ -297,6 +298,9 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
             {isLoading ? (
               Array.from({ length: 5 }).map((_, idx) => (
                 <TableRow key={idx}>
+                  <TableCell>
+                    <Skeleton className="h-5 w-16" />
+                  </TableCell>
                   <TableCell>
                     <Skeleton className="h-5 w-48" />
                   </TableCell>
@@ -320,7 +324,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
             ) : schoolsError ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="h-32 text-center text-destructive"
                 >
                   Училищата не можаха да бъдат заредени. Опитайте отново.
@@ -329,7 +333,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
             ) : paginatedSchools.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="h-32 text-center text-muted-foreground"
                 >
                   <Building2 className="mx-auto mb-2 h-8 w-8 opacity-40" />
@@ -353,6 +357,11 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
                     key={school.id}
                     className={!isActive ? "opacity-60 bg-muted/30" : undefined}
                   >
+                    <TableCell className="font-mono text-sm tabular-nums">
+                      {school.instid ?? (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell className="max-w-[360px] font-medium">
                       <div className="truncate" title={school.fullName}>
                         {school.fullName}

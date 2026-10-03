@@ -32,7 +32,15 @@ export type CreateSchoolTypeInput = z.infer<typeof createSchoolTypeInputSchema>;
 
 // --- School ---
 
+/** Institution code from the national school registry (НЕИСПУО). */
+export const schoolInstidSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(2_147_483_647); // Postgres int4
+
 export const schoolDataSchema = z.object({
+  instid: schoolInstidSchema.nullable(),
   fullName: z.string().min(1),
   shortName: z.string().nullable(),
   region: z.string().min(1),
@@ -47,6 +55,7 @@ export const schoolSchema = baseEntitySchema.merge(schoolDataSchema);
 export type School = z.infer<typeof schoolSchema>;
 
 export const createSchoolInputSchema = z.object({
+  instid: schoolInstidSchema,
   fullName: z.string().trim().min(1),
   shortName: z
     .string()
@@ -63,6 +72,7 @@ export const createSchoolInputSchema = z.object({
 export type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
 export const updateSchoolInputSchema = z.object({
+  instid: schoolInstidSchema.optional(),
   fullName: z.string().trim().min(1).optional(),
   shortName: z
     .string()

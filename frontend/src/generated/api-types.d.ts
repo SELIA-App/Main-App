@@ -127,6 +127,7 @@ declare const schoolSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
+    instid: z.ZodNullable<z.ZodNumber>;
     fullName: z.ZodString;
     shortName: z.ZodNullable<z.ZodString>;
     region: z.ZodString;
@@ -147,6 +148,7 @@ declare const schoolSchema: z.ZodObject<{
 }, z.core.$strip>;
 type School = z.infer<typeof schoolSchema>;
 declare const createSchoolInputSchema: z.ZodObject<{
+    instid: z.ZodNumber;
     fullName: z.ZodString;
     shortName: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
     region: z.ZodString;
@@ -4204,6 +4206,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;
@@ -4222,6 +4225,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $post: {
             input: {
                 json: {
+                    instid: number;
                     fullName: string;
                     region: string;
                     settlement: string;
@@ -4236,6 +4240,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;
@@ -4254,6 +4259,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
+                    instid?: number | undefined;
                     fullName?: string | undefined;
                     shortName?: string | null | undefined;
                     region?: string | undefined;
@@ -4275,6 +4281,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
+                    instid?: number | undefined;
                     fullName?: string | undefined;
                     shortName?: string | null | undefined;
                     region?: string | undefined;
@@ -4293,6 +4300,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;

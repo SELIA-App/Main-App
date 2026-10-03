@@ -4,7 +4,10 @@ import type {
   SchoolRepository,
   SchoolTypeRepository,
 } from "../../core";
-import { SchoolTypeNotFoundError } from "./schoolErrors";
+import {
+  SchoolInstidTakenError,
+  SchoolTypeNotFoundError,
+} from "./schoolErrors";
 
 interface Dependencies {
   schoolRepository: SchoolRepository;
@@ -20,7 +23,15 @@ export async function createSchoolFn(
     throw new SchoolTypeNotFoundError();
   }
 
+  const sameInstid = await dependencies.schoolRepository.findOne([
+    { field: "instid", operator: "eq", value: input.instid },
+  ]);
+  if (sameInstid) {
+    throw new SchoolInstidTakenError();
+  }
+
   return dependencies.schoolRepository.create({
+    instid: input.instid,
     fullName: input.fullName,
     shortName: input.shortName ?? null,
     region: input.region,

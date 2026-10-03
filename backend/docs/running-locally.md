@@ -77,7 +77,9 @@ bun run dev            # start the API on http://localhost:3000 (hot reload)
 ```
 
 The school catalog (types + ~2700 schools) is seeded by migration `0002_seed_schools`,
-so it is always present after `db:migrate` — no separate seed step. Event types,
+so it is always present after `db:migrate` — no separate seed step. Migration
+`0014_schools_instid` then backfills each seeded school's НЕИСПУО institution code
+(`schools.instid`, the `id` in `dev-resources/legacy-data/schools.json`). Event types,
 categories, events, and participants are created through the app.
 
 ## 5. Test

@@ -4,7 +4,10 @@ import type {
   SchoolTypeRepository,
   UpdateSchoolInput,
 } from "../../core";
-import { SchoolTypeNotFoundError } from "./schoolErrors";
+import {
+  SchoolInstidTakenError,
+  SchoolTypeNotFoundError,
+} from "./schoolErrors";
 
 interface Payload {
   id: string;
@@ -34,7 +37,21 @@ export async function updateSchoolFn(
     }
   }
 
+  if (
+    payload.input.instid !== undefined &&
+    payload.input.instid !== existing.instid
+  ) {
+    const sameInstid = await dependencies.schoolRepository.findOne([
+      { field: "instid", operator: "eq", value: payload.input.instid },
+    ]);
+    if (sameInstid) {
+      throw new SchoolInstidTakenError();
+    }
+  }
+
   const updateData: Partial<School> = {};
+  if (payload.input.instid !== undefined)
+    updateData.instid = payload.input.instid;
   if (payload.input.fullName !== undefined)
     updateData.fullName = payload.input.fullName;
   if (payload.input.shortName !== undefined)
