@@ -53,7 +53,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
-  const events = useEvents();
+  const events = useEvents(isAuthenticated);
   const { eventId } = registerRoute.useParams();
   const isValidUuid = UUID_REGEX.test(eventId);
   const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);

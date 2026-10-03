@@ -32,7 +32,7 @@ export function RegistrationDetailPage() {
   const { isAuthenticated, login } = useAuth();
   const params = useParams({ strict: false }) as { eventId?: string };
   const eventId = params.eventId ?? '';
-  const events = useEvents();
+  const events = useEvents(isAuthenticated);
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);

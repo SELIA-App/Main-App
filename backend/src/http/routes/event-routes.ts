@@ -41,10 +41,8 @@ const deleteScope = "Requires scope `delete:events`.";
 /**
  * Event catalog and lifecycle routes.
  *
- * Public:
- *   - GET  /events                        List open events
- *
  * Authenticated:
+ *   - GET  /events                        List open events
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
  *
@@ -60,7 +58,7 @@ const deleteScope = "Requires scope `delete:events`.";
 export function eventRoutes(dependencies: ServerDependencies) {
   return (
     new Hono<AppEnv>()
-      // --- Public ---
+      // --- Authenticated ---
 
       .get(
         "/events",
@@ -68,9 +66,11 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "List open events",
           description:
-            "Public catalog of events currently open for registration.",
+            "Catalog of events currently open for registration.",
+          security: bearer,
           responses: {
             200: envelope("Open events", "events", z.array(eventSchema)),
+            401: errors[401](),
           },
         }),
         async (c) => {
@@ -80,8 +80,6 @@ export function eventRoutes(dependencies: ServerDependencies) {
           return c.json({ events });
         },
       )
-
-      // --- Authenticated ---
 
       .get(
         "/events/:id",

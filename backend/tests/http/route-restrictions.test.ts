@@ -255,6 +255,11 @@ describe("Public route restrictions & access tiers", () => {
   });
 
   describe("Negative tests: Anonymous callers rejected with 401 Unauthorized", () => {
+    test("GET /api/events returns 401 without token", async () => {
+      const res = await app.request("/api/events");
+      expect(res.status).toBe(401);
+    });
+
     test("GET /api/invoice/company-details/:companyEik returns 401 without token", async () => {
       const res = await app.request("/api/invoice/company-details/123456789");
       expect(res.status).toBe(401);
@@ -327,6 +332,13 @@ describe("Public route restrictions & access tiers", () => {
   });
 
   describe("Positive tests: Authenticated principal calls (200 OK)", () => {
+    test("GET /api/events returns 200 for authenticated participant", async () => {
+      const res = await app.request("/api/events", bearer("participant-token"));
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data).toHaveProperty("events");
+    });
+
     test("GET /api/schools returns 200 for authenticated participant", async () => {
       const res = await app.request("/api/schools", bearer("participant-token"));
       expect(res.status).toBe(200);
@@ -414,13 +426,6 @@ describe("Public route restrictions & access tiers", () => {
   });
 
   describe("Public routes and statistics exemption (no token required)", () => {
-    test("GET /api/events returns 200 anonymously (open catalog)", async () => {
-      const res = await app.request("/api/events");
-      expect(res.status).toBe(200);
-      const data = await res.json();
-      expect(data).toHaveProperty("events");
-    });
-
     test("GET /api/health returns 200 anonymously", async () => {
       const res = await app.request("/api/health");
       expect(res.status).toBe(200);

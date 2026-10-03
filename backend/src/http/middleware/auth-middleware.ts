@@ -56,8 +56,7 @@ const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/health$/ },
   { method: "GET", path: /^\/openapi\.json$/ },
   { method: "GET", path: /^\/docs$/ },
-  // Public catalog and open participant statistics.
-  { method: "GET", path: /^\/events$/ },
+  // Public participant statistics.
   { method: "GET", path: /^\/events\/[^/]+\/statistics$/ },
   { method: "OPTIONS", path: /^\/events\/[^/]+\/statistics$/ },
 ];

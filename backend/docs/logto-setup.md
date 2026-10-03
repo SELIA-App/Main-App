@@ -55,10 +55,10 @@ indicator is an identifier, not a URL that must resolve.
 
 Not everything is scope-gated. The endpoints fall into four tiers:
 
-- **Public (no token):** the open-event catalog (`GET /events`),
-  participant statistics — confirmed **and** waitlisted — for open and closed
-  events (`GET /events/:idOrSlug/statistics`), infrastructure health probes (`GET /health`),
-  and the API docs (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
+- **Public (no token):** participant statistics — confirmed **and** waitlisted —
+  for open and closed events (`GET /events/:idOrSlug/statistics`),
+  infrastructure health probes (`GET /health`), and the API docs
+  (`GET /openapi.json`, `GET /docs`). Anyone can browse, logged in or not — no
   scope, no role.
 - **Any logged-in user (no scope):** self-registration
   (`POST /events/:id/registrations`), cancellation of their own registration
@@ -68,9 +68,9 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   Being an authenticated **user** principal is enough (service/M2M tokens are
   rejected). **Participants need no Logto role.**
 - **Authenticated principal (default auth gate, no specific scope):**
-  event reference data, category templates, and logistics questions needed during the
-  authenticated registration wizard and operational views:
-  `GET /events/:id`, `GET /events/:eventId/categories`,
+  open event catalog, event reference data, category templates, and logistics questions
+  needed during the authenticated registration wizard and operational views:
+  `GET /events`, `GET /events/:id`, `GET /events/:eventId/categories`,
   `GET /categories/:categoryId/subcategories`,
   `GET /events/:eventId/transport-options`, `GET /schools`, and
   `GET /schools/cities`.
@@ -126,7 +126,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
 | `read:audit` | Browse the audit trail of write requests (`GET /audit-log`). |
 
-(The open-event catalog is public — no `read:events` scope exists.)
+(Reading events requires an authenticated principal — no special administrative scope is needed.)
 
 Authentication is **global and default-deny**: one middleware verifies the
 token once, then a gate rejects any route that is not on an explicit public
