@@ -49,6 +49,9 @@ const mockRegistrations: Registration[] = [
     payment: null,
     attended: true,
     status: "confirmed",
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
     createdAt: new Date("2026-09-01T10:00:00Z"),
     updatedAt: new Date("2026-09-01T10:00:00Z"),
   },
@@ -80,6 +83,9 @@ const mockRegistrations: Registration[] = [
     payment: null,
     attended: false,
     status: "waitlisted",
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
     createdAt: new Date("2026-09-02T11:00:00Z"),
     updatedAt: new Date("2026-09-02T11:00:00Z"),
   },
@@ -96,7 +102,11 @@ const mockSchools = new Map([
       settlement: "Русе",
       ownership: "municipal" as const,
       operationStatus: "active" as const,
-      typeId: "st1",
+      instid: null,
+      eik: null,
+      type: "профилирана гимназия",
+      registeredAddress: null,
+      activityAddress: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -366,8 +376,10 @@ describe("exportParticipantsFn", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(result.buffer as any);
     const ws = wb.worksheets[0];
+    const rowValues = (row: number) =>
+      (ws.getRow(row).values as ExcelJS.CellValue[]).slice(1);
 
-    expect(ws.getRow(2).values.slice(1)).toEqual([
+    expect(rowValues(2)).toEqual([
       "111111111",
       "222222222",
       "Хотелска фирма ООД",
@@ -379,7 +391,7 @@ describe("exportParticipantsFn", () => {
       "Хотелски управител",
       "Транспортен управител",
     ]);
-    expect(ws.getRow(3).values.slice(1)).toEqual([
+    expect(rowValues(3)).toEqual([
       "333333333",
       "333333333",
       "Обща фирма ООД",
@@ -392,12 +404,10 @@ describe("exportParticipantsFn", () => {
       "Общ управител",
     ]);
     expect(
-      ws
-        .getRow(4)
-        .values.slice(1)
-        .every((value) => !value),
+      rowValues(4)
+        .every((value: ExcelJS.CellValue) => !value),
     ).toBe(true);
-    expect(ws.getRow(5).values.slice(1)).toEqual([
+    expect(rowValues(5)).toEqual([
       "444444444",
       "444444444",
       "Училищни фактурни данни",

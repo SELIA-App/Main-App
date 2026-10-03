@@ -82,7 +82,6 @@ const TABLES: Record<string, PgTable> = {
   registrations: schema.registrations,
   participants: schema.participants,
   schools: schema.schools,
-  school_types: schema.schoolTypes,
   scores: schema.scores,
   phases: schema.phases,
   criteria: schema.criteria,

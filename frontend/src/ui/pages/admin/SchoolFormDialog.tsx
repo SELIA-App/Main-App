@@ -4,7 +4,6 @@ import type {
   SchoolDto,
   SchoolOwnership,
   SchoolOperationStatus,
-  SchoolTypeDto,
   UpdateSchoolDto,
 } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
@@ -18,6 +17,7 @@ import {
 } from "@/ui/components/ui/dialog";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { Textarea } from "@/ui/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -31,9 +31,8 @@ interface SchoolFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   school?: SchoolDto | null;
-  types: SchoolTypeDto[];
-  typesLoading?: boolean;
-  typesError?: boolean;
+  /** Types already in use, offered as suggestions; any text is accepted. */
+  types: string[];
   onSubmit: (data: CreateSchoolDto | UpdateSchoolDto) => Promise<void>;
 }
 
@@ -50,18 +49,20 @@ export function SchoolFormDialog({
   onOpenChange,
   school,
   types,
-  typesLoading = false,
-  typesError = false,
   onSubmit,
 }: SchoolFormDialogProps) {
   const isEdit = Boolean(school);
 
+  const [instid, setInstid] = useState("");
+  const [eik, setEik] = useState("");
   const [fullName, setFullName] = useState("");
   const [shortName, setShortName] = useState("");
   const [region, setRegion] = useState("");
   const [settlement, setSettlement] = useState("");
   const [ownership, setOwnership] = useState<SchoolOwnership>("municipal");
-  const [typeId, setTypeId] = useState<string>("");
+  const [type, setType] = useState("");
+  const [registeredAddress, setRegisteredAddress] = useState("");
+  const [activityAddress, setActivityAddress] = useState("");
   const [operationStatus, setOperationStatus] =
     useState<SchoolOperationStatus>("active");
   const [loading, setLoading] = useState(false);
@@ -71,35 +72,42 @@ export function SchoolFormDialog({
     if (!open) return;
 
     if (school) {
+      setInstid(school.instid?.toString() ?? "");
+      setEik(school.eik ?? "");
       setFullName(school.fullName);
       setShortName(school.shortName ?? "");
       setRegion(school.region);
       setSettlement(school.settlement);
       setOwnership(school.ownership);
-      setTypeId(school.typeId);
+      setType(school.type);
+      setRegisteredAddress(school.registeredAddress ?? "");
+      setActivityAddress(school.activityAddress ?? "");
       setOperationStatus(school.operationStatus);
     } else {
+      setInstid("");
+      setEik("");
       setFullName("");
       setShortName("");
       setRegion("");
       setSettlement("");
       setOwnership("municipal");
-      setTypeId("");
+      setType("");
+      setRegisteredAddress("");
+      setActivityAddress("");
       setOperationStatus("active");
     }
     setError(null);
   }, [open, school]);
 
-  // Populate the create form's initial type once the async catalog arrives,
-  // without resetting any fields the user may already have started filling in.
-  useEffect(() => {
-    if (open && !school && !typeId && types[0]) {
-      setTypeId(types[0].id);
-    }
-  }, [open, school, typeId, types]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const instidValue = Number(instid.trim());
+    if (!/^\d+$/.test(instid.trim()) || instidValue <= 0) {
+      setError(
+        "Моля, въведете валиден код по НЕИСПУО (цяло положително число).",
+      );
+      return;
+    }
     if (!fullName.trim()) {
       setError("Моля, въведете пълно наименование на училището.");
       return;
@@ -112,8 +120,8 @@ export function SchoolFormDialog({
       setError("Моля, въведете населено място.");
       return;
     }
-    if (!typeId) {
-      setError("Моля, изберете тип на училището.");
+    if (!type.trim()) {
+      setError("Моля, въведете тип на училището.");
       return;
     }
 
@@ -121,12 +129,16 @@ export function SchoolFormDialog({
       setLoading(true);
       setError(null);
       await onSubmit({
+        instid: instidValue,
+        eik: eik.trim() || null,
         fullName: fullName.trim(),
         shortName: shortName.trim() || null,
         region: region.trim(),
         settlement: settlement.trim(),
         ownership,
-        typeId,
+        type: type.trim(),
+        registeredAddress: registeredAddress.trim() || null,
+        activityAddress: activityAddress.trim() || null,
         operationStatus,
       });
       onOpenChange(false);
@@ -139,7 +151,7 @@ export function SchoolFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? "Редакция на училище" : "Добавяне на училище"}
@@ -157,6 +169,32 @@ export function SchoolFormDialog({
               {error}
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="school-instid">
+              Код по НЕИСПУО <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="school-instid"
+              inputMode="numeric"
+              placeholder="напр. 2206409"
+              value={instid}
+              onChange={(e) => setInstid(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="school-eik">ЕИК</Label>
+            <Input
+              id="school-eik"
+              inputMode="numeric"
+              placeholder="напр. 000670587"
+              maxLength={16}
+              value={eik}
+              onChange={(e) => setEik(e.target.value)}
+            />
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="school-fullName">
@@ -240,39 +278,46 @@ export function SchoolFormDialog({
               <Label htmlFor="school-type">
                 Тип училище <span className="text-destructive">*</span>
               </Label>
-              <Select
-                value={typeId}
-                onValueChange={setTypeId}
-                disabled={typesLoading || types.length === 0}
-              >
-                <SelectTrigger id="school-type" className="w-full">
-                  <SelectValue
-                    placeholder={
-                      typesLoading
-                        ? "Зареждане на типовете…"
-                        : typesError
-                          ? "Типовете не можаха да се заредят"
-                          : "Изберете тип"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent
-                  position="popper"
-                  align="start"
-                  className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]"
-                >
-                  {types.map((t) => (
-                    <SelectItem
-                      key={t.id}
-                      value={t.id}
-                      className="whitespace-normal"
-                    >
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Input
+                id="school-type"
+                list="school-type-options"
+                placeholder="напр. профилирана гимназия"
+                maxLength={128}
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                required
+              />
+              <datalist id="school-type-options">
+                {types.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="school-registeredAddress">
+              Седалище и адрес на управление
+            </Label>
+            <Textarea
+              id="school-registeredAddress"
+              rows={2}
+              placeholder="напр. 2700 Благоевград, общ. Благоевград, обл. Благоевград, „Митрополит Борис“ № 2"
+              value={registeredAddress}
+              onChange={(e) => setRegisteredAddress(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="school-activityAddress">
+              Основен адрес на дейността
+            </Label>
+            <Textarea
+              id="school-activityAddress"
+              rows={2}
+              value={activityAddress}
+              onChange={(e) => setActivityAddress(e.target.value)}
+            />
           </div>
 
           {isEdit && (

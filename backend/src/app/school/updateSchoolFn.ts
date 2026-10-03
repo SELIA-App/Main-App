@@ -1,10 +1,5 @@
-import type {
-  School,
-  SchoolRepository,
-  SchoolTypeRepository,
-  UpdateSchoolInput,
-} from "../../core";
-import { SchoolTypeNotFoundError } from "./schoolErrors";
+import type { School, SchoolRepository, UpdateSchoolInput } from "../../core";
+import { SchoolInstidTakenError } from "./schoolErrors";
 
 interface Payload {
   id: string;
@@ -13,7 +8,6 @@ interface Payload {
 
 interface Dependencies {
   schoolRepository: SchoolRepository;
-  schoolTypeRepository: SchoolTypeRepository;
 }
 
 export async function updateSchoolFn(
@@ -25,16 +19,22 @@ export async function updateSchoolFn(
     return null;
   }
 
-  if (payload.input.typeId !== undefined) {
-    const type = await dependencies.schoolTypeRepository.get(
-      payload.input.typeId,
-    );
-    if (!type) {
-      throw new SchoolTypeNotFoundError();
+  if (
+    payload.input.instid !== undefined &&
+    payload.input.instid !== existing.instid
+  ) {
+    const sameInstid = await dependencies.schoolRepository.findOne([
+      { field: "instid", operator: "eq", value: payload.input.instid },
+    ]);
+    if (sameInstid) {
+      throw new SchoolInstidTakenError();
     }
   }
 
   const updateData: Partial<School> = {};
+  if (payload.input.instid !== undefined)
+    updateData.instid = payload.input.instid;
+  if (payload.input.eik !== undefined) updateData.eik = payload.input.eik;
   if (payload.input.fullName !== undefined)
     updateData.fullName = payload.input.fullName;
   if (payload.input.shortName !== undefined)
@@ -47,8 +47,11 @@ export async function updateSchoolFn(
     updateData.ownership = payload.input.ownership;
   if (payload.input.operationStatus !== undefined)
     updateData.operationStatus = payload.input.operationStatus;
-  if (payload.input.typeId !== undefined)
-    updateData.typeId = payload.input.typeId;
+  if (payload.input.type !== undefined) updateData.type = payload.input.type;
+  if (payload.input.registeredAddress !== undefined)
+    updateData.registeredAddress = payload.input.registeredAddress;
+  if (payload.input.activityAddress !== undefined)
+    updateData.activityAddress = payload.input.activityAddress;
 
   return dependencies.schoolRepository.update(payload.id, updateData);
 }

@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------------------
@@ -221,23 +222,15 @@ export const subcategories = pgTable(
   ],
 );
 
-/** School classification (e.g. "училище, средно"). Reference data. */
-export const schoolTypes = pgTable("school_types", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
-
 /** School catalog (admin-managed reference data; extractable to a core service). */
 export const schools = pgTable(
   "schools",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Institution code from the national school registry (НЕИСПУО). */
+    instid: integer("instid").unique(),
+    /** ЕИК / БУЛСТАТ. Not unique — the registry is not trusted to guarantee it. */
+    eik: varchar("eik", { length: 16 }),
     fullName: text("full_name").notNull(),
     shortName: text("short_name"),
     region: text("region").notNull(),
@@ -246,9 +239,12 @@ export const schools = pgTable(
     operationStatus: schoolOperationStatus("operation_status")
       .notNull()
       .default("active"),
-    typeId: uuid("type_id")
-      .notNull()
-      .references(() => schoolTypes.id, { onDelete: "restrict" }),
+    /** Седалище и адрес на управление (as one line of text). */
+    registeredAddress: text("registered_address"),
+    /** Основен адрес на дейността (as one line of text). */
+    activityAddress: text("activity_address"),
+    /** Institution kind as labelled by the МОН registry (e.g. "основно"). */
+    type: varchar("type", { length: 128 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

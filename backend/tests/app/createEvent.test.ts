@@ -466,8 +466,9 @@ describe("createEventFn — categories and subcategories copying", () => {
 
 describe("createEventFn — accommodation defaults", () => {
   test("copies hotels and rooms from the latest configured event of the same type", async () => {
-    const createdEventHotels: EventHotel[] = [];
-    const createdRooms: Room[] = [];
+    // The fakes store only what the use-case passes (no timestamps).
+    const createdEventHotels: Partial<EventHotel>[] = [];
+    const createdRooms: Partial<Room>[] = [];
     let eventHotelSequence = 0;
 
     const eventRepository = {

@@ -23,7 +23,7 @@ describe("Logto participant directory profile cache", () => {
         customData:
           profileReadCount === 1 ? {} : { teacherSubject: "Математика" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const directory = createLogtoParticipantDirectory({
       endpoint: "https://logto.example.com",
@@ -60,7 +60,7 @@ describe("Logto participant directory profile cache", () => {
         avatar: null,
         profile: { givenName: profileReadCount === 1 ? "Старо" : "Ново" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const directory = createLogtoParticipantDirectory({
       endpoint: "https://logto.example.com",
@@ -130,7 +130,7 @@ describe("Logto participant directory profile cache", () => {
         return Response.json([{ id: "account-0" }]);
       }
       throw new Error(`Unexpected Logto request: ${url}`);
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const directory = createLogtoParticipantDirectory({
       endpoint: "https://logto.example.com",

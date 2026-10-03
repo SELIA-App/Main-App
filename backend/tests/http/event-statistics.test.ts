@@ -104,7 +104,7 @@ function dependencies(
   return {
     loggerService: noopLogger,
     rateLimitService: {
-      consume: async ({ limit }) => ({
+      consume: async ({ limit }: { limit: number }) => ({
         allowed: true,
         limit,
         remaining: limit - 1,

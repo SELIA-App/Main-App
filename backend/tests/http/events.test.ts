@@ -126,7 +126,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           ? {
               id: TYPE_ID,
               name: "SELIA IT",
-              slug: "selia-it",
               createdAt: new Date(),
               updatedAt: new Date(),
             }
@@ -196,7 +195,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       subcategoryRepository,
       registrationRepository: { listByEvent: async () => [] },
       schoolRepository: { listByIds: async () => [] },
-      schoolTypeRepository: { getAll: async () => [] },
       participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} },
     } as unknown as ServerDependencies;
 
@@ -368,7 +366,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
   });
 
   test("public statistics endpoint uses event-owned categories created during creation flow", async () => {
-    const { deps, categories } = setupInMemoryEnv();
+    const { deps } = setupInMemoryEnv();
     const app = createTestApp(deps);
 
     // Create event via API

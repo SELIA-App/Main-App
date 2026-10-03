@@ -1,32 +1,13 @@
 import type {
   CreateSchoolInput,
-  CreateSchoolTypeInput,
   DatabaseService,
   ListSchoolsFilter,
   QueryConstraint,
   School,
   SchoolRepository,
-  SchoolType,
-  SchoolTypeRepository,
 } from "../core";
 import { DatabaseTable } from "./config";
 import { getGenericRepository } from "./generic-repository";
-
-export function getSchoolTypeRepository(
-  databaseService: DatabaseService,
-): SchoolTypeRepository {
-  const base = getGenericRepository<SchoolType, CreateSchoolTypeInput>(
-    DatabaseTable.SCHOOL_TYPES,
-    databaseService,
-  );
-
-  return {
-    ...base,
-    findByName(name: string) {
-      return base.findOne([{ field: "name", operator: "eq", value: name }]);
-    },
-  };
-}
 
 export function getSchoolRepository(
   databaseService: DatabaseService,
@@ -74,6 +55,12 @@ export function getSchoolRepository(
         region,
       }));
     },
+    async listTypes() {
+      const all = await base.getAll({
+        orderBy: { field: "type", direction: "asc" },
+      });
+      return [...new Set(all.map((school) => school.type))];
+    },
     async searchSchools(filter: ListSchoolsFilter) {
       const constraints: QueryConstraint[] = [];
       if (filter.region) {
@@ -107,6 +94,8 @@ export function getSchoolRepository(
         const q = filter.search.trim().toLowerCase();
         schools = schools.filter(
           (s) =>
+            (s.instid !== null && String(s.instid) === q) ||
+            s.eik === q ||
             s.fullName.toLowerCase().includes(q) ||
             (s.shortName && s.shortName.toLowerCase().includes(q)) ||
             s.settlement.toLowerCase().includes(q) ||

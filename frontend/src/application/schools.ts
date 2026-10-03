@@ -38,11 +38,18 @@ export function useSchoolCities() {
   });
 }
 
-/** Schools within a chosen city; disabled until a city is selected. */
-export function useSchoolsByCity(city: string | undefined) {
+/**
+ * Active schools within a chosen city; disabled until a city is selected.
+ * Pass the currently selected school as `includeId` to keep it in the list
+ * (and resolvable by id) even after it has been closed.
+ */
+export function useSchoolsByCity(
+  city: string | undefined,
+  includeId?: string | null,
+) {
   return useQuery({
-    queryKey: qk.schoolsByCity(city ?? ""),
-    queryFn: () => gateways.schools.listByCity(city!),
+    queryKey: qk.schoolsByCity(city ?? "", includeId ?? undefined),
+    queryFn: () => gateways.schools.listByCity(city!, includeId ?? undefined),
     enabled: Boolean(city),
   });
 }

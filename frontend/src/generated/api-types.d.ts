@@ -112,21 +112,12 @@ declare const schoolOperationStatusSchema: z.ZodEnum<{
     inactive: "inactive";
 }>;
 type SchoolOperationStatus = z.infer<typeof schoolOperationStatusSchema>;
-declare const schoolTypeSchema: z.ZodObject<{
-    id: z.ZodString;
-    createdAt: z.ZodDate;
-    updatedAt: z.ZodDate;
-    name: z.ZodString;
-}, z.core.$strip>;
-type SchoolType = z.infer<typeof schoolTypeSchema>;
-declare const createSchoolTypeInputSchema: z.ZodObject<{
-    name: z.ZodString;
-}, z.core.$strip>;
-type CreateSchoolTypeInput = z.infer<typeof createSchoolTypeInputSchema>;
 declare const schoolSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
+    instid: z.ZodNullable<z.ZodNumber>;
+    eik: z.ZodNullable<z.ZodString>;
     fullName: z.ZodString;
     shortName: z.ZodNullable<z.ZodString>;
     region: z.ZodString;
@@ -143,10 +134,14 @@ declare const schoolSchema: z.ZodObject<{
         temporarily_inactive: "temporarily_inactive";
         inactive: "inactive";
     }>;
-    typeId: z.ZodUUID;
+    type: z.ZodString;
+    registeredAddress: z.ZodNullable<z.ZodString>;
+    activityAddress: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type School = z.infer<typeof schoolSchema>;
 declare const createSchoolInputSchema: z.ZodObject<{
+    instid: z.ZodNumber;
+    eik: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
     fullName: z.ZodString;
     shortName: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
     region: z.ZodString;
@@ -163,7 +158,9 @@ declare const createSchoolInputSchema: z.ZodObject<{
         temporarily_inactive: "temporarily_inactive";
         inactive: "inactive";
     }>>;
-    typeId: z.ZodUUID;
+    type: z.ZodString;
+    registeredAddress: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
+    activityAddress: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
 }, z.core.$strip>;
 type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
@@ -1448,9 +1445,6 @@ interface RegistrationRepository extends GenericRepository<Registration, CreateR
     listSubjectsWithRegistrations(): Promise<string[]>;
 }
 
-interface SchoolTypeRepository extends GenericRepository<SchoolType, CreateSchoolTypeInput> {
-    findByName(name: string): Promise<SchoolType | null>;
-}
 interface SchoolCity {
     settlement: string;
     region: string;
@@ -1466,6 +1460,8 @@ interface SchoolRepository extends GenericRepository<School, CreateSchoolInput> 
     listByCity(settlement: string): Promise<School[]>;
     /** Distinct { settlement, region } pairs, ordered by settlement. */
     listCities(): Promise<SchoolCity[]>;
+    /** Distinct school types in use, ordered alphabetically. */
+    listTypes(): Promise<string[]>;
     /** Search and filter schools */
     searchSchools(filter: ListSchoolsFilter): Promise<School[]>;
 }
@@ -1592,7 +1588,6 @@ interface TransactionScope {
     registrationRepository: RegistrationRepository;
     participantRepository: ParticipantRepository;
     schoolRepository: SchoolRepository;
-    schoolTypeRepository: SchoolTypeRepository;
     scoreRepository: ScoreRepository;
     criterionRepository: CriterionRepository;
     phaseRepository: PhaseRepository;
@@ -1646,7 +1641,6 @@ interface RepositoryHost {
     getRegistrationRepository(databaseService: DatabaseService): RegistrationRepository;
     getParticipantRepository(databaseService: DatabaseService): ParticipantRepository;
     getSchoolRepository(databaseService: DatabaseService): SchoolRepository;
-    getSchoolTypeRepository(databaseService: DatabaseService): SchoolTypeRepository;
     getScoreRepository(databaseService: DatabaseService): ScoreRepository;
     getCriterionRepository(databaseService: DatabaseService): CriterionRepository;
     getPhaseRepository(databaseService: DatabaseService): PhaseRepository;
@@ -1690,7 +1684,6 @@ interface ServerDependencies {
     registrationRepository: RegistrationRepository;
     participantRepository: ParticipantRepository;
     schoolRepository: SchoolRepository;
-    schoolTypeRepository: SchoolTypeRepository;
     scoreRepository: ScoreRepository;
     criterionRepository: CriterionRepository;
     phaseRepository: PhaseRepository;
@@ -4177,12 +4170,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $get: {
             input: {};
             output: {
-                types: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
-                    name: string;
-                }[];
+                types: string[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -4197,6 +4185,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     city?: string | undefined;
                     search?: string | undefined;
                     status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
+                    includeId?: string | undefined;
                 };
             };
             output: {
@@ -4204,13 +4193,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
+                    eik: string | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;
                     settlement: string;
                     ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
                     operationStatus: "active" | "temporarily_inactive" | "inactive";
-                    typeId: string;
+                    type: string;
+                    registeredAddress: string | null;
+                    activityAddress: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -4222,13 +4215,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $post: {
             input: {
                 json: {
+                    instid: number;
                     fullName: string;
                     region: string;
                     settlement: string;
                     ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
-                    typeId: string;
+                    type: string;
+                    eik?: string | null | undefined;
                     shortName?: string | null | undefined;
                     operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                    registeredAddress?: string | null | undefined;
+                    activityAddress?: string | null | undefined;
                 };
             };
             output: {
@@ -4236,13 +4233,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
+                    eik: string | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;
                     settlement: string;
                     ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
                     operationStatus: "active" | "temporarily_inactive" | "inactive";
-                    typeId: string;
+                    type: string;
+                    registeredAddress: string | null;
+                    activityAddress: string | null;
                 };
             };
             outputFormat: "json";
@@ -4254,13 +4255,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
+                    instid?: number | undefined;
+                    eik?: string | null | undefined;
                     fullName?: string | undefined;
                     shortName?: string | null | undefined;
                     region?: string | undefined;
                     settlement?: string | undefined;
                     ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
                     operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
-                    typeId?: string | undefined;
+                    type?: string | undefined;
+                    registeredAddress?: string | null | undefined;
+                    activityAddress?: string | null | undefined;
                 };
             } & {
                 param: {
@@ -4275,13 +4280,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
+                    instid?: number | undefined;
+                    eik?: string | null | undefined;
                     fullName?: string | undefined;
                     shortName?: string | null | undefined;
                     region?: string | undefined;
                     settlement?: string | undefined;
                     ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
                     operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
-                    typeId?: string | undefined;
+                    type?: string | undefined;
+                    registeredAddress?: string | null | undefined;
+                    activityAddress?: string | null | undefined;
                 };
             } & {
                 param: {
@@ -4293,13 +4302,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
+                    instid: number | null;
+                    eik: string | null;
                     fullName: string;
                     shortName: string | null;
                     region: string;
                     settlement: string;
                     ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
                     operationStatus: "active" | "temporarily_inactive" | "inactive";
-                    typeId: string;
+                    type: string;
+                    registeredAddress: string | null;
+                    activityAddress: string | null;
                 };
             };
             outputFormat: "json";

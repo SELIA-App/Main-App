@@ -23,8 +23,9 @@ export function createSchoolGateway(api: ApiClient): SchoolGateway {
       }
       return (await unwrap(api.schools.$get({ query: q }))).schools;
     },
-    async listByCity(city) {
-      return (await unwrap(api.schools.$get({ query: { city } }))).schools;
+    async listByCity(city, includeId) {
+      return (await unwrap(api.schools.$get({ query: { city, includeId } })))
+        .schools;
     },
     async listCities() {
       return (await unwrap(api.schools.cities.$get())).cities;

@@ -12,6 +12,9 @@ export function schoolErrorMessage(
     if (error.status === 404) {
       return "Училището вече не съществува. Обновете списъка и опитайте отново.";
     }
+    if (error.status === 409 && action === "save") {
+      return "Друго училище вече използва този код по НЕИСПУО.";
+    }
     if (error.status === 400) {
       return action === "save"
         ? "Проверете въведените данни и опитайте отново."

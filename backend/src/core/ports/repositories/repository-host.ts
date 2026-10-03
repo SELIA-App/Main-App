@@ -5,10 +5,7 @@ import type { EventRepository } from "./event-repository";
 import type { EventTypeRepository } from "./event-type-repository";
 import type { ParticipantRepository } from "./participant-repository";
 import type { RegistrationRepository } from "./registration-repository";
-import type {
-  SchoolRepository,
-  SchoolTypeRepository,
-} from "./school-repository";
+import type { SchoolRepository } from "./school-repository";
 import type { SubcategoryRepository } from "./subcategory-repository";
 import type { ScoreRepository } from "./score-repository";
 import type { CriterionRepository } from "./criterion-repository";
@@ -46,9 +43,6 @@ export interface RepositoryHost {
     databaseService: DatabaseService,
   ): ParticipantRepository;
   getSchoolRepository(databaseService: DatabaseService): SchoolRepository;
-  getSchoolTypeRepository(
-    databaseService: DatabaseService,
-  ): SchoolTypeRepository;
   getScoreRepository(databaseService: DatabaseService): ScoreRepository;
   getCriterionRepository(databaseService: DatabaseService): CriterionRepository;
   getPhaseRepository(databaseService: DatabaseService): PhaseRepository;

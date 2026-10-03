@@ -79,6 +79,7 @@ import {
 } from "@/ui/components/ui/tooltip";
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { cn } from "@/lib/utils";
+import { schoolOption } from "@/ui/lib/schoolOption";
 
 /**
  * Whether the current juror/admin may score this participant:
@@ -1004,10 +1005,12 @@ function ParticipantDetails({
                         },
                       ]
                     : []),
-                  ...schools.map((school) => ({
-                    value: school.id,
-                    label: `${school.fullName} · ${school.settlement}`,
-                  })),
+                  ...schools.map((school) =>
+                    schoolOption(
+                      school,
+                      `${school.fullName} · ${school.settlement}`,
+                    ),
+                  ),
                 ]}
               />
             </div>

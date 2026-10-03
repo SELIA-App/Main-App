@@ -88,7 +88,7 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 |---|---|
 | `bun run dev` | Start with hot reload |
 | `bun run start` | Start the server |
-| `bun run build` | Typecheck the whole project (`tsc --noEmit`) |
+| `bun run build` | Typecheck the whole project, tests included (`tsc --noEmit`) |
 | `bun run gen:api-types` | Regenerate the frontend Hono RPC types (`frontend/src/generated/api-types.d.ts`) from the routes — run after changing any route/schema |
 | `bun run gen:api-types:check` | CI freshness gate: fails if the committed RPC types are stale |
 | `bun run db:generate` | Generate a Drizzle migration from the schema |

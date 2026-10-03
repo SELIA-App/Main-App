@@ -17,29 +17,47 @@ export const schoolOperationStatusSchema = z.enum([
 ]);
 export type SchoolOperationStatus = z.infer<typeof schoolOperationStatusSchema>;
 
-// --- School type (classification) ---
-
-export const schoolTypeDataSchema = z.object({
-  name: z.string().min(1),
-});
-export type SchoolTypeData = z.infer<typeof schoolTypeDataSchema>;
-
-export const schoolTypeSchema = baseEntitySchema.merge(schoolTypeDataSchema);
-export type SchoolType = z.infer<typeof schoolTypeSchema>;
-
-export const createSchoolTypeInputSchema = schoolTypeDataSchema;
-export type CreateSchoolTypeInput = z.infer<typeof createSchoolTypeInputSchema>;
-
 // --- School ---
 
+/** Institution code from the national school registry (НЕИСПУО). */
+export const schoolInstidSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(2_147_483_647); // Postgres int4
+
+/** Institution kind as labelled by the МОН registry (e.g. "основно"). */
+export const schoolTypeSchema = z.string().trim().min(1).max(128);
+
+/** ЕИК / БУЛСТАТ; an empty string clears it. */
+const schoolEikInputSchema = z
+  .string()
+  .trim()
+  .max(16)
+  .transform((val) => (val === "" ? null : val))
+  .nullable();
+
+/** Free-text address; an empty string clears it. */
+const schoolAddressInputSchema = z
+  .string()
+  .trim()
+  .transform((val) => (val === "" ? null : val))
+  .nullable();
+
 export const schoolDataSchema = z.object({
+  instid: schoolInstidSchema.nullable(),
+  eik: z.string().max(16).nullable(),
   fullName: z.string().min(1),
   shortName: z.string().nullable(),
   region: z.string().min(1),
   settlement: z.string().min(1),
   ownership: schoolOwnershipSchema,
   operationStatus: schoolOperationStatusSchema,
-  typeId: z.uuid(),
+  type: z.string().min(1).max(128),
+  /** Седалище и адрес на управление. */
+  registeredAddress: z.string().nullable(),
+  /** Основен адрес на дейността. */
+  activityAddress: z.string().nullable(),
 });
 export type SchoolData = z.infer<typeof schoolDataSchema>;
 
@@ -47,6 +65,8 @@ export const schoolSchema = baseEntitySchema.merge(schoolDataSchema);
 export type School = z.infer<typeof schoolSchema>;
 
 export const createSchoolInputSchema = z.object({
+  instid: schoolInstidSchema,
+  eik: schoolEikInputSchema.optional(),
   fullName: z.string().trim().min(1),
   shortName: z
     .string()
@@ -58,11 +78,15 @@ export const createSchoolInputSchema = z.object({
   settlement: z.string().trim().min(1),
   ownership: schoolOwnershipSchema,
   operationStatus: schoolOperationStatusSchema.optional(),
-  typeId: z.uuid(),
+  type: schoolTypeSchema,
+  registeredAddress: schoolAddressInputSchema.optional(),
+  activityAddress: schoolAddressInputSchema.optional(),
 });
 export type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
 export const updateSchoolInputSchema = z.object({
+  instid: schoolInstidSchema.optional(),
+  eik: schoolEikInputSchema.optional(),
   fullName: z.string().trim().min(1).optional(),
   shortName: z
     .string()
@@ -74,6 +98,8 @@ export const updateSchoolInputSchema = z.object({
   settlement: z.string().trim().min(1).optional(),
   ownership: schoolOwnershipSchema.optional(),
   operationStatus: schoolOperationStatusSchema.optional(),
-  typeId: z.uuid().optional(),
+  type: schoolTypeSchema.optional(),
+  registeredAddress: schoolAddressInputSchema.optional(),
+  activityAddress: schoolAddressInputSchema.optional(),
 });
 export type UpdateSchoolInput = z.infer<typeof updateSchoolInputSchema>;

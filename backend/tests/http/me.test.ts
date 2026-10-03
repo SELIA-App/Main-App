@@ -23,7 +23,8 @@ const userTokenVerifier: TokenVerifier = {
         scopes: [],
       };
     }
-    return null;
+    // Real verifiers throw on an invalid token; the request then stays anonymous.
+    throw new Error("unauthorized");
   },
 };
 

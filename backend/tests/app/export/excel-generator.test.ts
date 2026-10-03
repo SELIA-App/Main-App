@@ -79,7 +79,7 @@ describe("Excel Generator", () => {
 
     // Frozen panes view
     expect(ws!.views[0]?.state).toBe("frozen");
-    expect(ws!.views[0]?.ySplit).toBe(1);
+    expect((ws!.views[0] as Partial<ExcelJS.WorksheetViewFrozen>)?.ySplit).toBe(1);
   });
 
   it("respects custom column selection and custom column order", async () => {

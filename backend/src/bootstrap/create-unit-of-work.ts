@@ -25,7 +25,6 @@ export function createUnitOfWork(
       registrationRepository: repositoryHost.getRegistrationRepository(tx),
       participantRepository: repositoryHost.getParticipantRepository(tx),
       schoolRepository: repositoryHost.getSchoolRepository(tx),
-      schoolTypeRepository: repositoryHost.getSchoolTypeRepository(tx),
       scoreRepository: repositoryHost.getScoreRepository(tx),
       criterionRepository: repositoryHost.getCriterionRepository(tx),
       phaseRepository: repositoryHost.getPhaseRepository(tx),

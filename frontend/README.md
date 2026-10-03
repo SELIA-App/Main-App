@@ -89,3 +89,5 @@ user `sub`. Like `VITE_*`, the `SELIA_POSTHOG_*` vars are inlined at build time.
 | `bun run dev` | Dev server on :5180 |
 | `bun run build` | Typecheck + production build |
 | `bun run preview` | Preview the production build |
+| `bun run lint` | Lint with oxlint |
+| `bun run test` | Run the unit tests in `tests/` (`node --test`; needs Node 22.18+ for `.ts` imports) |

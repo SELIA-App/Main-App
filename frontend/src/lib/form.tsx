@@ -58,6 +58,10 @@ export type BirthdayFormField<Name = string> = BaseFormField<Name> & {
 export type SelectOption<T = any> = {
   label: string;
   value: T;
+  /** Combobox only: chip shown next to the label. */
+  badge?: string;
+  /** Combobox only: extra text the search matches. */
+  keywords?: string[];
 };
 
 export type SelectFormField<T = any, Name = string> = BaseFormField<Name> & {

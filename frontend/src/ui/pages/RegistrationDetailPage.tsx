@@ -268,7 +268,8 @@ function DetailContent({
   const cancel = useCancelMyRegistration(eventId);
 
   // Resolve ids → names for the read-mode rows.
-  const schools = useSchoolsByCity(r.settlement || undefined);
+  // includeId: the participant's school may have been closed since they registered.
+  const schools = useSchoolsByCity(r.settlement || undefined, r.schoolId);
   const categories = useCategories(r.categoryId ? eventId : undefined);
   const subcategories = useSubcategories(r.categoryId ?? undefined);
   const transportOptions = useTransportOptions(eventId);
