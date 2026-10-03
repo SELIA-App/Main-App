@@ -17,7 +17,8 @@ export const qk = {
     status?: string;
   }) => ["schools", "query", query ?? {}] as const,
   schoolTypes: ["schools", "types"] as const,
-  schoolsByCity: (city: string) => ["schools", "city", city] as const,
+  schoolsByCity: (city: string, includeId?: string) =>
+    ["schools", "city", city, includeId ?? null] as const,
   schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
     ["events", eventId, "participants"] as const,

@@ -472,4 +472,28 @@ describe("School HTTP routes", () => {
     expect(json.school.eik).toBeNull();
     expect(json.school.activityAddress).toBe("1000 София, бул. Витоша 1");
   });
+
+  test("GET /schools?includeId= also returns that school even if it is closed", async () => {
+    const schoolRepo = createMockSchoolRepo(initialSchools);
+    const app = createTestApp(userTokenVerifier, schoolRepo);
+    const closed = initialSchools[1];
+
+    const without = await app.request(
+      `/schools?city=${encodeURIComponent(closed.settlement)}`,
+      {
+        headers: { Authorization: "Bearer user-token" },
+      },
+    );
+    expect(
+      ((await without.json()) as { schools: School[] }).schools,
+    ).toHaveLength(0);
+
+    const res = await app.request(
+      `/schools?city=${encodeURIComponent(closed.settlement)}&includeId=${closed.id}`,
+      { headers: { Authorization: "Bearer user-token" } },
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { schools: School[] };
+    expect(json.schools.map((s) => s.id)).toEqual([closed.id]);
+  });
 });

@@ -30,7 +30,8 @@ const adminScope = "Requires scope `manage:events`.";
  * School reference data, used across registration and admin catalog.
  *  - `GET /schools/cities` returns distinct active { settlement, region } pairs (requires authentication).
  *  - `GET /schools/types` returns the distinct school types in use (admin only).
- *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`) (requires authentication).
+ *  - `GET /schools` lists schools with optional filters (`region`, `city`, `search`, `status`);
+ *    `includeId` also returns that school regardless of the filters (requires authentication).
  *  - `POST /schools` creates a new school entry (admin only).
  *  - `PATCH /schools/:id` updates an existing school entry (admin only).
  */
@@ -81,7 +82,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List schools",
         description:
-          "School catalog, optionally filtered by region, city, search query, or operation status. Requires authentication.",
+          "School catalog, optionally filtered by region, city, search query, or operation status. `includeId` also returns that school regardless of the filters (e.g. a participant's current school that has since been closed). Requires authentication.",
         security: bearer,
         responses: {
           200: envelope("Schools", "schools", z.array(schoolSchema)),
@@ -96,16 +97,19 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           status: z
             .union([schoolOperationStatusSchema, z.literal("all")])
             .optional(),
+          includeId: z.uuid().optional(),
         }),
       ),
       async (c) => {
-        const { region, city, search, status } = c.req.valid("query");
+        const { region, city, search, status, includeId } =
+          c.req.valid("query");
         const schools = await listSchoolsFn(
           {
             region: region || undefined,
             city: city || undefined,
             search: search || undefined,
             status: status || undefined,
+            includeId: includeId || undefined,
           },
           { schoolRepository: dependencies.schoolRepository },
         );

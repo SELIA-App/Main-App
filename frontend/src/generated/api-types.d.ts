@@ -4185,6 +4185,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     city?: string | undefined;
                     search?: string | undefined;
                     status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
+                    includeId?: string | undefined;
                 };
             };
             output: {
