@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
-import { useMyRegistration, useRegisterForEvent } from '@/application/registrations';
+import { useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
 import {
   type PaymentInfo,
   type RegistrationForm,
@@ -56,7 +56,7 @@ export function RegisterPage() {
   const events = useEvents(isAuthenticated);
   const { eventId } = registerRoute.useParams();
   const isValidUuid = UUID_REGEX.test(eventId);
-  const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);
+  const myRegs = useMyRegistrations(isAuthenticated);
 
   const selectedEvent = isValidUuid ? (events.data ?? []).find(ev => ev.id === eventId) : null;
 
@@ -66,14 +66,16 @@ export function RegisterPage() {
   }, [isAuthLoading, isAuthenticated]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
-  const existing = isAuthenticated ? (myReg.data ?? null) : null;
+  const existing = isAuthenticated
+    ? (myRegs.data.find(r => r.event.id === eventId)?.registration ?? null)
+    : null;
   useEffect(() => {
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
       return;
     }
 
-    if (!events.isLoading) {
+    if (!events.isLoading && !myRegs.isLoading) {
       if (!isValidUuid || !selectedEvent) {
         toast.error('Събитието не съществува или регистрацията не е активна.');
         navigate({ to: '/me', replace: true });
@@ -89,9 +91,9 @@ export function RegisterPage() {
         navigate({ to: '/me', replace: true });
       }
     }
-  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, navigate]);
+  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, myRegs.isLoading, navigate]);
 
-  if (events.isLoading) {
+  if (events.isLoading || myRegs.isLoading) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
