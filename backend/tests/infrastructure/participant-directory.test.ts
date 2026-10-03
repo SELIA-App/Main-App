@@ -8,6 +8,39 @@ afterEach(() => {
 });
 
 describe("Logto participant directory profile cache", () => {
+  test("fresh lookup bypasses cached data changed through Logto Account API", async () => {
+    let profileReadCount = 0;
+    globalThis.fetch = mock(async () => {
+      profileReadCount += 1;
+      return Response.json({
+        id: "participant-1",
+        username: null,
+        primaryEmail: null,
+        primaryPhone: null,
+        name: null,
+        avatar: null,
+        profile: { givenName: "Мария" },
+        customData:
+          profileReadCount === 1 ? {} : { teacherSubject: "Математика" },
+      });
+    }) as typeof fetch;
+
+    const directory = createLogtoParticipantDirectory({
+      endpoint: "https://logto.example.com",
+      tokenProvider: { getToken: async () => "token" },
+      cacheTtlMs: 60_000,
+    });
+
+    expect(
+      (await directory.findById("participant-1"))?.customData.teacherSubject,
+    ).toBeUndefined();
+    expect(
+      (await directory.findByIdFresh?.("participant-1"))?.customData
+        .teacherSubject,
+    ).toBe("Математика");
+    expect(profileReadCount).toBe(2);
+  });
+
   test("invalidates a cached profile after patching it", async () => {
     let profileReadCount = 0;
     let patchedBody: unknown;

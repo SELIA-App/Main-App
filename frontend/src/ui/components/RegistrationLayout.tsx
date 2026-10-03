@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, LogIn, LogOut, UserRound } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
-import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Participant-facing shell: light, friendly, "SELIA" brand.
@@ -21,6 +21,14 @@ export function RegistrationLayout({
   dashboardTheme?: boolean;
 }) {
   const { isAuthenticated, login, logout } = useAuth();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const dashboardActive = pathname === "/me" || pathname.startsWith("/me/");
+  const profileActive = pathname === "/account" || pathname.startsWith("/account/");
+
+  const navLinkClass = (active: boolean) => cn(
+    "registration-nav-action registration-nav-link",
+    active && "registration-nav-link--active",
+  );
 
   return (
     <div className={[
@@ -37,17 +45,16 @@ export function RegistrationLayout({
             <h3 className="registration-nav-logo-text">SELIA</h3>
           </Link>
           <nav className="registration-nav-actions" aria-label="Профил и настройки">
-            <span className="registration-nav-theme"><ThemeToggle /></span>
             {isAuthenticated ? (
               <>
-                <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-dashboard">
-                  <Link to="/me" aria-label="Табло" title="Табло">
+                <Button asChild variant="ghost" size="sm" className={navLinkClass(dashboardActive)}>
+                  <Link to="/me" aria-label="Табло" title="Табло" aria-current={dashboardActive ? "page" : undefined}>
                     <LayoutDashboard aria-hidden="true" className="size-4" />
-                    <span className="registration-nav-action-label registration-nav-dashboard-label">Табло</span>
+                    <span className="registration-nav-action-label">Табло</span>
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" size="sm" className="registration-nav-action registration-nav-profile">
-                  <Link to="/account" aria-label="Профил">
+                <Button asChild variant="ghost" size="sm" className={navLinkClass(profileActive)}>
+                  <Link to="/account" aria-label="Профил" title="Профил" aria-current={profileActive ? "page" : undefined}>
                     <UserRound aria-hidden="true" className="size-4" />
                     <span className="registration-nav-action-label">Профил</span>
                   </Link>

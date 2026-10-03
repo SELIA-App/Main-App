@@ -12,10 +12,15 @@ import type {
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
-export function useEvents() {
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function useEvents(options?: { enabled?: boolean } | boolean) {
+  const enabled =
+    typeof options === "boolean" ? options : (options?.enabled ?? true);
   return useQuery({
     queryKey: qk.events,
     queryFn: () => gateways.events.list(),
+    enabled,
   });
 }
 
@@ -33,7 +38,7 @@ export function useCategories(eventId: string | undefined) {
   return useQuery({
     queryKey: qk.categories(eventId ?? ""),
     queryFn: () => gateways.events.listCategories(eventId!),
-    enabled: Boolean(eventId),
+    enabled: Boolean(eventId && UUID_REGEX.test(eventId)),
   });
 }
 

@@ -17,6 +17,8 @@ import { Button } from '../components/ui/button';
 import { Form } from '../components/ui/form';
 import {
   getRegistrationFormFields,
+  COMPANY_EIK_PATTERN,
+  isGradeGroupEquivalent,
   resolveSubcategory,
   transportGroupsFor,
   transportRouteFor,
@@ -34,36 +36,100 @@ import { registerRoute } from '../router';
 import { gateways } from '../../services/container';
 import { useMyProfile } from '@/application/me';
 import { Skeleton } from '../components/ui/skeleton';
+import { ApiError } from '@/infrastructure/http/apiClient';
+
+type ValidationIssue = {
+  path?: Array<string | number>;
+  message?: string;
+};
+
+function getValidationIssues(error: unknown): ValidationIssue[] {
+  if (!(error instanceof ApiError) || error.status !== 400) return [];
+  return Array.isArray(error.issues) ? (error.issues as ValidationIssue[]) : [];
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const navigate = useNavigate();
-  const events = useEvents();
+  const events = useEvents(isAuthenticated);
   const { eventId } = registerRoute.useParams();
-  const myReg = useMyRegistration(eventId || undefined, isAuthenticated);
+  const isValidUuid = UUID_REGEX.test(eventId);
+  const myReg = useMyRegistration(isValidUuid ? eventId : undefined, isAuthenticated);
 
-  const selectedEvent = (events.data ?? []).find(ev => ev.id === eventId);
+  const selectedEvent = isValidUuid ? (events.data ?? []).find(ev => ev.id === eventId) : null;
 
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
     login();
-  }, [isAuthLoading, isAuthenticated]);
+  }, [isAuthLoading, isAuthenticated, login]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
   const existing = isAuthenticated ? (myReg.data ?? null) : null;
   useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) return;
+
     if (eventId && existing) {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
+      return;
     }
 
-    if (
-      selectedEvent != null &&
-      (selectedEvent.status !== 'open' ||
+    if (!events.isLoading) {
+      if (!isValidUuid || !selectedEvent) {
+        toast.error('Събитието не съществува или регистрацията не е активна.');
+        navigate({ to: '/me', replace: true });
+        return;
+      }
+
+      if (
+        selectedEvent.status !== 'open' ||
         Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
-        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime())
-    )
-      navigate({ to: '/me' });
-  }, [eventId, selectedEvent, existing, navigate]);
+        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime()
+      ) {
+        toast.error('Регистрацията за това събитие не е активна.');
+        navigate({ to: '/me', replace: true });
+      }
+    }
+  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, isAuthenticated, isAuthLoading, navigate]);
+
+  if (isAuthLoading || !isAuthenticated || events.isLoading) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
+          <Skeleton className='h-10 w-64 mb-4'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+          <Skeleton className='h-5 w-96 mb-8'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+          <Skeleton className='h-96 w-full rounded-xl'>
+            <span className='sr-only'>Зареждане...</span>
+          </Skeleton>
+        </div>
+      </RegistrationLayout>
+    );
+  }
+
+  if (!isValidUuid || !selectedEvent) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='registration-page space-y-8 max-w-md mx-auto py-16 text-center'>
+          <div className='space-y-3'>
+            <h2 className='text-2xl font-bold tracking-tight'>
+              Събитието не е намерено
+            </h2>
+            <p className='text-muted-foreground'>
+              Събитието не съществува или регистрацията за него в момента не е активна.
+            </p>
+          </div>
+          <Button onClick={() => navigate({ to: '/me', replace: true })}>
+            Към началната страница
+          </Button>
+        </div>
+      </RegistrationLayout>
+    );
+  }
 
   return (
     <RegistrationLayout photoBackground recitalTheme>
@@ -72,11 +138,11 @@ export function RegisterPage() {
           <PageHeader
             eyebrow='Нова регистрация'
             title='Регистрация за събитие'
-            description='Може да се върнете назад без да губите въведеното.'
+            description='Може да се върнете назад, без да губите въведеното.'
           />
         </div>
 
-        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent?.name ?? 'Събитие'} />
+        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent.name} />
       </div>
     </RegistrationLayout>
   );
@@ -112,7 +178,13 @@ export function buildPayload(
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
   const payload: RegistrationForm = {
-    participationRole: me.role!
+    participationRole: me.role!,
+    region: cities.find(c => c.settlement === me.city)?.region ?? '',
+    settlement: me.city ?? '',
+    tshirtSize: me.shirt.size!,
+    tshirtGender: me.shirt.gender!,
+    transportationType: transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!),
+    accommodationType: accommodation.type!
   };
 
   if (me.role === 'student') {
@@ -124,14 +196,8 @@ export function buildPayload(
   if (me.role === 'student' || me.role === 'teacher' || me.role === 'director')
     payload.schoolId = me.school;
 
-  payload.region = cities.find(c => c.settlement === me.city)?.region;
-  payload.settlement = me.city;
-
   if (accommodation.type === 'organized')
     payload.diet = accommodation.food;
-
-  payload.tshirtSize = me.shirt.size;
-  payload.tshirtGender = me.shirt.gender;
 
   if (me.role === 'student') {
     payload.guardianType = chaperone.type;
@@ -145,7 +211,6 @@ export function buildPayload(
     }
   }
 
-  payload.transportationType = transport.type === 'personal' ? 'personal' : transportRouteFor(transport.location!);
   if (payload.transportationType !== 'personal') {
     const options = transportGroupsFor(transportOptions, transport.location);
     payload.transportationOptions = Object.fromEntries(
@@ -154,8 +219,6 @@ export function buildPayload(
         .filter(([_, value]) => value != null)
     );
   }
-
-  payload.accommodationType = accommodation.type;
 
   const updatePaymentPayload = (name: 'all' | 'transport' | 'accommodation') => {
     const value = payment[name];
@@ -230,7 +293,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
       loadDraft(eventId) ?? {
         profile: { name: {} },
         me: { shirt: {} },
-        chaperone: {},
+        chaperone: { },
         accommodation: {},
         transport: {},
         payment: {
@@ -252,6 +315,70 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const categories = useCategories(eventId);
   const subcategories = useSubcategories(value.me?.category);
   const transportOptions = useTransportOptions(eventId);
+  const [isCheckingGradeGroup, setIsCheckingGradeGroup] = useState(false);
+  const previousCategoryRef = useRef(value.me?.category);
+  const previousSubcategoriesRef = useRef<SubcategoryDto[]>(subcategories.data ?? []);
+  const pendingGradeCheckRef = useRef<{ categoryId: string; grade: number; previousGroups: SubcategoryDto[] } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const categoryId = value.me?.category;
+    const previousCategoryId = previousCategoryRef.current;
+
+    if (categoryId !== previousCategoryId) {
+      form.clearErrors('me.grade');
+      const gradeValue = form.getValues('me.grade');
+      const grade = Number(gradeValue);
+
+      pendingGradeCheckRef.current =
+        previousCategoryId != null &&
+        categoryId != null &&
+        gradeValue != null &&
+        gradeValue !== '' &&
+        Number.isInteger(grade)
+          ? {
+              categoryId,
+              grade,
+              previousGroups: previousSubcategoriesRef.current
+            }
+          : null;
+      setIsCheckingGradeGroup(pendingGradeCheckRef.current != null);
+      previousCategoryRef.current = categoryId;
+    }
+
+    const pendingCheck = pendingGradeCheckRef.current;
+    if (categoryId != null && subcategories.data != null) previousSubcategoriesRef.current = subcategories.data;
+
+    if (pendingCheck == null || pendingCheck.categoryId !== categoryId) return;
+
+    if (subcategories.isError) {
+      pendingGradeCheckRef.current = null;
+      setIsCheckingGradeGroup(false);
+      form.setValue('me.grade', undefined, { shouldDirty: true, shouldTouch: false, shouldValidate: false });
+      form.setError('me.grade', {
+        type: 'category-change',
+        message: 'Не успяхме да заредим възрастовите групи. Изберете категорията отново.'
+      });
+      return;
+    }
+
+    if (subcategories.data == null) return;
+
+    pendingGradeCheckRef.current = null;
+    setIsCheckingGradeGroup(false);
+    if (isGradeGroupEquivalent(pendingCheck.grade, pendingCheck.previousGroups, subcategories.data)) return;
+
+    form.setValue('me.grade', undefined, {
+      shouldDirty: true,
+      shouldTouch: false,
+      shouldValidate: false
+    });
+    form.setError('me.grade', {
+      type: 'category-change',
+      message: 'Възрастовите групи за новата категория са различни. Моля, изберете клас отново.'
+    });
+  }, [form, subcategories.data, subcategories.isError, value.me?.category]);
 
   const { fields, stepLabels, steps, stepIndex } = useMemo(() => {
     const fields = getRegistrationFormFields(
@@ -271,7 +398,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return { fields, stepLabels, steps, stepIndex };
   }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
 
-  const isCurrentStepValid = areFormFieldsValid(
+  const isCurrentStepValid = !isCheckingGradeGroup && areFormFieldsValid(
     fields.filter(field => field.name === step),
     value
   );
@@ -289,10 +416,10 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }, [eventId, form]);
 
   async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
-    const eik = value.payment[paymentName].invoiceDetails.eik;
-    if (!/^[0-9]{9,13}$/.test(eik ?? '') || isLoadingCompanyDetails.current === eik) return;
+    const eik = value.payment[paymentName].invoiceDetails.eik?.trim() ?? '';
+    if (!COMPANY_EIK_PATTERN.test(eik) || isLoadingCompanyDetails.current === eik) return;
 
-    isLoadingCompanyDetails.current = eik ?? null;
+    isLoadingCompanyDetails.current = eik;
 
     try {
       const companyDetails = await gateways.invoice.getCompanyDetails(eik!);
@@ -327,7 +454,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
 
   async function next() {
-    if (submittingRef.current) return;
+    if (submittingRef.current || isCheckingGradeGroup) return;
 
     const nextStep = steps[stepIndex + 1];
     const ok = await form.trigger([step], { shouldFocus: true });
@@ -342,7 +469,22 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   }
 
   async function submit() {
-    if (submittingRef.current) return;
+    if (submittingRef.current || isCheckingGradeGroup) return;
+
+    if (
+      value.me.role === 'student' &&
+      (value.me.grade == null ||
+        value.me.grade === '' ||
+        resolveSubcategory(Number(value.me.grade), subcategories.data ?? []) == null)
+    ) {
+      setStep('me');
+      setValidationAttemptedStep('me');
+      form.setError('me.grade', {
+        type: 'required',
+        message: 'Изберете клас'
+      });
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -373,7 +515,32 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
       await register.mutateAsync(payload);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Възникна грешка');
+      const validationIssues = getValidationIssues(e).filter(
+        issue => issue.path != null && issue.path.length > 0 && issue.message != null
+      );
+
+      if (validationIssues.length > 0) {
+        for (const issue of validationIssues) {
+          const fieldName = issue.path!.map(String).join('.');
+          form.setError(fieldName as any, { type: 'server', message: issue.message });
+        }
+
+        const invalidStep = validationIssues
+          .map(issue => String(issue.path![0]))
+          .find((name): name is RegistrationFormStep => steps.includes(name as RegistrationFormStep));
+        if (invalidStep != null) {
+          setStep(invalidStep);
+          setValidationAttemptedStep(invalidStep);
+        }
+      } else {
+        toast.error(
+          e instanceof ApiError && e.status === 400 && e.message === 'Invalid registration'
+            ? 'Проверете въведените данни.'
+            : e instanceof Error
+              ? e.message
+              : 'Възникна грешка'
+        );
+      }
       submittingRef.current = false;
       setIsSubmitting(false);
       return;
@@ -388,7 +555,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     return <Skeleton className='w-full h-100' />;
 
   return (
-      <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
+    <div className='registration-wizard overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10'>
       <div className='registration-wizard-body flex min-h-[42rem] flex-col lg:flex-row'>
         <aside className='registration-steps p-6 lg:w-64 lg:shrink-0'>
           <div className='mb-7 pb-1'>
@@ -441,7 +608,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
                   className='h-12 min-w-40 px-7 text-base'
                   onClick={next}
                   data-incomplete={!isCurrentStepValid ? 'true' : undefined}
-                  disabled={isSubmitting}>
+                  disabled={isSubmitting || isCheckingGradeGroup}>
                   {stepIndex < steps.length - 1
                     ? 'Напред'
                     : isSubmitting

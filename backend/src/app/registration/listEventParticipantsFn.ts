@@ -63,6 +63,8 @@ export async function listEventParticipantsFn(
     ),
   ];
 
+  await participantDirectory.ensureAllIds(uniqueSubjects);
+
   const profiles = await mapConcurrent(
     uniqueSubjects,
     10,

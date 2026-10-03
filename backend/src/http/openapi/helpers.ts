@@ -121,6 +121,24 @@ export function validateQuery<T extends ZodType>(
   });
 }
 
+/**
+ * Validate route parameters against `schema` AND document them in OpenAPI.
+ *
+ * The path-parameter counterpart of {@link validateJson} and {@link validateQuery}:
+ * runs `hono-openapi`'s validator for the "param" target at runtime (read with
+ * `c.req.valid("param")`) and adds parameter constraints to the generated spec.
+ * On failure it returns this API's standard 400 shape, `{ message, issues }`.
+ */
+export function validateParam<T extends ZodType>(
+  schema: T,
+  message = "Invalid route parameters",
+) {
+  return validator("param", schema, (result, c) => {
+    if (result.success) return undefined;
+    return c.json({ message, issues: result.error }, 400);
+  });
+}
+
 /** 204 No Content. */
 export const noContent = { description: "No content" };
 

@@ -27,7 +27,6 @@ import {
   SheetTrigger,
 } from "@/ui/components/ui/sheet";
 import { Logo } from "@/ui/components/Logo";
-import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   canManageAccommodation,
@@ -418,7 +417,6 @@ export function AccommodationLayout() {
                 </Link>
               )
             ) : null}
-            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <span className="hidden max-w-[12rem] truncate text-sm text-muted-foreground lg:inline">

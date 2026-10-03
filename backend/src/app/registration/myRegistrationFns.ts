@@ -4,7 +4,16 @@ import type {
   TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
+import { DomainError, registrationFormSchema } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+
+export class InvalidRegistrationUpdateError extends DomainError {
+  readonly status = 400 as const;
+
+  constructor(readonly issues: unknown) {
+    super("Invalid registration update");
+  }
+}
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
@@ -54,6 +63,16 @@ export async function withCheckedTransportOptions<
   return { ...input, transportationOptions: transportationOptions ?? null };
 }
 
+/** The caller's own registrations across all events (active or cancelled by admin). */
+export async function listMyRegistrationsFn(
+  payload: { subject: string },
+  dependencies: Dependencies,
+): Promise<Registration[]> {
+  const registrations =
+    await dependencies.registrationRepository.listBySubject(payload.subject);
+  return registrations.filter((r) => r.status !== "cancelled_by_participant");
+}
+
 /** The caller's own registration for an event, or null. */
 export async function getMyRegistrationFn(
   payload: { subject: string; eventId: string },
@@ -83,5 +102,9 @@ export async function updateMyRegistrationFn(
     payload.input,
     dependencies,
   );
+  const result = registrationFormSchema.safeParse({ ...existing, ...input });
+  if (!result.success) {
+    throw new InvalidRegistrationUpdateError(result.error.issues);
+  }
   return dependencies.registrationRepository.update(existing.id, input);
 }

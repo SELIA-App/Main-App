@@ -15,4 +15,11 @@ export const env = {
     import.meta.env.VITE_LOGTO_API_RESOURCE,
     "VITE_LOGTO_API_RESOURCE",
   ),
+  // PostHog is opt-in per deployment: off unless a key is set and
+  // SELIA_POSTHOG_DISABLE isn't "true" (staging sets it to "true").
+  posthog: {
+    disabled: import.meta.env.SELIA_POSTHOG_DISABLE === "true",
+    apiKey: import.meta.env.SELIA_POSTHOG_API_KEY || undefined,
+    apiHost: import.meta.env.SELIA_POSTHOG_API_HOST || undefined,
+  },
 };

@@ -12,6 +12,7 @@ import { LinkCallbackPage } from './pages/LinkCallbackPage';
 import { EventsPage } from './pages/admin/EventsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
 import { EmptyAccountsPage } from './pages/admin/EmptyAccountsPage';
+import { SchoolsPage } from './pages/admin/SchoolsPage';
 import { EventOverviewPage } from './pages/admin/EventOverviewPage';
 import { ParticipantsPage } from './pages/admin/ParticipantsPage';
 import { AdmissionPage } from './pages/admin/AdmissionPage';
@@ -23,6 +24,7 @@ import { ResultsPage } from './pages/admin/ResultsPage';
 import { EventSettingsPage } from './pages/admin/EventSettingsPage';
 import { EventTransportPage } from './pages/admin/EventTransportPage';
 import { EventExportsPage } from './pages/admin/EventExportsPage';
+import { EventStatisticsPage } from './pages/admin/EventStatisticsPage';
 import { JudgeScoringPage } from './pages/JudgeScoringPage';
 import { StyleguidePage } from './pages/StyleguidePage';
 import { PreviewPage } from './pages/PreviewPage';
@@ -77,6 +79,8 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
   }]
 ]);
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher);
 // the root only adds the staff module rail, mounted once so it never remounts.
 const rootRoute = createRootRoute({
@@ -107,6 +111,11 @@ const indexRoute = createRoute({
 export const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register/$eventId',
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: '/me' });
+    }
+  },
   component: RegisterPage
 });
 
@@ -121,6 +130,11 @@ const dashboardRoute = createRoute({
 const registrationDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/me/$eventId',
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: '/me' });
+    }
+  },
   component: RegistrationDetailPage
 });
 
@@ -151,6 +165,12 @@ const adminEmptyAccountsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: 'empty-accounts',
   component: EmptyAccountsPage
+});
+
+const adminSchoolsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'schools',
+  component: SchoolsPage
 });
 
 // Event scope: everything below is bound to one event.
@@ -210,6 +230,12 @@ const eventTransportRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: 'transport',
   component: EventTransportPage
+});
+
+const eventStatisticsRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: 'statistics',
+  component: EventStatisticsPage
 });
 
 const eventExportsRoute = createRoute({
@@ -369,6 +395,7 @@ const routeTree = rootRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,
     adminEmptyAccountsRoute,
+    adminSchoolsRoute,
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,
@@ -378,6 +405,7 @@ const routeTree = rootRoute.addChildren([
       eventJuryRoute,
       eventResultsRoute,
       eventTransportRoute,
+      eventStatisticsRoute,
       eventExportsRoute,
       eventAuditLogRoute,
       eventSettingsRoute

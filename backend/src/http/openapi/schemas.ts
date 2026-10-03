@@ -3,6 +3,7 @@ import {
   auditEntrySchema,
   callStatusSchema,
   isBirthdateInRange,
+  singlePersonNameSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -45,9 +46,9 @@ export const companyDetailsSchema = z.object({
 });
 
 export const patchProfileFieldsSchema = z.object({
-  givenName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
-  middleName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
-  familyName: z.string().nonempty().regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/).optional(),
+  givenName: singlePersonNameSchema.optional(),
+  middleName: singlePersonNameSchema.optional(),
+  familyName: singlePersonNameSchema.optional(),
   birthdate: z.iso.date().refine((v) => isBirthdateInRange(v), "Birthdate must be within the last 100 years and not in the future").optional(),
   gender: z.enum(["male", "female"]).optional()
 });
@@ -162,7 +163,7 @@ export const eventStatisticsSchema = z.object({
       settlement: z.string().nullable(),
       grade: z.number().int().nullable(),
       category: z.string().nullable(),
-      /** False for waitlisted registrations. */
+      /** False for waitlisted and cancelled registrations. */
       isConfirmed: z.boolean(),
     }),
   ),

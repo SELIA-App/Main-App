@@ -58,6 +58,7 @@ function createTestApp() {
     },
     participantDirectory: {
       findById: async () => null,
+      ensureAllIds: async () => {}
     },
   };
 
@@ -80,26 +81,47 @@ describe("Export HTTP Routes", () => {
 
   it("denies access to GET schema without token or proper scope", async () => {
     // No token
-    const res1 = await app.request(`/events/${eventId}/export/participants/schema`);
+    const res1 = await app.request(
+      `/events/${eventId}/export/participants/schema`,
+    );
     expect(res1.status).toBe(401);
 
     // Wrong scope
-    const res2 = await app.request(`/events/${eventId}/export/participants/schema`, {
-      headers: { Authorization: "Bearer unauthorized" },
-    });
+    const res2 = await app.request(
+      `/events/${eventId}/export/participants/schema`,
+      {
+        headers: { Authorization: "Bearer unauthorized" },
+      },
+    );
     expect(res2.status).toBe(403);
   });
 
   it("serves export schema definition to authorized admin", async () => {
-    const res = await app.request(`/events/${eventId}/export/participants/schema`, {
-      headers: { Authorization: "Bearer admin" },
-    });
+    const res = await app.request(
+      `/events/${eventId}/export/participants/schema`,
+      {
+        headers: { Authorization: "Bearer admin" },
+      },
+    );
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as any;
     expect(body.schema).toBeDefined();
     expect(Array.isArray(body.schema.columns)).toBe(true);
     expect(body.schema.columns.length).toBeGreaterThanOrEqual(25);
+    expect(
+      body.schema.columns.some(
+        (column: any) => column.id === "accommodationCompanyEik",
+      ),
+    ).toBe(true);
+    expect(
+      body.schema.columns.some(
+        (column: any) => column.id === "transportCompanyEik",
+      ),
+    ).toBe(true);
+    expect(
+      body.schema.columns.some((column: any) => column.id === "companyEik"),
+    ).toBe(false);
     expect(Array.isArray(body.schema.presets)).toBe(true);
     expect(body.schema.presets.some((p: any) => p.id === "badges")).toBe(true);
   });
@@ -132,7 +154,9 @@ describe("Export HTTP Routes", () => {
     expect(res.headers.get("Content-Type")).toBe(
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
-    expect(res.headers.get("Content-Disposition")).toContain("participants-selia-2026");
+    expect(res.headers.get("Content-Disposition")).toContain(
+      "participants-selia-2026",
+    );
 
     const arrayBuffer = await res.arrayBuffer();
     expect(arrayBuffer.byteLength).toBeGreaterThan(0);

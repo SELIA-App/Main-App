@@ -38,7 +38,6 @@ const MAX_BODY_BYTES = 16_384;
  * Paths are route patterns relative to the API mount.
  */
 const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
-  { method: "POST", path: /^\/events\/:eventId\/registrations$/ },
   { method: "*", path: /^\/events\/:eventId\/registrations\/me$/ },
   { method: "*", path: /^\/me(\/|$)/ },
 ];

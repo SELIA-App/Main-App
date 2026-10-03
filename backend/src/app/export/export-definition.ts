@@ -5,6 +5,7 @@ export type ColumnGroup =
   | "competition"
   | "preferences"
   | "guardian"
+  | "billing"
   | "status";
 
 export const COLUMN_GROUP_LABELS: Record<ColumnGroup, string> = {
@@ -14,6 +15,7 @@ export const COLUMN_GROUP_LABELS: Record<ColumnGroup, string> = {
   competition: "Състезание",
   preferences: "Предпочитания и логистика",
   guardian: "Настойник / Родител",
+  billing: "Фирмени данни",
   status: "Статус и администрация",
 };
 

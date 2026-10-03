@@ -74,6 +74,13 @@ validates (`LOGTO_API_RESOURCE`).
 | `VITE_LOGTO_ENDPOINT` | Logto core, e.g. `http://localhost:3001` |
 | `VITE_LOGTO_APP_ID` | The SPA application id from Logto |
 | `VITE_LOGTO_API_RESOURCE` | The registration API resource indicator (token `aud`) |
+| `SELIA_POSTHOG_DISABLE` | `"true"` turns PostHog off (staging); `"false"` on prod |
+| `SELIA_POSTHOG_API_KEY` | PostHog public project key (`phc_…`); unset = PostHog off |
+| `SELIA_POSTHOG_API_HOST` | PostHog ingestion host; defaults to posthog-js's default (US cloud) |
+
+PostHog (session replay with masked inputs + exception capture) is initialised in
+`src/infrastructure/analytics/posthog.ts` and identifies sessions by the Logto
+user `sub`. Like `VITE_*`, the `SELIA_POSTHOG_*` vars are inlined at build time.
 
 ## Scripts
 

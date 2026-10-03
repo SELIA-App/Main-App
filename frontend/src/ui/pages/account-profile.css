@@ -146,6 +146,21 @@
   color: #20324a !important;
 }
 
+/* Native date controls can keep an intrinsic width on mobile Safari. Keep
+   the birthday field inside the card just like the other profile fields. */
+.account-profile-card--details [data-slot='form-item'] {
+  min-width: 0;
+}
+
+.account-profile-card--details input[type='date'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  color-scheme: light;
+}
+
 .account-profile-input {
   background: #fff !important;
   background-color: #fff !important;

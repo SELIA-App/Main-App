@@ -1,7 +1,22 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCategories } from "@/application/events";
+import {
+  useOperationalParticipants,
+  useSetArrivalStatus,
+  useSetAttendanceIntent,
+  useSetBoarding,
+  useSetCallStatus,
+  useSetPayment,
+  useSetStaffNote,
+} from "@/application/accommodation";
+import { qk } from "@/application/queryKeys";
+import { useSchools } from "@/application/schools";
+import { useTransportOptions } from "@/application/transportOptions";
+import { apiClient, gateways } from "@/services/container";
+import { unwrap } from "@/infrastructure/http/apiClient";
 import { canScore, useMe } from "@/application/me";
 import {
   useAdminCancelRegistration,
@@ -10,6 +25,9 @@ import {
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
+  CANCELLATION_REASON_MAX_LENGTH,
+  CANCELLATION_REASON_INPUT_MAX_LENGTH,
+  getCancellationReasonError,
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
@@ -37,7 +55,9 @@ import { Textarea } from "@/ui/components/ui/textarea";
 
 function displayName(p: EventParticipant): string {
   return (
-    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
+    [p.participant?.givenName, p.participant?.middleName, p.participant?.familyName].filter(n => !!n).join(' ')
+    || p.participant?.username
+    || p.registration.logtoSubject
   );
 }
 
@@ -54,8 +74,44 @@ export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
   const { filter } = useSearch({ strict: false }) as { filter?: string };
-  const participants = useEventParticipants(eventId || undefined);
+  const participants = useOperationalParticipants(eventId);
+  // The operational projection excludes cancelled registrations. Keep their
+  // history and cancellation actor available in the admin roster.
+  const history = useEventParticipants(eventId || undefined);
   const categories = useCategories(eventId || undefined);
+  const schools = useSchools();
+  const transportOptions = useTransportOptions(eventId || undefined);
+  const subcategories = useQueries({
+    queries: (categories.data ?? []).map((category) => ({
+      queryKey: qk.subcategories(category.id),
+      queryFn: () => gateways.categories.listSubcategories(category.id),
+    })),
+  });
+  const queryClient = useQueryClient();
+  const refreshParticipants = () =>
+    queryClient.invalidateQueries({
+      queryKey: qk.accommodationParticipants(eventId),
+    });
+  const arrival = useSetArrivalStatus(eventId);
+  const boarding = useSetBoarding(eventId);
+  const attendanceIntent = useSetAttendanceIntent(eventId);
+  const callStatus = useSetCallStatus(eventId);
+  const payment = useSetPayment(eventId);
+  const note = useSetStaffNote(eventId);
+  const badge = useMutation({
+    mutationFn: (vars: { registrationId: string; issued: boolean }) =>
+      unwrap(
+        apiClient.events[":eventId"].participants[
+          ":registrationId"
+        ].badge.$post({
+          param: { eventId, registrationId: vars.registrationId },
+          json: { issued: vars.issued },
+        }),
+      ),
+    onSuccess: refreshParticipants,
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Неуспешна промяна"),
+  });
   const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
   const cancel = useAdminCancelRegistration(eventId);
@@ -69,7 +125,9 @@ export function ParticipantsPage() {
   const [scoringLabel, setScoringLabel] = useState<string>();
   const [cancellationId, setCancellationId] = useState<string | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
-
+  const cancellationReasonError = cancellationReason
+    ? getCancellationReasonError(cancellationReason)
+    : null;
 
   const onError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
@@ -94,7 +152,24 @@ export function ParticipantsPage() {
       return assigned ? "assignable" : "unassigned";
     };
 
-    return (participants.data ?? []).map((p) => ({
+    const operational = participants.data?.participants ?? [];
+    const operationalById = new Map(
+      operational.map((p) => [p.registration.id, p]),
+    );
+    const historyById = new Map(
+      (history.data ?? []).map((p) => [p.registration.id, p]),
+    );
+    const all = [
+      ...operational.map((p) => ({
+        ...p,
+        cancellationActor:
+          historyById.get(p.registration.id)?.cancellationActor ?? null,
+      })),
+      ...(history.data ?? []).filter(
+        (p) => !operationalById.has(p.registration.id),
+      ),
+    ];
+    return all.map((p) => ({
       id: p.registration.id,
       code: p.registration.code,
       name: displayName(p),
@@ -116,8 +191,11 @@ export function ParticipantsPage() {
       cancellationActorName:
         p.cancellationActor?.name ?? p.cancellationActor?.username ?? null,
       scoreState: scoreStateFor(p.registration),
+      registration: p.registration,
+      profile: p.participant,
+      operational: operationalById.get(p.registration.id) ?? null,
     }));
-  }, [participants.data, categoryName, jury.data, mySubject]);
+  }, [participants.data, history.data, categoryName, jury.data, mySubject]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -159,7 +237,53 @@ export function ParticipantsPage() {
         onSelect={setSelectedId}
         query={query}
         onQueryChange={setQuery}
-        loading={participants.isLoading}
+        loading={participants.isLoading || history.isLoading}
+        error={
+          participants.isError || history.isError
+            ? "Неуспешно зареждане на участниците."
+            : undefined
+        }
+        participantDetails={{
+          categories: categories.data ?? [],
+          subcategories: subcategories.flatMap((result) => result.data ?? []),
+          schools: schools.data ?? [],
+          transportOptions: transportOptions.data ?? [],
+          principal: me.data,
+          onSaveRegistration: async (id, input) => {
+            try {
+              await update.mutateAsync({ id, input });
+              await refreshParticipants();
+              toast.success("Регистрацията е обновена");
+            } catch (error) {
+              onError(error);
+              throw error;
+            }
+          },
+          logisticsUpdating:
+            arrival.isPending ||
+            boarding.isPending ||
+            attendanceIntent.isPending ||
+            callStatus.isPending ||
+            payment.isPending ||
+            note.isPending ||
+            badge.isPending,
+          onArrivalChange: (registrationId, status) =>
+            arrival.mutate({ registrationId, status }),
+          onBoardingChange: (registrationId, boarded) =>
+            boarding.mutate({ registrationId, boarded }),
+          onAttendanceIntentChange: (registrationId, willAttend) =>
+            attendanceIntent.mutate({ registrationId, willAttend }),
+          onCallStatusChange: (registrationId, status) =>
+            callStatus.mutate({ registrationId, callStatus: status }),
+          onPaymentChange: (registrationId, input) =>
+            payment.mutate({ registrationId, ...input }),
+          onBadgeChange: (registrationId, issued) =>
+            badge.mutate({ registrationId, issued }),
+          onSaveNote: async (registrationId, value) => {
+            await note.mutateAsync({ registrationId, note: value });
+            toast.success("Бележката е запазена");
+          },
+        }}
         activeStatus={activeStatus}
         statusCounts={statusCounts}
         onFilterStatus={(st) =>
@@ -169,7 +293,11 @@ export function ParticipantsPage() {
             search: st ? { filter: st } : {},
           })
         }
-        filterLabel={filter && !activeStatus ? (FILTER_LABELS[filter] ?? filter) : undefined}
+        filterLabel={
+          filter && !activeStatus
+            ? (FILTER_LABELS[filter] ?? filter)
+            : undefined
+        }
         onClearFilter={() =>
           navigate({
             to: "/admin/events/$eventSlug/participants",
@@ -186,18 +314,22 @@ export function ParticipantsPage() {
           } else if (status === "cancelled_by_participant") {
             return;
           } else {
-            update.mutate({ id, input: { status } }, { onError });
+            update.mutate(
+              { id, input: { status } },
+              { onError, onSuccess: refreshParticipants },
+            );
           }
         }}
         onToggleAttended={(id, attended) =>
-          update.mutate({ id, input: { attended } }, { onError })
+          update.mutate(
+            { id, input: { attended } },
+            { onError, onSuccess: refreshParticipants },
+          )
         }
         onScore={(id) => {
-          const p = (participants.data ?? []).find(
-            (x) => x.registration.id === id,
-          );
+          const p = rows.find((x) => x.id === id);
           setScoringId(id);
-          setScoringLabel(p ? displayName(p) : undefined);
+          setScoringLabel(p?.name);
         }}
         onOpenJury={() =>
           navigate({
@@ -238,15 +370,26 @@ export function ParticipantsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="admin-cancellation-reason">Причина (незадължително)</Label>
+            <Label htmlFor="admin-cancellation-reason">
+              Причина (незадължително)
+            </Label>
             <Textarea
               id="admin-cancellation-reason"
               value={cancellationReason}
-              maxLength={1000}
+              maxLength={CANCELLATION_REASON_INPUT_MAX_LENGTH}
               onChange={(event) => setCancellationReason(event.target.value)}
               placeholder="Въведете причина…"
               disabled={cancel.isPending}
+              aria-invalid={Boolean(cancellationReasonError)}
+              aria-describedby="admin-cancellation-reason-message"
             />
+            <p
+              id="admin-cancellation-reason-message"
+              className={cancellationReasonError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+            >
+              {cancellationReasonError ??
+                `Незадължително: до ${CANCELLATION_REASON_MAX_LENGTH} символа на кирилица.`}
+            </p>
           </div>
           <DialogFooter>
             <Button
@@ -267,6 +410,7 @@ export function ParticipantsPage() {
                   },
                   {
                     onSuccess: () => {
+                      void refreshParticipants();
                       setCancellationId(null);
                       setCancellationReason("");
                       toast.success("Регистрацията е отказана");
@@ -275,7 +419,7 @@ export function ParticipantsPage() {
                   },
                 );
               }}
-              disabled={cancel.isPending}
+              disabled={cancel.isPending || Boolean(cancellationReasonError)}
             >
               {cancel.isPending ? "Отказване…" : "Откажи регистрацията"}
             </Button>

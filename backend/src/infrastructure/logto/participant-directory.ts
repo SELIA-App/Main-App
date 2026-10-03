@@ -45,6 +45,15 @@ function createTtlCache<T>(ttlMs: number) {
     delete(key: string): void {
       entries.delete(key);
     },
+    has(key: string): boolean {
+      if (inFlight.has(key)) return true;
+      const entry = entries.get(key);
+      return entry != null && entry.expiresAt > Date.now();
+    },
+    set(key: string, value: T): void {
+      if (inFlight.has(key)) return;
+      entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+    },
     resolve(key: string, load: () => Promise<T>): Promise<T> {
       if (ttlMs <= 0) return load();
 
@@ -183,6 +192,25 @@ export function createLogtoParticipantDirectory(
     return out;
   }
 
+  async function ensureAllIds(subjects: string[], batchSize: number = 50): Promise<void> {
+    subjects = subjects.filter(s => !profileCache.has(s));
+
+    for (let i = 0; i < subjects.length; i += batchSize) {
+      const params = new URLSearchParams({
+        mode: 'exact',
+        joint: 'or',
+        isCaseSensitive: 'true',
+        page: '1',
+        page_size: batchSize.toString()
+      });
+
+      for (const subject of subjects.slice(i, i + batchSize)) params.append('search.id', subject);
+
+      const batch = await getJson<LogtoUser[]>(`/api/users?${params}`);
+      for (const user of batch) profileCache.set(user.id, toProfile(user));
+    }
+  }
+
   async function fetchById(
     subject: string,
   ): Promise<ParticipantProfile | null> {
@@ -254,7 +282,12 @@ export function createLogtoParticipantDirectory(
   }
 
   return {
+    ensureAllIds,
     findById(subject: string): Promise<ParticipantProfile | null> {
+      return profileCache.resolve(subject, () => fetchById(subject));
+    },
+    async findByIdFresh(subject: string): Promise<ParticipantProfile | null> {
+      profileCache.delete(subject);
       return profileCache.resolve(subject, () => fetchById(subject));
     },
     listByScope(scopeName: string): Promise<ParticipantProfile[]> {

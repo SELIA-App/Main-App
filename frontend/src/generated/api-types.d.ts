@@ -106,6 +106,12 @@ declare const createSubcategoryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSubcategoryInput = z.infer<typeof createSubcategoryInputSchema>;
 
+declare const schoolOperationStatusSchema: z.ZodEnum<{
+    active: "active";
+    temporarily_inactive: "temporarily_inactive";
+    inactive: "inactive";
+}>;
+type SchoolOperationStatus = z.infer<typeof schoolOperationStatusSchema>;
 declare const schoolTypeSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -142,7 +148,7 @@ declare const schoolSchema: z.ZodObject<{
 type School = z.infer<typeof schoolSchema>;
 declare const createSchoolInputSchema: z.ZodObject<{
     fullName: z.ZodString;
-    shortName: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    shortName: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>>>;
     region: z.ZodString;
     settlement: z.ZodString;
     ownership: z.ZodEnum<{
@@ -1093,9 +1099,9 @@ declare const auditEntrySchema: z.ZodObject<{
 }, z.core.$strip>;
 type AuditEntry = z.infer<typeof auditEntrySchema>;
 declare const createAuditEntryInputSchema: z.ZodObject<{
+    params: z.ZodRecord<z.ZodString, z.ZodString>;
     status: z.ZodNumber;
     eventId: z.ZodNullable<z.ZodString>;
-    params: z.ZodRecord<z.ZodString, z.ZodString>;
     registrationId: z.ZodNullable<z.ZodString>;
     actorKind: z.ZodEnum<{
         user: "user";
@@ -1284,7 +1290,10 @@ interface PatchParticipantProfileFields {
  * keeping the ownership an implementation detail behind this interface.
  */
 interface ParticipantDirectory {
+    ensureAllIds(subjects: string[], batchSize?: number): Promise<void>;
     findById(subject: string): Promise<ParticipantProfile | null>;
+    /** Bypasses any cached profile so registration checks see the latest data. */
+    findByIdFresh?(subject: string): Promise<ParticipantProfile | null>;
     /**
      * All users whose roles grant the given API scope (e.g. `manage:scores` to
      * list judges). Resolved via the Management API's roles → scopes → users.
@@ -1446,11 +1455,19 @@ interface SchoolCity {
     settlement: string;
     region: string;
 }
+interface ListSchoolsFilter {
+    region?: string;
+    city?: string;
+    search?: string;
+    status?: SchoolOperationStatus | "all";
+}
 interface SchoolRepository extends GenericRepository<School, CreateSchoolInput> {
     listByRegion(region: string): Promise<School[]>;
     listByCity(settlement: string): Promise<School[]>;
     /** Distinct { settlement, region } pairs, ordered by settlement. */
     listCities(): Promise<SchoolCity[]>;
+    /** Search and filter schools */
+    searchSchools(filter: ListSchoolsFilter): Promise<School[]>;
 }
 
 interface ScoreRepository extends GenericRepository<Score, CreateScoreInput> {
@@ -1655,7 +1672,7 @@ interface RepositoryHost {
 /** Where the caller stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
-type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "status";
+type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "status";
 
 interface ServerDependencies {
     serviceHost: ServiceHost;
@@ -1770,6 +1787,89 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     scopes: string[];
                     clientId?: string | undefined;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/me/registrations": {
+        $get: {
+            input: {};
+            output: {
+                registrations: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -2104,12 +2204,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:eventId/categories": {
         $get: {
             input: {
-                query: {
-                    scope?: "own" | undefined;
-                };
-            } & {
                 param: {
                     eventId: string;
+                };
+            } & {
+                query: {
+                    scope?: "own" | undefined;
                 };
             };
             output: {
@@ -2195,6 +2295,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:id": {
         $patch: {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     name?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
@@ -2202,10 +2306,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: {
@@ -2215,6 +2315,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: 404;
         } | {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     name?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
@@ -2222,10 +2326,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: {
@@ -2251,13 +2351,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:id": {
         $delete: {
             input: {
+                param: {
+                    id: string;
+                };
+            } & {
                 json: {
                     confirmationName: string;
                     deletionReason: string;
-                };
-            } & {
-                param: {
-                    id: string;
                 };
             };
             output: null;
@@ -2269,6 +2369,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/events/:eventId/categories": {
         $post: {
             input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
                 json: {
                     name: string;
                     scoreTemplate?: {
@@ -2279,10 +2383,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
-                };
-            } & {
-                param: {
-                    eventId: string;
                 };
             };
             output: {
@@ -2662,24 +2762,95 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    region: string;
+                    settlement: string;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl";
+                    tshirtGender: "male" | "female";
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    accommodationType: "personal" | "organized";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
-                    region?: string | null | undefined;
-                    settlement?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
-                    tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
-                    tshirtGender?: "male" | "female" | null | undefined;
                     guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
                     parentName?: string | null | undefined;
                     parentPhoneNumber?: string | null | undefined;
                     guardianName?: string | null | undefined;
                     guardianPhoneNumber?: string | null | undefined;
                     guardianSubject?: string | null | undefined;
-                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
                     transportationOptions?: Record<string, string> | null | undefined;
-                    accommodationType?: "personal" | "organized" | null | undefined;
+                    payment?: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 400;
+        } | {
+            input: {
+                json: {
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    region: string;
+                    settlement: string;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl";
+                    tshirtGender: "male" | "female";
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    accommodationType: "personal" | "organized";
+                    categoryId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
+                    grade?: number | null | undefined;
+                    schoolId?: string | null | undefined;
+                    diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
+                    guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
+                    parentName?: string | null | undefined;
+                    parentPhoneNumber?: string | null | undefined;
+                    guardianName?: string | null | undefined;
+                    guardianPhoneNumber?: string | null | undefined;
+                    guardianSubject?: string | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
                     payment?: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
@@ -2974,6 +3145,77 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: 404;
+        } | {
+            input: {
+                json: {
+                    participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
+                    categoryId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
+                    grade?: number | null | undefined;
+                    schoolId?: string | null | undefined;
+                    region?: string | null | undefined;
+                    settlement?: string | null | undefined;
+                    diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
+                    tshirtSize?: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null | undefined;
+                    tshirtGender?: "male" | "female" | null | undefined;
+                    guardianType?: "teacher" | "parent" | "standalone" | "other" | null | undefined;
+                    parentName?: string | null | undefined;
+                    parentPhoneNumber?: string | null | undefined;
+                    guardianName?: string | null | undefined;
+                    guardianPhoneNumber?: string | null | undefined;
+                    guardianSubject?: string | null | undefined;
+                    transportationType?: "personal" | "organized_sofia" | "organized_plovdiv" | null | undefined;
+                    transportationOptions?: Record<string, string> | null | undefined;
+                    accommodationType?: "personal" | "organized" | null | undefined;
+                    payment?: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 400;
         } | {
             input: {
                 json: {
@@ -3931,12 +4173,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/schools/types": {
+        $get: {
+            input: {};
+            output: {
+                types: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/schools": {
         $get: {
             input: {
                 query: {
                     region?: string | undefined;
                     city?: string | undefined;
+                    search?: string | undefined;
+                    status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
                 };
             };
             output: {
@@ -3952,6 +4212,95 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     operationStatus: "active" | "temporarily_inactive" | "inactive";
                     typeId: string;
                 }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/schools": {
+        $post: {
+            input: {
+                json: {
+                    fullName: string;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    typeId: string;
+                    shortName?: string | null | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                };
+            };
+            output: {
+                school: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    fullName: string;
+                    shortName: string | null;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    operationStatus: "active" | "temporarily_inactive" | "inactive";
+                    typeId: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/schools/:id": {
+        $patch: {
+            input: {
+                json: {
+                    fullName?: string | undefined;
+                    shortName?: string | null | undefined;
+                    region?: string | undefined;
+                    settlement?: string | undefined;
+                    ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                    typeId?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    fullName?: string | undefined;
+                    shortName?: string | null | undefined;
+                    region?: string | undefined;
+                    settlement?: string | undefined;
+                    ownership?: "municipal" | "state" | "private" | "spiritual" | "international_contract" | undefined;
+                    operationStatus?: "active" | "temporarily_inactive" | "inactive" | undefined;
+                    typeId?: string | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                school: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    fullName: string;
+                    shortName: string | null;
+                    region: string;
+                    settlement: string;
+                    ownership: "municipal" | "state" | "private" | "spiritual" | "international_contract";
+                    operationStatus: "active" | "temporarily_inactive" | "inactive";
+                    typeId: string;
+                };
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

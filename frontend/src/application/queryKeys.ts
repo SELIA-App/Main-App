@@ -10,12 +10,20 @@ export const qk = {
   subcategories: (categoryId: string) =>
     ["categories", categoryId, "subcategories"] as const,
   schools: (region?: string) => ["schools", region ?? "all"] as const,
+  schoolsQuery: (query?: {
+    region?: string;
+    city?: string;
+    search?: string;
+    status?: string;
+  }) => ["schools", "query", query ?? {}] as const,
+  schoolTypes: ["schools", "types"] as const,
   schoolsByCity: (city: string) => ["schools", "city", city] as const,
   schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
     ["events", eventId, "participants"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
+  myRegistrations: ["me", "registrations"] as const,
   scoringContext: (registrationId: string) =>
     ["registrations", registrationId, "scoring"] as const,
   scoringQueue: ["me", "scoring-queue"] as const,
@@ -64,4 +72,3 @@ export const qk = {
       filter.actorSubject ?? "all",
     ] as const,
 };
-

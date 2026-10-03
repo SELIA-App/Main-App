@@ -42,6 +42,9 @@ export async function listAuditLogFn(
         .map((entry) => entry.actorSubject),
     ),
   ];
+
+  await dependencies.participantDirectory.ensureAllIds(userSubjects);
+
   const names = new Map(
     await Promise.all(
       userSubjects.map(

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
+  BarChart3,
   Bus,
   ClipboardCheck,
   FileSpreadsheet,
@@ -39,6 +40,7 @@ const TABS: {
   { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Транспорт", icon: Bus },
+  { to: "/admin/events/$eventSlug/statistics", label: "Статистика", icon: BarChart3 },
   { to: "/admin/events/$eventSlug/exports", label: "Експорт", icon: FileSpreadsheet },
   {
     to: "/admin/events/$eventSlug/audit-log",

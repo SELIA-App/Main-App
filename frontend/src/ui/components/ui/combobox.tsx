@@ -76,8 +76,13 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent align='start' className={cn('w-[var(--radix-popover-trigger-width)] p-0', popoverClassName)}>
-        <Command shouldFilter={false}>
-          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
+        <Command shouldFilter={false} label={searchPlaceholder}>
+          <CommandInput
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            value={search}
+            onValueChange={setSearch}
+          />
           <CommandList>
             {filteredOptions.length === 0 ? (
               <CommandEmpty>{emptyText}</CommandEmpty>
