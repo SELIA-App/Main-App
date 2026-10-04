@@ -152,6 +152,20 @@ describe("PATCH /me/profile (fill in once)", () => {
     expect(patches).toEqual([{ gender: "female" }]);
   });
 
+  test("treats empty and whitespace-only details as missing", async () => {
+    const { app, patches } = createTestApp({
+      profile: { ...filledProfile, givenName: "", middleName: "   " },
+    });
+
+    const res = await app.request(
+      "/me/profile",
+      json("PATCH", { givenName: "Мария", middleName: "Иванова" }),
+    );
+
+    expect(res.status).toBe(204);
+    expect(patches).toEqual([{ givenName: "Мария", middleName: "Иванова" }]);
+  });
+
   test("returns 404 for an unknown participant", async () => {
     const { app } = createTestApp({ profile: null });
 

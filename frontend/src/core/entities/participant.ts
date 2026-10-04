@@ -12,6 +12,50 @@ export function hasAtLeastTwoCyrillicLettersPerWord(value: string): boolean {
   );
 }
 
+/** Personal details every participant must have before registering. */
+export const REQUIRED_PROFILE_FIELDS = [
+  "givenName",
+  "middleName",
+  "familyName",
+  "birthdate",
+  "gender",
+] as const;
+export type RequiredProfileField = (typeof REQUIRED_PROFILE_FIELDS)[number];
+
+function isBlank(value: unknown): boolean {
+  return value == null || String(value).trim() === "";
+}
+
+/**
+ * The required personal details the profile is missing. A field counts as
+ * missing when it is absent, empty or whitespace-only — and, for gender and
+ * birthdate, when it isn't a usable value ("male"/"female", a YYYY-MM-DD date).
+ * An unknown profile (null) reports nothing missing.
+ */
+export function missingProfileFields(
+  profile:
+    | Pick<ParticipantProfileDto, RequiredProfileField>
+    | null
+    | undefined,
+): Set<RequiredProfileField> {
+  const missing = new Set<RequiredProfileField>();
+  if (profile == null) return missing;
+  for (const field of REQUIRED_PROFILE_FIELDS) {
+    if (isBlank(profile[field])) missing.add(field);
+  }
+  if (!missing.has("gender") && profile.gender !== "male" && profile.gender !== "female") {
+    missing.add("gender");
+  }
+  if (
+    !missing.has("birthdate") &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(String(profile.birthdate)) ||
+      Number.isNaN(Date.parse(String(profile.birthdate))))
+  ) {
+    missing.add("birthdate");
+  }
+  return missing;
+}
+
 export interface ParticipantProfileDto {
   id: string;
   username: string | null;

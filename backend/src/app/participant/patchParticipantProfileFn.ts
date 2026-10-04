@@ -54,7 +54,8 @@ export async function patchParticipantProfileFn(
     const next = fields[key];
     if (next === undefined) continue;
     const existing = current[key];
-    if (existing == null || existing === "") {
+    // Empty or whitespace-only counts as not filled in yet.
+    if (existing == null || normalize(existing) === "") {
       (missing as Record<string, unknown>)[key] = next;
     } else if (normalize(existing) !== normalize(next)) {
       locked.push(key);

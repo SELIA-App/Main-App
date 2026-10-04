@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
 import { useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
 import {
+  missingProfileFields,
   type PaymentInfo,
   type RegistrationForm,
   type SchoolCityDto,
@@ -271,20 +272,24 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   useEffect(() => {
     if (profile.data == null) return;
 
-    if (
-      profile.data.givenName == null ||
-      profile.data.middleName == null ||
-      profile.data.familyName == null ||
-      profile.data.birthdate == null ||
-      profile.data.gender == null
-    ) {
+    // Any empty field (null, "" or whitespace) sends the user to the profile
+    // step, which then shows only the fields that are missing.
+    const missing = missingProfileFields(profile.data);
+    if (missing.size > 0) {
       setStep('profile');
+      // Fields on file come from the profile; missing ones keep what the user
+      // already typed (e.g. from a restored draft).
+      const known = profile.data;
       form.reset(v => ({
         ...v,
         profile: {
-          name: { first: v.profile?.name?.first || profile.data?.givenName || undefined, middle: v.profile?.name?.middle || profile.data?.middleName || undefined, last: v.profile?.name?.last || profile.data?.familyName || undefined },
-          birthdate: v.profile?.birthdate || profile.data?.birthdate || undefined,
-          gender: v.profile?.gender || (profile.data?.gender as any) || undefined
+          name: {
+            first: missing.has('givenName') ? v.profile?.name?.first || undefined : known.givenName ?? undefined,
+            middle: missing.has('middleName') ? v.profile?.name?.middle || undefined : known.middleName ?? undefined,
+            last: missing.has('familyName') ? v.profile?.name?.last || undefined : known.familyName ?? undefined
+          },
+          birthdate: missing.has('birthdate') ? v.profile?.birthdate || undefined : known.birthdate ?? undefined,
+          gender: missing.has('gender') ? v.profile?.gender || undefined : (known.gender as any) ?? undefined
         }
       }));
     }
@@ -500,13 +505,16 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     setIsSubmitting(true);
 
     try {
-      if (value.profile.birthdate != null) {
+      // Send only the details the profile is missing; the rest are on file and
+      // can't be changed here.
+      const missing = missingProfileFields(profile.data);
+      if (missing.size > 0) {
         await gateways.me.patchFields({
-          givenName: value.profile.name.first,
-          middleName: value.profile.name.middle,
-          familyName: value.profile.name.last,
-          birthdate: value.profile.birthdate,
-          gender: value.profile.gender
+          givenName: missing.has('givenName') ? value.profile.name.first : undefined,
+          middleName: missing.has('middleName') ? value.profile.name.middle : undefined,
+          familyName: missing.has('familyName') ? value.profile.name.last : undefined,
+          birthdate: missing.has('birthdate') ? value.profile.birthdate : undefined,
+          gender: missing.has('gender') ? value.profile.gender : undefined
         });
 
         profile.refetch();
