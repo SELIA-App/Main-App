@@ -5,7 +5,7 @@ import { getAccountLinkingOptionsFn } from "../../app/account/getAccountLinkingO
 import { getParticipantProfileFn } from "../../app/participant/getParticipantProfileFn";
 import { listMyRegistrationsFn } from "../../app/registration/myRegistrationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema } from "../../core";
+import { registrationSchema, teacherSubjectSchema } from "../../core";
 import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
@@ -15,13 +15,15 @@ import {
 } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 import { patchParticipantProfileFn } from "@/app/participant/patchParticipantProfileFn";
+import { setTeacherSubjectFn } from "@/app/participant/setTeacherSubjectFn";
 import { requireUser } from "../middleware/auth-middleware";
 
 /**
  * Authenticated, user-facing endpoints. `/me` returns the resolved principal;
  * `/me/profile` resolves the caller's participant profile from Logto via the
- * ParticipantDirectory port (never from local storage). Lazy provisioning runs
- * after authentication.
+ * ParticipantDirectory port (never from local storage). Personal details can
+ * only be filled in once — `PATCH /me/profile` rejects changes to set fields.
+ * Lazy provisioning runs after authentication.
  */
 export function meRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
@@ -111,38 +113,98 @@ export function meRoutes(dependencies: ServerDependencies) {
       "/me/profile",
       describeRoute({
         tags: [Tags.me],
-        summary: "Patch the caller's participant profile fields",
+        summary: "Fill in the caller's missing personal details",
         description:
-          "Patches the caller's participant profile fields from Logto (source of truth).",
+          "Sets personal details in Logto (source of truth) that the caller hasn't filled in yet, e.g. during the first registration. Fields that already have a value can't be changed (409); re-sending the same value is accepted.",
         security: bearer,
         responses: {
-          204: { description: "The fields were patched successfully" },
+          204: { description: "The missing fields were filled in" },
+          400: errors[400](),
           401: errors[401](),
           404: errors[404]("Participant"),
-          500: errors[500]()
+          409: errors[409]("A field that is already set would change"),
         },
       }),
       requireUser(),
       validateJson(patchProfileFieldsSchema, "Invalid profile fields"),
       async (c) => {
-        const principal = c.get("principal");
-        
-        try {
-          const didPatch = await patchParticipantProfileFn(
-            { subject: principal.subject, fields: c.req.valid("json") },
-            {
-              participantDirectory:
-                dependencies.serviceHost.getParticipantDirectory(),
-              loggerService: dependencies.loggerService,
-            },
-          );
+        const didPatch = await patchParticipantProfileFn(
+          { subject: c.get("principal").subject, fields: c.req.valid("json") },
+          {
+            participantDirectory:
+              dependencies.serviceHost.getParticipantDirectory(),
+            loggerService: dependencies.loggerService,
+          },
+        );
 
-          return didPatch
-            ? c.body(null, 204)
-            : c.json({ message: "Participant was not found." }, 404);
-        } catch {
-          return c.json({ message: "An internal server error occured." }, 500);
-        }
+        return didPatch
+          ? c.body(null, 204)
+          : c.json({ message: "Participant was not found." }, 404);
+      },
+    )
+
+    .put(
+      "/me/teacher-subject",
+      describeRoute({
+        tags: [Tags.me],
+        summary: "Set the caller's teacher subject",
+        description:
+          "Stores the subject a teacher teaches in their Logto `customData` (required before registering as a teacher). Written server-side so `customData` stays read-only for participants in Logto.",
+        security: bearer,
+        responses: {
+          204: { description: "The teacher subject was stored" },
+          400: errors[400](),
+          401: errors[401](),
+          404: errors[404]("Participant"),
+        },
+      }),
+      requireUser(),
+      validateJson(
+        z.object({ teacherSubject: teacherSubjectSchema }),
+        "Invalid teacher subject",
+      ),
+      async (c) => {
+        const didSet = await setTeacherSubjectFn(
+          {
+            subject: c.get("principal").subject,
+            teacherSubject: c.req.valid("json").teacherSubject,
+          },
+          {
+            participantDirectory:
+              dependencies.serviceHost.getParticipantDirectory(),
+            loggerService: dependencies.loggerService,
+          },
+        );
+
+        return didSet
+          ? c.body(null, 204)
+          : c.json({ message: "Participant was not found." }, 404);
+      },
+    )
+
+    .get(
+      "/me/participant-code",
+      describeRoute({
+        tags: [Tags.me],
+        summary: "Caller's participant code",
+        description:
+          "The caller's global 5-digit participant code, or null before their first registration.",
+        security: bearer,
+        responses: {
+          200: envelope(
+            "Participant code",
+            "participantCode",
+            z.string().nullable(),
+          ),
+          401: errors[401](),
+        },
+      }),
+      async (c) => {
+        const participant =
+          await dependencies.participantRepository.findBySubject(
+            c.get("principal").subject,
+          );
+        return c.json({ participantCode: participant?.code ?? null });
       },
     )
 

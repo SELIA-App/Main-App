@@ -17,6 +17,8 @@ export interface RegistrationRepository
     eventId: string,
   ): Promise<Registration | null>;
   listByEvent(eventId: string): Promise<Registration[]>;
+  /** Number of the event's registrations with status `confirmed` (all roles). */
+  countConfirmedByEvent(eventId: string): Promise<number>;
   listBySubject(logtoSubject: string): Promise<Registration[]>;
   /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
   listSubjectsWithRegistrations(): Promise<string[]>;

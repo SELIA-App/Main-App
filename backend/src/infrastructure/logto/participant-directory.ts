@@ -296,6 +296,41 @@ export function createLogtoParticipantDirectory(
     listAccounts(): Promise<DirectoryAccount[]> {
       return accountsCache.resolve("all", fetchAccounts);
     },
+    async mergeCustomData(
+      subject: string,
+      data: Record<string, unknown>,
+    ): Promise<boolean> {
+      const token = await config.tokenProvider.getToken();
+      // This endpoint merges top-level keys instead of replacing the object.
+      const response = await fetch(
+        `${usersEndpoint}/${encodeURIComponent(subject)}/custom-data`,
+        {
+          method: "PATCH",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ customData: data }),
+        },
+      );
+
+      if (response.status === 404) {
+        return false;
+      }
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(
+          `Logto Management API error (${response.status}): ${detail}`,
+        );
+      }
+
+      await response.text();
+      profileCache.delete(subject);
+      scopeCache.clear();
+      accountsCache.clear();
+      return true;
+    },
     async patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean> {
       const token = await config.tokenProvider.getToken();
       const response = await fetch(

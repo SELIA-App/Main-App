@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PatchParticipantProfileFields, Principal } from "@/core/entities";
+import { useQuery } from "@tanstack/react-query";
+import type { Principal } from "@/core/entities";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
@@ -21,12 +21,12 @@ export function useMyProfile(enabled = true) {
   });
 }
 
-export function useUpdateMyProfile() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (fields: PatchParticipantProfileFields) =>
-      gateways.me.patchFields(fields),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.myProfile }),
+/** The caller's 5-digit participant code (null before the first registration). */
+export function useMyParticipantCode(enabled = true) {
+  return useQuery({
+    queryKey: qk.myParticipantCode,
+    queryFn: () => gateways.me.getParticipantCode(),
+    enabled,
   });
 }
 

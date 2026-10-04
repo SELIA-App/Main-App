@@ -514,7 +514,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
       const teacherSubject = value.me.teacherSubject?.trim();
       if (value.me.role === 'teacher' && teacherSubject) {
-        await gateways.account.updateCustomData({ teacherSubject });
+        await gateways.me.setTeacherSubject(teacherSubject);
       }
 
       const payload = buildPayload(

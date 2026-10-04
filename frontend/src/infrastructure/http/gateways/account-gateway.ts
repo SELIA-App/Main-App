@@ -37,16 +37,6 @@ export function createAccountGateway(
       return summary;
     },
 
-    async updateCustomData(fields) {
-      const current = await client.get<RawAccount>("/api/my-account");
-      await client.patch("/api/my-account", {
-        customData: {
-          ...(current.customData ?? {}),
-          ...fields,
-        },
-      });
-    },
-
     async verifyPassword({ password }) {
       const { verificationRecordId } = await client.post<{
         verificationRecordId: string;

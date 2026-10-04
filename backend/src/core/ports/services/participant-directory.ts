@@ -63,4 +63,12 @@ export interface ParticipantDirectory {
   /** Every Logto user account, with creation time and whether it holds any user role. */
   listAccounts(): Promise<DirectoryAccount[]>;
   patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
+  /**
+   * Merges the given top-level keys into the user's `customData` (other keys
+   * are kept). Returns false when the user doesn't exist.
+   */
+  mergeCustomData(
+    subject: string,
+    data: Record<string, unknown>,
+  ): Promise<boolean>;
 }

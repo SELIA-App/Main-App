@@ -19,7 +19,22 @@ export function createMeGateway(api: ApiClient): MeGateway {
       return (await unwrap(api.me.account.linking.$get())).linking;
     },
     async patchFields(fields) {
-      await unwrap(api.me.profile.$patch({ json: fields }));
-    }
+      try {
+        await unwrap(api.me.profile.$patch({ json: fields }));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          throw new Error(
+            'Личните ви данни вече са попълнени и не могат да се променят. Ако има грешка, свържете се с нас.',
+          );
+        }
+        throw error;
+      }
+    },
+    async setTeacherSubject(teacherSubject) {
+      await unwrap(api.me['teacher-subject'].$put({ json: { teacherSubject } }));
+    },
+    async getParticipantCode() {
+      return (await unwrap(api.me['participant-code'].$get())).participantCode;
+    },
   };
 }

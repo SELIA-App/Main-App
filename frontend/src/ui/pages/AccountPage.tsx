@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link2, LogIn, Mail, Pencil, Phone, Unlink, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAccount, useAccountLinking } from "@/application/account";
-import { useMyProfile, useUpdateMyProfile } from "@/application/me";
+import { useMyParticipantCode, useMyProfile } from "@/application/me";
 import { qk } from "@/application/queryKeys";
 import type {
   AccountIdentifierType,
@@ -15,10 +15,7 @@ import { useAuth } from "../hooks/useAuth";
 import { RegistrationLayout } from "../components/RegistrationLayout";
 import { IdentityVerifyDialog } from "../components/registration/IdentityVerifyDialog";
 import { IdentifierChangeDialog } from "../components/account/IdentifierChangeDialog";
-import {
-  ProfileDetailsForm,
-  type ProfileDetailsFormValue,
-} from "../components/account/ProfileDetailsForm";
+import { ProfileDetails } from "../components/account/ProfileDetails";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { LINK_CALLBACK_PATH, stashPendingLink } from "../lib/socialLink";
@@ -40,7 +37,7 @@ export function AccountPage() {
   const linking = useAccountLinking(isAuthenticated);
   const account = useAccount(isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
-  const updateProfile = useUpdateMyProfile();
+  const participantCode = useMyParticipantCode(isAuthenticated);
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [verifyOpen, setVerifyOpen] = useState(false);
@@ -137,18 +134,6 @@ export function AccountPage() {
     }
   }
 
-  async function saveProfile(values: ProfileDetailsFormValue) {
-    try {
-      await updateProfile.mutateAsync(values);
-      toast.success("Личните данни са запазени.");
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : "Личните данни не можаха да бъдат запазени.",
-      );
-    }
-  }
 
   async function identifierChanged() {
     await Promise.all([
@@ -172,7 +157,7 @@ export function AccountPage() {
         <header className="account-profile-heading">
           <p className="account-eyebrow">ЛИЧЕН ПРОФИЛ</p>
           <h1>Моят профил</h1>
-          <p>Прегледайте и редактирайте личните си данни и начините за вход.</p>
+          <p>Прегледайте личните си данни и управлявайте контактите и начините за вход.</p>
         </header>
 
         <div className="account-profile-grid">
@@ -186,10 +171,9 @@ export function AccountPage() {
         {profile.isLoading ? (
           <p className="text-sm text-muted-foreground">Зареждане…</p>
         ) : profile.data ? (
-          <ProfileDetailsForm
+          <ProfileDetails
             profile={profile.data}
-            isSaving={updateProfile.isPending}
-            onSubmit={saveProfile}
+            participantCode={participantCode.data}
           />
         ) : (
           <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
