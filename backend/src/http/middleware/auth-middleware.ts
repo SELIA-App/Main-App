@@ -59,6 +59,9 @@ const PUBLIC_ROUTES: { method: string; path: RegExp }[] = [
   // Public participant statistics.
   { method: "GET", path: /^\/events\/[^/]+\/statistics$/ },
   { method: "OPTIONS", path: /^\/events\/[^/]+\/statistics$/ },
+  // Public confirmed-registration counter (shown on every contest page).
+  { method: "GET", path: /^\/events\/[^/]+\/confirmed-count$/ },
+  { method: "OPTIONS", path: /^\/events\/[^/]+\/confirmed-count$/ },
 ];
 
 function isPublicRoute(method: string, path: string): boolean {

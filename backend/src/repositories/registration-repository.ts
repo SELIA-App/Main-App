@@ -48,6 +48,17 @@ export function getRegistrationRepository(
         constraints: [{ field: "eventId", operator: "eq", value: eventId }],
       });
     },
+    async countConfirmedByEvent(eventId: string) {
+      // Only the ids are loaded: a cheap read for a frequently polled count.
+      const rows = await base.getAll({
+        constraints: [
+          { field: "eventId", operator: "eq", value: eventId },
+          { field: "status", operator: "eq", value: "confirmed" },
+        ],
+        columns: ["id"],
+      });
+      return rows.length;
+    },
     listBySubject(logtoSubject: string) {
       return base.getAll({
         constraints: [

@@ -1445,6 +1445,8 @@ interface RegistrationRepository extends GenericRepository<Registration, CreateR
     /** Historical admin cancellation, which permanently blocks re-registration. */
     findAdminCancelledBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     listByEvent(eventId: string): Promise<Registration[]>;
+    /** Number of the event's registrations with status `confirmed` (all roles). */
+    countConfirmedByEvent(eventId: string): Promise<number>;
     listBySubject(logtoSubject: string): Promise<Registration[]>;
     /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
     listSubjectsWithRegistrations(): Promise<string[]>;
@@ -2471,6 +2473,21 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         isConfirmed: boolean;
                     }[];
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:idOrSlug/confirmed-count": {
+        $get: {
+            input: {
+                param: {
+                    idOrSlug: string;
+                };
+            };
+            output: {
+                confirmedCount: number;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

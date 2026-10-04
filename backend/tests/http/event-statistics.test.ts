@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { Hono } from "hono";
 import { openAPIRouteHandler } from "hono-openapi";
 import type { ServerDependencies } from "../../src/bootstrap/create-server-dependencies";
@@ -72,6 +72,8 @@ function dependencies(
     registrationCount?: number;
     /** Status assigned to each generated registration, cycling through the list. */
     statuses?: Registration["status"][];
+    /** Called on every confirmed-count database read (to observe caching). */
+    onCountQuery?: () => void;
   } = {},
 ): ServerDependencies {
   const selectedEvent = {
@@ -127,6 +129,13 @@ function dependencies(
     registrationRepository: {
       listByEvent: async (eventId: string) =>
         eventId === selectedEvent.id ? registrations : [],
+      countConfirmedByEvent: async (eventId: string) => {
+        options.onCountQuery?.();
+        return registrations.filter(
+          (registration) =>
+            registration.eventId === eventId && registration.status === "confirmed",
+        ).length;
+      },
     },
     categoryRepository: {
       listByEvent: async (): Promise<Category[]> => [],
@@ -364,5 +373,91 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         "settlement",
       ].sort(),
     );
+  });
+});
+
+describe("GET /api/events/:idOrSlug/confirmed-count", () => {
+  afterEach(() => setSystemTime());
+
+  test("needs no token and returns only the confirmed count, cacheable for 60s", async () => {
+    const app = createTestApp(
+      dependencies({
+        registrationCount: 6,
+        statuses: ["confirmed", "waitlisted", "cancelled_by_participant"],
+      }),
+    );
+
+    const response = await request(
+      app,
+      `/api/events/${VALID_EVENT_ID}/confirmed-count`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ confirmedCount: 2 });
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  test("serves an event by slug and 404s for a draft or unknown event", async () => {
+    expect(
+      (
+        await request(
+          createTestApp(dependencies()),
+          "/api/events/event-statistics/confirmed-count",
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(
+          createTestApp(dependencies({ status: "draft" })),
+          `/api/events/${VALID_EVENT_ID}/confirmed-count`,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(
+          createTestApp(dependencies()),
+          "/api/events/unknown-slug/confirmed-count",
+        )
+      ).status,
+    ).toBe(404);
+  });
+
+  test("reuses the count for 30 seconds before querying again", async () => {
+    let queries = 0;
+    const app = createTestApp(
+      dependencies({ onCountQuery: () => (queries += 1) }),
+    );
+    const path = `/api/events/${VALID_EVENT_ID}/confirmed-count`;
+
+    setSystemTime(new Date("2026-10-04T12:00:00Z"));
+    await request(app, path);
+    setSystemTime(new Date("2026-10-04T12:00:29Z"));
+    await request(app, path);
+    expect(queries).toBe(1);
+
+    setSystemTime(new Date("2026-10-04T12:00:31Z"));
+    await request(app, path);
+    expect(queries).toBe(2);
+  });
+
+  test("allows all browser origins and supports preflight", async () => {
+    const app = createTestApp(dependencies());
+    const path = `/api/events/${VALID_EVENT_ID}/confirmed-count`;
+
+    const response = await request(app, path, {
+      headers: { origin: "https://example.org" },
+    });
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+
+    const preflight = await request(app, path, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://example.org",
+        "access-control-request-method": "GET",
+      },
+    });
+    expect(preflight.status).toBe(204);
   });
 });
