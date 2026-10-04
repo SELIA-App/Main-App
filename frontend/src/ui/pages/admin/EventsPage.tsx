@@ -54,7 +54,9 @@ export function EventsPage() {
           <Link
             to="/admin/events/$eventSlug"
             params={{ eventSlug: row.original.slug }}
-            className="font-medium text-primary hover:underline"
+            // Table cells don't wrap by default; long names wrap here instead
+            // of widening the table into a horizontal scroll.
+            className="block min-w-48 max-w-md font-medium whitespace-normal break-words text-primary hover:underline"
           >
             {row.original.name}
           </Link>
