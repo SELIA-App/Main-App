@@ -27,27 +27,37 @@ export function ProfileDetails({
   profile: ParticipantProfileDto;
   participantCode: string | null | undefined;
 }) {
-  const rows: { label: string; value: string | null | undefined }[] = [
-    { label: "Код на участник", value: participantCode },
-    { label: "Собствено име", value: profile.givenName },
-    { label: "Бащино име", value: profile.middleName },
-    { label: "Фамилия", value: profile.familyName },
-    { label: "Рождена дата", value: formatBirthdate(profile.birthdate) },
-    {
-      label: "Пол",
-      value: profile.gender ? (GENDER_LABELS[profile.gender] ?? profile.gender) : null,
-    },
+  // One line per group, on a shared 3-column grid so the columns line up:
+  // the code, then the three names together, then birthdate and gender.
+  const rows: { label: string; value: string | null | undefined }[][] = [
+    [{ label: "Код на участник", value: participantCode }],
+    [
+      { label: "Собствено име", value: profile.givenName },
+      { label: "Бащино име", value: profile.middleName },
+      { label: "Фамилия", value: profile.familyName },
+    ],
+    [
+      { label: "Рождена дата", value: formatBirthdate(profile.birthdate) },
+      {
+        label: "Пол",
+        value: profile.gender ? (GENDER_LABELS[profile.gender] ?? profile.gender) : null,
+      },
+    ],
   ];
 
   return (
     <div className="grid gap-5">
-      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        {rows.map(({ label, value }) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 truncate font-medium" title={value ?? undefined}>
-              {value || <span className="font-normal text-muted-foreground">Не е попълнено</span>}
-            </dd>
+      <dl className="grid gap-4">
+        {rows.map((row) => (
+          <div key={row[0].label} className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+            {row.map(({ label, value }) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-1 truncate font-medium" title={value ?? undefined}>
+                  {value || <span className="font-normal text-muted-foreground">Не е попълнено</span>}
+                </dd>
+              </div>
+            ))}
           </div>
         ))}
       </dl>
