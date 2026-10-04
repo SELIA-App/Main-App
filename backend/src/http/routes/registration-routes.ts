@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
 import { cancelMyRegistrationFn, cancelRegistrationFn } from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
@@ -143,6 +144,14 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           const registration = await dependencies.unitOfWork.run(
             (scope) => createRegistrationFn(payload, scope),
             { isolationLevel: "serializable" },
+          );
+          // After the commit, and best-effort: never fails the registration.
+          await syncParticipantCodeFn(
+            { subject, code: registration.code },
+            {
+              participantDirectory: dependencies.participantDirectory,
+              loggerService: dependencies.loggerService,
+            },
           );
           return c.json({ registration }, 201);
         },

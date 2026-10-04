@@ -1,8 +1,24 @@
-import type {
-  LoggerService,
-  ParticipantDirectory,
-  PatchParticipantProfileFields,
+import {
+  DomainError,
+  type LoggerService,
+  type ParticipantDirectory,
+  type PatchParticipantProfileFields,
 } from "../../core";
+
+/**
+ * A participant tried to change personal details that are already set. They
+ * can only be filled in once (during the first registration); corrections go
+ * through the organisers.
+ */
+export class ProfileFieldsLockedError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor(readonly fields: string[]) {
+    super(
+      `Personal details can't be changed once set (${fields.join(", ")}); contact the organisers to correct them`,
+    );
+  }
+}
 
 interface Payload {
   subject: string;
@@ -14,14 +30,40 @@ interface Dependencies {
   loggerService: LoggerService;
 }
 
+const normalize = (value: unknown) =>
+  typeof value === "string" ? value.trim() : value;
+
 /**
- * Resolves participant profile data from Logto (source of truth) through the
- * ParticipantDirectory port. Never reads profile data from local storage.
+ * Fills in the caller's missing personal details in Logto (source of truth).
+ * A field that already has a value can't be changed: sending the same value is
+ * accepted (the registration form re-sends everything), a different one throws
+ * {@link ProfileFieldsLockedError}. Returns false if the participant is unknown.
  */
 export async function patchParticipantProfileFn(
   { subject, fields }: Payload,
-  { participantDirectory, loggerService }: Dependencies
+  { participantDirectory, loggerService }: Dependencies,
 ): Promise<boolean> {
-  loggerService.debug(`Patching participant profile from Logto: ${subject}`);
-  return participantDirectory.patchById(subject, fields);
+  const current = participantDirectory.findByIdFresh
+    ? await participantDirectory.findByIdFresh(subject)
+    : await participantDirectory.findById(subject);
+  if (!current) return false;
+
+  const missing: PatchParticipantProfileFields = {};
+  const locked: string[] = [];
+  for (const key of Object.keys(fields) as (keyof PatchParticipantProfileFields)[]) {
+    const next = fields[key];
+    if (next === undefined) continue;
+    const existing = current[key];
+    if (existing == null || existing === "") {
+      (missing as Record<string, unknown>)[key] = next;
+    } else if (normalize(existing) !== normalize(next)) {
+      locked.push(key);
+    }
+  }
+
+  if (locked.length > 0) throw new ProfileFieldsLockedError(locked);
+  if (Object.keys(missing).length === 0) return true;
+
+  loggerService.debug(`Filling in participant profile in Logto: ${subject}`);
+  return participantDirectory.patchById(subject, missing);
 }

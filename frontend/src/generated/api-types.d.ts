@@ -1299,6 +1299,11 @@ interface ParticipantDirectory {
     /** Every Logto user account, with creation time and whether it holds any user role. */
     listAccounts(): Promise<DirectoryAccount[]>;
     patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
+    /**
+     * Merges the given top-level keys into the user's `customData` (other keys
+     * are kept). Returns false when the user doesn't exist.
+     */
+    mergeCustomData(subject: string, data: Record<string, unknown>): Promise<boolean>;
 }
 
 /**
@@ -1933,21 +1938,41 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: 404;
+        };
+    };
+} & {
+    "/me/teacher-subject": {
+        $put: {
+            input: {
+                json: {
+                    teacherSubject: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
         } | {
             input: {
                 json: {
-                    givenName?: string | undefined;
-                    middleName?: string | undefined;
-                    familyName?: string | undefined;
-                    birthdate?: string | undefined;
-                    gender?: "male" | "female" | undefined;
+                    teacherSubject: string;
                 };
             };
             output: {
                 message: string;
             };
             outputFormat: "json";
-            status: 500;
+            status: 404;
+        };
+    };
+} & {
+    "/me/participant-code": {
+        $get: {
+            input: {};
+            output: {
+                participantCode: string | null;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 } & {

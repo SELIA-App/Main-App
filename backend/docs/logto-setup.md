@@ -63,8 +63,10 @@ Not everything is scope-gated. The endpoints fall into four tiers:
 - **Any logged-in user (no scope):** self-registration
   (`POST /events/:id/registrations`), cancellation of their own registration
   during the registration period (`POST /events/:id/registrations/me/cancel`),
-  and Bulgarian company lookup for invoice generation
-  (`GET /invoice/company-details/:companyEik`).
+  Bulgarian company lookup for invoice generation
+  (`GET /invoice/company-details/:companyEik`), filling in their own missing
+  personal details (`PATCH /me/profile` — details that are already set can't be
+  changed, 409), and storing a teacher's subject (`PUT /me/teacher-subject`).
   Being an authenticated **user** principal is enough (service/M2M tokens are
   rejected). **Participants need no Logto role.**
 - **Authenticated principal (default auth gate, no specific scope):**
@@ -72,8 +74,10 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   needed during the authenticated registration wizard and operational views:
   `GET /events`, `GET /events/:id`, `GET /events/:eventId/categories`,
   `GET /categories/:categoryId/subcategories`,
-  `GET /events/:eventId/transport-options`, `GET /schools`, and
-  `GET /schools/cities`.
+  `GET /events/:eventId/transport-options`, `GET /schools`,
+  `GET /schools/cities`, and the caller's own data: `GET /me`,
+  `GET /me/registrations`, `GET /me/profile`, `GET /me/participant-code`, and
+  `GET /me/account/linking`.
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
   Specifically, administrative catalog templates (`GET /event-types`, `GET /event-types/:typeId/categories`,
   `POST/PATCH/DELETE /event-types/*`, `POST /schools`, `PATCH /schools/:id`) require `manage:events`.
@@ -252,11 +256,23 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
 **Account API**. Prerequisites, in the Logto Console / SPA app:
 
 - **Account API on.** Console → **Sign-in & account → Account center**: toggle
-  **Enable Account API** and set **Email address**, **Phone number**, and
-  **Social identities**, and **Custom data** permissions to **Edit**. Email and
-  phone changes use Logto's verification-code flow; social identities use the
-  linking flow below. Custom data allows the registration flow to save a
-  teacher's subject as `customData.teacherSubject` in Logto.
+  **Enable Account API** and set field permissions:
+  - **Edit:** **Email address**, **Phone number**, and **Social identities**.
+    Email and phone changes use Logto's verification-code flow; social
+    identities use the linking flow below.
+  - **Read-only:** **Name**, **Profile** (given/middle/family name, birthdate,
+    gender), **Username**, **Avatar**, and **Custom data**. Participants can't
+    change their personal details themselves — corrections go through the
+    organisers. This backend writes them with the Management API instead: the
+    first registration fills in missing details (`PATCH /me/profile`, which
+    refuses to change a set field), `PUT /me/teacher-subject` stores
+    `customData.teacherSubject`, and each registration mirrors the participant's
+    5-digit code into `customData.participantCode` (best-effort; our database
+    stays the source of truth).
+
+  With any of these on **Edit**, a signed-in participant could change the field
+  by calling the Account API (`PATCH /api/my-account`) directly with their own
+  token, bypassing this backend.
   If Account API or social editing is off, the backend reports
   `available: false` and the SPA shows a “not enabled” notice instead of social
   link buttons.

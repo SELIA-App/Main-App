@@ -15,5 +15,13 @@ export interface MeGateway {
    * CORS-readable from the browser.
    */
   getAccountLinking(): Promise<AccountLinkingOptions>;
+  /**
+   * Fills in personal details that are still missing. Details that are already
+   * set can't be changed (rejected with a user-facing error).
+   */
   patchFields(fields: PatchParticipantProfileFields): Promise<void>;
+  /** Stores the subject a teacher teaches (written server-side to Logto). */
+  setTeacherSubject(teacherSubject: string): Promise<void>;
+  /** The caller's 5-digit participant code; null before their first registration. */
+  getParticipantCode(): Promise<string | null>;
 }

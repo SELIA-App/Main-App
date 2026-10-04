@@ -59,6 +59,7 @@ function createTestApp(
     participationRole: "student";
     guardianType: "parent";
   } | null = null,
+  { failCustomDataWrite = false }: { failCustomDataWrite?: boolean } = {},
 ) {
   let createCalls = 0;
   const scope = {
@@ -86,11 +87,18 @@ function createTestApp(
     },
   };
 
+  const syncedCustomData: Record<string, unknown>[] = [];
   const dependencies = {
     participantDirectory: {
       findById: async () => profile,
       findByIdFresh: async () => profile,
+      mergeCustomData: async (_subject: string, data: Record<string, unknown>) => {
+        if (failCustomDataWrite) throw new Error("Logto is down");
+        syncedCustomData.push(data);
+        return true;
+      },
     },
+    loggerService: { debug() {}, info() {}, warn() {}, error() {} },
     registrationRepository: scope.registrationRepository,
     unitOfWork: {
       run: async (work: (dependencies: typeof scope) => Promise<unknown>) =>
@@ -105,7 +113,7 @@ function createTestApp(
   });
   app.route("/", registrationRoutes(dependencies));
 
-  return { app, createCalls: () => createCalls };
+  return { app, createCalls: () => createCalls, syncedCustomData };
 }
 
 async function register(
@@ -245,11 +253,27 @@ describe("POST /events/:eventId/registrations", () => {
   });
 
   test("creates a registration only after form and profile checks pass", async () => {
-    const { app, createCalls } = createTestApp(completeProfile);
+    const { app, createCalls, syncedCustomData } = createTestApp(completeProfile);
 
     const response = await register(app, completeTeacherRegistration);
 
     expect(response.status).toBe(201);
     expect(createCalls()).toBe(1);
+    // The participant code is mirrored into Logto after the registration.
+    expect(syncedCustomData).toEqual([{ participantCode: "12345" }]);
+  });
+
+  test("still registers when mirroring the participant code to Logto fails", async () => {
+    const { app, createCalls, syncedCustomData } = createTestApp(
+      completeProfile,
+      null,
+      { failCustomDataWrite: true },
+    );
+
+    const response = await register(app, completeTeacherRegistration);
+
+    expect(response.status).toBe(201);
+    expect(createCalls()).toBe(1);
+    expect(syncedCustomData).toEqual([]);
   });
 });

@@ -82,7 +82,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "DELETE /subcategories/:id": "Изтриване на възрастова група",
 
   // --- Потребителски профил (User Profile) ---
-  "PATCH /me/profile": "Промяна на личния профил",
+  "PATCH /me/profile": "Попълване на личните данни",
+  "PUT /me/teacher-subject": "Промяна на учебния предмет",
 };
 
 /**

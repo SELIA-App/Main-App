@@ -89,6 +89,48 @@ describe("Logto participant directory profile cache", () => {
     expect(profileReadCount).toBe(2);
   });
 
+  test("merges customData through the custom-data endpoint and drops the cached profile", async () => {
+    let profileReadCount = 0;
+    let patch: { url: string; body: unknown } | undefined;
+    globalThis.fetch = mock(async (input: any, init: any) => {
+      if (init?.method === "PATCH") {
+        patch = { url: String(input), body: JSON.parse(String(init.body)) };
+        return Response.json({ participantCode: "24001" });
+      }
+
+      profileReadCount += 1;
+      return Response.json({
+        id: "participant-1",
+        username: null,
+        primaryEmail: "participant@example.com",
+        primaryPhone: null,
+        name: null,
+        avatar: null,
+        customData: profileReadCount === 1 ? {} : { participantCode: "24001" },
+      });
+    }) as unknown as typeof fetch;
+
+    const directory = createLogtoParticipantDirectory({
+      endpoint: "https://logto.example.com",
+      tokenProvider: { getToken: async () => "token" },
+      cacheTtlMs: 60_000,
+    });
+
+    expect((await directory.findById("participant-1"))?.customData).toEqual({});
+    expect(
+      await directory.mergeCustomData("participant-1", { participantCode: "24001" }),
+    ).toBe(true);
+
+    expect(patch).toEqual({
+      url: "https://logto.example.com/api/users/participant-1/custom-data",
+      body: { customData: { participantCode: "24001" } },
+    });
+    expect((await directory.findById("participant-1"))?.customData).toEqual({
+      participantCode: "24001",
+    });
+    expect(profileReadCount).toBe(2);
+  });
+
   test("lists paged accounts with creation times and only user-role membership", async () => {
     const firstPage = Array.from({ length: 100 }, (_, index) => ({
       id: `account-${index}`,

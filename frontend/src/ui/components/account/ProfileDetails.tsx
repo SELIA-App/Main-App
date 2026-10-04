@@ -1,0 +1,56 @@
+import { Info } from "lucide-react";
+import type { ParticipantProfileDto } from "@/core/entities";
+
+const GENDER_LABELS: Record<string, string> = { male: "Мъж", female: "Жена" };
+
+/** "2008-05-01" → "01.05.2008" (birthdates are plain dates, no time zone). */
+function formatBirthdate(value: string | null): string | null {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : value;
+}
+
+/**
+ * The participant's personal details, read-only: they are filled in once at
+ * the first registration and only the organisers can correct them.
+ */
+export function ProfileDetails({
+  profile,
+  participantCode,
+}: {
+  profile: ParticipantProfileDto;
+  participantCode: string | null | undefined;
+}) {
+  const rows: { label: string; value: string | null | undefined }[] = [
+    { label: "Код на участник", value: participantCode },
+    { label: "Собствено име", value: profile.givenName },
+    { label: "Бащино име", value: profile.middleName },
+    { label: "Фамилия", value: profile.familyName },
+    { label: "Рождена дата", value: formatBirthdate(profile.birthdate) },
+    {
+      label: "Пол",
+      value: profile.gender ? (GENDER_LABELS[profile.gender] ?? profile.gender) : null,
+    },
+  ];
+
+  return (
+    <div className="grid gap-5">
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        {rows.map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 truncate font-medium" title={value ?? undefined}>
+              {value || <span className="font-normal text-muted-foreground">Не е попълнено</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="flex gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          Личните данни не могат да се променят оттук. Ако има грешка в тях,
+          свържете се с нас.
+        </span>
+      </p>
+    </div>
+  );
+}
