@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
+import { isCancelledRegistrationStatus } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import {
   AdminOverviewView,
@@ -17,6 +18,8 @@ const STAT_FILTER: Record<string, string | undefined> = {
   confirmed: "confirmed",
   pending: "waitlisted",
   checkedin: "attended",
+  // Both cancelled statuses (by the participant or by an administrator).
+  cancelled: "cancelled",
 };
 
 export function EventOverviewPage() {
@@ -30,6 +33,9 @@ export function EventOverviewPage() {
   const confirmed = rows.filter((p) => p.registration.status === "confirmed").length;
   const waitlisted = rows.filter((p) => p.registration.status === "waitlisted").length;
   const attended = rows.filter((p) => p.registration.attended).length;
+  const cancelled = rows.filter((p) =>
+    isCancelledRegistrationStatus(p.registration.status),
+  ).length;
   const dash = participants.isLoading ? "…" : undefined;
 
   const stats: OverviewStat[] = [
@@ -43,6 +49,12 @@ export function EventOverviewPage() {
       hint: waitlisted > 0 ? "Преглед →" : undefined,
     },
     { key: "checkedin", label: "Присъстващи", value: dash ?? attended },
+    {
+      key: "cancelled",
+      label: "Отказани",
+      value: dash ?? cancelled,
+      tone: cancelled > 0 ? "destructive" : "default",
+    },
   ];
 
   const checklist: ChecklistItem[] = [

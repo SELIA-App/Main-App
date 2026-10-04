@@ -28,6 +28,7 @@ import {
   CANCELLATION_REASON_MAX_LENGTH,
   CANCELLATION_REASON_INPUT_MAX_LENGTH,
   getCancellationReasonError,
+  isCancelledRegistrationStatus,
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
@@ -67,6 +68,7 @@ const FILTER_LABELS: Record<string, string> = {
   waitlisted: "В изчакване",
   cancelled_by_participant: "Отказани от участника",
   cancelled_by_admin: "Отказани от администратор",
+  cancelled: "Отказани",
   attended: "Присъстващи",
 };
 
@@ -219,6 +221,9 @@ export function ParticipantsPage() {
   const filtered = useMemo(() => {
     let list = rows;
     if (filter === "attended") list = list.filter((r) => r.attended);
+    // Overview drilldown: every cancellation, by the participant or an admin.
+    else if (filter === "cancelled")
+      list = list.filter((r) => isCancelledRegistrationStatus(r.status));
     else if (filter) list = list.filter((r) => r.status === filter);
     const q = query.trim().toLowerCase();
     if (q) {

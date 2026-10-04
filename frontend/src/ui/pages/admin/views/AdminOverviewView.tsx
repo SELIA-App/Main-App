@@ -8,7 +8,7 @@ export interface OverviewStat {
   key: string;
   label: string;
   value: number | string;
-  tone?: "default" | "success" | "warning";
+  tone?: "default" | "success" | "warning" | "destructive";
   hint?: string;
 }
 
@@ -44,7 +44,7 @@ export function AdminOverviewView({
 
 
       {/* Actionable KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {stats.map((s) => (
           <button
             key={s.key}
@@ -61,6 +61,7 @@ export function AdminOverviewView({
                 "mt-3 text-3xl font-black tracking-tight",
                 s.tone === "success" && "text-[var(--success)]",
                 s.tone === "warning" && "text-[var(--warning)]",
+                s.tone === "destructive" && "text-[var(--destructive)]",
               )}
             >
               {s.value}
