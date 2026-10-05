@@ -1,7 +1,9 @@
 import type {
   BusDto,
   BusInput,
+  CopyEventHotelsResult,
   EventHotelDto,
+  EventHotelInput,
   HotelBoardDto,
   HotelDto,
   HotelInput,
@@ -26,6 +28,19 @@ export interface AccommodationGateway {
   updateHotel(hotelId: string, input: Partial<HotelInput>): Promise<HotelDto>;
 
   listEventHotels(eventId: string): Promise<EventHotelDto[]>;
+  addEventHotel(eventId: string, input: EventHotelInput): Promise<EventHotelDto>;
+  updateEventHotel(
+    eventId: string,
+    eventHotelId: string,
+    input: { capacity?: number | null; position?: number },
+  ): Promise<EventHotelDto>;
+  /** 409 while groups are placed or participants roomed in the hotel. */
+  removeEventHotel(eventId: string, eventHotelId: string): Promise<void>;
+  /** Hotels the event already has are skipped untouched. */
+  copyEventHotels(
+    eventId: string,
+    sourceEventId: string,
+  ): Promise<CopyEventHotelsResult>;
   listBuses(eventId: string): Promise<BusDto[]>;
   createBus(eventId: string, input: BusInput): Promise<BusDto>;
   updateBus(eventId: string, busId: string, input: Partial<BusInput>): Promise<BusDto>;

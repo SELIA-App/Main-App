@@ -107,6 +107,39 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         await unwrap(api.events[":eventId"].hotels.$get({ param: { eventId } }))
       ).eventHotels;
     },
+    async addEventHotel(eventId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels.$post({ param: { eventId }, json: input }),
+        )
+      ).eventHotel;
+    },
+    async updateEventHotel(eventId, eventHotelId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels[":eventHotelId"].$patch({
+            param: { eventId, eventHotelId },
+            json: input,
+          }),
+        )
+      ).eventHotel;
+    },
+    async removeEventHotel(eventId, eventHotelId) {
+      await unwrap(
+        api.events[":eventId"].hotels[":eventHotelId"].$delete({
+          param: { eventId, eventHotelId },
+        }),
+      );
+    },
+    async copyEventHotels(eventId, sourceEventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels["copy-from"][":sourceEventId"].$post({
+            param: { eventId, sourceEventId },
+          }),
+        )
+      ).copied;
+    },
     async listBuses(eventId) {
       return (
         await unwrap(api.events[":eventId"].buses.$get({ param: { eventId } }))

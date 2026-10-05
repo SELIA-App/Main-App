@@ -104,6 +104,22 @@ export interface EventHotelDto {
   id: string;
   hotelId: string;
   capacity: number | null;
+  position: number;
+}
+
+/** Add a catalog hotel to an event. `capacity: null` = unbounded. */
+export interface EventHotelInput {
+  hotelId: string;
+  capacity: number | null;
+  position: number;
+}
+
+/** Result of copying another event's hotels onto this one. */
+export interface CopyEventHotelsResult {
+  hotels: number;
+  rooms: number;
+  /** Source hotels this event already had — left untouched. */
+  skipped: number;
 }
 
 export interface BusDto {

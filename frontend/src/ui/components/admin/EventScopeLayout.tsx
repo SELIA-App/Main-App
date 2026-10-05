@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   Gavel,
   History,
+  Hotel,
   LayoutDashboard,
   ListChecks,
   Settings,
@@ -16,7 +17,10 @@ import {
 } from "lucide-react";
 import { useMe } from "@/application/me";
 import { EVENT_STATUS_LABELS, EVENT_STATUS_STYLES, type Principal } from "@/core/entities";
-import { canReadAudit } from "@/ui/components/accommodation/scopes";
+import {
+  canManageAccommodation,
+  canReadAudit,
+} from "@/ui/components/accommodation/scopes";
 import { Badge } from "@/ui/components/ui/badge";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -40,6 +44,12 @@ const TABS: {
   { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
   { to: "/admin/events/$eventSlug/transport", label: "Транспорт", icon: Bus },
+  {
+    to: "/admin/events/$eventSlug/hotels",
+    label: "Хотели",
+    icon: Hotel,
+    visible: canManageAccommodation,
+  },
   { to: "/admin/events/$eventSlug/statistics", label: "Статистика", icon: BarChart3 },
   { to: "/admin/events/$eventSlug/exports", label: "Експорт", icon: FileSpreadsheet },
   {

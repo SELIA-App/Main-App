@@ -10,7 +10,11 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
-import type { BusInput, HotelInput } from "@/core/entities/accommodation";
+import type {
+  BusInput,
+  EventHotelInput,
+  HotelInput,
+} from "@/core/entities/accommodation";
 import type { OperationalParticipantLogistics } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
@@ -55,6 +59,8 @@ export interface EventHotelSummary {
   hotelId: string;
   name: string;
   capacity: number | null | undefined;
+  /** Display order; like `capacity`, only known on the admin path. */
+  position: number | undefined;
 }
 
 /**
@@ -120,6 +126,7 @@ export function useEventHotels(eventId: string): {
           // Fall back to the id so a catalog miss is visible, never blank.
           name: names.get(eh.hotelId) ?? eh.hotelId,
           capacity: eh.capacity,
+          position: eh.position,
         }),
       );
     },
@@ -150,6 +157,7 @@ export function useEventHotels(eventId: string): {
         name: row.hotel.name,
         // The projection carries no capacity — leave it unknown, don't fake it.
         capacity: undefined,
+        position: undefined,
       });
     }
     return [...byEventHotelId.values()].sort((a, b) =>
@@ -619,6 +627,65 @@ export function useUpdateHotel() {
     mutationFn: (vars: { hotelId: string; input: Partial<HotelInput> }) =>
       gateways.accommodation.updateHotel(vars.hotelId, vars.input),
     onSuccess: () => invalidateHotelCatalog(qc),
+  });
+}
+
+// --- Event hotels (admin inventory) -------------------------------------------
+
+/**
+ * Event-hotel writes refresh the event's hotel list and its board, which
+ * carries each hotel's capacity.
+ */
+function invalidateEventHotels(qc: QueryClient, eventId: string) {
+  void qc.invalidateQueries({ queryKey: qk.eventHotels(eventId) });
+  void qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) });
+}
+
+export function useAddEventHotel(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EventHotelInput) =>
+      gateways.accommodation.addEventHotel(eventId, input),
+    onSuccess: () => invalidateEventHotels(qc, eventId),
+    onError: reportMutationError,
+  });
+}
+
+export function useUpdateEventHotel(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      eventHotelId: string;
+      input: { capacity?: number | null; position?: number };
+    }) =>
+      gateways.accommodation.updateEventHotel(
+        eventId,
+        vars.eventHotelId,
+        vars.input,
+      ),
+    onSuccess: () => invalidateEventHotels(qc, eventId),
+    onError: reportMutationError,
+  });
+}
+
+/** 409 (groups still placed / people roomed) surfaces via the toast. */
+export function useRemoveEventHotel(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eventHotelId: string) =>
+      gateways.accommodation.removeEventHotel(eventId, eventHotelId),
+    onSuccess: () => invalidateEventHotels(qc, eventId),
+    onError: reportMutationError,
+  });
+}
+
+export function useCopyEventHotels(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sourceEventId: string) =>
+      gateways.accommodation.copyEventHotels(eventId, sourceEventId),
+    onSuccess: () => invalidateEventHotels(qc, eventId),
+    onError: reportMutationError,
   });
 }
 
