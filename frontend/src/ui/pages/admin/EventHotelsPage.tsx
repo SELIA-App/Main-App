@@ -39,6 +39,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -227,8 +228,8 @@ export function EventHotelsPage() {
             )}
           </TableBody>
           {rows.length > 0 ? (
-            <tfoot>
-              <TableRow className="font-medium">
+            <TableFooter>
+              <TableRow className="font-semibold hover:bg-transparent">
                 <TableCell />
                 <TableCell>Общо</TableCell>
                 <TableCell className="text-right tabular-nums">
@@ -241,7 +242,7 @@ export function EventHotelsPage() {
                 </TableCell>
                 <TableCell />
               </TableRow>
-            </tfoot>
+            </TableFooter>
           ) : null}
         </Table>
       </div>
