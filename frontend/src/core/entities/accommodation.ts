@@ -238,6 +238,14 @@ export interface PlacementRunDto {
 export interface HotelDto {
   id: string;
   name: string;
+  shortName: string | null;
+  address: string | null;
+}
+
+/** Create/edit body for a catalog hotel (`POST /hotels`, `PATCH /hotels/:hotelId`). */
+export interface HotelInput {
+  name: string;
+  shortName: string | null;
   address: string | null;
 }
 

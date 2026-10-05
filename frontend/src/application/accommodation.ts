@@ -10,7 +10,7 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
-import type { BusInput } from "@/core/entities/accommodation";
+import type { BusInput, HotelInput } from "@/core/entities/accommodation";
 import type { OperationalParticipantLogistics } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
@@ -576,6 +576,50 @@ function invalidateRooms(
     // `СТАЯ` is a column on Участници, so that projection is stale too.
     qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
   ]).then(() => undefined);
+}
+
+// --- Hotel catalog (admin inventory) ------------------------------------------
+
+/**
+ * The global hotel catalog, for the admin console's Хотели page. Shares
+ * {@link useEventHotels}'s catalog cache key — same endpoint, same data.
+ */
+export function useHotelCatalog() {
+  return useQuery({
+    queryKey: qk.hotelCatalog,
+    queryFn: () => gateways.accommodation.listHotels(),
+  });
+}
+
+/**
+ * Catalog writes refresh the catalog and every event's hotel list — the
+ * latter embeds the catalog name (see {@link useEventHotels}), so a rename
+ * must not leave the module's hotel menus stale.
+ */
+function invalidateHotelCatalog(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: qk.hotelCatalog });
+  void qc.invalidateQueries({
+    predicate: (q) => q.queryKey[0] === "events" && q.queryKey[2] === "hotels",
+  });
+}
+
+/** Errors are left to the caller: the form dialog shows them inline. */
+export function useCreateHotel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: HotelInput) => gateways.accommodation.createHotel(input),
+    onSuccess: () => invalidateHotelCatalog(qc),
+  });
+}
+
+/** Errors are left to the caller: the form dialog shows them inline. */
+export function useUpdateHotel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { hotelId: string; input: Partial<HotelInput> }) =>
+      gateways.accommodation.updateHotel(vars.hotelId, vars.input),
+    onSuccess: () => invalidateHotelCatalog(qc),
+  });
 }
 
 // --- Coaches (admin inventory) ------------------------------------------------

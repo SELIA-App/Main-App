@@ -13,6 +13,7 @@ import { EventsPage } from './pages/admin/EventsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
 import { EmptyAccountsPage } from './pages/admin/EmptyAccountsPage';
 import { SchoolsPage } from './pages/admin/SchoolsPage';
+import { HotelsPage } from './pages/admin/HotelsPage';
 import { EventOverviewPage } from './pages/admin/EventOverviewPage';
 import { ParticipantsPage } from './pages/admin/ParticipantsPage';
 import { AdmissionPage } from './pages/admin/AdmissionPage';
@@ -171,6 +172,12 @@ const adminSchoolsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: 'schools',
   component: SchoolsPage
+});
+
+const adminHotelsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'hotels',
+  component: HotelsPage
 });
 
 // Event scope: everything below is bound to one event.
@@ -396,6 +403,7 @@ const routeTree = rootRoute.addChildren([
     adminCatalogRoute,
     adminEmptyAccountsRoute,
     adminSchoolsRoute,
+    adminHotelsRoute,
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,
