@@ -16,6 +16,7 @@ import {
   createEventBodySchema,
   deleteEventBodySchema,
   eventSchema,
+  principalHasScopes,
   updateEventInputSchema,
 } from "../../core";
 import { requireScopes } from "../middleware/auth-middleware";
@@ -166,13 +167,18 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "Create an event",
           description:
-            "Creates an event, copies categories and subcategories from the " +
-            "selected event type, and copies hotel/room configuration from the " +
-            `most recent configured event of the same type. ${adminScope}`,
+            "Creates an event and copies categories and subcategories from the " +
+            "selected event type. Optionally clones hotel inventory (hotels, " +
+            "capacities, rooms) from `copyHotelsFromEventId` and the scoring " +
+            "setup from `copyScoringFromEventId` — independent choices, in the " +
+            "same transaction. Copying hotels additionally requires " +
+            `\`manage:accommodation\`. ${adminScope}`,
           security: bearer,
           responses: {
             201: envelope("Created event", "event", eventSchema),
-            400: errors[400](),
+            400: errors[400](
+              "Invalid body, unknown event type, or unknown event to copy from",
+            ),
             401: errors[401](),
             403: errors[403](),
           },
@@ -180,8 +186,17 @@ export function eventRoutes(dependencies: ServerDependencies) {
         requireScopes("manage:events"),
         validateJson(createEventBodySchema, "Invalid event"),
         async (c) => {
+          const body = c.req.valid("json");
+          // Hotel inventory is accommodation-admin territory: an events admin
+          // without that scope may create the event but not seed its hotels.
+          if (
+            body.copyHotelsFromEventId &&
+            !principalHasScopes(c.get("principal"), ["manage:accommodation"])
+          ) {
+            return c.json({ message: "Forbidden" }, 403);
+          }
           const event = await dependencies.unitOfWork.run((scope) =>
-            createEventFn(c.req.valid("json"), scope),
+            createEventFn(body, scope),
           );
           return c.json({ event }, 201);
         },

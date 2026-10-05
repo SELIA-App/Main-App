@@ -287,12 +287,16 @@ with different columns. See `docs/logto-setup.md` for the scope table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global
 catalog, while `event_hotels` (capacity/order) and `rooms` (label/capacity) are
-per-event configuration. Creating a typed event initializes that configuration
-from the most recent already-configured event of the same type, remapping the
-new event-hotel ids for its copied rooms. It copies configuration only: group
-placements, room occupants, payments and other operational state start empty.
-An untyped event, or the first configured edition of a type, starts with no
-event hotels and is configured manually through the accommodation endpoints.
+per-event configuration. Nothing is copied implicitly: a new event starts with
+no event hotels unless the creator names a source event
+(`POST /events` `copyHotelsFromEventId`, which additionally needs
+`manage:accommodation`), or an accommodation admin later runs
+`POST /events/:eventId/hotels/copy-from/:sourceEventId` (`copyEventHotelsFn`).
+Either path clones the source's hotels (capacity, position) and their rooms,
+remapping the new event-hotel ids, and skips hotels the target already has. It
+copies configuration only: group placements, room occupants, payments and other
+operational state start empty. The scoring setup can likewise be cloned at
+creation (`copyScoringFromEventId`) — from a different event than the hotels.
 
 The placement engine itself (`app/accommodation/computePlacement.ts`) and the
 group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no

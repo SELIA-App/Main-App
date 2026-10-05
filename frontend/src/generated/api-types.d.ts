@@ -2290,6 +2290,27 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventTypeId?: string | null | undefined;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
+                    copyHotelsFromEventId?: string | null | undefined;
+                    copyScoringFromEventId?: string | null | undefined;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 403;
+        } | {
+            input: {
+                json: {
+                    name: string;
+                    startsAt: unknown;
+                    endsAt: unknown;
+                    status?: "draft" | "open" | "closed" | undefined;
+                    eventTypeId?: string | null | undefined;
+                    registrationOpensAt?: unknown;
+                    registrationClosesAt?: unknown;
+                    copyHotelsFromEventId?: string | null | undefined;
+                    copyScoringFromEventId?: string | null | undefined;
                 };
             };
             output: {
@@ -5419,6 +5440,27 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: null;
             outputFormat: "body";
             status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/hotels/copy-from/:sourceEventId": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    sourceEventId: string;
+                };
+            };
+            output: {
+                copied: {
+                    hotels: number;
+                    rooms: number;
+                    skipped: number;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 } & {
