@@ -84,7 +84,8 @@ so it is always present after `db:migrate` — no separate seed step. Migration
 column and drops the old `school_types` table. Migration `0017_seed_hotels`
 seeds the hotel catalog (Алфа, Бета, Гама); a hotel's capacity and rooms
 are per event and are set — or copied from another event — in the admin
-console. Event types, categories, events, and participants are created through
+console. To load the past editions' rooms into one event, edit the slug in
+`dev-resources/hotels/rooms.sql` and run it with `psql`. Event types, categories, events, and participants are created through
 the app.
 
 ## 5. Test
