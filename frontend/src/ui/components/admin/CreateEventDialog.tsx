@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { useCreateEvent } from "@/application/events";
+import { useAdminEvents, useCreateEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import { EVENT_DATE_HINTS } from "@/core/entities";
+import { useMe } from "@/application/me";
+import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal } from "@/lib/datetime";
 import {
   Dialog,
@@ -34,8 +36,9 @@ import {
   SelectValue,
 } from "../ui/select";
 
-// Radix Select can't use "" as an item value; this sentinel represents "no type".
+// Radix Select can't use "" as an item value; these sentinels represent "none".
 const NO_TYPE = "__none__";
+const NO_COPY = "__no_copy__";
 
 const createEventSchema = z
   .object({
@@ -46,6 +49,8 @@ const createEventSchema = z
     endsAt: z.string().min(1, "Крайната дата е задължителна"),
     registrationOpensAt: z.string(),
     registrationClosesAt: z.string(),
+    copyHotelsFromEventId: z.string(),
+    copyScoringFromEventId: z.string(),
   })
   .refine((v) => !v.endsAt || !v.startsAt || v.endsAt >= v.startsAt, {
     message: "Крайната дата трябва да е след началната",
@@ -72,6 +77,8 @@ const defaultValues: CreateEventFormValues = {
   endsAt: "",
   registrationOpensAt: "",
   registrationClosesAt: "",
+  copyHotelsFromEventId: "",
+  copyScoringFromEventId: "",
 };
 
 export interface CreateEventDialogProps {
@@ -85,6 +92,19 @@ export function CreateEventDialog({
 }: CreateEventDialogProps) {
   const types = useEventTypes();
   const create = useCreateEvent();
+  const events = useAdminEvents(open);
+  const me = useMe();
+  // The backend refuses a hotel copy without this scope, so don't offer it.
+  const mayCopyHotels = canManageAccommodation(me.data);
+
+  // Newest first: the usual source is last year's edition.
+  const copySources = useMemo(
+    () =>
+      [...(events.data ?? [])].sort((a, b) =>
+        (b.startsAt ?? "").localeCompare(a.startsAt ?? ""),
+      ),
+    [events.data],
+  );
 
   const form = useForm<CreateEventFormValues>({
     resolver: zodResolver(createEventSchema) as Resolver<CreateEventFormValues>,
@@ -138,6 +158,8 @@ export function CreateEventDialog({
         endsAt,
         registrationOpensAt,
         registrationClosesAt,
+        copyHotelsFromEventId: values.copyHotelsFromEventId || null,
+        copyScoringFromEventId: values.copyScoringFromEventId || null,
       },
       {
         onSuccess: () => {
@@ -162,9 +184,9 @@ export function CreateEventDialog({
         <DialogHeader>
           <DialogTitle>Ново събитие</DialogTitle>
           <DialogDescription>
-            Въведете основните параметри. При избор на тип събитие,
-            категориите, възрастовите групи и конфигурациите за настаняване ще бъдат
-            автоматично копирани като шаблон.
+            Въведете основните параметри. При избор на тип събитие
+            категориите и възрастовите групи се копират като шаблон. Хотелите и
+            оценяването могат да се копират от избрани предишни състезания.
           </DialogDescription>
         </DialogHeader>
 
@@ -305,6 +327,46 @@ export function CreateEventDialog({
               )}
             />
 
+            {mayCopyHotels ? (
+              <FormField
+                control={form.control}
+                name="copyHotelsFromEventId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Копирай хотелите от</FormLabel>
+                    <CopySourceSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      sources={copySources}
+                    />
+                    <FormDescription>
+                      Хотели, капацитет и стаи — без настанявания.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
+
+            <FormField
+              control={form.control}
+              name="copyScoringFromEventId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Копирай оценяването от</FormLabel>
+                  <CopySourceSelect
+                    value={field.value}
+                    onChange={field.onChange}
+                    sources={copySources}
+                  />
+                  <FormDescription>
+                    Фази, критерии и настройки на оценяването.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <DialogFooter className="sm:col-span-2">
               <Button
                 type="button"
@@ -321,5 +383,36 @@ export function CreateEventDialog({
         </Form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CopySourceSelect({
+  value,
+  onChange,
+  sources,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  sources: EventDto[];
+}) {
+  return (
+    <Select
+      value={value || NO_COPY}
+      onValueChange={(v) => onChange(v === NO_COPY ? "" : v)}
+    >
+      <FormControl>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+      </FormControl>
+      <SelectContent>
+        <SelectItem value={NO_COPY}>— Не копирай —</SelectItem>
+        {sources.map((e) => (
+          <SelectItem key={e.id} value={e.id}>
+            {e.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
