@@ -50,7 +50,7 @@ scopes, roles, connectors): [`docs/logto-setup.md`](./docs/logto-setup.md).
 # from the repo root: docker compose up -d   (Postgres + Logto)
 cp .env.example .env      # then fill the Logto M2M credentials
 bun install
-bun run db:migrate        # applies schema + seeds the school catalog
+bun run db:migrate        # applies schema + seeds the school and hotel catalogs
 bun run dev               # http://localhost:3000
 ```
 
@@ -92,7 +92,7 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 | `bun run gen:api-types` | Regenerate the frontend Hono RPC types (`frontend/src/generated/api-types.d.ts`) from the routes — run after changing any route/schema |
 | `bun run gen:api-types:check` | CI freshness gate: fails if the committed RPC types are stale |
 | `bun run db:generate` | Generate a Drizzle migration from the schema |
-| `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school-catalog seed |
+| `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school- and hotel-catalog seeds |
 | `bun run db:studio` | Open Drizzle Studio |
 | `bun test` | Run the test suite (uses `bun:test`) |
 
