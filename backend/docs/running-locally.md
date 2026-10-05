@@ -72,7 +72,7 @@ self-hosted (the reserved indicator — not your URL).
 ## 4. Migrate + run
 
 ```bash
-bun run db:migrate     # apply migrations (schema + school-catalog seed) to the registration db
+bun run db:migrate     # apply migrations (schema + school/hotel catalog seeds) to the registration db
 bun run dev            # start the API on http://localhost:3000 (hot reload)
 ```
 
@@ -81,8 +81,12 @@ so it is always present after `db:migrate` — no separate seed step. Migration
 `0014_schools_instid` then backfills each seeded school's НЕИСПУО institution code
 (`schools.instid`, the `id` in `dev-resources/legacy-data/schools.json`), and
 `0015_schools_registry_fields` moves each school's type into the `schools.type`
-column and drops the old `school_types` table. Event types,
-categories, events, and participants are created through the app.
+column and drops the old `school_types` table. Migration `0017_seed_hotels`
+seeds the hotel catalog (Алфа, Бета, Гама); a hotel's capacity and rooms
+are per event and are set — or copied from another event — in the admin
+console. To load the past editions' rooms into one event, edit the slug in
+`dev-resources/hotels/rooms.sql` and run it with `psql`. Event types, categories, events, and participants are created through
+the app.
 
 ## 5. Test
 

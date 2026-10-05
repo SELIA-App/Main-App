@@ -1,18 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CopySourceEventNotFoundError,
   createEventFn,
   EventTypeNotFoundError,
 } from "../../src/app/event/createEventFn";
 import type {
   Category,
   CategoryRepository,
+  CriterionRepository,
   CreateCategoryInput,
   CreateSubcategoryInput,
   Event,
   EventHotel,
   EventHotelRepository,
   EventRepository,
+  EventScoringConfigRepository,
   EventTypeRepository,
+  Phase,
+  PhaseRepository,
   Room,
   RoomRepository,
   Subcategory,
@@ -21,11 +26,12 @@ import type {
 
 const TYPE_ID = "9bfe9877-c1d6-4bb0-b41a-d1bafadf4bdb";
 
-const latestEvent = {
-  id: "event-latest-empty",
-  eventTypeId: TYPE_ID,
-  startsAt: new Date("2026-10-01T00:00:00Z"),
-} as Event;
+/** Scoring repositories for tests that copy no scoring — never touched. */
+const noScoringCopy = {
+  phaseRepository: {} as PhaseRepository,
+  criterionRepository: {} as CriterionRepository,
+  eventScoringConfigRepository: {} as EventScoringConfigRepository,
+};
 
 const configuredEvent = {
   id: "event-configured",
@@ -202,6 +208,7 @@ describe("createEventFn — categories and subcategories copying", () => {
         subcategoryRepository,
         eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
         roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+        ...noScoringCopy,
       },
     );
 
@@ -313,6 +320,7 @@ describe("createEventFn — categories and subcategories copying", () => {
         } as unknown as SubcategoryRepository,
         eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
         roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+        ...noScoringCopy,
       },
     );
 
@@ -341,6 +349,7 @@ describe("createEventFn — categories and subcategories copying", () => {
           subcategoryRepository: {} as SubcategoryRepository,
           eventHotelRepository: {} as EventHotelRepository,
           roomRepository: {} as RoomRepository,
+          ...noScoringCopy,
         },
       ),
     ).rejects.toBeInstanceOf(EventTypeNotFoundError);
@@ -378,6 +387,7 @@ describe("createEventFn — categories and subcategories copying", () => {
         subcategoryRepository: {} as SubcategoryRepository,
         eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
         roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+        ...noScoringCopy,
       },
     );
 
@@ -419,6 +429,7 @@ describe("createEventFn — categories and subcategories copying", () => {
           } as unknown as SubcategoryRepository,
           eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
           roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+          ...noScoringCopy,
         },
       ),
     ).rejects.toThrow(error);
@@ -458,32 +469,48 @@ describe("createEventFn — categories and subcategories copying", () => {
           } as unknown as SubcategoryRepository,
           eventHotelRepository: { listByEvent: async () => [] } as unknown as EventHotelRepository,
           roomRepository: { listByEventHotels: async () => [] } as unknown as RoomRepository,
+          ...noScoringCopy,
         },
       ),
     ).rejects.toThrow(error);
   });
 });
 
-describe("createEventFn — accommodation defaults", () => {
-  test("copies hotels and rooms from the latest configured event of the same type", async () => {
-    // The fakes store only what the use-case passes (no timestamps).
-    const createdEventHotels: Partial<EventHotel>[] = [];
-    const createdRooms: Partial<Room>[] = [];
-    let eventHotelSequence = 0;
-
-    const eventRepository = {
+describe("createEventFn — copying from chosen events", () => {
+  /** An event store holding `configuredEvent` plus whatever gets created. */
+  function eventRepositoryWith(...known: Event[]) {
+    return {
       findBySlug: async () => null,
-      getAll: async () => [latestEvent, configuredEvent],
+      get: async (id: string) => known.find((e) => e.id === id) ?? null,
+      getAll: async () => {
+        throw new Error("must not search for a source event");
+      },
       create: async (input: Record<string, unknown>) =>
         ({ id: "new-event", ...input }) as Event,
     } as unknown as EventRepository;
+  }
+
+  const noCategories = {
+    categoryRepository: {
+      listByEventType: async () => [],
+    } as unknown as CategoryRepository,
+    subcategoryRepository: {} as SubcategoryRepository,
+    eventTypeRepository: {
+      get: async () => ({ id: TYPE_ID }),
+    } as unknown as EventTypeRepository,
+  };
+
+  test("copies hotels, capacities and rooms from the named event", async () => {
+    // The fakes store only what the use-case passes (no timestamps).
+    const createdEventHotels: Partial<EventHotel>[] = [];
+    const createdRooms: Partial<Room>[] = [];
 
     const eventHotelRepository = {
       listByEvent: async (eventId: string) =>
         eventId === configuredEvent.id ? sourceEventHotels : [],
       create: async (input: Record<string, unknown>) => {
         const row = {
-          id: `new-event-hotel-${++eventHotelSequence}`,
+          id: `new-event-hotel-${createdEventHotels.length + 1}`,
           ...input,
         } as EventHotel;
         createdEventHotels.push(row);
@@ -504,26 +531,20 @@ describe("createEventFn — accommodation defaults", () => {
       },
     } as unknown as RoomRepository;
 
+    const newEvent = { id: "new-event" } as Event;
     const event = await createEventFn(
       {
         name: "SELIA 2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
         endsAt: new Date("2027-10-03T00:00:00Z"),
+        copyHotelsFromEventId: configuredEvent.id,
       },
       {
-        eventRepository,
-        eventTypeRepository: {
-          get: async () => ({ id: TYPE_ID }),
-        } as unknown as EventTypeRepository,
-        categoryRepository: {
-          listByEventType: async () => [],
-          create: async () => ({} as Category),
-        } as unknown as CategoryRepository,
-        subcategoryRepository: {
-          listByCategory: async () => [],
-          create: async () => ({} as Subcategory),
-        } as unknown as SubcategoryRepository,
+        ...noCategories,
+        ...noScoringCopy,
+        // `newEvent` is known so copyEventHotelsFn's target check passes.
+        eventRepository: eventRepositoryWith(configuredEvent, newEvent),
         eventHotelRepository,
         roomRepository,
       },
@@ -547,62 +568,105 @@ describe("createEventFn — accommodation defaults", () => {
       },
     ]);
     expect(createdRooms).toEqual([
-      {
-        id: "new-room-1",
-        eventHotelId: "new-event-hotel-1",
-        label: "101",
-        capacity: 3,
-      },
-      {
-        id: "new-room-2",
-        eventHotelId: "new-event-hotel-1",
-        label: "102",
-        capacity: null,
-      },
-      {
-        id: "new-room-3",
-        eventHotelId: "new-event-hotel-2",
-        label: "Къща 11-хол",
-        capacity: 4,
-      },
+      { id: "new-room-1", eventHotelId: "new-event-hotel-1", label: "101", capacity: 3 },
+      { id: "new-room-2", eventHotelId: "new-event-hotel-1", label: "102", capacity: null },
+      { id: "new-room-3", eventHotelId: "new-event-hotel-2", label: "Къща 11-хол", capacity: 4 },
     ]);
   });
 
-  test("creates an untyped event without looking for accommodation defaults", async () => {
-    let searchedForEvents = false;
+  test("copies nothing when no source event is named", async () => {
     const event = await createEventFn(
       {
-        name: "Standalone event",
-        eventTypeId: null,
+        name: "SELIA 2027",
+        eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
         endsAt: new Date("2027-10-03T00:00:00Z"),
       },
       {
-        eventRepository: {
-          findBySlug: async () => null,
-          getAll: async () => {
-            searchedForEvents = true;
-            return [];
-          },
-          create: async (input: Record<string, unknown>) =>
-            ({ id: "new-event", ...input }) as Event,
-        } as unknown as EventRepository,
-        eventTypeRepository: {} as EventTypeRepository,
-        categoryRepository: {
-          listByEventType: async () => [],
-          create: async () => ({} as Category),
-        } as unknown as CategoryRepository,
-        subcategoryRepository: {
-          listByCategory: async () => [],
-          create: async () => ({} as Subcategory),
-        } as unknown as SubcategoryRepository,
+        ...noCategories,
+        ...noScoringCopy,
+        eventRepository: eventRepositoryWith(configuredEvent),
+        // Any call on these would throw: nothing implicit may happen.
         eventHotelRepository: {} as EventHotelRepository,
         roomRepository: {} as RoomRepository,
       },
     );
 
     expect(event.id).toBe("new-event");
-    expect(searchedForEvents).toBe(false);
+  });
+
+  test("copies scoring from a different event than hotels", async () => {
+    const scoringSource = {
+      id: "event-scoring-source",
+      eventTypeId: TYPE_ID,
+    } as Event;
+    const createdPhases: Record<string, unknown>[] = [];
+    const listedPhasesFor: string[] = [];
+
+    await createEventFn(
+      {
+        name: "SELIA 2027",
+        eventTypeId: TYPE_ID,
+        startsAt: new Date("2027-10-01T00:00:00Z"),
+        endsAt: new Date("2027-10-03T00:00:00Z"),
+        copyScoringFromEventId: scoringSource.id,
+      },
+      {
+        ...noCategories,
+        eventRepository: eventRepositoryWith(configuredEvent, scoringSource),
+        eventHotelRepository: {} as EventHotelRepository,
+        roomRepository: {} as RoomRepository,
+        phaseRepository: {
+          listByEvent: async (eventId: string) => {
+            listedPhasesFor.push(eventId);
+            return [{ id: "phase-1", slug: "final", name: "Финал", order: 1 }] as Phase[];
+          },
+          create: async (input: Record<string, unknown>) => {
+            createdPhases.push(input);
+            return { id: "new-phase-1", ...input } as Phase;
+          },
+        } as unknown as PhaseRepository,
+        criterionRepository: {
+          listByEvent: async () => [],
+        } as unknown as CriterionRepository,
+        eventScoringConfigRepository: {
+          listByEvent: async () => [],
+        } as unknown as EventScoringConfigRepository,
+      },
+    );
+
+    expect(listedPhasesFor).toEqual([scoringSource.id]);
+    expect(createdPhases).toEqual([
+      { eventId: "new-event", slug: "final", name: "Финал", order: 1 },
+    ]);
+  });
+
+  test("rejects an unknown source event before creating anything", async () => {
+    let created = false;
+    const eventRepository = eventRepositoryWith();
+    eventRepository.create = async () => {
+      created = true;
+      return {} as Event;
+    };
+
+    await expect(
+      createEventFn(
+        {
+          name: "SELIA 2027",
+          eventTypeId: TYPE_ID,
+          startsAt: new Date("2027-10-01T00:00:00Z"),
+          endsAt: new Date("2027-10-03T00:00:00Z"),
+          copyHotelsFromEventId: "8f2b1c0e-0000-4000-8000-000000000000",
+        },
+        {
+          ...noCategories,
+          ...noScoringCopy,
+          eventRepository,
+          eventHotelRepository: {} as EventHotelRepository,
+          roomRepository: {} as RoomRepository,
+        },
+      ),
+    ).rejects.toBeInstanceOf(CopySourceEventNotFoundError);
+    expect(created).toBe(false);
   });
 });
-

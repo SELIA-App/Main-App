@@ -392,6 +392,12 @@ export const copyScoringConfigResultSchema = z.object({
   configs: z.number().int().nonnegative(),
 });
 
+/** `CopyEventHotelsResult` — src/app/accommodation/copyEventHotelsFn.ts */
+export const copyEventHotelsResultSchema = z.object({
+  hotels: z.number().int().nonnegative(),
+  rooms: z.number().int().nonnegative(),
+});
+
 /** Participant export column schema */
 export const exportColumnSchema = z.object({
   id: z.string(),

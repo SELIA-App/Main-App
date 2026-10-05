@@ -14,6 +14,7 @@ import {
   updateEventHotelFn,
   updateHotelFn,
 } from "../../app/accommodation/inventoryFns";
+import { copyEventHotelsFn } from "../../app/accommodation/copyEventHotelsFn";
 import {
   assignBusFn,
   commitPlacementRunFn,
@@ -58,6 +59,7 @@ import {
   validateJson,
 } from "../openapi/helpers";
 import {
+  copyEventHotelsResultSchema,
   hotelGroupsViewSchema,
   travelGroupWithMembersSchema,
 } from "../openapi/schemas";
@@ -263,6 +265,48 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             dependencies,
           );
           return c.body(null, 204);
+        },
+      )
+
+      .post(
+        "/events/:eventId/hotels/copy-from/:sourceEventId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Copy hotels, capacities and rooms from another event",
+          description:
+            "Requires scope `manage:accommodation`. Adds each of the source " +
+            "event's hotels (capacity, position) and its rooms to this event. " +
+            "Only for an event with no hotels yet — otherwise 409. Placements, " +
+            "occupants and payments are never copied.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Target event id."),
+            pathParam("sourceEventId", "Event to copy from."),
+          ],
+          responses: {
+            200: envelope("Copy summary", "copied", copyEventHotelsResultSchema),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Event"),
+            409: errors[409]("This event already has hotels"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          // Hotels and their rooms land together or not at all; serializable
+          // so two concurrent copies can't both pass the "no hotels yet" check.
+          const copied = await dependencies.unitOfWork.run(
+            (scope) =>
+              copyEventHotelsFn(
+                {
+                  sourceEventId: c.req.param("sourceEventId"),
+                  targetEventId: c.req.param("eventId"),
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
+          );
+          return c.json({ copied });
         },
       )
 

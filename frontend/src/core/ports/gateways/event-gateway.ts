@@ -14,6 +14,10 @@ export interface CreateEventInput {
   endsAt: string;
   registrationOpensAt?: string | null;
   registrationClosesAt?: string | null;
+  /** Clone hotels, capacities and rooms from this event (needs manage:accommodation). */
+  copyHotelsFromEventId?: string | null;
+  /** Clone phases, criteria and scoring config from this event. */
+  copyScoringFromEventId?: string | null;
 }
 
 export interface UpdateEventInput {

@@ -13,6 +13,7 @@ import { EventsPage } from './pages/admin/EventsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
 import { EmptyAccountsPage } from './pages/admin/EmptyAccountsPage';
 import { SchoolsPage } from './pages/admin/SchoolsPage';
+import { HotelsPage } from './pages/admin/HotelsPage';
 import { EventOverviewPage } from './pages/admin/EventOverviewPage';
 import { ParticipantsPage } from './pages/admin/ParticipantsPage';
 import { AdmissionPage } from './pages/admin/AdmissionPage';
@@ -23,6 +24,7 @@ import { JuryAssignmentsPage } from './pages/admin/JuryAssignmentsPage';
 import { ResultsPage } from './pages/admin/ResultsPage';
 import { EventSettingsPage } from './pages/admin/EventSettingsPage';
 import { EventTransportPage } from './pages/admin/EventTransportPage';
+import { EventHotelsPage } from './pages/admin/EventHotelsPage';
 import { EventExportsPage } from './pages/admin/EventExportsPage';
 import { EventStatisticsPage } from './pages/admin/EventStatisticsPage';
 import { JudgeScoringPage } from './pages/JudgeScoringPage';
@@ -173,6 +175,12 @@ const adminSchoolsRoute = createRoute({
   component: SchoolsPage
 });
 
+const adminHotelsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'hotels',
+  component: HotelsPage
+});
+
 // Event scope: everything below is bound to one event.
 const eventScopeRoute = createRoute({
   getParentRoute: () => adminRoute,
@@ -230,6 +238,12 @@ const eventTransportRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: 'transport',
   component: EventTransportPage
+});
+
+const eventHotelsRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: 'hotels',
+  component: EventHotelsPage
 });
 
 const eventStatisticsRoute = createRoute({
@@ -396,6 +410,7 @@ const routeTree = rootRoute.addChildren([
     adminCatalogRoute,
     adminEmptyAccountsRoute,
     adminSchoolsRoute,
+    adminHotelsRoute,
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,
@@ -405,6 +420,7 @@ const routeTree = rootRoute.addChildren([
       eventJuryRoute,
       eventResultsRoute,
       eventTransportRoute,
+      eventHotelsRoute,
       eventStatisticsRoute,
       eventExportsRoute,
       eventAuditLogRoute,

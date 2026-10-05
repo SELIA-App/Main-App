@@ -2,19 +2,31 @@ import {
   DomainError,
   type CategoryRepository,
   type CreateEventBody,
+  type CriterionRepository,
   type Event,
-  type EventHotel,
   type EventHotelRepository,
   type EventRepository,
+  type EventScoringConfigRepository,
   type EventTypeRepository,
+  type PhaseRepository,
   type RoomRepository,
   type SubcategoryRepository,
 } from "../../core";
 import { slugify, uniqueSlug } from "../../utils/slug";
+import { copyEventHotelsFn } from "../accommodation/copyEventHotelsFn";
+import { copyScoringConfigFn } from "../scoring/copyScoringConfigFn";
 
 export class EventTypeNotFoundError extends DomainError {
   readonly status = 400 as const;
   constructor(message = "The selected event type does not exist") {
+    super(message);
+  }
+}
+
+/** An event named as a copy source does not exist. */
+export class CopySourceEventNotFoundError extends DomainError {
+  readonly status = 400 as const;
+  constructor(message = "The event to copy from does not exist") {
     super(message);
   }
 }
@@ -26,6 +38,9 @@ interface Dependencies {
   subcategoryRepository: SubcategoryRepository;
   eventHotelRepository: EventHotelRepository;
   roomRepository: RoomRepository;
+  phaseRepository: PhaseRepository;
+  criterionRepository: CriterionRepository;
+  eventScoringConfigRepository: EventScoringConfigRepository;
 }
 
 /**
@@ -35,10 +50,11 @@ interface Dependencies {
  *
  * For a typed event, categories and subcategories (grade groups) are deep-copied
  * from the event type into event-owned rows, making the event configuration
- * independent of the template. Accommodation inventory is initialized from the
- * most recent configured event of the same type. Hotel allotments and room
- * labels / capacities are configuration, so they are copied with fresh ids;
- * placements, occupants, payments and other event state deliberately are not.
+ * independent of the template.
+ *
+ * Hotel inventory and scoring setup are copied only from the events the caller
+ * names (`copyHotelsFromEventId`, `copyScoringFromEventId`) — independently, so
+ * they may come from different events. Nothing is copied implicitly.
  *
  * This is a multi-write use case and must be called through UnitOfWork.
  */
@@ -46,39 +62,38 @@ export async function createEventFn(
   payload: CreateEventBody,
   dependencies: Dependencies,
 ): Promise<Event> {
+  const { copyHotelsFromEventId, copyScoringFromEventId, ...eventInput } =
+    payload;
   const {
     eventRepository,
     eventTypeRepository,
     categoryRepository,
     subcategoryRepository,
-    eventHotelRepository,
-    roomRepository,
   } = dependencies;
 
-  if (payload.eventTypeId) {
-    const type = await eventTypeRepository.get(payload.eventTypeId);
+  if (eventInput.eventTypeId) {
+    const type = await eventTypeRepository.get(eventInput.eventTypeId);
     if (!type) {
       throw new EventTypeNotFoundError();
     }
   }
 
+  for (const sourceId of [copyHotelsFromEventId, copyScoringFromEventId]) {
+    if (sourceId && !(await eventRepository.get(sourceId))) {
+      throw new CopySourceEventNotFoundError();
+    }
+  }
+
   const slug = await uniqueSlug(
-    slugify(payload.name),
+    slugify(eventInput.name),
     async (candidate) => (await eventRepository.findBySlug(candidate)) !== null,
   );
 
-  const sourceEventHotels = payload.eventTypeId
-    ? await findLatestAccommodationConfig(
-        { eventTypeId: payload.eventTypeId },
-        { eventRepository, eventHotelRepository },
-      )
-    : [];
+  const event = await eventRepository.create({ ...eventInput, slug });
 
-  const event = await eventRepository.create({ ...payload, slug });
-
-  if (payload.eventTypeId) {
+  if (eventInput.eventTypeId) {
     const templates = await categoryRepository.listByEventType(
-      payload.eventTypeId,
+      eventInput.eventTypeId,
     );
     for (const template of templates) {
       const categoryCopy = await categoryRepository.create({
@@ -101,56 +116,19 @@ export async function createEventFn(
     }
   }
 
-  if (sourceEventHotels.length === 0) return event;
+  if (copyHotelsFromEventId) {
+    await copyEventHotelsFn(
+      { sourceEventId: copyHotelsFromEventId, targetEventId: event.id },
+      dependencies,
+    );
+  }
 
-  const sourceRooms = await roomRepository.listByEventHotels(
-    sourceEventHotels.map((eventHotel) => eventHotel.id),
-  );
-  const roomsByEventHotel = Map.groupBy(
-    sourceRooms,
-    (room) => room.eventHotelId,
-  );
-
-  for (const sourceEventHotel of sourceEventHotels) {
-    const eventHotel = await eventHotelRepository.create({
-      eventId: event.id,
-      hotelId: sourceEventHotel.hotelId,
-      capacity: sourceEventHotel.capacity,
-      position: sourceEventHotel.position,
-    });
-
-    for (const sourceRoom of roomsByEventHotel.get(sourceEventHotel.id) ?? []) {
-      await roomRepository.create({
-        eventHotelId: eventHotel.id,
-        label: sourceRoom.label,
-        capacity: sourceRoom.capacity,
-      });
-    }
+  if (copyScoringFromEventId) {
+    await copyScoringConfigFn(
+      { sourceEventId: copyScoringFromEventId, targetEventId: event.id },
+      dependencies,
+    );
   }
 
   return event;
-}
-
-async function findLatestAccommodationConfig(
-  payload: { eventTypeId: string },
-  dependencies: {
-    eventRepository: EventRepository;
-    eventHotelRepository: EventHotelRepository;
-  },
-): Promise<EventHotel[]> {
-  const events = await dependencies.eventRepository.getAll({
-    constraints: [
-      { field: "eventTypeId", operator: "eq", value: payload.eventTypeId },
-    ],
-    orderBy: { field: "startsAt", direction: "desc" },
-  });
-
-  for (const event of events) {
-    const eventHotels = await dependencies.eventHotelRepository.listByEvent(
-      event.id,
-    );
-    if (eventHotels.length > 0) return eventHotels;
-  }
-
-  return [];
 }

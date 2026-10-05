@@ -36,10 +36,18 @@ export const createEventInputSchema = z.object({
 
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
-/** Create-event request body: slug is derived from the name, not supplied. */
-export const createEventBodySchema = createEventInputSchema.omit({
-  slug: true,
-});
+/**
+ * Create-event request body: slug is derived from the name, not supplied.
+ * The two optional `copy…FromEventId` fields name the events to clone hotel
+ * inventory and scoring setup from — independently, so they may differ.
+ * Omitted/null means start empty; nothing is copied implicitly.
+ */
+export const createEventBodySchema = createEventInputSchema
+  .omit({ slug: true })
+  .extend({
+    copyHotelsFromEventId: z.uuid().nullish(),
+    copyScoringFromEventId: z.uuid().nullish(),
+  });
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 
 // Update: every field optional (partial edit). Slug is not user-editable — it is

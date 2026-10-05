@@ -57,6 +57,24 @@ function toHotelBoardDto(raw: {
   };
 }
 
+/**
+ * The wire also carries `createdAt`/`updatedAt`, which no screen uses — map
+ * explicitly rather than widen `HotelDto`.
+ */
+function toHotelDto(hotel: {
+  id: string;
+  name: string;
+  shortName: string | null;
+  address: string | null;
+}): HotelDto {
+  return {
+    id: hotel.id,
+    name: hotel.name,
+    shortName: hotel.shortName,
+    address: hotel.address,
+  };
+}
+
 export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
   return {
     async listParticipants(eventId) {
@@ -70,20 +88,57 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
     },
     async listHotels() {
       const { hotels } = await unwrap(api.hotels.$get());
-      // The wire also carries `createdAt`/`updatedAt`/`shortName`, which this
-      // module has no use for — map explicitly rather than widen `HotelDto`.
-      return hotels.map(
-        (hotel): HotelDto => ({
-          id: hotel.id,
-          name: hotel.name,
-          address: hotel.address,
-        }),
+      return hotels.map(toHotelDto);
+    },
+    async createHotel(input) {
+      return toHotelDto((await unwrap(api.hotels.$post({ json: input }))).hotel);
+    },
+    async updateHotel(hotelId, input) {
+      return toHotelDto(
+        (
+          await unwrap(
+            api.hotels[":hotelId"].$patch({ param: { hotelId }, json: input }),
+          )
+        ).hotel,
       );
     },
     async listEventHotels(eventId) {
       return (
         await unwrap(api.events[":eventId"].hotels.$get({ param: { eventId } }))
       ).eventHotels;
+    },
+    async addEventHotel(eventId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels.$post({ param: { eventId }, json: input }),
+        )
+      ).eventHotel;
+    },
+    async updateEventHotel(eventId, eventHotelId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels[":eventHotelId"].$patch({
+            param: { eventId, eventHotelId },
+            json: input,
+          }),
+        )
+      ).eventHotel;
+    },
+    async removeEventHotel(eventId, eventHotelId) {
+      await unwrap(
+        api.events[":eventId"].hotels[":eventHotelId"].$delete({
+          param: { eventId, eventHotelId },
+        }),
+      );
+    },
+    async copyEventHotels(eventId, sourceEventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].hotels["copy-from"][":sourceEventId"].$post({
+            param: { eventId, sourceEventId },
+          }),
+        )
+      ).copied;
     },
     async listBuses(eventId) {
       return (

@@ -1,9 +1,12 @@
 import type {
   BusDto,
   BusInput,
+  CopyEventHotelsResult,
   EventHotelDto,
+  EventHotelInput,
   HotelBoardDto,
   HotelDto,
+  HotelInput,
   OperationalViewDto,
   PaymentStatus,
   PlacementRunDto,
@@ -19,8 +22,25 @@ export interface AccommodationGateway {
 
   /** The global hotel catalog — the only place a hotel's display name lives. */
   listHotels(): Promise<HotelDto[]>;
+  /** 409 when another hotel already has that name. */
+  createHotel(input: HotelInput): Promise<HotelDto>;
+  /** 404 if the hotel is gone; 409 when another hotel already has that name. */
+  updateHotel(hotelId: string, input: Partial<HotelInput>): Promise<HotelDto>;
 
   listEventHotels(eventId: string): Promise<EventHotelDto[]>;
+  addEventHotel(eventId: string, input: EventHotelInput): Promise<EventHotelDto>;
+  updateEventHotel(
+    eventId: string,
+    eventHotelId: string,
+    input: { capacity?: number | null; position?: number },
+  ): Promise<EventHotelDto>;
+  /** 409 while groups are placed or participants roomed in the hotel. */
+  removeEventHotel(eventId: string, eventHotelId: string): Promise<void>;
+  /** Only for an event with no hotels yet — 409 otherwise. */
+  copyEventHotels(
+    eventId: string,
+    sourceEventId: string,
+  ): Promise<CopyEventHotelsResult>;
   listBuses(eventId: string): Promise<BusDto[]>;
   createBus(eventId: string, input: BusInput): Promise<BusDto>;
   updateBus(eventId: string, busId: string, input: Partial<BusInput>): Promise<BusDto>;

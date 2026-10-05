@@ -1,7 +1,15 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Calendar, GraduationCap, Layers, LogIn, UserX } from "lucide-react";
+import {
+  Calendar,
+  GraduationCap,
+  Hotel,
+  Layers,
+  LogIn,
+  UserX,
+} from "lucide-react";
 import { isAdmin, isOrganizer, useMe } from "@/application/me";
+import { canManageAccommodation } from "./accommodation/scopes";
 import { useAuth } from "../hooks/useAuth";
 import { DemoBanner } from "./DemoBanner";
 import { ModuleSidebarShell } from "./ModuleSidebarShell";
@@ -53,6 +61,13 @@ const NAV: {
     match: (p) => p.startsWith("/admin/schools"),
     visible: isOrganizer,
   },
+  {
+    to: "/admin/hotels",
+    label: "Хотели",
+    icon: Hotel,
+    match: (p) => p.startsWith("/admin/hotels"),
+    visible: canManageAccommodation,
+  },
 ];
 
 export function AdminLayout() {
@@ -62,6 +77,8 @@ export function AdminLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isSchoolsPage = pathname.startsWith("/admin/schools");
   const canManageSchools = isOrganizer(me.data);
+  const isHotelsPage = pathname.startsWith("/admin/hotels");
+  const canManageHotels = canManageAccommodation(me.data);
 
   return (
     <ModuleSidebarShell
@@ -130,6 +147,16 @@ export function AdminLayout() {
                 <CardDescription>
                   Управлението на училищния справочник е достъпно само за
                   организатори.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : isHotelsPage && !canManageHotels ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Нямате достъп</CardTitle>
+                <CardDescription>
+                  Управлението на справочника с хотели изисква права за
+                  настаняване.
                 </CardDescription>
               </CardHeader>
             </Card>

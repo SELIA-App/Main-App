@@ -257,6 +257,30 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(copyRes.status).toBe(404);
   });
 
+  test("POST /api/events refuses to copy hotels without manage:accommodation", async () => {
+    const { deps, events } = setupInMemoryEnv();
+    // adminTokenVerifier holds manage:events but not manage:accommodation.
+    const app = createTestApp(deps);
+
+    const res = await app.request("/api/events", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer admin-token",
+      },
+      body: JSON.stringify({
+        name: "SELIA IT 2027",
+        eventTypeId: TYPE_ID,
+        startsAt: "2027-11-01T00:00:00.000Z",
+        endsAt: "2027-11-03T00:00:00.000Z",
+        copyHotelsFromEventId: "8f2b1c0e-0000-4000-8000-000000000000",
+      }),
+    });
+
+    expect(res.status).toBe(403);
+    expect(events).toHaveLength(0);
+  });
+
   test("PATCH /api/events/:id ignores eventTypeId and cannot alter event type", async () => {
     const { deps, events } = setupInMemoryEnv();
     const eventOrigId = crypto.randomUUID();
