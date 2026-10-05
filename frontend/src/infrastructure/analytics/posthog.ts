@@ -1,5 +1,6 @@
 import posthog from "posthog-js";
 import { env } from "@/config/env";
+import { dropNoiseExceptions } from "./exceptionFilter";
 
 let enabled = false;
 let identifiedAs: string | undefined;
@@ -22,6 +23,7 @@ export function initAnalytics() {
     session_recording: { maskAllInputs: true },
     // Unhandled errors / rejections → PostHog error tracking.
     capture_exceptions: true,
+    before_send: dropNoiseExceptions,
     person_profiles: "identified_only",
   });
   enabled = true;
