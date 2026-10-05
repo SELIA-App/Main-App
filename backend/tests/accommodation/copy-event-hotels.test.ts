@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CopyHotelsEventNotFoundError,
   copyEventHotelsFn,
+  EventHotelsAlreadyConfiguredError,
 } from "../../src/app/accommodation/copyEventHotelsFn";
 import type {
   Event,
@@ -33,7 +34,6 @@ const sourceRooms = [
 function fakes(targetEventHotels: EventHotel[]) {
   const createdEventHotels: Record<string, unknown>[] = [];
   const createdRooms: Record<string, unknown>[] = [];
-  const roomsListedFor: string[][] = [];
 
   const eventHotelRepository = {
     listByEvent: async (eventId: string) =>
@@ -46,10 +46,8 @@ function fakes(targetEventHotels: EventHotel[]) {
   } as unknown as EventHotelRepository;
 
   const roomRepository = {
-    listByEventHotels: async (ids: string[]) => {
-      roomsListedFor.push(ids);
-      return sourceRooms.filter((room) => ids.includes(room.eventHotelId));
-    },
+    listByEventHotels: async (ids: string[]) =>
+      sourceRooms.filter((room) => ids.includes(room.eventHotelId)),
     create: async (input: Record<string, unknown>) => {
       createdRooms.push(input);
       return input as unknown as Room;
@@ -60,7 +58,6 @@ function fakes(targetEventHotels: EventHotel[]) {
     dependencies: { eventRepository, eventHotelRepository, roomRepository },
     createdEventHotels,
     createdRooms,
-    roomsListedFor,
   };
 }
 
@@ -72,7 +69,7 @@ describe("copyEventHotelsFn", () => {
       f.dependencies,
     );
 
-    expect(result).toEqual({ hotels: 2, rooms: 2, skipped: 0 });
+    expect(result).toEqual({ hotels: 2, rooms: 2 });
     expect(f.createdEventHotels).toEqual([
       { id: "new-eh-1", eventId: TARGET, hotelId: "hotel-1", capacity: 80, position: 1 },
       { id: "new-eh-2", eventId: TARGET, hotelId: "hotel-2", capacity: null, position: 2 },
@@ -83,33 +80,19 @@ describe("copyEventHotelsFn", () => {
     ]);
   });
 
-  test("skips a hotel the target already has, leaving its rooms alone", async () => {
+  test("refuses a target that already has any hotel, writing nothing", async () => {
     const f = fakes([
-      { id: "teh-1", eventId: TARGET, hotelId: "hotel-1", capacity: 10, position: 0 },
+      { id: "teh-1", eventId: TARGET, hotelId: "hotel-3", capacity: 10, position: 0 },
     ] as EventHotel[]);
-    const result = await copyEventHotelsFn(
-      { sourceEventId: SOURCE, targetEventId: TARGET },
-      f.dependencies,
-    );
 
-    expect(result).toEqual({ hotels: 1, rooms: 1, skipped: 1 });
-    expect(f.createdEventHotels).toHaveLength(1);
-    expect(f.createdEventHotels[0]).toMatchObject({ hotelId: "hotel-2" });
-    // Only the copied hotel's rooms are even read.
-    expect(f.roomsListedFor).toEqual([["seh-2"]]);
-  });
-
-  test("is a no-op when the target already has every source hotel", async () => {
-    const f = fakes(
-      sourceEventHotels.map((eh) => ({ ...eh, id: `t-${eh.id}`, eventId: TARGET })),
-    );
-    const result = await copyEventHotelsFn(
-      { sourceEventId: SOURCE, targetEventId: TARGET },
-      f.dependencies,
-    );
-
-    expect(result).toEqual({ hotels: 0, rooms: 0, skipped: 2 });
+    await expect(
+      copyEventHotelsFn(
+        { sourceEventId: SOURCE, targetEventId: TARGET },
+        f.dependencies,
+      ),
+    ).rejects.toBeInstanceOf(EventHotelsAlreadyConfiguredError);
     expect(f.createdEventHotels).toHaveLength(0);
+    expect(f.createdRooms).toHaveLength(0);
   });
 
   test("rejects an unknown source or target event", async () => {

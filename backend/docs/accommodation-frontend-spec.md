@@ -336,7 +336,7 @@ creates hotels, coaches or placements.
 |---|---|
 | Hotel catalog | `GET/POST /hotels`, `PATCH /hotels/:hotelId` |
 | Hotels in this event | `GET/POST /events/:eventId/hotels`, `PATCH`/`DELETE …/:eventHotelId` |
-| Copy hotels + rooms from another event | `POST /events/:eventId/hotels/copy-from/:sourceEventId` → `{ copied: { hotels, rooms, skipped } }` — hotels already in the event are skipped |
+| Copy hotels + rooms from another event | `POST /events/:eventId/hotels/copy-from/:sourceEventId` → `{ copied: { hotels, rooms } }` — only while the event has no hotels; otherwise **409** |
 | Coaches | `GET/POST /events/:eventId/buses`, `PATCH`/`DELETE …/:busId` |
 | Travel groups + members | `GET /events/:eventId/travel-groups` |
 | Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` |

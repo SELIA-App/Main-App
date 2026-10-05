@@ -118,8 +118,6 @@ export interface EventHotelInput {
 export interface CopyEventHotelsResult {
   hotels: number;
   rooms: number;
-  /** Source hotels this event already had — left untouched. */
-  skipped: number;
 }
 
 export interface BusDto {

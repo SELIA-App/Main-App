@@ -396,7 +396,6 @@ export const copyScoringConfigResultSchema = z.object({
 export const copyEventHotelsResultSchema = z.object({
   hotels: z.number().int().nonnegative(),
   rooms: z.number().int().nonnegative(),
-  skipped: z.number().int().nonnegative(),
 });
 
 /** Participant export column schema */

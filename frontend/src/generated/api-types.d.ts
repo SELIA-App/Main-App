@@ -5456,7 +5456,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 copied: {
                     hotels: number;
                     rooms: number;
-                    skipped: number;
                 };
             };
             outputFormat: "json";

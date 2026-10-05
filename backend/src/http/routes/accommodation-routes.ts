@@ -276,7 +276,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           description:
             "Requires scope `manage:accommodation`. Adds each of the source " +
             "event's hotels (capacity, position) and its rooms to this event. " +
-            "Hotels this event already has are skipped untouched. Placements, " +
+            "Only for an event with no hotels yet — otherwise 409. Placements, " +
             "occupants and payments are never copied.",
           security: bearer,
           parameters: [
@@ -288,19 +288,23 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Event"),
+            409: errors[409]("This event already has hotels"),
           },
         }),
         requireScopes("manage:accommodation"),
         async (c) => {
-          // Hotels and their rooms land together or not at all.
-          const copied = await dependencies.unitOfWork.run((scope) =>
-            copyEventHotelsFn(
-              {
-                sourceEventId: c.req.param("sourceEventId"),
-                targetEventId: c.req.param("eventId"),
-              },
-              scope,
-            ),
+          // Hotels and their rooms land together or not at all; serializable
+          // so two concurrent copies can't both pass the "no hotels yet" check.
+          const copied = await dependencies.unitOfWork.run(
+            (scope) =>
+              copyEventHotelsFn(
+                {
+                  sourceEventId: c.req.param("sourceEventId"),
+                  targetEventId: c.req.param("eventId"),
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
           );
           return c.json({ copied });
         },

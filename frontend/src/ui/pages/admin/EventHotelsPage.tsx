@@ -115,16 +115,13 @@ export function EventHotelsPage() {
           </Link>
           .
         </p>
-        <div className="flex shrink-0 gap-2">
-          <Button variant="outline" onClick={() => setCopyOpen(true)}>
-            <Copy className="mr-2 h-4 w-4" />
-            Копирай от друго състезание
-          </Button>
-          <Button onClick={() => setHotelDialog({ open: true, eventHotel: null })}>
-            <Plus className="mr-2 h-4 w-4" />
-            Добави хотел
-          </Button>
-        </div>
+        <Button
+          className="shrink-0"
+          onClick={() => setHotelDialog({ open: true, eventHotel: null })}
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          Добави хотел
+        </Button>
       </div>
 
       <div className="rounded-md border bg-card">
@@ -160,8 +157,20 @@ export function EventHotelsPage() {
                   className="h-32 text-center text-muted-foreground"
                 >
                   <Hotel className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  Към състезанието няма добавени хотели. Добавете хотел или ги
-                  копирайте от друго състезание.
+                  <p>
+                    Към състезанието няма добавени хотели. Добавете хотел или
+                    ги копирайте от друго състезание.
+                  </p>
+                  {/* Copying sets an event up from scratch only — the API
+                      refuses it (409) once the event has any hotel. */}
+                  <Button
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => setCopyOpen(true)}
+                  >
+                    <Copy className="mr-2 h-4 w-4" />
+                    Копирай от друго състезание
+                  </Button>
                 </TableCell>
               </TableRow>
             ) : (
@@ -464,10 +473,11 @@ function CopyHotelsDialog({
   const handleCopy = () => {
     if (!sourceId) return;
     copy.mutate(sourceId, {
-      onSuccess: ({ hotels, rooms, skipped }) => {
+      onSuccess: ({ hotels, rooms }) => {
         toast.success(
-          `Копирани ${hotels} хотела и ${rooms} стаи` +
-            (skipped > 0 ? `; ${skipped} вече добавени са пропуснати.` : "."),
+          hotels === 0
+            ? "Избраното състезание няма хотели — нищо не е копирано."
+            : `Копирани ${hotels} хотела и ${rooms} стаи.`,
         );
         onOpenChange(false);
       },
@@ -481,8 +491,7 @@ function CopyHotelsDialog({
           <DialogTitle>Копиране на хотели</DialogTitle>
           <DialogDescription>
             Копират се хотелите, капацитетът, редът и стаите — без
-            настанявания. Хотели, които вече са в това състезание, се
-            пропускат непроменени.
+            настанявания.
           </DialogDescription>
         </DialogHeader>
 

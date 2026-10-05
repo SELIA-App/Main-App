@@ -293,7 +293,8 @@ no event hotels unless the creator names a source event
 `manage:accommodation`), or an accommodation admin later runs
 `POST /events/:eventId/hotels/copy-from/:sourceEventId` (`copyEventHotelsFn`).
 Either path clones the source's hotels (capacity, position) and their rooms,
-remapping the new event-hotel ids, and skips hotels the target already has. It
+remapping the new event-hotel ids — and only onto an event with no hotels yet
+(otherwise 409), so a copy never merges into an existing setup. It
 copies configuration only: group placements, room occupants, payments and other
 operational state start empty. The scoring setup can likewise be cloned at
 creation (`copyScoringFromEventId`) — from a different event than the hotels.

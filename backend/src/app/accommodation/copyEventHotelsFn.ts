@@ -13,6 +13,17 @@ export class CopyHotelsEventNotFoundError extends DomainError {
   }
 }
 
+/**
+ * The target event already has hotels. Copying is only for setting up an
+ * event's accommodation from scratch — never merged into an existing setup.
+ */
+export class EventHotelsAlreadyConfiguredError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "This event already has hotels") {
+    super(message);
+  }
+}
+
 interface Payload {
   sourceEventId: string;
   targetEventId: string;
@@ -29,8 +40,6 @@ export interface CopyEventHotelsResult {
   hotels: number;
   /** Rooms created under those hotels. */
   rooms: number;
-  /** Source hotels the target already had — left untouched. */
-  skipped: number;
 }
 
 /**
@@ -39,10 +48,12 @@ export interface CopyEventHotelsResult {
  * Placements, occupants, payments and other event state are deliberately not
  * copied — they belong to the edition, not its configuration.
  *
- * A hotel the target already has is skipped (allotment and rooms untouched),
- * so this is safe to run onto a partly configured event and to re-run.
+ * Only onto an event with no hotels yet: a target that already has any is
+ * refused (409), so a copy never merges into — or partly duplicates — an
+ * existing setup.
  *
- * Multi-write: call through the unit of work.
+ * Multi-write with a read-then-write invariant: call through the unit of work
+ * with serializable isolation.
  */
 export async function copyEventHotelsFn(
   { sourceEventId, targetEventId }: Payload,
@@ -55,18 +66,11 @@ export async function copyEventHotelsFn(
   if (!source) throw new CopyHotelsEventNotFoundError("Source event not found");
   if (!target) throw new CopyHotelsEventNotFoundError("Event not found");
 
-  const [sourceEventHotels, targetEventHotels] = await Promise.all([
-    eventHotelRepository.listByEvent(sourceEventId),
-    eventHotelRepository.listByEvent(targetEventId),
-  ]);
+  const targetEventHotels = await eventHotelRepository.listByEvent(targetEventId);
+  if (targetEventHotels.length > 0) throw new EventHotelsAlreadyConfiguredError();
 
-  const existingHotelIds = new Set(targetEventHotels.map((eh) => eh.hotelId));
-  const toCopy = sourceEventHotels.filter(
-    (eventHotel) => !existingHotelIds.has(eventHotel.hotelId),
-  );
-  if (toCopy.length === 0) {
-    return { hotels: 0, rooms: 0, skipped: sourceEventHotels.length };
-  }
+  const toCopy = await eventHotelRepository.listByEvent(sourceEventId);
+  if (toCopy.length === 0) return { hotels: 0, rooms: 0 };
 
   const sourceRooms = await roomRepository.listByEventHotels(
     toCopy.map((eventHotel) => eventHotel.id),
@@ -95,9 +99,5 @@ export async function copyEventHotelsFn(
     }
   }
 
-  return {
-    hotels: toCopy.length,
-    rooms,
-    skipped: sourceEventHotels.length - toCopy.length,
-  };
+  return { hotels: toCopy.length, rooms };
 }

@@ -36,7 +36,7 @@ export interface AccommodationGateway {
   ): Promise<EventHotelDto>;
   /** 409 while groups are placed or participants roomed in the hotel. */
   removeEventHotel(eventId: string, eventHotelId: string): Promise<void>;
-  /** Hotels the event already has are skipped untouched. */
+  /** Only for an event with no hotels yet — 409 otherwise. */
   copyEventHotels(
     eventId: string,
     sourceEventId: string,
