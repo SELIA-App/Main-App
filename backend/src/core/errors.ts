@@ -42,7 +42,7 @@ export class UniqueConstraintError extends DomainError {
 
   constructor(
     readonly constraint?: string,
-    message = "Resource already exists",
+    message = "Записът вече съществува",
   ) {
     super(message);
   }

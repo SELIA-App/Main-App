@@ -152,7 +152,7 @@ describe("POST /events/:eventId/registrations", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       message:
-        "Valid given, middle, and family names, birthdate, and gender are required before registration",
+        "Преди регистрация попълнете собствено, бащино и фамилно име, рождена дата и пол",
     });
     expect(createCalls()).toBe(0);
   });
@@ -168,7 +168,7 @@ describe("POST /events/:eventId/registrations", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       message:
-        "A valid teacher subject is required before registering as a teacher",
+        "За регистрация като учител посочете предмета, който преподавате",
     });
     expect(createCalls()).toBe(0);
   });
@@ -207,7 +207,7 @@ describe("POST /events/:eventId/registrations", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      message: "Students under 18 must register with a parent or chaperone",
+      message: "Ученици под 18 години се регистрират с родител или придружител",
     });
     expect(createCalls()).toBe(0);
   });
@@ -247,7 +247,7 @@ describe("POST /events/:eventId/registrations", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      message: "Students under 18 must register with a parent or chaperone",
+      message: "Ученици под 18 години се регистрират с родител или придружител",
     });
     expect(createCalls()).toBe(0);
   });

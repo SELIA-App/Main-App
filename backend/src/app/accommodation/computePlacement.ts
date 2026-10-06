@@ -470,8 +470,8 @@ export function computePlacement(
     if (!target) {
       const reason =
         cohort.length > 1
-          ? `Bus cohort of ${size} does not fit any hotel's remaining capacity`
-          : `Group of ${size} does not fit any hotel's remaining capacity`;
+          ? `Автобусна група от ${size} души не се събира в оставащия капацитет на нито един хотел`
+          : `Група от ${size} души не се събира в оставащия капацитет на нито един хотел`;
       for (const facts of cohort) {
         unplaceableGroups.push({
           travelGroupId: facts.group.travelGroupId,

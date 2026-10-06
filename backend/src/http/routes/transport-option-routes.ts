@@ -88,7 +88,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
       requireScopes("manage:events"),
       validateJson(
         createTransportOptionGroupBodySchema,
-        "Invalid transport option group",
+        "Невалидни данни за група с опции за транспорт",
       ),
       async (c) => {
         const transportOption = await createTransportOptionGroupFn(
@@ -123,7 +123,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(updateTransportOptionGroupSchema, "Invalid update"),
+      validateJson(updateTransportOptionGroupSchema, "Невалидни данни за промяна"),
       async (c) => {
         const transportOption = await updateTransportOptionGroupFn(
           {

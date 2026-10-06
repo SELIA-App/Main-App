@@ -28,7 +28,7 @@ export function invoiceRoutes() {
       return details != null
         ? c.json(details)
         : c.json(
-            { message: "Company is either not found or is inactive" },
+            { message: "Фирмата не е намерена или е неактивна" },
             404,
           );
     },

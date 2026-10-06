@@ -94,7 +94,7 @@ export function binaryResponse(
  */
 export function validateJson<T extends ZodType>(
   schema: T,
-  message = "Invalid request body",
+  message = "Невалидни данни в заявката",
 ) {
   return validator("json", schema, (result, c) => {
     if (result.success) return undefined;
@@ -113,7 +113,7 @@ export function validateJson<T extends ZodType>(
  */
 export function validateQuery<T extends ZodType>(
   schema: T,
-  message = "Invalid query parameters",
+  message = "Невалидни параметри на заявката",
 ) {
   return validator("query", schema, (result, c) => {
     if (result.success) return undefined;
@@ -131,7 +131,7 @@ export function validateQuery<T extends ZodType>(
  */
 export function validateParam<T extends ZodType>(
   schema: T,
-  message = "Invalid route parameters",
+  message = "Невалиден адрес на заявката",
 ) {
   return validator("param", schema, (result, c) => {
     if (result.success) return undefined;

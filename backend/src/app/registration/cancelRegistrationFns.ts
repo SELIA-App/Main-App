@@ -44,7 +44,7 @@ export async function cancelMyRegistrationFn(
     (event.registrationClosesAt && now > event.registrationClosesAt)
   ) {
     throw new RegistrationCancellationError(
-      "Registration can no longer be cancelled",
+      "Регистрацията вече не може да бъде отказана",
     );
   }
 
@@ -74,7 +74,7 @@ export async function cancelRegistrationFn(
     registration.status === "cancelled_by_admin"
   ) {
     throw new RegistrationCancellationError(
-      "Cancelled registrations cannot be cancelled again or reactivated",
+      "Отказана регистрация не може да бъде отказана отново или възстановена",
     );
   }
 

@@ -161,7 +161,7 @@ describe("commitPlacementRunFn", () => {
       );
 
     await commit();
-    await expect(commit()).rejects.toThrow(/no longer proposed/i);
+    await expect(commit()).rejects.toThrow(/вече не е предложение/);
   });
 
   test("a run from another event is not found", async () => {
@@ -176,7 +176,7 @@ describe("commitPlacementRunFn", () => {
         { eventId: "other-event", runId: run.id, committedAt: new Date() },
         dependencies,
       ),
-    ).rejects.toThrow(/not found/i);
+    ).rejects.toThrow(/не е намерено/);
   });
 
   test("applies the reviewed proposal verbatim, not a fresh computation", async () => {
@@ -278,7 +278,7 @@ describe("discardPlacementRunFn", () => {
         { eventId: EVENT, runId: run.id, committedAt: new Date() },
         dependencies,
       ),
-    ).rejects.toThrow(/no longer proposed/i);
+    ).rejects.toThrow(/вече не е предложение/);
   });
 });
 
@@ -332,7 +332,7 @@ describe("moveGroupPlacementFn", () => {
         },
         dependencies,
       ),
-    ).rejects.toThrow(/not part of this event/i);
+    ).rejects.toThrow(/не е добавен към това състезание/);
   });
 
   test("a pinned manual placement survives the next incremental run", async () => {

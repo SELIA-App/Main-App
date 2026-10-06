@@ -133,7 +133,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(createSchoolInputSchema, "Invalid school data"),
+      validateJson(createSchoolInputSchema, "Невалидни данни за училище"),
       async (c) => {
         // Read-then-write (instid uniqueness check) → serializable.
         const input = c.req.valid("json");
@@ -163,7 +163,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(updateSchoolInputSchema, "Invalid school update data"),
+      validateJson(updateSchoolInputSchema, "Невалидни данни за училище"),
       async (c) => {
         // Read-then-write (instid uniqueness check) → serializable.
         const payload = { id: c.req.param("id"), input: c.req.valid("json") };
@@ -172,7 +172,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           { isolationLevel: "serializable" },
         );
         if (!school) {
-          return c.json({ message: "School not found" }, 404);
+          return c.json({ message: "Училището не е намерено" }, 404);
         }
         return c.json({ school });
       },

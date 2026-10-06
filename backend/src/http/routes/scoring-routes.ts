@@ -156,7 +156,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:scores"),
-      validateJson(scoreSubmitSchema, "Invalid scores"),
+      validateJson(scoreSubmitSchema, "Невалидни оценки"),
       async (c) => {
         // The whole batch is validated then written atomically.
         const scores = await dependencies.unitOfWork.run((scope) =>

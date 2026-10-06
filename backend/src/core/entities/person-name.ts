@@ -2,12 +2,12 @@ import { z } from "zod";
 import { isBirthdateInRange } from "./birthdate";
 
 const personNameBaseSchema = z
-  .string({ error: "Name must be a string" })
+  .string({ error: "Името трябва да е текст" })
   .trim()
-  .min(2, "Name must contain at least 2 characters")
+  .min(2, "Името трябва да съдържа поне 2 символа")
   .regex(
     /^[А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*(?: [А-Яа-яЁёЍѝ]+(?:[-'’][А-Яа-яЁёЍѝ]+)*)*$/,
-    "Name must contain only Cyrillic letters with single spaces, hyphens, or apostrophes",
+    "Името трябва да съдържа само букви на кирилица, единични интервали, тирета или апострофи",
   )
   .refine(
     (value) =>
@@ -16,17 +16,17 @@ const personNameBaseSchema = z
         .every(
           (word) => (word.match(/[А-Яа-яЁёЍѝ]/g)?.length ?? 0) >= 2,
         ),
-    "Every part of the name must contain at least two Cyrillic letters",
+    "Всяка част от името трябва да съдържа поне две букви на кирилица",
   );
 
 export const personNameSchema = personNameBaseSchema.max(
   128,
-  "Name must not exceed 128 characters",
+  "Името не може да е по-дълго от 128 символа",
 );
 
 export const singlePersonNameSchema = personNameBaseSchema.max(
   32,
-  "Name must not exceed 32 characters",
+  "Името не може да е по-дълго от 32 символа",
 );
 
 export const participantProfileNameSchema = z.object({
@@ -42,7 +42,7 @@ export const participantRegistrationProfileSchema =
       .iso.date()
       .refine(
         (value) => isBirthdateInRange(value),
-        "Birthdate must be within the last 100 years and not in the future",
+        "Рождената дата трябва да е през последните 100 години и не може да е в бъдещето",
       ),
     gender: z.enum(["male", "female"]),
     customData: z.record(z.string(), z.unknown()),

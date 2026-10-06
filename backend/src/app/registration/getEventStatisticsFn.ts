@@ -64,7 +64,7 @@ export interface EventStatistics {
 export class EventStatisticsNotFoundError extends DomainError {
   readonly status = 404 as const;
 
-  constructor(message = "Event not found") {
+  constructor(message = "Състезанието не е намерено") {
     super(message);
   }
 }

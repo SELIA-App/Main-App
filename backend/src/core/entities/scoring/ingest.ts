@@ -18,10 +18,10 @@ export const ingestScoreItemSchema = z
     percentage: z.number().min(0).max(1).optional(),
   })
   .refine((v) => (v.registrationId != null) !== (v.participantGroupExternalId != null), {
-    message: "Provide exactly one of registrationId or participantGroupExternalId",
+    message: "Посочете точно едно от registrationId или participantGroupExternalId",
   })
   .refine((v) => (v.value != null) !== (v.percentage != null), {
-    message: "Provide exactly one of value or percentage",
+    message: "Посочете точно едно от value или percentage",
   });
 export type IngestScoreItem = z.infer<typeof ingestScoreItemSchema>;
 

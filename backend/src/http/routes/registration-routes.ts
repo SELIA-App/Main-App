@@ -62,22 +62,22 @@ async function registrationProfileError(
     : await directory.findById(subject);
   const profileResult = participantRegistrationProfileSchema.safeParse(profile);
   if (!profileResult.success) {
-    return "Valid given, middle, and family names, birthdate, and gender are required before registration";
+    return "Преди регистрация попълнете собствено, бащино и фамилно име, рождена дата и пол";
   }
 
   const isAdultRole = participationRole !== "student";
   if (isAdultRole && !isAtLeastAge(profileResult.data.birthdate, 18)) {
-    return "This participation role requires the participant to be at least 18";
+    return "За тази роля участникът трябва да е навършил 18 години";
   }
   if (!isAdultRole && isAtLeastAge(profileResult.data.birthdate, 20)) {
-    return "Student registration is only available to participants under 20";
+    return "Като ученици могат да се регистрират само участници под 20 години";
   }
   if (
     participationRole === "student" &&
     guardianType === "standalone" &&
     !isAtLeastAge(profileResult.data.birthdate, 18)
   ) {
-    return "Students under 18 must register with a parent or chaperone";
+    return "Ученици под 18 години се регистрират с родител или придружител";
   }
   if (
     participationRole === "teacher" &&
@@ -85,7 +85,7 @@ async function registrationProfileError(
       profileResult.data.customData.teacherSubject,
     ).success
   ) {
-    return "A valid teacher subject is required before registering as a teacher";
+    return "За регистрация като учител посочете предмета, който преподавате";
   }
   return null;
 }
@@ -119,7 +119,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireUser(),
-        validateJson(registrationFormSchema, "Invalid registration"),
+        validateJson(registrationFormSchema, "Невалидни данни за регистрация"),
         async (c) => {
           const subject = c.get("principal").subject;
           const form = c.req.valid("json");
@@ -188,7 +188,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
-            return c.json({ message: "Not registered" }, 404);
+            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
           }
           return c.json({ registration });
         },
@@ -216,7 +216,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireUser(),
-        validateJson(updateMyRegistrationSchema, "Invalid update"),
+        validateJson(updateMyRegistrationSchema, "Невалидни данни за промяна"),
         async (c) => {
           const input = c.req.valid("json");
           if (input.participationRole || input.guardianType) {
@@ -228,7 +228,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               { registrationRepository: dependencies.registrationRepository },
             );
             if (!existing) {
-              return c.json({ message: "Not registered" }, 404);
+              return c.json({ message: "Нямате регистрация за това състезание" }, 404);
             }
             const profileError = await registrationProfileError(
               dependencies,
@@ -253,7 +253,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             },
           );
           if (!registration) {
-            return c.json({ message: "Not registered" }, 404);
+            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
           }
           return c.json({ registration });
         },
@@ -281,7 +281,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireUser(),
-        validateJson(cancelMyRegistrationSchema, "Invalid cancellation"),
+        validateJson(cancelMyRegistrationSchema, "Невалидни данни за отказване"),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -296,7 +296,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { isolationLevel: "serializable" },
           );
           if (!registration) {
-            return c.json({ message: "Not registered" }, 404);
+            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
           }
           return c.json({ registration });
         },
@@ -330,7 +330,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
-            return c.json({ message: "Registration not found" }, 404);
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
         },
@@ -358,7 +358,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(adminCancelRegistrationSchema, "Invalid cancellation"),
+        validateJson(adminCancelRegistrationSchema, "Невалидни данни за отказване"),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -373,7 +373,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { isolationLevel: "serializable" },
           );
           if (!registration) {
-            return c.json({ message: "Registration not found" }, 404);
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
         },
@@ -402,7 +402,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(updateRegistrationSchema, "Invalid update"),
+        validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
         async (c) => {
           const registration = await updateRegistrationFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
@@ -413,7 +413,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             },
           );
           if (!registration) {
-            return c.json({ message: "Registration not found" }, 404);
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
         },
@@ -544,7 +544,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(exportParticipantsBodySchema, "Invalid export options"),
+        validateJson(exportParticipantsBodySchema, "Невалидни настройки за експорт"),
         async (c) => {
           const body = c.req.valid("json");
           const result = await exportParticipantsFn(

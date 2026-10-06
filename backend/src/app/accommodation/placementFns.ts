@@ -27,7 +27,7 @@ import {
 /** A run that doesn't exist, or belongs to a different event. */
 export class PlacementRunNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Placement run not found") {
+  constructor(message = "Разпределението не е намерено") {
     super(message);
   }
 }
@@ -35,7 +35,7 @@ export class PlacementRunNotFoundError extends DomainError {
 /** Committing or discarding anything other than a live proposal. */
 export class PlacementRunNotProposedError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "Placement run is no longer proposed") {
+  constructor(message = "Разпределението вече не е предложение и не може да бъде променено") {
     super(message);
   }
 }
@@ -43,7 +43,7 @@ export class PlacementRunNotProposedError extends DomainError {
 /** Moving a group to a hotel that isn't part of this event. */
 export class EventHotelNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Hotel is not part of this event") {
+  constructor(message = "Хотелът не е добавен към това състезание") {
     super(message);
   }
 }
@@ -208,7 +208,7 @@ export async function commitPlacementRunFn(
     dependencies,
   );
   const diff = run.diff;
-  if (!diff) throw new PlacementRunNotProposedError("Run carries no proposal");
+  if (!diff) throw new PlacementRunNotProposedError("Разпределението няма предложение");
 
   // Membership is resolved ONCE for the whole commit: doing it per changed group
   // would re-read the entire event dozens of times inside the transaction.
@@ -360,7 +360,7 @@ export async function moveGroupPlacementFn(
 /** Bus not found in this event (or referenced across events). */
 export class BusNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Bus not found in this event") {
+  constructor(message = "Автобусът не е намерен в това състезание") {
     super(message);
   }
 }

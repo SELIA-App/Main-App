@@ -43,7 +43,7 @@ export function createRateLimitMiddleware(dependencies: Dependencies) {
 
       return c.json(
         {
-          message: "Too many requests",
+          message: "Твърде много заявки. Опитайте отново след малко",
         },
         429,
       );

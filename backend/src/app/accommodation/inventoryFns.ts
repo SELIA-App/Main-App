@@ -24,7 +24,7 @@ import {
 /** Inventory the caller referenced doesn't exist (or is in another event). */
 export class InventoryNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Not found") {
+  constructor(message = "Не е намерено") {
     super(message);
   }
 }
@@ -35,7 +35,7 @@ export class InventoryNotFoundError extends DomainError {
  */
 export class InventoryInUseError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "Still in use") {
+  constructor(message = "Все още се използва") {
     super(message);
   }
 }
@@ -65,7 +65,7 @@ export async function updateHotelFn(
     payload.id,
     payload.input,
   );
-  if (!updated) throw new InventoryNotFoundError("Hotel not found");
+  if (!updated) throw new InventoryNotFoundError("Хотелът не е намерен");
   return updated;
 }
 
@@ -86,7 +86,7 @@ export async function addEventHotelFn(
   },
 ): Promise<EventHotel> {
   const hotel = await dependencies.hotelRepository.get(payload.input.hotelId);
-  if (!hotel) throw new InventoryNotFoundError("Hotel not found");
+  if (!hotel) throw new InventoryNotFoundError("Хотелът не е намерен");
   return dependencies.eventHotelRepository.create({
     eventId: payload.eventId,
     hotelId: payload.input.hotelId,
@@ -103,13 +103,13 @@ export async function updateEventHotelFn(
     payload.eventHotelId,
   );
   if (!existing || existing.eventId !== payload.eventId) {
-    throw new InventoryNotFoundError("Hotel is not part of this event");
+    throw new InventoryNotFoundError("Хотелът не е добавен към това състезание");
   }
   const updated = await dependencies.eventHotelRepository.update(
     payload.eventHotelId,
     payload.input,
   );
-  if (!updated) throw new InventoryNotFoundError("Hotel is not part of this event");
+  if (!updated) throw new InventoryNotFoundError("Хотелът не е добавен към това състезание");
   return updated;
 }
 
@@ -130,14 +130,14 @@ export async function removeEventHotelFn(
     payload.eventHotelId,
   );
   if (!existing || existing.eventId !== payload.eventId) {
-    throw new InventoryNotFoundError("Hotel is not part of this event");
+    throw new InventoryNotFoundError("Хотелът не е добавен към това състезание");
   }
   const placements = await dependencies.groupPlacementRepository.listByEventHotel(
     payload.eventHotelId,
   );
   if (placements.length > 0) {
     throw new InventoryInUseError(
-      `${placements.length} group(s) are still placed in this hotel`,
+      `В този хотел все още има настанени групи: ${placements.length}`,
     );
   }
   const rooms = await dependencies.roomRepository.listByEventHotel(
@@ -150,7 +150,7 @@ export async function removeEventHotelFn(
     );
     if (assignments.length > 0) {
       throw new InventoryInUseError(
-        `${assignments.length} participant(s) are still assigned to rooms in this hotel`,
+        `В стаите на този хотел все още има настанени участници: ${assignments.length}`,
       );
     }
   }
@@ -193,7 +193,7 @@ export async function updateRoomFn(
     payload.roomId,
     payload.input,
   );
-  if (!updated) throw new InventoryNotFoundError("Room not found");
+  if (!updated) throw new InventoryNotFoundError("Стаята не е намерена");
   return updated;
 }
 
@@ -206,13 +206,13 @@ export async function deleteRoomFn(
   },
 ): Promise<void> {
   const existing = await dependencies.roomRepository.get(payload.roomId);
-  if (!existing) throw new InventoryNotFoundError("Room not found");
+  if (!existing) throw new InventoryNotFoundError("Стаята не е намерена");
   const assignments = await dependencies.roomAssignmentRepository.listByRooms([
     payload.roomId,
   ]);
   if (assignments.length > 0) {
     throw new InventoryInUseError(
-      `${assignments.length} participant(s) are still assigned to this room`,
+      `В тази стая все още има настанени участници: ${assignments.length}`,
     );
   }
   await dependencies.roomRepository.delete(payload.roomId);
@@ -226,7 +226,7 @@ async function assertEventHotel(
     payload.eventHotelId,
   );
   if (!eventHotel || eventHotel.eventId !== payload.eventId) {
-    throw new InventoryNotFoundError("Hotel is not part of this event");
+    throw new InventoryNotFoundError("Хотелът не е добавен към това състезание");
   }
 }
 
@@ -260,13 +260,13 @@ export async function updateBusFn(
 ): Promise<Bus> {
   const existing = await dependencies.busRepository.get(payload.busId);
   if (!existing || existing.eventId !== payload.eventId) {
-    throw new InventoryNotFoundError("Bus not found");
+    throw new InventoryNotFoundError("Автобусът не е намерен");
   }
   const updated = await dependencies.busRepository.update(
     payload.busId,
     payload.input,
   );
-  if (!updated) throw new InventoryNotFoundError("Bus not found");
+  if (!updated) throw new InventoryNotFoundError("Автобусът не е намерен");
   return updated;
 }
 
@@ -280,14 +280,14 @@ export async function deleteBusFn(
 ): Promise<void> {
   const existing = await dependencies.busRepository.get(payload.busId);
   if (!existing || existing.eventId !== payload.eventId) {
-    throw new InventoryNotFoundError("Bus not found");
+    throw new InventoryNotFoundError("Автобусът не е намерен");
   }
   const assignments = await dependencies.busAssignmentRepository.listByBus(
     payload.busId,
   );
   if (assignments.length > 0) {
     throw new InventoryInUseError(
-      `${assignments.length} participant(s) are still assigned to this bus`,
+      `В този автобус все още има разпределени участници: ${assignments.length}`,
     );
   }
   await dependencies.busRepository.delete(payload.busId);
@@ -314,7 +314,7 @@ export async function setRoomOccupantsFn(
   },
 ): Promise<{ occupants: number }> {
   const room = await dependencies.roomRepository.get(payload.roomId);
-  if (!room) throw new InventoryNotFoundError("Room not found");
+  if (!room) throw new InventoryNotFoundError("Стаята не е намерена");
 
   const current = await dependencies.roomAssignmentRepository.listByRooms([
     payload.roomId,

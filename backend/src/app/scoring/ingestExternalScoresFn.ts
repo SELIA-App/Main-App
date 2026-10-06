@@ -50,12 +50,12 @@ export async function ingestExternalScoresFn(
     const criterion = await deps.criterionRepository.get(item.criterionId);
     if (!criterion || criterion.eventId !== eventId) {
       throw new IngestValidationError(
-        `Criterion ${item.criterionId} not found in this event`,
+        `Критерият ${item.criterionId} не е намерен в това състезание`,
       );
     }
     if (!criterion.isAutomatic) {
       throw new IngestValidationError(
-        `Criterion "${criterion.name}" is not an automatic criterion`,
+        `Критерият „${criterion.name}“ не е автоматичен`,
       );
     }
 
@@ -65,7 +65,7 @@ export async function ingestExternalScoresFn(
         : (item.value as number);
     if (value < 0 || value > criterion.maxPoints) {
       throw new IngestValidationError(
-        `Score for "${criterion.name}" must be between 0 and ${criterion.maxPoints}`,
+        `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
       );
     }
 
@@ -77,7 +77,7 @@ export async function ingestExternalScoresFn(
       );
       if (!registration || registration.eventId !== eventId) {
         throw new IngestValidationError(
-          `Registration ${item.registrationId} not found in this event`,
+          `Регистрацията ${item.registrationId} не е намерена в това състезание`,
         );
       }
       targetIds = [registration.id];
@@ -88,7 +88,7 @@ export async function ingestExternalScoresFn(
       );
       if (!group) {
         throw new IngestValidationError(
-          `Participant group "${item.participantGroupExternalId}" not found in this event`,
+          `Групата „${item.participantGroupExternalId}“ не е намерена в това състезание`,
         );
       }
       const members = (

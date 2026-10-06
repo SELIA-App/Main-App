@@ -146,7 +146,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(createPhaseBodySchema, "Invalid request"),
+        validateJson(createPhaseBodySchema, "Невалидна заявка"),
         async (c) => {
           const phase = await createPhaseFn(
             { ...c.req.valid("json"), eventId: c.req.param("eventId") },
@@ -172,13 +172,13 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(updatePhaseBodySchema, "Invalid request"),
+        validateJson(updatePhaseBodySchema, "Невалидна заявка"),
         async (c) => {
           const phase = await updatePhaseFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
             { phaseRepository: dependencies.phaseRepository },
           );
-          if (!phase) return c.json({ message: "Phase not found" }, 404);
+          if (!phase) return c.json({ message: "Фазата не е намерена" }, 404);
           return c.json({ phase });
         },
       )
@@ -256,7 +256,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(createCriterionBodySchema, "Invalid request"),
+        validateJson(createCriterionBodySchema, "Невалидна заявка"),
         async (c) => {
           const criterion = await createCriterionFn(
             { ...c.req.valid("json"), eventId: c.req.param("eventId") },
@@ -283,7 +283,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(updateCriterionBodySchema, "Invalid request"),
+        validateJson(updateCriterionBodySchema, "Невалидна заявка"),
         async (c) => {
           const criterion = await updateCriterionFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
@@ -293,7 +293,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             },
           );
           if (!criterion)
-            return c.json({ message: "Criterion not found" }, 404);
+            return c.json({ message: "Критерият не е намерен" }, 404);
           return c.json({ criterion });
         },
       )
@@ -371,7 +371,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(upsertEventScoringConfigBodySchema, "Invalid request"),
+        validateJson(upsertEventScoringConfigBodySchema, "Невалидна заявка"),
         async (c) => {
           const config = await upsertScoringConfigFn(
             { ...c.req.valid("json"), eventId: c.req.param("eventId") },
@@ -427,7 +427,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(createJuryAssignmentBodySchema, "Invalid request"),
+        validateJson(createJuryAssignmentBodySchema, "Невалидна заявка"),
         async (c) => {
           const assignment = await assignJuryFn(
             { ...c.req.valid("json"), eventId: c.req.param("eventId") },
@@ -546,7 +546,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(createParticipantGroupBodySchema, "Invalid request"),
+        validateJson(createParticipantGroupBodySchema, "Невалидна заявка"),
         async (c) => {
           const group = await createParticipantGroupFn(
             {
@@ -612,7 +612,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           },
         }),
         admin,
-        validateJson(assignParticipantGroupBodySchema, "Invalid request"),
+        validateJson(assignParticipantGroupBodySchema, "Невалидна заявка"),
         async (c) => {
           const registration = await assignRegistrationToGroupFn(
             {
@@ -622,7 +622,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
-            return c.json({ message: "Registration not found" }, 404);
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
         },

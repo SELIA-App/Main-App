@@ -111,7 +111,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(createHotelInputSchema, "Invalid hotel"),
+        validateJson(createHotelInputSchema, "Невалидни данни за хотел"),
         async (c) => {
           const hotel = await createHotelFn(c.req.valid("json"), dependencies);
           return c.json({ hotel }, 201);
@@ -136,7 +136,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(updateHotelSchema, "Invalid update"),
+        validateJson(updateHotelSchema, "Невалидни данни за промяна"),
         async (c) => {
           const hotel = await updateHotelFn(
             { id: c.req.param("hotelId"), input: c.req.valid("json") },
@@ -190,7 +190,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(createEventHotelBodySchema, "Invalid event hotel"),
+        validateJson(createEventHotelBodySchema, "Невалидни данни за хотел в състезанието"),
         async (c) => {
           const eventHotel = await addEventHotelFn(
             { eventId: c.req.param("eventId"), input: c.req.valid("json") },
@@ -220,7 +220,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(updateEventHotelSchema, "Invalid update"),
+        validateJson(updateEventHotelSchema, "Невалидни данни за промяна"),
         async (c) => {
           const eventHotel = await updateEventHotelFn(
             {
@@ -352,7 +352,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(createBusBodySchema, "Invalid bus"),
+        validateJson(createBusBodySchema, "Невалидни данни за автобус"),
         async (c) => {
           const bus = await createBusFn(
             { eventId: c.req.param("eventId"), input: c.req.valid("json") },
@@ -382,7 +382,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(updateBusSchema, "Invalid update"),
+        validateJson(updateBusSchema, "Невалидни данни за промяна"),
         async (c) => {
           const bus = await updateBusFn(
             {
@@ -450,7 +450,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(assignBusBodySchema, "Invalid bus assignment"),
+        validateJson(assignBusBodySchema, "Невалидно разпределение по автобус"),
         async (c) => {
           const body = c.req.valid("json");
           await assignBusFn(
@@ -520,7 +520,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(assignTravelGroupBodySchema, "Invalid group assignment"),
+        validateJson(assignTravelGroupBodySchema, "Невалидно разпределение на група"),
         async (c) => {
           await assignTravelGroupFn(
             {
@@ -581,7 +581,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(startPlacementRunBodySchema, "Invalid placement params"),
+        validateJson(startPlacementRunBodySchema, "Невалидни параметри за разпределение"),
         async (c) =>
           c.json({
             diff: await previewPlacementFn(
@@ -637,7 +637,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(startPlacementRunBodySchema, "Invalid placement params"),
+        validateJson(startPlacementRunBodySchema, "Невалидни параметри за разпределение"),
         async (c) => {
           const run = await startPlacementRunFn(
             {
@@ -748,7 +748,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation"),
-        validateJson(moveGroupPlacementBodySchema, "Invalid move"),
+        validateJson(moveGroupPlacementBodySchema, "Невалидно преместване"),
         async (c) => {
           const body = c.req.valid("json");
           // Read-then-write across two tables (rooms cleared + placement set).

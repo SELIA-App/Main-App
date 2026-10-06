@@ -8,7 +8,7 @@ import {
 /** The source or target event of a hotel copy does not exist. */
 export class CopyHotelsEventNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Event not found") {
+  constructor(message = "Състезанието не е намерено") {
     super(message);
   }
 }
@@ -19,7 +19,7 @@ export class CopyHotelsEventNotFoundError extends DomainError {
  */
 export class EventHotelsAlreadyConfiguredError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "This event already has hotels") {
+  constructor(message = "Състезанието вече има добавени хотели") {
     super(message);
   }
 }
@@ -63,8 +63,8 @@ export async function copyEventHotelsFn(
     eventRepository.get(sourceEventId),
     eventRepository.get(targetEventId),
   ]);
-  if (!source) throw new CopyHotelsEventNotFoundError("Source event not found");
-  if (!target) throw new CopyHotelsEventNotFoundError("Event not found");
+  if (!source) throw new CopyHotelsEventNotFoundError("Състезанието, от което се копира, не е намерено");
+  if (!target) throw new CopyHotelsEventNotFoundError("Състезанието не е намерено");
 
   const targetEventHotels = await eventHotelRepository.listByEvent(targetEventId);
   if (targetEventHotels.length > 0) throw new EventHotelsAlreadyConfiguredError();

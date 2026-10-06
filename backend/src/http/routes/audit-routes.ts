@@ -34,7 +34,7 @@ export function auditRoutes(dependencies: ServerDependencies) {
       },
     }),
     requireScopes("read:audit"),
-    validateQuery(listAuditLogQuerySchema, "Invalid audit log query"),
+    validateQuery(listAuditLogQuerySchema, "Невалидни параметри за журнала"),
     async (c) =>
       c.json(await listAuditLogFn(c.req.valid("query"), dependencies)),
   );
