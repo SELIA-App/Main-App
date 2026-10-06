@@ -14,12 +14,14 @@ export function RadioCardGroup({
   onChange,
   name,
   className,
+  disabled,
 }: {
   options: RadioCardOption[];
   value: string;
   onChange: (value: string) => void;
   name?: string;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <div role="radiogroup" className={cn("grid gap-3 sm:grid-cols-2", className)}>
@@ -34,10 +36,12 @@ export function RadioCardGroup({
             aria-checked={selected}
             data-state={selected ? "checked" : "unchecked"}
             name={name}
+            disabled={disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
               "flex items-start gap-3 rounded-lg border bg-card p-4 text-left transition-colors",
               "hover:border-ring/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-input",
               selected ? "border-primary ring-1 ring-primary" : "border-input",
             )}
           >

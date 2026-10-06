@@ -228,6 +228,7 @@ export function FormFromField<T extends Record<string, any>>({
               <FormControl>
                 <Combobox
                   value={f.value ?? ''}
+                  disabled={f.disabled}
                   onChange={v => (f.onChange(v), clearDependentFields(field))}
                   placeholder={field.placeholder}
                   searchPlaceholder={field.searchPlaceholder}
@@ -240,6 +241,7 @@ export function FormFromField<T extends Record<string, any>>({
             ) : (
               <Select
                 value={f.value ?? ''}
+                disabled={f.disabled}
                 onValueChange={v => (f.onChange(v), clearDependentFields(field))}
               >
                 <FormControl>
@@ -264,6 +266,7 @@ export function FormFromField<T extends Record<string, any>>({
             field.collapseAfterSelection && f.value != null && f.value !== '' ? (
               <Select
                 value={f.value}
+                disabled={f.disabled}
                 onValueChange={v => (f.onChange(v), clearDependentFields(field))}
               >
                 <FormControl>
@@ -287,6 +290,7 @@ export function FormFromField<T extends Record<string, any>>({
               <FormControl>
                 <RadioCardGroup
                   value={f.value ?? ''}
+                  disabled={f.disabled}
                   onChange={v => (f.onChange(v), clearDependentFields(field))}
                   className={field.className}
                   options={field.options as any}
