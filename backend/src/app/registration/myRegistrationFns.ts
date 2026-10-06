@@ -11,7 +11,7 @@ export class InvalidRegistrationUpdateError extends DomainError {
   readonly status = 400 as const;
 
   constructor(readonly issues: unknown) {
-    super("Invalid registration update");
+    super("Невалидни данни за промяна на регистрацията");
   }
 }
 

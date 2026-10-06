@@ -17,7 +17,7 @@ import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Subcategory not found") {
+  constructor(message = "Подкатегорията не е намерена") {
     super(message);
   }
 }

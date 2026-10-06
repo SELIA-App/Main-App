@@ -185,7 +185,7 @@ function buildTestApp() {
       if (isDomainError(error)) {
         return c.json({ message: error.message }, error.status);
       }
-      return c.json({ message: "Internal Server Error" }, 500);
+      return c.json({ message: "Възникна неочаквана грешка. Опитайте отново" }, 500);
     })
     .route("/", healthRoutes())
     .route("/", invoiceRoutes())

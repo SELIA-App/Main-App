@@ -18,7 +18,7 @@ import { copyScoringConfigFn } from "../scoring/copyScoringConfigFn";
 
 export class EventTypeNotFoundError extends DomainError {
   readonly status = 400 as const;
-  constructor(message = "The selected event type does not exist") {
+  constructor(message = "Избраният вид състезание не съществува") {
     super(message);
   }
 }
@@ -26,7 +26,7 @@ export class EventTypeNotFoundError extends DomainError {
 /** An event named as a copy source does not exist. */
 export class CopySourceEventNotFoundError extends DomainError {
   readonly status = 400 as const;
-  constructor(message = "The event to copy from does not exist") {
+  constructor(message = "Състезанието, от което се копира, не съществува") {
     super(message);
   }
 }

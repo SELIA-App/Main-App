@@ -153,7 +153,7 @@ describe("computePlacement — hotels", () => {
       travelGroupId: "g1",
       size: 20,
     });
-    expect(diff.unplaceableGroups[0]?.reason).toContain("Group of 20");
+    expect(diff.unplaceableGroups[0]?.reason).toContain("Група от 20 души");
   });
 
   test("a null capacity is unbounded", () => {
@@ -396,7 +396,7 @@ describe("computePlacement — bus cohesion", () => {
       "g1",
       "g2",
     ]);
-    expect(diff.unplaceableGroups[0]?.reason).toContain("Bus cohort of 10");
+    expect(diff.unplaceableGroups[0]?.reason).toContain("Автобусна група от 10 души");
   });
 });
 

@@ -10,7 +10,7 @@ import {
 
 export class TransportOptionGroupNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Transport option group not found") {
+  constructor(message = "Групата с опции за транспорт не е намерена") {
     super(message);
   }
 }
@@ -23,7 +23,7 @@ export class TransportOptionGroupNotFoundError extends DomainError {
 export class InvalidTransportOptionsError extends DomainError {
   readonly status = 400 as const;
   constructor(readonly issues: { groupId: string; message: string }[]) {
-    super("Invalid transport options");
+    super("Невалидни опции за транспорт");
   }
 }
 

@@ -268,7 +268,9 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
     change their personal details themselves — corrections go through the
     organisers. This backend writes them with the Management API instead: the
     first registration fills in missing details (`PATCH /me/profile`, which
-    refuses to change a set field), `PUT /me/teacher-subject` stores
+    refuses to change a set field and writes through Logto's merging
+    `PATCH /api/users/:id/profile` — `PATCH /api/users/:id` would replace the
+    whole profile), `PUT /me/teacher-subject` stores
     `customData.teacherSubject`, and each registration mirrors the participant's
     5-digit code into `customData.participantCode` (best-effort; our database
     stays the source of truth).

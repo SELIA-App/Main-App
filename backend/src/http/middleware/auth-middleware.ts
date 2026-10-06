@@ -86,7 +86,7 @@ export function createAuthGate() {
 
     const principal = c.get("principal");
     if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
+      return c.json({ message: "Необходим е вход в системата" }, 401);
     }
 
     return next();
@@ -101,10 +101,10 @@ export function requireScopes(...requiredScopes: string[]) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
+      return c.json({ message: "Необходим е вход в системата" }, 401);
     }
     if (!principalHasScopes(principal, requiredScopes)) {
-      return c.json({ message: "Forbidden" }, 403);
+      return c.json({ message: "Нямате права за това действие" }, 403);
     }
     return next();
   });
@@ -120,13 +120,13 @@ export function requireAnyScope(...scopes: string[]) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
+      return c.json({ message: "Необходим е вход в системата" }, 401);
     }
     const hasAny = scopes.some((scope) =>
       principalHasScopes(principal, [scope]),
     );
     if (!hasAny) {
-      return c.json({ message: "Forbidden" }, 403);
+      return c.json({ message: "Нямате права за това действие" }, 403);
     }
     return next();
   });
@@ -141,10 +141,10 @@ export function requireUser() {
   return createMiddleware<AppEnv>(async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
-      return c.json({ message: "Unauthorized" }, 401);
+      return c.json({ message: "Необходим е вход в системата" }, 401);
     }
     if (principal.type !== "user") {
-      return c.json({ message: "Forbidden" }, 403);
+      return c.json({ message: "Нямате права за това действие" }, 403);
     }
     return next();
   });

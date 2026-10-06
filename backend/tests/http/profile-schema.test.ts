@@ -84,15 +84,15 @@ describe("participant profile patch schema", () => {
 
   test("returns English diagnostic messages for invalid profile names", () => {
     for (const [value, message] of [
-      ["А", "Name must contain at least 2 characters"],
-      ["А".repeat(33), "Name must not exceed 32 characters"],
+      ["А", "Името трябва да съдържа поне 2 символа"],
+      ["А".repeat(33), "Името не може да е по-дълго от 32 символа"],
       [
         "Ivan",
-        "Name must contain only Cyrillic letters with single spaces, hyphens, or apostrophes",
+        "Името трябва да съдържа само букви на кирилица, единични интервали, тирета или апострофи",
       ],
       [
         "А Б",
-        "Every part of the name must contain at least two Cyrillic letters",
+        "Всяка част от името трябва да съдържа поне две букви на кирилица",
       ],
     ] as const) {
       const result = patchProfileFieldsSchema.safeParse({ givenName: value });

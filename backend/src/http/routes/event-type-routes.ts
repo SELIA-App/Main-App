@@ -75,7 +75,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(createEventTypeInputSchema, "Invalid event type"),
+      validateJson(createEventTypeInputSchema, "Невалидни данни за вид състезание"),
       async (c) => {
         const eventType = await createEventTypeFn(c.req.valid("json"), {
           eventTypeRepository: dependencies.eventTypeRepository,
@@ -101,14 +101,14 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(updateEventTypeInputSchema, "Invalid event type"),
+      validateJson(updateEventTypeInputSchema, "Невалидни данни за вид състезание"),
       async (c) => {
         const eventType = await updateEventTypeFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
           { eventTypeRepository: dependencies.eventTypeRepository },
         );
         if (!eventType) {
-          return c.json({ message: "Event type not found" }, 404);
+          return c.json({ message: "Видът състезание не е намерен" }, 404);
         }
         return c.json({ eventType });
       },
@@ -178,7 +178,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(createCategoryBodySchema, "Invalid category"),
+      validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
       async (c) => {
         const category = await createCategoryFn(
           { eventTypeId: c.req.param("typeId"), ...c.req.valid("json") },

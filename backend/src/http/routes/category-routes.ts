@@ -57,7 +57,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(updateCategoryBodySchema, "Invalid category"),
+      validateJson(updateCategoryBodySchema, "Невалидни данни за категория"),
       async (c) => {
         const category = await updateCategoryFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
@@ -68,7 +68,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           },
         );
         if (!category) {
-          return c.json({ message: "Category not found" }, 404);
+          return c.json({ message: "Категорията не е намерена" }, 404);
         }
         return c.json({ category });
       },
@@ -148,7 +148,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(createSubcategoryBodySchema, "Invalid subcategory"),
+      validateJson(createSubcategoryBodySchema, "Невалидни данни за подкатегория"),
       async (c) => {
         const subcategory = await createSubcategoryFn(
           { categoryId: c.req.param("categoryId"), ...c.req.valid("json") },
@@ -180,7 +180,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("manage:events"),
-      validateJson(updateSubcategoryBodySchema, "Invalid subcategory"),
+      validateJson(updateSubcategoryBodySchema, "Невалидни данни за подкатегория"),
       async (c) => {
         const subcategory = await updateSubcategoryFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
@@ -190,7 +190,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           },
         );
         if (!subcategory) {
-          return c.json({ message: "Subcategory not found" }, 404);
+          return c.json({ message: "Подкатегорията не е намерена" }, 404);
         }
         return c.json({ subcategory });
       },

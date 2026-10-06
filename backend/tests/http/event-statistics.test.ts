@@ -48,7 +48,7 @@ function createTestApp(dependencies: ServerDependencies) {
       if (isDomainError(error)) {
         return c.json({ message: error.message }, error.status);
       }
-      return c.json({ message: "Internal Server Error" }, 500);
+      return c.json({ message: "Възникна неочаквана грешка. Опитайте отново" }, 500);
     })
     .route("/", eventStatisticsRoutes(dependencies));
 
@@ -307,7 +307,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     const app = createTestApp(dependencies());
     const response = await request(app, "/api/events/no-such-slug/statistics");
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ message: "Event not found" });
+    expect(await response.json()).toEqual({ message: "Състезанието не е намерено" });
   });
 
   test.each([
@@ -322,7 +322,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         `/api/events/${VALID_EVENT_ID}/statistics`,
       );
       expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({ message: "Event not found" });
+      expect(await response.json()).toEqual({ message: "Състезанието не е намерено" });
     },
   );
 

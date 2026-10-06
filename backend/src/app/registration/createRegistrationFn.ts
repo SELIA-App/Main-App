@@ -12,14 +12,14 @@ import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 
 export class RegistrationConflictError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "Participant already registered for this event") {
+  constructor(message = "Вече сте регистрирани за това състезание") {
     super(message);
   }
 }
 
 export class EventNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Event not found") {
+  constructor(message = "Състезанието не е намерено") {
     super(message);
   }
 }
@@ -76,13 +76,13 @@ export async function createRegistrationFn(
     throw new EventNotFoundError();
   }
   if (event.status !== "open") {
-    throw new RegistrationClosedError("Registration is not open for this event");
+    throw new RegistrationClosedError("Регистрацията за това състезание не е отворена");
   }
   if (event.registrationOpensAt && now < event.registrationOpensAt) {
-    throw new RegistrationClosedError("Registration has not opened yet");
+    throw new RegistrationClosedError("Регистрацията още не е започнала");
   }
   if (event.registrationClosesAt && now > event.registrationClosesAt) {
-    throw new RegistrationClosedError("Registration has closed");
+    throw new RegistrationClosedError("Регистрацията е приключила");
   }
 
   await assertTransportOptionsFn(
@@ -105,7 +105,7 @@ export async function createRegistrationFn(
   const administrativelyCancelled =
     await registrationRepository.findAdminCancelledBySubjectAndEvent(subject, eventId);
   if (administrativelyCancelled) {
-    throw new RegistrationConflictError("An administrator cancelled this registration; you cannot register again for this event");
+    throw new RegistrationConflictError("Регистрацията ви е отказана от организаторите и не можете да се регистрирате отново за това състезание");
   }
 
   // Resolve the participant's global 5-digit id — allocated once, then the same

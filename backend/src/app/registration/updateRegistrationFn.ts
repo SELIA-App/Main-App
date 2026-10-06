@@ -11,7 +11,7 @@ export class CancelledRegistrationImmutableError extends DomainError {
   readonly status = 409 as const;
 
   constructor() {
-    super("Cancelled registrations cannot be edited or reactivated");
+    super("Отказана регистрация не може да бъде редактирана или възстановена");
   }
 }
 

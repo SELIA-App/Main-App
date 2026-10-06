@@ -15,17 +15,17 @@ const cancellationReasonTextPattern = new RegExp(
 );
 
 export const cancellationReasonSchema = z
-  .string({ error: "Cancellation reason must be a string" })
+  .string({ error: "Причината за отказване трябва да е текст" })
   .trim()
-  .min(3, "Cancellation reason must contain at least 3 characters")
-  .max(512, "Cancellation reason must not exceed 512 characters")
+  .min(3, "Причината за отказване трябва да съдържа поне 3 символа")
+  .max(512, "Причината за отказване не може да е по-дълга от 512 символа")
   .regex(
     cancellationReasonTextPattern,
-    "Cancellation reason must use Cyrillic text and standard punctuation",
+    "Причината за отказване трябва да е на кирилица със стандартна пунктуация",
   )
   .refine(
     (value) => (value.match(/[А-Яа-яЁёЍѝ]/g)?.length ?? 0) >= 2,
-    "Cancellation reason must contain at least two Cyrillic letters",
+    "Причината за отказване трябва да съдържа поне две букви на кирилица",
   );
 
 export const participationRoleSchema = z.enum([
@@ -261,16 +261,16 @@ export const registrationFormBaseSchema = z.object({
 const requiredRegistrationTextSchema = z
   .string()
   .trim()
-  .min(1, "Field is required");
+  .min(1, "Полето е задължително");
 
 export const teacherSubjectSchema = z
-  .string({ error: "Teacher subject must be a string" })
+  .string({ error: "Предметът трябва да е текст" })
   .trim()
-  .min(2, "Teacher subject must contain at least 2 characters")
-  .max(128, "Teacher subject must not exceed 128 characters")
+  .min(2, "Предметът трябва да съдържа поне 2 символа")
+  .max(128, "Предметът не може да е по-дълъг от 128 символа")
   .regex(
     /^[А-Яа-яЁёЍѝ'’\-\s]+$/,
-    "Teacher subject must be written in Cyrillic",
+    "Предметът трябва да е написан на кирилица",
   );
 
 // Students compete, so they must pick a category + grade subcategory
@@ -295,42 +295,42 @@ function requireCategoryForStudents(
     ctx.addIssue({
       code: "custom",
       path: ["categoryId"],
-      message: "Category is required for students",
+      message: "Категорията е задължителна за ученици",
     });
   }
   if (!value.subcategoryId) {
     ctx.addIssue({
       code: "custom",
       path: ["subcategoryId"],
-      message: "Grade subcategory is required for students",
+      message: "Групата по клас е задължителна за ученици",
     });
   }
   if (value.grade == null) {
     ctx.addIssue({
       code: "custom",
       path: ["grade"],
-      message: "Grade is required for students",
+      message: "Класът е задължителен за ученици",
     });
   }
   if (!value.guardianType) {
     ctx.addIssue({
       code: "custom",
       path: ["guardianType"],
-      message: "Guardian type is required for students",
+      message: "Изберете с кого пътува ученикът",
     });
   }
   if (!value.parentName) {
     ctx.addIssue({
       code: "custom",
       path: ["parentName"],
-      message: "Parent name is required for students",
+      message: "Името на родител е задължително за ученици",
     });
   }
   if (!value.parentPhoneNumber) {
     ctx.addIssue({
       code: "custom",
       path: ["parentPhoneNumber"],
-      message: "Parent phone number is required for students",
+      message: "Телефонът на родител е задължителен за ученици",
     });
   }
 
@@ -342,7 +342,7 @@ function requireCategoryForStudents(
       ctx.addIssue({
         code: "custom",
         path: ["guardianName"],
-        message: "Guardian name is required for the selected guardian type",
+        message: "Името на придружителя е задължително",
       });
     }
     if (!value.guardianPhoneNumber) {
@@ -350,7 +350,7 @@ function requireCategoryForStudents(
         code: "custom",
         path: ["guardianPhoneNumber"],
         message:
-          "Guardian phone number is required for the selected guardian type",
+          "Телефонът на придружителя е задължителен",
       });
     }
   }
@@ -366,7 +366,7 @@ function requireSchool(
     ctx.addIssue({
       code: "custom",
       path: ["schoolId"],
-      message: "School is required",
+      message: "Училището е задължително",
     });
   }
 }
@@ -379,7 +379,7 @@ function requireAccommodationDetails(
     ctx.addIssue({
       code: "custom",
       path: ["diet"],
-      message: "Diet is required for organized accommodation",
+      message: "Изберете хранене при организирано настаняване",
     });
   }
 }
@@ -402,7 +402,7 @@ function requirePaymentForSelectedServices(
     ctx.addIssue({
       code: "custom",
       path: ["payment"],
-      message: "Payment details are required for organized services",
+      message: "Данните за плащане са задължителни при организирани услуги",
     });
     return;
   }
@@ -416,7 +416,7 @@ function requirePaymentForSelectedServices(
         code: "custom",
         path: ["payment"],
         message:
-          "Provide unified payment details or separate accommodation and transport payment details",
+          "Посочете общо плащане или отделни плащания за настаняване и транспорт",
       });
     }
     return;
@@ -427,7 +427,7 @@ function requirePaymentForSelectedServices(
     ctx.addIssue({
       code: "custom",
       path: ["payment", requiredService],
-      message: `Payment details for ${requiredService} are required`,
+      message: `Данните за плащане на ${requiredService === "accommodation" ? "настаняването" : "транспорта"} са задължителни`,
     });
   }
 }

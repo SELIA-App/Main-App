@@ -103,7 +103,7 @@ export function meRoutes(dependencies: ServerDependencies) {
         );
 
         if (!profile) {
-          return c.json({ message: "Participant not found" }, 404);
+          return c.json({ message: "Участникът не е намерен" }, 404);
         }
         return c.json({ profile });
       },
@@ -126,7 +126,7 @@ export function meRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireUser(),
-      validateJson(patchProfileFieldsSchema, "Invalid profile fields"),
+      validateJson(patchProfileFieldsSchema, "Невалидни лични данни"),
       async (c) => {
         const didPatch = await patchParticipantProfileFn(
           { subject: c.get("principal").subject, fields: c.req.valid("json") },
@@ -139,7 +139,7 @@ export function meRoutes(dependencies: ServerDependencies) {
 
         return didPatch
           ? c.body(null, 204)
-          : c.json({ message: "Participant was not found." }, 404);
+          : c.json({ message: "Участникът не е намерен" }, 404);
       },
     )
 
@@ -161,7 +161,7 @@ export function meRoutes(dependencies: ServerDependencies) {
       requireUser(),
       validateJson(
         z.object({ teacherSubject: teacherSubjectSchema }),
-        "Invalid teacher subject",
+        "Невалиден предмет",
       ),
       async (c) => {
         const didSet = await setTeacherSubjectFn(
@@ -178,7 +178,7 @@ export function meRoutes(dependencies: ServerDependencies) {
 
         return didSet
           ? c.body(null, 204)
-          : c.json({ message: "Participant was not found." }, 404);
+          : c.json({ message: "Участникът не е намерен" }, 404);
       },
     )
 

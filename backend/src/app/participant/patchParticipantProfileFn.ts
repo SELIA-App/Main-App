@@ -5,6 +5,14 @@ import {
   type PatchParticipantProfileFields,
 } from "../../core";
 
+const PROFILE_FIELD_LABELS: Record<string, string> = {
+  givenName: "собствено име",
+  middleName: "бащино име",
+  familyName: "фамилия",
+  birthdate: "рождена дата",
+  gender: "пол",
+};
+
 /**
  * A participant tried to change personal details that are already set. They
  * can only be filled in once (during the first registration); corrections go
@@ -15,7 +23,7 @@ export class ProfileFieldsLockedError extends DomainError {
 
   constructor(readonly fields: string[]) {
     super(
-      `Personal details can't be changed once set (${fields.join(", ")}); contact the organisers to correct them`,
+      `Попълнените лични данни не могат да се променят (${fields.map((field) => PROFILE_FIELD_LABELS[field] ?? field).join(", ")}); за корекция се свържете с организаторите`,
     );
   }
 }

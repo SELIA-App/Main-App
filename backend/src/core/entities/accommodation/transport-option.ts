@@ -21,7 +21,7 @@ const choicesSchema = z
   .min(1)
   .max(30)
   .refine((choices) => new Set(choices).size === choices.length, {
-    message: "Choices must be unique",
+    message: "Изборите трябва да са различни",
   });
 
 /**
@@ -107,7 +107,7 @@ export function checkTransportOptions(
     if (Object.keys(given).length > 0) {
       issues.push({
         groupId: "*",
-        message: "Transport options are only accepted for an organised route",
+        message: "Опции за транспорт се приемат само при организиран превоз",
       });
     }
     return issues;
@@ -122,14 +122,14 @@ export function checkTransportOptions(
     const answer = given[group.id];
     if (answer == null) {
       if (group.required && enforceRequired) {
-        issues.push({ groupId: group.id, message: `"${group.label}" is required` });
+        issues.push({ groupId: group.id, message: `„${group.label}“ е задължително` });
       }
       continue;
     }
     if (!group.choices.includes(answer)) {
       issues.push({
         groupId: group.id,
-        message: `"${answer}" is not a valid choice for "${group.label}"`,
+        message: `„${answer}“ не е валиден избор за „${group.label}“`,
       });
     }
   }
@@ -138,7 +138,7 @@ export function checkTransportOptions(
     if (!byId.has(groupId)) {
       issues.push({
         groupId,
-        message: "Unknown transport option for this route",
+        message: "Непозната опция за транспорт за този маршрут",
       });
     }
   }

@@ -25,7 +25,7 @@ import {
 /** Raised when a caller references a travel group that isn't in this event. */
 export class TravelGroupNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Travel group not found") {
+  constructor(message = "Групата за пътуване не е намерена") {
     super(message);
   }
 }
@@ -33,7 +33,7 @@ export class TravelGroupNotFoundError extends DomainError {
 /** Raised when a registration isn't part of the event being operated on. */
 export class RegistrationNotInEventError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Registration not found in this event") {
+  constructor(message = "Регистрацията не е намерена в това състезание") {
     super(message);
   }
 }

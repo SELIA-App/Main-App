@@ -141,7 +141,7 @@ describe("setArrivalStatusFn", () => {
         },
         dependencies,
       ),
-    ).rejects.toThrow(/not found in this event/i);
+    ).rejects.toThrow(/не е намерена в това състезание/);
   });
 });
 
@@ -327,10 +327,10 @@ describe("call status and staff note", () => {
         { eventId: EVENT, registrationId: "r2", callStatus: "called" },
         dependencies,
       ),
-    ).rejects.toThrow("Registration not found in this event");
+    ).rejects.toThrow("Регистрацията не е намерена в това състезание");
     await expect(
       setStaffNoteFn({ eventId: EVENT, registrationId: "r2", note: "x" }, dependencies),
-    ).rejects.toThrow("Registration not found in this event");
+    ).rejects.toThrow("Регистрацията не е намерена в това състезание");
   });
 
   test("the note body trims, collapses blank to null and caps its length", () => {

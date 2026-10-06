@@ -15,7 +15,7 @@ import {
 /** The registration isn't part of the event whose view is writing to it. */
 export class LogisticsRegistrationNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Registration not found in this event") {
+  constructor(message = "Регистрацията не е намерена в това състезание") {
     super(message);
   }
 }

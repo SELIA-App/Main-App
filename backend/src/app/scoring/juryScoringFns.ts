@@ -17,7 +17,7 @@ import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 export class RegistrationNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Registration not found") {
+  constructor(message = "Регистрацията не е намерена") {
     super(message);
   }
 }
@@ -25,7 +25,7 @@ export class RegistrationNotFoundError extends DomainError {
 /** The registration has no category, so there is nothing to score against. */
 export class RegistrationNotScorableError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "Registration has no category to score") {
+  constructor(message = "Регистрацията няма категория за оценяване") {
     super(message);
   }
 }
@@ -33,7 +33,7 @@ export class RegistrationNotScorableError extends DomainError {
 /** The jury member is not assigned to this participant's scope. */
 export class ScoringAccessError extends DomainError {
   readonly status = 403 as const;
-  constructor(message = "Not assigned to score this participant") {
+  constructor(message = "Не сте определени да оценявате този участник") {
     super(message);
   }
 }
@@ -48,7 +48,7 @@ export class ScoreValidationError extends DomainError {
 /** Cannot finish: not every applicable criterion has a score yet. */
 export class ScoreNotFinishableError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "All criteria must be scored before finishing") {
+  constructor(message = "Оценете всички критерии, преди да приключите") {
     super(message);
   }
 }
@@ -56,7 +56,7 @@ export class ScoreNotFinishableError extends DomainError {
 /** The maximum number of examiners have already finished this participant. */
 export class MaxExaminersReachedError extends DomainError {
   readonly status = 409 as const;
-  constructor(message = "This participant has already been fully scored") {
+  constructor(message = "Участникът вече е оценен от нужния брой оценители") {
     super(message);
   }
 }
@@ -246,17 +246,17 @@ export async function submitScoresFn(
     const criterion = byId.get(item.criterionId);
     if (!criterion) {
       throw new ScoreValidationError(
-        `Criterion ${item.criterionId} does not apply to this participant`,
+        `Критерият ${item.criterionId} не се отнася за този участник`,
       );
     }
     if (item.value < 0 || item.value > criterion.maxPoints) {
       throw new ScoreValidationError(
-        `Score for "${criterion.name}" must be between 0 and ${criterion.maxPoints}`,
+        `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
       );
     }
     if (!onGrid(item.value, scope.pointStep)) {
       throw new ScoreValidationError(
-        `Score for "${criterion.name}" must be in steps of ${scope.pointStep}`,
+        `Оценката за „${criterion.name}“ трябва да е кратна на ${scope.pointStep}`,
       );
     }
   }

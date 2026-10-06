@@ -134,7 +134,7 @@ export function accommodationHotelRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation:rooms"),
-        validateJson(createRoomBodySchema, "Invalid room"),
+        validateJson(createRoomBodySchema, "Невалидни данни за стая"),
         async (c) => {
           const room = await createRoomFn(
             {
@@ -166,7 +166,7 @@ export function accommodationHotelRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation:rooms"),
-        validateJson(updateRoomSchema, "Invalid update"),
+        validateJson(updateRoomSchema, "Невалидни данни за промяна"),
         async (c) => {
           const room = await updateRoomFn(
             { roomId: c.req.param("roomId"), input: c.req.valid("json") },
@@ -221,7 +221,7 @@ export function accommodationHotelRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:accommodation:rooms"),
-        validateJson(setRoomOccupantsBodySchema, "Invalid occupants"),
+        validateJson(setRoomOccupantsBodySchema, "Невалидни настанени"),
         async (c) => {
           // Multi-row rewrite: removals and additions must commit together, or a
           // failure mid-way would leave people in two rooms or none.

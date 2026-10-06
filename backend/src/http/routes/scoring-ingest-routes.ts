@@ -39,7 +39,7 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
       },
     }),
     requireScopes("write:scores:external"),
-    validateJson(ingestScoresSchema, "Invalid ingest payload"),
+    validateJson(ingestScoresSchema, "Невалидни данни за оценки"),
     async (c) => {
       const body = c.req.valid("json");
       // The whole batch (which may fan a group score out to many rows) commits

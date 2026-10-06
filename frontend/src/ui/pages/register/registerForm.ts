@@ -249,8 +249,9 @@ export const getRegistrationFormFields = (
   subcategories: UseQueryResult<NoInfer<SubcategoryDto[]>, Error>,
   transportOptions: TransportOptionGroupDto[] = []
 ): FormFields<RegistrationFormValue> => {
-  // The profile step asks only for what the profile is missing (empty strings
-  // count as missing), so the fields already on file are hidden.
+  // The profile step is shown only when something is missing (empty strings
+  // count as missing). Fields already on file are shown but locked: the
+  // backend fills in only the empty ones and refuses changes to the rest.
   const missing = missingProfileFields(profile);
 
   let birthdate = new Date();
@@ -455,13 +456,12 @@ export const getRegistrationFormFields = (
           type: FormFieldType.Group,
           name: 'name',
           className: 'registration-name-fields grid items-start gap-5 pb-4 sm:col-span-2 sm:grid-cols-1',
-          hidden: !missing.has('givenName') && !missing.has('middleName') && !missing.has('familyName'),
           fields: [
             {
               type: FormFieldType.Text,
               label: 'Собствено име',
               name: 'first',
-              hidden: !missing.has('givenName'),
+              disabled: !missing.has('givenName'),
               rules: {
                 ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето собствено име на кирилица',
@@ -477,7 +477,7 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               label: 'Бащино име',
               name: 'middle',
-              hidden: !missing.has('middleName'),
+              disabled: !missing.has('middleName'),
               rules: {
                 ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашето бащино име на кирилица',
@@ -493,7 +493,7 @@ export const getRegistrationFormFields = (
               type: FormFieldType.Text,
               label: 'Фамилия',
               name: 'last',
-              hidden: !missing.has('familyName'),
+              disabled: !missing.has('familyName'),
               rules: {
                 ...SINGLE_PERSON_NAME_LENGTH_RULES,
                 required: 'Въведете вашата фамилия на кирилица',
@@ -510,7 +510,7 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.Birthday,
           name: 'birthdate',
-          hidden: !missing.has('birthdate'),
+          disabled: !missing.has('birthdate'),
           className: 'w-full',
           label: 'Рожденна дата',
           rules: {
@@ -521,7 +521,7 @@ export const getRegistrationFormFields = (
         {
           type: FormFieldType.RadioCard,
           name: 'gender',
-          hidden: !missing.has('gender'),
+          disabled: !missing.has('gender'),
           className: 'grid grid-cols-2 gap-2',
           label: 'Пол',
           rules: { required: 'Изберете пол' },

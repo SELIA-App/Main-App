@@ -53,7 +53,7 @@ function createTestApp(dependencies: ServerDependencies) {
       if (isDomainError(error)) {
         return c.json({ message: error.message }, error.status);
       }
-      return c.json({ message: "Internal Server Error" }, 500);
+      return c.json({ message: "Възникна неочаквана грешка. Опитайте отново" }, 500);
     })
     .route("/", eventRoutes(dependencies))
     .route("/", eventStatisticsRoutes(dependencies));
@@ -440,7 +440,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     });
     expect(res.status).toBe(400);
     const body = (await res.json()) as { message: string };
-    expect(body.message).toBe("Invalid route parameters");
+    expect(body.message).toBe("Невалиден адрес на заявката");
   });
 
   test("GET /api/events/:eventId/categories returns 401 for anonymous caller and 400 for invalid UUID when authenticated", async () => {
@@ -455,6 +455,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     });
     expect(res.status).toBe(400);
     const body = (await res.json()) as { message: string };
-    expect(body.message).toBe("Invalid route parameters");
+    expect(body.message).toBe("Невалиден адрес на заявката");
   });
 });

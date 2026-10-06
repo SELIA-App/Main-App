@@ -105,7 +105,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
-            return c.json({ message: "Event not found" }, 404);
+            return c.json({ message: "Състезанието не е намерено" }, 404);
           }
           return c.json({ event });
         },
@@ -184,7 +184,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:events"),
-        validateJson(createEventBodySchema, "Invalid event"),
+        validateJson(createEventBodySchema, "Невалидни данни за състезание"),
         async (c) => {
           const body = c.req.valid("json");
           // Hotel inventory is accommodation-admin territory: an events admin
@@ -193,7 +193,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             body.copyHotelsFromEventId &&
             !principalHasScopes(c.get("principal"), ["manage:accommodation"])
           ) {
-            return c.json({ message: "Forbidden" }, 403);
+            return c.json({ message: "Нямате права за това действие" }, 403);
           }
           const event = await dependencies.unitOfWork.run((scope) =>
             createEventFn(body, scope),
@@ -220,7 +220,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         }),
         requireScopes("manage:events"),
         validateParam(z.object({ id: z.string().uuid() })),
-        validateJson(updateEventInputSchema, "Invalid event"),
+        validateJson(updateEventInputSchema, "Невалидни данни за състезание"),
         async (c) => {
           const { id } = c.req.valid("param");
           const event = await updateEventFn(
@@ -228,7 +228,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
-            return c.json({ message: "Event not found" }, 404);
+            return c.json({ message: "Състезанието не е намерено" }, 404);
           }
           return c.json({ event });
         },
@@ -303,7 +303,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         }),
         requireScopes("manage:events"),
         validateParam(z.object({ eventId: z.string().uuid() })),
-        validateJson(createCategoryBodySchema, "Invalid category"),
+        validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
         async (c) => {
           const { eventId } = c.req.valid("param");
           const category = await createCategoryFn(

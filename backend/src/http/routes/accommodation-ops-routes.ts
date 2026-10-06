@@ -116,7 +116,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:arrivals"),
-        validateJson(setArrivalStatusBodySchema, "Invalid arrival status"),
+        validateJson(setArrivalStatusBodySchema, "Невалиден статус на пристигане"),
         async (c) => {
           const logistics = await setArrivalStatusFn(
             {
@@ -155,7 +155,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:arrivals"),
-        validateJson(issueBadgeBodySchema, "Invalid badge update"),
+        validateJson(issueBadgeBodySchema, "Невалидна промяна на бадж"),
         async (c) => {
           const logistics = await issueBadgeFn(
             {
@@ -194,7 +194,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:boarding"),
-        validateJson(setBoardingBodySchema, "Invalid boarding update"),
+        validateJson(setBoardingBodySchema, "Невалидна промяна на качване"),
         async (c) => {
           const logistics = await setBoardingFn(
             {
@@ -234,7 +234,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireAnyScope(...STAFF_DESKS),
-        validateJson(setAttendanceIntentBodySchema, "Invalid attendance intent"),
+        validateJson(setAttendanceIntentBodySchema, "Невалиден отговор за присъствие"),
         async (c) => {
           const logistics = await setAttendanceIntentFn(
             {
@@ -271,7 +271,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireAnyScope(...STAFF_DESKS),
-        validateJson(setCallStatusBodySchema, "Invalid call status"),
+        validateJson(setCallStatusBodySchema, "Невалиден статус на обаждане"),
         async (c) => {
           const logistics = await setCallStatusFn(
             {
@@ -308,7 +308,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireAnyScope(...STAFF_DESKS),
-        validateJson(setStaffNoteBodySchema, "Invalid note"),
+        validateJson(setStaffNoteBodySchema, "Невалидна бележка"),
         async (c) => {
           const logistics = await setStaffNoteFn(
             {
@@ -350,7 +350,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           "manage:accommodation:rooms",
           "manage:boarding",
         ),
-        validateJson(setParticipantPaymentBodySchema, "Invalid payment"),
+        validateJson(setParticipantPaymentBodySchema, "Невалидни данни за плащане"),
         async (c) => {
           const payment = await setParticipantPaymentFn(
             {

@@ -18,7 +18,7 @@ import { mapConcurrent } from "../shared/mapConcurrent";
 
 export class ExportEventNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Event not found") {
+  constructor(message = "Състезанието не е намерено") {
     super(message);
   }
 }
@@ -72,7 +72,7 @@ export async function exportParticipantsFn(
 
   const event = await eventRepository.get(payload.eventId);
   if (!event) {
-    throw new ExportEventNotFoundError(`Event not found: ${payload.eventId}`);
+    throw new ExportEventNotFoundError(`Състезанието не е намерено: ${payload.eventId}`);
   }
 
   // 1. Fetch event registrations

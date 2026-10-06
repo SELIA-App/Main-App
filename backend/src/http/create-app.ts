@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { HTTPException } from "hono/http-exception";
 import { openAPIRouteHandler } from "hono-openapi";
+import { z } from "zod";
 import type { ServerDependencies } from "../bootstrap/create-server-dependencies";
 import { env } from "../config/env";
 import { isDomainError } from "../core";
@@ -38,6 +39,10 @@ import { scoringIngestRoutes } from "./routes/scoring-ingest-routes";
 import { transportOptionRoutes } from "./routes/transport-option-routes";
 import type { AppEnv } from "./types";
 import { invoiceRoutes } from "./routes/invoice-routes";
+
+// Users read API errors as-is, so Zod's built-in validation messages (the ones
+// a schema doesn't override) are reported in Bulgarian like our own.
+z.config(z.locales.bg());
 
 /**
  * Builds the REST API sub-app as a single chained expression so its full route
@@ -130,7 +135,7 @@ function buildApiApp(dependencies: ServerDependencies) {
           error: error instanceof Error ? error.message : String(error),
           stack: error instanceof Error ? error.stack : undefined,
         });
-        return c.json({ message: "Internal Server Error" }, 500);
+        return c.json({ message: "Възникна неочаквана грешка. Опитайте отново" }, 500);
       })
       .route("/", healthRoutes())
       .route("/", invoiceRoutes())
