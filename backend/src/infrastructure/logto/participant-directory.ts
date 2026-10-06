@@ -333,8 +333,11 @@ export function createLogtoParticipantDirectory(
     },
     async patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean> {
       const token = await config.tokenProvider.getToken();
+      // The /profile endpoint merges the given fields into the stored profile.
+      // PATCH /users/:id would replace the whole profile object and wipe every
+      // field not sent (e.g. the names, when only the birthdate is filled in).
       const response = await fetch(
-        `${usersEndpoint}/${encodeURIComponent(subject)}`,
+        `${usersEndpoint}/${encodeURIComponent(subject)}/profile`,
         {
           method: 'PATCH',
           headers: {

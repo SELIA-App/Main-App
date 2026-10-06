@@ -44,8 +44,10 @@ describe("Logto participant directory profile cache", () => {
   test("invalidates a cached profile after patching it", async () => {
     let profileReadCount = 0;
     let patchedBody: unknown;
-    globalThis.fetch = mock(async (_input, init) => {
+    let patchedUrl: string | undefined;
+    globalThis.fetch = mock(async (input, init) => {
       if (init?.method === "PATCH") {
+        patchedUrl = String(input);
         patchedBody = JSON.parse(String(init.body));
         return new Response(null, { status: 200 });
       }
@@ -81,6 +83,11 @@ describe("Logto participant directory profile cache", () => {
       gender: "female",
     });
 
+    // The /profile endpoint merges; PATCH /users/:id would replace the whole
+    // profile and drop the fields that were not sent.
+    expect(patchedUrl).toBe(
+      "https://logto.example.com/api/users/participant-1/profile",
+    );
     expect(patchedBody).toEqual({
       profile: { givenName: "Ново", gender: "female" },
     });
