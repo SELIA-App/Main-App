@@ -552,13 +552,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
           setValidationAttemptedStep(invalidStep);
         }
       } else {
-        toast.error(
-          e instanceof ApiError && e.status === 400 && e.message === 'Invalid registration'
-            ? 'Проверете въведените данни.'
-            : e instanceof Error
-              ? e.message
-              : 'Възникна грешка'
-        );
+        toast.error(e instanceof Error ? e.message : 'Възникна грешка');
       }
       submittingRef.current = false;
       setIsSubmitting(false);
