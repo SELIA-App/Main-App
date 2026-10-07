@@ -65,6 +65,18 @@ export function sofiaDayKey(iso: string): string {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/**
+ * The instant a Europe/Sofia calendar day (`yyyy-MM-dd`) begins, as a UTC ISO
+ * string; `offsetDays` shifts the day first (e.g. 1 = the next day's start,
+ * the exclusive end of `day`).
+ */
+export function sofiaDayStart(day: string, offsetDays = 0): string {
+  const utcMidnight = Date.parse(`${day}T00:00:00Z`) + offsetDays * 86_400_000;
+  const p = partsInSofia(new Date(utcMidnight).toISOString());
+  const sofiaWall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return new Date(utcMidnight - (sofiaWall - utcMidnight)).toISOString();
+}
+
 /** Oldest accepted age in years. Copied (not shared) from backend/src/core/entities/birthdate.ts — keep in sync. */
 export const MAX_BIRTHDATE_AGE_YEARS = 100;
 

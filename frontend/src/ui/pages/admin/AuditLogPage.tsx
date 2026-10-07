@@ -1,16 +1,19 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
-import { useAuditLog } from "@/application/audit";
+import { useAuditActors, useAuditLog } from "@/application/audit";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { AuditEntryDto } from "@/core/entities";
-import { formatSofiaDateTime } from "@/lib/datetime";
+import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
 import {
   canManageRegistrations,
   canReadAudit,
 } from "@/ui/components/accommodation/scopes";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { actionLabel } from "@/ui/components/audit/auditLabels";
+import {
+  ACTION_FILTER_OPTIONS,
+  actionLabel,
+} from "@/ui/components/audit/auditLabels";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
@@ -24,6 +27,9 @@ import {
   TableRow,
 } from "@/ui/components/ui/table";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+
+const SELECT_CLASS =
+  "rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Maximum number of sequential pages to auto-fetch per search query burst */
 const MAX_AUTO_FETCH_PAGES = 10;
@@ -86,8 +92,10 @@ function matchesAuditSearch(
 
 /**
  * `Дневник на действията` — the event's audit trail (`GET /audit-log`,
- * scope `read:audit`), newest first, paged with Зареди още and client-side
- * multi-column search with automatic background fetching of older pages.
+ * scope `read:audit`), newest first, paged with Зареди още. The participant,
+ * actor, action and period filters run on the server (so they cover the whole
+ * trail); the free-text search is client-side over the loaded pages, with
+ * automatic background fetching of older ones.
  *
  * Participant names are resolved from `useEventParticipants` (the admin
  * participants list, `manage:registrations`) — the same cached query the
@@ -100,7 +108,14 @@ export function AuditLogPage() {
   const mayRead = canReadAudit(me.data);
   const mayResolveNames = canManageRegistrations(me.data);
   const participants = useEventParticipants(eventId, mayResolveNames);
+  const actors = useAuditActors(eventId, mayRead && Boolean(eventId));
   const [registrationId, setRegistrationId] = useState("");
+  const [actorSubject, setActorSubject] = useState("");
+  /** An `ACTION_FILTER_OPTIONS` label; "" = every action. */
+  const [actionFilter, setActionFilter] = useState("");
+  /** `yyyy-MM-dd` Sofia calendar days, both inclusive; "" = open-ended. */
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
   // Search input state and debounced query
@@ -109,9 +124,35 @@ export function AuditLogPage() {
   const [autoFetchCount, setAutoFetchCount] = useState(0);
 
   const log = useAuditLog(
-    { eventId, registrationId: registrationId || undefined },
+    {
+      eventId,
+      registrationId: registrationId || undefined,
+      actorSubject: actorSubject || undefined,
+      actions: ACTION_FILTER_OPTIONS.find((o) => o.label === actionFilter)
+        ?.actions,
+      from: fromDay ? sofiaDayStart(fromDay) : undefined,
+      to: toDay ? sofiaDayStart(toDay, 1) : undefined,
+    },
     mayRead && Boolean(eventId),
   );
+  const hasFilters = Boolean(
+    registrationId || actorSubject || actionFilter || fromDay || toDay,
+  );
+
+  /** Applies a server-side filter change and collapses any open details. */
+  const setFilter =
+    (set: (value: string) => void) => (value: string) => {
+      set(value);
+      setExpanded(new Set());
+    };
+  const clearFilters = () => {
+    setRegistrationId("");
+    setActorSubject("");
+    setActionFilter("");
+    setFromDay("");
+    setToDay("");
+    setExpanded(new Set());
+  };
 
   // Debounce search input by 300ms
   useEffect(() => {
@@ -121,10 +162,10 @@ export function AuditLogPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Reset auto-fetch counter when search query or participant filter changes
+  // Reset auto-fetch counter when the search query or a filter changes
   useEffect(() => {
     setAutoFetchCount(0);
-  }, [debouncedQuery, registrationId]);
+  }, [debouncedQuery, registrationId, actorSubject, actionFilter, fromDay, toDay]);
 
   const participantById = useMemo(() => {
     const map = new Map<string, ParticipantLabel>();
@@ -241,12 +282,10 @@ export function AuditLogPage() {
         <div className="flex flex-wrap items-center gap-2">
           {mayResolveNames ? (
             <select
-              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className={SELECT_CLASS}
+              aria-label="Участник"
               value={registrationId}
-              onChange={(e) => {
-                setRegistrationId(e.target.value);
-                setExpanded(new Set());
-              }}
+              onChange={(e) => setFilter(setRegistrationId)(e.target.value)}
             >
               <option value="">Всички участници</option>
               {participantOptions.map(([id, { code, name }]) => (
@@ -256,7 +295,65 @@ export function AuditLogPage() {
               ))}
             </select>
           ) : null}
+          <select
+            className={SELECT_CLASS}
+            aria-label="Извършил"
+            value={actorSubject}
+            onChange={(e) => setFilter(setActorSubject)(e.target.value)}
+          >
+            <option value="">Всички извършили</option>
+            {(actors.data ?? []).map((actor) => (
+              <option key={actor.subject} value={actor.subject}>
+                {actor.kind === "service"
+                  ? `${actor.subject} (услуга)`
+                  : (actor.name ?? actor.subject)}
+              </option>
+            ))}
+          </select>
+          <select
+            className={SELECT_CLASS}
+            aria-label="Действие"
+            value={actionFilter}
+            onChange={(e) => setFilter(setActionFilter)(e.target.value)}
+          >
+            <option value="">Всички действия</option>
+            {ACTION_FILTER_OPTIONS.map((option) => (
+              <option key={option.label} value={option.label}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
+      </div>
+
+      {/* Period (Sofia calendar days, both ends inclusive) */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">От</span>
+          <Input
+            type="date"
+            className="w-auto"
+            value={fromDay}
+            max={toDay || undefined}
+            onChange={(e) => setFilter(setFromDay)(e.target.value)}
+          />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">до</span>
+          <Input
+            type="date"
+            className="w-auto"
+            value={toDay}
+            min={fromDay || undefined}
+            onChange={(e) => setFilter(setToDay)(e.target.value)}
+          />
+        </label>
+        {hasFilters ? (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            <X className="size-4" />
+            Изчисти филтрите
+          </Button>
+        ) : null}
       </div>
 
       {/* Search feedback & auto-fetch indicators */}
@@ -285,7 +382,9 @@ export function AuditLogPage() {
           Историята на промените не можа да бъде заредена.
         </p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Няма записи.</p>
+        <p className="text-sm text-muted-foreground">
+          {hasFilters ? "Няма записи за избраните филтри." : "Няма записи."}
+        </p>
       ) : filteredEntries.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           {log.isFetchingNextPage ? (

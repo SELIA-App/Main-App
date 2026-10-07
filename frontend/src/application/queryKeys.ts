@@ -66,11 +66,19 @@ export const qk = {
     eventId?: string;
     registrationId?: string;
     actorSubject?: string;
+    actions?: string[];
+    from?: string;
+    to?: string;
   }) =>
     [
       "audit-log",
       filter.eventId ?? "all",
       filter.registrationId ?? "all",
       filter.actorSubject ?? "all",
+      filter.actions?.join("|") ?? "all",
+      filter.from ?? "all",
+      filter.to ?? "all",
     ] as const,
+  auditActors: (eventId: string | undefined) =>
+    ["audit-log", "actors", eventId ?? "all"] as const,
 };
