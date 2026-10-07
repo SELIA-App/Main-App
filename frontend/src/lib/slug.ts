@@ -20,7 +20,7 @@ export const eventSlugSchema = z
   .refine((slug) => !UUID_SHAPE.test(slug), "Краткият адрес не може да е UUID");
 
 /** Shown as the slug field's placeholder and hint: the `година-тип` convention. */
-export const EVENT_SLUG_EXAMPLE = "2026-informatika";
+export const EVENT_SLUG_EXAMPLE = "2026-spring";
 
 // Bulgarian Cyrillic → Latin, as in backend/src/utils/slug.ts.
 const TRANSLITERATION: Record<string, string> = {

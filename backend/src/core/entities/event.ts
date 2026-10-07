@@ -6,7 +6,7 @@ const UUID_SHAPE =
 
 /**
  * An event's slug, chosen by the admin: lowercase Latin letters, digits and
- * single hyphens, no hyphen at either end (e.g. `2026-informatika`). It must
+ * single hyphens, no hyphen at either end (e.g. `2026-spring`). It must
  * not look like a UUID — routes that take an event "id or slug" would read it
  * as an id. Mirrored in the SPA's `eventSlugSchema`; keep the two in sync.
  */

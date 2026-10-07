@@ -84,7 +84,7 @@ routes documented there as a published, additively-versioned contract (see below
 
 An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
-from the name, by convention `година-тип` (e.g. `2026-informatika`). `POST
+from the name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
 renaming an event keeps it. `eventSlugSchema` (core) allows lowercase Latin
 letters, digits and single inner hyphens, never a UUID shape; a slug another
