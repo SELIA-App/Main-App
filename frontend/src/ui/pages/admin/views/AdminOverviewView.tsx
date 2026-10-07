@@ -1,5 +1,6 @@
 import { AlertCircle, ArrowRight, Check } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { RelativeTime } from "@/ui/components/RelativeTime";
 import { Button } from "@/ui/components/ui/button";
 import { SectionCard } from "@/ui/components/ui/section-card";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,17 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+export interface ActivityItem {
+  /** The registration code, shown first in monospace. */
+  code?: string;
+  /** Who — a participant's name (or id). */
+  who: string;
+  /** What happened, e.g. „регистрация“. */
+  what: string;
+  /** ISO timestamp; shown relatively, exact on hover. */
+  at: string;
+}
+
 /**
  * Event overview as a command center: KPIs double as jump-offs to filtered
  * views, a readiness checklist surfaces what's left to set up, and recent
@@ -32,7 +44,7 @@ export function AdminOverviewView({
 }: {
   stats: OverviewStat[];
   checklist: ChecklistItem[];
-  activity: { code?: string; text: string; when: string }[];
+  activity: ActivityItem[];
   onSelectStat?: (key: string) => void;
   onSetup?: (key: string) => void;
 }) {
@@ -137,20 +149,25 @@ export function AdminOverviewView({
 
         {/* Recent activity */}
         <SectionCard title="Скорошна активност">
-          <ul className="space-y-3">
+          {/* Shared columns (code · who · what · when) via subgrid, so every
+              row lines up without being a table. */}
+          <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-4 text-sm">
             {activity.map((a, i) => (
-              <li key={i} className="flex items-start justify-between gap-4">
-                <span className="text-sm">
-                  {a.code ? (
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">
-                      {a.code}
-                    </span>
-                  ) : null}
-                  {a.text}
+              <li
+                key={i}
+                className="col-span-full grid grid-cols-subgrid items-baseline border-b border-border/60 py-2.5 last:border-b-0"
+              >
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {a.code ?? ""}
                 </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {a.when}
+                <span className="truncate font-medium" title={a.who}>
+                  {a.who}
                 </span>
+                <span className="text-muted-foreground">{a.what}</span>
+                <RelativeTime
+                  value={a.at}
+                  className="text-right text-xs tabular-nums text-muted-foreground"
+                />
               </li>
             ))}
           </ul>
