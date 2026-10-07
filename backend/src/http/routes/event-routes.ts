@@ -180,6 +180,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
               "Invalid body, unknown event type, or unknown event to copy from",
             ),
             401: errors[401](),
+            409: errors[409]("Slug already used by another event"),
             403: errors[403](),
           },
         }),
@@ -207,7 +208,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Update an event",
-          description: `Updates event details. Event type cannot be changed after creation. ${adminScope}`,
+          description: `Updates event details. The slug changes only when sent (renaming keeps it). Event type cannot be changed after creation. ${adminScope}`,
           security: bearer,
           parameters: [pathParam("id", "Event id.")],
           responses: {
@@ -216,6 +217,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Event"),
+            409: errors[409]("Slug already used by another event"),
           },
         }),
         requireScopes("manage:events"),

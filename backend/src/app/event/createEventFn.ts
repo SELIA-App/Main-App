@@ -12,7 +12,6 @@ import {
   type RoomRepository,
   type SubcategoryRepository,
 } from "../../core";
-import { slugify, uniqueSlug } from "../../utils/slug";
 import { copyEventHotelsFn } from "../accommodation/copyEventHotelsFn";
 import { copyScoringConfigFn } from "../scoring/copyScoringConfigFn";
 
@@ -20,6 +19,14 @@ export class EventTypeNotFoundError extends DomainError {
   readonly status = 400 as const;
   constructor(message = "Избраният вид състезание не съществува") {
     super(message);
+  }
+}
+
+/** Another event already uses the requested slug. */
+export class EventSlugTakenError extends DomainError {
+  readonly status = 409 as const;
+  constructor(slug: string) {
+    super(`Краткият адрес „${slug}“ вече се използва от друго събитие`);
   }
 }
 
@@ -84,12 +91,11 @@ export async function createEventFn(
     }
   }
 
-  const slug = await uniqueSlug(
-    slugify(eventInput.name),
-    async (candidate) => (await eventRepository.findBySlug(candidate)) !== null,
-  );
+  if (await eventRepository.findBySlug(eventInput.slug)) {
+    throw new EventSlugTakenError(eventInput.slug);
+  }
 
-  const event = await eventRepository.create({ ...eventInput, slug });
+  const event = await eventRepository.create(eventInput);
 
   if (eventInput.eventTypeId) {
     const templates = await categoryRepository.listByEventType(

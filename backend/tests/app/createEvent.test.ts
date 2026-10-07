@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CopySourceEventNotFoundError,
   createEventFn,
+  EventSlugTakenError,
   EventTypeNotFoundError,
 } from "../../src/app/event/createEventFn";
 import type {
@@ -197,6 +198,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     const event = await createEventFn(
       {
         name: "SELIA IT 2026",
+        slug: "selia-it-2026",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2026-11-01T00:00:00Z"),
         endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -213,6 +215,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     );
 
     expect(event.id).toBe("event-100");
+    expect(event.slug).toBe("selia-it-2026");
 
     // All categories copied and event-owned
     expect(createdCategories).toHaveLength(2);
@@ -300,6 +303,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     await createEventFn(
       {
         name: "Event",
+        slug: "event",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2026-11-01T00:00:00Z"),
         endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -338,6 +342,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "Invalid Event",
+          slug: "invalid-event",
           eventTypeId: "unknown-type",
           startsAt: new Date("2026-11-01T00:00:00Z"),
           endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -362,6 +367,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     const event = await createEventFn(
       {
         name: "Standalone Event",
+        slug: "standalone-event",
         eventTypeId: null,
         startsAt: new Date("2026-11-01T00:00:00Z"),
         endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -403,6 +409,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "SELIA IT 2026",
+          slug: "selia-it-2026",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2026-11-01T00:00:00Z"),
           endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -442,6 +449,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "SELIA IT 2026",
+          slug: "selia-it-2026",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2026-11-01T00:00:00Z"),
           endsAt: new Date("2026-11-03T00:00:00Z"),
@@ -535,6 +543,7 @@ describe("createEventFn — copying from chosen events", () => {
     const event = await createEventFn(
       {
         name: "SELIA 2027",
+        slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
         endsAt: new Date("2027-10-03T00:00:00Z"),
@@ -578,6 +587,7 @@ describe("createEventFn — copying from chosen events", () => {
     const event = await createEventFn(
       {
         name: "SELIA 2027",
+        slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
         endsAt: new Date("2027-10-03T00:00:00Z"),
@@ -606,6 +616,7 @@ describe("createEventFn — copying from chosen events", () => {
     await createEventFn(
       {
         name: "SELIA 2027",
+        slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
         endsAt: new Date("2027-10-03T00:00:00Z"),
@@ -653,6 +664,7 @@ describe("createEventFn — copying from chosen events", () => {
       createEventFn(
         {
           name: "SELIA 2027",
+          slug: "selia-2027",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2027-10-01T00:00:00Z"),
           endsAt: new Date("2027-10-03T00:00:00Z"),
@@ -667,6 +679,33 @@ describe("createEventFn — copying from chosen events", () => {
         },
       ),
     ).rejects.toBeInstanceOf(CopySourceEventNotFoundError);
+    expect(created).toBe(false);
+  });
+});
+
+describe("createEventFn slug", () => {
+  test("refuses a slug another event already uses", async () => {
+    let created = false;
+    await expect(
+      createEventFn(
+        {
+          name: "SELIA IT 2026",
+          slug: "2026-informatika",
+          startsAt: new Date("2026-11-01T00:00:00Z"),
+          endsAt: new Date("2026-11-03T00:00:00Z"),
+        },
+        {
+          eventRepository: {
+            findBySlug: async (slug: string) =>
+              slug === "2026-informatika" ? ({ id: "other" } as Event) : null,
+            create: async () => {
+              created = true;
+              return {} as Event;
+            },
+          } as unknown as EventRepository,
+        } as never,
+      ),
+    ).rejects.toBeInstanceOf(EventSlugTakenError);
     expect(created).toBe(false);
   });
 });

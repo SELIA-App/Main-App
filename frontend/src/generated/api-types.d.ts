@@ -2313,10 +2313,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
+                    slug: string;
                     startsAt: unknown;
                     endsAt: unknown;
-                    status?: "draft" | "open" | "closed" | undefined;
                     eventTypeId?: string | null | undefined;
+                    status?: "draft" | "open" | "closed" | undefined;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
                     copyHotelsFromEventId?: string | null | undefined;
@@ -2332,10 +2333,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
+                    slug: string;
                     startsAt: unknown;
                     endsAt: unknown;
-                    status?: "draft" | "open" | "closed" | undefined;
                     eventTypeId?: string | null | undefined;
+                    status?: "draft" | "open" | "closed" | undefined;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
                     copyHotelsFromEventId?: string | null | undefined;
@@ -2371,6 +2373,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name?: string | undefined;
+                    slug?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
                     endsAt?: unknown;
@@ -2391,6 +2394,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name?: string | undefined;
+                    slug?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
                     endsAt?: unknown;
