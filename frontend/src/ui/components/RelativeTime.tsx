@@ -12,16 +12,20 @@ import {
 const TICK_MS = 30_000;
 
 /**
- * A timestamp shown as a compact age („5 мин“) that reveals the exact time
+ * A timestamp shown as a compact age („5 мин“, or „преди 5 мин“ with
+ * `withPrefix`) that reveals the exact time
  * (`dd.MM.yyyy HH:mm:ss`, Europe/Sofia) on hover. Re-renders on its own every
  * 30 s so the label doesn't go stale on an open page. Renders `—` when absent.
  */
 export function RelativeTime({
   value,
+  withPrefix = false,
   className,
 }: {
   /** ISO-8601 timestamp, as the API delivers it. */
   value: string | null | undefined;
+  /** Prefix past times with „преди“. Off by default to save space. */
+  withPrefix?: boolean;
   className?: string;
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -43,7 +47,7 @@ export function RelativeTime({
             aria-label={exact}
             className={cn("cursor-default", className)}
           >
-            {formatRelativeTime(value, now)}
+            {formatRelativeTime(value, now, { withPrefix })}
           </time>
         </TooltipTrigger>
         <TooltipContent>{exact}</TooltipContent>
