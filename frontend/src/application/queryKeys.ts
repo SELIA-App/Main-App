@@ -13,6 +13,7 @@ export const qk = {
   schoolsQuery: (query?: {
     region?: string;
     city?: string;
+    type?: string;
     search?: string;
     status?: string;
   }) => ["schools", "query", query ?? {}] as const,

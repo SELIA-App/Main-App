@@ -61,7 +61,7 @@ const OWNERSHIP_LABELS: Record<string, string> = {
   international_contract: "Международен договор",
 };
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 50;
 
 export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
   const [searchInput, setSearchInput] = useState("");
@@ -70,6 +70,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
     SchoolOperationStatus | "all"
   >("all");
   const [selectedRegion, setSelectedRegion] = useState<string>("all");
+  const [selectedType, setSelectedType] = useState<string>("all");
   const [page, setPage] = useState(1);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -95,6 +96,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
     status: statusFilter,
     search: debouncedSearch.trim() || undefined,
     region: selectedRegion !== "all" ? selectedRegion : undefined,
+    type: selectedType !== "all" ? selectedType : undefined,
   });
 
   const createMutation = useCreateSchool();
@@ -109,7 +111,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "bg"));
   }, [allSchools]);
 
-  // Client-side pagination to render max 25 DOM rows at once
+  // Client-side pagination to render max PAGE_SIZE DOM rows at once
   const totalCount = allSchools.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -207,7 +209,7 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -256,6 +258,28 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
                   {availableRegions.map((reg) => (
                     <SelectItem key={reg} value={reg}>
                       {reg}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Select
+                value={selectedType}
+                onValueChange={(val) => {
+                  setSelectedType(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Всички типове" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Всички типове</SelectItem>
+                  {schoolTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
                     </SelectItem>
                   ))}
                 </SelectContent>
