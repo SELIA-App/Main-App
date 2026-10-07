@@ -38,7 +38,7 @@ const TARGET_MATCHES_PER_QUERY = 25;
 
 /**
  * How a registration is shown in the Участник column: its code, then the name
- * (falling back to the participant's id when there's none).
+ * (falling back to the participant's Logto id when there's none).
  */
 interface ParticipantLabel {
   code: string;
@@ -172,7 +172,7 @@ export function AuditLogPage() {
     for (const p of participants.data ?? []) {
       map.set(p.registration.id, {
         code: p.registration.code,
-        name: p.participant?.name ?? p.participant?.id ?? p.registration.id,
+        name: p.participant?.name ?? p.registration.logtoSubject,
       });
     }
     return map;
