@@ -130,7 +130,10 @@ value, so a field's previous value is the previous entry for the same target.
   transactional.
 
 Read it via `GET /audit-log` (scope `read:audit`), newest first, filterable by
-`eventId`, `registrationId` and `actorSubject`, paged with `before`. Actor
+`eventId`, `registrationId`, `actorSubject`, `action` (`METHOD route`,
+repeatable — any of them matches) and a `from` (inclusive) / `to` (exclusive)
+period, paged with `before`. `GET /audit-log/actors` (same scope) lists the
+distinct actors (optionally of one `eventId`) for the actor filter. Actor
 names are resolved from Logto at read time, never stored.
 
 ### Deletion Guards & Relational Integrity (409 Conflict)

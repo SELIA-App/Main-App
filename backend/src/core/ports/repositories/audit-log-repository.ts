@@ -10,8 +10,18 @@ export interface AuditLogRepository {
     eventId?: string;
     registrationId?: string;
     actorSubject?: string;
+    /** `METHOD route` keys; an entry matches if it is any of them. */
+    actions?: string[];
+    /** Inclusive lower bound on `createdAt`. */
+    from?: Date;
+    /** Exclusive upper bound on `createdAt`. */
+    to?: Date;
     /** Only entries with `seq` below this. */
     before?: number;
     limit: number;
   }): Promise<AuditEntry[]>;
+  /** Every distinct actor in the trail (optionally of one event). */
+  listActors(filter: {
+    eventId?: string;
+  }): Promise<Pick<AuditEntry, "actorSubject" | "actorKind">[]>;
 }

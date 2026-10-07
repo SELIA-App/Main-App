@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  auditActorKindSchema,
   auditEntrySchema,
   callStatusSchema,
   isBirthdateInRange,
@@ -372,6 +373,17 @@ export const auditLogPageSchema = z.object({
     auditEntrySchema.extend({ actorName: z.string().nullable() }),
   ),
   nextBefore: z.number().int().nullable(),
+});
+
+/** `{ actors: AuditActorView[] }` — src/app/audit/listAuditActorsFn.ts */
+export const auditActorsSchema = z.object({
+  actors: z.array(
+    z.object({
+      subject: z.string(),
+      kind: auditActorKindSchema,
+      name: z.string().nullable(),
+    }),
+  ),
 });
 
 /** Result of `setRoomOccupantsFn` — src/app/accommodation/inventoryFns.ts */

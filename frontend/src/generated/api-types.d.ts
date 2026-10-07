@@ -1077,6 +1077,19 @@ declare const createTransportOptionGroupInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateTransportOptionGroupInput = z.infer<typeof createTransportOptionGroupInputSchema>;
 
+/**
+ * One successful write request, as recorded by the global audit middleware
+ * (see `backend/src/http/middleware/audit-middleware.ts`). Append-only.
+ *
+ * It is a record of *what was asked* (method, route, params, body) and by whom,
+ * not a field-level before/after diff: every write is recorded, so a field's
+ * previous value is simply the previous entry for the same target.
+ */
+declare const auditActorKindSchema: z.ZodEnum<{
+    user: "user";
+    service: "service";
+}>;
+type AuditActorKind = z.infer<typeof auditActorKindSchema>;
 declare const auditEntrySchema: z.ZodObject<{
     id: z.ZodString;
     seq: z.ZodNumber;
@@ -1136,6 +1149,12 @@ interface OrderByOptions {
 }
 interface QueryOptions {
     constraints?: QueryConstraint[];
+    /**
+     * Rows must also match at least one of these groups (each group's
+     * constraints are AND-ed, the groups OR-ed). Empty or absent = no extra
+     * condition.
+     */
+    anyOf?: QueryConstraint[][];
     pagination?: PaginationOptions;
     orderBy?: OrderByOptions;
     columns?: string[];
@@ -1634,10 +1653,20 @@ interface AuditLogRepository {
         eventId?: string;
         registrationId?: string;
         actorSubject?: string;
+        /** `METHOD route` keys; an entry matches if it is any of them. */
+        actions?: string[];
+        /** Inclusive lower bound on `createdAt`. */
+        from?: Date;
+        /** Exclusive upper bound on `createdAt`. */
+        to?: Date;
         /** Only entries with `seq` below this. */
         before?: number;
         limit: number;
     }): Promise<AuditEntry[]>;
+    /** Every distinct actor in the trail (optionally of one event). */
+    listActors(filter: {
+        eventId?: string;
+    }): Promise<Pick<AuditEntry, "actorSubject" | "actorKind">[]>;
 }
 
 interface RepositoryHost {
@@ -6964,6 +6993,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId?: string | undefined;
                     registrationId?: string | undefined;
                     actorSubject?: string | undefined;
+                    action?: string | string[] | undefined;
+                    from?: string | undefined;
+                    to?: string | undefined;
                     before?: string | string[] | undefined;
                     limit?: string | string[] | undefined;
                 };
@@ -6987,6 +7019,25 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                 }[];
                 nextBefore: number | null;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/audit-log/actors": {
+        $get: {
+            input: {
+                query: {
+                    eventId?: string | undefined;
+                };
+            };
+            output: {
+                actors: {
+                    subject: string;
+                    kind: AuditActorKind;
+                    name: string | null;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

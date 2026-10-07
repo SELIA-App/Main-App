@@ -12,6 +12,7 @@ import {
   lt,
   lte,
   ne,
+  or,
   type Column,
   type SQL,
 } from "drizzle-orm";
@@ -155,11 +156,19 @@ function toCondition(table: PgTable, constraint: QueryConstraint): SQL {
 function buildWhere(
   table: PgTable,
   constraints: QueryConstraint[] | undefined,
+  anyOf?: QueryConstraint[][],
 ): SQL | undefined {
-  if (!constraints || constraints.length === 0) {
+  const conditions = (constraints ?? []).map((c) => toCondition(table, c));
+  if (anyOf && anyOf.length > 0) {
+    const alternatives = anyOf.map((group) =>
+      and(...group.map((c) => toCondition(table, c))),
+    );
+    conditions.push(or(...alternatives) as SQL);
+  }
+  if (conditions.length === 0) {
     return undefined;
   }
-  return and(...constraints.map((c) => toCondition(table, c)));
+  return and(...conditions);
 }
 
 /**
@@ -205,7 +214,7 @@ export function createDatabaseService(db: Executor): DatabaseService {
       query = db.select().from(t).$dynamic();
     }
 
-    const where = buildWhere(t, options?.constraints);
+    const where = buildWhere(t, options?.constraints, options?.anyOf);
     if (where) {
       query = query.where(where);
     }

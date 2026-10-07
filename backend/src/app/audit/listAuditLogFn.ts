@@ -4,6 +4,7 @@ import type {
   ListAuditLogQuery,
   ParticipantDirectory,
 } from "../../core";
+import { resolveActorNames } from "./resolveActorNames";
 
 export interface AuditLogEntryView extends AuditEntry {
   /** Display name of a user actor, resolved from Logto; null for services. */
@@ -31,33 +32,18 @@ export async function listAuditLogFn(
     eventId: query.eventId,
     registrationId: query.registrationId,
     actorSubject: query.actorSubject,
+    actions: query.action,
+    from: query.from ? new Date(query.from) : undefined,
+    to: query.to ? new Date(query.to) : undefined,
     before: query.before,
     limit: query.limit,
   });
 
-  const userSubjects = [
-    ...new Set(
-      entries
-        .filter((entry) => entry.actorKind === "user")
-        .map((entry) => entry.actorSubject),
-    ),
-  ];
-
-  await dependencies.participantDirectory.ensureAllIds(userSubjects);
-
-  const names = new Map(
-    await Promise.all(
-      userSubjects.map(
-        async (subject) =>
-          [
-            subject,
-            await dependencies.participantDirectory
-              .findById(subject)
-              .then((profile) => profile?.name ?? profile?.username ?? null)
-              .catch(() => null),
-          ] as const,
-      ),
-    ),
+  const names = await resolveActorNames(
+    entries
+      .filter((entry) => entry.actorKind === "user")
+      .map((entry) => entry.actorSubject),
+    dependencies.participantDirectory,
   );
 
   const last = entries.at(-1);
@@ -66,7 +52,6 @@ export async function listAuditLogFn(
       ...entry,
       actorName: names.get(entry.actorSubject) ?? null,
     })),
-    nextBefore:
-      last && entries.length === query.limit ? last.seq : null,
+    nextBefore: last && entries.length === query.limit ? last.seq : null,
   };
 }
