@@ -30,11 +30,20 @@ const MAX_AUTO_FETCH_PAGES = 10;
 /** Minimum matching rows to reach before pausing auto-fetch */
 const TARGET_MATCHES_PER_QUERY = 25;
 
+/**
+ * How a registration is shown in the Участник column: its code, then the name
+ * (falling back to the participant's id when there's none).
+ */
+interface ParticipantLabel {
+  code: string;
+  name: string;
+}
+
 /** Checks if an audit entry matches the search term across any of its columns or payload */
 function matchesAuditSearch(
   entry: AuditEntryDto,
   term: string,
-  participantName: string | undefined,
+  participant: ParticipantLabel | undefined,
 ): boolean {
   if (!term) return true;
 
@@ -54,8 +63,9 @@ function matchesAuditSearch(
   if (entry.method.toLowerCase().includes(term)) return true;
   if (entry.route.toLowerCase().includes(term)) return true;
 
-  // 4. Participant (name or registrationId)
-  if (participantName && participantName.toLowerCase().includes(term)) return true;
+  // 4. Participant (code, name or registrationId)
+  if (participant?.code.toLowerCase().includes(term)) return true;
+  if (participant?.name.toLowerCase().includes(term)) return true;
   if (entry.registrationId && entry.registrationId.toLowerCase().includes(term)) return true;
 
   // 5. Result status code
@@ -116,20 +126,23 @@ export function AuditLogPage() {
     setAutoFetchCount(0);
   }, [debouncedQuery, registrationId]);
 
-  const nameById = useMemo(() => {
-    const map = new Map<string, string>();
+  const participantById = useMemo(() => {
+    const map = new Map<string, ParticipantLabel>();
     for (const p of participants.data ?? []) {
-      map.set(
-        p.registration.id,
-        p.participant?.name ?? p.registration.code,
-      );
+      map.set(p.registration.id, {
+        code: p.registration.code,
+        name: p.participant?.name ?? p.participant?.id ?? p.registration.id,
+      });
     }
     return map;
   }, [participants.data]);
 
   const participantOptions = useMemo(
-    () => [...nameById].sort((a, b) => a[1].localeCompare(b[1], "bg")),
-    [nameById],
+    () =>
+      [...participantById].sort((a, b) =>
+        a[1].name.localeCompare(b[1].name, "bg"),
+      ),
+    [participantById],
   );
 
   const entries = useMemo(
@@ -144,10 +157,12 @@ export function AuditLogPage() {
       matchesAuditSearch(
         entry,
         debouncedQuery,
-        entry.registrationId ? nameById.get(entry.registrationId) : undefined,
+        entry.registrationId
+          ? participantById.get(entry.registrationId)
+          : undefined,
       ),
     );
-  }, [entries, debouncedQuery, nameById]);
+  }, [entries, debouncedQuery, participantById]);
 
   // Automatic background fetching of older pages when a search query is active
   useEffect(() => {
@@ -234,9 +249,9 @@ export function AuditLogPage() {
               }}
             >
               <option value="">Всички участници</option>
-              {participantOptions.map(([id, name]) => (
+              {participantOptions.map(([id, { code, name }]) => (
                 <option key={id} value={id}>
-                  {name}
+                  {`${code} · ${name}`}
                 </option>
               ))}
             </select>
@@ -343,13 +358,14 @@ export function AuditLogPage() {
                         </TableCell>
                         <TableCell>{actionLabel(entry)}</TableCell>
                         <TableCell>
-                          {entry.registrationId
-                            ? nameById.get(entry.registrationId) ?? (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {entry.registrationId}
-                                </span>
-                              )
-                            : "—"}
+                          {entry.registrationId ? (
+                            <ParticipantCell
+                              registrationId={entry.registrationId}
+                              participant={participantById.get(entry.registrationId)}
+                            />
+                          ) : (
+                            "—"
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -416,5 +432,30 @@ export function AuditLogPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** The Участник cell: the registration code first, then the name. */
+function ParticipantCell({
+  registrationId,
+  participant,
+}: {
+  registrationId: string;
+  participant: ParticipantLabel | undefined;
+}) {
+  if (!participant) {
+    return (
+      <span className="font-mono text-xs text-muted-foreground">
+        {registrationId}
+      </span>
+    );
+  }
+  return (
+    <span>
+      <span className="mr-2 font-mono text-xs text-muted-foreground">
+        {participant.code}
+      </span>
+      {participant.name}
+    </span>
   );
 }
