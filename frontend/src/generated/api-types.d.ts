@@ -1478,6 +1478,8 @@ interface SchoolCity {
 interface ListSchoolsFilter {
     region?: string;
     city?: string;
+    /** Exact school type, e.g. „профилирана гимназия“. */
+    type?: string;
     search?: string;
     status?: SchoolOperationStatus | "all";
 }
@@ -4279,6 +4281,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 query: {
                     region?: string | undefined;
                     city?: string | undefined;
+                    type?: string | undefined;
                     search?: string | undefined;
                     status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
                     includeId?: string | undefined;

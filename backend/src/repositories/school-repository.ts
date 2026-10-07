@@ -77,6 +77,9 @@ export function getSchoolRepository(
           value: filter.city,
         });
       }
+      if (filter.type) {
+        constraints.push({ field: "type", operator: "eq", value: filter.type });
+      }
       if (filter.status && filter.status !== "all") {
         constraints.push({
           field: "operationStatus",

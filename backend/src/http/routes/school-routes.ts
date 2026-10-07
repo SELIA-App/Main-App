@@ -82,7 +82,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         tags: [Tags.schools],
         summary: "List schools",
         description:
-          "School catalog, optionally filtered by region, city, search query, or operation status. `includeId` also returns that school regardless of the filters (e.g. a participant's current school that has since been closed).",
+          "School catalog, optionally filtered by region, city, school type, search query, or operation status. `includeId` also returns that school regardless of the filters (e.g. a participant's current school that has since been closed).",
         security: bearer,
         responses: {
           200: envelope("Schools", "schools", z.array(schoolSchema)),
@@ -93,6 +93,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         z.object({
           region: z.string().optional(),
           city: z.string().optional(),
+          type: z.string().optional(),
           search: z.string().optional(),
           status: z
             .union([schoolOperationStatusSchema, z.literal("all")])
@@ -101,12 +102,13 @@ export function schoolRoutes(dependencies: ServerDependencies) {
         }),
       ),
       async (c) => {
-        const { region, city, search, status, includeId } =
+        const { region, city, type, search, status, includeId } =
           c.req.valid("query");
         const schools = await listSchoolsFn(
           {
             region: region || undefined,
             city: city || undefined,
+            type: type || undefined,
             search: search || undefined,
             status: status || undefined,
             includeId: includeId || undefined,
