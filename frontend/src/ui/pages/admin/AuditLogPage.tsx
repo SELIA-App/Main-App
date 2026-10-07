@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
 import { useAuditActors, useAuditLog } from "@/application/audit";
 import { useMe } from "@/application/me";
@@ -29,7 +29,7 @@ import {
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const SELECT_CLASS =
-  "rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "h-9 w-full min-w-0 truncate rounded-md border border-input bg-background px-2.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Maximum number of sequential pages to auto-fetch per search query burst */
 const MAX_AUTO_FETCH_PAGES = 10;
@@ -256,104 +256,107 @@ export function AuditLogPage() {
         description="Хронология на всички редакции и действия, извършени от екипа или участниците."
       />
 
-      {/* Toolbar: Search input & Participant selector */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pl-9 pr-8"
-            placeholder="Търсене във всички колони..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              title="Изчистване на търсенето"
-            >
+      {/* Filters: free-text search on top, the server-side filters below */}
+      <div className="mb-4 space-y-3 rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9 pr-8"
+              placeholder="Търсене във всички колони..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                title="Изчистване на търсенето"
+              >
+                <X className="size-4" />
+                <span className="sr-only">Изчистване на търсенето</span>
+              </button>
+            ) : null}
+          </div>
+          {hasFilters ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
               <X className="size-4" />
-              <span className="sr-only">Изчистване на търсенето</span>
-            </button>
+              Изчисти филтрите
+            </Button>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(18rem,1fr)]">
           {mayResolveNames ? (
+            <FilterField label="Участник">
+              <select
+                className={SELECT_CLASS}
+                value={registrationId}
+                onChange={(e) => setFilter(setRegistrationId)(e.target.value)}
+              >
+                <option value="">Всички участници</option>
+                {participantOptions.map(([id, { code, name }]) => (
+                  <option key={id} value={id}>
+                    {`${code} · ${name}`}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+          ) : null}
+          <FilterField label="Извършил">
             <select
               className={SELECT_CLASS}
-              aria-label="Участник"
-              value={registrationId}
-              onChange={(e) => setFilter(setRegistrationId)(e.target.value)}
+              value={actorSubject}
+              onChange={(e) => setFilter(setActorSubject)(e.target.value)}
             >
-              <option value="">Всички участници</option>
-              {participantOptions.map(([id, { code, name }]) => (
-                <option key={id} value={id}>
-                  {`${code} · ${name}`}
+              <option value="">Всички</option>
+              {(actors.data ?? []).map((actor) => (
+                <option key={actor.subject} value={actor.subject}>
+                  {actor.kind === "service"
+                    ? `${actor.subject} (услуга)`
+                    : (actor.name ?? actor.subject)}
                 </option>
               ))}
             </select>
-          ) : null}
-          <select
-            className={SELECT_CLASS}
-            aria-label="Извършил"
-            value={actorSubject}
-            onChange={(e) => setFilter(setActorSubject)(e.target.value)}
-          >
-            <option value="">Всички извършили</option>
-            {(actors.data ?? []).map((actor) => (
-              <option key={actor.subject} value={actor.subject}>
-                {actor.kind === "service"
-                  ? `${actor.subject} (услуга)`
-                  : (actor.name ?? actor.subject)}
-              </option>
-            ))}
-          </select>
-          <select
-            className={SELECT_CLASS}
-            aria-label="Действие"
-            value={actionFilter}
-            onChange={(e) => setFilter(setActionFilter)(e.target.value)}
-          >
-            <option value="">Всички действия</option>
-            {ACTION_FILTER_OPTIONS.map((option) => (
-              <option key={option.label} value={option.label}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          </FilterField>
+          <FilterField label="Действие">
+            <select
+              className={SELECT_CLASS}
+              value={actionFilter}
+              onChange={(e) => setFilter(setActionFilter)(e.target.value)}
+            >
+              <option value="">Всички действия</option>
+              {ACTION_FILTER_OPTIONS.map((option) => (
+                <option key={option.label} value={option.label}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          {/* Sofia calendar days, both ends inclusive */}
+          <FilterField label="Период">
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label="От дата"
+                className="min-w-0 flex-1 px-2"
+                value={fromDay}
+                max={toDay || undefined}
+                onChange={(e) => setFilter(setFromDay)(e.target.value)}
+              />
+              <span className="text-muted-foreground">–</span>
+              <Input
+                type="date"
+                aria-label="До дата"
+                className="min-w-0 flex-1 px-2"
+                value={toDay}
+                min={fromDay || undefined}
+                onChange={(e) => setFilter(setToDay)(e.target.value)}
+              />
+            </div>
+          </FilterField>
         </div>
-      </div>
-
-      {/* Period (Sofia calendar days, both ends inclusive) */}
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <label className="flex items-center gap-2">
-          <span className="text-muted-foreground">От</span>
-          <Input
-            type="date"
-            className="w-auto"
-            value={fromDay}
-            max={toDay || undefined}
-            onChange={(e) => setFilter(setFromDay)(e.target.value)}
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <span className="text-muted-foreground">до</span>
-          <Input
-            type="date"
-            className="w-auto"
-            value={toDay}
-            min={fromDay || undefined}
-            onChange={(e) => setFilter(setToDay)(e.target.value)}
-          />
-        </label>
-        {hasFilters ? (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            <X className="size-4" />
-            Изчисти филтрите
-          </Button>
-        ) : null}
       </div>
 
       {/* Search feedback & auto-fetch indicators */}
@@ -556,5 +559,21 @@ function ParticipantCell({
       </span>
       {participant.name}
     </span>
+  );
+}
+
+/** A labelled control in the filter panel; the label names the control. */
+function FilterField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid min-w-0 gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </label>
   );
 }
