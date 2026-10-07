@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronsUpDown, LogIn, LogOut } from "lucide-react";
 import { useMyProfile } from "@/application/me";
+import { useHealth } from "@/application/system";
+import { formatSofiaDateTime } from "@/lib/datetime";
 import { useAuth } from "../hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import {
@@ -166,7 +168,38 @@ function UserMenu() {
         <DropdownMenuItem onClick={() => logout()}>
           <LogOut /> Изход
         </DropdownMenuItem>
+        <BuildInfo />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The running API's build (`GET /health`) in small print at the foot of the
+ * profile menu: short commit SHA, source branch/tag and build time (Sofia).
+ * Renders nothing until the health check answers.
+ */
+function BuildInfo() {
+  const health = useHealth();
+  if (!health.data) return null;
+  const { commit, source, compiledAt } = health.data;
+  const builtAt = Number.isNaN(Date.parse(compiledAt))
+    ? compiledAt
+    : formatSofiaDateTime(compiledAt);
+
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <div
+        className="px-2 py-1 text-[11px] leading-snug text-muted-foreground"
+        title={commit}
+      >
+        <div>
+          Версия <span className="font-mono">{commit.slice(0, 7)}</span> ·{" "}
+          {source}
+        </div>
+        <div>Билд {builtAt}</div>
+      </div>
+    </>
   );
 }
