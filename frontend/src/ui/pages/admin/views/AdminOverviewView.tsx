@@ -32,7 +32,7 @@ export function AdminOverviewView({
 }: {
   stats: OverviewStat[];
   checklist: ChecklistItem[];
-  activity: { text: string; when: string }[];
+  activity: { code?: string; text: string; when: string }[];
   onSelectStat?: (key: string) => void;
   onSetup?: (key: string) => void;
 }) {
@@ -140,7 +140,14 @@ export function AdminOverviewView({
           <ul className="space-y-3">
             {activity.map((a, i) => (
               <li key={i} className="flex items-start justify-between gap-4">
-                <span className="text-sm">{a.text}</span>
+                <span className="text-sm">
+                  {a.code ? (
+                    <span className="mr-2 font-mono text-xs text-muted-foreground">
+                      {a.code}
+                    </span>
+                  ) : null}
+                  {a.text}
+                </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {a.when}
                 </span>

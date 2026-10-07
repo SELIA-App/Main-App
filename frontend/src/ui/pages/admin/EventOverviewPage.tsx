@@ -86,8 +86,9 @@ export function EventOverviewPage() {
     )
     .slice(0, 5)
     .map((p) => ({
+      code: p.registration.code,
       text: `${
-        p.participant?.name ?? p.participant?.username ?? p.registration.code
+        p.participant?.name ?? p.participant?.id ?? p.registration.id
       } · регистрация`,
       when: formatDateTime(p.registration.createdAt),
     }));
