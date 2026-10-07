@@ -166,6 +166,7 @@ export function AdminOverviewView({
                 <span className="text-muted-foreground">{a.what}</span>
                 <RelativeTime
                   value={a.at}
+                  withPrefix
                   className="text-right text-xs tabular-nums text-muted-foreground"
                 />
               </li>
