@@ -59,6 +59,31 @@ export function formatSofiaDateTime(iso: string | null | undefined): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
 }
 
+const RELATIVE_UNITS: [label: string, seconds: number][] = [
+  ['г', 365 * 24 * 3600],
+  ['мес', 30 * 24 * 3600],
+  ['седм', 7 * 24 * 3600],
+  ['д', 24 * 3600],
+  ['ч', 3600],
+  ['мин', 60],
+];
+
+/**
+ * Compact age of `iso` relative to `now`: „сега“ under a minute, then
+ * „5 мин“, „3 ч“, „2 д“, „3 седм“, „4 мес“, „1 г“ — the largest whole unit,
+ * no „преди“ (past is implied). A future time gets „след …“.
+ */
+export function formatRelativeTime(iso: string, now: Date = new Date()): string {
+  const seconds = (now.getTime() - new Date(iso).getTime()) / 1000;
+  for (const [label, size] of RELATIVE_UNITS) {
+    const count = Math.trunc(Math.abs(seconds) / size);
+    if (count >= 1) {
+      return seconds < 0 ? `след ${count} ${label}` : `${count} ${label}`;
+    }
+  }
+  return 'сега';
+}
+
 /** The Europe/Sofia calendar day as a sortable `yyyy-MM-dd` key. */
 export function sofiaDayKey(iso: string): string {
   const p = partsInSofia(iso);
