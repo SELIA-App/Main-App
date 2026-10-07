@@ -59,10 +59,55 @@ export function formatSofiaDateTime(iso: string | null | undefined): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
 }
 
+/** Unit labels by count: [one, many]. Only „ден“ is spelled out in full. */
+const RELATIVE_UNITS: [labels: [string, string], seconds: number][] = [
+  [['г', 'г'], 365 * 24 * 3600],
+  [['мес', 'мес'], 30 * 24 * 3600],
+  [['седм', 'седм'], 7 * 24 * 3600],
+  [['ден', 'дни'], 24 * 3600],
+  [['ч', 'ч'], 3600],
+  [['мин', 'мин'], 60],
+];
+
+/**
+ * Compact age of `iso` relative to `now`: „сега“ under a minute, then
+ * „5 мин“, „3 ч“, „1 ден“, „2 дни“, „3 седм“, „4 мес“, „1 г“ — the largest
+ * whole unit. With `withPrefix` a past time reads „преди 5 мин“; a future
+ * time always gets „след …“.
+ */
+export function formatRelativeTime(
+  iso: string,
+  now: Date = new Date(),
+  { withPrefix = false }: { withPrefix?: boolean } = {},
+): string {
+  const seconds = (now.getTime() - new Date(iso).getTime()) / 1000;
+  for (const [[one, many], size] of RELATIVE_UNITS) {
+    const count = Math.trunc(Math.abs(seconds) / size);
+    if (count >= 1) {
+      const amount = `${count} ${count === 1 ? one : many}`;
+      if (seconds < 0) return `след ${amount}`;
+      return withPrefix ? `преди ${amount}` : amount;
+    }
+  }
+  return 'сега';
+}
+
 /** The Europe/Sofia calendar day as a sortable `yyyy-MM-dd` key. */
 export function sofiaDayKey(iso: string): string {
   const p = partsInSofia(iso);
   return `${p.year}-${p.month}-${p.day}`;
+}
+
+/**
+ * The instant a Europe/Sofia calendar day (`yyyy-MM-dd`) begins, as a UTC ISO
+ * string; `offsetDays` shifts the day first (e.g. 1 = the next day's start,
+ * the exclusive end of `day`).
+ */
+export function sofiaDayStart(day: string, offsetDays = 0): string {
+  const utcMidnight = Date.parse(`${day}T00:00:00Z`) + offsetDays * 86_400_000;
+  const p = partsInSofia(new Date(utcMidnight).toISOString());
+  const sofiaWall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return new Date(utcMidnight - (sofiaWall - utcMidnight)).toISOString();
 }
 
 /** Oldest accepted age in years. Copied (not shared) from backend/src/core/entities/birthdate.ts — keep in sync. */

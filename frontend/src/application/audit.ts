@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { AuditLogFilter } from "@/core/entities/audit";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
@@ -21,6 +21,15 @@ export function useAuditLog(
       gateways.audit.list({ ...filter, before: pageParam, limit: PAGE_SIZE }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
+    enabled,
+  });
+}
+
+/** Everyone who appears in the trail (`GET /audit-log/actors`) — the actor filter's options. */
+export function useAuditActors(eventId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: qk.auditActors(eventId),
+    queryFn: () => gateways.audit.listActors(eventId),
     enabled,
   });
 }

@@ -8,6 +8,7 @@ export function createSchoolGateway(api: ApiClient): SchoolGateway {
       let q: {
         region?: string;
         city?: string;
+        type?: string;
         search?: string;
         status?: "active" | "temporarily_inactive" | "inactive" | "all";
       } = {};
@@ -17,6 +18,7 @@ export function createSchoolGateway(api: ApiClient): SchoolGateway {
         q = {
           region: query.region,
           city: query.city,
+          type: query.type,
           search: query.search,
           status: query.status,
         };

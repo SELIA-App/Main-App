@@ -1,16 +1,19 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
-import { useAuditLog } from "@/application/audit";
+import { useAuditActors, useAuditLog } from "@/application/audit";
 import { useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { AuditEntryDto } from "@/core/entities";
-import { formatSofiaDateTime } from "@/lib/datetime";
+import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
 import {
   canManageRegistrations,
   canReadAudit,
 } from "@/ui/components/accommodation/scopes";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { actionLabel } from "@/ui/components/audit/auditLabels";
+import {
+  ACTION_FILTER_OPTIONS,
+  actionLabel,
+} from "@/ui/components/audit/auditLabels";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
@@ -25,16 +28,28 @@ import {
 } from "@/ui/components/ui/table";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+const SELECT_CLASS =
+  "h-9 w-full min-w-0 truncate rounded-md border border-input bg-background px-2.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
 /** Maximum number of sequential pages to auto-fetch per search query burst */
 const MAX_AUTO_FETCH_PAGES = 10;
 /** Minimum matching rows to reach before pausing auto-fetch */
 const TARGET_MATCHES_PER_QUERY = 25;
 
+/**
+ * How a registration is shown in the Участник column: its code, then the name
+ * (falling back to the participant's Logto id when there's none).
+ */
+interface ParticipantLabel {
+  code: string;
+  name: string;
+}
+
 /** Checks if an audit entry matches the search term across any of its columns or payload */
 function matchesAuditSearch(
   entry: AuditEntryDto,
   term: string,
-  participantName: string | undefined,
+  participant: ParticipantLabel | undefined,
 ): boolean {
   if (!term) return true;
 
@@ -54,8 +69,9 @@ function matchesAuditSearch(
   if (entry.method.toLowerCase().includes(term)) return true;
   if (entry.route.toLowerCase().includes(term)) return true;
 
-  // 4. Participant (name or registrationId)
-  if (participantName && participantName.toLowerCase().includes(term)) return true;
+  // 4. Participant (code, name or registrationId)
+  if (participant?.code.toLowerCase().includes(term)) return true;
+  if (participant?.name.toLowerCase().includes(term)) return true;
   if (entry.registrationId && entry.registrationId.toLowerCase().includes(term)) return true;
 
   // 5. Result status code
@@ -76,8 +92,10 @@ function matchesAuditSearch(
 
 /**
  * `Дневник на действията` — the event's audit trail (`GET /audit-log`,
- * scope `read:audit`), newest first, paged with Зареди още and client-side
- * multi-column search with automatic background fetching of older pages.
+ * scope `read:audit`), newest first, paged with Зареди още. The participant,
+ * actor, action and period filters run on the server (so they cover the whole
+ * trail); the free-text search is client-side over the loaded pages, with
+ * automatic background fetching of older ones.
  *
  * Participant names are resolved from `useEventParticipants` (the admin
  * participants list, `manage:registrations`) — the same cached query the
@@ -90,7 +108,14 @@ export function AuditLogPage() {
   const mayRead = canReadAudit(me.data);
   const mayResolveNames = canManageRegistrations(me.data);
   const participants = useEventParticipants(eventId, mayResolveNames);
+  const actors = useAuditActors(eventId, mayRead && Boolean(eventId));
   const [registrationId, setRegistrationId] = useState("");
+  const [actorSubject, setActorSubject] = useState("");
+  /** An `ACTION_FILTER_OPTIONS` label; "" = every action. */
+  const [actionFilter, setActionFilter] = useState("");
+  /** `yyyy-MM-dd` Sofia calendar days, both inclusive; "" = open-ended. */
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
   // Search input state and debounced query
@@ -99,9 +124,35 @@ export function AuditLogPage() {
   const [autoFetchCount, setAutoFetchCount] = useState(0);
 
   const log = useAuditLog(
-    { eventId, registrationId: registrationId || undefined },
+    {
+      eventId,
+      registrationId: registrationId || undefined,
+      actorSubject: actorSubject || undefined,
+      actions: ACTION_FILTER_OPTIONS.find((o) => o.label === actionFilter)
+        ?.actions,
+      from: fromDay ? sofiaDayStart(fromDay) : undefined,
+      to: toDay ? sofiaDayStart(toDay, 1) : undefined,
+    },
     mayRead && Boolean(eventId),
   );
+  const hasFilters = Boolean(
+    registrationId || actorSubject || actionFilter || fromDay || toDay,
+  );
+
+  /** Applies a server-side filter change and collapses any open details. */
+  const setFilter =
+    (set: (value: string) => void) => (value: string) => {
+      set(value);
+      setExpanded(new Set());
+    };
+  const clearFilters = () => {
+    setRegistrationId("");
+    setActorSubject("");
+    setActionFilter("");
+    setFromDay("");
+    setToDay("");
+    setExpanded(new Set());
+  };
 
   // Debounce search input by 300ms
   useEffect(() => {
@@ -111,25 +162,28 @@ export function AuditLogPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Reset auto-fetch counter when search query or participant filter changes
+  // Reset auto-fetch counter when the search query or a filter changes
   useEffect(() => {
     setAutoFetchCount(0);
-  }, [debouncedQuery, registrationId]);
+  }, [debouncedQuery, registrationId, actorSubject, actionFilter, fromDay, toDay]);
 
-  const nameById = useMemo(() => {
-    const map = new Map<string, string>();
+  const participantById = useMemo(() => {
+    const map = new Map<string, ParticipantLabel>();
     for (const p of participants.data ?? []) {
-      map.set(
-        p.registration.id,
-        p.participant?.name ?? p.registration.code,
-      );
+      map.set(p.registration.id, {
+        code: p.registration.code,
+        name: p.participant?.name ?? p.registration.logtoSubject,
+      });
     }
     return map;
   }, [participants.data]);
 
   const participantOptions = useMemo(
-    () => [...nameById].sort((a, b) => a[1].localeCompare(b[1], "bg")),
-    [nameById],
+    () =>
+      [...participantById].sort((a, b) =>
+        a[1].name.localeCompare(b[1].name, "bg"),
+      ),
+    [participantById],
   );
 
   const entries = useMemo(
@@ -144,10 +198,12 @@ export function AuditLogPage() {
       matchesAuditSearch(
         entry,
         debouncedQuery,
-        entry.registrationId ? nameById.get(entry.registrationId) : undefined,
+        entry.registrationId
+          ? participantById.get(entry.registrationId)
+          : undefined,
       ),
     );
-  }, [entries, debouncedQuery, nameById]);
+  }, [entries, debouncedQuery, participantById]);
 
   // Automatic background fetching of older pages when a search query is active
   useEffect(() => {
@@ -200,47 +256,106 @@ export function AuditLogPage() {
         description="Хронология на всички редакции и действия, извършени от екипа или участниците."
       />
 
-      {/* Toolbar: Search input & Participant selector */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pl-9 pr-8"
-            placeholder="Търсене във всички колони..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              title="Изчистване на търсенето"
-            >
+      {/* Filters: free-text search on top, the server-side filters below */}
+      <div className="mb-4 space-y-3 rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9 pr-8"
+              placeholder="Търсене във всички колони..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                title="Изчистване на търсенето"
+              >
+                <X className="size-4" />
+                <span className="sr-only">Изчистване на търсенето</span>
+              </button>
+            ) : null}
+          </div>
+          {hasFilters ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
               <X className="size-4" />
-              <span className="sr-only">Изчистване на търсенето</span>
-            </button>
+              Изчисти филтрите
+            </Button>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(18rem,1fr)]">
           {mayResolveNames ? (
+            <FilterField label="Участник">
+              <select
+                className={SELECT_CLASS}
+                value={registrationId}
+                onChange={(e) => setFilter(setRegistrationId)(e.target.value)}
+              >
+                <option value="">Всички участници</option>
+                {participantOptions.map(([id, { code, name }]) => (
+                  <option key={id} value={id}>
+                    {`${code} · ${name}`}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+          ) : null}
+          <FilterField label="Извършил">
             <select
-              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              value={registrationId}
-              onChange={(e) => {
-                setRegistrationId(e.target.value);
-                setExpanded(new Set());
-              }}
+              className={SELECT_CLASS}
+              value={actorSubject}
+              onChange={(e) => setFilter(setActorSubject)(e.target.value)}
             >
-              <option value="">Всички участници</option>
-              {participantOptions.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+              <option value="">Всички</option>
+              {(actors.data ?? []).map((actor) => (
+                <option key={actor.subject} value={actor.subject}>
+                  {actor.kind === "service"
+                    ? `${actor.subject} (услуга)`
+                    : (actor.name ?? actor.subject)}
                 </option>
               ))}
             </select>
-          ) : null}
+          </FilterField>
+          <FilterField label="Действие">
+            <select
+              className={SELECT_CLASS}
+              value={actionFilter}
+              onChange={(e) => setFilter(setActionFilter)(e.target.value)}
+            >
+              <option value="">Всички действия</option>
+              {ACTION_FILTER_OPTIONS.map((option) => (
+                <option key={option.label} value={option.label}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          {/* Sofia calendar days, both ends inclusive */}
+          <FilterField label="Период">
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label="От дата"
+                className="min-w-0 flex-1 px-2"
+                value={fromDay}
+                max={toDay || undefined}
+                onChange={(e) => setFilter(setFromDay)(e.target.value)}
+              />
+              <span className="text-muted-foreground">–</span>
+              <Input
+                type="date"
+                aria-label="До дата"
+                className="min-w-0 flex-1 px-2"
+                value={toDay}
+                min={fromDay || undefined}
+                onChange={(e) => setFilter(setToDay)(e.target.value)}
+              />
+            </div>
+          </FilterField>
         </div>
       </div>
 
@@ -270,7 +385,9 @@ export function AuditLogPage() {
           Историята на промените не можа да бъде заредена.
         </p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Няма записи.</p>
+        <p className="text-sm text-muted-foreground">
+          {hasFilters ? "Няма записи за избраните филтри." : "Няма записи."}
+        </p>
       ) : filteredEntries.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           {log.isFetchingNextPage ? (
@@ -343,13 +460,14 @@ export function AuditLogPage() {
                         </TableCell>
                         <TableCell>{actionLabel(entry)}</TableCell>
                         <TableCell>
-                          {entry.registrationId
-                            ? nameById.get(entry.registrationId) ?? (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {entry.registrationId}
-                                </span>
-                              )
-                            : "—"}
+                          {entry.registrationId ? (
+                            <ParticipantCell
+                              registrationId={entry.registrationId}
+                              participant={participantById.get(entry.registrationId)}
+                            />
+                          ) : (
+                            "—"
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -416,5 +534,46 @@ export function AuditLogPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** The Участник cell: the registration code first, then the name. */
+function ParticipantCell({
+  registrationId,
+  participant,
+}: {
+  registrationId: string;
+  participant: ParticipantLabel | undefined;
+}) {
+  if (!participant) {
+    return (
+      <span className="font-mono text-xs text-muted-foreground">
+        {registrationId}
+      </span>
+    );
+  }
+  return (
+    <span>
+      <span className="mr-2 font-mono text-xs text-muted-foreground">
+        {participant.code}
+      </span>
+      {participant.name}
+    </span>
+  );
+}
+
+/** A labelled control in the filter panel; the label names the control. */
+function FilterField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid min-w-0 gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </label>
   );
 }

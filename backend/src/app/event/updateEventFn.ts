@@ -1,5 +1,5 @@
 import type { Event, EventRepository, UpdateEventInput } from "../../core";
-import { slugify, uniqueSlug } from "../../utils/slug";
+import { EventSlugTakenError } from "./createEventFn";
 
 interface Payload {
   id: string;
@@ -16,17 +16,17 @@ export async function updateEventFn(
 ): Promise<Event | null> {
   const { eventRepository } = dependencies;
 
-  // Slugs aren't user-editable: regenerate from the name when it changes,
-  // keeping it unique across other events. Event type is immutable once created.
+  // The slug changes only when the admin sends one (renaming leaves it alone)
+  // and must stay unique across other events. Event type is immutable once created.
   const { eventTypeId: _, ...allowedInput } = payload.input as UpdateEventInput & {
     eventTypeId?: unknown;
   };
   const patch: Partial<Event> = { ...allowedInput };
-  if (allowedInput.name) {
-    patch.slug = await uniqueSlug(slugify(allowedInput.name), async (candidate) => {
-      const clash = await eventRepository.findBySlug(candidate);
-      return clash !== null && clash.id !== payload.id;
-    });
+  if (allowedInput.slug) {
+    const clash = await eventRepository.findBySlug(allowedInput.slug);
+    if (clash && clash.id !== payload.id) {
+      throw new EventSlugTakenError(allowedInput.slug);
+    }
   }
 
   return eventRepository.update(payload.id, patch);

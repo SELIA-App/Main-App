@@ -131,7 +131,7 @@ you only assign roles to **admins** and **service** apps.
 | `manage:boarding` | Bus staff: mark participants aboard a coach. |
 | `manage:arrivals` | Admissioner desk: set arrival status and record badge handovers. |
 | `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
-| `read:audit` | Browse the audit trail of write requests (`GET /audit-log`). |
+| `read:audit` | Browse the audit trail of write requests (`GET /audit-log`) and list who appears in it (`GET /audit-log/actors`). |
 
 (Reading events requires an authenticated principal — no special administrative scope is needed.)
 

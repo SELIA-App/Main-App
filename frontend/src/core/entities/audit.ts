@@ -33,7 +33,21 @@ export interface AuditLogFilter {
   eventId?: string;
   registrationId?: string;
   actorSubject?: string;
+  /** `METHOD route` keys (e.g. `PATCH /registrations/:id`); any of them matches. */
+  actions?: string[];
+  /** Inclusive lower bound on the entry time (ISO). */
+  from?: string;
+  /** Exclusive upper bound on the entry time (ISO). */
+  to?: string;
   /** A `seq` cursor — entries strictly older than it. */
   before?: number;
   limit?: number;
+}
+
+/** Someone who appears in the trail (`GET /audit-log/actors`) — the actor filter's options. */
+export interface AuditActorDto {
+  subject: string;
+  kind: "user" | "service";
+  /** Logto display name; null for services or when the lookup failed. */
+  name: string | null;
 }

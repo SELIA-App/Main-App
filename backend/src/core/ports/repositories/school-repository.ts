@@ -13,6 +13,8 @@ export interface SchoolCity {
 export interface ListSchoolsFilter {
   region?: string;
   city?: string;
+  /** Exact school type, e.g. „профилирана гимназия“. */
+  type?: string;
   search?: string;
   status?: SchoolOperationStatus | "all";
 }

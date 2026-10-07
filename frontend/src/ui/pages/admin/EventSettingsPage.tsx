@@ -107,6 +107,16 @@ export function EventSettingsPage() {
         open={editOpen}
         onOpenChange={setEditOpen}
         event={event ?? null}
+        onSaved={(saved) => {
+          // The URL carries the slug: follow a changed one, or the page loses its event.
+          if (event && saved.slug !== event.slug) {
+            void navigate({
+              to: "/admin/events/$eventSlug/settings",
+              params: { eventSlug: saved.slug },
+              replace: true,
+            });
+          }
+        }}
       />
       <DeleteEventDialog
         event={event}

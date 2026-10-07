@@ -91,10 +91,14 @@ const SAMPLE_CHECKLIST: ChecklistItem[] = [
   { key: "registration", label: "Регистрацията е отворена", done: true },
 ];
 
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
 const SAMPLE_ACTIVITY = [
-  { text: "Иван Петров присъства", when: "преди 2 мин." },
-  { text: "Нова регистрация · Математика", when: "преди 18 мин." },
-  { text: "Мария Георгиева очаква потвърждение", when: "преди 1 ч." },
+  { code: "48213", who: "Иван Петров", what: "присъства", at: minutesAgo(2) },
+  { code: "51907", who: "Нова регистрация", what: "Математика", at: minutesAgo(18) },
+  { code: "30466", who: "Мария Георгиева", what: "очаква потвърждение", at: minutesAgo(60) },
 ];
 
 const STAT_FILTER: Record<string, string | null> = {

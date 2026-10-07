@@ -87,6 +87,21 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 /**
+ * The action filter's options: one per distinct label, carrying every
+ * `METHOD route` key that shares it (the API matches any of them). Sorted by
+ * label.
+ */
+export const ACTION_FILTER_OPTIONS: { label: string; actions: string[] }[] =
+  Object.values(
+    Object.entries(ACTION_LABELS).reduce<
+      Record<string, { label: string; actions: string[] }>
+    >((byLabel, [action, label]) => {
+      (byLabel[label] ??= { label, actions: [] }).actions.push(action);
+      return byLabel;
+    }, {}),
+  ).sort((a, b) => a.label.localeCompare(b.label, "bg"));
+
+/**
  * Returns a human-friendly Bulgarian label for an audit entry.
  * Falls back to a clean Bulgarian method description instead of raw technical codes.
  */

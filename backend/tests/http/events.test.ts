@@ -213,6 +213,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "SELIA IT 2026",
+        slug: "selia-it-2026",
         eventTypeId: TYPE_ID,
         status: "open",
         startsAt: "2026-11-01T00:00:00.000Z",
@@ -270,6 +271,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "SELIA IT 2027",
+        slug: "selia-it-2027",
         eventTypeId: TYPE_ID,
         startsAt: "2027-11-01T00:00:00.000Z",
         endsAt: "2027-11-03T00:00:00.000Z",
@@ -315,9 +317,35 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { event: Event };
     expect(body.event.name).toBe("Renamed Event");
+    // Renaming keeps the slug
+    expect(body.event.slug).toBe("original-name");
     // eventTypeId remains original and was NOT altered
     expect(body.event.eventTypeId).toBe(TYPE_ID);
     expect(events[0]!.eventTypeId).toBe(TYPE_ID);
+  });
+
+  test("POST /api/events validates the slug and refuses one already in use", async () => {
+    const { deps, events } = setupInMemoryEnv();
+    const app = createTestApp(deps);
+    const post = (slug: string) =>
+      app.request("/api/events", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer admin-token",
+        },
+        body: JSON.stringify({
+          name: "SELIA IT 2026",
+          slug,
+          startsAt: "2026-11-01T00:00:00.000Z",
+          endsAt: "2026-11-03T00:00:00.000Z",
+        }),
+      });
+
+    expect((await post("2026 Информатика")).status).toBe(400);
+    expect((await post("2026-informatika")).status).toBe(201);
+    expect((await post("2026-informatika")).status).toBe(409);
+    expect(events).toHaveLength(1);
   });
 
   test("POST /api/events rolls back event creation if category copying fails", async () => {
@@ -377,6 +405,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "Will Fail",
+        slug: "will-fail",
         eventTypeId: TYPE_ID,
         status: "open",
         startsAt: "2026-11-01T00:00:00.000Z",
@@ -402,6 +431,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "Public Stats Event",
+        slug: "public-stats-event",
         eventTypeId: TYPE_ID,
         status: "open",
         startsAt: "2026-11-01T00:00:00.000Z",

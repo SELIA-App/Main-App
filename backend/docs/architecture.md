@@ -82,6 +82,15 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
+of the public routes below) is chosen by the admin — the SPA pre-fills it
+from the name, by convention `година-тип` (e.g. `2026-spring`). `POST
+/events` requires it and `PATCH /events/:id` changes it only when sent;
+renaming an event keeps it. `eventSlugSchema` (core) allows lowercase Latin
+letters, digits and single inner hyphens, never a UUID shape; a slug another
+event uses is a 409. Old slugs are not kept, so changing one breaks existing
+links.
+
 Destructive event deletion is an explicit authorization exception: normal event
 administration uses `manage:events`, while `DELETE /events/:id` requires the
 separate `delete:events` scope. Its request body is validated by the same core
@@ -130,7 +139,10 @@ value, so a field's previous value is the previous entry for the same target.
   transactional.
 
 Read it via `GET /audit-log` (scope `read:audit`), newest first, filterable by
-`eventId`, `registrationId` and `actorSubject`, paged with `before`. Actor
+`eventId`, `registrationId`, `actorSubject`, `action` (`METHOD route`,
+repeatable — any of them matches) and a `from` (inclusive) / `to` (exclusive)
+period, paged with `before`. `GET /audit-log/actors` (same scope) lists the
+distinct actors (optionally of one `eventId`) for the actor filter. Actor
 names are resolved from Logto at read time, never stored.
 
 ### Deletion Guards & Relational Integrity (409 Conflict)

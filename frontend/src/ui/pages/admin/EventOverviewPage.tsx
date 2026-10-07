@@ -3,7 +3,6 @@ import { useCategories } from "@/application/events";
 import { useEventParticipants } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import { isCancelledRegistrationStatus } from "@/core/entities";
-import { formatDateTime } from "@/lib/datetime";
 import {
   AdminOverviewView,
   type ChecklistItem,
@@ -86,10 +85,10 @@ export function EventOverviewPage() {
     )
     .slice(0, 5)
     .map((p) => ({
-      text: `${
-        p.participant?.name ?? p.participant?.username ?? p.registration.code
-      } · регистрация`,
-      when: formatDateTime(p.registration.createdAt),
+      code: p.registration.code,
+      who: p.participant?.name ?? p.registration.logtoSubject,
+      what: "регистрация",
+      at: p.registration.createdAt,
     }));
 
   return (

@@ -62,6 +62,7 @@ export interface UpdateSchoolDto {
 export interface ListSchoolsQuery {
   region?: string;
   city?: string;
+  type?: string;
   search?: string;
   status?: SchoolOperationStatus | "all";
 }

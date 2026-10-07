@@ -11,3 +11,4 @@ export * from "./account-gateway";
 export * from "./accommodation-gateway";
 export * from "./audit-gateway";
 export * from "./empty-accounts-gateway";
+export * from "./system-gateway";

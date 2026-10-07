@@ -35,6 +35,12 @@ export interface OrderByOptions {
 
 export interface QueryOptions {
   constraints?: QueryConstraint[];
+  /**
+   * Rows must also match at least one of these groups (each group's
+   * constraints are AND-ed, the groups OR-ed). Empty or absent = no extra
+   * condition.
+   */
+  anyOf?: QueryConstraint[][];
   pagination?: PaginationOptions;
   orderBy?: OrderByOptions;
   columns?: string[];

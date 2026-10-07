@@ -65,6 +65,7 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
             return { ...entry, id: "a", seq: recorded.length, createdAt: new Date() } as AuditEntry;
           },
           list: async () => [],
+          listActors: async () => [],
         },
         registrationRepository: {
           get: async (id: string) => (id === REG ? { id: REG, eventId: EVENT } : null),

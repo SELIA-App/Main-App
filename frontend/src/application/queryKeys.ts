@@ -13,6 +13,7 @@ export const qk = {
   schoolsQuery: (query?: {
     region?: string;
     city?: string;
+    type?: string;
     search?: string;
     status?: string;
   }) => ["schools", "query", query ?? {}] as const,
@@ -38,6 +39,7 @@ export const qk = {
   subcategoryResults: (eventId: string, subcategoryId: string) =>
     ["events", eventId, "results", "subcategory", subcategoryId] as const,
   me: ["me"] as const,
+  health: ["health"] as const,
   myParticipantCode: ["me", "participant-code"] as const,
   myProfile: ["me", "profile"] as const,
   account: ["account"] as const,
@@ -66,11 +68,19 @@ export const qk = {
     eventId?: string;
     registrationId?: string;
     actorSubject?: string;
+    actions?: string[];
+    from?: string;
+    to?: string;
   }) =>
     [
       "audit-log",
       filter.eventId ?? "all",
       filter.registrationId ?? "all",
       filter.actorSubject ?? "all",
+      filter.actions?.join("|") ?? "all",
+      filter.from ?? "all",
+      filter.to ?? "all",
     ] as const,
+  auditActors: (eventId: string | undefined) =>
+    ["audit-log", "actors", eventId ?? "all"] as const,
 };
