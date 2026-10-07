@@ -8,6 +8,8 @@ import type { CreateCategoryInput } from "./category-gateway";
 
 export interface CreateEventInput {
   name: string;
+  /** Admin-chosen; see `eventSlugSchema` in `@/lib/slug`. */
+  slug: string;
   eventTypeId?: string | null;
   status?: EventDto["status"];
   startsAt: string;
@@ -22,6 +24,8 @@ export interface CreateEventInput {
 
 export interface UpdateEventInput {
   name?: string;
+  /** Changes only when sent — renaming the event keeps it. */
+  slug?: string;
   status?: EventDto["status"];
   startsAt?: string;
   endsAt?: string;

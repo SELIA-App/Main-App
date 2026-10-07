@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useUpdateEvent } from "@/application/events";
 import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
+import { EVENT_SLUG_EXAMPLE, eventSlugSchema } from "@/lib/slug";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ import {
 const editEventSchema = z
   .object({
     name: z.string().trim().min(1, "Името е задължително"),
+    slug: eventSlugSchema,
     status: z.enum(["draft", "open", "closed"]),
     startsAt: z.string().min(1, "Началната дата е задължителна"),
     endsAt: z.string().min(1, "Крайната дата е задължителна"),
@@ -62,6 +64,7 @@ type EditEventFormValues = z.infer<typeof editEventSchema>;
 function toDefaults(event?: EventDto | null): EditEventFormValues {
   return {
     name: event?.name ?? "",
+    slug: event?.slug ?? "",
     status: event?.status ?? "draft",
     startsAt: toDateTimeLocal(event?.startsAt),
     endsAt: toDateTimeLocal(event?.endsAt),
@@ -74,12 +77,15 @@ export interface EditEventDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: EventDto | null;
+  /** Called with the saved event — e.g. to follow a changed slug in the URL. */
+  onSaved?: (event: EventDto) => void;
 }
 
 export function EditEventDialog({
   open,
   onOpenChange,
   event,
+  onSaved,
 }: EditEventDialogProps) {
   const update = useUpdateEvent();
 
@@ -134,6 +140,7 @@ export function EditEventDialog({
         id: currentEvent.id,
         input: {
           name: values.name.trim(),
+          slug: values.slug,
           status: values.status,
           startsAt,
           endsAt,
@@ -142,9 +149,10 @@ export function EditEventDialog({
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           toast.success("Промените са запазени");
           onOpenChange(false);
+          onSaved?.(saved);
         },
         onError: (err) => {
           toast.error(
@@ -182,6 +190,29 @@ export function EditEventDialog({
                   <FormControl>
                     <Input placeholder="SELIA IT 2026" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="slug"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel>Кратък адрес (URL)</FormLabel>
+                  <FormControl>
+                    <Input placeholder={EVENT_SLUG_EXAMPLE} {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    Формат година-тип, напр. {EVENT_SLUG_EXAMPLE}. Само малки
+                    латински букви, цифри и тирета.
+                    {field.value !== currentEvent?.slug ? (
+                      <span className="mt-1 block font-medium text-[var(--warning)]">
+                        Старите линкове към събитието ще спрат да работят.
+                      </span>
+                    ) : null}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

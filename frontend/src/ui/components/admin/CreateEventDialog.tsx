@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { useMe } from "@/application/me";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal } from "@/lib/datetime";
+import { EVENT_SLUG_EXAMPLE, eventSlugSchema, suggestSlug } from "@/lib/slug";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ const NO_COPY = "__no_copy__";
 const createEventSchema = z
   .object({
     name: z.string().trim().min(1, "Името е задължително"),
+    slug: eventSlugSchema,
     eventTypeId: z.string(),
     status: z.enum(["draft", "open", "closed"]).default("draft"),
     startsAt: z.string().min(1, "Началната дата е задължителна"),
@@ -71,6 +73,7 @@ type CreateEventFormValues = z.infer<typeof createEventSchema>;
 
 const defaultValues: CreateEventFormValues = {
   name: "",
+  slug: "",
   eventTypeId: "",
   status: "draft",
   startsAt: "",
@@ -111,9 +114,13 @@ export function CreateEventDialog({
     defaultValues,
   });
 
+  // The slug follows the name until the admin edits it by hand.
+  const slugEdited = useRef(false);
+
   useEffect(() => {
     if (!open) {
       form.reset(defaultValues);
+      slugEdited.current = false;
     }
   }, [open, form]);
 
@@ -152,6 +159,7 @@ export function CreateEventDialog({
     create.mutate(
       {
         name: values.name.trim(),
+        slug: values.slug,
         eventTypeId: values.eventTypeId || null,
         status: values.status,
         startsAt,
@@ -202,8 +210,44 @@ export function CreateEventDialog({
                 <FormItem>
                   <FormLabel>Име</FormLabel>
                   <FormControl>
-                    <Input placeholder="SELIA IT 2026" {...field} />
+                    <Input
+                      placeholder="SELIA IT 2026"
+                      {...field}
+                      onChange={(e) => {
+                        field.onChange(e);
+                        if (!slugEdited.current) {
+                          form.setValue("slug", suggestSlug(e.target.value), {
+                            shouldValidate: form.formState.isSubmitted,
+                          });
+                        }
+                      }}
+                    />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="slug"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Кратък адрес (URL)</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder={EVENT_SLUG_EXAMPLE}
+                      {...field}
+                      onChange={(e) => {
+                        slugEdited.current = true;
+                        field.onChange(e);
+                      }}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Формат година-тип, напр. {EVENT_SLUG_EXAMPLE}. Само малки
+                    латински букви, цифри и тирета.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
