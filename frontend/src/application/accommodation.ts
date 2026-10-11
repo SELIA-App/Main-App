@@ -89,17 +89,17 @@ export interface EventHotelSummary {
  * Do not "simplify" this back into a single unconditional fetch: for three of
  * the four operational roles, that fetch 403s.
  */
-export function useEventHotels(eventId: string): {
+export function useEventHotels(eventId: string, enabled = true): {
   data: EventHotelSummary[] | undefined;
   isLoading: boolean;
   isError: boolean;
   error: unknown;
 } {
-  const me = useMe();
+  const me = useMe(enabled);
   const isAdmin = canManageAccommodation(me.data);
   // Only decide once the principal is known — before that we can't tell which
   // of the two paths below is even safe to fire.
-  const knowsRole = me.isSuccess;
+  const knowsRole = enabled && me.isSuccess;
 
   const catalog = useQuery({
     queryKey: qk.hotelCatalog,

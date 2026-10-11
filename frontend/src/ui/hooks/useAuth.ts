@@ -1,4 +1,6 @@
 import { useLogto } from "@logto/react";
+import { useContext } from "react";
+import { AuthReadinessContext } from "./authReadiness";
 
 const RETURN_KEY = "postLoginRedirect";
 
@@ -8,7 +10,17 @@ const RETURN_KEY = "postLoginRedirect";
  * read by the callback route.
  */
 export function useAuth() {
-  const { isAuthenticated, isLoading, signIn, signOut } = useLogto();
+  const {
+    isAuthenticated,
+    signIn,
+    signOut,
+  } = useLogto();
+  const { initialReady, hasRefreshToken } = useContext(AuthReadinessContext);
+  // The SDK reports an ID-token-only session as authenticated. Without a
+  // refresh token it cannot mint the API token, so offer a fresh login instead
+  // of requesting /api/me anonymously. Ignore its transient token-call loading.
+  const isLoading = !initialReady || (isAuthenticated && hasRefreshToken === null);
+  const canUseApi = isAuthenticated && hasRefreshToken === true;
 
   const rememberReturnTo = (returnTo?: string) => {
     const target =
@@ -31,7 +43,7 @@ export function useAuth() {
 
   const logout = () => signOut(window.location.origin);
 
-  return { isAuthenticated, isLoading, login, register, logout };
+  return { isAuthenticated: canUseApi, isLoading, login, register, logout };
 }
 
 /** Reads and clears the stashed post-login destination. */

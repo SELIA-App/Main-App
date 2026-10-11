@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { LogIn, LogOut } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { LayoutDashboard, LogOut } from "lucide-react";
 import { canScore, useMe } from "@/application/me";
+import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useScoringQueue } from "@/application/scoring";
 import type { ScoringQueueParticipant, ScoringState } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
@@ -43,6 +45,37 @@ export function JudgeScoringPage() {
     label: string;
   } | null>(null);
 
+  const accessScreen = isLoading || (isAuthenticated && me.isLoading) ? (
+    <BackofficeAccessScreen state="loading" />
+  ) : !isAuthenticated ? (
+    <BackofficeAccessScreen
+      state="login"
+      onLogin={() => login(window.location.pathname + window.location.search)}
+    />
+  ) : me.isError ? (
+    <BackofficeAccessScreen
+      state="error"
+      error={me.error}
+      onRetry={() => void me.refetch()}
+      onLogin={() => login(window.location.pathname + window.location.search)}
+      retrying={me.isFetching}
+    />
+  ) : !allowed ? (
+    me.data ? (
+      <BackofficeAccessScreen
+        state="module-denied"
+        moduleId="scoring"
+        principal={me.data}
+      />
+    ) : (
+      <BackofficeAccessScreen state="no-access" />
+    )
+  ) : null;
+
+  if (accessScreen) {
+    return <div className="mx-auto max-w-3xl px-4 py-10">{accessScreen}</div>;
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
@@ -53,42 +86,22 @@ export function JudgeScoringPage() {
           </p>
         </div>
         {isAuthenticated && (
-          <Button variant="ghost" size="sm" onClick={() => logout()}>
-            <LogOut /> Изход
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/" aria-label="Към таблото" title="Към таблото">
+                <LayoutDashboard />
+                <span className="hidden sm:inline">Към таблото</span>
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => logout()}>
+              <LogOut />
+              <span className="hidden sm:inline">Изход</span>
+            </Button>
+          </div>
         )}
       </div>
 
-      {!isAuthenticated ? (
-        <Card className="mx-auto max-w-md">
-          <CardHeader>
-            <CardTitle>Вход за жури</CardTitle>
-            <CardDescription>
-              Влезте с профила си на жури, за да оценявате разпределените към вас участници.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => login()}>
-              <LogIn /> Вход
-            </Button>
-          </CardContent>
-        </Card>
-      ) : isLoading || me.isLoading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-      ) : !allowed ? (
-        <Card className="mx-auto max-w-md border-destructive">
-          <CardHeader>
-            <CardTitle>Нямате права за жури</CardTitle>
-            <CardDescription>
-              В профила ви липсва разрешение <code>manage:scores</code>. Помолете
-              организатор да ви даде роля на жури в Logto.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ) : queue.isLoading ? (
+      {queue.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : queue.data && queue.data.events.length > 0 ? (
         <div className="space-y-6">

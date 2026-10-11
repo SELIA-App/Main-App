@@ -64,10 +64,16 @@ export function ModuleShell() {
         >
           <Link
             to="/"
-            className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary font-black text-primary-foreground"
-            aria-label="SELIA"
+            className="mb-2 flex size-10 items-center justify-center rounded-xl"
+            aria-label="Начало"
+            title="Начало"
           >
-            A
+            <img
+              src="/logo-selia.png"
+              alt=""
+              aria-hidden="true"
+              className="size-10 object-contain"
+            />
           </Link>
           {modules.map(({ to, label, icon: Icon }) => {
             const active = pathname === to || pathname.startsWith(`${to}/`);

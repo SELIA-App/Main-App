@@ -54,7 +54,14 @@ export function useMyRegistrations(enabled = true) {
     );
 
   const isLoading = events.isLoading || myRegs.isLoading;
-  return { data, isLoading };
+  const status: "pending" | "error" | "success" =
+    events.isError || myRegs.isError
+      ? "error"
+      : events.isSuccess && myRegs.isSuccess
+        ? "success"
+        : "pending";
+
+  return { data, isLoading, status, refetch: myRegs.refetch };
 }
 
 export function useMyRegistration(eventId: string | undefined, enabled = true) {

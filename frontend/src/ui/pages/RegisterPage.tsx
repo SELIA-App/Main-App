@@ -38,6 +38,7 @@ import { gateways } from '../../services/container';
 import { useMyProfile } from '@/application/me';
 import { Skeleton } from '../components/ui/skeleton';
 import { ApiError } from '@/infrastructure/http/apiClient';
+import { getRegistrationRouteState } from './register/registrationRouteState';
 
 type ValidationIssue = {
   path?: Array<string | number>;
@@ -59,7 +60,9 @@ export function RegisterPage() {
   const isValidUuid = UUID_REGEX.test(eventId);
   const myRegs = useMyRegistrations(isAuthenticated);
 
-  const selectedEvent = isValidUuid ? (events.data ?? []).find(ev => ev.id === eventId) : null;
+  const selectedEvent = isValidUuid
+    ? (events.data ?? []).find(ev => ev.id === eventId) ?? null
+    : null;
 
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
@@ -70,31 +73,31 @@ export function RegisterPage() {
   const existing = isAuthenticated
     ? (myRegs.data.find(r => r.event.id === eventId)?.registration ?? null)
     : null;
+  const routeState = getRegistrationRouteState({
+    isAuthLoading,
+    isAuthenticated,
+    eventsStatus: events.status,
+    registrationsStatus: myRegs.status,
+    selectedEvent,
+    hasExistingRegistration: existing !== null,
+    now: Date.now(),
+  });
+
   useEffect(() => {
-    if (eventId && existing) {
+    if (routeState === 'existing') {
       navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
       return;
     }
 
-    if (!events.isLoading && !myRegs.isLoading) {
-      if (!isValidUuid || !selectedEvent) {
-        toast.error('Събитието не съществува или регистрацията не е активна.');
-        navigate({ to: '/me', replace: true });
-        return;
-      }
-
-      if (
-        selectedEvent.status !== 'open' ||
-        Date.now() < new Date(selectedEvent.registrationOpensAt!).getTime() ||
-        Date.now() > new Date(selectedEvent.registrationClosesAt!).getTime()
-      ) {
-        toast.error('Регистрацията за това събитие не е активна.');
-        navigate({ to: '/me', replace: true });
-      }
+    if (routeState === 'missing' || routeState === 'closed') {
+      toast.error(routeState === 'missing'
+        ? 'Събитието не съществува или регистрацията не е активна.'
+        : 'Регистрацията за това събитие не е активна.');
+      navigate({ to: '/me', replace: true });
     }
-  }, [eventId, isValidUuid, selectedEvent, existing, events.isLoading, myRegs.isLoading, navigate]);
+  }, [eventId, routeState, navigate]);
 
-  if (events.isLoading || myRegs.isLoading) {
+  if (routeState === 'loading' || routeState === 'existing') {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='registration-page space-y-8 max-w-3xl mx-auto py-8'>
@@ -112,16 +115,32 @@ export function RegisterPage() {
     );
   }
 
-  if (!isValidUuid || !selectedEvent) {
+  if (routeState === 'error') {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='registration-page max-w-md mx-auto py-16 text-center' role='alert'>
+          <h2 className='text-2xl font-bold tracking-tight'>Не успяхме да заредим регистрацията</h2>
+          <p className='mt-3 text-muted-foreground'>Проверете връзката си и опитайте отново.</p>
+          <Button className='mt-6' onClick={() => void Promise.all([events.refetch(), myRegs.refetch()])}>
+            Опитай отново
+          </Button>
+        </div>
+      </RegistrationLayout>
+    );
+  }
+
+  if (routeState === 'missing' || routeState === 'closed') {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='registration-page space-y-8 max-w-md mx-auto py-16 text-center'>
           <div className='space-y-3'>
             <h2 className='text-2xl font-bold tracking-tight'>
-              Събитието не е намерено
+              {routeState === 'missing' ? 'Събитието не е намерено' : 'Регистрацията не е активна'}
             </h2>
             <p className='text-muted-foreground'>
-              Събитието не съществува или регистрацията за него в момента не е активна.
+              {routeState === 'missing'
+                ? 'Събитието не съществува.'
+                : 'Регистрацията за това събитие в момента не е активна.'}
             </p>
           </div>
           <Button onClick={() => navigate({ to: '/me', replace: true })}>
@@ -143,7 +162,7 @@ export function RegisterPage() {
           />
         </div>
 
-        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent.name} />
+        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent!.name} />
       </div>
     </RegistrationLayout>
   );

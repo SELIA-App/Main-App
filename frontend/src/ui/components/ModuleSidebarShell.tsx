@@ -1,6 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, ChevronsUpDown, LogIn, LogOut } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronsUpDown,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+} from "lucide-react";
 import { useMyProfile } from "@/application/me";
 import { useHealth } from "@/application/system";
 import { formatSofiaDateTime } from "@/lib/datetime";
@@ -15,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Separator } from "./ui/separator";
+import { Button } from "./ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -53,6 +60,8 @@ export function ModuleSidebarShell({
   /** Everything right of the sidebar, below the top bar. */
   children: ReactNode;
 }) {
+  const { isAuthenticated, logout } = useAuth();
+
   return (
     <SidebarProvider>
       <CloseMobileOnNavigate />
@@ -81,6 +90,26 @@ export function ModuleSidebarShell({
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <span className="truncate text-sm font-semibold">{title}</span>
+          {isAuthenticated ? (
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3">
+                <Link to="/" aria-label="Към таблото" title="Към таблото">
+                  <LayoutDashboard className="size-4" />
+                  <span className="hidden sm:inline">Към таблото</span>
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => logout()}
+                aria-label="Изход"
+              >
+                <LogOut className="size-4" />
+                <span className="hidden sm:inline">Изход</span>
+              </Button>
+            </div>
+          ) : null}
         </header>
         {children}
       </SidebarInset>

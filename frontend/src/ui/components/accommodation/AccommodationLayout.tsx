@@ -1,18 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LogIn, LogOut, Menu } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu } from "lucide-react";
 import { useMe, useMyProfile } from "@/application/me";
 import { useEventHotels } from "@/application/accommodation";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import type { Principal } from "@/core/entities";
+import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useAuth } from "@/ui/hooks/useAuth";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/ui/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -148,6 +143,16 @@ function MobileNav({
             <p className="px-3 pb-2 text-sm text-muted-foreground">{userName}</p>
           ) : null}
           <Button
+            asChild
+            type="button"
+            variant="ghost"
+            className="min-h-11 w-full justify-start"
+          >
+            <Link to="/">
+              <LayoutDashboard /> Към таблото
+            </Link>
+          </Button>
+          <Button
             type="button"
             variant="ghost"
             className="min-h-11 w-full justify-start"
@@ -215,13 +220,19 @@ function MobileNavLink({
  * way to sign in — this module has no other auth gate anywhere.
  */
 export function AccommodationLayout() {
-  const { isAuthenticated, login, logout } = useAuth();
-  const { eventSlug, event, isLoading } = useOperationalEvent();
+  const {
+    isAuthenticated,
+    isLoading: isAuthLoading,
+    login,
+    logout,
+  } = useAuth();
   const me = useMe(isAuthenticated);
-  const profile = useMyProfile(isAuthenticated);
-  const hotels = useEventHotels(event?.id ?? "");
   const p = me.data;
   const authorized = isAuthenticated && canSeeAccommodation(p);
+  const canLoadModule = authorized && !me.isLoading && !me.isError;
+  const { eventSlug, event, isLoading } = useOperationalEvent(canLoadModule);
+  const profile = useMyProfile(canLoadModule);
+  const hotels = useEventHotels(event?.id ?? "", canLoadModule);
 
   const hotelItems = [
     ...(hotels.data ?? []).map((h) => ({ id: h.id, name: h.name })),
@@ -422,23 +433,30 @@ export function AccommodationLayout() {
                 <span className="hidden max-w-[12rem] truncate text-sm text-muted-foreground lg:inline">
                   {profile.data?.name ?? ""}
                 </span>
-                {/* Sign-out lives in the drawer on small screens; repeating it
-                    in the bar costs the width the logo needs. */}
                 <Button
-                  type="button"
+                  asChild
                   variant="ghost"
                   size="sm"
-                  className="hidden lg:inline-flex"
-                  onClick={() => logout()}
+                  className="shrink-0 px-2 sm:px-3"
                 >
-                  <LogOut /> Изход
+                  <Link to="/" aria-label="Към таблото" title="Към таблото">
+                    <LayoutDashboard />
+                    <span className="hidden sm:inline">Към таблото</span>
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 px-2 sm:px-3"
+                  onClick={() => logout()}
+                  aria-label="Изход"
+                >
+                  <LogOut />
+                  <span className="hidden sm:inline">Изход</span>
                 </Button>
               </>
-            ) : (
-              <Button type="button" size="sm" onClick={() => login()}>
-                <LogIn /> Вход
-              </Button>
-            )}
+            ) : null}
           </div>
         </div>
       </header>
@@ -447,9 +465,12 @@ export function AccommodationLayout() {
         <AccommodationGate
           authenticated={isAuthenticated}
           authorized={authorized}
-          loading={me.isLoading}
+          loading={isAuthLoading || (isAuthenticated && me.isLoading)}
+          error={isAuthenticated && me.isError ? me.error : undefined}
+          principal={p}
           onSignIn={() => login()}
-          onSignOut={() => logout()}
+          onRetry={() => void me.refetch()}
+          retrying={me.isFetching}
         >
           <Outlet />
         </AccommodationGate>
@@ -469,78 +490,52 @@ function AccommodationGate({
   authenticated,
   authorized,
   loading,
+  error,
+  principal,
   onSignIn,
-  onSignOut,
+  onRetry,
+  retrying,
   children,
 }: {
   authenticated: boolean;
   authorized: boolean;
   loading: boolean;
+  error: unknown;
+  principal: Principal | undefined;
   onSignIn: () => void;
-  onSignOut: () => void;
+  onRetry: () => void;
+  retrying: boolean;
   children: ReactNode;
 }) {
-  if (!authenticated) {
-    return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle>Вход за оператори</CardTitle>
-          <CardDescription>
-            Този раздел е достъпен само за служители с оперативна роля —
-            настаняване, стаи, автобус или регистратура. Влезте с работния си
-            акаунт, за да продължите.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button type="button" onClick={onSignIn}>
-            <LogIn /> Вход
-          </Button>
-        </CardContent>
-      </Card>
-    );
+  if (loading) {
+    return <BackofficeAccessScreen state="loading" />;
   }
 
-  if (loading) {
+  if (!authenticated) {
+    return <BackofficeAccessScreen state="login" onLogin={onSignIn} />;
+  }
+
+  if (error) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-64 w-full" />
-      </div>
+      <BackofficeAccessScreen
+        state="error"
+        error={error}
+        onRetry={onRetry}
+        onLogin={onSignIn}
+        retrying={retrying}
+      />
     );
   }
 
   if (!authorized) {
-    return (
-      <Card className="mx-auto max-w-md border-destructive">
-        <CardHeader>
-          <CardTitle>Нямате оперативни права</CardTitle>
-          <CardDescription>
-            Акаунтът Ви е удостоверен, но в текущата сесия няма нито една от
-            ролите за този модул (настаняване, стаи, автобус, регистратура).
-            <br />
-            <br />
-            <strong>Ако правата Ви са били добавени току-що</strong>, излезте и
-            влезте отново — правата се вписват в токена при вход, така че
-            текущата сесия още не ги вижда. Ако и след това виждате това
-            съобщение, ролята Ви трябва да бъде зададена в Logto.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-4">
-          {/*
-            Sign-out is the actionable control here, not an afterthought: the
-            most common cause of this screen is a token minted before the role
-            was granted, and only a fresh sign-in re-mints it. A refresh-token
-            grant cannot add scopes the original authorization never requested.
-          */}
-          <Button type="button" onClick={onSignOut}>
-            <LogOut className="mr-2 h-4 w-4" />
-            Излез и влез отново
-          </Button>
-          <Link to="/" className="text-sm text-primary hover:underline">
-            Към началната страница
-          </Link>
-        </CardContent>
-      </Card>
+    return principal ? (
+      <BackofficeAccessScreen
+        state="module-denied"
+        moduleId="accommodation"
+        principal={principal}
+      />
+    ) : (
+      <BackofficeAccessScreen state="no-access" />
     );
   }
 
