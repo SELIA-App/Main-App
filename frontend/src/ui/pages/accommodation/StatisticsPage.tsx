@@ -35,9 +35,6 @@ import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
 
-/** Explicit unknown buckets, matching the page's existing convention (`Без
- * автобус`, city's `Неуточнен`) rather than silently dropping a row. */
-const NO_SIZE = "Без размер";
 const NO_DIET = "Неуточнена";
 
 /** Unspecified-settlement bucket, matching the sibling cards' convention of
@@ -511,9 +508,6 @@ function HotelSection({
                 {TSHIRT_SIZES.map((size) => (
                   <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
                 ))}
-                {sizes.unspecified.total > 0 && (
-                  <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
-                )}
               </dl>
             </StatCard>
 
@@ -977,36 +971,17 @@ function EventSummary({
 
   const maleSizes = shirtSizes.get("male")!;
   const femaleSizes = shirtSizes.get("female")!;
-  const unspecifiedSizes = shirtSizes.get("unspecified")!;
 
-  const unspecifiedTotal =
-    (maleSizes.get("unspecified") ?? 0) +
-    (femaleSizes.get("unspecified") ?? 0) +
-    (unspecifiedSizes.get("unspecified") ?? 0);
-
-  const tshirtRows = [
-    ...TSHIRT_SIZES.map((size) => {
-      const male = maleSizes.get(size) ?? 0;
-      const female = femaleSizes.get(size) ?? 0;
-      const unspecified = unspecifiedSizes.get(size) ?? 0;
-      return {
-        label: TSHIRT_LABELS[size],
-        total: male + female + unspecified,
-        male,
-        female,
-      };
-    }),
-    ...(unspecifiedTotal > 0
-      ? [
-          {
-            label: NO_SIZE,
-            total: unspecifiedTotal,
-            male: maleSizes.get("unspecified") ?? 0,
-            female: femaleSizes.get("unspecified") ?? 0,
-          },
-        ]
-      : []),
-  ];
+  const tshirtRows = TSHIRT_SIZES.map((size) => {
+    const male = maleSizes.get(size) ?? 0;
+    const female = femaleSizes.get(size) ?? 0;
+    return {
+      label: TSHIRT_LABELS[size],
+      total: male + female,
+      male,
+      female,
+    };
+  });
 
   return (
     <section className="space-y-6 border-b border-border pb-6">
@@ -1058,7 +1033,7 @@ function EventSummary({
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Тениски</h3>
             <span className="text-sm font-semibold text-muted-foreground">
-              Общо {(shirtTotals.get("male") ?? 0) + (shirtTotals.get("female") ?? 0) + (shirtTotals.get("unspecified") ?? 0)}
+              Общо {(shirtTotals.get("male") ?? 0) + (shirtTotals.get("female") ?? 0)}
             </span>
           </div>
           <div className="mt-2 overflow-hidden rounded-r-lg border border-l-0 border-border bg-card">
@@ -1099,11 +1074,6 @@ function EventSummary({
               </tbody>
             </table>
           </div>
-          {(shirtTotals.get("unspecified") ?? 0) > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Без избран вид тениска: {shirtTotals.get("unspecified")}
-            </p>
-          )}
         </div>
       </div>
       <div className="border-l-2 border-primary/70 pl-4">
@@ -1564,19 +1534,13 @@ function Row({ label, value }: { label: string; value: number }) {
  * when every row's gender is unspecified (see `tshirtBreakdown`'s comment).
  */
 function SizeRow({ label, bucket }: { label: string; bucket: SizeBucket }) {
-  const details = [
-    `М: ${bucket.male}`,
-    `Ж: ${bucket.female}`,
-    ...(bucket.unspecified > 0 ? [`Неуточнен: ${bucket.unspecified}`] : []),
-  ].join(", ");
-
   return (
     <div className="flex justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium">
         {bucket.total}{" "}
         <span className="font-normal text-muted-foreground">
-          ({details})
+          (М: {bucket.male}, Ж: {bucket.female})
         </span>
       </dd>
     </div>
