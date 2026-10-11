@@ -337,8 +337,6 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
 
   return (
     <div className="space-y-8">
-      <PageTitle>Статистики</PageTitle>
-
       <EventSummary
         rows={all}
         fullById={fullById}
@@ -1011,13 +1009,11 @@ function EventSummary({
   ];
 
   return (
-    <section className="space-y-6 border-y border-border pb-6">
+    <section className="space-y-6 border-b border-border pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl text-foreground">
-            Обобщение за събитието
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <PageTitle>Статистика</PageTitle>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Най-важните оперативни данни на едно място
           </p>
         </div>
