@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogIn } from "lucide-react";
 import { useEvents } from "@/application/events";
-import { Button } from "@/ui/components/ui/button";
+import { useMe } from "@/application/me";
+import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
+import { canSeeAccommodation } from "@/ui/components/accommodation/scopes";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/card";
-import { EmptyState } from "@/ui/components/ui/empty-state";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useAuth } from "@/ui/hooks/useAuth";
@@ -19,31 +19,60 @@ import { useAuth } from "@/ui/hooks/useAuth";
  * event staff work this console against day-of is the one marked `"open"`.
  */
 export function EventPickerPage() {
-  const { isAuthenticated, login } = useAuth();
-  const events = useEvents(isAuthenticated);
+  const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
+  const me = useMe(isAuthenticated);
+  const canEnterModule = isAuthenticated && canSeeAccommodation(me.data);
+  const events = useEvents(
+    canEnterModule && !me.isLoading && !me.isError,
+  );
   const navigate = useNavigate();
   const open = (events.data ?? []).filter((e) => e.status === "open");
+  const soleOpenEventSlug = open.length === 1 ? open[0].slug : undefined;
 
   useEffect(() => {
-    if (open.length === 1) {
+    if (soleOpenEventSlug) {
       navigate({
         to: "/accommodation/$eventSlug",
-        params: { eventSlug: open[0].slug },
+        params: { eventSlug: soleOpenEventSlug },
         replace: true,
       });
     }
-  }, [open, navigate]);
+  }, [soleOpenEventSlug, navigate]);
+
+  if (isAuthLoading || (isAuthenticated && me.isLoading)) {
+    return <BackofficeAccessScreen state="loading" />;
+  }
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-12">
-        <EmptyState
-          icon={LogIn}
-          title="Влезте в акаунта си"
-          description="За да достъпите оперативната конзола за настаняване и логистика, влезте в акаунта си."
-          action={<Button onClick={() => login("/accommodation")}>Вход</Button>}
-        />
-      </div>
+      <BackofficeAccessScreen
+        state="login"
+        onLogin={() => login("/accommodation")}
+      />
+    );
+  }
+
+  if (me.isError) {
+    return (
+      <BackofficeAccessScreen
+        state="error"
+        error={me.error}
+        onRetry={() => void me.refetch()}
+        onLogin={() => login("/accommodation")}
+        retrying={me.isFetching}
+      />
+    );
+  }
+
+  if (!canEnterModule) {
+    return me.data ? (
+      <BackofficeAccessScreen
+        state="module-denied"
+        moduleId="accommodation"
+        principal={me.data}
+      />
+    ) : (
+      <BackofficeAccessScreen state="no-access" />
     );
   }
 

@@ -11,7 +11,7 @@ import { useEvents } from "./events";
  * than `useScopedEvent`, which reads the admin-only list and would fail for the
  * hotel/bus/admissioner roles this module exists to serve.
  */
-export function useOperationalEvent(): {
+export function useOperationalEvent(enabled = true): {
   eventSlug: string;
   eventId: string;
   event: EventDto | undefined;
@@ -19,7 +19,7 @@ export function useOperationalEvent(): {
 } {
   const { isAuthenticated } = useAuth();
   const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
-  const events = useEvents(isAuthenticated);
+  const events = useEvents(isAuthenticated && enabled);
   const event = (events.data ?? []).find(
     (e) => e.slug === eventSlug || e.id === eventSlug,
   );

@@ -1,22 +1,13 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import {
-  Calendar,
-  GraduationCap,
-  Hotel,
-  Layers,
-  LogIn,
-  UserX,
-} from "lucide-react";
+import { Calendar, GraduationCap, Hotel, Layers, UserX } from "lucide-react";
 import { isAdmin, isOrganizer, useMe } from "@/application/me";
 import { canManageAccommodation } from "./accommodation/scopes";
 import { useAuth } from "../hooks/useAuth";
-import { DemoBanner } from "./DemoBanner";
 import { ModuleSidebarShell } from "./ModuleSidebarShell";
-import { Button } from "./ui/button";
+import { BackofficeAccessScreen } from "./BackofficeAccessScreen";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -27,7 +18,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "./ui/sidebar";
-import { Skeleton } from "./ui/skeleton";
 
 const NAV: {
   to: string;
@@ -71,7 +61,7 @@ const NAV: {
 ];
 
 export function AdminLayout() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const me = useMe(isAuthenticated);
   const authorized = isAuthenticated && isAdmin(me.data);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -79,6 +69,44 @@ export function AdminLayout() {
   const canManageSchools = isOrganizer(me.data);
   const isHotelsPage = pathname.startsWith("/admin/hotels");
   const canManageHotels = canManageAccommodation(me.data);
+  const accessScreen = isAuthLoading ? (
+    <BackofficeAccessScreen state="loading" />
+  ) : !isAuthenticated ? (
+    <BackofficeAccessScreen
+      state="login"
+      onLogin={() => login(window.location.pathname + window.location.search)}
+    />
+  ) : me.isLoading ? (
+    <BackofficeAccessScreen state="loading" />
+  ) : me.isError ? (
+    <BackofficeAccessScreen
+      state="error"
+      error={me.error}
+      onRetry={() => void me.refetch()}
+      onLogin={() => login(window.location.pathname + window.location.search)}
+      retrying={me.isFetching}
+    />
+  ) : !authorized ? (
+    me.data ? (
+      <BackofficeAccessScreen
+        state="module-denied"
+        moduleId="admin"
+        principal={me.data}
+      />
+    ) : (
+      <BackofficeAccessScreen state="no-access" />
+    )
+  ) : null;
+
+  if (accessScreen) {
+    return (
+      <>
+        <main className="px-4 py-8 lg:px-8">
+          <div className="mx-auto w-full max-w-6xl">{accessScreen}</div>
+        </main>
+      </>
+    );
+  }
 
   return (
     <ModuleSidebarShell
@@ -107,40 +135,9 @@ export function AdminLayout() {
         ) : null
       }
     >
-      <DemoBanner />
       <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
         <div className="mx-auto w-full max-w-6xl min-w-0">
-          {!isAuthenticated ? (
-            <Card className="max-w-md">
-              <CardHeader>
-                <CardTitle>Вход за администратори</CardTitle>
-                <CardDescription>
-                  Тази секция изисква автентикация с администраторски профил.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => void login()}>
-                  <LogIn className="mr-2 h-4 w-4" />
-                  Вход с Logto
-                </Button>
-              </CardContent>
-            </Card>
-          ) : me.isLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-8 w-48" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : !authorized ? (
-            <Card className="max-w-md">
-              <CardHeader>
-                <CardTitle>Нямате достъп</CardTitle>
-                <CardDescription>
-                  Профилът ви няма администраторски права. Свържете се с
-                  организаторите, ако смятате, че това е грешка.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ) : isSchoolsPage && !canManageSchools ? (
+          {isSchoolsPage && !canManageSchools ? (
             <Card className="max-w-md">
               <CardHeader>
                 <CardTitle>Нямате достъп</CardTitle>

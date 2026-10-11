@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { LogtoProvider, useLogto } from '@logto/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
@@ -13,15 +13,36 @@ import { OfflineOverlay } from '@/ui/components/OfflineOverlay';
 import { Toaster } from '@/ui/components/ui/sonner';
 import { TooltipProvider } from '@/ui/components/ui/tooltip';
 import { useAuth } from './ui/hooks/useAuth';
+import { AuthReadinessContext } from './ui/hooks/authReadiness';
 
 /** Bridges the Logto SDK's token into the framework-agnostic API client. */
-function AuthBridge() {
-  const { getAccessToken, getIdTokenClaims, isAuthenticated, isLoading } =
+function AuthBridge({ children }: { children: ReactNode }) {
+  const { getAccessToken, getIdTokenClaims, getRefreshToken, isAuthenticated, isLoading } =
     useLogto();
+  const [initialAuthReady, setInitialAuthReady] = useState(false);
+  const [hasRefreshToken, setHasRefreshToken] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!isLoading) setInitialAuthReady(true);
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (!initialAuthReady || !isAuthenticated) return;
+    let active = true;
+    // Logto's isAuthenticated only checks for an ID token. A stale ID token
+    // without a refresh token cannot produce the API-resource token needed by
+    // /api/me, and would otherwise result in a misleading 401 after login.
+    getRefreshToken().then((token) => {
+      if (active) setHasRefreshToken(Boolean(token));
+    });
+    return () => {
+      active = false;
+    };
+  }, [getRefreshToken, initialAuthReady, isAuthenticated]);
 
   // Link PostHog sessions/errors to the Logto user (no-op when disabled).
   useEffect(() => {
-    if (isLoading) return;
+    if (!initialAuthReady) return;
     if (!isAuthenticated) {
       identifyUser(undefined);
       return;
@@ -29,9 +50,11 @@ function AuthBridge() {
     getIdTokenClaims()
       .then((claims) => identifyUser(claims?.sub))
       .catch(() => {});
-  }, [getIdTokenClaims, isAuthenticated, isLoading]);
+  }, [getIdTokenClaims, isAuthenticated, initialAuthReady]);
 
-  useEffect(() => {
+  // Install the token source before route queries (including /api/me) start.
+  // A passive effect here races with the first authenticated query after login.
+  useLayoutEffect(() => {
     setApiTokenProvider(async () => {
       if (!isAuthenticated) return undefined;
       try {
@@ -52,7 +75,11 @@ function AuthBridge() {
     });
   }, [getAccessToken, isAuthenticated]);
 
-  return null;
+  return (
+    <AuthReadinessContext.Provider value={{ initialReady: initialAuthReady, hasRefreshToken }}>
+      {children}
+    </AuthReadinessContext.Provider>
+  );
 }
 
 function RouterWrapper() {
@@ -65,8 +92,9 @@ export default function App() {
     <LogtoProvider config={logtoConfig}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AuthBridge />
-          <RouterWrapper />
+          <AuthBridge>
+            <RouterWrapper />
+          </AuthBridge>
           <OfflineOverlay />
           <Toaster position='top-right' richColors />
         </TooltipProvider>
