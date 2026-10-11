@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ArrowRight, BedDouble, LogOut, Scale, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { hasBackofficeAccess } from "@/ui/lib/backofficeModules";
+import { getAccessibleBackofficeModules } from "@/ui/lib/backofficeModules";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useMe } from "@/application/me";
 import { Logo } from "../components/Logo";
@@ -13,6 +13,8 @@ import { Button } from "../components/ui/button";
 export function HomePage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const me = useMe(isAuthenticated);
+  const accessibleModules = getAccessibleBackofficeModules(me.data);
+  const accessibleModuleIds = new Set(accessibleModules.map(({ id }) => id));
 
   if (isAuthLoading) {
     return <AccessHomeFrame><BackofficeAccessScreen state="loading" contained /></AccessHomeFrame>;
@@ -41,38 +43,44 @@ export function HomePage() {
       </AccessHomeFrame>
     );
   }
-  if (!hasBackofficeAccess(me.data)) {
+  if (accessibleModules.length === 0) {
     return <AccessHomeFrame><BackofficeAccessScreen state="no-access" contained /></AccessHomeFrame>;
   }
 
   return (
     <HomeFrame>
-      <div className="grid gap-5 md:grid-cols-2">
-        <ModuleCard
-          to="/scoring"
-          title="Оценяване"
-          description="Оперативната конзола за оценяване на участниците."
-          icon={Scale}
-          tone="blue"
-          action="Отвори модула"
-        />
-        <ModuleCard
-          to="/admin"
-          title="Административен панел"
-          description="Събития, категории, участници и настройки за организаторите."
-          icon={ShieldCheck}
-          tone="dark"
-          action="Отвори конзолата"
-        />
-        <ModuleCard
-          to="/accommodation"
-          title="Настаняване и логистика"
-          description="Регистратура, автобуси, хотели, групи и стаи за оперативния екип."
-          icon={BedDouble}
-          tone="green"
-          action="Отвори модула"
-          wide
-        />
+      <div className={`grid gap-5 ${accessibleModules.length === 1 ? "mx-auto w-full max-w-2xl" : "md:grid-cols-2"}`}>
+        {accessibleModuleIds.has("scoring") ? (
+          <ModuleCard
+            to="/scoring"
+            title="Оценяване"
+            description="Оперативната конзола за оценяване на участниците."
+            icon={Scale}
+            tone="blue"
+            action="Отвори модула"
+          />
+        ) : null}
+        {accessibleModuleIds.has("admin") ? (
+          <ModuleCard
+            to="/admin"
+            title="Административен панел"
+            description="Събития, категории, участници и настройки за организаторите."
+            icon={ShieldCheck}
+            tone="dark"
+            action="Отвори конзолата"
+          />
+        ) : null}
+        {accessibleModuleIds.has("accommodation") ? (
+          <ModuleCard
+            to="/accommodation"
+            title="Настаняване и логистика"
+            description="Регистратура, автобуси, хотели, групи и стаи за оперативния екип."
+            icon={BedDouble}
+            tone="green"
+            action="Отвори модула"
+            wide={accessibleModules.length === 3}
+          />
+        ) : null}
       </div>
     </HomeFrame>
   );
@@ -132,8 +140,8 @@ function HomeFrame({
               Изберете модул
             </h1>
             <Lead className="mx-auto max-w-xl text-base">
-              Всяка работна област е на едно място. Отворете модула, който
-              ви трябва.
+              Тук са само модулите, до които имате достъп. Отворете този,
+              който ви трябва.
             </Lead>
           </div>
         </header>
