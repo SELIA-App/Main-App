@@ -123,8 +123,8 @@ you only assign roles to **admins** and **service** apps.
 | `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`, incl. the attendance and certificate flags); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
-| `manage:scores` | Create/update scores (judges). |
+| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
+| `manage:scores` | Create/update scores and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory (incl. copying an event's hotels and rooms from another event, `POST /events/:eventId/hotels/copy-from/:sourceEventId`), travel groups, run and commit placement. |
 | `manage:accommodation:rooms` | Hotel reception: create rooms and set who sleeps in them. |
@@ -143,6 +143,9 @@ token's `scope` claim (`requireScopes(...)`) and self-registration uses
 the allowlist. So a newly-added route is protected unless it is deliberately
 listed as public. All in `src/http/middleware/auth-middleware.ts`
 (`createAuthentication`, `createAuthGate`, `requireScopes`, `requireUser`).
+The separate `/ws/scoring` upgrade performs the equivalent token verification
+and `manage:scores` check before accepting a socket; the browser passes the
+API-resource access token in the `selia-scoring` WebSocket subprotocol handshake.
 
 ## 3. Roles → scope mapping
 

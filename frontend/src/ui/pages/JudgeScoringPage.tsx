@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { LayoutDashboard, LogOut } from "lucide-react";
 import { canScore, useMe } from "@/application/me";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
-import { useScoringQueue } from "@/application/scoring";
+import { useScoringQueue, useScoringRealtime } from "@/application/scoring";
 import type {
   ScoringQueueEvent,
   ScoringQueueParticipant,
@@ -43,6 +43,7 @@ export function JudgeScoringPage() {
   const me = useMe(isAuthenticated);
   const allowed = isAuthenticated && canScore(me.data);
   const queue = useScoringQueue(allowed);
+  const realtime = useScoringRealtime(allowed);
 
   const [scoring, setScoring] = useState<{
     id: string;
@@ -113,12 +114,16 @@ export function JudgeScoringPage() {
             <EventQueueCard
               key={event.eventId}
               event={event}
-              onScore={(participant) =>
+              activeScorers={realtime.activeScorers}
+              onScore={(participant) => {
+                if (participant.state !== "finished") {
+                  realtime.startScoring(participant.registrationId);
+                }
                 setScoring({
                   id: participant.registrationId,
                   label: `#${participant.code}`,
-                })
-              }
+                });
+              }}
             />
           ))}
         </div>
@@ -134,7 +139,13 @@ export function JudgeScoringPage() {
         registrationId={scoring?.id ?? null}
         participantLabel={scoring?.label}
         onOpenChange={(open) => {
-          if (!open) setScoring(null);
+          if (!open && scoring) {
+            realtime.stopScoring(scoring.id);
+            setScoring(null);
+          }
+        }}
+        onFinished={() => {
+          if (scoring) realtime.markScored(scoring.id);
         }}
       />
     </div>
@@ -144,9 +155,11 @@ export function JudgeScoringPage() {
 function EventQueueCard({
   event,
   onScore,
+  activeScorers,
 }: {
   event: ScoringQueueEvent;
   onScore: (participant: ScoringQueueParticipant) => void;
+  activeScorers: Map<string, number>;
 }) {
   const graded = event.participants.filter(
     (p) => p.state === "finished" || p.capacityReached,
@@ -173,12 +186,14 @@ function EventQueueCard({
           participants={pending}
           emptyMessage="Всички участници са оценени."
           onScore={onScore}
+          activeScorers={activeScorers}
         />
         <QueueSection
           title="Вече оценени"
           participants={graded}
           emptyMessage="Все още няма оценени участници."
           onScore={onScore}
+          activeScorers={activeScorers}
           graded
         />
       </CardContent>
@@ -192,13 +207,20 @@ function QueueSection({
   emptyMessage,
   onScore,
   graded = false,
+  activeScorers,
 }: {
   title: string;
   participants: ScoringQueueParticipant[];
   emptyMessage: string;
   onScore: (participant: ScoringQueueParticipant) => void;
   graded?: boolean;
+  activeScorers: Map<string, number>;
 }) {
+  const sortedParticipants = [...participants].sort(
+    (a, b) =>
+      (activeScorers.get(a.registrationId) ?? 0) -
+      (activeScorers.get(b.registrationId) ?? 0),
+  );
   return (
     <section className={graded ? "border-t bg-muted/20" : "border-t"}>
       <div className="flex items-center justify-between px-6 py-2.5">
@@ -213,11 +235,12 @@ function QueueSection({
         </p>
       ) : (
         <div className="divide-y border-t">
-          {participants.map((participant) => (
+          {sortedParticipants.map((participant) => (
             <QueueRow
               key={participant.registrationId}
               participant={participant}
               onScore={() => onScore(participant)}
+              activeScorers={activeScorers.get(participant.registrationId) ?? 0}
             />
           ))}
         </div>
@@ -229,9 +252,11 @@ function QueueSection({
 function QueueRow({
   participant: p,
   onScore,
+  activeScorers,
 }: {
   participant: ScoringQueueParticipant;
   onScore: () => void;
+  activeScorers: number;
 }) {
   const scope = [p.categoryName, p.subcategoryName].filter(Boolean).join(" · ");
   return (
@@ -243,6 +268,11 @@ function QueueRow({
         )}
       </div>
       <div className="flex items-center gap-3">
+        {activeScorers > 0 && (
+          <Badge variant="secondary" className="tabular-nums">
+            Оценяват: {activeScorers}
+          </Badge>
+        )}
         <Badge className="bg-brand-blue tabular-nums">
           Оценили {p.finishedJurors}/{p.maxExaminers || "∞"}
         </Badge>

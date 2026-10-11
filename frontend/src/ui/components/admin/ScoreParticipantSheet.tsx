@@ -25,6 +25,7 @@ interface ScoreParticipantSheetProps {
   /** Display label for the participant (name / ID). */
   participantLabel?: string;
   onOpenChange: (open: boolean) => void;
+  onFinished?: () => void;
 }
 
 const errMessage = (e: unknown) =>
@@ -34,6 +35,7 @@ export function ScoreParticipantSheet({
   registrationId,
   participantLabel,
   onOpenChange,
+  onFinished,
 }: ScoreParticipantSheetProps) {
   const open = registrationId !== null;
   const context = useScoringContext(registrationId ?? undefined, open);
@@ -79,6 +81,7 @@ export function ScoreParticipantSheet({
         finish.mutate(undefined, {
           onSuccess: () => {
             toast.success("Оценяването е приключено");
+            onFinished?.();
             onOpenChange(false);
           },
           onError: (e) => toast.error(errMessage(e)),

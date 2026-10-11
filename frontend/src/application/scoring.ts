@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScoreInput } from "@/core/entities";
+import { getApiAccessToken } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
@@ -45,4 +47,166 @@ export function useScoringQueue(enabled = true) {
     queryFn: () => gateways.scoring.getQueue(),
     enabled,
   });
+}
+
+type ScoringSignal = "scoring" | "stop_scoring" | "scored";
+
+type ServerMessage =
+  | {
+      type: "state";
+      participants: { registrationId: string; activeScorers: number }[];
+    }
+  | {
+      type: ScoringSignal;
+      registrationId: string;
+      activeScorers: number;
+    };
+
+const REALTIME_PROTOCOL = "selia-scoring";
+const KEEPALIVE_MS = 10_000;
+
+/** Ephemeral collaboration signals for the judge queue. */
+export function useScoringRealtime(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const socketRef = useRef<WebSocket | null>(null);
+  const activeRegistrationRef = useRef<string | null>(null);
+  const [activeScorers, setActiveScorers] = useState<Map<string, number>>(
+    () => new Map(),
+  );
+
+  const send = useCallback((type: ScoringSignal, registrationId: string) => {
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type, registrationId }));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      activeRegistrationRef.current = null;
+      setActiveScorers(new Map());
+      return;
+    }
+
+    let cancelled = false;
+    let retryTimer: number | undefined;
+    let keepaliveTimer: number | undefined;
+    let retryMs = 1_000;
+
+    const connect = async () => {
+      const token = await getApiAccessToken();
+      if (cancelled) return;
+      if (!token) {
+        retryTimer = window.setTimeout(connect, retryMs);
+        retryMs = Math.min(retryMs * 2, 15_000);
+        return;
+      }
+      const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(
+        `${scheme}//${window.location.host}/ws/scoring`,
+        [REALTIME_PROTOCOL, token],
+      );
+      socketRef.current = socket;
+
+      socket.onopen = () => {
+        retryMs = 1_000;
+        const active = activeRegistrationRef.current;
+        if (active) send("scoring", active);
+        keepaliveTimer = window.setInterval(() => {
+          const registrationId = activeRegistrationRef.current;
+          if (registrationId) send("scoring", registrationId);
+        }, KEEPALIVE_MS);
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data)) as ServerMessage;
+          if (message.type === "state") {
+            setActiveScorers(
+              new Map(
+                message.participants.map((participant) => [
+                  participant.registrationId,
+                  participant.activeScorers,
+                ]),
+              ),
+            );
+            return;
+          }
+          if (
+            message.type !== "scoring" &&
+            message.type !== "stop_scoring" &&
+            message.type !== "scored"
+          ) {
+            return;
+          }
+          setActiveScorers((current) => {
+            const next = new Map(current);
+            if (message.activeScorers > 0) {
+              next.set(message.registrationId, message.activeScorers);
+            } else {
+              next.delete(message.registrationId);
+            }
+            return next;
+          });
+          if (message.type === "scored") {
+            void queryClient.invalidateQueries({ queryKey: qk.scoringQueue });
+          }
+        } catch {
+          // Ignore malformed server messages and keep the channel alive.
+        }
+      };
+
+      socket.onclose = () => {
+        if (socketRef.current === socket) socketRef.current = null;
+        if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
+        setActiveScorers(new Map());
+        if (!cancelled) {
+          retryTimer = window.setTimeout(connect, retryMs);
+          retryMs = Math.min(retryMs * 2, 15_000);
+        }
+      };
+    };
+
+    void connect();
+    return () => {
+      cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
+      socketRef.current?.close();
+      socketRef.current = null;
+    };
+  }, [enabled, queryClient, send]);
+
+  const startScoring = useCallback(
+    (registrationId: string) => {
+      const previous = activeRegistrationRef.current;
+      if (previous && previous !== registrationId) {
+        send("stop_scoring", previous);
+      }
+      activeRegistrationRef.current = registrationId;
+      send("scoring", registrationId);
+    },
+    [send],
+  );
+
+  const stopScoring = useCallback(
+    (registrationId: string) => {
+      if (activeRegistrationRef.current !== registrationId) return;
+      send("stop_scoring", registrationId);
+      activeRegistrationRef.current = null;
+    },
+    [send],
+  );
+
+  const markScored = useCallback(
+    (registrationId: string) => {
+      send("scored", registrationId);
+      if (activeRegistrationRef.current === registrationId) {
+        activeRegistrationRef.current = null;
+      }
+    },
+    [send],
+  );
+
+  return { activeScorers, startScoring, stopScoring, markScored };
 }

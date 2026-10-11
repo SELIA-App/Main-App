@@ -82,6 +82,16 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+Judge collaboration uses a deliberately separate WebSocket endpoint at
+`/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
+authenticates the same Logto API-resource token and requires `manage:scores`.
+The channel carries only ephemeral `scoring`, `stop_scoring`, and `scored`
+signals among judges whose assignments overlap the participant's event,
+category/subcategory, and current phase. Presence is process-local, refreshed by
+client keepalives, and expires after 30 seconds. It never validates scoring
+capacity, blocks a judge, or writes scores; REST remains authoritative for all
+scoring state, and `scored` merely tells clients to refresh that state.
+
 An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
 from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
