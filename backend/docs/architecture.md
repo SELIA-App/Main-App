@@ -173,6 +173,9 @@ throw domain errors mapped to HTTP `409 Conflict`:
    altered once scores have been recorded by jury or external systems.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
+   Jury assignments may target one phase; a null phase covers all phases.
+   Deleting an unused phase also removes its phase-specific jury assignments so
+   their scope cannot accidentally broaden to all phases.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
    deleted if occupants are assigned or travel groups are placed
    (`InventoryInUseError`).

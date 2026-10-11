@@ -3,7 +3,8 @@ import { baseEntitySchema } from "../base";
 
 /**
  * Assigns a jury member (Logto subject) to score a scope within an event. A
- * jury member sees/scores only participants in their assigned scope.
+ * jury member sees/scores only participants in their assigned scope. A null
+ * phase covers criteria in every phase.
  */
 export const juryAssignmentDataSchema = z.object({
   eventId: z.uuid(),

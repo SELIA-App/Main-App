@@ -512,7 +512,7 @@ export const eventScoringConfigs = pgTable(
   ],
 );
 
-/** Assigns a jury member (Logto subject) to score a scope within an event. */
+/** Assigns a jury member to a scope; a null phase covers all event phases. */
 export const juryAssignments = pgTable(
   "jury_assignments",
   {
@@ -527,7 +527,8 @@ export const juryAssignments = pgTable(
       onDelete: "set null",
     }),
     phaseId: uuid("phase_id").references(() => phases.id, {
-      onDelete: "set null",
+      // Deleting a phase must not broaden a phase-specific assignment to all phases.
+      onDelete: "cascade",
     }),
     jurySubject: text("jury_subject").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })

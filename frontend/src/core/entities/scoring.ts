@@ -37,6 +37,7 @@ export interface JuryAssignmentDto {
   eventId: string;
   categoryId: string;
   subcategoryId: string | null;
+  phaseId: string | null;
   jurySubject: string;
   createdAt: string;
   updatedAt: string;
@@ -46,6 +47,7 @@ export interface CreateJuryAssignmentInput {
   jurySubject: string;
   categoryId: string;
   subcategoryId: string | null;
+  phaseId: string | null;
 }
 
 // ---- Scoring config + phases (admin) ----

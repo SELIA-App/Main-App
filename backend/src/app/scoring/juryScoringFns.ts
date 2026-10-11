@@ -146,15 +146,31 @@ async function loadScorable(
     registration.eventId,
     jurySubject,
   );
-  const allowed = assignments.some(
+  const matchingAssignments = assignments.filter(
     (a) =>
       a.categoryId === registration.categoryId &&
       (a.subcategoryId === null ||
         a.subcategoryId === registration.subcategoryId),
   );
-  if (!allowed) throw new ScoringAccessError();
+  if (matchingAssignments.length === 0) throw new ScoringAccessError();
 
-  return { registration, scope: await resolveScope(registration, deps) };
+  const scope = await resolveScope(registration, deps);
+  const coversAllPhases = matchingAssignments.some(
+    (assignment) => (assignment.phaseId ?? null) === null,
+  );
+  if (coversAllPhases) return { registration, scope };
+
+  const phaseIds = new Set(matchingAssignments.map((a) => a.phaseId));
+  return {
+    registration,
+    scope: {
+      ...scope,
+      juryCriteria: scope.juryCriteria.filter(
+        (criterion) =>
+          criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
+      ),
+    },
+  };
 }
 
 // --- Use cases ---------------------------------------------------------------
@@ -215,11 +231,22 @@ export async function getMyScoresFn(
   payload: { registrationId: string; jurySubject: string },
   deps: Deps,
 ): Promise<Score[]> {
-  await loadScorable(payload.registrationId, payload.jurySubject, deps);
+  const { scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  const criterionIds = new Set(
+    scope.juryCriteria.map((criterion) => criterion.id),
+  );
   const scores = await deps.scoreRepository.listByRegistration(
     payload.registrationId,
   );
-  return scores.filter((s) => s.jurySubject === payload.jurySubject);
+  return scores.filter(
+    (score) =>
+      score.jurySubject === payload.jurySubject &&
+      criterionIds.has(score.criterionId),
+  );
 }
 
 /**
