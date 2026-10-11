@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 import { useOperationalParticipants } from "@/application/accommodation";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
@@ -52,6 +52,21 @@ const STANDARD_GRADES = [7, 8, 9, 10, 11, 12] as const;
 
 function gradeCountMap(): Map<number | null, number> {
   return new Map(STANDARD_GRADES.map((grade) => [grade, 0]));
+}
+
+function hotelRank(name: string): number {
+  const normalized = name.toLowerCase();
+  if (normalized.includes("бета")) return 1;
+  if (normalized.includes("алфа")) return 2;
+  if (normalized.includes("гама")) return 3;
+  return 100;
+}
+
+function compareHotels(a: string, b: string): number {
+  const rankA = hotelRank(a);
+  const rankB = hotelRank(b);
+  if (rankA !== rankB) return rankA - rankB;
+  return a.localeCompare(b, "bg");
 }
 
 function tshirtSizeOf(
@@ -150,12 +165,9 @@ function dietBreakdown(
  * breaking if a principal ever lacks it (same "—"-on-missing-data contract
  * as the rest of this module).
  *
- * The per-hotel breakdown (`hotelGroups` below) splits the `hotel === null`
- * bucket in two rather than lumping it under one "Без настаняване" label —
- * `registration.accommodationType === "organized"` with no hotel means the
- * group hasn't been placed yet (the operator needs to see this); anything
- * else means they never wanted organized accommodation. See `hotelGroups`'s
- * own comment.
+ * The per-hotel breakdown (`hotelGroups` below) groups participants by their
+ * assigned hotel, with self-arranged accommodation placed into a separate
+ * "Без настаняване (собствено)" section.
  */
 export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = {}) {
   const operational = useOperationalEvent();
@@ -202,20 +214,16 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     const map = new Map<string, OperationalParticipantDto[]>();
     map.set("Общо за всички хотели", all);
     for (const r of all) {
-      // `hotel === null` conflates two different situations (spec §4.2 /
-      // §4.7): someone who wants no organized accommodation, versus someone
-      // whose group simply hasn't been placed in a room yet.
-      // `registration.accommodationType` is the only field that tells them
-      // apart — `"organized"` with no hotel means unplaced and needs the
-      // operator's attention; anything else means they never needed one.
-      const key =
-        r.hotel?.name ??
-        (r.registration.accommodationType === "organized"
-          ? "Не са настанени (чакат стая)"
-          : "Без настаняване (собствено)");
-      const list = map.get(key) ?? [];
-      list.push(r);
-      map.set(key, list);
+      if (r.hotel?.name) {
+        const list = map.get(r.hotel.name) ?? [];
+        list.push(r);
+        map.set(r.hotel.name, list);
+      } else if (r.registration.accommodationType !== "organized") {
+        const key = "Без настаняване (собствено)";
+        const list = map.get(key) ?? [];
+        list.push(r);
+        map.set(key, list);
+      }
     }
     return [...map];
   }, [all]);
@@ -274,23 +282,31 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     return result;
   }, [all]);
 
+  const [isDetailsOpen, setIsDetailsOpen] = useState(true);
+
   const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
     () => [
-      "Общо за всички хотели",
-      "Не са настанени (чакат стая)",
       "Без настаняване (собствено)",
     ] as const,
     [],
   );
 
+  const totalHotelGroup = useMemo(
+    () => hotelGroups.find(([name]) => name === "Общо за всички хотели"),
+    [hotelGroups],
+  );
+
   const regularHotelGroups = useMemo(
     () =>
-      hotelGroups.filter(
-        ([name]) =>
-          !BOTTOM_HOTEL_SECTION_NAMES.includes(
-            name as (typeof BOTTOM_HOTEL_SECTION_NAMES)[number],
-          ),
-      ),
+      hotelGroups
+        .filter(
+          ([name]) =>
+            name !== "Общо за всички хотели" &&
+            !BOTTOM_HOTEL_SECTION_NAMES.includes(
+              name as (typeof BOTTOM_HOTEL_SECTION_NAMES)[number],
+            ),
+        )
+        .sort(([a], [b]) => compareHotels(a, b)),
     [hotelGroups, BOTTOM_HOTEL_SECTION_NAMES],
   );
 
@@ -332,6 +348,17 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         transportGroups={transportOptions.data ?? []}
       />
 
+      {totalHotelGroup && (
+        <HotelSection
+          key={totalHotelGroup[0]}
+          name={totalHotelGroup[0]}
+          rows={totalHotelGroup[1]}
+          fullById={fullById}
+          categories={categories.data ?? []}
+          subcategoriesByCategory={subcategoriesByCategory}
+        />
+      )}
+
       {regularHotelGroups.map(([name, rows]) => (
         <HotelSection
           key={name}
@@ -343,30 +370,6 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         />
       ))}
 
-      <section>
-        <SectionLabel className="inline-flex items-baseline gap-2 normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-          <span>Населени места</span>
-          <span className="tabular-nums">{cities.length}</span>
-        </SectionLabel>
-        <CityStatsTable data={cities} />
-      </section>
-
-      <section>
-        <SectionLabel className="inline-flex items-baseline gap-2 normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-          <span>Училища</span>
-          <span className="tabular-nums">{schools.length}</span>
-        </SectionLabel>
-        <SchoolStatsTable data={schools} />
-      </section>
-
-      <section>
-        <SectionLabel className="inline-flex items-baseline gap-2 normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-          <span>Регистрации по дни</span>
-          <span className="tabular-nums">{timeline.length}</span>
-        </SectionLabel>
-        <RegistrationTimeline data={timeline} />
-      </section>
-
       {bottomHotelGroups.map(([name, rows]) => (
         <HotelSection
           key={name}
@@ -377,6 +380,66 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
           subcategoriesByCategory={subcategoriesByCategory}
         />
       ))}
+
+      <section className="overflow-hidden rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border">
+        <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <button
+            type="button"
+            onClick={() => setIsDetailsOpen((prev) => !prev)}
+            aria-expanded={isDetailsOpen}
+            className="group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+          >
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="text-foreground transition-colors group-hover:text-primary">
+                Детайли
+              </span>
+            </span>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-xs transition-colors group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary">
+              <ChevronDown
+                className={`size-4.5 transition-transform duration-200 ${
+                  isDetailsOpen ? "rotate-180 text-primary" : ""
+                }`}
+              />
+            </span>
+          </button>
+        </SectionLabel>
+
+        {isDetailsOpen && (
+          <div className="space-y-6 border-t border-border/60 p-4 sm:p-5">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div className="space-y-2">
+                <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
+                  <span>Населени места</span>
+                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                    ({cities.length})
+                  </span>
+                </h3>
+                <CityStatsTable data={cities} />
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
+                  <span>Училища</span>
+                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                    ({schools.length})
+                  </span>
+                </h3>
+                <SchoolStatsTable data={schools} />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
+                <span>Регистрации по дни</span>
+                <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                  ({timeline.length})
+                </span>
+              </h3>
+              <RegistrationTimeline data={timeline} />
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -394,6 +457,7 @@ function HotelSection({
   categories: CategoryDto[];
   subcategoriesByCategory: Map<string, SubcategoryDto[]>;
 }) {
+  const [isOpen, setIsOpen] = useState(false);
   const male = rows.filter((r) => r.participant?.gender === "male").length;
   const female = rows.filter((r) => r.participant?.gender === "female").length;
 
@@ -407,56 +471,79 @@ function HotelSection({
   const diets = dietBreakdown(rows, fullById);
 
   return (
-    <section key={name}>
+    <section key={name} className="overflow-hidden rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border">
       <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-        {name}
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          className="group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+        >
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="text-foreground transition-colors group-hover:text-primary">{name}</span>
+            <span className="inline-flex items-center rounded-full border border-border/80 bg-muted/80 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground shadow-xs">
+              {rows.length} {rows.length === 1 ? "участник" : "участника"}
+            </span>
+          </span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-xs transition-colors group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary">
+            <ChevronDown
+              className={`size-4.5 transition-transform duration-200 ${
+                isOpen ? "rotate-180 text-primary" : ""
+              }`}
+            />
+          </span>
+        </button>
       </SectionLabel>
-      <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Общо">
-          <p className="text-3xl font-semibold">{rows.length}</p>
-        </StatCard>
 
-        <StatCard title="По пол">
-          <dl className="space-y-1 text-sm">
-            <Row label={GENDER_LABELS.male} value={male} />
-            <Row label={GENDER_LABELS.female} value={female} />
-            <Row label="Неуточнен" value={rows.length - male - female} />
-          </dl>
-        </StatCard>
+      {isOpen && (
+        <div className="grid gap-4 border-t border-border/60 p-4 md:grid-cols-2 xl:grid-cols-4 sm:p-5">
+            <StatCard title="Общо">
+              <p className="text-3xl font-semibold">{rows.length}</p>
+            </StatCard>
 
-        <StatCard title="По размери">
-          <dl className="space-y-1 text-sm">
-            {TSHIRT_SIZES.map((size) => (
-              <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
-            ))}
-            <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
-          </dl>
-        </StatCard>
+            <StatCard title="По пол">
+              <dl className="space-y-1 text-sm">
+                <Row label={GENDER_LABELS.male} value={male} />
+                <Row label={GENDER_LABELS.female} value={female} />
+              </dl>
+            </StatCard>
 
-        <StatCard title="Храна">
-          <dl className="space-y-1 text-sm">
-            <Row label="Месо" value={diets.omnivore + diets.no_pork} />
-            <Row label="Вегетарианско" value={diets.vegetarian} />
-            <Row label={NO_DIET} value={diets.unspecified} />
-          </dl>
-        </StatCard>
+            <StatCard title="По размери">
+              <dl className="space-y-1 text-sm">
+                {TSHIRT_SIZES.map((size) => (
+                  <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
+                ))}
+                {sizes.unspecified.total > 0 && (
+                  <SizeRow label={NO_SIZE} bucket={sizes.unspecified} />
+                )}
+              </dl>
+            </StatCard>
 
-        <StatCard title="Разпределение по автобус">
-          <dl className="space-y-1 text-sm">
-            {[...buses].map(([k, v]) => (
-              <Row key={k} label={k} value={v} />
-            ))}
-          </dl>
-        </StatCard>
+            <StatCard title="Храна">
+              <dl className="space-y-1 text-sm">
+                <Row label="Месо" value={diets.omnivore + diets.no_pork} />
+                <Row label="Вегетарианско" value={diets.vegetarian} />
+                <Row label={NO_DIET} value={diets.unspecified} />
+              </dl>
+            </StatCard>
 
-        <StatCard title="Категории и класове" className="md:col-span-2 xl:col-span-4">
-          <CategoryGradeTable
-            rows={rows}
-            categories={categories}
-            subcategoriesByCategory={subcategoriesByCategory}
-          />
-        </StatCard>
-      </div>
+            <StatCard title="Разпределение по автобус">
+              <dl className="space-y-1 text-sm">
+                {[...buses].map(([k, v]) => (
+                  <Row key={k} label={k} value={v} />
+                ))}
+              </dl>
+            </StatCard>
+
+            <StatCard title="Категории и класове" className="md:col-span-2 xl:col-span-4">
+              <CategoryGradeTable
+                rows={rows}
+                categories={categories}
+                subcategoriesByCategory={subcategoriesByCategory}
+              />
+            </StatCard>
+          </div>
+      )}
     </section>
   );
 }
@@ -840,11 +927,40 @@ function EventSummary({
 
   const female = rows.filter((row) => row.participant?.gender === "female").length;
   const male = rows.filter((row) => row.participant?.gender === "male").length;
-  const diets = dietBreakdown(rows, fullById);
-  const hotelCounts = hotelGroups.slice(1).map(([label, group]) => ({
-    label,
-    value: group.length,
-  }));
+  const organizedRows = rows.filter(
+    (row) => row.registration.accommodationType === "organized",
+  );
+  const diets = dietBreakdown(organizedRows, fullById);
+  const unassignedCount = rows.filter(
+    (row) =>
+      row.registration.accommodationType === "organized" &&
+      !row.hotel?.name,
+  ).length;
+
+  const regularHotels = hotelGroups
+    .filter(
+      ([label]) =>
+        label !== "Общо за всички хотели" &&
+        label !== "Без настаняване (собствено)",
+    )
+    .sort(([a], [b]) => compareHotels(a, b))
+    .map(([label, group]) => ({
+      label,
+      value: group.length,
+    }));
+
+  const ownAccommodation = hotelGroups.find(
+    ([label]) => label === "Без настаняване (собствено)",
+  );
+
+  const statusAccommodationItems = [
+    ...(unassignedCount > 0
+      ? [{ label: "Не са настанени (чакат стая)", value: unassignedCount }]
+      : []),
+    ...(ownAccommodation
+      ? [{ label: ownAccommodation[0], value: ownAccommodation[1].length }]
+      : []),
+  ];
   const gradeCounts = [...grades]
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
     .map(([grade, value]) => ({
@@ -865,6 +981,11 @@ function EventSummary({
   const maleSizes = shirtSizes.get("male")!;
   const unspecifiedSizes = shirtSizes.get("unspecified")!;
 
+  const unspecifiedTotal =
+    (femaleSizes.get("unspecified") ?? 0) +
+    (maleSizes.get("unspecified") ?? 0) +
+    (unspecifiedSizes.get("unspecified") ?? 0);
+
   const tshirtRows = [
     ...TSHIRT_SIZES.map((size) => {
       const female = femaleSizes.get(size) ?? 0;
@@ -877,22 +998,25 @@ function EventSummary({
         male,
       };
     }),
-    {
-      label: NO_SIZE,
-      total:
-        (femaleSizes.get("unspecified") ?? 0) +
-        (maleSizes.get("unspecified") ?? 0) +
-        (unspecifiedSizes.get("unspecified") ?? 0),
-      female: femaleSizes.get("unspecified") ?? 0,
-      male: maleSizes.get("unspecified") ?? 0,
-    },
+    ...(unspecifiedTotal > 0
+      ? [
+          {
+            label: NO_SIZE,
+            total: unspecifiedTotal,
+            female: femaleSizes.get("unspecified") ?? 0,
+            male: maleSizes.get("unspecified") ?? 0,
+          },
+        ]
+      : []),
   ];
 
   return (
     <section className="space-y-6 border-y border-border pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <SectionLabel>Обобщение за събитието</SectionLabel>
+          <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl text-foreground">
+            Обобщение за събитието
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Най-важните оперативни данни на едно място
           </p>
@@ -913,13 +1037,18 @@ function EventSummary({
           ]}
           optionItems={transportOptionItems}
         />
-        <SummaryCard title="Настаняване" items={hotelCounts} />
+        <AccommodationSummaryCard
+          hotelItems={regularHotels}
+          statusItems={statusAccommodationItems}
+        />
         <SummaryCard
           title="Храна"
           items={[
             { label: "Месо", value: diets.omnivore + diets.no_pork },
             { label: "Вегетарианско", value: diets.vegetarian },
-            { label: NO_DIET, value: diets.unspecified },
+            ...(diets.unspecified > 0
+              ? [{ label: NO_DIET, value: diets.unspecified }]
+              : []),
           ]}
         />
         <SummaryCard
@@ -927,7 +1056,6 @@ function EventSummary({
           items={[
             { label: "Жени", value: female },
             { label: "Мъже", value: male },
-            { label: "Неуточнен", value: rows.length - female - male },
           ]}
         />
         <div className="self-start border-l-2 border-primary/70 pl-4">
@@ -1019,6 +1147,38 @@ function SummaryCard({
         </dl>
       ) : (
         <p className="text-sm text-muted-foreground">Няма данни.</p>
+      )}
+    </div>
+  );
+}
+
+function AccommodationSummaryCard({
+  hotelItems,
+  statusItems,
+}: {
+  hotelItems: { label: string; value: number }[];
+  statusItems: { label: string; value: number }[];
+}) {
+  return (
+    <div className="self-start border-l-2 border-primary/70 pl-4">
+      <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Настаняване</h3>
+      <dl className="mt-2 divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
+        {hotelItems.length ? (
+          hotelItems.map(({ label, value }) => (
+            <SummaryRow key={label} label={label} value={value} />
+          ))
+        ) : (
+          <div className="py-2.5 text-sm text-muted-foreground">Няма разпределени хотели</div>
+        )}
+      </dl>
+      {statusItems.length > 0 && (
+        <div className="mt-4 border-t border-border pt-3">
+          <dl className="divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
+            {statusItems.map(({ label, value }, index) => (
+              <SummaryRow key={`${label}-${index}`} label={label} value={value} />
+            ))}
+          </dl>
+        </div>
       )}
     </div>
   );
@@ -1267,7 +1427,7 @@ function CategoryGradeTable({
                 {g === UNKNOWN_GRADE ? "Без клас" : `${g}. клас`}
               </th>
             ))}
-            <th className="px-4 py-3 text-right text-xs font-bold text-foreground uppercase tracking-wider whitespace-nowrap">
+            <th className="px-4 py-3 text-center text-xs font-bold text-foreground uppercase tracking-wider whitespace-nowrap">
               Общо
             </th>
           </tr>
@@ -1309,7 +1469,7 @@ function CategoryGradeTable({
                       return (
                         <td
                           key={seg.key}
-                          className="border-r border-b-0 px-3.5 py-2 text-right text-base text-muted-foreground/50 tabular-nums"
+                          className="border-r border-b-0 px-3.5 py-2 text-center text-base text-muted-foreground/50 tabular-nums"
                         >
                           {seg.count}
                         </td>
@@ -1317,7 +1477,7 @@ function CategoryGradeTable({
                     })}
                     <td
                       rowSpan={2}
-                      className="border-l border-border/70 px-4 py-2.5 text-right text-base font-bold text-foreground align-middle tabular-nums"
+                      className="border-l border-border/70 px-4 py-2.5 text-center text-base font-bold text-foreground align-middle tabular-nums"
                     >
                       {row.total}
                     </td>
@@ -1330,7 +1490,7 @@ function CategoryGradeTable({
                       return (
                         <td
                           key={g}
-                          className={`border-r border-border/40 px-3.5 py-2 text-right text-base tabular-nums ${
+                          className={`border-r border-border/40 px-3.5 py-2 text-center text-base tabular-nums ${
                             count > 0 ? "font-semibold text-foreground" : "text-muted-foreground/60"
                           }`}
                         >
@@ -1354,7 +1514,7 @@ function CategoryGradeTable({
                   return (
                     <td
                       key={g}
-                      className={`border-r border-border/40 px-3.5 py-2.5 text-right text-base tabular-nums ${
+                      className={`border-r border-border/40 px-3.5 py-2.5 text-center text-base tabular-nums ${
                         count > 0 ? "font-semibold text-foreground" : "text-muted-foreground/60"
                       }`}
                     >
@@ -1362,7 +1522,7 @@ function CategoryGradeTable({
                     </td>
                   );
                 })}
-                <td className="border-l border-border/70 px-4 py-2.5 text-right text-base font-bold text-foreground tabular-nums">
+                <td className="border-l border-border/70 px-4 py-2.5 text-center text-base font-bold text-foreground tabular-nums">
                   {row.total}
                 </td>
               </tr>
@@ -1377,12 +1537,12 @@ function CategoryGradeTable({
             {gradeColumns.map((g) => (
               <td
                 key={g}
-                className="border-r border-border/40 px-3.5 py-3 text-right text-base font-bold tabular-nums text-foreground"
+                className="border-r border-border/40 px-3.5 py-3 text-center text-base font-bold tabular-nums text-foreground"
               >
                 {gradeTotals.get(g) ?? 0}
               </td>
             ))}
-            <td className="border-l border-border/70 px-4 py-3 text-right text-lg font-black tabular-nums text-foreground">
+            <td className="border-l border-border/70 px-4 py-3 text-center text-lg font-black tabular-nums text-foreground">
               {grandTotal}
             </td>
           </tr>
