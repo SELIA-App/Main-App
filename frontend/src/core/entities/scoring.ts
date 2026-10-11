@@ -76,18 +76,21 @@ export interface PhaseDto {
   slug: string;
   name: string;
   order: number;
+  topNOnly: boolean;
 }
 
 export interface CreatePhaseInput {
   slug: string;
   name: string;
   order?: number;
+  topNOnly?: boolean;
 }
 
 export interface UpdatePhaseInput {
   slug?: string;
   name?: string;
   order?: number;
+  topNOnly?: boolean;
 }
 
 // ---- Results / ranking (read-only) ----

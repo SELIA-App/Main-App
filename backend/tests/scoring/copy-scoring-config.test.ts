@@ -38,8 +38,8 @@ function fakeRepo<TRow extends { id: string; eventId: string }>(
 describe("copyScoringConfigFn", () => {
   test("clones phases, criteria and configs, remapping phase ids", async () => {
     const phaseRepo = fakeRepo<Phase>("newphase", [
-      { id: "p1", eventId: S, slug: "standard", name: "Standard", order: 0 } as Phase,
-      { id: "p2", eventId: S, slug: "top-n", name: "Top N", order: 1 } as Phase,
+      { id: "p1", eventId: S, slug: "standard", name: "Standard", order: 0, topNOnly: false } as Phase,
+      { id: "p2", eventId: S, slug: "top-n", name: "Top N", order: 1, topNOnly: true } as Phase,
     ]);
     const criterionRepo = fakeRepo<Criterion>("newcrit", [
       { id: "c1", eventId: S, categoryId: "cat", subcategoryId: null, phaseId: "p1", name: "Idea", maxPoints: 10, isAutomatic: false, position: 0 } as Criterion,
@@ -72,6 +72,8 @@ describe("copyScoringConfigFn", () => {
     // Phase ids are freshly minted, not carried over from the source.
     const newStandard = targetPhases.find((p) => p.slug === "standard")!;
     expect(newStandard.id).not.toBe("p1");
+    expect(newStandard.topNOnly).toBe(false);
+    expect(targetPhases.find((p) => p.slug === "top-n")?.topNOnly).toBe(true);
 
     // Criterion phaseId is remapped to the new phase; category id is preserved.
     const copiedIdea = targetCriteria.find((c) => c.name === "Idea")!;

@@ -494,6 +494,7 @@ declare const phaseSchema: z.ZodObject<{
     slug: z.ZodString;
     name: z.ZodString;
     order: z.ZodNumber;
+    topNOnly: z.ZodBoolean;
 }, z.core.$strip>;
 type Phase = z.infer<typeof phaseSchema>;
 declare const createPhaseInputSchema: z.ZodObject<{
@@ -501,6 +502,7 @@ declare const createPhaseInputSchema: z.ZodObject<{
     slug: z.ZodString;
     name: z.ZodString;
     order: z.ZodDefault<z.ZodNumber>;
+    topNOnly: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strip>;
 type CreatePhaseInput = z.infer<typeof createPhaseInputSchema>;
 
@@ -4610,6 +4612,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 }[];
             };
             outputFormat: "json";
@@ -4624,6 +4627,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     slug: string;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4639,6 +4643,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 };
             };
             outputFormat: "json";
@@ -4653,6 +4658,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug?: string | undefined;
                     name?: string | undefined;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4670,6 +4676,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug?: string | undefined;
                     name?: string | undefined;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4685,6 +4692,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 };
             };
             outputFormat: "json";

@@ -8,12 +8,14 @@ import {
   useDeletePhase,
   usePhases,
   useScoringConfigs,
+  useUpdatePhase,
   useUpsertScoringConfig,
 } from "@/application/scoringAdmin";
 import type { CategoryDto, EventScoringConfigDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -176,17 +178,20 @@ function PhasesCard({ eventId }: { eventId: string }) {
   const phases = usePhases(eventId || undefined);
   const create = useCreatePhase(eventId);
   const del = useDeletePhase(eventId);
+  const update = useUpdatePhase(eventId);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [topNOnly, setTopNOnly] = useState(false);
 
   const onAdd = () => {
     create.mutate(
-      { name, slug, order: (phases.data?.length ?? 0) + 1 },
+      { name, slug, order: (phases.data?.length ?? 0) + 1, topNOnly },
       {
         onSuccess: () => {
           toast.success("Етапът е добавен");
           setName("");
           setSlug("");
+          setTopNOnly(false);
         },
         onError: (e) => toast.error(errMessage(e)),
       },
@@ -212,6 +217,13 @@ function PhasesCard({ eventId }: { eventId: string }) {
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
+          <label className="flex h-9 items-center gap-2 text-sm">
+            <Checkbox
+              checked={topNOnly}
+              onCheckedChange={(checked) => setTopNOnly(checked === true)}
+            />
+            Само Top-N
+          </label>
           <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
             Добави етап
           </Button>
@@ -234,19 +246,34 @@ function PhasesCard({ eventId }: { eventId: string }) {
                   <span className="font-medium">{p.name}</span>
                   <span className="text-muted-foreground">{p.slug}</span>
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={del.isPending ? "Изтриване на етап" : "Изтрий етапа"}
-                  disabled={del.isPending}
-                  onClick={() =>
-                    del.mutate(p.id, {
-                      onError: (e) => toast.error(errMessage(e)),
-                    })
-                  }
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={p.topNOnly}
+                      disabled={update.isPending}
+                      onCheckedChange={(checked) =>
+                        update.mutate(
+                          { id: p.id, input: { topNOnly: checked === true } },
+                          { onError: (e) => toast.error(errMessage(e)) },
+                        )
+                      }
+                    />
+                    Само Top-N
+                  </label>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={del.isPending ? "Изтриване на етап" : "Изтрий етапа"}
+                    disabled={del.isPending}
+                    onClick={() =>
+                      del.mutate(p.id, {
+                        onError: (e) => toast.error(errMessage(e)),
+                      })
+                    }
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

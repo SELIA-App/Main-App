@@ -429,6 +429,7 @@ export const phases = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     order: integer("order").notNull().default(0),
+    topNOnly: boolean("top_n_only").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
