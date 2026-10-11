@@ -282,7 +282,7 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     return result;
   }, [all]);
 
-  const [isDetailsOpen, setIsDetailsOpen] = useState(true);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
     () => [
