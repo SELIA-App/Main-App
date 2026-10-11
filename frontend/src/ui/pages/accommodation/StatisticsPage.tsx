@@ -887,7 +887,7 @@ function EventSummary({
   const shirtSizes = new Map<TshirtGender | "unspecified", Map<TshirtSize | "unspecified", number>>();
 
   for (const key of ["sofia", "plovdiv", "none"] as const) transport.set(key, 0);
-  for (const key of ["female", "male", "unspecified"] as const) {
+  for (const key of ["male", "female", "unspecified"] as const) {
     shirtTotals.set(key, 0);
     shirtSizes.set(key, new Map());
   }
@@ -923,8 +923,8 @@ function EventSummary({
     sizes.set(shirtSize, (sizes.get(shirtSize) ?? 0) + 1);
   }
 
-  const female = rows.filter((row) => row.participant?.gender === "female").length;
   const male = rows.filter((row) => row.participant?.gender === "male").length;
+  const female = rows.filter((row) => row.participant?.gender === "female").length;
   const organizedRows = rows.filter(
     (row) => row.registration.accommodationType === "organized",
   );
@@ -975,25 +975,25 @@ function EventSummary({
       })),
     );
 
-  const femaleSizes = shirtSizes.get("female")!;
   const maleSizes = shirtSizes.get("male")!;
+  const femaleSizes = shirtSizes.get("female")!;
   const unspecifiedSizes = shirtSizes.get("unspecified")!;
 
   const unspecifiedTotal =
-    (femaleSizes.get("unspecified") ?? 0) +
     (maleSizes.get("unspecified") ?? 0) +
+    (femaleSizes.get("unspecified") ?? 0) +
     (unspecifiedSizes.get("unspecified") ?? 0);
 
   const tshirtRows = [
     ...TSHIRT_SIZES.map((size) => {
-      const female = femaleSizes.get(size) ?? 0;
       const male = maleSizes.get(size) ?? 0;
+      const female = femaleSizes.get(size) ?? 0;
       const unspecified = unspecifiedSizes.get(size) ?? 0;
       return {
         label: TSHIRT_LABELS[size],
-        total: female + male + unspecified,
-        female,
+        total: male + female + unspecified,
         male,
+        female,
       };
     }),
     ...(unspecifiedTotal > 0
@@ -1001,8 +1001,8 @@ function EventSummary({
           {
             label: NO_SIZE,
             total: unspecifiedTotal,
-            female: femaleSizes.get("unspecified") ?? 0,
             male: maleSizes.get("unspecified") ?? 0,
+            female: femaleSizes.get("unspecified") ?? 0,
           },
         ]
       : []),
@@ -1050,15 +1050,15 @@ function EventSummary({
         <SummaryCard
           title="Пол"
           items={[
-            { label: "Жени", value: female },
             { label: "Мъже", value: male },
+            { label: "Жени", value: female },
           ]}
         />
         <div className="self-start border-l-2 border-primary/70 pl-4">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Тениски</h3>
             <span className="text-sm font-semibold text-muted-foreground">
-              Общо {(shirtTotals.get("female") ?? 0) + (shirtTotals.get("male") ?? 0) + (shirtTotals.get("unspecified") ?? 0)}
+              Общо {(shirtTotals.get("male") ?? 0) + (shirtTotals.get("female") ?? 0) + (shirtTotals.get("unspecified") ?? 0)}
             </span>
           </div>
           <div className="mt-2 overflow-hidden rounded-r-lg border border-l-0 border-border bg-card">
@@ -1072,10 +1072,10 @@ function EventSummary({
                     Общо
                   </th>
                   <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    Дамски
+                    Мъжки
                   </th>
                   <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    Мъжки
+                    Дамски
                   </th>
                 </tr>
               </thead>
@@ -1089,10 +1089,10 @@ function EventSummary({
                       {row.total}
                     </td>
                     <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
-                      {row.female}
+                      {row.male}
                     </td>
                     <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
-                      {row.male}
+                      {row.female}
                     </td>
                   </tr>
                 ))}
@@ -1564,13 +1564,19 @@ function Row({ label, value }: { label: string; value: number }) {
  * when every row's gender is unspecified (see `tshirtBreakdown`'s comment).
  */
 function SizeRow({ label, bucket }: { label: string; bucket: SizeBucket }) {
+  const details = [
+    `М: ${bucket.male}`,
+    `Ж: ${bucket.female}`,
+    ...(bucket.unspecified > 0 ? [`Неуточнен: ${bucket.unspecified}`] : []),
+  ].join(", ");
+
   return (
     <div className="flex justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium">
         {bucket.total}{" "}
         <span className="font-normal text-muted-foreground">
-          (М: {bucket.male}, Ж: {bucket.female}, Неуточнен: {bucket.unspecified})
+          ({details})
         </span>
       </dd>
     </div>
