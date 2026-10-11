@@ -35,6 +35,8 @@ export interface UpdateEventInput {
   endsAt?: string;
   registrationOpensAt?: string | null;
   registrationClosesAt?: string | null;
+  /** Null clears the selected scoring phase. */
+  currentPhaseId?: string | null;
 }
 
 /** Confirmation data required before an event can be permanently deleted. */

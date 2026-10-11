@@ -178,6 +178,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    their scope cannot accidentally broaden to all phases.
    A phase can be flagged `topNOnly` for future workflow use; the flag currently
    does not alter scoring or results.
+   An event may also select a nullable `currentPhaseId`; this is an
+   administrator-set configuration value and does not yet gate scoring.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
    deleted if occupants are assigned or travel groups are placed
    (`InventoryInUseError`).

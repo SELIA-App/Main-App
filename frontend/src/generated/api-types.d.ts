@@ -37,6 +37,7 @@ declare const eventSchema: z.ZodObject<{
     endsAt: z.ZodNullable<z.ZodDate>;
     registrationOpensAt: z.ZodNullable<z.ZodDate>;
     registrationClosesAt: z.ZodNullable<z.ZodDate>;
+    currentPhaseId: z.ZodNullable<z.ZodUUID>;
 }, z.core.$strip>;
 type Event = z.infer<typeof eventSchema>;
 declare const createEventInputSchema: z.ZodObject<{
@@ -2211,6 +2212,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -2250,6 +2252,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";
@@ -2308,6 +2311,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -2367,6 +2371,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";
@@ -2390,6 +2395,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
+                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -2412,6 +2418,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
+                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -2428,6 +2435,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";

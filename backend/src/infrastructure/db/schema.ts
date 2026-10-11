@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigserial,
+  type AnyPgColumn,
   boolean,
   doublePrecision,
   index,
@@ -150,6 +151,10 @@ export const events = pgTable("events", {
   registrationClosesAt: timestamp("registration_closes_at", {
     withTimezone: true,
   }),
+  currentPhaseId: uuid("current_scoring_phase_id").references(
+    (): AnyPgColumn => phases.id,
+    { onDelete: "set null" },
+  ),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

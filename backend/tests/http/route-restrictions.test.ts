@@ -71,6 +71,7 @@ function buildTestApp() {
     endsAt: new Date("2026-11-03T00:00:00.000Z"),
     registrationOpensAt: null,
     registrationClosesAt: null,
+    currentPhaseId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

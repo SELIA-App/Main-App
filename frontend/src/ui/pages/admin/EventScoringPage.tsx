@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useCategories } from "@/application/events";
+import { useCategories, useUpdateEvent } from "@/application/events";
 import {
   useCreatePhase,
   useDeletePhase,
@@ -24,13 +24,21 @@ import {
 } from "@/ui/components/ui/card";
 import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
+const ALL_PHASES = "__all_phases__";
 
 export function EventScoringPage() {
-  const { eventId } = useScopedEvent();
+  const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
 
@@ -47,9 +55,79 @@ export function EventScoringPage() {
         scored={scored}
         loading={categories.isLoading}
       />
+      <CurrentPhaseCard
+        eventId={eventId}
+        currentPhaseId={event?.currentPhaseId ?? null}
+        loading={eventLoading}
+      />
       <PhasesCard eventId={eventId} />
       <CriteriaSummaryCard scored={scored} loading={categories.isLoading} />
     </div>
+  );
+}
+
+// ---- Current scoring phase ----
+
+function CurrentPhaseCard({
+  eventId,
+  currentPhaseId,
+  loading,
+}: {
+  eventId: string;
+  currentPhaseId: string | null;
+  loading: boolean;
+}) {
+  const phases = usePhases(eventId || undefined);
+  const updateEvent = useUpdateEvent();
+
+  const onChange = (value: string) => {
+    updateEvent.mutate(
+      {
+        id: eventId,
+        input: {
+          currentPhaseId: value === ALL_PHASES ? null : value,
+        },
+      },
+      {
+        onSuccess: () => toast.success("Текущият етап е запазен"),
+        onError: (e) => toast.error(errMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Текущ етап на оценяване</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {loading || phases.isLoading ? (
+          <Skeleton className="h-9 w-72" />
+        ) : (
+          <Select
+            value={currentPhaseId ?? ALL_PHASES}
+            onValueChange={onChange}
+            disabled={!eventId || updateEvent.isPending}
+          >
+            <SelectTrigger className="w-full max-w-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_PHASES}>Без етап</SelectItem>
+              {(phases.data ?? []).map((phase) => (
+                <SelectItem key={phase.id} value={phase.id}>
+                  {phase.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <p className="text-sm text-muted-foreground">
+          „Без етап“ оставя настройката празна. Избраният етап се пази като
+          текущ за състезанието.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 

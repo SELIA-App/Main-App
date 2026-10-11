@@ -9,6 +9,7 @@ import type {
   DeleteEventInput,
   UpdateEventInput,
 } from "@/core/ports";
+import type { EventDto } from "@/core/entities";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
@@ -73,7 +74,17 @@ export function useUpdateEvent() {
   return useMutation({
     mutationFn: (vars: { id: string; input: UpdateEventInput }) =>
       gateways.events.update(vars.id, vars.input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+    onSuccess: (updatedEvent) => {
+      // The scoring page resolves its event from the admin event-list cache.
+      // Update that cache immediately, rather than waiting for its refetch, so
+      // a phase selection remains visible as soon as the PATCH succeeds.
+      qc.setQueriesData<EventDto[]>({ queryKey: qk.events }, (events) =>
+        events?.map((event) =>
+          event.id === updatedEvent.id ? updatedEvent : event,
+        ),
+      );
+      void qc.invalidateQueries({ queryKey: qk.events });
+    },
   });
 }
 

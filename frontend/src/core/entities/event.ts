@@ -12,6 +12,7 @@ export interface EventDto {
   endsAt: string | null;
   registrationOpensAt: string | null;
   registrationClosesAt: string | null;
+  currentPhaseId: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -45,6 +45,8 @@ export const eventDataSchema = z.object({
   endsAt: z.date().nullable(),
   registrationOpensAt: z.date().nullable(),
   registrationClosesAt: z.date().nullable(),
+  /** Selected scoring phase; null means no current phase is selected. */
+  currentPhaseId: z.uuid().nullable(),
 });
 
 export type EventData = z.infer<typeof eventDataSchema>;
@@ -92,6 +94,7 @@ export const updateEventInputSchema = z.object({
   endsAt: z.coerce.date().optional(),
   registrationOpensAt: z.coerce.date().nullish(),
   registrationClosesAt: z.coerce.date().nullish(),
+  currentPhaseId: z.uuid().nullish(),
 });
 
 export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;

@@ -13,7 +13,7 @@ config, and results with CSV export. This doc is the map of what exists and what
 | Jury scoring dialog | `ScoreParticipantDialog`, opened from the Participants tab **and** the judge view | `manage:scores` + a jury assignment |
 | **Judge view** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage` | `manage:scores` |
 | **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
-| **Scoring config** (pointStep/maxExaminers/topN + phases, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
+| **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
 | **Results / ranking + CSV** | `/admin/events/$slug/results` → `ResultsPage` | `read:scores` |
 
 ### Backend endpoints these consume
@@ -22,7 +22,8 @@ config, and results with CSV export. This doc is the map of what exists and what
   by event, each with a `todo|draft|finished` state (blind: identified by code)
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
 - Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
-- Config: `GET/POST /events/:id/scoring-config`; phases `GET/POST /events/:id/phases`,
+- Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is
+  set with `PATCH /events/:id`; phases `GET/POST /events/:id/phases`,
   `PATCH/DELETE /phases/:id` (`manage:events`)
 - Results: `GET /events/:id/categories/:cid/results`, `.../subcategories/:sid/results`
   (`read:scores`) — now also returns `registrations: {id, code}[]` for display
