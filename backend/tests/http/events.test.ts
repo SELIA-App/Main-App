@@ -72,7 +72,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       name: "Информатика",
       slug: "informatika",
       scoreTemplate: {
-        criteria: [{ label: "Задача", maxPoints: 100, computed: true, minScore: 0 }],
+        criteria: [{ label: "Задача", maxPoints: 100, computed: true }],
       },
       createdAt: new Date(),
       updatedAt: new Date(),

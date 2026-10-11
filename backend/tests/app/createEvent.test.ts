@@ -87,8 +87,8 @@ const templateCategories: Category[] = [
     slug: "algoritmichno-programirane",
     scoreTemplate: {
       criteria: [
-        { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
-        { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
+        { label: "Задача 1", maxPoints: 100, computed: true },
+        { label: "Задача 2", maxPoints: 100, computed: true },
       ],
     },
     createdAt: new Date(),
@@ -228,8 +228,8 @@ describe("createEventFn — categories and subcategories copying", () => {
       slug: "algoritmichno-programirane",
       scoreTemplate: {
         criteria: [
-          { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
-          { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
+          { label: "Задача 1", maxPoints: 100, computed: true },
+          { label: "Задача 2", maxPoints: 100, computed: true },
         ],
       },
     });

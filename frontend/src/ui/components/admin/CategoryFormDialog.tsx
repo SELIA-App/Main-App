@@ -35,10 +35,6 @@ const criterionSchema = z.object({
   label: z.string().min(1, "Задължително поле"),
   maxPoints: z.coerce.number().min(0, "≥ 0"),
   computed: z.boolean(),
-  minScore: z
-    .union([z.coerce.number(), z.literal("")])
-    .optional()
-    .transform((v) => (v === "" || v === undefined ? null : v)),
 });
 
 const schema = z.object({
@@ -55,7 +51,6 @@ function toDefaults(category?: CategoryDto | null): FormValues {
         label: c.label,
         maxPoints: c.maxPoints,
         computed: c.computed,
-        minScore: c.minScore ?? "",
       })) ?? [],
   };
 }
@@ -153,7 +148,6 @@ export function CategoryFormDialog({
                       label: "",
                       maxPoints: 0,
                       computed: false,
-                      minScore: "",
                     })
                   }
                 >
@@ -167,17 +161,16 @@ export function CategoryFormDialog({
                 </p>
               ) : (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
+                  <div className="grid grid-cols-[minmax(0,1fr)_8rem_6rem_2rem] items-center gap-2 text-xs font-medium text-muted-foreground">
                     <span>Критерий</span>
-                    <span>Макс.</span>
-                    <span>Мин.</span>
-                    <span className="whitespace-nowrap">Автоматично</span>
+                    <span>Макс. точки</span>
+                    <span>Автоматично</span>
                     <span />
                   </div>
                   {criteria.fields.map((f, i) => (
                     <div
                       key={f.id}
-                      className="grid grid-cols-[1fr_5rem_5rem_auto_auto] items-center gap-2"
+                      className="grid grid-cols-[minmax(0,1fr)_8rem_6rem_2rem] items-center gap-2"
                     >
                       <Input
                         placeholder="Коректност"
@@ -186,14 +179,10 @@ export function CategoryFormDialog({
                       <Input
                         type="number"
                         min={0}
+                        title="Най-високата допустима оценка за този критерий"
                         {...form.register(`criteria.${i}.maxPoints`)}
                       />
-                      <Input
-                        type="number"
-                        placeholder="—"
-                        {...form.register(`criteria.${i}.minScore`)}
-                      />
-                      <label className="flex justify-center" title="Автоматично оценяване (без оценка от журито)">
+                      <label className="flex justify-start" title="Автоматично оценяване (без оценка от журито)">
                         <Checkbox
                           checked={form.watch(`criteria.${i}.computed`)}
                           onCheckedChange={(c) =>
@@ -213,8 +202,9 @@ export function CategoryFormDialog({
                     </div>
                   ))}
                   <p className="text-xs text-muted-foreground">
-                    “Auto” criteria are scored automatically (e.g. correctness); the
-                    rest require manual jury input.
+                    „Макс. точки“ е най-високата допустима оценка; оценките са от 0 до
+                    тази стойност. Автоматичните критерии се оценяват от системата, а
+                    останалите — от журито.
                   </p>
                 </div>
               )}

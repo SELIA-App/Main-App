@@ -4,13 +4,12 @@ import { baseEntitySchema } from "./base";
 /**
  * A single scoring criterion. `computed` criteria are filled automatically by
  * the scoring service (e.g. correctness); non-computed ones require manual jury
- * input. `minScore` is an optional threshold (e.g. a pass mark).
+ * input.
  */
 export const scoreCriterionSchema = z.object({
   label: z.string().min(1),
   maxPoints: z.number().nonnegative(),
   computed: z.boolean(),
-  minScore: z.number().nullish(),
 });
 export type ScoreCriterion = z.infer<typeof scoreCriterionSchema>;
 

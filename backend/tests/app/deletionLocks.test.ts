@@ -538,9 +538,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           name: "Informatics",
           eventId: "ev-1",
           scoreTemplate: {
-            criteria: [
-              { label: "Algorithms", maxPoints: 100, minScore: 50, computed: false },
-            ],
+            criteria: [{ label: "Algorithms", maxPoints: 100, computed: false }],
           },
         }),
         update: async () => ({}),
@@ -563,61 +561,18 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
             id: "cat-1",
             input: {
               scoreTemplate: {
-                criteria: [
-                  { label: "Algorithms", maxPoints: 120, minScore: 50, computed: false },
-                ],
+                criteria: [{ label: "Algorithms", maxPoints: 120, computed: false }],
               },
             },
           },
           { categoryRepository, criterionRepository, scoreRepository },
         ),
-      ).rejects.toThrow("Критерият \"Algorithms\" има въведени оценки и точките му (мин/макс) не могат да бъдат променяни");
+      ).rejects.toThrow(
+        "Критерият \"Algorithms\" има въведени оценки и максималният му брой точки не може да бъде променян",
+      );
     });
 
-    test("rejects modifying minScore on a criterion that has scores", async () => {
-      const categoryRepository = {
-        get: async () => ({
-          id: "cat-1",
-          name: "Informatics",
-          eventId: "ev-1",
-          scoreTemplate: {
-            criteria: [
-              { label: "Algorithms", maxPoints: 100, minScore: 50, computed: false },
-            ],
-          },
-        }),
-        update: async () => ({}),
-      } as any;
-
-      const criterionRepository = {
-        getAll: async () => [
-          { id: "crit-alg", categoryId: "cat-1", name: "Algorithms", maxPoints: 100 },
-        ],
-      } as any;
-
-      const scoreRepository = {
-        getAll: async () => [{ id: "score-1", criterionId: "crit-alg" }],
-      } as any;
-
-      // Admin tries to change minScore from 50 to 60
-      await expect(
-        updateCategoryFn(
-          {
-            id: "cat-1",
-            input: {
-              scoreTemplate: {
-                criteria: [
-                  { label: "Algorithms", maxPoints: 100, minScore: 60, computed: false },
-                ],
-              },
-            },
-          },
-          { categoryRepository, criterionRepository, scoreRepository },
-        ),
-      ).rejects.toThrow("Критерият \"Algorithms\" има въведени оценки и точките му (мин/макс) не могат да бъдат променяни");
-    });
-
-    test("allows modifying maxPoints and minScore on criteria that have NO scores", async () => {
+    test("allows modifying maxPoints on criteria that have NO scores", async () => {
       let updatedPatch: any = null;
       const categoryRepository = {
         get: async () => ({
@@ -625,9 +580,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           name: "Informatics",
           eventId: "ev-1",
           scoreTemplate: {
-            criteria: [
-              { label: "Algorithms", maxPoints: 100, minScore: 50, computed: false },
-            ],
+            criteria: [{ label: "Algorithms", maxPoints: 100, computed: false }],
           },
         }),
         update: async (_id: string, patch: any) => {
@@ -651,9 +604,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           id: "cat-1",
           input: {
             scoreTemplate: {
-              criteria: [
-                { label: "Algorithms", maxPoints: 120, minScore: 60, computed: false },
-              ],
+              criteria: [{ label: "Algorithms", maxPoints: 120, computed: false }],
             },
           },
         },
@@ -662,7 +613,6 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       expect(result).not.toBeNull();
       expect(updatedPatch.scoreTemplate.criteria[0].maxPoints).toBe(120);
-      expect(updatedPatch.scoreTemplate.criteria[0].minScore).toBe(60);
     });
   });
 

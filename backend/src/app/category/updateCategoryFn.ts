@@ -58,24 +58,13 @@ export async function updateCategoryFn(
           );
         }
 
-        // 2. Reject modifying maxPoints or minScore on criteria that have scores
-        const prevCriteriaMap = new Map(
-          current.scoreTemplate?.criteria?.map((c) => [c.label, c]) ?? [],
-        );
+        // 2. Reject modifying maxPoints on criteria that have scores
         for (const crit of newCriteria) {
           const existingCrit = existingCriteria.find((c) => c.name === crit.label);
           if (existingCrit && scoredCritIds.has(existingCrit.id)) {
-            const prevTemplateCrit = prevCriteriaMap.get(crit.label);
-            const prevMin = prevTemplateCrit?.minScore ?? null;
-            const newMin = crit.minScore ?? null;
-            const minChanged = prevMin !== newMin;
-            const maxChanged =
-              existingCrit.maxPoints !== crit.maxPoints ||
-              (prevTemplateCrit !== undefined && prevTemplateCrit.maxPoints !== crit.maxPoints);
-
-            if (maxChanged || minChanged) {
+            if (existingCrit.maxPoints !== crit.maxPoints) {
               throw new CriterionHasScoresError(
-                `Критерият "${crit.label}" има въведени оценки и точките му (мин/макс) не могат да бъдат променяни`,
+                `Критерият "${crit.label}" има въведени оценки и максималният му брой точки не може да бъде променян`,
               );
             }
           }

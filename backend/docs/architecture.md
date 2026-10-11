@@ -169,7 +169,7 @@ throw domain errors mapped to HTTP `409 Conflict`:
    fall outside the proposed range.
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
    Cannot be deleted or removed from a category template if scores exist
-   (`CriterionHasScoresError`). Points (`maxPoints`, `minScore`) cannot be
+   (`CriterionHasScoresError`). The maximum score (`maxPoints`) cannot be
    altered once scores have been recorded by jury or external systems.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).

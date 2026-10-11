@@ -69,7 +69,6 @@ declare const categorySchema: z.ZodObject<{
             label: z.ZodString;
             maxPoints: z.ZodNumber;
             computed: z.ZodBoolean;
-            minScore: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         }, z.core.$strip>>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -84,7 +83,6 @@ declare const createCategoryInputSchema: z.ZodObject<{
             label: z.ZodString;
             maxPoints: z.ZodNumber;
             computed: z.ZodBoolean;
-            minScore: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         }, z.core.$strip>>;
     }, z.core.$strip>>>;
 }, z.core.$strip>;
@@ -2144,7 +2142,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null;
                 }[];
@@ -2164,7 +2161,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
                 };
@@ -2187,7 +2183,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null;
                 };
@@ -2285,7 +2280,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null;
                 }[];
@@ -2471,7 +2465,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
                 };
@@ -2490,7 +2483,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null;
                 };
@@ -2683,7 +2675,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
                 };
@@ -2706,7 +2697,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null | undefined;
                 };
@@ -2729,7 +2719,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             label: string;
                             maxPoints: number;
                             computed: boolean;
-                            minScore?: number | null | undefined;
                         }[];
                     } | null;
                 };

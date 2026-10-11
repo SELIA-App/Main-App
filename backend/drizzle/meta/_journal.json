@@ -131,6 +131,13 @@
     {
       "idx": 18,
       "version": "7",
+      "when": 1791712800000,
+      "tag": "0018_remove_min_score",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
       "when": 1791984784981,
       "tag": "0018_event_short_name",
       "breakpoints": true

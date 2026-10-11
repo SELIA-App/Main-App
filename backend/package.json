@@ -10,6 +10,7 @@
     "gen:api-types:check": "bun run gen:api-types && git diff --exit-code -- ../frontend/src/generated/api-types.d.ts",
     "lint": "eslint .",
     "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check",
     "db:migrate": "bun run ./src/infrastructure/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "logto:setup": "bun run ./scripts/setup-logto.ts",

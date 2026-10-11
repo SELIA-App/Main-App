@@ -308,8 +308,7 @@ function CriteriaSummaryCard({
                         </Badge>
                       </span>
                       <span className="tabular-nums text-muted-foreground">
-                        {crit.minScore != null ? `${crit.minScore}–` : ""}
-                        {crit.maxPoints} т.
+                        до {crit.maxPoints} т.
                       </span>
                     </li>
                   ))}
