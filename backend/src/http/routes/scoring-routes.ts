@@ -41,6 +41,8 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     eventScoringConfigRepository: dependencies.eventScoringConfigRepository,
     juryAssignmentRepository: dependencies.juryAssignmentRepository,
     scoreRepository: dependencies.scoreRepository,
+    eventRepository: dependencies.eventRepository,
+    phaseRepository: dependencies.phaseRepository,
   };
 
   const queueDeps = {
@@ -50,6 +52,9 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     eventRepository: dependencies.eventRepository,
     categoryRepository: dependencies.categoryRepository,
     subcategoryRepository: dependencies.subcategoryRepository,
+    phaseRepository: dependencies.phaseRepository,
+    criterionRepository: dependencies.criterionRepository,
+    eventScoringConfigRepository: dependencies.eventScoringConfigRepository,
   };
 
   // A judge's own queue: every participant they're assigned to score, grouped
@@ -62,7 +67,8 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         summary: "The caller's scoring queue",
         description:
           "Every participant the caller is assigned to score, grouped by event, " +
-          "with their progress. Requires scope `manage:scores`.",
+          "with the caller's state and shared examiner completion count. " +
+          "Requires scope `manage:scores`.",
         security: bearer,
         responses: {
           200: jsonResponse("Scoring queue", scoringQueueSchema),

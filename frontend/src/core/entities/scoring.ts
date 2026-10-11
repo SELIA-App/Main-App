@@ -10,12 +10,17 @@ export interface ScoringQueueParticipant {
   subcategoryId: string | null;
   subcategoryName: string | null;
   state: ScoringState;
+  finishedJurors: number;
+  maxExaminers: number;
+  capacityReached: boolean;
 }
 
 export interface ScoringQueueEvent {
   eventId: string;
   eventName: string;
   eventSlug: string;
+  currentPhaseId: string | null;
+  currentPhaseName: string | null;
   participants: ScoringQueueParticipant[];
 }
 

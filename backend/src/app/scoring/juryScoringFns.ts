@@ -4,14 +4,17 @@ import {
   type Criterion,
   type CriterionRepository,
   type EventScoringConfigRepository,
+  type EventRepository,
   type JuryAssignmentRepository,
   type Registration,
   type RegistrationRepository,
+  type PhaseRepository,
   type Score,
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
 import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+import { getTopNQualification } from "./topNQualification";
 
 // --- Errors ------------------------------------------------------------------
 
@@ -34,6 +37,14 @@ export class RegistrationNotScorableError extends DomainError {
 export class ScoringAccessError extends DomainError {
   readonly status = 403 as const;
   constructor(message = "Не сте определени да оценявате този участник") {
+    super(message);
+  }
+}
+
+/** The current phase is Top-N-only and this participant did not qualify. */
+export class TopNScoringAccessError extends DomainError {
+  readonly status = 403 as const;
+  constructor(message = "Участникът не е класиран за текущия Top-N етап") {
     super(message);
   }
 }
@@ -70,6 +81,8 @@ interface Deps {
   eventScoringConfigRepository: EventScoringConfigRepository;
   juryAssignmentRepository: JuryAssignmentRepository;
   scoreRepository: ScoreRepository;
+  eventRepository: EventRepository;
+  phaseRepository: PhaseRepository;
 }
 
 interface Scope {
@@ -155,6 +168,21 @@ async function loadScorable(
   if (matchingAssignments.length === 0) throw new ScoringAccessError();
 
   const scope = await resolveScope(registration, deps);
+  if (!registration.categoryId) throw new RegistrationNotScorableError();
+  const qualification = await getTopNQualification(
+    {
+      eventId: registration.eventId,
+      categoryId: registration.categoryId,
+      subcategoryId: registration.subcategoryId ?? null,
+    },
+    deps,
+  );
+  if (
+    qualification.restricted &&
+    !qualification.registrationIds.has(registration.id)
+  ) {
+    throw new TopNScoringAccessError();
+  }
   const coversAllPhases = matchingAssignments.some(
     (assignment) => (assignment.phaseId ?? null) === null,
   );

@@ -33,6 +33,10 @@ export interface ComputeResultsInput {
   maxExaminers: number;
   /** Advancement cutoff; null = no top-N. */
   topN?: number | null;
+  /** Optional frozen pool allowed into the ranking. */
+  rankingRegistrationIds?: string[];
+  /** Optional frozen Top-N membership; bypasses cutoff recalculation. */
+  fixedTopNRegistrationIds?: string[];
 }
 
 export type ResultStatus = "official" | "pending";

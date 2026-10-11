@@ -180,6 +180,8 @@ export const scoringQueueSchema = z.object({
       eventId: z.string(),
       eventName: z.string(),
       eventSlug: z.string(),
+      currentPhaseId: z.string().nullable(),
+      currentPhaseName: z.string().nullable(),
       participants: z.array(
         z.object({
           registrationId: z.string(),
@@ -189,6 +191,9 @@ export const scoringQueueSchema = z.object({
           subcategoryId: z.string().nullable(),
           subcategoryName: z.string().nullable(),
           state: scoringStateSchema,
+          finishedJurors: z.number().int().nonnegative(),
+          maxExaminers: z.number().int().nonnegative(),
+          capacityReached: z.boolean(),
         }),
       ),
     }),

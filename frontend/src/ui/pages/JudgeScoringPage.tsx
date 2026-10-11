@@ -4,7 +4,11 @@ import { LayoutDashboard, LogOut } from "lucide-react";
 import { canScore, useMe } from "@/application/me";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useScoringQueue } from "@/application/scoring";
-import type { ScoringQueueParticipant, ScoringState } from "@/core/entities";
+import type {
+  ScoringQueueEvent,
+  ScoringQueueParticipant,
+  ScoringState,
+} from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -106,30 +110,16 @@ export function JudgeScoringPage() {
       ) : queue.data && queue.data.events.length > 0 ? (
         <div className="space-y-6">
           {queue.data.events.map((event) => (
-            <Card key={event.eventId}>
-              <CardHeader>
-                <CardTitle className="text-base">{event.eventName}</CardTitle>
-                <CardDescription>
-                  {event.participants.length === 1
-                    ? "1 участник за оценяване"
-                    : `${event.participants.length} участници за оценяване`}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="divide-y p-0">
-                {event.participants.map((p) => (
-                  <QueueRow
-                    key={p.registrationId}
-                    participant={p}
-                    onScore={() =>
-                      setScoring({
-                        id: p.registrationId,
-                        label: `#${p.code}`,
-                      })
-                    }
-                  />
-                ))}
-              </CardContent>
-            </Card>
+            <EventQueueCard
+              key={event.eventId}
+              event={event}
+              onScore={(participant) =>
+                setScoring({
+                  id: participant.registrationId,
+                  label: `#${participant.code}`,
+                })
+              }
+            />
           ))}
         </div>
       ) : (
@@ -151,6 +141,91 @@ export function JudgeScoringPage() {
   );
 }
 
+function EventQueueCard({
+  event,
+  onScore,
+}: {
+  event: ScoringQueueEvent;
+  onScore: (participant: ScoringQueueParticipant) => void;
+}) {
+  const graded = event.participants.filter(
+    (p) => p.state === "finished" || p.capacityReached,
+  );
+  const pending = event.participants.filter(
+    (p) => p.state !== "finished" && !p.capacityReached,
+  );
+
+  return (
+    <Card>
+      <CardHeader className="gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">{event.eventName}</CardTitle>
+            <CardDescription className="mt-1">
+              Текущ етап: {event.currentPhaseName ?? "Без етап"}
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        <QueueSection
+          title="За оценяване"
+          participants={pending}
+          emptyMessage="Всички участници са оценени."
+          onScore={onScore}
+        />
+        <QueueSection
+          title="Вече оценени"
+          participants={graded}
+          emptyMessage="Все още няма оценени участници."
+          onScore={onScore}
+          graded
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+function QueueSection({
+  title,
+  participants,
+  emptyMessage,
+  onScore,
+  graded = false,
+}: {
+  title: string;
+  participants: ScoringQueueParticipant[];
+  emptyMessage: string;
+  onScore: (participant: ScoringQueueParticipant) => void;
+  graded?: boolean;
+}) {
+  return (
+    <section className={graded ? "border-t bg-muted/20" : "border-t"}>
+      <div className="flex items-center justify-between px-6 py-2.5">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {participants.length}
+        </span>
+      </div>
+      {participants.length === 0 ? (
+        <p className="border-t px-6 py-4 text-sm text-muted-foreground">
+          {emptyMessage}
+        </p>
+      ) : (
+        <div className="divide-y border-t">
+          {participants.map((participant) => (
+            <QueueRow
+              key={participant.registrationId}
+              participant={participant}
+              onScore={() => onScore(participant)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function QueueRow({
   participant: p,
   onScore,
@@ -168,9 +243,23 @@ function QueueRow({
         )}
       </div>
       <div className="flex items-center gap-3">
-        <Badge className={STATE_STYLE[p.state]}>{STATE_LABEL[p.state]}</Badge>
-        <Button variant="outline" size="sm" onClick={onScore}>
-          {p.state === "finished" ? "Преглед" : "Оцени"}
+        <Badge className="bg-brand-blue tabular-nums">
+          Оценили {p.finishedJurors}/{p.maxExaminers || "∞"}
+        </Badge>
+        <Badge className={STATE_STYLE[p.state]}>
+          {p.capacityReached ? "Запълнено" : STATE_LABEL[p.state]}
+        </Badge>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onScore}
+          disabled={p.capacityReached && p.state !== "finished"}
+        >
+          {p.capacityReached && p.state !== "finished"
+            ? "Недостъпно"
+            : p.state === "finished"
+              ? "Преглед"
+              : "Оцени"}
         </Button>
       </div>
     </div>

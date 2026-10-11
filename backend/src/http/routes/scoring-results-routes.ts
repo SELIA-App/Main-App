@@ -34,6 +34,8 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
     scoreRepository: dependencies.scoreRepository,
     eventScoringConfigRepository: dependencies.eventScoringConfigRepository,
     subcategoryRepository: dependencies.subcategoryRepository,
+    eventRepository: dependencies.eventRepository,
+    phaseRepository: dependencies.phaseRepository,
   };
 
   return new Hono<AppEnv>()

@@ -19,12 +19,19 @@ config, and results with CSV export. This doc is the map of what exists and what
 ### Backend endpoints these consume
 - Jury scoring: `GET/POST /registrations/:id/scoring|scores|scores/finish` (`manage:scores`)
 - Judge queue: `GET /me/scoring-queue` (`manage:scores`) — assigned participants, grouped
-  by event, each with a `todo|draft|finished` state (blind: identified by code)
+  by event, each with a `todo|draft|finished` state (blind: identified by code), plus
+  the event's nullable current phase and each participant's completed-juror count;
+  participants at `maxExaminers` are read-only for jurors who have not finished them
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
 - Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
 - Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is
   set with `PATCH /events/:id`; phases `GET/POST /events/:id/phases`,
   `PATCH/DELETE /phases/:id` (`manage:events`)
+- A current phase marked `topNOnly` restricts judge queues, direct scoring, and
+  the ranked result block to the tie-inclusive Top-N computed from earlier-phase
+  scores. Scores from that phase can reorder the frozen qualifiers but cannot
+  change membership. The results table and CSV still include everyone, with the
+  frozen Top-N first and all other participants afterward.
 - Results: `GET /events/:id/categories/:cid/results`, `.../subcategories/:sid/results`
   (`read:scores`) — now also returns `registrations: {id, code}[]` for display
 

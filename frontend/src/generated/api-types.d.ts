@@ -4463,6 +4463,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string;
                     eventName: string;
                     eventSlug: string;
+                    currentPhaseId: string | null;
+                    currentPhaseName: string | null;
                     participants: {
                         registrationId: string;
                         code: string;
@@ -4471,6 +4473,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         subcategoryId: string | null;
                         subcategoryName: string | null;
                         state: ScoringState;
+                        finishedJurors: number;
+                        maxExaminers: number;
+                        capacityReached: boolean;
                     }[];
                 }[];
             };

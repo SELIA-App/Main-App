@@ -148,7 +148,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
 
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const topN = new Set(data.results.topNRegistrationIds);
-  const rows = [...data.results.participants].sort((a, b) => b.total - a.total);
+  const rows = orderParticipants(data.results.participants, topN);
 
   if (rows.length === 0) {
     return (
@@ -245,8 +245,8 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
     "Общо",
     "Статус",
   ];
-  const rows = [...data.results.participants]
-    .sort((a, b) => b.total - a.total)
+  const topN = new Set(data.results.topNRegistrationIds);
+  const rows = orderParticipants(data.results.participants, topN)
     .map((r) => [
       r.rank ?? "",
       codeOf.get(r.registrationId) ?? r.registrationId,
@@ -270,4 +270,22 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
   a.download = `results-${scopeName}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Frozen Top-N qualifiers first; everyone else follows by their own total. */
+function orderParticipants(
+  participants: ParticipantResultDto[],
+  topN: Set<string>,
+): ParticipantResultDto[] {
+  return [...participants].sort((a, b) => {
+    const aIsTopN = topN.has(a.registrationId);
+    const bIsTopN = topN.has(b.registrationId);
+    if (aIsTopN !== bIsTopN) return aIsTopN ? -1 : 1;
+    if (aIsTopN && bIsTopN && a.rank !== b.rank) {
+      if (a.rank === null) return 1;
+      if (b.rank === null) return -1;
+      return a.rank - b.rank;
+    }
+    return b.total - a.total;
+  });
 }

@@ -8,6 +8,7 @@ import {
   ScoreValidationError,
   ScoringAccessError,
   submitScoresFn,
+  TopNScoringAccessError,
 } from "../../src/app/scoring/juryScoringFns";
 import type {
   CategoryRepository,
@@ -15,8 +16,12 @@ import type {
   CriterionRepository,
   EventScoringConfig,
   EventScoringConfigRepository,
+  Event,
+  EventRepository,
   JuryAssignment,
   JuryAssignmentRepository,
+  Phase,
+  PhaseRepository,
   Registration,
   RegistrationRepository,
   Score,
@@ -40,12 +45,18 @@ const config = { pointStep: 0.5, maxExaminers: 2 } as unknown as EventScoringCon
 function makeDeps(opts: {
   assignments: Record<string, JuryAssignment[]>;
   scores?: Score[];
+  scoringConfig?: EventScoringConfig;
+  currentPhase?: Phase | null;
+  registrations?: Registration[];
 }) {
   const store: Score[] = [...(opts.scores ?? [])];
+  const registrations = opts.registrations ?? [REG];
   let seq = 0;
   const scoreRepository = {
     listByRegistration: async (rid: string) =>
       store.filter((s) => s.registrationId === rid),
+    listByRegistrationIds: async (ids: string[]) =>
+      store.filter((s) => ids.includes(s.registrationId)),
     findByKey: async (rid: string, cid: string, js: string) =>
       store.find(
         (s) =>
@@ -78,7 +89,9 @@ function makeDeps(opts: {
   };
   const deps = {
     registrationRepository: {
-      get: async (id: string) => (id === REG.id ? REG : null),
+      get: async (id: string) =>
+        registrations.find((registration) => registration.id === id) ?? null,
+      listByEvent: async () => registrations,
     } as unknown as RegistrationRepository,
     categoryRepository: {
       get: async () => null,
@@ -87,12 +100,26 @@ function makeDeps(opts: {
       listByEventCategory: async () => criteria,
     } as unknown as CriterionRepository,
     eventScoringConfigRepository: {
-      findScope: async () => config,
+      findScope: async () => opts.scoringConfig ?? config,
     } as unknown as EventScoringConfigRepository,
     juryAssignmentRepository: {
       listByJury: async (_e: string, js: string) => opts.assignments[js] ?? [],
     } as unknown as JuryAssignmentRepository,
     scoreRepository: scoreRepository as unknown as ScoreRepository,
+    eventRepository: {
+      get: async () =>
+        ({ currentPhaseId: opts.currentPhase?.id ?? null } as unknown as Event),
+    } as unknown as EventRepository,
+    phaseRepository: {
+      get: async () => opts.currentPhase ?? null,
+      listByEvent: async () =>
+        opts.currentPhase
+          ? ([
+              { id: "p1", order: 1, topNOnly: false },
+              opts.currentPhase,
+            ] as unknown as Phase[])
+          : [],
+    } as unknown as PhaseRepository,
   };
   return { store, deps };
 }
@@ -118,6 +145,44 @@ const finishedScore = (jury: string, criterionId: string): Score =>
   }) as unknown as Score;
 
 describe("jury scoring", () => {
+  test("rejects a participant outside the frozen Top-N qualification set", async () => {
+    const otherRegistration = {
+      ...REG,
+      id: "r2",
+    } as unknown as Registration;
+    const currentPhase = {
+      id: "p2",
+      order: 2,
+      topNOnly: true,
+    } as unknown as Phase;
+    const { deps } = makeDeps({
+      assignments: assign("j1"),
+      registrations: [REG, otherRegistration],
+      currentPhase,
+      scoringConfig: {
+        ...config,
+        topN: 1,
+        maxExaminers: 1,
+      } as EventScoringConfig,
+      scores: [
+        finishedScore("j0", "c1"),
+        {
+          ...finishedScore("j0", "c1"),
+          id: "r2-c1-j0",
+          registrationId: "r2",
+          value: 10,
+        },
+      ],
+    });
+
+    await expect(
+      getScoringContextFn(
+        { registrationId: REG.id, jurySubject: "j1" },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(TopNScoringAccessError);
+  });
+
   test("a null phase assignment exposes criteria from every phase", async () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     const context = await getScoringContextFn(

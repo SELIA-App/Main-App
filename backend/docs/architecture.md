@@ -176,8 +176,13 @@ throw domain errors mapped to HTTP `409 Conflict`:
    Jury assignments may target one phase; a null phase covers all phases.
    Deleting an unused phase also removes its phase-specific jury assignments so
    their scope cannot accidentally broaden to all phases.
-   A phase can be flagged `topNOnly` for future workflow use; the flag currently
-   does not alter scoring or results.
+   When the selected current phase is flagged `topNOnly`, only the tie-inclusive
+   Top-N from the preceding phases can be scored. That qualification set is
+   frozen against scores from the current and later phases: those scores may
+   reorder qualifiers, but cannot add or remove participants. Judge queues,
+   direct scoring access, and results all use the same qualification rule.
+   Results and CSV still include every participant, ordered with the frozen
+   Top-N block first and all remaining participants afterward.
    An event may also select a nullable `currentPhaseId`; this is an
    administrator-set configuration value and does not yet gate scoring.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be

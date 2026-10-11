@@ -7,6 +7,8 @@ import {
   type EngineCriterion,
   type EngineScore,
   type EventScoringConfigRepository,
+  type EventRepository,
+  type PhaseRepository,
   type RegistrationRepository,
   type Score,
   type ScoreRepository,
@@ -14,6 +16,7 @@ import {
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+import { getTopNQualification } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
@@ -29,6 +32,8 @@ interface Deps {
   scoreRepository: ScoreRepository;
   eventScoringConfigRepository: EventScoringConfigRepository;
   subcategoryRepository: SubcategoryRepository;
+  eventRepository: EventRepository;
+  phaseRepository: PhaseRepository;
 }
 
 export interface ScopeResults {
@@ -98,19 +103,28 @@ async function computeScopeResults(
       : null;
   const config = scoped ?? fallback;
 
+  const qualification = await getTopNQualification(scope, deps);
+  const fixedTopNRegistrationIds = qualification.restricted
+    ? [...qualification.registrationIds]
+    : undefined;
   const results = computeCategoryResults({
     registrationIds,
     criteria: criteria.map(toEngineCriterion),
     scores: scores.map(toEngineScore),
     maxExaminers: config?.maxExaminers ?? 2,
     topN: config?.topN ?? null,
+    rankingRegistrationIds: fixedTopNRegistrationIds,
+    fixedTopNRegistrationIds,
   });
 
   return {
     scope,
     criteria,
     results,
-    registrations: registrations.map((r) => ({ id: r.id, code: r.code })),
+    registrations: registrations.map((registration) => ({
+      id: registration.id,
+      code: registration.code,
+    })),
   };
 }
 
