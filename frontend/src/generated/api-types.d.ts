@@ -1509,6 +1509,8 @@ interface ScoreRepository extends GenericRepository<Score, CreateScoreInput> {
     listByRegistrationIds(registrationIds: string[]): Promise<Score[]>;
     /** Insert, or update value/isFinished/source, on the unique key. */
     upsertScore(input: CreateScoreInput): Promise<Score>;
+    /** Replace every non-jury score for one registration + criterion. */
+    replaceAutomaticScore(input: CreateScoreInput): Promise<Score>;
 }
 
 interface SubcategoryRepository extends GenericRepository<Subcategory, CreateSubcategoryInput> {
