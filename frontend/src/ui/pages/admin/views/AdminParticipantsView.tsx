@@ -112,6 +112,7 @@ export interface AdminParticipant {
   teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
+  turnedInAt: string | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledBySubject: string | null;
@@ -168,6 +169,7 @@ export function AdminParticipantsView({
   onClearFilter,
   onStatusChange,
   onToggleAttended,
+  onToggleTurnedIn,
   updating = false,
   onScore,
   onOpenJury,
@@ -189,7 +191,8 @@ export function AdminParticipantsView({
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
-  /** Prevents a second status/attendance write for the selected participant. */
+  onToggleTurnedIn?: (id: string, turnedIn: boolean) => void;
+  /** Prevents a second registration write for the selected participant. */
   updating?: boolean;
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
@@ -472,48 +475,77 @@ export function AdminParticipantsView({
                       {selected.attended ? "Присъства" : "Маркирай присъствие"}
                     </Button>
 
-                    {showScore && selected.scoreState === "assignable" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onScore?.(selected.id)}
-                      >
-                        <Star /> Оцени
-                      </Button>
-                    )}
+                    <Button
+                      variant={selected.turnedInAt ? "default" : "outline"}
+                      size="sm"
+                      disabled={updating}
+                      onClick={() =>
+                        onToggleTurnedIn?.(selected.id, !selected.turnedInAt)
+                      }
+                    >
+                      <Check />{" "}
+                      {selected.turnedInAt
+                        ? "Работата е предадена"
+                        : "Маркирай предадена работа"}
+                    </Button>
 
-                    {showScore && selected.scoreState === "unassigned" && (
-                      <>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Нямате права за
-                              оценяване
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-xs">
-                            Не сте разпределени в журито за{" "}
-                            <span className="font-semibold">
-                              {selected.category}
-                            </span>
-                            . Оценяването е достъпно само за разпределено жури —
-                            добавете разпределение в раздел „Жури“, за да
-                            оценявате този участник.
-                          </TooltipContent>
-                        </Tooltip>
-                        <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                          Разпредели в Жури <ArrowRight />
+                    {showScore &&
+                      selected.turnedInAt &&
+                      selected.scoreState === "assignable" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onScore?.(selected.id)}
+                        >
+                          <Star /> Оцени
                         </Button>
-                      </>
-                    )}
+                      )}
 
-                    {showScore && selected.scoreState === "no-category" && (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Lock className="size-3.5" /> Няма категория за
-                        оценяване
-                      </span>
-                    )}
+                    {showScore &&
+                      selected.turnedInAt &&
+                      selected.scoreState === "unassigned" && (
+                        <>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+                                <Lock className="size-3.5" /> Нямате права за
+                                оценяване
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              Не сте разпределени в журито за{" "}
+                              <span className="font-semibold">
+                                {selected.category}
+                              </span>
+                              . Оценяването е достъпно само за разпределено жури
+                              — добавете разпределение в раздел „Жури“, за да
+                              оценявате този участник.
+                            </TooltipContent>
+                          </Tooltip>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={onOpenJury}
+                          >
+                            Разпредели в Жури <ArrowRight />
+                          </Button>
+                        </>
+                      )}
+
+                    {showScore &&
+                      selected.turnedInAt &&
+                      selected.scoreState === "no-category" && (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Lock className="size-3.5" /> Няма категория за
+                          оценяване
+                        </span>
+                      )}
                   </div>
+                  {showScore && !selected.turnedInAt && (
+                    <p className="text-xs text-muted-foreground">
+                      Оценяването ще бъде достъпно след предаване на работата.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     {ACTIVE_REGISTRATION_STATUSES.map((s) => (
                       <Button
@@ -907,6 +939,14 @@ function ParticipantDetails({
             value={new Date(r.updatedAt).toLocaleString("bg-BG")}
           />
           <Row label="Присъствие" value={r.attended ? "Да" : "Не"} />
+          <Row
+            label="Предадена работа"
+            value={
+              r.turnedInAt
+                ? new Date(r.turnedInAt).toLocaleString("bg-BG")
+                : "Не"
+            }
+          />
           <Row label="Статус" value={REGISTRATION_STATUS_LABELS[r.status]} />
         </dl>
         <form

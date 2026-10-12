@@ -48,5 +48,11 @@ export async function updateRegistrationFn(
     dependencies,
     { enforceRequired: false },
   );
-  return dependencies.registrationRepository.update(payload.id, input);
+  const { turnedIn, ...registrationInput } = input;
+  return dependencies.registrationRepository.update(payload.id, {
+    ...registrationInput,
+    ...(turnedIn === undefined
+      ? {}
+      : { turnedInAt: turnedIn ? new Date() : null }),
+  });
 }

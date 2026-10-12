@@ -30,15 +30,23 @@ const assignment = (
     categoryId,
     subcategoryId,
     phaseId: null,
-  } as unknown as JuryAssignment);
+  }) as unknown as JuryAssignment;
 
 const reg = (
   id: string,
   code: string,
   categoryId: string | null,
   subcategoryId: string | null,
+  turnedInAt: Date | null = new Date("2026-01-01T00:00:00Z"),
 ): Registration =>
-  ({ id, code, eventId: "e1", categoryId, subcategoryId } as unknown as Registration);
+  ({
+    id,
+    code,
+    eventId: "e1",
+    categoryId,
+    subcategoryId,
+    turnedInAt,
+  }) as unknown as Registration;
 
 const score = (
   registrationId: string,
@@ -52,7 +60,7 @@ const score = (
     value: 5,
     isFinished,
     source: "jury",
-  } as unknown as Score);
+  }) as unknown as Score;
 
 function makeDeps(opts: {
   assignments: JuryAssignment[];
@@ -80,7 +88,7 @@ function makeDeps(opts: {
           name: "Event 1",
           slug: "event-1",
           currentPhaseId: opts.currentPhase?.id ?? "phase-1",
-        } as unknown as Event),
+        }) as unknown as Event,
     } as unknown as EventRepository,
     phaseRepository: {
       get: async () =>
@@ -118,11 +126,11 @@ function makeDeps(opts: {
     } as unknown as EventScoringConfigRepository,
     categoryRepository: {
       get: async (id: string) =>
-        ({ id, name: `cat-${id}` } as unknown as Category),
+        ({ id, name: `cat-${id}` }) as unknown as Category,
     } as unknown as CategoryRepository,
     subcategoryRepository: {
       get: async (id: string) =>
-        ({ id, name: `sub-${id}` } as unknown as Subcategory),
+        ({ id, name: `sub-${id}` }) as unknown as Subcategory,
     } as unknown as SubcategoryRepository,
   };
 }
@@ -218,14 +226,30 @@ describe("scoring queue", () => {
 
     const { events } = await getMyScoringQueueFn({ jurySubject: "me" }, deps);
 
-    expect(events[0].participants.map((participant) => participant.code)).toEqual([
-      "402",
-    ]);
+    expect(
+      events[0].participants.map((participant) => participant.code),
+    ).toEqual(["402"]);
   });
 
   test("no assignments -> empty queue", async () => {
     const deps = makeDeps({ assignments: [], registrations: [], scores: [] });
     const { events } = await getMyScoringQueueFn({ jurySubject: "me" }, deps);
     expect(events).toEqual([]);
+  });
+
+  test("excludes work that has not been turned in", async () => {
+    const deps = makeDeps({
+      assignments: [assignment("cat", null)],
+      registrations: [
+        reg("r1", "501", "cat", null),
+        reg("r2", "502", "cat", null, null),
+      ],
+      scores: [],
+    });
+
+    const { events } = await getMyScoringQueueFn({ jurySubject: "me" }, deps);
+    expect(
+      events[0].participants.map((participant) => participant.code),
+    ).toEqual(["501"]);
   });
 });

@@ -50,6 +50,7 @@ const mockRegistrations: Registration[] = [
     attended: true,
     certificateWritten: false,
     handwrittenCertificate: false,
+    turnedInAt: new Date("2026-09-03T09:00:00Z"),
     status: "confirmed",
     cancellationReason: null,
     cancelledAt: null,
@@ -86,6 +87,7 @@ const mockRegistrations: Registration[] = [
     attended: false,
     certificateWritten: false,
     handwrittenCertificate: false,
+    turnedInAt: null,
     status: "waitlisted",
     cancellationReason: null,
     cancelledAt: null,
@@ -198,7 +200,7 @@ function createMockDeps(
     } as any,
     participantDirectory: {
       findById: async (subject: string) => mockProfiles.get(subject) ?? null,
-      ensureAllIds: async () => {}
+      ensureAllIds: async () => {},
     } as any,
   };
 }
@@ -407,10 +409,7 @@ describe("exportParticipantsFn", () => {
       "Общ управител",
       "Общ управител",
     ]);
-    expect(
-      rowValues(4)
-        .every((value: ExcelJS.CellValue) => !value),
-    ).toBe(true);
+    expect(rowValues(4).every((value: ExcelJS.CellValue) => !value)).toBe(true);
     expect(rowValues(5)).toEqual([
       "444444444",
       "444444444",

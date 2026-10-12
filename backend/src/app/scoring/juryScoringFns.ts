@@ -33,6 +33,14 @@ export class RegistrationNotScorableError extends DomainError {
   }
 }
 
+/** Work must be submitted before any scores can be read or written. */
+export class WorkNotTurnedInError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Работата на участника все още не е предадена") {
+    super(message);
+  }
+}
+
 /** The jury member is not assigned to this participant's scope. */
 export class ScoringAccessError extends DomainError {
   readonly status = 403 as const;
@@ -154,6 +162,7 @@ async function loadScorable(
 ): Promise<{ registration: Registration; scope: Scope }> {
   const registration = await deps.registrationRepository.get(registrationId);
   if (!registration) throw new RegistrationNotFoundError();
+  if (registration.turnedInAt === null) throw new WorkNotTurnedInError();
 
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
@@ -229,7 +238,9 @@ export async function getScoringContextFn(
   );
   const mine = new Map(
     all
-      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
       .map((s) => [s.criterionId, s]),
   );
   return {
@@ -352,7 +363,9 @@ export async function finishScoresFn(
   // This jury must have a value for every applicable criterion.
   const mine = new Map(
     all
-      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
       .map((s) => [s.criterionId, s]),
   );
   if (!criterionIds.every((id) => mine.has(id))) {

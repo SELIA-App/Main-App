@@ -130,8 +130,16 @@ export function useAdminUpdateRegistration(eventId: string) {
   return useMutation({
     mutationFn: (vars: { id: string; input: AdminRegistrationUpdate }) =>
       gateways.registrations.adminUpdate(vars.id, vars.input),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+    onSuccess: (_registration, vars) => {
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+      if (vars.input.turnedIn !== undefined) {
+        qc.invalidateQueries({ queryKey: qk.scoringQueue });
+        qc.invalidateQueries({
+          queryKey: ["events", eventId, "results"],
+        });
+        qc.invalidateQueries({ queryKey: qk.scoringContext(vars.id) });
+      }
+    },
   });
 }
 

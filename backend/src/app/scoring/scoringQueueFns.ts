@@ -75,9 +75,12 @@ function matches(
 function stateOf(myScores: Score[], criterionIds: string[]): ScoringState {
   if (myScores.length === 0) return "todo";
   const finishedIds = new Set(
-    myScores.filter((score) => score.isFinished).map((score) => score.criterionId),
+    myScores
+      .filter((score) => score.isFinished)
+      .map((score) => score.criterionId),
   );
-  return criterionIds.length > 0 && criterionIds.every((id) => finishedIds.has(id))
+  return criterionIds.length > 0 &&
+    criterionIds.every((id) => finishedIds.has(id))
     ? "finished"
     : "draft";
 }
@@ -105,7 +108,8 @@ function criteriaForAssignments(
   }
   const phaseIds = new Set(assignments.map((assignment) => assignment.phaseId));
   return criteria.filter(
-    (criterion) => criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
+    (criterion) =>
+      criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
   );
 }
 
@@ -141,11 +145,11 @@ export async function getMyScoringQueueFn(
       ? await deps.phaseRepository.get(event.currentPhaseId)
       : null;
 
-    const registrations = await deps.registrationRepository.listByEvent(
-      eventId,
-    );
-    const inScope = registrations.filter((r) =>
-      matches(group, r.categoryId, r.subcategoryId),
+    const registrations =
+      await deps.registrationRepository.listByEvent(eventId);
+    const inScope = registrations.filter(
+      (r) =>
+        r.turnedInAt !== null && matches(group, r.categoryId, r.subcategoryId),
     );
     if (inScope.length === 0) continue;
 
@@ -191,15 +195,20 @@ export async function getMyScoringQueueFn(
             assignment.subcategoryId === r.subcategoryId),
       );
       const allCriteria = r.categoryId
-        ? await deps.criterionRepository.listByEventCategory(eventId, r.categoryId)
+        ? await deps.criterionRepository.listByEventCategory(
+            eventId,
+            r.categoryId,
+          )
         : [];
       let juryCriteria = allCriteria.filter(
-        (criterion) => !criterion.isAutomatic && criterion.subcategoryId === null,
+        (criterion) =>
+          !criterion.isAutomatic && criterion.subcategoryId === null,
       );
       if (r.subcategoryId) {
         const subcategoryCriteria = allCriteria.filter(
           (criterion) =>
-            !criterion.isAutomatic && criterion.subcategoryId === r.subcategoryId,
+            !criterion.isAutomatic &&
+            criterion.subcategoryId === r.subcategoryId,
         );
         if (subcategoryCriteria.length > 0) juryCriteria = subcategoryCriteria;
       }

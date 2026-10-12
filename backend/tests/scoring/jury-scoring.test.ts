@@ -9,6 +9,7 @@ import {
   ScoringAccessError,
   submitScoresFn,
   TopNScoringAccessError,
+  WorkNotTurnedInError,
 } from "../../src/app/scoring/juryScoringFns";
 import type {
   CategoryRepository,
@@ -33,14 +34,38 @@ const REG = {
   eventId: "e1",
   categoryId: "cat",
   subcategoryId: null,
+  turnedInAt: new Date("2026-01-01T00:00:00Z"),
 } as unknown as Registration;
 
 const criteria = [
-  { id: "c1", eventId: "e1", categoryId: "cat", subcategoryId: null, phaseId: "p1", name: "Idea", maxPoints: 10, isAutomatic: false, position: 0 },
-  { id: "c2", eventId: "e1", categoryId: "cat", subcategoryId: null, phaseId: "p2", name: "Craft", maxPoints: 10, isAutomatic: false, position: 1 },
+  {
+    id: "c1",
+    eventId: "e1",
+    categoryId: "cat",
+    subcategoryId: null,
+    phaseId: "p1",
+    name: "Idea",
+    maxPoints: 10,
+    isAutomatic: false,
+    position: 0,
+  },
+  {
+    id: "c2",
+    eventId: "e1",
+    categoryId: "cat",
+    subcategoryId: null,
+    phaseId: "p2",
+    name: "Craft",
+    maxPoints: 10,
+    isAutomatic: false,
+    position: 1,
+  },
 ] as unknown as Criterion[];
 
-const config = { pointStep: 0.5, maxExaminers: 2 } as unknown as EventScoringConfig;
+const config = {
+  pointStep: 0.5,
+  maxExaminers: 2,
+} as unknown as EventScoringConfig;
 
 function makeDeps(opts: {
   assignments: Record<string, JuryAssignment[]>;
@@ -64,7 +89,9 @@ function makeDeps(opts: {
           s.criterionId === cid &&
           s.jurySubject === js,
       ) ?? null,
-    upsertScore: async (input: Omit<Score, "id" | "createdAt" | "updatedAt">) => {
+    upsertScore: async (
+      input: Omit<Score, "id" | "createdAt" | "updatedAt">,
+    ) => {
       const existing = store.find(
         (s) =>
           s.registrationId === input.registrationId &&
@@ -108,7 +135,7 @@ function makeDeps(opts: {
     scoreRepository: scoreRepository as unknown as ScoreRepository,
     eventRepository: {
       get: async () =>
-        ({ currentPhaseId: opts.currentPhase?.id ?? null } as unknown as Event),
+        ({ currentPhaseId: opts.currentPhase?.id ?? null }) as unknown as Event,
     } as unknown as EventRepository,
     phaseRepository: {
       get: async () => opts.currentPhase ?? null,
@@ -129,7 +156,11 @@ const assign = (
   phaseId: string | null = null,
 ): Record<string, JuryAssignment[]> => ({
   [jury]: [
-    { categoryId: "cat", subcategoryId: null, phaseId } as unknown as JuryAssignment,
+    {
+      categoryId: "cat",
+      subcategoryId: null,
+      phaseId,
+    } as unknown as JuryAssignment,
   ],
 });
 
@@ -145,6 +176,17 @@ const finishedScore = (jury: string, criterionId: string): Score =>
   }) as unknown as Score;
 
 describe("jury scoring", () => {
+  test("rejects scoring work that has not been turned in", async () => {
+    const { deps } = makeDeps({
+      assignments: assign("j1"),
+      registrations: [{ ...REG, turnedInAt: null }],
+    });
+
+    await expect(
+      getScoringContextFn({ registrationId: REG.id, jurySubject: "j1" }, deps),
+    ).rejects.toBeInstanceOf(WorkNotTurnedInError);
+  });
+
   test("rejects a participant outside the frozen Top-N qualification set", async () => {
     const otherRegistration = {
       ...REG,
@@ -176,10 +218,7 @@ describe("jury scoring", () => {
     });
 
     await expect(
-      getScoringContextFn(
-        { registrationId: REG.id, jurySubject: "j1" },
-        deps,
-      ),
+      getScoringContextFn({ registrationId: REG.id, jurySubject: "j1" }, deps),
     ).rejects.toBeInstanceOf(TopNScoringAccessError);
   });
 
@@ -190,7 +229,10 @@ describe("jury scoring", () => {
       deps,
     );
 
-    expect(context.criteria.map((criterion) => criterion.id)).toEqual(["c1", "c2"]);
+    expect(context.criteria.map((criterion) => criterion.id)).toEqual([
+      "c1",
+      "c2",
+    ]);
   });
 
   test("a phase assignment exposes only criteria from that phase", async () => {
@@ -217,7 +259,11 @@ describe("jury scoring", () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     await expect(
       submitScoresFn(
-        { registrationId: "r1", jurySubject: "j2", items: [{ criterionId: "c1", value: 5 }] },
+        {
+          registrationId: "r1",
+          jurySubject: "j2",
+          items: [{ criterionId: "c1", value: 5 }],
+        },
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoringAccessError);
@@ -227,7 +273,11 @@ describe("jury scoring", () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     await expect(
       submitScoresFn(
-        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "c1", value: 20 }] },
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 20 }],
+        },
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoreValidationError);
@@ -237,7 +287,11 @@ describe("jury scoring", () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     await expect(
       submitScoresFn(
-        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "c1", value: 0.3 }] },
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 0.3 }],
+        },
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoreValidationError);
@@ -247,7 +301,11 @@ describe("jury scoring", () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     await expect(
       submitScoresFn(
-        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "nope", value: 5 }] },
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "nope", value: 5 }],
+        },
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoreValidationError);
@@ -259,7 +317,10 @@ describe("jury scoring", () => {
       {
         registrationId: "r1",
         jurySubject: "j1",
-        items: [{ criterionId: "c1", value: 7.5 }, { criterionId: "c2", value: 6 }],
+        items: [
+          { criterionId: "c1", value: 7.5 },
+          { criterionId: "c2", value: 6 },
+        ],
       },
       deps,
     );
@@ -271,7 +332,11 @@ describe("jury scoring", () => {
   test("cannot finish until every criterion is scored", async () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
     await submitScoresFn(
-      { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "c1", value: 8 }] },
+      {
+        registrationId: "r1",
+        jurySubject: "j1",
+        items: [{ criterionId: "c1", value: 8 }],
+      },
       deps,
     );
     await expect(
@@ -285,7 +350,10 @@ describe("jury scoring", () => {
       {
         registrationId: "r1",
         jurySubject: "j1",
-        items: [{ criterionId: "c1", value: 8 }, { criterionId: "c2", value: 9 }],
+        items: [
+          { criterionId: "c1", value: 8 },
+          { criterionId: "c2", value: 9 },
+        ],
       },
       deps,
     );

@@ -3,7 +3,10 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
-import { cancelMyRegistrationFn, cancelRegistrationFn } from "../../app/registration/cancelRegistrationFns";
+import {
+  cancelMyRegistrationFn,
+  cancelRegistrationFn,
+} from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
@@ -188,7 +191,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -228,7 +234,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               { registrationRepository: dependencies.registrationRepository },
             );
             if (!existing) {
-              return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+              return c.json(
+                { message: "Нямате регистрация за това състезание" },
+                404,
+              );
             }
             const profileError = await registrationProfileError(
               dependencies,
@@ -253,7 +262,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -264,7 +276,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel your own registration",
-          description: "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
+          description:
+            "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -281,7 +294,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireUser(),
-        validateJson(cancelMyRegistrationSchema, "Невалидни данни за отказване"),
+        validateJson(
+          cancelMyRegistrationSchema,
+          "Невалидни данни за отказване",
+        ),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -296,7 +312,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { isolationLevel: "serializable" },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -341,7 +360,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel a registration as an administrator",
-          description: "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
+          description:
+            "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -358,7 +378,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(adminCancelRegistrationSchema, "Невалидни данни за отказване"),
+        validateJson(
+          adminCancelRegistrationSchema,
+          "Невалидни данни за отказване",
+        ),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -385,7 +408,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Admin-edit a registration",
           description:
-            "Requires scope `manage:registrations`. Enrollment fields plus status/attendance.",
+            "Requires scope `manage:registrations`. Enrollment fields plus status, attendance, and a server-timestamped work-submission toggle.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -544,7 +567,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(exportParticipantsBodySchema, "Невалидни настройки за експорт"),
+        validateJson(
+          exportParticipantsBodySchema,
+          "Невалидни настройки за експорт",
+        ),
         async (c) => {
           const body = c.req.valid("json");
           const result = await exportParticipantsFn(
@@ -576,4 +602,3 @@ export function registrationRoutes(dependencies: ServerDependencies) {
       )
   );
 }
-

@@ -80,6 +80,11 @@ export async function ingestExternalScoresFn(
           `Регистрацията ${item.registrationId} не е намерена в това състезание`,
         );
       }
+      if (registration.turnedInAt === null) {
+        throw new IngestValidationError(
+          `Работата за регистрация ${item.registrationId} все още не е предадена`,
+        );
+      }
       targetIds = [registration.id];
     } else {
       const group = await deps.participantGroupRepository.findByExternalId(
@@ -93,7 +98,9 @@ export async function ingestExternalScoresFn(
       }
       const members = (
         await deps.registrationRepository.listByEvent(eventId)
-      ).filter((r) => r.participantGroupId === group.id);
+      ).filter(
+        (r) => r.participantGroupId === group.id && r.turnedInAt !== null,
+      );
       targetIds = members.map((r) => r.id);
     }
 

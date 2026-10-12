@@ -71,9 +71,7 @@ export async function getTopNQualification(
   }
   // A category-level fallback advances the category as a whole. Only an exact
   // subcategory config creates a separate subcategory qualification pool.
-  const qualificationSubcategoryId = exactConfig
-    ? scope.subcategoryId
-    : null;
+  const qualificationSubcategoryId = exactConfig ? scope.subcategoryId : null;
 
   const allCriteria = await syncEventCategoryCriteriaFn(
     { eventId: scope.eventId, categoryId: scope.categoryId },
@@ -101,6 +99,7 @@ export async function getTopNQualification(
     await deps.registrationRepository.listByEvent(scope.eventId)
   ).filter(
     (registration) =>
+      registration.turnedInAt !== null &&
       registration.categoryId === scope.categoryId &&
       (qualificationSubcategoryId === null ||
         registration.subcategoryId === qualificationSubcategoryId),

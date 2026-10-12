@@ -51,16 +51,13 @@ export const tshirtSize = pgEnum("tshirt_size", [
   "xxl",
 ]);
 
-export const tshirtGender = pgEnum("tshirt_gender", [
-  "male",
-  "female"
-]);
+export const tshirtGender = pgEnum("tshirt_gender", ["male", "female"]);
 
 export const guardianType = pgEnum("guardian_type", [
   "standalone",
   "teacher",
   "parent",
-  "other"
+  "other",
 ]);
 
 export const transportationType = pgEnum("transportation_type", [
@@ -198,7 +195,10 @@ export const categories = pgTable(
   (table) => [
     // Templates unique per type; event copies unique per event. NULL owners are
     // excluded from the other index by Postgres's default NULL-distinct rule.
-    uniqueIndex("categories_type_slug_unique").on(table.eventTypeId, table.slug),
+    uniqueIndex("categories_type_slug_unique").on(
+      table.eventTypeId,
+      table.slug,
+    ),
     uniqueIndex("categories_event_slug_unique").on(table.eventId, table.slug),
   ],
 );
@@ -265,9 +265,9 @@ export const schools = pgTable(
 );
 
 export type PaymentInfo = {
-  payerType?: 'self' | 'school' | 'company' | 'grant';
+  payerType?: "self" | "school" | "company" | "grant";
   grantSource?: string;
-  transactionType?: 'bank-transfer' | 'cash';
+  transactionType?: "bank-transfer" | "cash";
 
   invoiceDetails?: {
     eik?: string;
@@ -333,7 +333,10 @@ export const registrations = pgTable(
       Record<string, string>
     >(),
     accommodationType: accommodationType("accommodation_type"),
-    payment: jsonb("payment").$type<Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo>>>(),
+    payment:
+      jsonb("payment").$type<
+        Partial<Record<"all" | "transport" | "accommodation", PaymentInfo>>
+      >(),
     attended: boolean("attended").notNull().default(false),
     /** Staff marked the participant's certificate as written. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
@@ -341,6 +344,7 @@ export const registrations = pgTable(
     handwrittenCertificate: boolean("handwritten_certificate")
       .notNull()
       .default(false),
+    turnedInAt: timestamp("turned_in_at", { withTimezone: true }),
     status: registrationStatus("status").notNull().default("confirmed"),
     cancellationReason: text("cancellation_reason"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
@@ -442,7 +446,9 @@ export const phases = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [uniqueIndex("phases_event_slug_unique").on(table.eventId, table.slug)],
+  (table) => [
+    uniqueIndex("phases_event_slug_unique").on(table.eventId, table.slug),
+  ],
 );
 
 /**
@@ -946,7 +952,9 @@ export const buses = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [uniqueIndex("buses_event_name_unique").on(table.eventId, table.name)],
+  (table) => [
+    uniqueIndex("buses_event_name_unique").on(table.eventId, table.name),
+  ],
 );
 
 /**

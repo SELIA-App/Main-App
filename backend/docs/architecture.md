@@ -191,8 +191,13 @@ throw domain errors mapped to HTTP `409 Conflict`:
    frozen against scores from the current and later phases: those scores may
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
-   Results and CSV still include every participant, ordered with the frozen
-   Top-N block first and all remaining participants afterward.
+   Registrations also carry a nullable `turnedInAt` timestamp. Staff with
+   `manage:registrations` set or clear it through the admin registration edit;
+   the server records the current time when it is enabled. Until it is set, a
+   registration is excluded from judge queues, direct jury and automatic
+   scoring, Top-N qualification, and results.
+   Results and CSV still include every turned-in participant, ordered with the
+   frozen Top-N block first and all remaining eligible participants afterward.
    An event may also select a nullable `currentPhaseId`; this is an
    administrator-set configuration value and does not yet gate scoring.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
@@ -202,13 +207,14 @@ throw domain errors mapped to HTTP `409 Conflict`:
    (`InventoryInUseError`).
 8. **Participant Groups (`deleteParticipantGroupFn`)**: Cannot be deleted if
    members are assigned (`GroupHasMembersError`).
-   
+
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
 rows within the same UnitOfWork transaction, alongside accommodation defaults.
 After creation, the event configuration is completely independent of the event
 type template, and `eventTypeId` is immutable (cannot be modified via update).
 All events own their category configuration directly.
+
 ### Registration cancellation and history
 
 A registration row represents one attempt to enter an event. Cancelling it keeps
@@ -271,7 +277,7 @@ the still-open questions are in
 
 - **A `travel_group` is a school's whole travelling party** (students, teachers,
   parents, drivers) and is the **unit of placement** — never split across hotels.
-  Its *membership is derived* from `registrations.school_id` at read time rather
+  Its _membership is derived_ from `registrations.school_id` at read time rather
   than stored, so it cannot go stale; `travel_group_overrides` is the single
   documented exception. A group that divides at the last minute is split by
   hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
@@ -310,7 +316,7 @@ manage the groups under `manage:events` (`POST/PATCH/DELETE
 /events/:eventId/transport-options[/:groupId]`). Deleting a group leaves
 existing answers in place as orphans — staff still want to see what people
 said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
-option groups describe the *route*, which is why they hang off the
+option groups describe the _route_, which is why they hang off the
 `transportation_type` rather than off a bus.
 
 **Legacy features deliberately not carried over** (legacy Laravel logistics app,
@@ -410,4 +416,5 @@ guards the read endpoints (see `docs/logto-setup.md`).
     within a domain; cross-domain access goes through repository ports in `app/`.
   - The SPA is co-shipped in the API image, so a frontend-only change redeploys
     the backend. Accepted for now (simpler); revisit only if it becomes painful.
+
 ```

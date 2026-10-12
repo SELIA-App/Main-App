@@ -22,8 +22,19 @@ import type {
   SubcategoryRepository,
 } from "../../src/core";
 
-const reg = (id: string, categoryId: string, subcategoryId: string | null) =>
-  ({ id, eventId: "e1", categoryId, subcategoryId } as unknown as Registration);
+const reg = (
+  id: string,
+  categoryId: string,
+  subcategoryId: string | null,
+  turnedInAt: Date | null = new Date("2026-01-01T00:00:00Z"),
+) =>
+  ({
+    id,
+    eventId: "e1",
+    categoryId,
+    subcategoryId,
+    turnedInAt,
+  }) as unknown as Registration;
 
 const crit = (
   id: string,
@@ -42,7 +53,12 @@ const crit = (
     position: 0,
   }) as unknown as Criterion;
 
-const score = (registrationId: string, criterionId: string, jury: string, value: number) =>
+const score = (
+  registrationId: string,
+  criterionId: string,
+  jury: string,
+  value: number,
+) =>
   ({
     id: `${registrationId}-${criterionId}-${jury}`,
     registrationId,
@@ -81,14 +97,14 @@ function makeDeps(opts: {
         ({
           maxExaminers: 1,
           topN: opts.topN ?? null,
-        } as unknown as EventScoringConfig),
+        }) as unknown as EventScoringConfig,
     } as unknown as EventScoringConfigRepository,
     subcategoryRepository: {
       get: async (id: string) => opts.subcategories?.[id] ?? null,
     } as unknown as SubcategoryRepository,
     eventRepository: {
       get: async () =>
-        ({ currentPhaseId: opts.currentPhaseId ?? null } as unknown as Event),
+        ({ currentPhaseId: opts.currentPhaseId ?? null }) as unknown as Event,
     } as unknown as EventRepository,
     phaseRepository: {
       get: async (id: string) =>
@@ -156,6 +172,27 @@ describe("category results", () => {
     ).rejects.toBeInstanceOf(SubcategoryNotFoundError);
   });
 
+  test("excludes registrations whose work has not been turned in", async () => {
+    const deps = makeDeps({
+      registrations: [
+        reg("turned-in", "cat", null),
+        reg("not-turned-in", "cat", null, null),
+      ],
+      criteria: [crit("cc1", null)],
+      scores: [score("not-turned-in", "cc1", "j1", 10)],
+    });
+
+    const { results, registrations } = await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat" },
+      deps,
+    );
+
+    expect(results.participants.map((p) => p.registrationId)).toEqual([
+      "turned-in",
+    ]);
+    expect(registrations.map((r) => r.id)).toEqual(["turned-in"]);
+  });
+
   test("freezes Top-N membership before the current Top-N phase", async () => {
     const phases = [
       { id: "p1", order: 1, topNOnly: false },
@@ -187,18 +224,16 @@ describe("category results", () => {
     );
 
     expect(results.topNRegistrationIds).toEqual(["r1", "r2"]);
-    expect(results.ranking.map((participant) => participant.registrationId)).toEqual([
-      "r2",
-      "r1",
-    ]);
-    expect(results.participants.map((participant) => participant.registrationId)).toEqual([
-      "r1",
-      "r2",
-      "r3",
-    ]);
     expect(
-      results.participants.find((participant) => participant.registrationId === "r3")
-        ?.rank,
+      results.ranking.map((participant) => participant.registrationId),
+    ).toEqual(["r2", "r1"]);
+    expect(
+      results.participants.map((participant) => participant.registrationId),
+    ).toEqual(["r1", "r2", "r3"]);
+    expect(
+      results.participants.find(
+        (participant) => participant.registrationId === "r3",
+      )?.rank,
     ).toBeNull();
   });
 });

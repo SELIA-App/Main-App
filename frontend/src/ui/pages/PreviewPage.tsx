@@ -38,49 +38,187 @@ const SCREENS = [
 type ScreenKey = (typeof SCREENS)[number]["key"];
 
 const SAMPLE_REGS: DashboardRegItem[] = [
-  { eventId: "e1", eventName: "Математика 2026", eventStartsAt: "2026-11-14T08:00:00+02:00", eventEndsAt: "2026-11-15T18:00:00+02:00", code: "SELIA-2026-4821", status: "confirmed", attended: false, categoryLabel: "Математика", roleLabel: "Ученик" },
-  { eventId: "e2", eventName: "Информатика · Есен", eventStartsAt: "2026-10-17T09:00:00+03:00", eventEndsAt: "2026-10-18T18:00:00+03:00", code: "SELIA-2026-5140", status: "waitlisted", attended: false, categoryLabel: "Програмиране", roleLabel: "Ученик" },
-  { eventId: "e3", eventName: "Физика 2025", eventStartsAt: "2025-11-08T09:00:00+02:00", eventEndsAt: "2025-11-09T18:00:00+02:00", code: "SELIA-2025-3007", status: "cancelled_by_participant", attended: false, categoryLabel: "Физика", roleLabel: "Ученик" },
-  { eventId: "e4", eventName: "Информатика · Пролет", eventStartsAt: "2026-05-16T09:00:00+03:00", eventEndsAt: "2026-05-17T18:00:00+03:00", code: "SELIA-2026-2108", status: "confirmed", attended: true, categoryLabel: "Програмиране", roleLabel: "Ученик" },
+  {
+    eventId: "e1",
+    eventName: "Математика 2026",
+    eventStartsAt: "2026-11-14T08:00:00+02:00",
+    eventEndsAt: "2026-11-15T18:00:00+02:00",
+    code: "SELIA-2026-4821",
+    status: "confirmed",
+    attended: false,
+    categoryLabel: "Математика",
+    roleLabel: "Ученик",
+  },
+  {
+    eventId: "e2",
+    eventName: "Информатика · Есен",
+    eventStartsAt: "2026-10-17T09:00:00+03:00",
+    eventEndsAt: "2026-10-18T18:00:00+03:00",
+    code: "SELIA-2026-5140",
+    status: "waitlisted",
+    attended: false,
+    categoryLabel: "Програмиране",
+    roleLabel: "Ученик",
+  },
+  {
+    eventId: "e3",
+    eventName: "Физика 2025",
+    eventStartsAt: "2025-11-08T09:00:00+02:00",
+    eventEndsAt: "2025-11-09T18:00:00+02:00",
+    code: "SELIA-2025-3007",
+    status: "cancelled_by_participant",
+    attended: false,
+    categoryLabel: "Физика",
+    roleLabel: "Ученик",
+  },
+  {
+    eventId: "e4",
+    eventName: "Информатика · Пролет",
+    eventStartsAt: "2026-05-16T09:00:00+03:00",
+    eventEndsAt: "2026-05-17T18:00:00+03:00",
+    code: "SELIA-2026-2108",
+    status: "confirmed",
+    attended: true,
+    categoryLabel: "Програмиране",
+    roleLabel: "Ученик",
+  },
 ];
 
-const SAMPLE_OPEN: DashboardViewProps['openEvents'] = [
-  { id: "o1", name: "ИТ 2026", slug: "it-2026", status: "open", registrationClosesAt: "2026-10-10T23:59:00+03:00" },
-  { id: "o2", name: "Роботика · Есен", slug: "robotics", status: "open", registrationClosesAt: "2026-10-25T18:00:00+02:00" },
+const SAMPLE_OPEN: DashboardViewProps["openEvents"] = [
+  {
+    id: "o1",
+    name: "ИТ 2026",
+    slug: "it-2026",
+    status: "open",
+    registrationClosesAt: "2026-10-10T23:59:00+03:00",
+  },
+  {
+    id: "o2",
+    name: "Роботика · Есен",
+    slug: "robotics",
+    status: "open",
+    registrationClosesAt: "2026-10-25T18:00:00+02:00",
+  },
 ];
 
 const SAMPLE_SECTIONS: DetailSection[] = [
-  { key: "participant", title: "Участник", rows: [
-    { label: "Роля", value: "Ученик" },
-    { label: "Град", value: "Айтос" },
-    { label: "Училище", value: 'СУ "Христо Ботев"' },
-    { label: "Категория", value: "Математика" },
-    { label: "Клас", value: "9" },
-  ] },
-  { key: "logistics", title: "Логистика", rows: [
-    { label: "Тениска", value: "L" },
-    { label: "Настаняване", value: "Организирано (хотел)" },
-    { label: "Транспорт", value: "Организиран — от София" },
-    { label: "Хранене", value: "Всеяден" },
-  ] },
-  { key: "billing", title: "Плащане", rows: [
-    { label: "Кой плаща", value: "Училище" },
-    { label: "ЕИК", value: "123456789" },
-    { label: "Фирма", value: 'ОУ "Христо Ботев"' },
-  ] },
+  {
+    key: "participant",
+    title: "Участник",
+    rows: [
+      { label: "Роля", value: "Ученик" },
+      { label: "Град", value: "Айтос" },
+      { label: "Училище", value: 'СУ "Христо Ботев"' },
+      { label: "Категория", value: "Математика" },
+      { label: "Клас", value: "9" },
+    ],
+  },
+  {
+    key: "logistics",
+    title: "Логистика",
+    rows: [
+      { label: "Тениска", value: "L" },
+      { label: "Настаняване", value: "Организирано (хотел)" },
+      { label: "Транспорт", value: "Организиран — от София" },
+      { label: "Хранене", value: "Всеяден" },
+    ],
+  },
+  {
+    key: "billing",
+    title: "Плащане",
+    rows: [
+      { label: "Кой плаща", value: "Училище" },
+      { label: "ЕИК", value: "123456789" },
+      { label: "Фирма", value: 'ОУ "Христо Ботев"' },
+    ],
+  },
 ];
 
 const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
-  { id: "p1", code: "24001", name: "Иван Петров", email: "ivan@example.com", phone: "+359 88 123 4567", category: "Математика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: true, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
-  { id: "p2", code: "24002", name: "Мария Георгиева", email: "maria@example.com", phone: "+359 88 234 5678", category: "Информатика", role: "Ученик", teacherSubject: null, status: "waitlisted", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "unassigned" },
-  { id: "p3", code: "24003", name: "Георги Димитров", email: "georgi@example.com", phone: "+359 88 345 6789", category: "Физика", role: "Ученик", teacherSubject: null, status: "confirmed", attended: false, cancellationReason: null, cancelledAt: null, cancelledBySubject: null, cancellationActorName: null, scoreState: "assignable" },
-  { id: "p4", code: "24004", name: "Елена Стоянова", email: "elena@example.com", phone: "+359 88 456 7890", category: "—", role: "Ученик", teacherSubject: null, status: "cancelled_by_admin", attended: false, cancellationReason: "По искане на училището", cancelledAt: "2026-03-15T10:00:00Z", cancelledBySubject: "admin-1", cancellationActorName: "Администратор", scoreState: "no-category" },
+  {
+    id: "p1",
+    code: "24001",
+    name: "Иван Петров",
+    email: "ivan@example.com",
+    phone: "+359 88 123 4567",
+    category: "Математика",
+    role: "Ученик",
+    teacherSubject: null,
+    status: "confirmed",
+    attended: true,
+    turnedInAt: "2026-03-15T09:00:00Z",
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
+    cancellationActorName: null,
+    scoreState: "assignable",
+  },
+  {
+    id: "p2",
+    code: "24002",
+    name: "Мария Георгиева",
+    email: "maria@example.com",
+    phone: "+359 88 234 5678",
+    category: "Информатика",
+    role: "Ученик",
+    teacherSubject: null,
+    status: "waitlisted",
+    attended: false,
+    turnedInAt: null,
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
+    cancellationActorName: null,
+    scoreState: "unassigned",
+  },
+  {
+    id: "p3",
+    code: "24003",
+    name: "Георги Димитров",
+    email: "georgi@example.com",
+    phone: "+359 88 345 6789",
+    category: "Физика",
+    role: "Ученик",
+    teacherSubject: null,
+    status: "confirmed",
+    attended: false,
+    turnedInAt: "2026-03-15T09:30:00Z",
+    cancellationReason: null,
+    cancelledAt: null,
+    cancelledBySubject: null,
+    cancellationActorName: null,
+    scoreState: "assignable",
+  },
+  {
+    id: "p4",
+    code: "24004",
+    name: "Елена Стоянова",
+    email: "elena@example.com",
+    phone: "+359 88 456 7890",
+    category: "—",
+    role: "Ученик",
+    teacherSubject: null,
+    status: "cancelled_by_admin",
+    attended: false,
+    turnedInAt: null,
+    cancellationReason: "По искане на училището",
+    cancelledAt: "2026-03-15T10:00:00Z",
+    cancelledBySubject: "admin-1",
+    cancellationActorName: "Администратор",
+    scoreState: "no-category",
+  },
 ];
 
 const SAMPLE_STATS: OverviewStat[] = [
   { key: "regs", label: "Регистрации", value: 128 },
   { key: "confirmed", label: "Потвърдени", value: 97, tone: "success" },
-  { key: "pending", label: "В изчакване", value: 6, tone: "warning", hint: "Преглед →" },
+  {
+    key: "pending",
+    label: "В изчакване",
+    value: 6,
+    tone: "warning",
+    hint: "Преглед →",
+  },
   { key: "checkedin", label: "Присъстващи", value: 0 },
 ];
 
@@ -97,8 +235,18 @@ function minutesAgo(minutes: number): string {
 
 const SAMPLE_ACTIVITY = [
   { code: "48213", who: "Иван Петров", what: "присъства", at: minutesAgo(2) },
-  { code: "51907", who: "Нова регистрация", what: "Математика", at: minutesAgo(18) },
-  { code: "30466", who: "Мария Георгиева", what: "очаква потвърждение", at: minutesAgo(60) },
+  {
+    code: "51907",
+    who: "Нова регистрация",
+    what: "Математика",
+    at: minutesAgo(18),
+  },
+  {
+    code: "30466",
+    who: "Мария Георгиева",
+    what: "очаква потвърждение",
+    at: minutesAgo(60),
+  },
 ];
 
 const STAT_FILTER: Record<string, string | null> = {
@@ -129,7 +277,11 @@ export function PreviewPage() {
   );
 
   return (
-    <RegistrationLayout photoBackground={screen === "detail"} recitalTheme={screen === "detail"} dashboardTheme={screen === "dashboard"}>
+    <RegistrationLayout
+      photoBackground={screen === "detail"}
+      recitalTheme={screen === "detail"}
+      dashboardTheme={screen === "dashboard"}
+    >
       <div className="mb-8 flex flex-wrap gap-2 rounded-xl border border-dashed bg-card/50 p-2">
         {SCREENS.map((s) => (
           <Button
@@ -144,7 +296,11 @@ export function PreviewPage() {
       </div>
 
       {screen === "dashboard" && (
-        <DashboardView now={now} registrations={SAMPLE_REGS} openEvents={SAMPLE_OPEN} />
+        <DashboardView
+          now={now}
+          registrations={SAMPLE_REGS}
+          openEvents={SAMPLE_OPEN}
+        />
       )}
 
       {screen === "detail" && (
@@ -175,7 +331,9 @@ export function PreviewPage() {
             setScreen("adminParticipants");
           }}
           onSetup={(key) =>
-            toast(`В приложението тук се отваря разделът за настройка „${key}“.`)
+            toast(
+              `В приложението тук се отваря разделът за настройка „${key}“.`,
+            )
           }
         />
       )}
@@ -192,7 +350,9 @@ export function PreviewPage() {
           }
           onClearFilter={() => setStatFilter(null)}
           showScore
-          onOpenJury={() => toast("В приложението тук се отваря разделът „Жури“.")}
+          onOpenJury={() =>
+            toast("В приложението тук се отваря разделът „Жури“.")
+          }
         />
       )}
     </RegistrationLayout>

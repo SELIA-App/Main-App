@@ -79,14 +79,14 @@ async function computeScopeResults(
     await deps.registrationRepository.listByEvent(eventId)
   ).filter(
     (r) =>
+      r.turnedInAt !== null &&
       r.categoryId === categoryId &&
       (subcategoryId ? r.subcategoryId === subcategoryId : true),
   );
   const registrationIds = registrations.map((r) => r.id);
 
-  const scores = await deps.scoreRepository.listByRegistrationIds(
-    registrationIds,
-  );
+  const scores =
+    await deps.scoreRepository.listByRegistrationIds(registrationIds);
 
   const scoped = await deps.eventScoringConfigRepository.findScope(
     eventId,
@@ -133,7 +133,11 @@ export function getCategoryResultsFn(
   deps: Deps,
 ): Promise<ScopeResults> {
   return computeScopeResults(
-    { eventId: payload.eventId, categoryId: payload.categoryId, subcategoryId: null },
+    {
+      eventId: payload.eventId,
+      categoryId: payload.categoryId,
+      subcategoryId: null,
+    },
     deps,
   );
 }

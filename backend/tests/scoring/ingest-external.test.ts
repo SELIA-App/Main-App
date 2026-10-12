@@ -28,8 +28,17 @@ const AUTO = {
 
 const JURY_CRIT = { ...AUTO, id: "jc", isAutomatic: false } as Criterion;
 
-const reg = (id: string, groupId: string | null) =>
-  ({ id, eventId: "e1", participantGroupId: groupId } as unknown as Registration);
+const reg = (
+  id: string,
+  groupId: string | null,
+  turnedInAt: Date | null = new Date("2026-01-01T00:00:00Z"),
+) =>
+  ({
+    id,
+    eventId: "e1",
+    participantGroupId: groupId,
+    turnedInAt,
+  }) as unknown as Registration;
 
 function makeDeps(opts: {
   criteria: Record<string, Criterion>;
@@ -38,7 +47,9 @@ function makeDeps(opts: {
 }) {
   const store: Score[] = [];
   const scoreRepository = {
-    upsertScore: async (input: Omit<Score, "id" | "createdAt" | "updatedAt">) => {
+    upsertScore: async (
+      input: Omit<Score, "id" | "createdAt" | "updatedAt">,
+    ) => {
       const existing = store.find(
         (s) =>
           s.registrationId === input.registrationId &&
@@ -114,7 +125,11 @@ describe("ingestExternalScoresFn", () => {
         systemSubject: "gitgate",
         source: "automatic",
         items: [
-          { criterionId: "auto", participantGroupExternalId: "team-x", value: 15 },
+          {
+            criterionId: "auto",
+            participantGroupExternalId: "team-x",
+            value: 15,
+          },
         ],
       },
       deps,
@@ -138,7 +153,10 @@ describe("ingestExternalScoresFn", () => {
     };
     await ingestExternalScoresFn(payload, deps);
     await ingestExternalScoresFn(
-      { ...payload, items: [{ criterionId: "auto", registrationId: "r1", value: 12 }] },
+      {
+        ...payload,
+        items: [{ criterionId: "auto", registrationId: "r1", value: 12 }],
+      },
       deps,
     );
     expect(store).toHaveLength(1);
@@ -164,6 +182,55 @@ describe("ingestExternalScoresFn", () => {
     ).rejects.toBeInstanceOf(IngestValidationError);
   });
 
+  test("rejects a direct score for work that has not been turned in", async () => {
+    const { deps } = makeDeps({
+      criteria: { auto: AUTO },
+      registrations: [reg("r1", null, null)],
+      groups: {},
+    });
+
+    await expect(
+      ingestExternalScoresFn(
+        {
+          eventId: "e1",
+          systemSubject: "gitgate",
+          source: "automatic",
+          items: [{ criterionId: "auto", registrationId: "r1", value: 5 }],
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(IngestValidationError);
+  });
+
+  test("skips group members whose work has not been turned in", async () => {
+    const { store, deps } = makeDeps({
+      criteria: { auto: AUTO },
+      registrations: [reg("r1", "g1"), reg("r2", "g1", null)],
+      groups: {
+        "team-x": { id: "g1", eventId: "e1" } as unknown as ParticipantGroup,
+      },
+    });
+
+    const result = await ingestExternalScoresFn(
+      {
+        eventId: "e1",
+        systemSubject: "gitgate",
+        source: "automatic",
+        items: [
+          {
+            criterionId: "auto",
+            participantGroupExternalId: "team-x",
+            value: 5,
+          },
+        ],
+      },
+      deps,
+    );
+
+    expect(result.written).toBe(1);
+    expect(store.map((score) => score.registrationId)).toEqual(["r1"]);
+  });
+
   test("rejects an unknown participant group", async () => {
     const { deps } = makeDeps({
       criteria: { auto: AUTO },
@@ -176,7 +243,13 @@ describe("ingestExternalScoresFn", () => {
           eventId: "e1",
           systemSubject: "gitgate",
           source: "automatic",
-          items: [{ criterionId: "auto", participantGroupExternalId: "nope", value: 5 }],
+          items: [
+            {
+              criterionId: "auto",
+              participantGroupExternalId: "nope",
+              value: 5,
+            },
+          ],
         },
         deps,
       ),

@@ -56,9 +56,15 @@ import { Textarea } from "@/ui/components/ui/textarea";
 
 function displayName(p: EventParticipant): string {
   return (
-    [p.participant?.givenName, p.participant?.middleName, p.participant?.familyName].filter(n => !!n).join(' ')
-    || p.participant?.username
-    || p.registration.logtoSubject
+    [
+      p.participant?.givenName,
+      p.participant?.middleName,
+      p.participant?.familyName,
+    ]
+      .filter((n) => !!n)
+      .join(" ") ||
+    p.participant?.username ||
+    p.registration.logtoSubject
   );
 }
 
@@ -187,6 +193,7 @@ export function ParticipantsPage() {
           : null,
       status: p.registration.status,
       attended: p.registration.attended,
+      turnedInAt: p.registration.turnedInAt,
       cancellationReason: p.registration.cancellationReason,
       cancelledAt: p.registration.cancelledAt,
       cancelledBySubject: p.registration.cancelledBySubject,
@@ -331,6 +338,12 @@ export function ParticipantsPage() {
             { onError, onSuccess: refreshParticipants },
           )
         }
+        onToggleTurnedIn={(id, turnedIn) =>
+          update.mutate(
+            { id, input: { turnedIn } },
+            { onError, onSuccess: refreshParticipants },
+          )
+        }
         onScore={(id) => {
           const p = rows.find((x) => x.id === id);
           setScoringId(id);
@@ -390,7 +403,11 @@ export function ParticipantsPage() {
             />
             <p
               id="admin-cancellation-reason-message"
-              className={cancellationReasonError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+              className={
+                cancellationReasonError
+                  ? "text-xs text-destructive"
+                  : "text-xs text-muted-foreground"
+              }
             >
               {cancellationReasonError ??
                 `Незадължително: до ${CANCELLATION_REASON_MAX_LENGTH} символа на кирилица.`}
