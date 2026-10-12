@@ -5374,6 +5374,31 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
+} & {
+    "/events/:eventId/scores/import": {
+        $post: {
+            input: {
+                json: {
+                    categoryId: string;
+                    criterionName: string;
+                    rows: {
+                        id: string;
+                        score: number;
+                    }[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                written: number;
+                unmatchedIds: string[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
 }, "/"> | hono_types.MergeSchemaPath<{
     "/hotels": {
         $get: {

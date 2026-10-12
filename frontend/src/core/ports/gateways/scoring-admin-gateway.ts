@@ -2,6 +2,8 @@ import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
   EventScoringConfigDto,
+  ImportAutomaticScoresInput,
+  ImportAutomaticScoresResult,
   Judge,
   JuryAssignmentDto,
   PhaseDto,
@@ -31,4 +33,9 @@ export interface ScoringAdminGateway {
   createPhase(eventId: string, input: CreatePhaseInput): Promise<PhaseDto>;
   updatePhase(id: string, input: UpdatePhaseInput): Promise<PhaseDto>;
   deletePhase(id: string): Promise<void>;
+
+  importAutomaticScores(
+    eventId: string,
+    input: ImportAutomaticScoresInput,
+  ): Promise<ImportAutomaticScoresResult>;
 }

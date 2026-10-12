@@ -124,7 +124,7 @@ you only assign roles to **admins** and **service** apps.
 | `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
 | `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
-| `manage:scores` | Create/update scores and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges). |
+| `manage:scores` | Create/update scores, import one automatic criterion from CSV (`POST /events/:eventId/scores/import`), and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory (incl. copying an event's hotels and rooms from another event, `POST /events/:eventId/hotels/copy-from/:sourceEventId`), travel groups, run and commit placement. |
 | `manage:accommodation:rooms` | Hotel reception: create rooms and set who sleeps in them. |

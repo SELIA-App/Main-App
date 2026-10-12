@@ -43,15 +43,21 @@ export const companyDetailsSchema = z.object({
   name: z.string().nullable(),
   address: z.string().nullable(),
   mol: z.string().nullable(),
-  var: z.string().nullable()
+  var: z.string().nullable(),
 });
 
 export const patchProfileFieldsSchema = z.object({
   givenName: singlePersonNameSchema.optional(),
   middleName: singlePersonNameSchema.optional(),
   familyName: singlePersonNameSchema.optional(),
-  birthdate: z.iso.date().refine((v) => isBirthdateInRange(v), "Birthdate must be within the last 100 years and not in the future").optional(),
-  gender: z.enum(["male", "female"]).optional()
+  birthdate: z.iso
+    .date()
+    .refine(
+      (v) => isBirthdateInRange(v),
+      "Birthdate must be within the last 100 years and not in the future",
+    )
+    .optional(),
+  gender: z.enum(["male", "female"]).optional(),
 });
 
 /** `SchoolCity` — src/core/ports/repositories/school-repository.ts */
@@ -266,6 +272,11 @@ export const ingestResultSchema = z.object({
   written: z.number().int().nonnegative(),
 });
 
+/** Result of an admin CSV score import. */
+export const importScoresResultSchema = ingestResultSchema.extend({
+  unmatchedIds: z.array(z.string()),
+});
+
 // ---------------------------------------------------------------------------
 // Accommodation & logistics read models
 // ---------------------------------------------------------------------------
@@ -453,4 +464,3 @@ export const exportParticipantsBodySchema = z.object({
     })
     .optional(),
 });
-

@@ -17,9 +17,14 @@ export const ingestScoreItemSchema = z
     value: z.number().nonnegative().optional(),
     percentage: z.number().min(0).max(1).optional(),
   })
-  .refine((v) => (v.registrationId != null) !== (v.participantGroupExternalId != null), {
-    message: "Посочете точно едно от registrationId или participantGroupExternalId",
-  })
+  .refine(
+    (v) =>
+      (v.registrationId != null) !== (v.participantGroupExternalId != null),
+    {
+      message:
+        "Посочете точно едно от registrationId или participantGroupExternalId",
+    },
+  )
   .refine((v) => (v.value != null) !== (v.percentage != null), {
     message: "Посочете точно едно от value или percentage",
   });
@@ -30,3 +35,19 @@ export const ingestScoresSchema = z.object({
   scores: z.array(ingestScoreItemSchema).min(1),
 });
 export type IngestScores = z.infer<typeof ingestScoresSchema>;
+
+export const importAutomaticScoreRowSchema = z.object({
+  id: z.string().trim().min(1),
+  score: z.number().nonnegative(),
+});
+export type ImportAutomaticScoreRow = z.infer<
+  typeof importAutomaticScoreRowSchema
+>;
+
+/** Admin CSV import after the browser has selected and parsed two columns. */
+export const importAutomaticScoresSchema = z.object({
+  categoryId: z.uuid(),
+  criterionName: z.string().trim().min(1),
+  rows: z.array(importAutomaticScoreRowSchema).min(1).max(20_000),
+});
+export type ImportAutomaticScores = z.infer<typeof importAutomaticScoresSchema>;

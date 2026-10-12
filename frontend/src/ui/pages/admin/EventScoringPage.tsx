@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useCategories, useUpdateEvent } from "@/application/events";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/application/scoringAdmin";
 import type { CategoryDto, EventScoringConfigDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ImportScoresDialog } from "@/ui/components/admin/ImportScoresDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -41,6 +42,7 @@ export function EventScoringPage() {
   const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
+  const [importOpen, setImportOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -48,6 +50,23 @@ export function EventScoringPage() {
         eyebrow="Събитие"
         title="Оценяване"
         description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            onClick={() => setImportOpen(true)}
+          >
+            <Upload className="size-4" /> Import Scores
+          </Button>
+        }
+      />
+
+      <ImportScoresDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        eventId={eventId}
+        categories={categories.data ?? []}
       />
 
       <ConfigCard

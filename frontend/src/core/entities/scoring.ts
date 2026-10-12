@@ -98,6 +98,17 @@ export interface UpdatePhaseInput {
   topNOnly?: boolean;
 }
 
+export interface ImportAutomaticScoresInput {
+  categoryId: string;
+  criterionName: string;
+  rows: { id: string; score: number }[];
+}
+
+export interface ImportAutomaticScoresResult {
+  written: number;
+  unmatchedIds: string[];
+}
+
 // ---- Results / ranking (read-only) ----
 
 export type ResultStatus = "official" | "pending";

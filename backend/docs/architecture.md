@@ -133,6 +133,14 @@ the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `manage:events` or
 `manage:registrations`.
 
+The admin scoring page imports CSV scores through
+`POST /events/:eventId/scores/import` (`manage:scores`). The browser parses the
+file and sends only a selected participant-code column and score column for one
+automatic criterion. The backend synchronizes that category's template-backed
+criteria, resolves codes strictly among eligible registrations in the requested
+event and category, replaces prior automatic scores for the selected criterion,
+and returns unmatched codes as warnings instead of failing the batch.
+
 ### Audit trail
 
 Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`

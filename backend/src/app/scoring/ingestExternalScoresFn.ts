@@ -1,12 +1,15 @@
 import {
   DomainError,
   type CriterionRepository,
+  type CategoryRepository,
+  type ImportAutomaticScoreRow,
   type IngestScoreItem,
   type IngestScoreSource,
   type ParticipantGroupRepository,
   type RegistrationRepository,
   type ScoreRepository,
 } from "../../core";
+import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 /** Bad ingest payload (unknown/foreign criterion, non-automatic, unknown group). */
 export class IngestValidationError extends DomainError {
@@ -118,4 +121,86 @@ export async function ingestExternalScoresFn(
   }
 
   return { written };
+}
+
+interface ImportDeps {
+  categoryRepository: CategoryRepository;
+  criterionRepository: CriterionRepository;
+  registrationRepository: RegistrationRepository;
+  scoreRepository: ScoreRepository;
+}
+
+/**
+ * Imports one automatic criterion from browser-parsed CSV rows. Registration
+ * codes are resolved only inside the requested event and criterion category.
+ * Rows without an eligible, turned-in registration are warnings, not errors.
+ */
+export async function importAutomaticScoresFn(
+  payload: {
+    eventId: string;
+    categoryId: string;
+    criterionName: string;
+    rows: ImportAutomaticScoreRow[];
+  },
+  deps: ImportDeps,
+): Promise<{ written: number; unmatchedIds: string[] }> {
+  const category = await deps.categoryRepository.get(payload.categoryId);
+  if (!category || category.eventId !== payload.eventId) {
+    throw new IngestValidationError(
+      `Категорията ${payload.categoryId} не е намерена в това състезание`,
+    );
+  }
+  const criteria = await syncEventCategoryCriteriaFn(
+    { eventId: payload.eventId, categoryId: payload.categoryId },
+    deps,
+  );
+  const criterion = criteria.find(
+    (candidate) => candidate.name === payload.criterionName,
+  );
+  if (!criterion || !criterion.isAutomatic) {
+    throw new IngestValidationError(
+      `Автоматичният критерий „${payload.criterionName}“ не е намерен в това състезание`,
+    );
+  }
+
+  const registrations = await deps.registrationRepository.listByEvent(
+    payload.eventId,
+  );
+  const byCode = new Map(
+    registrations
+      .filter(
+        (registration) =>
+          registration.categoryId === payload.categoryId &&
+          registration.turnedInAt !== null &&
+          (registration.status === "confirmed" ||
+            registration.status === "waitlisted"),
+      )
+      .map((registration) => [registration.code, registration]),
+  );
+
+  let written = 0;
+  const unmatchedIds: string[] = [];
+  for (const row of payload.rows) {
+    const registration = byCode.get(row.id);
+    if (!registration) {
+      unmatchedIds.push(row.id);
+      continue;
+    }
+    if (row.score > criterion.maxPoints) {
+      throw new IngestValidationError(
+        `Оценката ${row.score} за ${row.id} надвишава максимума ${criterion.maxPoints} за „${criterion.name}“`,
+      );
+    }
+    await deps.scoreRepository.replaceAutomaticScore({
+      registrationId: registration.id,
+      criterionId: criterion.id,
+      jurySubject: "csv-import",
+      value: row.score,
+      isFinished: true,
+      source: "automatic",
+    });
+    written += 1;
+  }
+
+  return { written, unmatchedIds };
 }
