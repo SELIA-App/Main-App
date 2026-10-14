@@ -41,6 +41,17 @@ import {
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
+/**
+ * Legacy's hotel column: from `lg` up each column is one screen tall and
+ * scrolls on its own, with the hotel's header pinned to its top, so the page
+ * doesn't grow endlessly and the hotel name stays in view. Stacked on a phone
+ * the columns stay plain sections of the page — no scroll inside a scroll.
+ */
+const COLUMN =
+  "rounded-lg border border-border bg-card lg:h-[calc(100vh-12rem)] lg:overflow-y-auto";
+const COLUMN_HEADER =
+  "flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2.5 lg:sticky lg:top-0 lg:z-10";
+
 /** Детайли / Редактирай on every chip; absent without `manage:registrations`. */
 type ChipActions = ComponentProps<typeof ParticipantChip>["actions"];
 
@@ -329,8 +340,8 @@ function HotelColumn({
   );
 
   return (
-    <section className="rounded-lg border border-border bg-card p-3">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
+    <section className={COLUMN}>
+      <header className={COLUMN_HEADER}>
         <h2 className="font-semibold">{hotelName}</h2>
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           {hotel.groups.length} групи
@@ -345,7 +356,7 @@ function HotelColumn({
         ) : null}
       </header>
 
-      <div className="space-y-3">
+      <div className="space-y-3 p-3">
         {hotel.groups.map(({ group, members: rawMembers }) => {
           const members: BoardMember[] = rawMembers.map((m) => ({
             registrationId: m.registrationId,
@@ -508,8 +519,8 @@ function UnplacedColumn({
     groups.reduce((n, g) => n + g.members.length, 0) + noGroup.length;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-3">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
+    <section className={COLUMN}>
+      <header className={COLUMN_HEADER}>
         <h2 className="font-semibold">{NO_HOTEL_COLUMN}</h2>
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           {groups.length} групи
@@ -519,7 +530,7 @@ function UnplacedColumn({
         </span>
       </header>
 
-      <div className="space-y-3">
+      <div className="space-y-3 p-3">
         {groups.map((g) => {
           const adults = g.members.filter(
             (m) => m.registration.participationRole !== "student",
