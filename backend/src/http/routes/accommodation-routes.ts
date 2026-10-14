@@ -29,6 +29,7 @@ import {
   assignTravelGroupFn,
   listHotelGroupsFn,
   listTravelGroupsFn,
+  splitTravelGroupFn,
 } from "../../app/accommodation/travelGroupFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
@@ -44,7 +45,9 @@ import {
   moveGroupPlacementBodySchema,
   placementDiffSchema,
   placementRunSchema,
+  splitTravelGroupBodySchema,
   startPlacementRunBodySchema,
+  travelGroupSchema,
   updateBusSchema,
   updateEventHotelSchema,
   updateHotelSchema,
@@ -506,7 +509,9 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           summary: "Move a participant into a specific travel group",
           description:
             "Requires scope `manage:accommodation`. Send `travelGroupId: null` to " +
-            "drop the override and fall back to the derived (school-based) group.",
+            "drop the override and fall back to the derived (school-based) group. " +
+            "A room outside the new group's hotel is released, and a subgroup " +
+            "left empty is deleted.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -523,16 +528,66 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         requireScopes("manage:accommodation"),
         validateJson(assignTravelGroupBodySchema, "Невалидно разпределение на група"),
         async (c) => {
-          await assignTravelGroupFn(
-            {
-              eventId: c.req.param("eventId"),
-              registrationId: c.req.param("registrationId"),
-              travelGroupId: c.req.valid("json").travelGroupId,
-              assignedBy: c.get("principal").subject,
-            },
-            dependencies,
+          // Multi-write: the override and any room it invalidates.
+          await dependencies.unitOfWork.run((scope) =>
+            assignTravelGroupFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationId: c.req.param("registrationId"),
+                travelGroupId: c.req.valid("json").travelGroupId,
+                assignedBy: c.get("principal").subject,
+              },
+              scope,
+            ),
           );
           return c.body(null, 204);
+        },
+      )
+
+      .post(
+        "/events/:eventId/travel-groups/:travelGroupId/split",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Split members off a travel group into a subgroup",
+          description:
+            "Requires scope `manage:accommodation`. Creates a subgroup named " +
+            "after the source (`<name> (2)`, `(3)`, …) and moves the given members " +
+            "into it. It is placed in the source group's hotel unless " +
+            "`eventHotelId` is given (`null` = no hotel); members lose a room " +
+            "outside that hotel. A subgroup is deleted once it is empty; people " +
+            "who register later join the school's main group.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("travelGroupId", "Travel group to split."),
+          ],
+          responses: {
+            201: envelope("The new subgroup", "travelGroup", travelGroupSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Travel group or hotel"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        validateJson(splitTravelGroupBodySchema, "Невалидно разделяне на група"),
+        async (c) => {
+          const body = c.req.valid("json");
+          // Multi-write: the subgroup, its members' overrides, its placement
+          // and the rooms it invalidates must land together.
+          const travelGroup = await dependencies.unitOfWork.run((scope) =>
+            splitTravelGroupFn(
+              {
+                eventId: c.req.param("eventId"),
+                travelGroupId: c.req.param("travelGroupId"),
+                registrationIds: body.registrationIds,
+                eventHotelId: body.eventHotelId,
+                assignedBy: c.get("principal").subject,
+              },
+              scope,
+            ),
+          );
+          return c.json({ travelGroup }, 201);
         },
       )
 

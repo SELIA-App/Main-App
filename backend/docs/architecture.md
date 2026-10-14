@@ -236,7 +236,10 @@ the still-open questions are in
   parents, drivers) and is the **unit of placement** — never split across hotels.
   Its *membership is derived* from `registrations.school_id` at read time rather
   than stored, so it cannot go stale; `travel_group_overrides` is the single
-  documented exception. Do not confuse it with `participant_groups`, which is a
+  documented exception. A group that divides at the last minute is split by
+  hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
+  whose members are exactly the registrations overridden into it; it is deleted
+  once empty. Do not confuse it with `participant_groups`, which is a
   **scoring** team scoped to one category.
 - **Placement is a dry run first.** A `placement_run` stores its params and the
   resulting diff with status `proposed` and writes nothing; committing applies it.

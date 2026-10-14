@@ -5749,6 +5749,36 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/travel-groups/:travelGroupId/split": {
+        $post: {
+            input: {
+                json: {
+                    registrationIds: string[];
+                    eventHotelId?: string | null | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    travelGroupId: string;
+                };
+            };
+            output: {
+                travelGroup: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    schoolId: string | null;
+                    ownerRegistrationId: string | null;
+                    name: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
     "/events/:eventId/accommodation/board": {
         $get: {
             input: {

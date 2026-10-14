@@ -9,7 +9,9 @@ import { baseEntitySchema } from "../base";
  * can't go stale when a participant edits their school; the one exception is
  * {@link travelGroupOverrideSchema}. A registration with no school gets a
  * singleton group (`schoolId` null, `ownerRegistrationId` set) rather than being
- * pooled with every other school-less participant.
+ * pooled with every other school-less participant. A **subgroup** split off by
+ * hand has neither: its members are exactly the registrations overridden into
+ * it, and it is deleted once empty.
  */
 export const travelGroupDataSchema = z.object({
   eventId: z.uuid(),
@@ -73,3 +75,15 @@ export const assignTravelGroupBodySchema = z.object({
   travelGroupId: z.uuid().nullable(),
 });
 export type AssignTravelGroupBody = z.infer<typeof assignTravelGroupBodySchema>;
+
+/**
+ * Split some members off a group into a new subgroup. `eventHotelId` omitted =
+ * the source group's hotel; `null` = no hotel (Без настаняване).
+ */
+export const splitTravelGroupBodySchema = z.object({
+  registrationIds: z
+    .array(z.uuid())
+    .min(1, "Изберете поне един участник за отделяне"),
+  eventHotelId: z.uuid().nullable().optional(),
+});
+export type SplitTravelGroupBody = z.infer<typeof splitTravelGroupBodySchema>;

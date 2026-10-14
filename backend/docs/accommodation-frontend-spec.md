@@ -339,7 +339,8 @@ creates hotels, coaches or placements.
 | Copy hotels + rooms from another event | `POST /events/:eventId/hotels/copy-from/:sourceEventId` → `{ copied: { hotels, rooms } }` — only while the event has no hotels; otherwise **409** |
 | Coaches | `GET/POST /events/:eventId/buses`, `PATCH`/`DELETE …/:busId` |
 | Travel groups + members | `GET /events/:eventId/travel-groups` |
-| Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` |
+| Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` — a room outside the new group's hotel is released |
+| Split members off into a subgroup | `POST …/travel-groups/:travelGroupId/split` `{ registrationIds, eventHotelId? }` → 201 `{ travelGroup }` — named `<name> (2)`, `(3)`, …; placed in the source's hotel unless `eventHotelId` is given (`null` = no hotel); deleted once empty |
 | Put someone on a coach by hand | `PATCH …/participants/:registrationId/bus` `{ busId \| null, pinned }` |
 
 `capacity: null` means unbounded. Removing a hotel or coach that is still in use
