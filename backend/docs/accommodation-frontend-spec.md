@@ -106,6 +106,10 @@ legacy screens:
 | `paid_return` | Платил връщане |
 | `null` | Изберете статус |
 
+`paid_outbound` / `paid_return` are one-way fares, so they apply to
+`transportStatus` only: `PATCH …/payment` rejects them for
+`accommodationStatus` with a 400.
+
 `transportationType`: `personal` → Собствен транспорт, `organized_sofia` →
 Маршрут 1, `organized_plovdiv` → Маршрут 2.
 

@@ -1,8 +1,10 @@
 import { useSetPayment } from "@/application/accommodation";
 import type { PaymentStatus } from "@/core/entities/accommodation";
-import { PAYMENT_STATUS_LABELS, PAYMENT_UNSET_LABEL } from "./labels";
-
-const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
+import {
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_UNSET_LABEL,
+  paymentStatusesFor,
+} from "./labels";
 
 /**
  * One participant's payment-status dropdown for ONE field — extracted from
@@ -25,6 +27,10 @@ const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
  *   correct on its own — the row this write belongs to is the only row that
  *   disables.
  *
+ * Only the statuses that apply to `field` are offered (no one-way fares for
+ * accommodation); a stored value outside that list still shows, so it is
+ * never silently replaced.
+ *
  * `scopeDisabled` renders the control disabled (not hidden) when the
  * principal's scope doesn't cover `PATCH …/payment` — see `canWritePayment`
  * in `scopes.ts` — so a bookmarked URL held by a principal without that scope
@@ -44,6 +50,8 @@ export function PaymentSelect({
   scopeDisabled?: boolean;
 }) {
   const setPayment = useSetPayment(eventId);
+  const options = paymentStatusesFor(field);
+  if (value !== null && !options.includes(value)) options.push(value);
   return (
     <select
       className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
@@ -57,7 +65,7 @@ export function PaymentSelect({
       }}
     >
       <option value="">{PAYMENT_UNSET_LABEL}</option>
-      {PAYMENTS.map((p) => (
+      {options.map((p) => (
         <option key={p} value={p}>
           {PAYMENT_STATUS_LABELS[p]}
         </option>

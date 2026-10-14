@@ -51,6 +51,22 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   paid_return: "Платил връщане",
 };
 
+/** One-way fares: only meaningful for transport, never for accommodation. */
+export const TRANSPORT_ONLY_PAYMENT_STATUSES: readonly PaymentStatus[] = [
+  "paid_outbound",
+  "paid_return",
+];
+
+/** The statuses that apply to one payment field, in label order. */
+export function paymentStatusesFor(
+  field: "accommodationStatus" | "transportStatus",
+): PaymentStatus[] {
+  const all = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
+  return field === "transportStatus"
+    ? all
+    : all.filter((s) => !TRANSPORT_ONLY_PAYMENT_STATUSES.includes(s));
+}
+
 /** `null` renders as the legacy placeholder. */
 export const PAYMENT_UNSET_LABEL = "Изберете статус";
 

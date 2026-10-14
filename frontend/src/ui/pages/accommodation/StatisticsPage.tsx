@@ -28,6 +28,7 @@ import {
 import {
   GENDER_LABELS,
   PAYMENT_STATUS_LABELS,
+  TRANSPORT_ONLY_PAYMENT_STATUSES,
   TSHIRT_LABELS,
 } from "@/ui/components/accommodation/labels";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
@@ -638,7 +639,10 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
   const lines = [
     ...statuses.map(([status, label]) => ({
       label,
-      accommodation: countBy("accommodationStatus", status),
+      // One-way fares don't apply to accommodation: "—", not a misleading 0.
+      accommodation: TRANSPORT_ONLY_PAYMENT_STATUSES.includes(status)
+        ? null
+        : countBy("accommodationStatus", status),
       transport: countBy("transportStatus", status),
     })),
     {
@@ -669,7 +673,7 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
             <tr key={line.label} className="border-t border-border">
               <td className="px-3 py-2">{line.label}</td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">
-                {line.accommodation}
+                {line.accommodation ?? "—"}
               </td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">
                 {line.transport}
