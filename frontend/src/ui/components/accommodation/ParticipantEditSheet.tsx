@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, type Control } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { qk } from "@/application/queryKeys";
@@ -53,6 +53,14 @@ import {
   TSHIRT_LABELS,
   dash,
 } from "./labels";
+import { PaymentInfoFields } from "./PaymentInfoFields";
+import {
+  PAYMENT_SECTIONS,
+  paymentValuesSchema,
+  toPaymentPayload,
+  toPaymentValues,
+  type PaymentValues,
+} from "./paymentForm";
 
 // Radix Select can't use "" as an item value; this sentinel represents
 // "field cleared / not set" for every nullable Select below.
@@ -73,6 +81,7 @@ const editSchema = z.object({
   tshirtSize: z.string(),
   transportationType: z.string(),
   accommodationType: z.string(),
+  payment: paymentValuesSchema,
 });
 type EditValues = z.infer<typeof editSchema>;
 
@@ -88,7 +97,8 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
     diet: r?.diet ?? "",
     tshirtSize: r?.tshirtSize ?? "",
     transportationType: r?.transportationType ?? "",
-    accommodationType: r?.accommodationType ?? ""
+    accommodationType: r?.accommodationType ?? "",
+    payment: toPaymentValues(r?.payment),
   };
 }
 
@@ -105,7 +115,8 @@ function toPayload(v: EditValues): AdminRegistrationUpdate {
     diet: s<Diet>(v.diet),
     tshirtSize: s<TshirtSize>(v.tshirtSize),
     transportationType: s<TransportationType>(v.transportationType),
-    accommodationType: s<AccommodationType>(v.accommodationType)
+    accommodationType: s<AccommodationType>(v.accommodationType),
+    payment: toPaymentPayload(v.payment, v.participationRole === "student"),
   };
 }
 
@@ -118,7 +129,9 @@ const errMessage = (e: unknown) =>
  * this sheet chooses to expose (see the task brief): participationRole,
  * categoryId, grade, schoolId, region, settlement, diet, tshirtSize,
  * transportationType, transportationDetails, accommodationType,
- * benefactorType, benefactorDetails, benefactorEik, benefactorCompanyName.
+ * benefactorType, benefactorDetails, benefactorEik, benefactorCompanyName,
+ * and the payer / invoice details of each payment section the participant
+ * answered (see `PaymentInfoFields`).
  *
  * Names, phone, email, gender and birthdate live in Logto, not this
  * database — they render read-only with a note, never as form fields.
@@ -184,6 +197,10 @@ export function ParticipantEditSheet({
   }
 
   const participant = full?.participant;
+  const paymentSections = PAYMENT_SECTIONS.filter(
+    (section) => full?.registration.payment?.[section],
+  );
+  const participationRole = form.watch("participationRole");
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -475,6 +492,14 @@ export function ParticipantEditSheet({
                     )}
                   />
                 </div>
+
+                <PaymentInfoFields
+                  // The fields only touch `payment.*`; the sheet's wider form
+                  // type is a structural superset.
+                  control={form.control as unknown as Control<{ payment: PaymentValues }>}
+                  sections={paymentSections}
+                  isStudent={participationRole === "student"}
+                />
               </form>
             </Form>
           )}
