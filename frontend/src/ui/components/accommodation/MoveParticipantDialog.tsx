@@ -95,8 +95,10 @@ function MoveForm({
     }
     const list = [...byId.values()]
       .filter((g) => g.id !== groupId)
+      // Hotels first, alphabetically; groups without a hotel last.
       .sort(
         (a, b) =>
+          Number(a.eventHotelId === null) - Number(b.eventHotelId === null) ||
           a.hotelName.localeCompare(b.hotelName, "bg") ||
           a.name.localeCompare(b.name, "bg"),
       );
