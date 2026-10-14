@@ -2,6 +2,7 @@ import type {
   EventParticipant,
   RegistrationDto,
   RegistrationForm,
+  TurnInParticipantDto,
 } from "../../entities";
 
 /**
@@ -37,7 +38,6 @@ export type AdminRegistrationUpdate = RegistrationUpdate & {
   attended?: boolean;
   certificateWritten?: boolean;
   handwrittenCertificate?: boolean;
-  turnedIn?: boolean;
 };
 
 export interface ExportColumnDto {
@@ -76,6 +76,8 @@ export interface ExportParticipantsInput {
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
   listParticipants(eventId: string): Promise<EventParticipant[]>;
+  listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
+  setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
   getMine(eventId: string): Promise<RegistrationDto | null>;
   listMine(): Promise<RegistrationDto[]>;
   updateMine(

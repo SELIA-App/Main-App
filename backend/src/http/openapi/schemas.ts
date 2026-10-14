@@ -126,6 +126,14 @@ export const eventParticipantSchema = z.object({
   cancellationActor: participantProfileSchema.nullable(),
 });
 
+/** `TurnInParticipant` — src/app/registration/turnInFns.ts */
+export const turnInParticipantSchema = z.object({
+  registrationId: z.string().uuid(),
+  code: z.string(),
+  fullName: z.string(),
+  turnedInAt: z.date().nullable(),
+});
+
 /** `EventStatistics` — src/app/registration/getEventStatisticsFn.ts */
 export const eventStatisticsSchema = z.object({
   event: z.object({

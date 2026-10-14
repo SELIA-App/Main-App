@@ -23,6 +23,7 @@ export const qk = {
   schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
     ["events", eventId, "participants"] as const,
+  turnIns: (eventId: string) => ["events", eventId, "turn-ins"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
   myRegistrations: ["me", "registrations"] as const,

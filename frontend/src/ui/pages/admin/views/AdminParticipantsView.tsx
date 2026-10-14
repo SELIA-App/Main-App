@@ -169,7 +169,6 @@ export function AdminParticipantsView({
   onClearFilter,
   onStatusChange,
   onToggleAttended,
-  onToggleTurnedIn,
   updating = false,
   onScore,
   onOpenJury,
@@ -191,7 +190,6 @@ export function AdminParticipantsView({
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
-  onToggleTurnedIn?: (id: string, turnedIn: boolean) => void;
   /** Prevents a second registration write for the selected participant. */
   updating?: boolean;
   onScore?: (id: string) => void;
@@ -473,20 +471,6 @@ export function AdminParticipantsView({
                     >
                       <Check />{" "}
                       {selected.attended ? "Присъства" : "Маркирай присъствие"}
-                    </Button>
-
-                    <Button
-                      variant={selected.turnedInAt ? "default" : "outline"}
-                      size="sm"
-                      disabled={updating}
-                      onClick={() =>
-                        onToggleTurnedIn?.(selected.id, !selected.turnedInAt)
-                      }
-                    >
-                      <Check />{" "}
-                      {selected.turnedInAt
-                        ? "Работата е предадена"
-                        : "Маркирай предадена работа"}
                     </Button>
 
                     {showScore &&

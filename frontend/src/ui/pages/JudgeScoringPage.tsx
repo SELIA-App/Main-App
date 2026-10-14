@@ -1,8 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut } from "lucide-react";
 import { canScore, useMe } from "@/application/me";
-import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useScoringQueue, useScoringRealtime } from "@/application/scoring";
 import type {
   ScoringQueueEvent,
@@ -10,6 +7,7 @@ import type {
   ScoringState,
 } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -20,7 +18,6 @@ import {
   CardTitle,
 } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { useAuth } from "@/ui/hooks/useAuth";
 
 const STATE_STYLE: Record<ScoringState, string> = {
   todo: "bg-muted text-muted-foreground",
@@ -39,9 +36,8 @@ const STATE_LABEL: Record<ScoringState, string> = {
  * opens the scoring dialog per participant. Participants show by code (blind).
  */
 export function JudgeScoringPage() {
-  const { isAuthenticated, isLoading, login, logout } = useAuth();
-  const me = useMe(isAuthenticated);
-  const allowed = isAuthenticated && canScore(me.data);
+  const me = useMe();
+  const allowed = canScore(me.data);
   const queue = useScoringQueue(allowed);
   const realtime = useScoringRealtime(allowed);
 
@@ -50,61 +46,13 @@ export function JudgeScoringPage() {
     label: string;
   } | null>(null);
 
-  const accessScreen = isLoading || (isAuthenticated && me.isLoading) ? (
-    <BackofficeAccessScreen state="loading" />
-  ) : !isAuthenticated ? (
-    <BackofficeAccessScreen
-      state="login"
-      onLogin={() => login(window.location.pathname + window.location.search)}
-    />
-  ) : me.isError ? (
-    <BackofficeAccessScreen
-      state="error"
-      error={me.error}
-      onRetry={() => void me.refetch()}
-      onLogin={() => login(window.location.pathname + window.location.search)}
-      retrying={me.isFetching}
-    />
-  ) : !allowed ? (
-    me.data ? (
-      <BackofficeAccessScreen
-        state="module-denied"
-        moduleId="scoring"
-        principal={me.data}
-      />
-    ) : (
-      <BackofficeAccessScreen state="no-access" />
-    )
-  ) : null;
-
-  if (accessScreen) {
-    return <div className="mx-auto max-w-3xl px-4 py-10">{accessScreen}</div>;
-  }
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Оценяване</h1>
-          <p className="text-sm text-muted-foreground">
-            Участниците, разпределени към вас, подредени по състезание.
-          </p>
-        </div>
-        {isAuthenticated && (
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/" aria-label="Към таблото" title="Към таблото">
-                <LayoutDashboard />
-                <span className="hidden sm:inline">Към таблото</span>
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => logout()}>
-              <LogOut />
-              <span className="hidden sm:inline">Изход</span>
-            </Button>
-          </div>
-        )}
-      </div>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        eyebrow="Оценяване"
+        title="Оценяване"
+        description="Участниците, разпределени към вас, подредени по състезание."
+      />
 
       {queue.isLoading ? (
         <Skeleton className="h-40 w-full" />
@@ -130,7 +78,8 @@ export function JudgeScoringPage() {
       ) : (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Все още нямате участници за оценяване. Организаторите разпределят журито по категории.
+            Все още нямате участници за оценяване. Организаторите разпределят
+            журито по категории.
           </CardContent>
         </Card>
       )}
@@ -260,28 +209,31 @@ function QueueRow({
 }) {
   const scope = [p.categoryName, p.subcategoryName].filter(Boolean).join(" · ");
   return (
-    <div className="flex items-center justify-between gap-4 px-6 py-3">
-      <div className="min-w-0">
+    <div className="flex flex-col items-stretch gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-3">
+      <div className="min-w-0 flex-1">
         <div className="font-mono font-medium tabular-nums">#{p.code}</div>
         {scope && (
-          <div className="truncate text-xs text-muted-foreground">{scope}</div>
+          <div className="text-xs break-words text-muted-foreground sm:truncate">
+            {scope}
+          </div>
         )}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end sm:gap-3">
         {activeScorers > 0 && (
-          <Badge variant="secondary" className="tabular-nums">
+          <Badge variant="secondary" className="whitespace-nowrap tabular-nums">
             Оценяват: {activeScorers}
           </Badge>
         )}
-        <Badge className="bg-brand-blue tabular-nums">
+        <Badge className="bg-brand-blue whitespace-nowrap tabular-nums">
           Оценили {p.finishedJurors}/{p.maxExaminers || "∞"}
         </Badge>
-        <Badge className={STATE_STYLE[p.state]}>
+        <Badge className={`${STATE_STYLE[p.state]} whitespace-nowrap`}>
           {p.capacityReached ? "Запълнено" : STATE_LABEL[p.state]}
         </Badge>
         <Button
           variant="outline"
           size="sm"
+          className="mt-1 w-full sm:mt-0 sm:w-auto"
           onClick={onScore}
           disabled={p.capacityReached && p.state !== "finished"}
         >

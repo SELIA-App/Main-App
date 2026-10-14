@@ -19,7 +19,7 @@ import {
   principalHasScopes,
   updateEventInputSchema,
 } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -47,8 +47,10 @@ const deleteScope = "Requires scope `delete:events`.";
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
  *
- * Admin (manage:events):
+ * Staff event picker (manage:events or manage:turn-in):
  *   - GET   /admin/events                 List all events (every status)
+ *
+ * Admin (manage:events):
  *   - POST  /events                       Create event (+ seed categories/subcategories/hotels/rooms)
  *   - PATCH /events/:id                   Update event
  *   - POST  /events/:eventId/categories   Create event-owned category
@@ -66,8 +68,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "List open events",
-          description:
-            "Catalog of events currently open for registration.",
+          description: "Catalog of events currently open for registration.",
           security: bearer,
           responses: {
             200: envelope("Open events", "events", z.array(eventSchema)),
@@ -144,7 +145,8 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "List all events",
-          description: `Admin catalog (every status). ${adminScope}`,
+          description:
+            "Admin catalog (every status). Requires either `manage:events` or `manage:turn-in`.",
           security: bearer,
           responses: {
             200: envelope("All events", "events", z.array(eventSchema)),
@@ -152,7 +154,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:events"),
+        requireAnyScope("manage:events", "manage:turn-in"),
         async (c) => {
           const events = await listEventsFn({
             eventRepository: dependencies.eventRepository,

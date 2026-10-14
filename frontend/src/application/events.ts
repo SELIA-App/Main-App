@@ -22,7 +22,7 @@ export function useEvents(enabled = true) {
   });
 }
 
-/** Admin: all events (requires manage:events). */
+/** Staff: all events (requires manage:events or manage:turn-in). */
 export function useAdminEvents(enabled = true) {
   return useQuery({
     queryKey: [...qk.events, "all"],

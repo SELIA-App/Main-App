@@ -408,7 +408,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Admin-edit a registration",
           description:
-            "Requires scope `manage:registrations`. Enrollment fields plus status, attendance, and a server-timestamped work-submission toggle.",
+            "Requires scope `manage:registrations`. Enrollment fields plus status and attendance. Work submission is managed separately under `manage:turn-in`.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {

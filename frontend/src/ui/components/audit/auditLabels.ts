@@ -7,40 +7,60 @@ import type { AuditEntryDto } from "@/core/entities";
 export const ACTION_LABELS: Record<string, string> = {
   // --- Регистрации (Registrations) ---
   "POST /events/:eventId/registrations": "Нова регистрация",
-  "PATCH /events/:eventId/registrations/me": "Промяна на регистрация от участник",
-  "POST /events/:eventId/registrations/me/cancel": "Отказ на регистрация от участник",
-  "DELETE /events/:eventId/registrations/me": "Отказ на регистрация от участник",
+  "PATCH /events/:eventId/registrations/me":
+    "Промяна на регистрация от участник",
+  "POST /events/:eventId/registrations/me/cancel":
+    "Отказ на регистрация от участник",
+  "DELETE /events/:eventId/registrations/me":
+    "Отказ на регистрация от участник",
   "PATCH /registrations/:id": "Промяна на регистрация от администратор",
   "POST /registrations/:id/cancel": "Отказ на регистрация от администратор",
   "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
 
   // --- Оперативно бюро и присъствие (Accommodation Ops) ---
-  "POST /events/:eventId/participants/:registrationId/arrival": "Маркиране на присъствие",
-  "POST /events/:eventId/participants/:registrationId/badge": "Издаване на бадж",
-  "POST /events/:eventId/participants/:registrationId/boarding": "Качване в автобус",
-  "PATCH /events/:eventId/participants/:registrationId/attendance-intent": "Потвърждение за присъствие",
-  "PATCH /events/:eventId/participants/:registrationId/call-status": "Статус на телефонно обаждане",
-  "PATCH /events/:eventId/participants/:registrationId/note": "Служебна бележка за участник",
-  "PATCH /events/:eventId/participants/:registrationId/payment": "Отразяване на плащане",
+  "POST /events/:eventId/participants/:registrationId/arrival":
+    "Маркиране на присъствие",
+  "POST /events/:eventId/participants/:registrationId/badge":
+    "Издаване на бадж",
+  "POST /events/:eventId/participants/:registrationId/boarding":
+    "Качване в автобус",
+  "PATCH /events/:eventId/participants/:registrationId/attendance-intent":
+    "Потвърждение за присъствие",
+  "PATCH /events/:eventId/participants/:registrationId/call-status":
+    "Статус на телефонно обаждане",
+  "PATCH /events/:eventId/participants/:registrationId/note":
+    "Служебна бележка за участник",
+  "PATCH /events/:eventId/participants/:registrationId/payment":
+    "Отразяване на плащане",
 
   // --- Логистика, автобуси и настаняване (Accommodation & Transport) ---
-  "PATCH /events/:eventId/participants/:registrationId/bus": "Разпределяне в автобус",
-  "PATCH /events/:eventId/participants/:registrationId/travel-group": "Промяна на група за пътуване",
-  "POST /events/:eventId/accommodation/placement-runs": "Генериране на настаняване",
-  "POST /events/:eventId/accommodation/placement-runs/:runId/commit": "Прилагане на настаняване",
-  "POST /events/:eventId/accommodation/placement-runs/:runId/discard": "Отказване на настаняване",
-  "PATCH /events/:eventId/accommodation/placements/:travelGroupId": "Преместване на група в друг хотел",
+  "PATCH /events/:eventId/participants/:registrationId/bus":
+    "Разпределяне в автобус",
+  "PATCH /events/:eventId/participants/:registrationId/travel-group":
+    "Промяна на група за пътуване",
+  "POST /events/:eventId/accommodation/placement-runs":
+    "Генериране на настаняване",
+  "POST /events/:eventId/accommodation/placement-runs/:runId/commit":
+    "Прилагане на настаняване",
+  "POST /events/:eventId/accommodation/placement-runs/:runId/discard":
+    "Отказване на настаняване",
+  "PATCH /events/:eventId/accommodation/placements/:travelGroupId":
+    "Преместване на група в друг хотел",
   "POST /events/:eventId/hotels": "Добавяне на хотел към събитие",
-  "PATCH /events/:eventId/hotels/:eventHotelId": "Редактиране на хотел за събитие",
-  "DELETE /events/:eventId/hotels/:eventHotelId": "Премахване на хотел от събитие",
+  "PATCH /events/:eventId/hotels/:eventHotelId":
+    "Редактиране на хотел за събитие",
+  "DELETE /events/:eventId/hotels/:eventHotelId":
+    "Премахване на хотел от събитие",
   "POST /hotels": "Създаване на хотел в каталога",
   "PATCH /hotels/:hotelId": "Редактиране на хотел в каталога",
   "POST /events/:eventId/buses": "Създаване на автобус",
   "PATCH /events/:eventId/buses/:busId": "Редактиране на автобус",
   "DELETE /events/:eventId/buses/:busId": "Изтриване на автобус",
   "POST /events/:eventId/transport-options": "Създаване на въпрос за транспорт",
-  "PATCH /events/:eventId/transport-options/:groupId": "Редактиране на въпрос за транспорт",
-  "DELETE /events/:eventId/transport-options/:groupId": "Изтриване на въпрос за транспорт",
+  "PATCH /events/:eventId/transport-options/:groupId":
+    "Редактиране на въпрос за транспорт",
+  "DELETE /events/:eventId/transport-options/:groupId":
+    "Изтриване на въпрос за транспорт",
 
   // --- Стаи (Rooms) ---
   "POST /events/:eventId/hotels/:eventHotelId/rooms": "Създаване на стая",
@@ -50,7 +70,8 @@ export const ACTION_LABELS: Record<string, string> = {
 
   // --- Оценяване и жури (Scoring & Jury) ---
   "POST /registrations/:registrationId/scores": "Въвеждане на оценки от жури",
-  "POST /registrations/:registrationId/scores/finish": "Приключване на оценяване от жури",
+  "POST /registrations/:registrationId/scores/finish":
+    "Приключване на оценяване от жури",
   "POST /events/:eventId/scores/ingest": "Автоматично импортиране на оценки",
   "POST /events/:eventId/scores/import": "CSV импорт на автоматични оценки",
   "POST /events/:eventId/phases": "Създаване на етап",
@@ -62,10 +83,14 @@ export const ACTION_LABELS: Record<string, string> = {
   "PUT /events/:eventId/scoring-config": "Настройка на правила за оценяване",
   "POST /events/:eventId/jury": "Разпределяне на член на журито",
   "DELETE /jury/:id": "Премахване на разпределение на жури",
-  "POST /events/:eventId/scoring/copy-from/:sourceEventId": "Копиране на конфигурация за оценяване",
-  "POST /events/:eventId/categories/:categoryId/participant-groups": "Създаване на отбор",
+  "POST /events/:eventId/scoring/copy-from/:sourceEventId":
+    "Копиране на конфигурация за оценяване",
+  "PATCH /registrations/:id/turn-in": "Промяна на предадена работа",
+  "POST /events/:eventId/categories/:categoryId/participant-groups":
+    "Създаване на отбор",
   "DELETE /participant-groups/:id": "Изтриване на отбор",
-  "PATCH /registrations/:registrationId/participant-group": "Разпределяне на участник в отбор",
+  "PATCH /registrations/:registrationId/participant-group":
+    "Разпределяне на участник в отбор",
 
   // --- Събития, шаблони и категории (Events, Types, Categories) ---
   "POST /events": "Създаване на събитие",

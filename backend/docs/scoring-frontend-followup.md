@@ -12,6 +12,7 @@ config, and results with CSV export. This doc is the map of what exists and what
 |---|---|---|
 | Jury scoring dialog | `ScoreParticipantDialog`, opened from the Participants tab **and** the judge view | `manage:scores` + a jury assignment |
 | **Judge view** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage` | `manage:scores` |
+| **Work submission** | `/scoring/turn-in` inside the scoring module → `TurnInPage`; includes its own event selector | `manage:turn-in` (independent of `manage:scores`) |
 | **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
 | **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
 | **Results / ranking + CSV** | `/admin/events/$slug/results` → `ResultsPage` | `read:scores` |
@@ -22,6 +23,9 @@ config, and results with CSV export. This doc is the map of what exists and what
   by event, each with a `todo|draft|finished` state (blind: identified by code), plus
   the event's nullable current phase and each participant's completed-juror count;
   participants at `maxExaminers` are read-only for jurors who have not finished them
+- Work submission: `GET /events/:id/turn-ins` and
+  `PATCH /registrations/:id/turn-in` (`manage:turn-in`) — minimal named roster
+  and the server-timestamped submission toggle
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
 - Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
 - Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is

@@ -20,11 +20,30 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).participants;
     },
+    async listTurnIns(eventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"]["turn-ins"].$get({ param: { eventId } }),
+        )
+      ).participants;
+    },
+    async setTurnedIn(id, turnedIn) {
+      return (
+        await unwrap(
+          api.registrations[":id"]["turn-in"].$patch({
+            param: { id },
+            json: { turnedIn },
+          }),
+        )
+      ).registration;
+    },
     async getMine(eventId) {
       try {
         return (
           await unwrap(
-            api.events[":eventId"].registrations.me.$get({ param: { eventId } }),
+            api.events[":eventId"].registrations.me.$get({
+              param: { eventId },
+            }),
           )
         ).registration;
       } catch (error) {
@@ -33,11 +52,7 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
       }
     },
     async listMine() {
-      return (
-        await unwrap(
-          api.me.registrations.$get(),
-        )
-      ).registrations;
+      return (await unwrap(api.me.registrations.$get())).registrations;
     },
     async updateMine(eventId, input) {
       return (

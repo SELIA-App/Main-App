@@ -24,6 +24,7 @@ export const Tags = {
   scoringConfig: "Scoring config",
   scoringResults: "Scoring results",
   scoringIngest: "Scoring ingest",
+  turnIn: "Work submission",
   accommodation: "Accommodation (admin)",
   accommodationHotel: "Accommodation (hotel)",
   accommodationOps: "Accommodation (bus & arrivals)",
@@ -78,8 +79,6 @@ export function binaryResponse(
     },
   };
 }
-
-
 
 /**
  * Validate a JSON request body against `schema` AND document it in OpenAPI.
@@ -150,7 +149,7 @@ export const errors = {
     jsonResponse(why, errorSchema),
   404: (what = "Resource") => jsonResponse(`${what} not found`, errorSchema),
   409: (why = "Conflict") => jsonResponse(why, errorSchema),
-  500: (why = "Server error") => jsonResponse(why, errorSchema)
+  500: (why = "Server error") => jsonResponse(why, errorSchema),
 };
 
 type ParamIn = "path" | "query";

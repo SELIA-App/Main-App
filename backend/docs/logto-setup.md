@@ -84,6 +84,8 @@ Not everything is scope-gated. The endpoints fall into four tiers:
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
   Specifically, administrative catalog templates (`GET /event-types`, `GET /event-types/:typeId/categories`,
   `POST/PATCH/DELETE /event-types/*`, `POST /schools`, `PATCH /schools/:id`) require `manage:events`.
+  The all-event picker (`GET /admin/events`) accepts either `manage:events` or
+  `manage:turn-in`, so submission-desk staff can reach their dedicated page.
   `GET /accounts/empty` is available to any principal with
   `manage:events` or `manage:registrations`; it excludes subjects registered as
   participants or guardians, including cancelled registrations, and all users
@@ -124,6 +126,7 @@ you only assign roles to **admins** and **service** apps.
 | `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
 | `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
+| `manage:turn-in` | View the minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and set or clear a registration's server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). Independent of `manage:scores` and `manage:registrations`; also permits the all-event picker (`GET /admin/events`). |
 | `manage:scores` | Create/update scores, import one automatic criterion from CSV (`POST /events/:eventId/scores/import`), and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory (incl. copying an event's hotels and rooms from another event, `POST /events/:eventId/hotels/copy-from/:sourceEventId`), travel groups, run and commit placement. |
@@ -153,9 +156,10 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:turn-in`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
 | Event deletion administrator | Every scope assigned to Organizer / Admin, plus `delete:events`. |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
+| Work-submission desk | `manage:turn-in` |
 | Hotel reception | `manage:accommodation:rooms` |
 | Bus staff | `manage:boarding` |
 | Admissioner (arrivals desk) | `manage:arrivals` |

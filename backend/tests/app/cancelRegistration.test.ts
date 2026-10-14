@@ -8,6 +8,7 @@ import {
   updateRegistrationFn,
   CancelledRegistrationImmutableError,
 } from "../../src/app/registration/updateRegistrationFn";
+import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
 import {
   createRegistrationFn,
   RegistrationConflictError,
@@ -324,27 +325,21 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
   });
 });
 
-describe("updateRegistrationFn — cancelled immutability", () => {
+describe("registration staff edits", () => {
   test("records the server time when work is marked as turned in", async () => {
     const registration = mockRegistration({ turnedInAt: null });
     let update: Partial<Registration> | undefined;
     const before = Date.now();
 
-    await updateRegistrationFn(
-      { id: "reg-1", input: { turnedIn: true } },
-      {
-        registrationRepository: {
-          get: async () => registration,
-          update: async (_id: string, input: Partial<Registration>) => {
-            update = input;
-            return { ...registration, ...input };
-          },
-        } as unknown as RegistrationRepository,
-        transportOptionGroupRepository: {
-          listByEvent: async () => [],
-        } as unknown as TransportOptionGroupRepository,
-      },
-    );
+    await setRegistrationTurnedInFn("reg-1", true, {
+      registrationRepository: {
+        get: async () => registration,
+        update: async (_id: string, input: Partial<Registration>) => {
+          update = input;
+          return { ...registration, ...input };
+        },
+      } as unknown as RegistrationRepository,
+    });
 
     expect(update?.turnedInAt).toBeInstanceOf(Date);
     expect((update?.turnedInAt as Date).getTime()).toBeGreaterThanOrEqual(
@@ -360,21 +355,15 @@ describe("updateRegistrationFn — cancelled immutability", () => {
     const registration = mockRegistration({ turnedInAt: new Date() });
     let update: Partial<Registration> | undefined;
 
-    await updateRegistrationFn(
-      { id: "reg-1", input: { turnedIn: false } },
-      {
-        registrationRepository: {
-          get: async () => registration,
-          update: async (_id: string, input: Partial<Registration>) => {
-            update = input;
-            return { ...registration, ...input };
-          },
-        } as unknown as RegistrationRepository,
-        transportOptionGroupRepository: {
-          listByEvent: async () => [],
-        } as unknown as TransportOptionGroupRepository,
-      },
-    );
+    await setRegistrationTurnedInFn("reg-1", false, {
+      registrationRepository: {
+        get: async () => registration,
+        update: async (_id: string, input: Partial<Registration>) => {
+          update = input;
+          return { ...registration, ...input };
+        },
+      } as unknown as RegistrationRepository,
+    });
 
     expect(update?.turnedInAt).toBeNull();
     expect(update).not.toHaveProperty("turnedIn");

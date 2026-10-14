@@ -51,6 +51,16 @@ export function canScore(principal: Principal | undefined): boolean {
   return principal?.scopes.includes("manage:scores") ?? false;
 }
 
+/** Submission-desk staff may mark work as handed in without scoring access. */
+export function canManageTurnIn(principal: Principal | undefined): boolean {
+  return principal?.scopes.includes("manage:turn-in") ?? false;
+}
+
+/** Access to either operational surface inside the scoring module. */
+export function canAccessScoring(principal: Principal | undefined): boolean {
+  return canScore(principal) || canManageTurnIn(principal);
+}
+
 /** Permanent event deletion is intentionally separate from normal admin work. */
 export function canDeleteEvents(principal: Principal | undefined): boolean {
   return principal?.scopes.includes("delete:events") ?? false;

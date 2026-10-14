@@ -199,9 +199,12 @@ throw domain errors mapped to HTTP `409 Conflict`:
    frozen against scores from the current and later phases: those scores may
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
-   Registrations also carry a nullable `turnedInAt` timestamp. Staff with
-   `manage:registrations` set or clear it through the admin registration edit;
-   the server records the current time when it is enabled. Until it is set, a
+   Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
+   independent `manage:turn-in` scope read the minimal named roster at
+   `GET /events/:eventId/turn-ins` and set or clear the marker through
+   `PATCH /registrations/:id/turn-in`; the server records the current time when
+   it is enabled. Neither `manage:registrations` nor `manage:scores` grants this
+   write. Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
    Results and CSV still include every turned-in participant, ordered with the

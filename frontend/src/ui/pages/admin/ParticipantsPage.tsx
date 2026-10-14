@@ -338,12 +338,6 @@ export function ParticipantsPage() {
             { onError, onSuccess: refreshParticipants },
           )
         }
-        onToggleTurnedIn={(id, turnedIn) =>
-          update.mutate(
-            { id, input: { turnedIn } },
-            { onError, onSuccess: refreshParticipants },
-          )
-        }
         onScore={(id) => {
           const p = rows.find((x) => x.id === id);
           setScoringId(id);

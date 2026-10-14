@@ -569,12 +569,16 @@ export const updateRegistrationSchema = registrationFormBaseSchema
     status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
     certificateWritten: z.boolean().optional(),
-    handwrittenCertificate: z.boolean().optional(),
-    /** Server maps this toggle to the current timestamp or null. */
-    turnedIn: z.boolean().optional(),
+    handwrittenCertificate: z.boolean().optional()
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
+
+/** Dedicated work-submission toggle; guarded by `manage:turn-in`. */
+export const setTurnedInSchema = z.object({
+  turnedIn: z.boolean(),
+});
+export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 
 export const cancelMyRegistrationSchema = z.object({
   reason: cancellationReasonSchema,
