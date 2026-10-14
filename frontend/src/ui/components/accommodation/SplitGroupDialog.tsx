@@ -149,7 +149,7 @@ function SplitForm({
           value={destination}
           onChange={(e) => setDestination(e.target.value)}
         >
-          <option value={SAME_HOTEL}>Остава при групата</option>
+          <option value={SAME_HOTEL}>Остава на същото място</option>
           {/* Every hotel, the group's own included, so the list always reads
               as the full set; picking the group's hotel is the same as the
               first option. */}
