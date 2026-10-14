@@ -46,9 +46,13 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
  * scrolls on its own, with the hotel's header pinned to its top, so the page
  * doesn't grow endlessly and the hotel name stays in view. Stacked on a phone
  * the columns stay plain sections of the page — no scroll inside a scroll.
+ *
+ * `relative` is load-bearing: the chips' `sr-only` labels are absolutely
+ * positioned, and without a positioned scroll container they escape it and
+ * stretch the page to the column's full, unscrolled height.
  */
 const COLUMN =
-  "rounded-lg border border-border bg-card lg:h-[calc(100vh-12rem)] lg:overflow-y-auto";
+  "relative rounded-lg border border-border bg-card lg:h-[calc(100vh-12rem)] lg:overflow-y-auto";
 const COLUMN_HEADER =
   "flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2.5 lg:sticky lg:top-0 lg:z-10";
 
