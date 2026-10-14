@@ -7,7 +7,7 @@ import { useUpdateEvent } from "@/application/events";
 import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
 import { EVENT_SLUG_EXAMPLE, eventSlugSchema } from "@/lib/slug";
-import { EVENT_SHORT_NAME_MAX } from "@/lib/eventShortName";
+import { EVENT_SHORT_NAME_MAX, eventShortNameSchema } from "@/lib/eventShortName";
 import {
   Dialog,
   DialogContent,
@@ -38,15 +38,7 @@ import {
 const editEventSchema = z
   .object({
     name: z.string().trim().min(1, "Името е задължително"),
-    // Optional here: events created before short names existed have none. Once
-    // set it can't be blanked (checked in onSubmit against the saved value).
-    shortName: z
-      .string()
-      .trim()
-      .max(
-        EVENT_SHORT_NAME_MAX,
-        `Краткото име може да е най-много ${EVENT_SHORT_NAME_MAX} символа`,
-      ),
+    shortName: eventShortNameSchema,
     slug: eventSlugSchema,
     status: z.enum(["draft", "open", "closed"]),
     startsAt: z.string().min(1, "Началната дата е задължителна"),
@@ -121,10 +113,6 @@ export function EditEventDialog({
 
   function onSubmit(values: EditEventFormValues) {
     if (!currentEvent) return;
-    if (!values.shortName && currentEvent.shortName) {
-      form.setError("shortName", { message: "Краткото име е задължително" });
-      return;
-    }
 
     let startsAt: string | undefined;
     let endsAt: string | undefined;
@@ -155,7 +143,7 @@ export function EditEventDialog({
         id: currentEvent.id,
         input: {
           name: values.name.trim(),
-          ...(values.shortName ? { shortName: values.shortName } : {}),
+          shortName: values.shortName,
           slug: values.slug,
           status: values.status,
           startsAt,

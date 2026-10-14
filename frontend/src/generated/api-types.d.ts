@@ -25,7 +25,7 @@ declare const eventSchema: z.ZodObject<{
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
     name: z.ZodString;
-    shortName: z.ZodNullable<z.ZodString>;
+    shortName: z.ZodString;
     slug: z.ZodString;
     eventTypeId: z.ZodNullable<z.ZodUUID>;
     status: z.ZodEnum<{
@@ -2202,7 +2202,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
-                    shortName: string | null;
+                    shortName: string;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2241,7 +2241,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
-                    shortName: string | null;
+                    shortName: string;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2300,7 +2300,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
-                    shortName: string | null;
+                    shortName: string;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2359,7 +2359,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
-                    shortName: string | null;
+                    shortName: string;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2420,7 +2420,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
-                    shortName: string | null;
+                    shortName: string;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";

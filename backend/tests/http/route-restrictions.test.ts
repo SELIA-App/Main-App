@@ -63,7 +63,7 @@ function buildTestApp() {
   const mockEvent: Event = {
     id: EVENT_ID,
     name: "Open Event",
-    shortName: null,
+    shortName: "Open",
     slug: "open-event",
     eventTypeId: TYPE_ID,
     status: "open",

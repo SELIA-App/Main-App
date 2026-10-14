@@ -426,7 +426,7 @@ export function AccommodationLayout() {
                   className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground lg:block"
                   title={event ? `${event.name} — смени събитие` : "Смени събитие"}
                 >
-                  {eventBarLabel(event)}
+                  {event?.shortName ?? "—"}
                 </Link>
               )
             ) : null}
@@ -564,13 +564,6 @@ function NavDropdown({
       <DropdownMenuContent align="start">{children}</DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-/** The event in the top bar: its short name, else the full name cut to fit. */
-function eventBarLabel(event: { name: string; shortName: string | null } | null | undefined): string {
-  if (!event) return "—";
-  if (event.shortName) return event.shortName;
-  return event.name.length > 10 ? `${event.name.slice(0, 10).trimEnd()}…` : event.name;
 }
 
 /** "Петър Тошев" → "ПТ"; one name → its first letter. */

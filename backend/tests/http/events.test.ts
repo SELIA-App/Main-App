@@ -291,7 +291,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     events.push({
       id: eventOrigId,
       name: "Original Name",
-      shortName: null,
+      shortName: "Original",
       slug: "original-name",
       eventTypeId: TYPE_ID,
       status: "open",

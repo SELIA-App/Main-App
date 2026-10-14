@@ -94,8 +94,8 @@ links.
 An event's **short name** (`shortName`, ≤10 characters after trimming) is the
 label for tight spots — today only the accommodation console's top bar. `POST
 /events` requires it; `PATCH /events/:id` changes it only when sent and cannot
-blank it. Events created before it existed have `null` (migration `0018`), and
-the console falls back to a truncated name for them.
+blank it. Migration `0018` gave existing events the first 10 characters of
+their name.
 
 Destructive event deletion is an explicit authorization exception: normal event
 administration uses `manage:events`, while `DELETE /events/:id` requires the

@@ -23,7 +23,8 @@ export const eventSlugSchema = z
 
 /**
  * A short label for tight spots — today only the accommodation console's top
- * bar. Required for new events; events created before it existed have none.
+ * bar. Every event has one: events that predate it got the first 10 characters
+ * of their name (migration 0019).
  */
 export const eventShortNameSchema = z
   .string()
@@ -36,8 +37,7 @@ export type EventStatus = z.infer<typeof eventStatusSchema>;
 
 export const eventDataSchema = z.object({
   name: z.string().min(1),
-  /** Null only for events created before short names existed. */
-  shortName: z.string().nullable(),
+  shortName: z.string().min(1),
   slug: z.string().min(1),
   eventTypeId: z.uuid().nullable(),
   status: eventStatusSchema,

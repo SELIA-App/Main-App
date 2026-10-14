@@ -1,5 +1,5 @@
 {
-  "id": "a82c1b90-ad26-49fa-af4a-603184178cb3",
+  "id": "5f20aa13-113f-468b-8fc0-6dd0251e35c3",
   "prevId": "aefced09-fd46-462f-a9e1-a69709f31b60",
   "version": "7",
   "dialect": "postgresql",
@@ -1028,7 +1028,7 @@
           "name": "short_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "slug": {
           "name": "slug",
