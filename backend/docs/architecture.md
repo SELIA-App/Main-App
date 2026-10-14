@@ -84,12 +84,18 @@ routes documented there as a published, additively-versioned contract (see below
 
 An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
-from the name, by convention `година-тип` (e.g. `2026-spring`). `POST
+from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
 renaming an event keeps it. `eventSlugSchema` (core) allows lowercase Latin
 letters, digits and single inner hyphens, never a UUID shape; a slug another
 event uses is a 409. Old slugs are not kept, so changing one breaks existing
 links.
+
+An event's **short name** (`shortName`, ≤10 characters after trimming) is the
+label for tight spots — today only the accommodation console's top bar. `POST
+/events` requires it; `PATCH /events/:id` changes it only when sent and cannot
+blank it. Migration `0018` gave existing events the first 10 characters of
+their name.
 
 Destructive event deletion is an explicit authorization exception: normal event
 administration uses `manage:events`, while `DELETE /events/:id` requires the
@@ -236,7 +242,10 @@ the still-open questions are in
   parents, drivers) and is the **unit of placement** — never split across hotels.
   Its *membership is derived* from `registrations.school_id` at read time rather
   than stored, so it cannot go stale; `travel_group_overrides` is the single
-  documented exception. Do not confuse it with `participant_groups`, which is a
+  documented exception. A group that divides at the last minute is split by
+  hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
+  whose members are exactly the registrations overridden into it; it is deleted
+  once empty. Do not confuse it with `participant_groups`, which is a
   **scoring** team scoped to one category.
 - **Placement is a dry run first.** A `placement_run` stores its params and the
   resulting diff with status `proposed` and writes nothing; committing applies it.

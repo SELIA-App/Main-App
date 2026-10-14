@@ -3,6 +3,8 @@ export type EventStatus = "draft" | "open" | "closed";
 export interface EventDto {
   id: string;
   name: string;
+  /** ≤10 characters; the accommodation console's top bar shows it. */
+  shortName: string;
   slug: string;
   eventTypeId: string | null;
   status: EventStatus;

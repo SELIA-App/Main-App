@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, Menu } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LayoutDashboard, LogOut, Menu } from "lucide-react";
 import { useMe, useMyProfile } from "@/application/me";
 import { useEventHotels } from "@/application/accommodation";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -12,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import {
@@ -377,7 +379,7 @@ export function AccommodationLayout() {
           ) : null}
 
           <Link to="/" className="shrink-0">
-            <Logo />
+            <Logo compact />
           </Link>
 
           {authorized ? (
@@ -411,51 +413,29 @@ export function AccommodationLayout() {
             </nav>
           ) : null}
 
-          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-            {/* The event name is the drawer's job on small screens — it is the
-                first thing in there — so it is dropped from the bar rather
-                than truncated to a couple of characters. */}
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            {/* The event's short name only: the full name and everything else
+                about the session live in the account menu, so the nav keeps
+                the width. On small screens the drawer leads with the event. */}
             {authorized ? (
               isLoading ? (
-                <Skeleton className="hidden h-5 w-32 lg:block" />
+                <Skeleton className="hidden h-5 w-20 lg:block" />
               ) : (
                 <Link
                   to="/accommodation"
-                  className="hidden max-w-[16rem] truncate text-sm text-muted-foreground hover:text-foreground lg:block"
-                  title="Смени събитие"
+                  className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground lg:block"
+                  title={event ? `${event.name} — смени събитие` : "Смени събитие"}
                 >
-                  {event?.name ?? "—"}
+                  {event?.shortName ?? "—"}
                 </Link>
               )
             ) : null}
             {isAuthenticated ? (
-              <>
-                <span className="hidden max-w-[12rem] truncate text-sm text-muted-foreground lg:inline">
-                  {profile.data?.name ?? ""}
-                </span>
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="sm"
-                  className="shrink-0 px-2 sm:px-3"
-                >
-                  <Link to="/" aria-label="Към таблото" title="Към таблото">
-                    <LayoutDashboard />
-                    <span className="hidden sm:inline">Към таблото</span>
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 px-2 sm:px-3"
-                  onClick={() => logout()}
-                  aria-label="Изход"
-                >
-                  <LogOut />
-                  <span className="hidden sm:inline">Изход</span>
-                </Button>
-              </>
+              <AccountMenu
+                userName={profile.data?.name ?? ""}
+                eventName={authorized ? (event?.name ?? null) : null}
+                onSignOut={() => logout()}
+              />
             ) : null}
           </div>
         </div>
@@ -558,7 +538,7 @@ function NavLink({
       to={to}
       params={params}
       activeOptions={{ exact: Boolean(exact) }}
-      className="rounded-md px-3 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="whitespace-nowrap rounded-md px-3 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground"
       activeProps={{
         className:
           "rounded-md px-3 py-2 font-medium text-primary border-b-2 border-primary",
@@ -578,10 +558,83 @@ function NavDropdown({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="rounded-md px-3 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground">
+      <DropdownMenuTrigger className="whitespace-nowrap rounded-md px-3 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground">
         {label} ▾
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** "Петър Тошев" → "ПТ"; one name → its first letter. */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0]?.[0] ?? "";
+  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "";
+  return (first + last).toUpperCase();
+}
+
+/**
+ * Everything about the session behind one small button: who is signed in,
+ * the full event name with a way to switch, the dashboard and sign-out. Keeps
+ * the top bar's right side narrow so the module nav fits on one line.
+ */
+function AccountMenu({
+  userName,
+  eventName,
+  onSignOut,
+}: {
+  userName: string;
+  /** `null` while the principal can't use the module (no event context). */
+  eventName: string | null;
+  onSignOut: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-1 pr-2 pl-1 text-xs font-semibold hover:bg-muted"
+        aria-label="Акаунт"
+        title={userName || "Акаунт"}
+      >
+        <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+          {initialsOf(userName)}
+        </span>
+        <ChevronDown className="size-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {userName ? (
+          <>
+            <DropdownMenuLabel className="truncate">{userName}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        {eventName ? (
+          <>
+            <DropdownMenuLabel className="font-normal">
+              <span className="block text-xs text-muted-foreground">Състезание</span>
+              <span className="block text-sm whitespace-normal">{eventName}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <Link to="/accommodation">
+                <ArrowLeftRight />
+                Смени състезанието
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        <DropdownMenuItem asChild>
+          <Link to="/">
+            <LayoutDashboard />
+            Към таблото
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSignOut}>
+          <LogOut />
+          Изход
+        </DropdownMenuItem>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
 }

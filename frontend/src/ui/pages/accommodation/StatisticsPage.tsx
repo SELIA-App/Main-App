@@ -27,15 +27,23 @@ import {
 } from "@/core/entities/registration";
 import {
   GENDER_LABELS,
+  PAYMENT_STATUS_LABELS,
+  TRANSPORT_ONLY_PAYMENT_STATUSES,
   TSHIRT_LABELS,
 } from "@/ui/components/accommodation/labels";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { formatSofiaDate, sofiaDayKey } from "@/lib/datetime";
+import { DonutStat, UNKNOWN_SLICE_COLOR } from "@/ui/components/accommodation/DonutStat";
+import { RegistrationTimelineChart } from "@/ui/components/accommodation/RegistrationTimelineChart";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
 
 const NO_DIET = "Неуточнена";
+/** Organized accommodation but no hotel: the board's `Без настаняване` column. */
+const NO_HOTEL_SECTION = "Без настаняване";
+/** Chose to arrange their own accommodation. */
+const OWN_ACCOMMODATION_SECTION = "Без настаняване (собствено)";
 
 /** Unspecified-settlement bucket, matching the sibling cards' convention of
  * an explicit unknown bucket (`Без автобус`, `Неуточнен`) rather than
@@ -163,8 +171,10 @@ function dietBreakdown(
  * as the rest of this module).
  *
  * The per-hotel breakdown (`hotelGroups` below) groups participants by their
- * assigned hotel, with self-arranged accommodation placed into a separate
- * "Без настаняване (собствено)" section.
+ * assigned hotel. Participants who asked for organized accommodation but have
+ * no hotel (the board's `Без настаняване` column — not yet placed, or moved
+ * out by hand) get a "Без настаняване" section, separate from the
+ * self-arranged "Без настаняване (собствено)".
  */
 export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = {}) {
   const operational = useOperationalEvent();
@@ -215,8 +225,11 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         const list = map.get(r.hotel.name) ?? [];
         list.push(r);
         map.set(r.hotel.name, list);
-      } else if (r.registration.accommodationType !== "organized") {
-        const key = "Без настаняване (собствено)";
+      } else {
+        const key =
+          r.registration.accommodationType === "organized"
+            ? NO_HOTEL_SECTION
+            : OWN_ACCOMMODATION_SECTION;
         const list = map.get(key) ?? [];
         list.push(r);
         map.set(key, list);
@@ -282,9 +295,7 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
-    () => [
-      "Без настаняване (собствено)",
-    ] as const,
+    () => [NO_HOTEL_SECTION, OWN_ACCOMMODATION_SECTION] as const,
     [],
   );
 
@@ -432,6 +443,11 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
               </h3>
               <RegistrationTimeline data={timeline} />
             </div>
+
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold">По начин на плащане</h3>
+              <PaymentStatsTable rows={all} />
+            </div>
           </div>
         )}
       </section>
@@ -497,10 +513,12 @@ function HotelSection({
             </StatCard>
 
             <StatCard title="По пол">
-              <dl className="space-y-1 text-sm">
-                <Row label={GENDER_LABELS.male} value={male} />
-                <Row label={GENDER_LABELS.female} value={female} />
-              </dl>
+              <DonutStat
+                slices={[
+                  { label: GENDER_LABELS.male, value: male, color: "var(--chart-1)" },
+                  { label: GENDER_LABELS.female, value: female, color: "var(--chart-2)" },
+                ]}
+              />
             </StatCard>
 
             <StatCard title="По размери">
@@ -512,11 +530,17 @@ function HotelSection({
             </StatCard>
 
             <StatCard title="Храна">
-              <dl className="space-y-1 text-sm">
-                <Row label="Месо" value={diets.omnivore + diets.no_pork} />
-                <Row label="Вегетарианско" value={diets.vegetarian} />
-                <Row label={NO_DIET} value={diets.unspecified} />
-              </dl>
+              <DonutStat
+                slices={[
+                  {
+                    label: "Месо",
+                    value: diets.omnivore + diets.no_pork,
+                    color: "var(--chart-1)",
+                  },
+                  { label: "Вегетарианско", value: diets.vegetarian, color: "var(--chart-4)" },
+                  { label: NO_DIET, value: diets.unspecified, color: UNKNOWN_SLICE_COLOR },
+                ]}
+              />
             </StatCard>
 
             <StatCard title="Разпределение по автобус">
@@ -541,8 +565,8 @@ function HotelSection({
 }
 
 /**
- * Registrations per calendar day. A plain table with an inline CSS bar —
- * this page draws no charts and takes no charting dependency.
+ * Registrations per calendar day: legacy's line chart, then the exact numbers
+ * as a table with an inline CSS bar.
  */
 function RegistrationTimeline({
   data,
@@ -554,35 +578,105 @@ function RegistrationTimeline({
     return <p className="text-sm text-muted-foreground">Няма регистрации.</p>;
   }
   return (
+    <div className="space-y-3">
+      <RegistrationTimelineChart data={data} />
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted">
+            <tr>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Дата
+              </th>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Бройка
+              </th>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Общо до момента
+              </th>
+              <th className="w-1/2 px-3 py-2" aria-hidden="true" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date} className="border-t border-border">
+                <td className="px-3 py-2 tabular-nums">{d.date}</td>
+                <td className="px-3 py-2 font-medium tabular-nums">{d.count}</td>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  {d.cumulative}
+                </td>
+                <td className="px-3 py-2" aria-hidden="true">
+                  <div
+                    className="h-2 rounded-full bg-primary/70"
+                    style={{ width: `${(d.count / max) * 100}%` }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const NO_PAYMENT_STATUS = "Без статус";
+
+/**
+ * Legacy's `По начин на плащане` table (Още статистики), split per service
+ * because ours tracks accommodation and transport payment separately. Every
+ * status is listed, zeros included, so the rows line up with the
+ * participants screen's chips.
+ */
+function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
+  const statuses = Object.entries(PAYMENT_STATUS_LABELS) as [
+    keyof typeof PAYMENT_STATUS_LABELS,
+    string,
+  ][];
+  const countBy = (
+    service: "accommodationStatus" | "transportStatus",
+    status: keyof typeof PAYMENT_STATUS_LABELS | null,
+  ) => rows.filter((r) => r.payment[service] === status).length;
+  const lines = [
+    ...statuses.map(([status, label]) => ({
+      label,
+      // One-way fares don't apply to accommodation: "—", not a misleading 0.
+      accommodation: TRANSPORT_ONLY_PAYMENT_STATUSES.includes(status)
+        ? null
+        : countBy("accommodationStatus", status),
+      transport: countBy("transportStatus", status),
+    })),
+    {
+      label: NO_PAYMENT_STATUS,
+      accommodation: countBy("accommodationStatus", null),
+      transport: countBy("transportStatus", null),
+    },
+  ];
+
+  return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-muted">
           <tr>
             <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Дата
+              Плащане
             </th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Бройка
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Настаняване
             </th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Общо до момента
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Транспорт
             </th>
-            <th className="w-1/2 px-3 py-2" aria-hidden="true" />
           </tr>
         </thead>
         <tbody>
-          {data.map((d) => (
-            <tr key={d.date} className="border-t border-border">
-              <td className="px-3 py-2 tabular-nums">{d.date}</td>
-              <td className="px-3 py-2 font-medium tabular-nums">{d.count}</td>
-              <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                {d.cumulative}
+          {lines.map((line) => (
+            <tr key={line.label} className="border-t border-border">
+              <td className="px-3 py-2">{line.label}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {line.accommodation ?? "—"}
               </td>
-              <td className="px-3 py-2" aria-hidden="true">
-                <div
-                  className="h-2 rounded-full bg-primary/70"
-                  style={{ width: `${(d.count / max) * 100}%` }}
-                />
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {line.transport}
               </td>
             </tr>
           ))}
@@ -923,17 +1017,12 @@ function EventSummary({
     (row) => row.registration.accommodationType === "organized",
   );
   const diets = dietBreakdown(organizedRows, fullById);
-  const unassignedCount = rows.filter(
-    (row) =>
-      row.registration.accommodationType === "organized" &&
-      !row.hotel?.name,
-  ).length;
-
   const regularHotels = hotelGroups
     .filter(
       ([label]) =>
         label !== "Общо за всички хотели" &&
-        label !== "Без настаняване (собствено)",
+        label !== NO_HOTEL_SECTION &&
+        label !== OWN_ACCOMMODATION_SECTION,
     )
     .sort(([a], [b]) => compareHotels(a, b))
     .map(([label, group]) => ({
@@ -941,18 +1030,11 @@ function EventSummary({
       value: group.length,
     }));
 
-  const ownAccommodation = hotelGroups.find(
-    ([label]) => label === "Без настаняване (собствено)",
-  );
-
-  const statusAccommodationItems = [
-    ...(unassignedCount > 0
-      ? [{ label: "Не са настанени (чакат стая)", value: unassignedCount }]
-      : []),
-    ...(ownAccommodation
-      ? [{ label: ownAccommodation[0], value: ownAccommodation[1].length }]
-      : []),
-  ];
+  const statusAccommodationItems = [NO_HOTEL_SECTION, OWN_ACCOMMODATION_SECTION]
+    .flatMap((name) => {
+      const group = hotelGroups.find(([label]) => label === name);
+      return group ? [{ label: name, value: group[1].length }] : [];
+    });
   const gradeCounts = [...grades]
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
     .map(([grade, value]) => ({

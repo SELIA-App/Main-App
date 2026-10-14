@@ -59,8 +59,19 @@ export type UpsertParticipantPaymentInput = z.infer<
  * owns (the bus manifest sets transport; the hotel desk sets accommodation);
  * an explicit `null` clears it back to "not set".
  */
+/** One-way fares: a coach ticket can be half paid, a hotel stay can't. */
+export const TRANSPORT_ONLY_PAYMENT_STATUSES: readonly PaymentStatus[] = [
+  "paid_outbound",
+  "paid_return",
+];
+
 export const setParticipantPaymentBodySchema = z.object({
-  accommodationStatus: paymentStatusSchema.nullish(),
+  accommodationStatus: paymentStatusSchema
+    .refine(
+      (status) => !TRANSPORT_ONLY_PAYMENT_STATUSES.includes(status),
+      "„Платил отиване“ и „Платил връщане“ важат само за транспорта",
+    )
+    .nullish(),
   transportStatus: paymentStatusSchema.nullish(),
 });
 export type SetParticipantPaymentBody = z.infer<

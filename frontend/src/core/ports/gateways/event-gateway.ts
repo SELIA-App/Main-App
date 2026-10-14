@@ -8,6 +8,8 @@ import type { CreateCategoryInput } from "./category-gateway";
 
 export interface CreateEventInput {
   name: string;
+  /** ≤10 characters; the accommodation console's top bar shows it. */
+  shortName: string;
   /** Admin-chosen; see `eventSlugSchema` in `@/lib/slug`. */
   slug: string;
   eventTypeId?: string | null;
@@ -24,6 +26,8 @@ export interface CreateEventInput {
 
 export interface UpdateEventInput {
   name?: string;
+  /** Changes only when sent; can't be blanked. */
+  shortName?: string;
   /** Changes only when sent — renaming the event keeps it. */
   slug?: string;
   status?: EventDto["status"];

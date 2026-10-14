@@ -4,6 +4,7 @@ import { useEvents } from "@/application/events";
 import { useMe } from "@/application/me";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { canSeeAccommodation } from "@/ui/components/accommodation/scopes";
+import { Badge } from "@/ui/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/components/ui/card";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -90,7 +91,7 @@ export function EventPickerPage() {
           open.map((e) => (
             <Card key={e.id}>
               <CardHeader>
-                <CardTitle>
+                <CardTitle className="flex flex-wrap items-center gap-2">
                   <Link
                     to="/accommodation/$eventSlug"
                     params={{ eventSlug: e.slug }}
@@ -98,6 +99,10 @@ export function EventPickerPage() {
                   >
                     {e.name}
                   </Link>
+                  {/* The same label the console's top bar shows once inside. */}
+                  <Badge variant="secondary" title="Кратко име">
+                    {e.shortName}
+                  </Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">

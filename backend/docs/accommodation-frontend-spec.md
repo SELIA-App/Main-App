@@ -106,6 +106,10 @@ legacy screens:
 | `paid_return` | Платил връщане |
 | `null` | Изберете статус |
 
+`paid_outbound` / `paid_return` are one-way fares, so they apply to
+`transportStatus` only: `PATCH …/payment` rejects them for
+`accommodationStatus` with a 400.
+
 `transportationType`: `personal` → Собствен транспорт, `organized_sofia` →
 Маршрут 1, `organized_plovdiv` → Маршрут 2.
 
@@ -339,7 +343,8 @@ creates hotels, coaches or placements.
 | Copy hotels + rooms from another event | `POST /events/:eventId/hotels/copy-from/:sourceEventId` → `{ copied: { hotels, rooms } }` — only while the event has no hotels; otherwise **409** |
 | Coaches | `GET/POST /events/:eventId/buses`, `PATCH`/`DELETE …/:busId` |
 | Travel groups + members | `GET /events/:eventId/travel-groups` |
-| Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` |
+| Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` — a room outside the new group's hotel is released |
+| Split members off into a subgroup | `POST …/travel-groups/:travelGroupId/split` `{ registrationIds, eventHotelId? }` → 201 `{ travelGroup }` — named `<name> (2)`, `(3)`, …; placed in the source's hotel unless `eventHotelId` is given (`null` = no hotel); deleted once empty |
 | Put someone on a coach by hand | `PATCH …/participants/:registrationId/bus` `{ busId \| null, pinned }` |
 
 `capacity: null` means unbounded. Removing a hotel or coach that is still in use
@@ -392,6 +397,11 @@ protect.
 `{ eventHotelId, pinned }`. Recorded as `manual` + `pinned` (default true), so the
 next incremental run treats it as fixed. The group's rooms in the old hotel are
 cleared — warn before, as with a run.
+
+**Take a group out of its hotel:** `DELETE …/accommodation/placements/:travelGroupId`
+→ 204. The board's `Без настаняване` column: the placement is removed and the
+members' rooms are cleared. Nothing is pinned, so a later run may place the group
+again. Calling it for an unplaced group is a no-op.
 
 `GET …/accommodation/placement-runs` lists runs newest-first with their stored
 diffs: a free audit trail of who redistributed what and when.

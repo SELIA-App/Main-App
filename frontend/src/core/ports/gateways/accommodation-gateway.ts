@@ -100,14 +100,28 @@ export interface AccommodationGateway {
     input: { accommodationStatus?: PaymentStatus | null; transportStatus?: PaymentStatus | null },
   ): Promise<{ accommodationStatus: PaymentStatus | null; transportStatus: PaymentStatus | null }>;
 
-  /**
-   * NOTE: `eventHotelId` cannot be null on the wire — there is no
-   * "unassign from hotel" via this endpoint.
-   */
+  /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(
     eventId: string,
     travelGroupId: string,
     input: { eventHotelId: string; pinned: boolean },
+  ): Promise<void>;
+  /** Take a group out of its hotel (Без настаняване); frees its rooms. */
+  unplaceGroup(eventId: string, travelGroupId: string): Promise<void>;
+  /**
+   * Split members off into a new subgroup. `eventHotelId` omitted = the source
+   * group's hotel; `null` = no hotel.
+   */
+  splitTravelGroup(
+    eventId: string,
+    travelGroupId: string,
+    input: { registrationIds: string[]; eventHotelId?: string | null },
+  ): Promise<{ id: string; name: string }>;
+  /** Move one participant into a group; `null` = back to their main group. */
+  assignTravelGroup(
+    eventId: string,
+    registrationId: string,
+    travelGroupId: string | null,
   ): Promise<void>;
 
   createPlacementRun(

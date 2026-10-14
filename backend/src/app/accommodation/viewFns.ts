@@ -42,7 +42,8 @@ export interface OperationalParticipant {
   /** The accompanying adult, resolved from `guardianSubject`. */
   guardian: { subject: string; name: string | null; phone: string | null } | null;
   school: { id: string; name: string; settlement: string } | null;
-  travelGroup: { id: string; name: string } | null;
+  /** `manual`: moved here by hand (an override), so it can be undone. */
+  travelGroup: { id: string; name: string; manual: boolean } | null;
   hotel: { eventHotelId: string; hotelId: string; name: string } | null;
   room: { id: string; label: string } | null;
   bus: { id: string; name: string } | null;
@@ -123,17 +124,29 @@ export async function listOperationalParticipantsFn(
   const { eventId } = payload;
 
   const groups = await listTravelGroupsFn({ eventId }, dependencies);
-  const groupByRegistration = new Map<string, { id: string; name: string }>();
+  const registrations = groups.flatMap((entry) => entry.members);
+  const registrationIds = registrations.map((row) => row.id);
+
+  const overridden = new Set(
+    (
+      await dependencies.travelGroupOverrideRepository.listByRegistrations(
+        registrationIds,
+      )
+    ).map((row) => row.registrationId),
+  );
+  const groupByRegistration = new Map<
+    string,
+    { id: string; name: string; manual: boolean }
+  >();
   for (const entry of groups) {
     for (const member of entry.members) {
       groupByRegistration.set(member.id, {
         id: entry.group.id,
         name: entry.group.name,
+        manual: overridden.has(member.id),
       });
     }
   }
-  const registrations = groups.flatMap((entry) => entry.members);
-  const registrationIds = registrations.map((row) => row.id);
 
   const [
     eventHotels,

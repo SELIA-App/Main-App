@@ -303,6 +303,30 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         }),
       );
     },
+    async unplaceGroup(eventId, travelGroupId) {
+      await unwrap(
+        api.events[":eventId"].accommodation.placements[":travelGroupId"].$delete({
+          param: { eventId, travelGroupId },
+        }),
+      );
+    },
+    async splitTravelGroup(eventId, travelGroupId, input) {
+      const { travelGroup } = await unwrap(
+        api.events[":eventId"]["travel-groups"][":travelGroupId"].split.$post({
+          param: { eventId, travelGroupId },
+          json: input,
+        }),
+      );
+      return { id: travelGroup.id, name: travelGroup.name };
+    },
+    async assignTravelGroup(eventId, registrationId, travelGroupId) {
+      await unwrap(
+        api.events[":eventId"].participants[":registrationId"]["travel-group"].$patch({
+          param: { eventId, registrationId },
+          json: { travelGroupId },
+        }),
+      );
+    },
     async createPlacementRun(eventId, params) {
       return (
         await unwrap(

@@ -21,11 +21,23 @@ export const eventSlugSchema = z
   )
   .refine((slug) => !UUID_SHAPE.test(slug), "Краткият адрес не може да е UUID");
 
+/**
+ * A short label for tight spots — today only the accommodation console's top
+ * bar. Every event has one: events that predate it got the first 10 characters
+ * of their name (migration 0019).
+ */
+export const eventShortNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Краткото име е задължително")
+  .max(10, "Краткото име може да е най-много 10 символа");
+
 export const eventStatusSchema = z.enum(["draft", "open", "closed"]);
 export type EventStatus = z.infer<typeof eventStatusSchema>;
 
 export const eventDataSchema = z.object({
   name: z.string().min(1),
+  shortName: z.string().min(1),
   slug: z.string().min(1),
   eventTypeId: z.uuid().nullable(),
   status: eventStatusSchema,
@@ -45,6 +57,7 @@ export type Event = z.infer<typeof eventSchema>;
 // `slug` is chosen by the admin (see `eventSlugSchema`) and must be unique.
 export const createEventInputSchema = z.object({
   name: z.string().min(1),
+  shortName: eventShortNameSchema,
   slug: eventSlugSchema,
   eventTypeId: z.uuid().nullish(),
   status: eventStatusSchema.optional(),
@@ -72,6 +85,7 @@ export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 // sent — renaming the event leaves it alone. Event type is immutable once created.
 export const updateEventInputSchema = z.object({
   name: z.string().min(1).optional(),
+  shortName: eventShortNameSchema.optional(),
   slug: eventSlugSchema.optional(),
   status: eventStatusSchema.optional(),
   startsAt: z.coerce.date().optional(),

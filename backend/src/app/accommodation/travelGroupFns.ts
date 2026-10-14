@@ -38,6 +38,34 @@ export class RegistrationNotInEventError extends DomainError {
   }
 }
 
+/** A split naming people who aren't in the group being split. */
+export class NotGroupMembersError extends DomainError {
+  readonly status = 400 as const;
+  constructor(
+    message = "Избраните участници не са членове на тази група",
+  ) {
+    super(message);
+  }
+}
+
+/** Splitting into a hotel that isn't part of this event. */
+export class SplitHotelNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor(message = "Хотелът не е добавен към това състезание") {
+    super(message);
+  }
+}
+
+/**
+ * A subgroup: split off a school or singleton group by hand. It has neither a
+ * school nor an owner, so nobody is derived into it — its members are exactly
+ * the registrations with an override pointing at it, and it is deleted once
+ * the last of them leaves.
+ */
+export function isSubgroup(group: TravelGroup): boolean {
+  return group.schoolId === null && group.ownerRegistrationId === null;
+}
+
 interface GroupDeps {
   registrationRepository: RegistrationRepository;
   schoolRepository: SchoolRepository;
@@ -165,6 +193,15 @@ export async function syncTravelGroupsFn(
     created += 1;
   }
 
+  // Subgroups nobody points at any more (everyone returned to their group, or
+  // cancelled) are deleted, so empty subgroups never linger on the board.
+  const overriddenGroupIds = new Set(byOverride.values());
+  for (const group of existing) {
+    if (isSubgroup(group) && !overriddenGroupIds.has(group.id)) {
+      await dependencies.travelGroupRepository.delete(group.id);
+    }
+  }
+
   const groups = await dependencies.travelGroupRepository.listByEvent(eventId);
   return { groups, created };
 }
@@ -227,10 +264,63 @@ export async function listTravelGroupsFn(
   }));
 }
 
+interface RoomDeps {
+  groupPlacementRepository: GroupPlacementRepository;
+  roomRepository: RoomRepository;
+  roomAssignmentRepository: RoomAssignmentRepository;
+}
+
+/**
+ * Frees the room of each given registration whose (new) group isn't staying in
+ * that room's hotel — after a person changes group, a room in their old hotel
+ * is no longer theirs to keep. A room in the same hotel is kept.
+ */
+async function releaseRoomsOutsideGroupHotel(
+  eventId: string,
+  registrationIds: string[],
+  dependencies: GroupDeps & RoomDeps,
+): Promise<void> {
+  const assignments =
+    await dependencies.roomAssignmentRepository.listByRegistrations(
+      registrationIds,
+    );
+  if (assignments.length === 0) return;
+
+  const groups = await listTravelGroupsFn({ eventId }, dependencies);
+  const groupByRegistration = new Map<string, string>();
+  for (const entry of groups) {
+    for (const member of entry.members) {
+      groupByRegistration.set(member.id, entry.group.id);
+    }
+  }
+  const placements =
+    await dependencies.groupPlacementRepository.listByEvent(eventId);
+  const hotelByGroup = new Map(
+    placements.map((placement) => [
+      placement.travelGroupId,
+      placement.eventHotelId,
+    ]),
+  );
+
+  const release: string[] = [];
+  for (const assignment of assignments) {
+    const room = await dependencies.roomRepository.get(assignment.roomId);
+    const groupId = groupByRegistration.get(assignment.registrationId);
+    const hotel = groupId ? hotelByGroup.get(groupId) : undefined;
+    if (!room || room.eventHotelId !== hotel) {
+      release.push(assignment.registrationId);
+    }
+  }
+  if (release.length > 0) {
+    await dependencies.roomAssignmentRepository.deleteByRegistrations(release);
+  }
+}
+
 /**
  * Moves a registration into a specific group, or clears the override so it falls
  * back to the derived rule. Both the registration and the target group must
- * belong to the event.
+ * belong to the event. A room outside the new group's hotel is released, and a
+ * subgroup left empty is deleted (on the next sync).
  */
 export async function assignTravelGroupFn(
   payload: {
@@ -239,7 +329,7 @@ export async function assignTravelGroupFn(
     travelGroupId: string | null;
     assignedBy: string | null;
   },
-  dependencies: GroupDeps,
+  dependencies: GroupDeps & RoomDeps,
 ): Promise<void> {
   const registration = await dependencies.registrationRepository.get(
     payload.registrationId,
@@ -252,21 +342,130 @@ export async function assignTravelGroupFn(
     await dependencies.travelGroupOverrideRepository.clearForRegistration(
       payload.registrationId,
     );
-    return;
+  } else {
+    const group = await dependencies.travelGroupRepository.get(
+      payload.travelGroupId,
+    );
+    if (!group || group.eventId !== payload.eventId) {
+      throw new TravelGroupNotFoundError();
+    }
+
+    await dependencies.travelGroupOverrideRepository.set({
+      registrationId: payload.registrationId,
+      travelGroupId: payload.travelGroupId,
+      assignedBy: payload.assignedBy,
+    });
   }
 
-  const group = await dependencies.travelGroupRepository.get(
-    payload.travelGroupId,
+  await releaseRoomsOutsideGroupHotel(
+    payload.eventId,
+    [payload.registrationId],
+    dependencies,
   );
-  if (!group || group.eventId !== payload.eventId) {
-    throw new TravelGroupNotFoundError();
+}
+
+/** "СУ Х - София" → "СУ Х - София (2)", "(3)", … — the first unused number. */
+function subgroupName(source: TravelGroup, taken: Set<string>): string {
+  // A subgroup split again numbers off the original name, not "(2) (2)".
+  // Only subgroups are stripped: a singleton's name ends in "(<code>)".
+  const base = isSubgroup(source)
+    ? source.name.replace(/ \(\d+\)$/, "")
+    : source.name;
+  for (let n = 2; ; n += 1) {
+    const name = `${base} (${n})`;
+    if (!taken.has(name)) return name;
+  }
+}
+
+/**
+ * Splits some members off a group into a new subgroup — for a group that
+ * divides at the last minute, e.g. part of it without accommodation.
+ *
+ * The subgroup starts in the source group's hotel (or none) unless
+ * `eventHotelId` says otherwise (`null` = no hotel); a manual placement there
+ * is pinned like any hand move. Members keep a room in that hotel and lose a
+ * room anywhere else. A subgroup split down to nobody is deleted.
+ */
+export async function splitTravelGroupFn(
+  payload: {
+    eventId: string;
+    travelGroupId: string;
+    registrationIds: string[];
+    eventHotelId?: string | null;
+    assignedBy: string | null;
+  },
+  dependencies: GroupDeps &
+    RoomDeps & { eventHotelRepository: EventHotelRepository },
+): Promise<TravelGroup> {
+  const groups = await listTravelGroupsFn(
+    { eventId: payload.eventId },
+    dependencies,
+  );
+  const source = groups.find((entry) => entry.group.id === payload.travelGroupId);
+  if (!source) throw new TravelGroupNotFoundError();
+
+  const memberIds = new Set(source.members.map((member) => member.id));
+  const registrationIds = [...new Set(payload.registrationIds)];
+  if (registrationIds.some((id) => !memberIds.has(id))) {
+    throw new NotGroupMembersError();
   }
 
-  await dependencies.travelGroupOverrideRepository.set({
-    registrationId: payload.registrationId,
-    travelGroupId: payload.travelGroupId,
-    assignedBy: payload.assignedBy,
+  let eventHotelId: string | null;
+  if (payload.eventHotelId === undefined) {
+    const placement =
+      await dependencies.groupPlacementRepository.findByTravelGroup(
+        source.group.id,
+      );
+    eventHotelId = placement?.eventHotelId ?? null;
+  } else {
+    eventHotelId = payload.eventHotelId;
+    if (eventHotelId !== null) {
+      const eventHotel =
+        await dependencies.eventHotelRepository.get(eventHotelId);
+      if (!eventHotel || eventHotel.eventId !== payload.eventId) {
+        throw new SplitHotelNotFoundError();
+      }
+    }
+  }
+
+  const subgroup = await dependencies.travelGroupRepository.create({
+    eventId: payload.eventId,
+    schoolId: null,
+    ownerRegistrationId: null,
+    name: subgroupName(
+      source.group,
+      new Set(groups.map((entry) => entry.group.name)),
+    ),
   });
+
+  for (const registrationId of registrationIds) {
+    await dependencies.travelGroupOverrideRepository.set({
+      registrationId,
+      travelGroupId: subgroup.id,
+      assignedBy: payload.assignedBy,
+    });
+  }
+
+  if (eventHotelId !== null) {
+    await dependencies.groupPlacementRepository.place({
+      eventId: payload.eventId,
+      travelGroupId: subgroup.id,
+      eventHotelId,
+      source: "manual",
+      pinned: true,
+      runId: null,
+    });
+  }
+
+  await releaseRoomsOutsideGroupHotel(
+    payload.eventId,
+    registrationIds,
+    dependencies,
+  );
+  // Deletes the source when it was a subgroup that is now empty.
+  await syncTravelGroupsFn({ eventId: payload.eventId }, dependencies);
+
+  return subgroup;
 }
 
 /**

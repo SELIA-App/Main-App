@@ -213,6 +213,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "SELIA IT 2026",
+        shortName: "SELIA",
         slug: "selia-it-2026",
         eventTypeId: TYPE_ID,
         status: "open",
@@ -271,6 +272,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "SELIA IT 2027",
+        shortName: "SELIA",
         slug: "selia-it-2027",
         eventTypeId: TYPE_ID,
         startsAt: "2027-11-01T00:00:00.000Z",
@@ -289,6 +291,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     events.push({
       id: eventOrigId,
       name: "Original Name",
+      shortName: "Original",
       slug: "original-name",
       eventTypeId: TYPE_ID,
       status: "open",
@@ -336,6 +339,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
         },
         body: JSON.stringify({
           name: "SELIA IT 2026",
+          shortName: "SELIA",
           slug,
           startsAt: "2026-11-01T00:00:00.000Z",
           endsAt: "2026-11-03T00:00:00.000Z",
@@ -405,6 +409,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "Will Fail",
+        shortName: "SELIA",
         slug: "will-fail",
         eventTypeId: TYPE_ID,
         status: "open",
@@ -431,6 +436,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
       body: JSON.stringify({
         name: "Public Stats Event",
+        shortName: "SELIA",
         slug: "public-stats-event",
         eventTypeId: TYPE_ID,
         status: "open",

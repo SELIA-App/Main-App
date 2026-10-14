@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import {
   useBoard,
   useEventHotels,
   useMovePlacement,
   useOperationalParticipants,
+  useUnplaceGroup,
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -13,6 +14,13 @@ import type {
 } from "@/core/entities/accommodation";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { roleLabel } from "@/ui/components/accommodation/labels";
+import { ParticipantChip } from "@/ui/components/accommodation/ParticipantChip";
+import { MoveParticipantDialog } from "@/ui/components/accommodation/MoveParticipantDialog";
+import {
+  SplitGroupDialog,
+  type SplitTarget,
+} from "@/ui/components/accommodation/SplitGroupDialog";
+import { useParticipantSheets } from "@/ui/components/accommodation/useParticipantSheets";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,10 +35,29 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+/**
+ * Legacy's hotel column: from `lg` up each column is one screen tall and
+ * scrolls on its own, with the hotel's header pinned to its top, so the page
+ * doesn't grow endlessly and the hotel name stays in view. Stacked on a phone
+ * the columns stay plain sections of the page — no scroll inside a scroll.
+ *
+ * `relative` is load-bearing: the chips' `sr-only` labels are absolutely
+ * positioned, and without a positioned scroll container they escape it and
+ * stretch the page to the column's full, unscrolled height.
+ */
+const COLUMN =
+  "relative rounded-lg border border-border bg-card lg:h-[calc(100vh-12rem)] lg:overflow-y-auto";
+const COLUMN_HEADER =
+  "flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2.5 lg:sticky lg:top-0 lg:z-10";
+
+/** Детайли / Редактирай on every chip; absent without `manage:registrations`. */
+type ChipActions = ComponentProps<typeof ParticipantChip>["actions"];
 
 /**
  * A `HotelBoardDto` group member joined against the participants projection.
@@ -55,10 +82,13 @@ interface MoveTarget {
 interface Pending {
   travelGroupId: string;
   groupName: string;
-  toHotelId: string;
+  /** `null`: out of its hotel, into `Без настаняване`. */
+  toHotelId: string | null;
   toHotelName: string;
   roomsToClear: number;
 }
+
+const NO_HOTEL_COLUMN = "Без настаняване";
 
 /**
  * `Хотели и групи` — a column per hotel, one card per travel group.
@@ -77,11 +107,10 @@ interface Pending {
  * - Everything about a member (name, phone, room, `willAttend`) comes from
  *   `useOperationalParticipants`, joined by `registrationId`.
  *
- * The move menu's targets come from `useEventHotels`, not from the board's
- * own hotel list — that keeps a "Без настаняване" pseudo-entry (or any
- * board entry that isn't a real event hotel) out of the target list, which
- * matters because `movePlacement` cannot unassign a hotel at all (Task 1
- * correction #3: `eventHotelId` is required and non-null on the wire).
+ * The move menu's hotel targets come from `useEventHotels`, not from the
+ * board's own hotel list, so only real event hotels are offered. A placed
+ * group's menu also offers `Без настаняване`, which takes it out of its hotel
+ * (`useUnplaceGroup`) rather than moving it.
  *
  * Scope: manage:accommodation, both for viewing the board and for moving a
  * group — the move control is gated on the same predicate for that reason.
@@ -103,8 +132,18 @@ export function HotelsGroupsPage() {
   const participants = useOperationalParticipants(eventId);
   const me = useMe();
   const move = useMovePlacement(eventId);
+  const unplace = useUnplaceGroup(eventId);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [splitting, setSplitting] = useState<SplitTarget | null>(null);
+  const [movingRow, setMovingRow] = useState<OperationalParticipantDto | null>(
+    null,
+  );
   const mayMove = canManageAccommodation(me.data);
+  const participantSheets = useParticipantSheets(eventId);
+  const chipActions: ChipActions = participantSheets.mayManage
+    ? { onView: participantSheets.view, onEdit: participantSheets.edit }
+    : undefined;
+  const onMoveParticipant = mayMove ? setMovingRow : undefined;
 
   const hotelNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -182,6 +221,9 @@ export function HotelsGroupsPage() {
             participantByRegistrationId={participantByRegistrationId}
             mayMove={mayMove}
             onRequestMove={setPending}
+            onRequestSplit={setSplitting}
+            chipActions={chipActions}
+            onMoveParticipant={onMoveParticipant}
           />
         ))}
 
@@ -193,8 +235,31 @@ export function HotelsGroupsPage() {
           moveTargets={moveTargets}
           mayMove={mayMove}
           onRequestMove={setPending}
+          onRequestSplit={setSplitting}
+          chipActions={chipActions}
+          onMoveParticipant={onMoveParticipant}
         />
       </div>
+
+      {participantSheets.sheets}
+
+      <SplitGroupDialog
+        eventId={eventId}
+        target={splitting}
+        hotels={moveTargets}
+        onOpenChange={(open) => {
+          if (!open) setSplitting(null);
+        }}
+      />
+
+      <MoveParticipantDialog
+        eventId={eventId}
+        row={movingRow}
+        rows={participants.data?.participants ?? []}
+        onOpenChange={(open) => {
+          if (!open) setMovingRow(null);
+        }}
+      />
 
       <AlertDialog
         open={pending !== null}
@@ -207,6 +272,12 @@ export function HotelsGroupsPage() {
               Сигурни ли сте, че искате да преместите{" "}
               <strong>{pending?.groupName}</strong> в{" "}
               <strong>{pending?.toHotelName}</strong>?
+              {pending?.toHotelId === null ? (
+                <span className="mt-2 block">
+                  Следващото автоматично разпределение може да я настани
+                  отново.
+                </span>
+              ) : null}
               {pending && pending.roomsToClear > 0 ? (
                 <span className="mt-2 block font-medium text-destructive">
                   {pending.roomsToClear} настанявания в стаи ще бъдат
@@ -222,14 +293,18 @@ export function HotelsGroupsPage() {
                 that re-releases rooms already cleared. Matches ConfirmDialog's
                 existing `disabled={loading}` convention. */}
             <AlertDialogAction
-              disabled={move.isPending}
+              disabled={move.isPending || unplace.isPending}
               onClick={() => {
                 if (!pending) return;
-                move.mutate({
-                  travelGroupId: pending.travelGroupId,
-                  eventHotelId: pending.toHotelId,
-                  pinned: true,
-                });
+                if (pending.toHotelId === null) {
+                  unplace.mutate({ travelGroupId: pending.travelGroupId });
+                } else {
+                  move.mutate({
+                    travelGroupId: pending.travelGroupId,
+                    eventHotelId: pending.toHotelId,
+                    pinned: true,
+                  });
+                }
                 setPending(null);
               }}
             >
@@ -249,6 +324,9 @@ function HotelColumn({
   participantByRegistrationId,
   mayMove,
   onRequestMove,
+  onRequestSplit,
+  chipActions,
+  onMoveParticipant,
 }: {
   hotel: HotelBoardDto;
   hotelName: string;
@@ -256,6 +334,9 @@ function HotelColumn({
   participantByRegistrationId: Map<string, OperationalParticipantDto>;
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  onRequestSplit: (t: SplitTarget) => void;
+  chipActions: ChipActions;
+  onMoveParticipant: ((row: OperationalParticipantDto) => void) | undefined;
 }) {
   const participantCount = hotel.groups.reduce(
     (n, g) => n + g.members.length,
@@ -263,8 +344,8 @@ function HotelColumn({
   );
 
   return (
-    <section className="rounded-lg border border-border bg-card p-3">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
+    <section className={COLUMN}>
+      <header className={COLUMN_HEADER}>
         <h2 className="font-semibold">{hotelName}</h2>
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           {hotel.groups.length} групи
@@ -279,7 +360,7 @@ function HotelColumn({
         ) : null}
       </header>
 
-      <div className="space-y-3">
+      <div className="space-y-3 p-3">
         {hotel.groups.map(({ group, members: rawMembers }) => {
           const members: BoardMember[] = rawMembers.map((m) => ({
             registrationId: m.registrationId,
@@ -295,6 +376,8 @@ function HotelColumn({
           // the raw board member carries none at all), not a guess.
           const roomsToClear = members.filter((m) => m.row?.room != null)
             .length;
+          // Only members the projection knows can be offered for a split.
+          const splitMembers = members.flatMap((m) => (m.row ? [m.row] : []));
 
           return (
             <article
@@ -309,7 +392,7 @@ function HotelColumn({
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                      title="Премести в друг хотел"
+                      title="Премести или раздели групата"
                     >
                       ⇄
                     </DropdownMenuTrigger>
@@ -332,6 +415,37 @@ function HotelColumn({
                             {t.name}
                           </DropdownMenuItem>
                         ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() =>
+                          onRequestMove({
+                            travelGroupId: group.id,
+                            groupName: group.name,
+                            toHotelId: null,
+                            toHotelName: NO_HOTEL_COLUMN,
+                            roomsToClear,
+                          })
+                        }
+                      >
+                        {NO_HOTEL_COLUMN}
+                      </DropdownMenuItem>
+                      {splitMembers.length > 1 ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() =>
+                              onRequestSplit({
+                                travelGroupId: group.id,
+                                name: group.name,
+                                eventHotelId: hotel.eventHotelId,
+                                members: splitMembers,
+                              })
+                            }
+                          >
+                            Раздели групата…
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -354,26 +468,14 @@ function HotelColumn({
               ) : null}
 
               <div className="mt-2 flex flex-wrap gap-1">
-                {members.map((m) => {
-                  // No matching projection row means we simply don't know —
-                  // default to the non-destructive style rather than implying
-                  // an absence we haven't confirmed.
-                  const willAttend = m.row?.logistics.willAttend ?? true;
-                  return (
-                    <span
-                      key={m.registrationId}
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        willAttend
-                          ? "bg-secondary text-secondary-foreground"
-                          : "bg-destructive/15 text-destructive"
-                      }`}
-                      title={willAttend ? undefined : "НЯМА ДА ДОЙДЕ"}
-                    >
-                      {m.row?.participant?.name ?? "—"}
-                      {willAttend ? "" : " · НЯМА ДА ДОЙДЕ"}
-                    </span>
-                  );
-                })}
+                {members.map((m) => (
+                  <ParticipantChip
+                    key={m.registrationId}
+                    row={m.row}
+                    actions={chipActions}
+                    onMove={onMoveParticipant}
+                  />
+                ))}
               </div>
             </article>
           );
@@ -404,20 +506,26 @@ function UnplacedColumn({
   moveTargets,
   mayMove,
   onRequestMove,
+  onRequestSplit,
+  chipActions,
+  onMoveParticipant,
 }: {
   groups: { id: string; name: string; members: OperationalParticipantDto[] }[];
   noGroup: OperationalParticipantDto[];
   moveTargets: MoveTarget[];
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  onRequestSplit: (t: SplitTarget) => void;
+  chipActions: ChipActions;
+  onMoveParticipant: ((row: OperationalParticipantDto) => void) | undefined;
 }) {
   const participantCount =
     groups.reduce((n, g) => n + g.members.length, 0) + noGroup.length;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-3">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Без настаняване</h2>
+    <section className={COLUMN}>
+      <header className={COLUMN_HEADER}>
+        <h2 className="font-semibold">{NO_HOTEL_COLUMN}</h2>
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           {groups.length} групи
         </span>
@@ -426,7 +534,7 @@ function UnplacedColumn({
         </span>
       </header>
 
-      <div className="space-y-3">
+      <div className="space-y-3 p-3">
         {groups.map((g) => {
           const adults = g.members.filter(
             (m) => m.registration.participationRole !== "student",
@@ -449,7 +557,7 @@ function UnplacedColumn({
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                      title="Настани в хотел"
+                      title="Настани в хотел или раздели групата"
                     >
                       ⇄
                     </DropdownMenuTrigger>
@@ -470,6 +578,23 @@ function UnplacedColumn({
                           {t.name}
                         </DropdownMenuItem>
                       ))}
+                      {g.members.length > 1 ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() =>
+                              onRequestSplit({
+                                travelGroupId: g.id,
+                                name: g.name,
+                                eventHotelId: null,
+                                members: g.members,
+                              })
+                            }
+                          >
+                            Раздели групата…
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -490,23 +615,14 @@ function UnplacedColumn({
               ) : null}
 
               <div className="mt-2 flex flex-wrap gap-1">
-                {g.members.map((m) => {
-                  const willAttend = m.logistics.willAttend;
-                  return (
-                    <span
-                      key={m.registration.id}
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        willAttend
-                          ? "bg-secondary text-secondary-foreground"
-                          : "bg-destructive/15 text-destructive"
-                      }`}
-                      title={willAttend ? undefined : "НЯМА ДА ДОЙДЕ"}
-                    >
-                      {m.participant?.name ?? "—"}
-                      {willAttend ? "" : " · НЯМА ДА ДОЙДЕ"}
-                    </span>
-                  );
-                })}
+                {g.members.map((m) => (
+                  <ParticipantChip
+                    key={m.registration.id}
+                    row={m}
+                    actions={chipActions}
+                    onMove={onMoveParticipant}
+                  />
+                ))}
               </div>
             </article>
           );
@@ -525,12 +641,12 @@ function UnplacedColumn({
                 construction, not by omission. */}
             <div className="mt-2 flex flex-wrap gap-1">
               {noGroup.map((m) => (
-                <span
+                <ParticipantChip
                   key={m.registration.id}
-                  className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
-                >
-                  {m.participant?.name ?? "—"}
-                </span>
+                  row={m}
+                  actions={chipActions}
+                  onMove={onMoveParticipant}
+                />
               ))}
             </div>
           </article>

@@ -4,6 +4,7 @@ import {
   discardPlacementRunFn,
   moveGroupPlacementFn,
   startPlacementRunFn,
+  unplaceGroupFn,
 } from "../../src/app/accommodation/placementFns";
 import {
   listTravelGroupsFn,
@@ -362,5 +363,50 @@ describe("moveGroupPlacementFn", () => {
     expect(
       run.diff?.hotelChanges.map((change) => change.travelGroupId),
     ).not.toContain(groupId);
+  });
+});
+
+describe("unplaceGroupFn", () => {
+  test("removes the placement and frees the members' rooms", async () => {
+    const { stores, dependencies } = setup();
+    await syncTravelGroupsFn({ eventId: EVENT }, dependencies);
+    const groups = await listTravelGroupsFn({ eventId: EVENT }, dependencies);
+    const groupId = groups[0]?.group.id as string;
+    const memberId = groups[0]?.members[0]?.id as string;
+
+    await moveGroupPlacementFn(
+      { eventId: EVENT, travelGroupId: groupId, eventHotelId: "eh1", pinned: true },
+      dependencies,
+    );
+    await stores.roomAssignments.create({ roomId: "room-1", registrationId: memberId });
+
+    await unplaceGroupFn({ eventId: EVENT, travelGroupId: groupId }, dependencies);
+
+    expect(
+      [...stores.placements.rows.values()].some(
+        (row) => row.travelGroupId === groupId,
+      ),
+    ).toBe(false);
+    expect(stores.roomAssignments.rows.size).toBe(0);
+  });
+
+  test("leaves an already unplaced group as it is", async () => {
+    const { stores, dependencies } = setup();
+    await syncTravelGroupsFn({ eventId: EVENT }, dependencies);
+    const groups = await listTravelGroupsFn({ eventId: EVENT }, dependencies);
+    const groupId = groups[0]?.group.id as string;
+    const memberId = groups[0]?.members[0]?.id as string;
+    await stores.roomAssignments.create({ roomId: "room-1", registrationId: memberId });
+
+    await unplaceGroupFn({ eventId: EVENT, travelGroupId: groupId }, dependencies);
+
+    expect(stores.roomAssignments.rows.size).toBe(1);
+  });
+
+  test("refuses a group from another event", async () => {
+    const { dependencies } = setup();
+    await expect(
+      unplaceGroupFn({ eventId: EVENT, travelGroupId: "tg-missing" }, dependencies),
+    ).rejects.toThrow(/Групата за пътуване не е намерена/);
   });
 });

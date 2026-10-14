@@ -492,10 +492,8 @@ export function useBoard(eventId: string) {
  * Move a travel group to another hotel.
  *
  * Committing this CLEARS the group members' room assignments in the old
- * hotel, so callers must confirm first and show the count. `eventHotelId` is
- * required and non-null on the wire — this endpoint cannot unassign a hotel
- * (Task 1 correction #3), so there is no "Без настаняване" variant of this
- * call.
+ * hotel, so callers must confirm first and show the count. Taking a group out
+ * of its hotel ("Без настаняване") is {@link useUnplaceGroup}.
  *
  * Invalidates both the board and the participants projection, since rooms
  * change on many rows at once — this is the one place in the module a full
@@ -519,6 +517,67 @@ export function useMovePlacement(eventId: string) {
         queryKey: qk.accommodationParticipants(eventId),
       });
     },
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Everything a group or membership change can touch: both boards (the hotel
+ * boards share the board key's prefix) and the participants projection —
+ * groups, hotels and rooms change on many rows at once.
+ */
+function invalidateGroupViews(
+  qc: ReturnType<typeof useQueryClient>,
+  eventId: string,
+): void {
+  qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) });
+  qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) });
+  qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) });
+}
+
+/** Take a group out of its hotel (Без настаняване). Clears its rooms: confirm first. */
+export function useUnplaceGroup(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { travelGroupId: string }) =>
+      gateways.accommodation.unplaceGroup(eventId, vars.travelGroupId),
+    onSuccess: () => invalidateGroupViews(qc, eventId),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * Split members off a group into a new subgroup ("<name> (2)"). It stays in
+ * the source's hotel unless `eventHotelId` says otherwise (`null` = no hotel).
+ */
+export function useSplitTravelGroup(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      travelGroupId: string;
+      registrationIds: string[];
+      eventHotelId?: string | null;
+    }) =>
+      gateways.accommodation.splitTravelGroup(eventId, vars.travelGroupId, {
+        registrationIds: vars.registrationIds,
+        eventHotelId: vars.eventHotelId,
+      }),
+    onSuccess: () => invalidateGroupViews(qc, eventId),
+    onError: reportMutationError,
+  });
+}
+
+/** Move one participant into another group, or `null` = back to their main group. */
+export function useAssignTravelGroup(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; travelGroupId: string | null }) =>
+      gateways.accommodation.assignTravelGroup(
+        eventId,
+        vars.registrationId,
+        vars.travelGroupId,
+      ),
+    onSuccess: () => invalidateGroupViews(qc, eventId),
     onError: reportMutationError,
   });
 }
