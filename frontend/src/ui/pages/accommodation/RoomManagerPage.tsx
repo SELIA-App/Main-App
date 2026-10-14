@@ -16,7 +16,9 @@ import type {
   RoomDto,
 } from "@/core/entities/accommodation";
 import { canManageRooms } from "@/ui/components/accommodation/scopes";
+import { ActionsCell } from "@/ui/components/accommodation/ActionsCell";
 import { genderLabel, roleLabel } from "@/ui/components/accommodation/labels";
+import { useParticipantSheets } from "@/ui/components/accommodation/useParticipantSheets";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -125,6 +127,9 @@ export function RoomManagerPage() {
   const deleteRoom = useDeleteRoom(eventId, resolvedEventHotelId);
   const setOccupants = useSetRoomOccupants(eventId, resolvedEventHotelId);
   const mayWrite = canManageRooms(me.data);
+  // Детайли / Редактирай per room occupant — the hotel lists are checked
+  // against these cards before they go out.
+  const participantSheets = useParticipantSheets(eventId);
 
   const [addOpen, setAddOpen] = useState(false);
   const [label, setLabel] = useState("");
@@ -651,17 +656,25 @@ export function RoomManagerPage() {
                                 </div>
                               ) : null}
                             </div>
-                            {mayWrite ? (
-                              <button
-                                type="button"
-                                title="Премахни от стаята"
-                                disabled={isPending}
-                                className="shrink-0 text-destructive hover:opacity-80 disabled:opacity-50"
-                                onClick={() => removeOccupant(room, o.registrationId)}
-                              >
-                                ✕
-                              </button>
-                            ) : null}
+                            <div className="flex shrink-0 items-center gap-1">
+                              {occupantRow && participantSheets.mayManage ? (
+                                <ActionsCell
+                                  onView={() => participantSheets.view(occupantRow)}
+                                  onEdit={() => participantSheets.edit(occupantRow)}
+                                />
+                              ) : null}
+                              {mayWrite ? (
+                                <button
+                                  type="button"
+                                  title="Премахни от стаята"
+                                  disabled={isPending}
+                                  className="shrink-0 text-destructive hover:opacity-80 disabled:opacity-50"
+                                  onClick={() => removeOccupant(room, o.registrationId)}
+                                >
+                                  ✕
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
                         );
                       })
@@ -717,6 +730,8 @@ export function RoomManagerPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {participantSheets.sheets}
     </div>
   );
 }
