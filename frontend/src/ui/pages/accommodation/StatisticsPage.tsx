@@ -39,6 +39,10 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
 
 const NO_DIET = "Неуточнена";
+/** Organized accommodation but no hotel: the board's `Без настаняване` column. */
+const NO_HOTEL_SECTION = "Без настаняване";
+/** Chose to arrange their own accommodation. */
+const OWN_ACCOMMODATION_SECTION = "Без настаняване (собствено)";
 
 /** Unspecified-settlement bucket, matching the sibling cards' convention of
  * an explicit unknown bucket (`Без автобус`, `Неуточнен`) rather than
@@ -166,8 +170,10 @@ function dietBreakdown(
  * as the rest of this module).
  *
  * The per-hotel breakdown (`hotelGroups` below) groups participants by their
- * assigned hotel, with self-arranged accommodation placed into a separate
- * "Без настаняване (собствено)" section.
+ * assigned hotel. Participants who asked for organized accommodation but have
+ * no hotel (the board's `Без настаняване` column — not yet placed, or moved
+ * out by hand) get a "Без настаняване" section, separate from the
+ * self-arranged "Без настаняване (собствено)".
  */
 export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = {}) {
   const operational = useOperationalEvent();
@@ -218,8 +224,11 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
         const list = map.get(r.hotel.name) ?? [];
         list.push(r);
         map.set(r.hotel.name, list);
-      } else if (r.registration.accommodationType !== "organized") {
-        const key = "Без настаняване (собствено)";
+      } else {
+        const key =
+          r.registration.accommodationType === "organized"
+            ? NO_HOTEL_SECTION
+            : OWN_ACCOMMODATION_SECTION;
         const list = map.get(key) ?? [];
         list.push(r);
         map.set(key, list);
@@ -285,9 +294,7 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
-    () => [
-      "Без настаняване (собствено)",
-    ] as const,
+    () => [NO_HOTEL_SECTION, OWN_ACCOMMODATION_SECTION] as const,
     [],
   );
 
@@ -1006,17 +1013,12 @@ function EventSummary({
     (row) => row.registration.accommodationType === "organized",
   );
   const diets = dietBreakdown(organizedRows, fullById);
-  const unassignedCount = rows.filter(
-    (row) =>
-      row.registration.accommodationType === "organized" &&
-      !row.hotel?.name,
-  ).length;
-
   const regularHotels = hotelGroups
     .filter(
       ([label]) =>
         label !== "Общо за всички хотели" &&
-        label !== "Без настаняване (собствено)",
+        label !== NO_HOTEL_SECTION &&
+        label !== OWN_ACCOMMODATION_SECTION,
     )
     .sort(([a], [b]) => compareHotels(a, b))
     .map(([label, group]) => ({
@@ -1024,18 +1026,11 @@ function EventSummary({
       value: group.length,
     }));
 
-  const ownAccommodation = hotelGroups.find(
-    ([label]) => label === "Без настаняване (собствено)",
-  );
-
-  const statusAccommodationItems = [
-    ...(unassignedCount > 0
-      ? [{ label: "Не са настанени (чакат стая)", value: unassignedCount }]
-      : []),
-    ...(ownAccommodation
-      ? [{ label: ownAccommodation[0], value: ownAccommodation[1].length }]
-      : []),
-  ];
+  const statusAccommodationItems = [NO_HOTEL_SECTION, OWN_ACCOMMODATION_SECTION]
+    .flatMap((name) => {
+      const group = hotelGroups.find(([label]) => label === name);
+      return group ? [{ label: name, value: group[1].length }] : [];
+    });
   const gradeCounts = [...grades]
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
     .map(([grade, value]) => ({
