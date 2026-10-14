@@ -34,7 +34,7 @@ export function EmptyAccountsPage() {
       ]
         .filter((part) => part?.trim())
         .join(" ");
-      return [fullName, account.name, account.email, account.phone]
+      return [fullName, account.name, account.email, account.phone, account.id]
         .some((value) => value?.toLowerCase().includes(term));
     });
   }, [accounts, search]);
@@ -42,39 +42,39 @@ export function EmptyAccountsPage() {
   return (
     <div>
       <PageHeader
-        title="Профили без регистрации"
-        description="Потребителски профили без регистрация за събитие. Служебните профили не се показват."
+        title="Акаунти без регистрации"
+        description="Потребителски акаунти без регистрация за събитие. Служебните акаунти не се показват."
       />
 
       {me.isLoading || accountsQuery.isLoading ? (
         <Skeleton className="h-96 w-full" />
       ) : accountsQuery.isError ? (
         <p className="text-sm text-destructive">
-          Профилите без регистрации не можаха да бъдат заредени.
+          Акаунтите без регистрации не можаха да бъдат заредени.
         </p>
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Input
               type="search"
-              aria-label="Търсене на профили без регистрации"
-              placeholder="Търсене по име, имейл или телефон"
+              aria-label="Търсене на акаунти без регистрации"
+              placeholder="Търсене по име, имейл, телефон или Logto ID"
               className="max-w-sm"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
             <p className="text-sm text-muted-foreground">
-              {filteredAccounts.length} от {accounts.length} профила
+              {filteredAccounts.length} от {accounts.length} акаунта
             </p>
           </div>
 
           {accounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Не са открити профили без регистрации.
+              Не са открити акаунти без регистрации.
             </p>
           ) : filteredAccounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Няма профили, отговарящи на търсенето.
+              Няма акаунти, отговарящи на търсенето.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -85,6 +85,7 @@ export function EmptyAccountsPage() {
                     <TableHead>Имейл</TableHead>
                     <TableHead>Телефон</TableHead>
                     <TableHead>Регистриран на</TableHead>
+                    <TableHead>Logto ID</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -105,6 +106,9 @@ export function EmptyAccountsPage() {
                         <TableCell>{account.phone ?? "—"}</TableCell>
                         <TableCell className="whitespace-nowrap tabular-nums">
                           {formatSofiaDateTime(account.createdAt)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {account.id}
                         </TableCell>
                       </TableRow>
                     );

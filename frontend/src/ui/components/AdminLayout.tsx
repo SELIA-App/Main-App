@@ -40,7 +40,7 @@ const NAV: {
   },
   {
     to: "/admin/empty-accounts",
-    label: "Профили без регистрации",
+    label: "Акаунти без регистрации",
     icon: UserX,
     match: (p) => p.startsWith("/admin/empty-accounts"),
   },
