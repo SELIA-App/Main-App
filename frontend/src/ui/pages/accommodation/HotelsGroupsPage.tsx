@@ -15,6 +15,10 @@ import type {
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { roleLabel } from "@/ui/components/accommodation/labels";
 import { ParticipantChip } from "@/ui/components/accommodation/ParticipantChip";
+import {
+  SplitGroupDialog,
+  type SplitTarget,
+} from "@/ui/components/accommodation/SplitGroupDialog";
 import { useParticipantSheets } from "@/ui/components/accommodation/useParticipantSheets";
 import {
   AlertDialog,
@@ -114,6 +118,7 @@ export function HotelsGroupsPage() {
   const move = useMovePlacement(eventId);
   const unplace = useUnplaceGroup(eventId);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [splitting, setSplitting] = useState<SplitTarget | null>(null);
   const mayMove = canManageAccommodation(me.data);
   const participantSheets = useParticipantSheets(eventId);
   const chipActions: ChipActions = participantSheets.mayManage
@@ -196,6 +201,7 @@ export function HotelsGroupsPage() {
             participantByRegistrationId={participantByRegistrationId}
             mayMove={mayMove}
             onRequestMove={setPending}
+            onRequestSplit={setSplitting}
             chipActions={chipActions}
           />
         ))}
@@ -208,11 +214,21 @@ export function HotelsGroupsPage() {
           moveTargets={moveTargets}
           mayMove={mayMove}
           onRequestMove={setPending}
+          onRequestSplit={setSplitting}
           chipActions={chipActions}
         />
       </div>
 
       {participantSheets.sheets}
+
+      <SplitGroupDialog
+        eventId={eventId}
+        target={splitting}
+        hotels={moveTargets}
+        onOpenChange={(open) => {
+          if (!open) setSplitting(null);
+        }}
+      />
 
       <AlertDialog
         open={pending !== null}
@@ -277,6 +293,7 @@ function HotelColumn({
   participantByRegistrationId,
   mayMove,
   onRequestMove,
+  onRequestSplit,
   chipActions,
 }: {
   hotel: HotelBoardDto;
@@ -285,6 +302,7 @@ function HotelColumn({
   participantByRegistrationId: Map<string, OperationalParticipantDto>;
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  onRequestSplit: (t: SplitTarget) => void;
   chipActions: ChipActions;
 }) {
   const participantCount = hotel.groups.reduce(
@@ -325,6 +343,8 @@ function HotelColumn({
           // the raw board member carries none at all), not a guess.
           const roomsToClear = members.filter((m) => m.row?.room != null)
             .length;
+          // Only members the projection knows can be offered for a split.
+          const splitMembers = members.flatMap((m) => (m.row ? [m.row] : []));
 
           return (
             <article
@@ -339,7 +359,7 @@ function HotelColumn({
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                      title="Премести в друг хотел или без настаняване"
+                      title="Премести или раздели групата"
                     >
                       ⇄
                     </DropdownMenuTrigger>
@@ -376,6 +396,23 @@ function HotelColumn({
                       >
                         {NO_HOTEL_COLUMN}
                       </DropdownMenuItem>
+                      {splitMembers.length > 1 ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() =>
+                              onRequestSplit({
+                                travelGroupId: group.id,
+                                name: group.name,
+                                eventHotelId: hotel.eventHotelId,
+                                members: splitMembers,
+                              })
+                            }
+                          >
+                            Раздели групата…
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -435,6 +472,7 @@ function UnplacedColumn({
   moveTargets,
   mayMove,
   onRequestMove,
+  onRequestSplit,
   chipActions,
 }: {
   groups: { id: string; name: string; members: OperationalParticipantDto[] }[];
@@ -442,6 +480,7 @@ function UnplacedColumn({
   moveTargets: MoveTarget[];
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  onRequestSplit: (t: SplitTarget) => void;
   chipActions: ChipActions;
 }) {
   const participantCount =
@@ -482,7 +521,7 @@ function UnplacedColumn({
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                      title="Настани в хотел"
+                      title="Настани в хотел или раздели групата"
                     >
                       ⇄
                     </DropdownMenuTrigger>
@@ -503,6 +542,23 @@ function UnplacedColumn({
                           {t.name}
                         </DropdownMenuItem>
                       ))}
+                      {g.members.length > 1 ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() =>
+                              onRequestSplit({
+                                travelGroupId: g.id,
+                                name: g.name,
+                                eventHotelId: null,
+                                members: g.members,
+                              })
+                            }
+                          >
+                            Раздели групата…
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
