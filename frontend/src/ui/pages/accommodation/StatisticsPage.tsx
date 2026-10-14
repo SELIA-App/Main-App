@@ -32,6 +32,7 @@ import {
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { formatSofiaDate, sofiaDayKey } from "@/lib/datetime";
 import { DonutStat, UNKNOWN_SLICE_COLOR } from "@/ui/components/accommodation/DonutStat";
+import { RegistrationTimelineChart } from "@/ui/components/accommodation/RegistrationTimelineChart";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
@@ -550,8 +551,8 @@ function HotelSection({
 }
 
 /**
- * Registrations per calendar day. A plain table with an inline CSS bar —
- * this page draws no charts and takes no charting dependency.
+ * Registrations per calendar day: legacy's line chart, then the exact numbers
+ * as a table with an inline CSS bar.
  */
 function RegistrationTimeline({
   data,
@@ -563,40 +564,43 @@ function RegistrationTimeline({
     return <p className="text-sm text-muted-foreground">Няма регистрации.</p>;
   }
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <table className="w-full text-sm">
-        <thead className="bg-muted">
-          <tr>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Дата
-            </th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Бройка
-            </th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-              Общо до момента
-            </th>
-            <th className="w-1/2 px-3 py-2" aria-hidden="true" />
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.date} className="border-t border-border">
-              <td className="px-3 py-2 tabular-nums">{d.date}</td>
-              <td className="px-3 py-2 font-medium tabular-nums">{d.count}</td>
-              <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                {d.cumulative}
-              </td>
-              <td className="px-3 py-2" aria-hidden="true">
-                <div
-                  className="h-2 rounded-full bg-primary/70"
-                  style={{ width: `${(d.count / max) * 100}%` }}
-                />
-              </td>
+    <div className="space-y-3">
+      <RegistrationTimelineChart data={data} />
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted">
+            <tr>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Дата
+              </th>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Бройка
+              </th>
+              <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                Общо до момента
+              </th>
+              <th className="w-1/2 px-3 py-2" aria-hidden="true" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date} className="border-t border-border">
+                <td className="px-3 py-2 tabular-nums">{d.date}</td>
+                <td className="px-3 py-2 font-medium tabular-nums">{d.count}</td>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  {d.cumulative}
+                </td>
+                <td className="px-3 py-2" aria-hidden="true">
+                  <div
+                    className="h-2 rounded-full bg-primary/70"
+                    style={{ width: `${(d.count / max) * 100}%` }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
