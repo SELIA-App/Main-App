@@ -25,6 +25,7 @@ declare const eventSchema: z.ZodObject<{
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
     name: z.ZodString;
+    shortName: z.ZodNullable<z.ZodString>;
     slug: z.ZodString;
     eventTypeId: z.ZodNullable<z.ZodUUID>;
     status: z.ZodEnum<{
@@ -40,6 +41,7 @@ declare const eventSchema: z.ZodObject<{
 type Event = z.infer<typeof eventSchema>;
 declare const createEventInputSchema: z.ZodObject<{
     name: z.ZodString;
+    shortName: z.ZodString;
     slug: z.ZodString;
     eventTypeId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     status: z.ZodOptional<z.ZodEnum<{
@@ -2200,6 +2202,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
+                    shortName: string | null;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2238,6 +2241,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
+                    shortName: string | null;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2296,6 +2300,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
+                    shortName: string | null;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2315,6 +2320,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
+                    shortName: string;
                     slug: string;
                     startsAt: unknown;
                     endsAt: unknown;
@@ -2335,6 +2341,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
+                    shortName: string;
                     slug: string;
                     startsAt: unknown;
                     endsAt: unknown;
@@ -2352,6 +2359,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
+                    shortName: string | null;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";
@@ -2375,6 +2383,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name?: string | undefined;
+                    shortName?: string | undefined;
                     slug?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
@@ -2396,6 +2405,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name?: string | undefined;
+                    shortName?: string | undefined;
                     slug?: string | undefined;
                     status?: "draft" | "open" | "closed" | undefined;
                     startsAt?: unknown;
@@ -2410,6 +2420,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     createdAt: string;
                     updatedAt: string;
                     name: string;
+                    shortName: string | null;
                     slug: string;
                     eventTypeId: string | null;
                     status: "draft" | "open" | "closed";

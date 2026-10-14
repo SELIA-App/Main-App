@@ -3,6 +3,8 @@ export type EventStatus = "draft" | "open" | "closed";
 export interface EventDto {
   id: string;
   name: string;
+  /** Null for events created before short names existed. */
+  shortName: string | null;
   slug: string;
   eventTypeId: string | null;
   status: EventStatus;

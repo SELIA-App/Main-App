@@ -198,6 +198,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     const event = await createEventFn(
       {
         name: "SELIA IT 2026",
+        shortName: "SELIA",
         slug: "selia-it-2026",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -303,6 +304,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     await createEventFn(
       {
         name: "Event",
+        shortName: "SELIA",
         slug: "event",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -342,6 +344,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "Invalid Event",
+          shortName: "SELIA",
           slug: "invalid-event",
           eventTypeId: "unknown-type",
           startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -367,6 +370,7 @@ describe("createEventFn — categories and subcategories copying", () => {
     const event = await createEventFn(
       {
         name: "Standalone Event",
+        shortName: "SELIA",
         slug: "standalone-event",
         eventTypeId: null,
         startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -409,6 +413,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "SELIA IT 2026",
+          shortName: "SELIA",
           slug: "selia-it-2026",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -449,6 +454,7 @@ describe("createEventFn — categories and subcategories copying", () => {
       createEventFn(
         {
           name: "SELIA IT 2026",
+          shortName: "SELIA",
           slug: "selia-it-2026",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2026-11-01T00:00:00Z"),
@@ -543,6 +549,7 @@ describe("createEventFn — copying from chosen events", () => {
     const event = await createEventFn(
       {
         name: "SELIA 2027",
+        shortName: "SELIA",
         slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
@@ -587,6 +594,7 @@ describe("createEventFn — copying from chosen events", () => {
     const event = await createEventFn(
       {
         name: "SELIA 2027",
+        shortName: "SELIA",
         slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
@@ -616,6 +624,7 @@ describe("createEventFn — copying from chosen events", () => {
     await createEventFn(
       {
         name: "SELIA 2027",
+        shortName: "SELIA",
         slug: "selia-2027",
         eventTypeId: TYPE_ID,
         startsAt: new Date("2027-10-01T00:00:00Z"),
@@ -664,6 +673,7 @@ describe("createEventFn — copying from chosen events", () => {
       createEventFn(
         {
           name: "SELIA 2027",
+          shortName: "SELIA",
           slug: "selia-2027",
           eventTypeId: TYPE_ID,
           startsAt: new Date("2027-10-01T00:00:00Z"),
@@ -690,6 +700,7 @@ describe("createEventFn slug", () => {
       createEventFn(
         {
           name: "SELIA IT 2026",
+          shortName: "SELIA",
           slug: "2026-informatika",
           startsAt: new Date("2026-11-01T00:00:00Z"),
           endsAt: new Date("2026-11-03T00:00:00Z"),

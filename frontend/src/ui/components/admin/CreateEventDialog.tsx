@@ -10,6 +10,7 @@ import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { EVENT_DATE_HINTS, type EventDto } from "@/core/entities";
 import { fromDateTimeLocal } from "@/lib/datetime";
 import { EVENT_SLUG_EXAMPLE, eventSlugSchema, suggestSlug } from "@/lib/slug";
+import { EVENT_SHORT_NAME_MAX, eventShortNameSchema } from "@/lib/eventShortName";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ const NO_COPY = "__no_copy__";
 const createEventSchema = z
   .object({
     name: z.string().trim().min(1, "Името е задължително"),
+    shortName: eventShortNameSchema,
     slug: eventSlugSchema,
     eventTypeId: z.string(),
     status: z.enum(["draft", "open", "closed"]).default("draft"),
@@ -73,6 +75,7 @@ type CreateEventFormValues = z.infer<typeof createEventSchema>;
 
 const defaultValues: CreateEventFormValues = {
   name: "",
+  shortName: "",
   slug: "",
   eventTypeId: "",
   status: "draft",
@@ -114,7 +117,7 @@ export function CreateEventDialog({
     defaultValues,
   });
 
-  // The slug follows the name until the admin edits it by hand.
+  // The slug follows the short name until the admin edits it by hand.
   const slugEdited = useRef(false);
 
   useEffect(() => {
@@ -159,6 +162,7 @@ export function CreateEventDialog({
     create.mutate(
       {
         name: values.name.trim(),
+        shortName: values.shortName.trim(),
         slug: values.slug,
         eventTypeId: values.eventTypeId || null,
         status: values.status,
@@ -207,11 +211,26 @@ export function CreateEventDialog({
               control={form.control}
               name="name"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="sm:col-span-2">
                   <FormLabel>Име</FormLabel>
                   <FormControl>
+                    <Input placeholder="SELIA IT 2026" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="shortName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Кратко име</FormLabel>
+                  <FormControl>
                     <Input
-                      placeholder="SELIA IT 2026"
+                      placeholder="ПРОЛЕТ 2026"
+                      maxLength={EVENT_SHORT_NAME_MAX}
                       {...field}
                       onChange={(e) => {
                         field.onChange(e);
@@ -223,6 +242,10 @@ export function CreateEventDialog({
                       }}
                     />
                   </FormControl>
+                  <FormDescription>
+                    До {EVENT_SHORT_NAME_MAX} символа. Показва се в горната лента
+                    на настаняването.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

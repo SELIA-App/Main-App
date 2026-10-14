@@ -135,6 +135,8 @@ export const eventTypes = pgTable("event_types", {
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  /** Required for new events (≤10 chars); null for older ones. */
+  shortName: text("short_name"),
   slug: text("slug").notNull().unique(),
   eventTypeId: uuid("event_type_id").references(() => eventTypes.id, {
     onDelete: "set null",

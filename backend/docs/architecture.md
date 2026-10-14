@@ -84,12 +84,18 @@ routes documented there as a published, additively-versioned contract (see below
 
 An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
-from the name, by convention `година-тип` (e.g. `2026-spring`). `POST
+from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
 renaming an event keeps it. `eventSlugSchema` (core) allows lowercase Latin
 letters, digits and single inner hyphens, never a UUID shape; a slug another
 event uses is a 409. Old slugs are not kept, so changing one breaks existing
 links.
+
+An event's **short name** (`shortName`, ≤10 characters after trimming) is the
+label for tight spots — today only the accommodation console's top bar. `POST
+/events` requires it; `PATCH /events/:id` changes it only when sent and cannot
+blank it. Events created before it existed have `null` (migration `0018`), and
+the console falls back to a truncated name for them.
 
 Destructive event deletion is an explicit authorization exception: normal event
 administration uses `manage:events`, while `DELETE /events/:id` requires the
