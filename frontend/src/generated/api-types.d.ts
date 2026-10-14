@@ -6338,6 +6338,21 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
+} & {
+    "/events/:eventId/accommodation/placements/:travelGroupId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    travelGroupId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
 }, "/"> | hono_types.MergeSchemaPath<{
     "/events/:eventId/hotels/:eventHotelId/board": {
         $get: {

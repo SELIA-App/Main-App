@@ -393,6 +393,11 @@ protect.
 next incremental run treats it as fixed. The group's rooms in the old hotel are
 cleared — warn before, as with a run.
 
+**Take a group out of its hotel:** `DELETE …/accommodation/placements/:travelGroupId`
+→ 204. The board's `Без настаняване` column: the placement is removed and the
+members' rooms are cleared. Nothing is pinned, so a later run may place the group
+again. Calling it for an unplaced group is a no-op.
+
 `GET …/accommodation/placement-runs` lists runs newest-first with their stored
 diffs: a free audit trail of who redistributed what and when.
 

@@ -23,6 +23,7 @@ import {
   moveGroupPlacementFn,
   previewPlacementFn,
   startPlacementRunFn,
+  unplaceGroupFn,
 } from "../../app/accommodation/placementFns";
 import {
   assignTravelGroupFn,
@@ -764,6 +765,44 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             ),
           );
           return c.json({ placement });
+        },
+      )
+
+      .delete(
+        "/events/:eventId/accommodation/placements/:travelGroupId",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Take a group out of its hotel",
+          description:
+            "Requires scope `manage:accommodation`. Moves the group to the " +
+            "board's `Без настаняване` column: the placement is removed and the " +
+            "members' room assignments are cleared. Nothing is pinned, so a later " +
+            "placement run may place the group again. No-op for an unplaced group.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("travelGroupId", "Travel group id."),
+          ],
+          responses: {
+            204: noContent,
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Travel group"),
+          },
+        }),
+        requireScopes("manage:accommodation"),
+        async (c) => {
+          // Read-then-write across two tables (rooms cleared + placement removed).
+          await dependencies.unitOfWork.run((scope) =>
+            unplaceGroupFn(
+              {
+                eventId: c.req.param("eventId"),
+                travelGroupId: c.req.param("travelGroupId"),
+              },
+              scope,
+            ),
+          );
+          return c.body(null, 204);
         },
       )
   );

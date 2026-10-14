@@ -22,6 +22,7 @@ import { computePlacement } from "./computePlacement";
 import {
   listTravelGroupsFn,
   RegistrationNotInEventError,
+  TravelGroupNotFoundError,
 } from "./travelGroupFns";
 
 /** A run that doesn't exist, or belongs to a different event. */
@@ -355,6 +356,34 @@ export async function moveGroupPlacementFn(
     pinned: payload.pinned,
     runId: null,
   });
+}
+
+/**
+ * The operator taking a group out of its hotel — the board's `Без
+ * настаняване` column. The placement row is removed and the members' rooms are
+ * released; nothing is pinned, so a later placement run may place the group
+ * again. A group that is already unplaced is left as it is.
+ */
+export async function unplaceGroupFn(
+  payload: { eventId: string; travelGroupId: string },
+  dependencies: SnapshotDeps,
+): Promise<void> {
+  const group = await dependencies.travelGroupRepository.get(
+    payload.travelGroupId,
+  );
+  if (!group || group.eventId !== payload.eventId) {
+    throw new TravelGroupNotFoundError();
+  }
+
+  const current = await dependencies.groupPlacementRepository.findByTravelGroup(
+    payload.travelGroupId,
+  );
+  if (!current) return;
+
+  await releaseGroupRooms(payload.travelGroupId, payload.eventId, dependencies);
+  await dependencies.groupPlacementRepository.deleteByTravelGroup(
+    payload.travelGroupId,
+  );
 }
 
 /** Bus not found in this event (or referenced across events). */
