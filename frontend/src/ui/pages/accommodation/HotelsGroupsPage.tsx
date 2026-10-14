@@ -4,6 +4,7 @@ import {
   useEventHotels,
   useMovePlacement,
   useOperationalParticipants,
+  useUnplaceGroup,
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -29,6 +30,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -60,10 +62,13 @@ interface MoveTarget {
 interface Pending {
   travelGroupId: string;
   groupName: string;
-  toHotelId: string;
+  /** `null`: out of its hotel, into `Без настаняване`. */
+  toHotelId: string | null;
   toHotelName: string;
   roomsToClear: number;
 }
+
+const NO_HOTEL_COLUMN = "Без настаняване";
 
 /**
  * `Хотели и групи` — a column per hotel, one card per travel group.
@@ -82,11 +87,10 @@ interface Pending {
  * - Everything about a member (name, phone, room, `willAttend`) comes from
  *   `useOperationalParticipants`, joined by `registrationId`.
  *
- * The move menu's targets come from `useEventHotels`, not from the board's
- * own hotel list — that keeps a "Без настаняване" pseudo-entry (or any
- * board entry that isn't a real event hotel) out of the target list, which
- * matters because `movePlacement` cannot unassign a hotel at all (Task 1
- * correction #3: `eventHotelId` is required and non-null on the wire).
+ * The move menu's hotel targets come from `useEventHotels`, not from the
+ * board's own hotel list, so only real event hotels are offered. A placed
+ * group's menu also offers `Без настаняване`, which takes it out of its hotel
+ * (`useUnplaceGroup`) rather than moving it.
  *
  * Scope: manage:accommodation, both for viewing the board and for moving a
  * group — the move control is gated on the same predicate for that reason.
@@ -108,6 +112,7 @@ export function HotelsGroupsPage() {
   const participants = useOperationalParticipants(eventId);
   const me = useMe();
   const move = useMovePlacement(eventId);
+  const unplace = useUnplaceGroup(eventId);
   const [pending, setPending] = useState<Pending | null>(null);
   const mayMove = canManageAccommodation(me.data);
   const participantSheets = useParticipantSheets(eventId);
@@ -220,6 +225,12 @@ export function HotelsGroupsPage() {
               Сигурни ли сте, че искате да преместите{" "}
               <strong>{pending?.groupName}</strong> в{" "}
               <strong>{pending?.toHotelName}</strong>?
+              {pending?.toHotelId === null ? (
+                <span className="mt-2 block">
+                  Следващото автоматично разпределение може да я настани
+                  отново.
+                </span>
+              ) : null}
               {pending && pending.roomsToClear > 0 ? (
                 <span className="mt-2 block font-medium text-destructive">
                   {pending.roomsToClear} настанявания в стаи ще бъдат
@@ -235,14 +246,18 @@ export function HotelsGroupsPage() {
                 that re-releases rooms already cleared. Matches ConfirmDialog's
                 existing `disabled={loading}` convention. */}
             <AlertDialogAction
-              disabled={move.isPending}
+              disabled={move.isPending || unplace.isPending}
               onClick={() => {
                 if (!pending) return;
-                move.mutate({
-                  travelGroupId: pending.travelGroupId,
-                  eventHotelId: pending.toHotelId,
-                  pinned: true,
-                });
+                if (pending.toHotelId === null) {
+                  unplace.mutate({ travelGroupId: pending.travelGroupId });
+                } else {
+                  move.mutate({
+                    travelGroupId: pending.travelGroupId,
+                    eventHotelId: pending.toHotelId,
+                    pinned: true,
+                  });
+                }
                 setPending(null);
               }}
             >
@@ -324,7 +339,7 @@ function HotelColumn({
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                      title="Премести в друг хотел"
+                      title="Премести в друг хотел или без настаняване"
                     >
                       ⇄
                     </DropdownMenuTrigger>
@@ -347,6 +362,20 @@ function HotelColumn({
                             {t.name}
                           </DropdownMenuItem>
                         ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() =>
+                          onRequestMove({
+                            travelGroupId: group.id,
+                            groupName: group.name,
+                            toHotelId: null,
+                            toHotelName: NO_HOTEL_COLUMN,
+                            roomsToClear,
+                          })
+                        }
+                      >
+                        {NO_HOTEL_COLUMN}
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -421,7 +450,7 @@ function UnplacedColumn({
   return (
     <section className="rounded-lg border border-border bg-card p-3">
       <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Без настаняване</h2>
+        <h2 className="font-semibold">{NO_HOTEL_COLUMN}</h2>
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           {groups.length} групи
         </span>
