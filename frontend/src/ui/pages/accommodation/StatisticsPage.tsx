@@ -31,6 +31,7 @@ import {
 } from "@/ui/components/accommodation/labels";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { formatSofiaDate, sofiaDayKey } from "@/lib/datetime";
+import { DonutStat, UNKNOWN_SLICE_COLOR } from "@/ui/components/accommodation/DonutStat";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
@@ -497,10 +498,12 @@ function HotelSection({
             </StatCard>
 
             <StatCard title="По пол">
-              <dl className="space-y-1 text-sm">
-                <Row label={GENDER_LABELS.male} value={male} />
-                <Row label={GENDER_LABELS.female} value={female} />
-              </dl>
+              <DonutStat
+                slices={[
+                  { label: GENDER_LABELS.male, value: male, color: "var(--chart-1)" },
+                  { label: GENDER_LABELS.female, value: female, color: "var(--chart-2)" },
+                ]}
+              />
             </StatCard>
 
             <StatCard title="По размери">
@@ -512,11 +515,17 @@ function HotelSection({
             </StatCard>
 
             <StatCard title="Храна">
-              <dl className="space-y-1 text-sm">
-                <Row label="Месо" value={diets.omnivore + diets.no_pork} />
-                <Row label="Вегетарианско" value={diets.vegetarian} />
-                <Row label={NO_DIET} value={diets.unspecified} />
-              </dl>
+              <DonutStat
+                slices={[
+                  {
+                    label: "Месо",
+                    value: diets.omnivore + diets.no_pork,
+                    color: "var(--chart-1)",
+                  },
+                  { label: "Вегетарианско", value: diets.vegetarian, color: "var(--chart-4)" },
+                  { label: NO_DIET, value: diets.unspecified, color: UNKNOWN_SLICE_COLOR },
+                ]}
+              />
             </StatCard>
 
             <StatCard title="Разпределение по автобус">
