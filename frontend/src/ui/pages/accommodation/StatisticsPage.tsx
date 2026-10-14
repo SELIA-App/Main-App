@@ -27,6 +27,7 @@ import {
 } from "@/core/entities/registration";
 import {
   GENDER_LABELS,
+  PAYMENT_STATUS_LABELS,
   TSHIRT_LABELS,
 } from "@/ui/components/accommodation/labels";
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
@@ -434,6 +435,11 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
               </h3>
               <RegistrationTimeline data={timeline} />
             </div>
+
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold">По начин на плащане</h3>
+              <PaymentStatsTable rows={all} />
+            </div>
           </div>
         )}
       </section>
@@ -601,6 +607,70 @@ function RegistrationTimeline({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+const NO_PAYMENT_STATUS = "Без статус";
+
+/**
+ * Legacy's `По начин на плащане` table (Още статистики), split per service
+ * because ours tracks accommodation and transport payment separately. Every
+ * status is listed, zeros included, so the rows line up with the
+ * participants screen's chips.
+ */
+function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
+  const statuses = Object.entries(PAYMENT_STATUS_LABELS) as [
+    keyof typeof PAYMENT_STATUS_LABELS,
+    string,
+  ][];
+  const countBy = (
+    service: "accommodationStatus" | "transportStatus",
+    status: keyof typeof PAYMENT_STATUS_LABELS | null,
+  ) => rows.filter((r) => r.payment[service] === status).length;
+  const lines = [
+    ...statuses.map(([status, label]) => ({
+      label,
+      accommodation: countBy("accommodationStatus", status),
+      transport: countBy("transportStatus", status),
+    })),
+    {
+      label: NO_PAYMENT_STATUS,
+      accommodation: countBy("accommodationStatus", null),
+      transport: countBy("transportStatus", null),
+    },
+  ];
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-muted">
+          <tr>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+              Плащане
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Настаняване
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Транспорт
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.label} className="border-t border-border">
+              <td className="px-3 py-2">{line.label}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {line.accommodation}
+              </td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {line.transport}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
