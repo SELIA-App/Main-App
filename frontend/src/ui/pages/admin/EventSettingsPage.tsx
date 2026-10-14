@@ -12,6 +12,7 @@ import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -34,15 +35,17 @@ export function EventSettingsPage() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Настройки на събитието</CardTitle>
-          <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
-            Редактирай
-          </Button>
+        <CardHeader className="grid-rows-1 items-center">
+          <CardTitle className="text-xl font-bold">{event?.name ?? "—"}</CardTitle>
+          <CardAction className="row-span-1 self-center">
+            <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
+              Редактирай
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="grid gap-3 sm:grid-cols-3">
-          <Detail label="Име" value={event?.name ?? "—"} />
+          <Detail label="Кратко име" value={event?.shortName ?? "—"} />
           <Detail label="Тип" value={typeName} />
           <Detail
             label="Статус"
