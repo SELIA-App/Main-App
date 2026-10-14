@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import {
   useBoard,
   useEventHotels,
@@ -13,6 +13,8 @@ import type {
 } from "@/core/entities/accommodation";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { roleLabel } from "@/ui/components/accommodation/labels";
+import { ParticipantChip } from "@/ui/components/accommodation/ParticipantChip";
+import { useParticipantSheets } from "@/ui/components/accommodation/useParticipantSheets";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +33,9 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+
+/** Детайли / Редактирай on every chip; absent without `manage:registrations`. */
+type ChipActions = ComponentProps<typeof ParticipantChip>["actions"];
 
 /**
  * A `HotelBoardDto` group member joined against the participants projection.
@@ -105,6 +110,10 @@ export function HotelsGroupsPage() {
   const move = useMovePlacement(eventId);
   const [pending, setPending] = useState<Pending | null>(null);
   const mayMove = canManageAccommodation(me.data);
+  const participantSheets = useParticipantSheets(eventId);
+  const chipActions: ChipActions = participantSheets.mayManage
+    ? { onView: participantSheets.view, onEdit: participantSheets.edit }
+    : undefined;
 
   const hotelNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -182,6 +191,7 @@ export function HotelsGroupsPage() {
             participantByRegistrationId={participantByRegistrationId}
             mayMove={mayMove}
             onRequestMove={setPending}
+            chipActions={chipActions}
           />
         ))}
 
@@ -193,8 +203,11 @@ export function HotelsGroupsPage() {
           moveTargets={moveTargets}
           mayMove={mayMove}
           onRequestMove={setPending}
+          chipActions={chipActions}
         />
       </div>
+
+      {participantSheets.sheets}
 
       <AlertDialog
         open={pending !== null}
@@ -249,6 +262,7 @@ function HotelColumn({
   participantByRegistrationId,
   mayMove,
   onRequestMove,
+  chipActions,
 }: {
   hotel: HotelBoardDto;
   hotelName: string;
@@ -256,6 +270,7 @@ function HotelColumn({
   participantByRegistrationId: Map<string, OperationalParticipantDto>;
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  chipActions: ChipActions;
 }) {
   const participantCount = hotel.groups.reduce(
     (n, g) => n + g.members.length,
@@ -354,26 +369,13 @@ function HotelColumn({
               ) : null}
 
               <div className="mt-2 flex flex-wrap gap-1">
-                {members.map((m) => {
-                  // No matching projection row means we simply don't know —
-                  // default to the non-destructive style rather than implying
-                  // an absence we haven't confirmed.
-                  const willAttend = m.row?.logistics.willAttend ?? true;
-                  return (
-                    <span
-                      key={m.registrationId}
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        willAttend
-                          ? "bg-secondary text-secondary-foreground"
-                          : "bg-destructive/15 text-destructive"
-                      }`}
-                      title={willAttend ? undefined : "НЯМА ДА ДОЙДЕ"}
-                    >
-                      {m.row?.participant?.name ?? "—"}
-                      {willAttend ? "" : " · НЯМА ДА ДОЙДЕ"}
-                    </span>
-                  );
-                })}
+                {members.map((m) => (
+                  <ParticipantChip
+                    key={m.registrationId}
+                    row={m.row}
+                    actions={chipActions}
+                  />
+                ))}
               </div>
             </article>
           );
@@ -404,12 +406,14 @@ function UnplacedColumn({
   moveTargets,
   mayMove,
   onRequestMove,
+  chipActions,
 }: {
   groups: { id: string; name: string; members: OperationalParticipantDto[] }[];
   noGroup: OperationalParticipantDto[];
   moveTargets: MoveTarget[];
   mayMove: boolean;
   onRequestMove: (p: Pending) => void;
+  chipActions: ChipActions;
 }) {
   const participantCount =
     groups.reduce((n, g) => n + g.members.length, 0) + noGroup.length;
@@ -490,23 +494,13 @@ function UnplacedColumn({
               ) : null}
 
               <div className="mt-2 flex flex-wrap gap-1">
-                {g.members.map((m) => {
-                  const willAttend = m.logistics.willAttend;
-                  return (
-                    <span
-                      key={m.registration.id}
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        willAttend
-                          ? "bg-secondary text-secondary-foreground"
-                          : "bg-destructive/15 text-destructive"
-                      }`}
-                      title={willAttend ? undefined : "НЯМА ДА ДОЙДЕ"}
-                    >
-                      {m.participant?.name ?? "—"}
-                      {willAttend ? "" : " · НЯМА ДА ДОЙДЕ"}
-                    </span>
-                  );
-                })}
+                {g.members.map((m) => (
+                  <ParticipantChip
+                    key={m.registration.id}
+                    row={m}
+                    actions={chipActions}
+                  />
+                ))}
               </div>
             </article>
           );
@@ -525,12 +519,11 @@ function UnplacedColumn({
                 construction, not by omission. */}
             <div className="mt-2 flex flex-wrap gap-1">
               {noGroup.map((m) => (
-                <span
+                <ParticipantChip
                   key={m.registration.id}
-                  className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
-                >
-                  {m.participant?.name ?? "—"}
-                </span>
+                  row={m}
+                  actions={chipActions}
+                />
               ))}
             </div>
           </article>
