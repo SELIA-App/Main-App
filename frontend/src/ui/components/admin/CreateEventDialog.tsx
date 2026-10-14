@@ -244,8 +244,7 @@ export function CreateEventDialog({
                   </FormControl>
                   <FormDescription>
                     Само за вътрешно ползване, участниците не го виждат. До{" "}
-                    {EVENT_SHORT_NAME_MAX} символа, показва се в горната лента на
-                    настаняването.
+                    {EVENT_SHORT_NAME_MAX} символа.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
