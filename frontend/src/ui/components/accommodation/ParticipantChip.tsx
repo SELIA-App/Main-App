@@ -1,4 +1,4 @@
-import { Eye, Pencil } from "lucide-react";
+import { ArrowRightLeft, Eye, Pencil } from "lucide-react";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 
 /**
@@ -6,17 +6,21 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
  * НЯМА ДА ДОЙДЕ tint, and — like legacy's pencil link — buttons that open the
  * shared Детайли / Редактирай sheets (`useParticipantSheets`). The buttons are
  * left out when there's no projection row to open, or `actions` is omitted
- * because the principal lacks `manage:registrations`.
+ * because the principal lacks `manage:registrations`. `onMove` (gated on
+ * `manage:accommodation` by the caller) adds a button to move just this
+ * person to another group.
  */
 export function ParticipantChip({
   row,
   actions,
+  onMove,
 }: {
   row: OperationalParticipantDto | undefined;
   actions?: {
     onView: (row: OperationalParticipantDto) => void;
     onEdit: (row: OperationalParticipantDto) => void;
   };
+  onMove?: (row: OperationalParticipantDto) => void;
 }) {
   // No matching projection row means we simply don't know — default to the
   // non-destructive style rather than implying an absence we haven't confirmed.
@@ -56,6 +60,17 @@ export function ParticipantChip({
             <span className="sr-only">Редактирай</span>
           </button>
         </>
+      ) : null}
+      {row && onMove ? (
+        <button
+          type="button"
+          className={iconButton}
+          title="Премести участника"
+          onClick={() => onMove(row)}
+        >
+          <ArrowRightLeft className="size-3" />
+          <span className="sr-only">Премести участника</span>
+        </button>
       ) : null}
     </span>
   );

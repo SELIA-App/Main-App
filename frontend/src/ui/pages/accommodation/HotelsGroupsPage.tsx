@@ -15,6 +15,7 @@ import type {
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { roleLabel } from "@/ui/components/accommodation/labels";
 import { ParticipantChip } from "@/ui/components/accommodation/ParticipantChip";
+import { MoveParticipantDialog } from "@/ui/components/accommodation/MoveParticipantDialog";
 import {
   SplitGroupDialog,
   type SplitTarget,
@@ -119,11 +120,15 @@ export function HotelsGroupsPage() {
   const unplace = useUnplaceGroup(eventId);
   const [pending, setPending] = useState<Pending | null>(null);
   const [splitting, setSplitting] = useState<SplitTarget | null>(null);
+  const [movingRow, setMovingRow] = useState<OperationalParticipantDto | null>(
+    null,
+  );
   const mayMove = canManageAccommodation(me.data);
   const participantSheets = useParticipantSheets(eventId);
   const chipActions: ChipActions = participantSheets.mayManage
     ? { onView: participantSheets.view, onEdit: participantSheets.edit }
     : undefined;
+  const onMoveParticipant = mayMove ? setMovingRow : undefined;
 
   const hotelNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -203,6 +208,7 @@ export function HotelsGroupsPage() {
             onRequestMove={setPending}
             onRequestSplit={setSplitting}
             chipActions={chipActions}
+            onMoveParticipant={onMoveParticipant}
           />
         ))}
 
@@ -216,6 +222,7 @@ export function HotelsGroupsPage() {
           onRequestMove={setPending}
           onRequestSplit={setSplitting}
           chipActions={chipActions}
+          onMoveParticipant={onMoveParticipant}
         />
       </div>
 
@@ -227,6 +234,15 @@ export function HotelsGroupsPage() {
         hotels={moveTargets}
         onOpenChange={(open) => {
           if (!open) setSplitting(null);
+        }}
+      />
+
+      <MoveParticipantDialog
+        eventId={eventId}
+        row={movingRow}
+        rows={participants.data?.participants ?? []}
+        onOpenChange={(open) => {
+          if (!open) setMovingRow(null);
         }}
       />
 
@@ -295,6 +311,7 @@ function HotelColumn({
   onRequestMove,
   onRequestSplit,
   chipActions,
+  onMoveParticipant,
 }: {
   hotel: HotelBoardDto;
   hotelName: string;
@@ -304,6 +321,7 @@ function HotelColumn({
   onRequestMove: (p: Pending) => void;
   onRequestSplit: (t: SplitTarget) => void;
   chipActions: ChipActions;
+  onMoveParticipant: ((row: OperationalParticipantDto) => void) | undefined;
 }) {
   const participantCount = hotel.groups.reduce(
     (n, g) => n + g.members.length,
@@ -440,6 +458,7 @@ function HotelColumn({
                     key={m.registrationId}
                     row={m.row}
                     actions={chipActions}
+                    onMove={onMoveParticipant}
                   />
                 ))}
               </div>
@@ -474,6 +493,7 @@ function UnplacedColumn({
   onRequestMove,
   onRequestSplit,
   chipActions,
+  onMoveParticipant,
 }: {
   groups: { id: string; name: string; members: OperationalParticipantDto[] }[];
   noGroup: OperationalParticipantDto[];
@@ -482,6 +502,7 @@ function UnplacedColumn({
   onRequestMove: (p: Pending) => void;
   onRequestSplit: (t: SplitTarget) => void;
   chipActions: ChipActions;
+  onMoveParticipant: ((row: OperationalParticipantDto) => void) | undefined;
 }) {
   const participantCount =
     groups.reduce((n, g) => n + g.members.length, 0) + noGroup.length;
@@ -584,6 +605,7 @@ function UnplacedColumn({
                     key={m.registration.id}
                     row={m}
                     actions={chipActions}
+                    onMove={onMoveParticipant}
                   />
                 ))}
               </div>
@@ -608,6 +630,7 @@ function UnplacedColumn({
                   key={m.registration.id}
                   row={m}
                   actions={chipActions}
+                  onMove={onMoveParticipant}
                 />
               ))}
             </div>
