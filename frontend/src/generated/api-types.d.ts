@@ -6746,6 +6746,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         travelGroup: {
                             id: string;
                             name: string;
+                            manual: boolean;
                         } | null;
                         hotel: {
                             eventHotelId: string;

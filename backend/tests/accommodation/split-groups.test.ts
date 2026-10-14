@@ -5,6 +5,7 @@ import {
   splitTravelGroupFn,
   syncTravelGroupsFn,
 } from "../../src/app/accommodation/travelGroupFns";
+import { listOperationalParticipantsFn } from "../../src/app/accommodation/viewFns";
 import { makeAccommodationDeps, registration } from "./fakes";
 
 /**
@@ -242,5 +243,34 @@ describe("assignTravelGroupFn", () => {
 
     expect(await membersOf(dependencies, subgroup.id)).toEqual(["r1", "r3"]);
     expect(roomedIds(stores)).toEqual(["r1", "r2"]);
+  });
+});
+
+describe("listOperationalParticipantsFn", () => {
+  test("flags people moved into their group by hand", async () => {
+    const { dependencies, schoolGroupId } = await setup();
+    const subgroup = await splitTravelGroupFn(
+      {
+        eventId: EVENT,
+        travelGroupId: schoolGroupId,
+        registrationIds: ["r1"],
+        assignedBy: "admin",
+      },
+      dependencies,
+    );
+
+    const { participants } = await listOperationalParticipantsFn(
+      { eventId: EVENT },
+      dependencies,
+    );
+    const groupOf = (id: string) =>
+      participants.find((row) => row.registration.id === id)?.travelGroup;
+
+    expect(groupOf("r1")).toEqual({
+      id: subgroup.id,
+      name: "S1 - Sofia (2)",
+      manual: true,
+    });
+    expect(groupOf("r2")).toMatchObject({ id: schoolGroupId, manual: false });
   });
 });

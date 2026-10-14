@@ -55,7 +55,8 @@ export interface OperationalParticipantDto {
   participant: ParticipantProfileDto | null;
   guardian: { subject: string; name: string | null; phone: string | null } | null;
   school: { id: string; name: string; settlement: string } | null;
-  travelGroup: { id: string; name: string } | null;
+  /** `manual`: moved here by hand, so "back to the main group" applies. */
+  travelGroup: { id: string; name: string; manual: boolean } | null;
   hotel: { eventHotelId: string; hotelId: string; name: string } | null;
   room: { id: string; label: string } | null;
   bus: { id: string; name: string } | null;
