@@ -19,6 +19,7 @@ import {
   ARRIVAL_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   genderLabel,
+  paymentStatusesFor,
   TRANSPORT_LABELS,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
@@ -78,20 +79,18 @@ export function ParticipantsPage() {
   const all = useMemo(() => view.data?.participants ?? [], [view.data]);
   const rows = useMemo(() => applyFilters(all, filters), [all, filters]);
 
-  // One chip per payment status and service, derived from the labels so a new
-  // status can't silently drop out of the counts.
+  // One chip per payment status that applies to each service, derived from
+  // the labels so a new status can't silently drop out of the counts.
   const paymentChips = useMemo(() => {
-    const statuses = Object.entries(PAYMENT_STATUS_LABELS) as [
-      keyof typeof PAYMENT_STATUS_LABELS,
-      string,
-    ][];
-    return (["accommodationStatus", "transportStatus"] as const).flatMap(
-      (service) =>
-        statuses.map(([status, label]) => ({
-          count: all.filter((r) => r.payment[service] === status).length,
-          label: `${service === "accommodationStatus" ? "настаняване" : "транспорт"}: ${label}`,
-        })),
-    );
+    const chipsFor = (field: "accommodationStatus" | "transportStatus") =>
+      paymentStatusesFor(field).map((status) => ({
+        count: all.filter((r) => r.payment[field] === status).length,
+        label: PAYMENT_STATUS_LABELS[status],
+      }));
+    return {
+      accommodation: chipsFor("accommodationStatus"),
+      transport: chipsFor("transportStatus"),
+    };
   }, [all]);
 
   const schools = useMemo(() => {
@@ -281,6 +280,7 @@ export function ParticipantsPage() {
       {t ? (
         <div className="mt-3">
           <KpiChips
+            className="mb-2"
             chips={[
               { count: t.willAttend, label: "ще дойдат", tone: "bg-success/15 text-success" },
               {
@@ -288,9 +288,14 @@ export function ParticipantsPage() {
                 label: "няма да дойдат",
                 tone: "bg-destructive/15 text-destructive",
               },
-              ...paymentChips,
             ]}
           />
+          <KpiChips
+            className="mb-1"
+            label="Настаняване"
+            chips={paymentChips.accommodation}
+          />
+          <KpiChips label="Транспорт" chips={paymentChips.transport} />
         </div>
       ) : null}
 
