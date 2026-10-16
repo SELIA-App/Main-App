@@ -31,9 +31,8 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_BODY_BYTES = 16_384;
 
 /**
- * Writes that are recorded **without their body**. These are self-service
- * routes: their payload is the caller's own profile / enrollment data, which
- * belongs in Logto (or the registration row) — not copied into an audit table.
+ * Self-service writes recorded **without their body**. Their personal data
+ * belongs in Logto (or the registration row), not copied into an audit table.
  * The fact that the write happened, and by whom, is still recorded.
  * Paths are route patterns relative to the API mount.
  */

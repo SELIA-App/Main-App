@@ -40,6 +40,14 @@ export type AdminRegistrationUpdate = RegistrationUpdate & {
   handwrittenCertificate?: boolean;
 };
 
+export type AdminParticipantProfileUpdate = {
+  givenName?: string;
+  middleName?: string;
+  familyName?: string;
+  birthdate?: string;
+  gender?: "male" | "female";
+};
+
 export interface ExportColumnDto {
   id: string;
   label: string;
@@ -90,6 +98,7 @@ export interface RegistrationGateway {
     id: string,
     input: AdminRegistrationUpdate,
   ): Promise<RegistrationDto>;
+  adminUpdateProfile(id: string, input: AdminParticipantProfileUpdate): Promise<void>;
   getExportSchema(eventId: string): Promise<ExportSchemaDto>;
   exportParticipants(
     eventId: string,

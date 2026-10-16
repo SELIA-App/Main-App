@@ -4030,6 +4030,46 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/registrations/:id/profile": {
+        $patch: {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        } | {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        };
+    };
+} & {
     "/events/:eventId/registrations": {
         $get: {
             input: {

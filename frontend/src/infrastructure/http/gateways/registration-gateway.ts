@@ -91,6 +91,9 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
+    async adminUpdateProfile(id, input) {
+      await unwrap(api.registrations[":id"].profile.$patch({ param: { id }, json: input }));
+    },
     async getExportSchema(eventId) {
       return (
         await unwrap(

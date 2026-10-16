@@ -21,6 +21,7 @@ import { canScore, useMe } from "@/application/me";
 import {
   useAdminCancelRegistration,
   useAdminUpdateRegistration,
+  useAdminUpdateParticipantProfile,
   useEventParticipants,
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
@@ -152,6 +153,7 @@ export function ParticipantsPage() {
   });
   const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const updateProfile = useAdminUpdateParticipantProfile(eventId);
   const cancel = useAdminCancelRegistration(eventId);
   const me = useMe();
   const showScore = canScore(me.data);
@@ -321,6 +323,10 @@ export function ParticipantsPage() {
               onError(error);
               throw error;
             }
+          },
+          onSaveProfile: async (id, input) => {
+            await updateProfile.mutateAsync({ id, input });
+            toast.success("Личните данни са обновени");
           },
           logisticsUpdating:
             arrival.isPending ||

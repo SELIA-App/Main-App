@@ -29,7 +29,8 @@ export function auditRoutes(dependencies: ServerDependencies) {
         description:
           "Requires scope `read:audit`. Newest first. Every successful " +
           "authenticated write is recorded (self-service routes without their " +
-          "body). Page with `before` = the previous page's `nextBefore`. " +
+          "body; staff profile corrections include changed fields). " +
+          "Page with `before` = the previous page's `nextBefore`. " +
           "Filter by `action` (`METHOD route`, repeatable — any of them " +
           "matches) and by the `from` (inclusive) / `to` (exclusive) instants.",
         security: bearer,

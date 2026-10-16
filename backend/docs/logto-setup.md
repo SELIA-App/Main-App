@@ -125,7 +125,7 @@ you only assign roles to **admins** and **service** apps.
 | `read:scores` | Read a registration's score (judges / M2M). |
 | `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
+| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations, edit registrations (`PATCH /registrations/:id`), and correct a participant's Logto personal details (`PATCH /registrations/:id/profile`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
 | `manage:turn-in` | View the minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and set or clear a registration's server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). Independent of `manage:scores` and `manage:registrations`; also permits the all-event picker (`GET /admin/events`). |
 | `manage:scores` | Create/update scores, import one automatic criterion from CSV (`POST /events/:eventId/scores/import`), and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
@@ -277,7 +277,8 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
     first registration fills in missing details (`PATCH /me/profile`, which
     refuses to change a set field and writes through Logto's merging
     `PATCH /api/users/:id/profile` — `PATCH /api/users/:id` would replace the
-    whole profile), `PUT /me/teacher-subject` stores
+    whole profile), organisers may correct a registered participant's personal
+    details with `PATCH /registrations/:id/profile`, `PUT /me/teacher-subject` stores
     `customData.teacherSubject`, and each registration mirrors the participant's
     5-digit code into `customData.participantCode` (best-effort; our database
     stays the source of truth).

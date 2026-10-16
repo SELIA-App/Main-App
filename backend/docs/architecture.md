@@ -133,6 +133,11 @@ the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `manage:events` or
 `manage:registrations`.
 
+Organisers with `manage:registrations` may correct a registered participant's
+given, middle and family name, birthdate, and gender via
+`PATCH /registrations/:id/profile`. The registration identifies the Logto
+subject; the profile remains in Logto and no local profile copy is written.
+
 The admin scoring page imports CSV scores through
 `POST /events/:eventId/scores/import` (`manage:scores`). The browser parses the
 file and sends only a selected participant-code column and score column for one
@@ -154,7 +159,8 @@ registration it concerns (from the path, or looked up for `PATCH
 value, so a field's previous value is the previous entry for the same target.
 
 - **Self-service bodies are not retained** (`/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
-  recorded, the payload (the caller's own profile/enrollment data) is not.
+  recorded, while the profile or enrollment payload is not. Staff profile corrections
+  (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
 - The table has **no foreign keys** so entries outlive the rows they describe.

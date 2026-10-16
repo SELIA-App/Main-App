@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "DELETE /events/:eventId/registrations/me":
     "Отказ на регистрация от участник",
   "PATCH /registrations/:id": "Промяна на регистрация от администратор",
+  "PATCH /registrations/:id/profile": "Корекция на лични данни от администратор",
   "POST /registrations/:id/cancel": "Отказ на регистрация от администратор",
   "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
 

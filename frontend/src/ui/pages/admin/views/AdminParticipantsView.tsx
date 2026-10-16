@@ -6,10 +6,11 @@ import {
   Lock,
   Mail,
   Phone,
+  Pencil,
   Star,
   X,
 } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type {
   CategoryDto,
   ParticipantProfileDto,
@@ -21,7 +22,7 @@ import type {
   SubcategoryDto,
   TransportOptionGroupDto,
 } from "@/core/entities";
-import type { AdminRegistrationUpdate } from "@/core/ports";
+import type { AdminParticipantProfileUpdate, AdminRegistrationUpdate } from "@/core/ports";
 import type {
   ArrivalStatus,
   CallStatus,
@@ -127,6 +128,7 @@ interface ParticipantDetailsProps {
     id: string,
     input: AdminRegistrationUpdate,
   ) => Promise<void>;
+  onSaveProfile: (id: string, input: AdminParticipantProfileUpdate) => Promise<void>;
   logisticsUpdating: boolean;
   onArrivalChange: (id: string, status: ArrivalStatus) => void;
   onBoardingChange: (id: string, boarded: boolean) => void;
@@ -748,6 +750,131 @@ const PROFILE_LABELS: Record<
   customData: "Допълнителни данни",
 };
 
+const EDITABLE_PROFILE_FIELDS = ["givenName", "middleName", "familyName", "birthdate", "gender"] as const;
+type EditableProfileField = (typeof EDITABLE_PROFILE_FIELDS)[number];
+type ProfileDraft = Record<EditableProfileField, string>;
+
+function ProfileDetailsEditor({ profile, disabled, canEdit, onSave }: {
+  profile: ParticipantProfileDto;
+  disabled: boolean;
+  canEdit: boolean;
+  onSave: (input: AdminParticipantProfileUpdate) => Promise<void>;
+}) {
+  const baseline: ProfileDraft = {
+    givenName: profile.givenName ?? "",
+    middleName: profile.middleName ?? "",
+    familyName: profile.familyName ?? "",
+    birthdate: profile.birthdate ?? "",
+    gender: profile.gender ?? "",
+  };
+  const [draft, setDraft] = useState<ProfileDraft>(baseline);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changes = Object.fromEntries(
+    EDITABLE_PROFILE_FIELDS.filter((key) => draft[key].trim() !== baseline[key]).map((key) => [key, draft[key].trim()]),
+  ) as AdminParticipantProfileUpdate;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (Object.keys(changes).length === 0) return;
+    if (Object.values(changes).some((value) => !value)) {
+      setError("Променените полета не могат да бъдат празни.");
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      await onSave(changes);
+      setEditing(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Неуспешно запазване на личните данни.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {canEdit && !editing && (
+        <Button type="button" className="h-10 w-full font-semibold shadow-sm" disabled={disabled} onClick={() => setEditing(true)}>
+          <Pencil className="size-4" /> Редактирай лични данни
+        </Button>
+      )}
+      {editing ? (
+        <form className="space-y-4 rounded-lg border bg-white p-4" onSubmit={submit}>
+          <p className="text-xs text-muted-foreground">Корекциите се записват в профила на участника в Logto.</p>
+          {(["givenName", "middleName", "familyName"] as const).map((key) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`profile-${key}`}>{PROFILE_LABELS[key]}</Label>
+              <Input
+                id={`profile-${key}`}
+                value={draft[key]}
+                maxLength={32}
+                disabled={disabled || saving}
+                onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            </div>
+          ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-gender">Пол</Label>
+              <Select
+                value={draft.gender || undefined}
+                onValueChange={(value) => setDraft((current) => ({ ...current, gender: value }))}
+                disabled={disabled || saving}
+              >
+                <SelectTrigger id="profile-gender" className="w-full"><SelectValue placeholder="Изберете пол" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="female">Жена</SelectItem>
+                  <SelectItem value="male">Мъж</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-birthdate">Дата на раждане</Label>
+              <Input
+                id="profile-birthdate"
+                type="date"
+                value={draft.birthdate}
+                disabled={disabled || saving}
+                onChange={(event) => setDraft((current) => ({ ...current, birthdate: event.target.value }))}
+              />
+            </div>
+          </div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={disabled || saving || Object.keys(changes).length === 0}>
+              {saving ? "Запазване…" : "Запази промените"}
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => {
+              setDraft(baseline);
+              setError(null);
+              setEditing(false);
+            }}>Отказ</Button>
+          </div>
+        </form>
+      ) : (
+        <dl className="divide-y">
+          {(Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]).map((key) => (
+            <Row
+              key={key}
+              label={PROFILE_LABELS[key]}
+              value={key === "customData"
+                ? JSON.stringify(profile.customData, null, 2)
+                : key === "name"
+                  ? ([profile.givenName, profile.middleName, profile.familyName].filter(Boolean).join(" ") || profile.name || "—")
+                : key === "gender"
+                  ? (GENDER_LABELS[profile.gender ?? ""] ?? profile.gender ?? "—")
+                  : String(profile[key] ?? "—")}
+            />
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 function ParticipantDetails({
   selected,
   updating,
@@ -817,29 +944,14 @@ function ParticipantDetails({
   return (
     <>
       <DetailSection title="Лични данни">
-        <p className="text-xs text-muted-foreground">
-          Данните от профила са само за преглед.
-        </p>
         {selected.profile ? (
-          <dl className="divide-y">
-            {(
-              Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]
-            ).map((key) => (
-              <Row
-                key={key}
-                label={PROFILE_LABELS[key]}
-                value={
-                  key === "customData"
-                    ? JSON.stringify(selected.profile?.customData, null, 2)
-                    : key === "gender"
-                      ? (GENDER_LABELS[selected.profile?.gender ?? ""] ??
-                        selected.profile?.gender ??
-                        "—")
-                      : String(selected.profile?.[key] ?? "—")
-                }
-              />
-            ))}
-          </dl>
+          <ProfileDetailsEditor
+            key={`${selected.profile.id}:${selected.profile.givenName}:${selected.profile.middleName}:${selected.profile.familyName}:${selected.profile.birthdate}:${selected.profile.gender}`}
+            profile={selected.profile}
+            disabled={disabled}
+            canEdit={canManageRegistrations(principal)}
+            onSave={(input) => actions.onSaveProfile(selected.id, input)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             Профилът не е достъпен.

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
+import { adminUpdateParticipantProfileFn } from "../../app/participant/adminUpdateParticipantProfileFn";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
 import {
   cancelMyRegistrationFn,
@@ -39,6 +40,7 @@ import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
   eventParticipantSchema,
+  patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
   bearer,
@@ -439,6 +441,47 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
+        },
+      )
+
+      .patch(
+        "/registrations/:id/profile",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Correct a participant's personal details",
+          description:
+            "Requires `manage:registrations`. Updates only given, middle and family name, birthdate and gender in the participant's Logto profile.",
+          security: bearer,
+          parameters: [pathParam("id", "Registration id.")],
+          responses: {
+            204: { description: "Participant profile updated" },
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration or participant"),
+          },
+        }),
+        requireScopes("manage:registrations"),
+        validateJson(
+          patchProfileFieldsSchema.refine(
+            (fields) => Object.keys(fields).length > 0,
+            "Посочете поне една промяна",
+          ),
+          "Невалидни лични данни",
+        ),
+        async (c) => {
+          const updated = await adminUpdateParticipantProfileFn(
+            c.req.param("id"),
+            c.req.valid("json"),
+            {
+              registrationRepository: dependencies.registrationRepository,
+              participantDirectory: dependencies.participantDirectory,
+              loggerService: dependencies.loggerService,
+            },
+          );
+          return updated
+            ? c.body(null, 204)
+            : c.json({ message: "Регистрацията или участникът не е намерен" }, 404);
         },
       )
 
