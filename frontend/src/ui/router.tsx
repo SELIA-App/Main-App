@@ -23,6 +23,7 @@ import { SchoolsPage } from "./pages/admin/SchoolsPage";
 import { HotelsPage } from "./pages/admin/HotelsPage";
 import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
 import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
+import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
 import { AdmissionPage } from "./pages/admin/AdmissionPage";
 import { AuditLogPage } from "./pages/admin/AuditLogPage";
 import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
@@ -214,9 +215,20 @@ const eventParticipantsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "participants",
   component: ParticipantsPage,
-  // Optional drilldown filter set by the Overview KPI tiles.
-  validateSearch: (search: Record<string, unknown>): { filter?: string } => ({
+  // Keep roster drilldowns, shareable filters, and drawer selection on refresh.
+  validateSearch: (search: Record<string, unknown>): Partial<AdminParticipantFilters> & { filter?: string; participant?: string } => ({
     filter: typeof search.filter === "string" ? search.filter : undefined,
+    participant: typeof search.participant === "string" ? search.participant : undefined,
+    search: typeof search.search === "string" ? search.search : undefined,
+    categoryId: typeof search.categoryId === "string" ? search.categoryId : undefined,
+    subcategoryId: typeof search.subcategoryId === "string" ? search.subcategoryId : undefined,
+    busId: typeof search.busId === "string" ? search.busId : undefined,
+    schoolId: typeof search.schoolId === "string" ? search.schoolId : undefined,
+    city: typeof search.city === "string" ? search.city : undefined,
+    role: typeof search.role === "string" ? search.role : undefined,
+    boarding: typeof search.boarding === "string" ? search.boarding : undefined,
+    arrival: typeof search.arrival === "string" ? search.arrival : undefined,
+    submitted: typeof search.submitted === "string" ? search.submitted : undefined,
   }),
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { useCurrentTime } from "@/ui/hooks/useCurrentTime";
@@ -17,6 +17,7 @@ import {
   AdminParticipantsView,
   type AdminParticipant,
 } from "@/ui/pages/admin/views/AdminParticipantsView";
+import { emptyAdminParticipantFilters, filterAdminParticipants } from "@/ui/lib/adminParticipantFiltering";
 import {
   AdminOverviewView,
   type ChecklistItem,
@@ -142,6 +143,8 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
     email: "ivan@example.com",
     phone: "+359 88 123 4567",
     category: "Математика",
+    subcategoryName: null,
+    schoolName: null,
     role: "Ученик",
     teacherSubject: null,
     status: "confirmed",
@@ -160,6 +163,8 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
     email: "maria@example.com",
     phone: "+359 88 234 5678",
     category: "Информатика",
+    subcategoryName: null,
+    schoolName: null,
     role: "Ученик",
     teacherSubject: null,
     status: "waitlisted",
@@ -178,6 +183,8 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
     email: "georgi@example.com",
     phone: "+359 88 345 6789",
     category: "Физика",
+    subcategoryName: null,
+    schoolName: null,
     role: "Ученик",
     teacherSubject: null,
     status: "confirmed",
@@ -196,6 +203,8 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
     email: "elena@example.com",
     phone: "+359 88 456 7890",
     category: "—",
+    subcategoryName: null,
+    schoolName: null,
     role: "Ученик",
     teacherSubject: null,
     status: "cancelled_by_admin",
@@ -208,6 +217,15 @@ const SAMPLE_PARTICIPANTS: AdminParticipant[] = [
     scoreState: "no-category",
   },
 ];
+
+const PREVIEW_PARTICIPANTS = SAMPLE_PARTICIPANTS;
+const PREVIEW_STATUS_COUNTS = PREVIEW_PARTICIPANTS.reduce<Record<string, number>>(
+  (counts, participant) => {
+    counts[participant.status] = (counts[participant.status] ?? 0) + 1;
+    return counts;
+  },
+  { all: PREVIEW_PARTICIPANTS.length },
+);
 
 const SAMPLE_STATS: OverviewStat[] = [
   { key: "regs", label: "Регистрации", value: 128 },
@@ -264,17 +282,23 @@ const FILTER_LABELS: Record<string, string> = {
 export function PreviewPage() {
   const now = useCurrentTime();
   const [screen, setScreen] = useState<ScreenKey>("dashboard");
-  const [selPart, setSelPart] = useState<string | null>("p1");
-  const [partQuery, setPartQuery] = useState("");
+  const [selPart, setSelPart] = useState<string | null>(null);
+  const [filters, setFilters] = useState(emptyAdminParticipantFilters);
   const [statFilter, setStatFilter] = useState<string | null>(null);
 
-  const shownParticipants = SAMPLE_PARTICIPANTS.filter((p) =>
+  const shownParticipants = filterAdminParticipants(PREVIEW_PARTICIPANTS.filter((p) =>
     !statFilter
       ? true
       : statFilter === "attended"
         ? p.attended
         : p.status === statFilter,
-  );
+  ), filters);
+
+  useEffect(() => {
+    if (selPart && !shownParticipants.some((participant) => participant.id === selPart)) {
+      setSelPart(null);
+    }
+  }, [selPart, shownParticipants]);
 
   return (
     <RegistrationLayout
@@ -341,15 +365,40 @@ export function PreviewPage() {
       {screen === "adminParticipants" && (
         <AdminParticipantsView
           participants={shownParticipants}
+          allParticipants={PREVIEW_PARTICIPANTS}
           selectedId={selPart}
           onSelect={setSelPart}
-          query={partQuery}
-          onQueryChange={setPartQuery}
+          filters={filters}
+          onFilterChange={(key, value) => setFilters((current) => ({
+            ...current,
+            [key]: value,
+            ...(key === "categoryId" ? { subcategoryId: "" } : {}),
+          }))}
+          onClearFilters={() => {
+            setFilters(emptyAdminParticipantFilters);
+            setStatFilter(null);
+          }}
+          filterValue={statFilter}
+          statusCounts={PREVIEW_STATUS_COUNTS}
+          onFilterStatus={(value) => {
+            setStatFilter(value);
+            setFilters((current) => ({ ...current, arrival: "", submitted: "" }));
+          }}
+          onQuickView={(view) => {
+            setStatFilter(null);
+            setFilters((current) => ({
+              ...current,
+              arrival: view === "notArrived" && current.arrival !== "no" ? "no" : "",
+              submitted: view === "notSubmitted" && current.submitted !== "no" ? "no" : "",
+            }));
+          }}
           filterLabel={
-            statFilter ? (FILTER_LABELS[statFilter] ?? statFilter) : undefined
+            statFilter && !["confirmed", "waitlisted", "cancelled"].includes(statFilter)
+              ? (FILTER_LABELS[statFilter] ?? statFilter) : undefined
           }
           onClearFilter={() => setStatFilter(null)}
           showScore
+          onScore={() => toast("Това е демонстрация; оценяването е достъпно в админ страницата.")}
           onOpenJury={() =>
             toast("В приложението тук се отваря разделът „Жури“.")
           }
