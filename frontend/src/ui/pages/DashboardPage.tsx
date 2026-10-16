@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/ui/hooks/useAuth";
 import { useCurrentTime } from "@/ui/hooks/useCurrentTime";
 import { isRegistrationOpen } from "@/ui/pages/participant/dashboard-data";
+import { RegistrationHelpVideos } from "@/ui/pages/participant/RegistrationHelpVideos";
 
 export function DashboardPage() {
   const { isAuthenticated, login, register } = useAuth();
@@ -41,6 +42,7 @@ export function DashboardPage() {
               </div>
             }
           />
+          <RegistrationHelpVideos />
         </div>
       </RegistrationLayout>
     );

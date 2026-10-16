@@ -148,6 +148,24 @@
 .dashboard-sign-in > div:last-child { margin-top: 1.5rem; }
 .dashboard-sign-in [data-slot='button'] { min-height: 42px; border-radius: 9px; font-weight: 750; }
 .dashboard-sign-in [data-slot='button'][data-variant='outline'] { border-color: color-mix(in srgb, var(--dashboard-blue) 28%, var(--dashboard-border)); background: var(--dashboard-surface); color: var(--dashboard-blue); }
+.dashboard-help-videos { width: min(100%, 38rem); margin: 1rem auto; border: 1px solid var(--dashboard-border); border-radius: 16px; background: var(--dashboard-surface); color: var(--dashboard-ink); }
+.dashboard-help-videos > summary { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; border-radius: 16px; }
+.dashboard-help-videos > summary::-webkit-details-marker { display: none; }
+.dashboard-help-videos > summary:hover { background: var(--dashboard-soft); }
+.dashboard-help-videos > summary:focus-visible { outline: 2px solid var(--dashboard-blue); outline-offset: 2px; }
+.dashboard-help-videos[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.dashboard-help-videos-icon { width: 1.25rem; height: 1.25rem; flex-shrink: 0; color: var(--dashboard-blue); }
+.dashboard-help-videos-title { display: block; font-weight: 750; }
+.dashboard-help-videos-hint { display: block; margin-top: .1rem; color: var(--dashboard-muted); font-size: .85rem; }
+.dashboard-help-videos-chevron { width: 1.1rem; height: 1.1rem; flex-shrink: 0; color: var(--dashboard-muted); transition: transform .2s; }
+.dashboard-help-videos[open] .dashboard-help-videos-chevron { transform: rotate(180deg); }
+.dashboard-help-videos ul { margin: 0; padding: .25rem .75rem .75rem; list-style: none; }
+.dashboard-help-videos a { display: flex; align-items: center; gap: .75rem; padding: .6rem .5rem; border-radius: 10px; color: var(--dashboard-ink); font-size: .92rem; text-decoration: none; }
+.dashboard-help-videos a:hover { background: var(--dashboard-soft); }
+.dashboard-help-videos a:focus-visible { outline: 2px solid var(--dashboard-blue); outline-offset: 1px; }
+.dashboard-help-videos-play { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 8px; background: var(--dashboard-red-soft); color: var(--dashboard-red-text); }
+.dashboard-help-videos-play svg { width: 1.1rem; height: 1.1rem; }
+.dashboard-help-videos-external { width: 1rem; height: 1rem; flex-shrink: 0; color: var(--dashboard-muted); }
 
 .dark .registration-shell--dashboard,
 .dark .participant-dashboard {
@@ -177,6 +195,7 @@
   .dashboard-discover { order: -1; }
   .registration-shell--dashboard .registration-content:has(.dashboard-sign-in-wrap) { display: flex; align-items: center; min-height: calc(100dvh - 4.25rem); }
   .dashboard-sign-in { margin-top: 0; margin-bottom: 0; }
+  .dashboard-help-videos { margin-bottom: 0; }
 
   .dashboard-registration-progress ol li > div { flex-direction: column; gap: .4rem; }
   .dashboard-registration-progress ol li > span { margin-left: .5rem; margin-right: .5rem; }
