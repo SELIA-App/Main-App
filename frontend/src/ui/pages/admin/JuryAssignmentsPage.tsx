@@ -12,6 +12,7 @@ import {
 import type { JuryAssignmentDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
+import { Combobox } from "@/ui/components/ui/combobox";
 import {
   Card,
   CardContent,
@@ -56,6 +57,15 @@ export function JuryAssignmentsPage() {
     return (subject: string) => map.get(subject) ?? subject;
   }, [judges.data]);
 
+  const judgeOptions = useMemo(
+    () =>
+      (judges.data ?? []).map((j) => ({
+        value: j.subject,
+        label: `${j.name ?? j.username ?? j.subject}${j.email ? ` · ${j.email}` : ""}`,
+      })),
+    [judges.data],
+  );
+
   const categoryName = useMemo(() => {
     const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
     return (id: string) => map.get(id) ?? "—";
@@ -96,23 +106,15 @@ export function JuryAssignmentsPage() {
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <Field label="Член на журито">
-            <Select value={judge} onValueChange={setJudge}>
-              <SelectTrigger className="w-56">
-                <SelectValue
-                  placeholder={
-                    judges.isLoading ? "Зареждане…" : "Изберете жури"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {(judges.data ?? []).map((j) => (
-                  <SelectItem key={j.subject} value={j.subject}>
-                    {j.name ?? j.username ?? j.subject}
-                    {j.email ? ` · ${j.email}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              value={judge}
+              onChange={setJudge}
+              className="w-56"
+              popoverClassName="w-80"
+              placeholder={judges.isLoading ? "Зареждане…" : "Изберете жури"}
+              searchPlaceholder="Търсене на член на журито…"
+              options={judgeOptions}
+            />
           </Field>
 
           <Field label="Категория">

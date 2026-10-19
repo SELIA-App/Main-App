@@ -170,8 +170,6 @@ export function StyleguidePage() {
               onChange={setSchool}
               placeholder="Изберете училище…"
               searchPlaceholder="Търсене на училище…"
-              maxItems={4}
-              moreHint="Не намираш своето училище? Започни да пишеш името или краткото му име."
               options={[
                 {
                   value: "1",

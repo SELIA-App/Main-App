@@ -7,6 +7,12 @@ import { BirthdayField } from '@/ui/components/BirthdayField';
 import { Input } from '@/ui/components/ui/input';
 import type { ComponentType } from 'react';
 
+/**
+ * Select fields with more options than this render as the virtualized,
+ * searchable combobox: a plain select mounts every option and slows down.
+ */
+const LONG_SELECT_OPTIONS = 50;
+
 export const FormFieldType = {
   Group: 'group',
   Text: 'text',
@@ -68,8 +74,6 @@ export type SelectFormField<T = any, Name = string> = BaseFormField<Name> & {
   type: (typeof FormFieldType)['Select'];
   isCombobox?: boolean;
   searchPlaceholder?: string;
-  /** Combobox only: hint shown when not all options fit in the list. */
-  moreHint?: string;
   placeholder?: string;
   options: SelectOption<T>[];
 };
@@ -224,7 +228,7 @@ export function FormFromField<T extends Record<string, any>>({
               />
             </FormControl>
           ) : field.type === FormFieldType.Select ? (
-            field.isCombobox ? (
+            field.isCombobox || field.options.length > LONG_SELECT_OPTIONS ? (
               <FormControl>
                 <Combobox
                   value={f.value ?? ''}
@@ -232,7 +236,6 @@ export function FormFromField<T extends Record<string, any>>({
                   onChange={v => (f.onChange(v), clearDependentFields(field))}
                   placeholder={field.placeholder}
                   searchPlaceholder={field.searchPlaceholder}
-                  moreHint={field.moreHint}
                   options={field.options as any}
                   className={field.className}
                   popoverClassName={floatingTextLabels ? 'registration-combobox-content' : undefined}

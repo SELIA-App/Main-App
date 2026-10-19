@@ -4,7 +4,7 @@ import type { CaptureResult } from "posthog-js";
  * Exceptions that are browser noise, not bugs in this app:
  * - "ResizeObserver loop completed with undelivered notifications" fires when a
  *   ResizeObserver callback (Radix popovers/selects, floating-ui positioning,
- *   cmdk) changes layout and the browser defers the rest to the next frame. It
+ *   virtualized lists) changes layout and the browser defers the rest to the next frame. It
  *   has no stack and no effect.
  * - "window.ethereum…" errors come from scripts that crypto-wallet extensions
  *   and in-app (mostly iOS WebKit) browsers inject into every page; this app
