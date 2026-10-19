@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { qk } from "@/application/queryKeys";
 import {
@@ -14,28 +15,95 @@ import {
 } from "@/core/entities";
 import type { AdminRegistrationUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
+import { FilterBar } from "@/ui/components/accommodation/FilterBar";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Card, CardContent } from "@/ui/components/ui/card";
 import { Checkbox } from "@/ui/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-import { cn } from "@/lib/utils";
 
-const ALL = "__all__";
-type WrittenFilter = typeof ALL | "yes" | "no";
-
-function displayName(p: EventParticipant): string {
-  return (
-    p.participant?.name ?? p.participant?.username ?? p.registration.logtoSubject
-  );
+interface Row {
+  p: EventParticipant;
+  name: string;
+  grade: number | null;
+  city: string;
+  schoolId: string | null;
+  school: string;
+  categoryId: string;
+  category: string;
+  subcategoryId: string | null;
+  subcategory: string;
+  rank: number | null;
+  /** Inside the scope's tie-inclusive top-N (laureate). */
+  top: boolean;
 }
+
+interface Filters {
+  search?: string;
+  categoryId?: string;
+  subcategoryId?: string;
+  grade?: string;
+  city?: string;
+  schoolId?: string;
+  /** `top` | `ranked` | `unranked` */
+  ranking?: string;
+  /** `yes` | `no` */
+  written?: string;
+  /** `yes` | `no` */
+  handwritten?: string;
+}
+
+const SELECT =
+  "rounded-md border border-input bg-background px-2 py-2 text-sm";
+
+function haystack(r: Row): string {
+  const pp = r.p.participant;
+  return [
+    r.p.registration.code,
+    r.name,
+    pp?.givenName,
+    pp?.familyName,
+    pp?.email,
+    pp?.phone,
+    r.grade === null ? null : String(r.grade),
+    r.city,
+    r.school,
+    r.category,
+    r.subcategory,
+    r.rank === null ? null : String(r.rank),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matches(r: Row, f: Filters): boolean {
+  const reg = r.p.registration;
+  const yesNo = (v: string | undefined, actual: boolean) =>
+    !v || actual === (v === "yes");
+  if (f.categoryId && r.categoryId !== f.categoryId) return false;
+  if (f.subcategoryId && r.subcategoryId !== f.subcategoryId) return false;
+  if (f.grade && String(r.grade) !== f.grade) return false;
+  if (f.city && r.city !== f.city) return false;
+  if (f.schoolId && r.schoolId !== f.schoolId) return false;
+  if (f.ranking === "top" && !r.top) return false;
+  if (f.ranking === "ranked" && r.rank === null) return false;
+  if (f.ranking === "unranked" && r.rank !== null) return false;
+  if (!yesNo(f.written, reg.certificateWritten)) return false;
+  if (!yesNo(f.handwritten, reg.handwrittenCertificate)) return false;
+  const t = f.search?.trim().toLowerCase();
+  if (!t) return true;
+  // Every token must appear, so "иван пловдив" narrows.
+  const h = haystack(r);
+  return t.split(/\s+/).every((token) => h.includes(token));
+}
+
+const uniqueSorted = <T,>(values: T[]) =>
+  [...new Set(values)].sort((a, b) =>
+    typeof a === "number" && typeof b === "number"
+      ? a - b
+      : String(a).localeCompare(String(b), "bg"),
+  );
 
 /**
  * Worklist for the people writing certificates: every competing student with
@@ -48,19 +116,35 @@ export function CertificatesPage() {
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
   const update = useAdminUpdateRegistration(eventId);
+  const [filters, setFilters] = useState<Filters>({});
+  const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
 
-  const [categoryId, setCategoryId] = useState<string>(ALL);
-  const [written, setWritten] = useState<WrittenFilter>(ALL);
-
-  // Rank comes from the scoring engine, one results call per scored category.
-  const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
-  const results = useQueries({
-    queries: scored.map((c) => ({
-      queryKey: qk.categoryResults(eventId, c.id),
-      queryFn: () => gateways.scoringResults.categoryResults(eventId, c.id),
-      enabled: Boolean(eventId),
+  const subcategoryQueries = useQueries({
+    queries: (categories.data ?? []).map((c) => ({
+      queryKey: qk.subcategories(c.id),
+      queryFn: () => gateways.categories.listSubcategories(c.id),
     })),
   });
+  // Rank comes from the scoring engine, one results call per scored category.
+  const results = useQueries({
+    queries: (categories.data ?? [])
+      .filter((c) => c.scoreTemplate)
+      .map((c) => ({
+        queryKey: qk.categoryResults(eventId, c.id),
+        queryFn: () => gateways.scoringResults.categoryResults(eventId, c.id),
+        enabled: Boolean(eventId),
+      })),
+  });
+
+  const subcategories = subcategoryQueries.flatMap((q) => q.data ?? []);
+  const subcategoryName = new Map(subcategories.map((s) => [s.id, s.name]));
+  const categoryName = new Map(
+    (categories.data ?? []).map((c) => [c.id, c.name]),
+  );
+  const schoolById = useMemo(
+    () => new Map((schools.data ?? []).map((s) => [s.id, s])),
+    [schools.data],
+  );
   const rankById = new Map(
     results.flatMap((r) =>
       (r.data?.results.participants ?? []).map(
@@ -68,50 +152,63 @@ export function CertificatesPage() {
       ),
     ),
   );
-
-  const schoolById = useMemo(
-    () => new Map((schools.data ?? []).map((s) => [s.id, s])),
-    [schools.data],
-  );
-  const categoryName = new Map(
-    (categories.data ?? []).map((c) => [c.id, c.name]),
+  const topIds = new Set(
+    results.flatMap((r) => r.data?.results.topNRegistrationIds ?? []),
   );
 
-  const students = (participants.data ?? []).filter(
-    (p) =>
-      p.registration.categoryId &&
-      !isCancelledRegistrationStatus(p.registration.status),
-  );
-  const writtenCount = students.filter(
-    (p) => p.registration.certificateWritten,
-  ).length;
-
-  const rows = students
+  const all: Row[] = (participants.data ?? [])
     .filter(
       (p) =>
-        (categoryId === ALL || p.registration.categoryId === categoryId) &&
-        (written === ALL ||
-          p.registration.certificateWritten === (written === "yes")),
+        p.registration.categoryId &&
+        !isCancelledRegistrationStatus(p.registration.status),
     )
     .map((p) => {
-      const school = p.registration.schoolId
-        ? schoolById.get(p.registration.schoolId)
-        : undefined;
+      const reg = p.registration;
+      const school = reg.schoolId ? schoolById.get(reg.schoolId) : undefined;
       return {
         p,
-        name: displayName(p),
-        category: categoryName.get(p.registration.categoryId!) ?? "—",
-        school: school ? (school.shortName ?? school.fullName) : "—",
-        city: p.registration.settlement ?? school?.settlement ?? "—",
-        rank: rankById.get(p.registration.id) ?? null,
+        name:
+          p.participant?.name ?? p.participant?.username ?? reg.logtoSubject,
+        grade: reg.grade,
+        city: reg.settlement ?? school?.settlement ?? "",
+        schoolId: reg.schoolId,
+        school: school ? (school.shortName ?? school.fullName) : "",
+        categoryId: reg.categoryId!,
+        category: categoryName.get(reg.categoryId!) ?? "",
+        subcategoryId: reg.subcategoryId,
+        subcategory: reg.subcategoryId
+          ? (subcategoryName.get(reg.subcategoryId) ?? "")
+          : "",
+        rank: rankById.get(reg.id) ?? null,
+        top: topIds.has(reg.id),
       };
     })
+    // Default order for writing: category, then best rank first.
     .sort(
       (a, b) =>
         a.category.localeCompare(b.category, "bg") ||
         (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
         a.name.localeCompare(b.name, "bg"),
     );
+
+  const rows = all.filter((r) => matches(r, filters));
+  const writtenCount = all.filter(
+    (r) => r.p.registration.certificateWritten,
+  ).length;
+  const activeFilterCount = Object.entries(filters).filter(
+    ([k, v]) => k !== "search" && v,
+  ).length;
+
+  const cities = uniqueSorted(all.map((r) => r.city).filter(Boolean));
+  const grades = uniqueSorted(
+    all.map((r) => r.grade).filter((g): g is number => g !== null),
+  );
+  const schoolOptions = uniqueSorted(
+    all.filter((r) => r.schoolId).map((r) => `${r.school}\u0000${r.schoolId}`),
+  ).map((v) => v.split("\u0000") as [string, string]);
+  const subcategoryOptions = subcategories.filter(
+    (s) => !filters.categoryId || s.categoryId === filters.categoryId,
+  );
 
   function toggle(id: string, input: AdminRegistrationUpdate) {
     update.mutate(
@@ -124,6 +221,104 @@ export function CertificatesPage() {
   }
   const pendingId = update.isPending ? update.variables?.id : undefined;
 
+  const columns: ColumnDef<Row>[] = [
+    {
+      id: "code",
+      header: "ИД",
+      accessorFn: (r) => r.p.registration.code,
+      cell: ({ row }) => (
+        <span className="font-mono tabular-nums">
+          {row.original.p.registration.code}
+        </span>
+      ),
+    },
+    {
+      id: "name",
+      header: "ИМЕ",
+      accessorFn: (r) => r.name,
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.name}</span>
+      ),
+    },
+    { id: "grade", header: "КЛАС", accessorFn: (r) => r.grade ?? "" },
+    { id: "city", header: "ГРАД", accessorFn: (r) => r.city || "—" },
+    { id: "school", header: "УЧИЛИЩЕ", accessorFn: (r) => r.school || "—" },
+    {
+      id: "category",
+      header: "КАТЕГОРИЯ",
+      accessorFn: (r) => r.category,
+      cell: ({ row }) => (
+        <div className="leading-tight">
+          <div>{row.original.category}</div>
+          {row.original.subcategory ? (
+            <div className="text-xs text-muted-foreground">
+              {row.original.subcategory}
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "rank",
+      header: "КЛАСИРАНЕ",
+      // Unranked sorts last in ascending order.
+      accessorFn: (r) => r.rank ?? Number.MAX_SAFE_INTEGER,
+      cell: ({ row }) =>
+        row.original.rank === null ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <span
+            className={
+              row.original.top
+                ? "inline-flex min-w-10 justify-center rounded-md bg-primary px-2 py-1 text-base font-black tabular-nums text-primary-foreground"
+                : "inline-flex min-w-10 justify-center rounded-md bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] px-2 py-1 text-base font-black tabular-nums text-primary"
+            }
+            title={row.original.top ? "Отличен" : undefined}
+          >
+            {row.original.rank}
+          </span>
+        ),
+    },
+    {
+      id: "handwritten",
+      header: "РЪКОПИСЕН",
+      accessorFn: (r) => r.p.registration.handwrittenCertificate,
+      cell: ({ row }) => {
+        const reg = row.original.p.registration;
+        return (
+          <Checkbox
+            className="size-5"
+            aria-label={`Ръкописен сертификат за ${row.original.name}`}
+            checked={reg.handwrittenCertificate}
+            disabled={pendingId === reg.id}
+            onCheckedChange={(checked) =>
+              toggle(reg.id, { handwrittenCertificate: checked === true })
+            }
+          />
+        );
+      },
+    },
+    {
+      id: "written",
+      header: "НАПИСАН",
+      accessorFn: (r) => r.p.registration.certificateWritten,
+      cell: ({ row }) => {
+        const reg = row.original.p.registration;
+        return (
+          <Checkbox
+            className="size-5"
+            aria-label={`Написан сертификат за ${row.original.name}`}
+            checked={reg.certificateWritten}
+            disabled={pendingId === reg.id}
+            onCheckedChange={(checked) =>
+              toggle(reg.id, { certificateWritten: checked === true })
+            }
+          />
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -132,139 +327,148 @@ export function CertificatesPage() {
         description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат."
         actions={
           <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {writtenCount} / {students.length} написани
+            {writtenCount} / {all.length} написани
           </span>
         }
       />
 
-      <div className="flex flex-wrap gap-3">
-        <Select value={categoryId} onValueChange={setCategoryId}>
-          <SelectTrigger className="w-56" aria-label="Категория">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Всички категории</SelectItem>
-            {(categories.data ?? []).map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={written}
-          onValueChange={(v) => setWritten(v as WrittenFilter)}
+      <FilterBar
+        search={filters.search ?? ""}
+        onSearchChange={(search) => set({ search })}
+        searchPlaceholder="Търсене по ИД, име, град, училище, категория…"
+        onClear={() => setFilters({})}
+        activeFilterCount={activeFilterCount}
+      >
+        <select
+          className={SELECT}
+          aria-label="Категория"
+          value={filters.categoryId ?? ""}
+          onChange={(e) =>
+            set({ categoryId: e.target.value || undefined, subcategoryId: undefined })
+          }
         >
-          <SelectTrigger className="w-56" aria-label="Написан сертификат">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Всички сертификати</SelectItem>
-            <SelectItem value="no">Ненаписани</SelectItem>
-            <SelectItem value="yes">Написани</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+          <option value="">Всички категории</option>
+          {(categories.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Подкатегория"
+          value={filters.subcategoryId ?? ""}
+          disabled={subcategoryOptions.length === 0}
+          onChange={(e) => set({ subcategoryId: e.target.value || undefined })}
+        >
+          <option value="">Всички подкатегории</option>
+          {subcategoryOptions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Клас"
+          value={filters.grade ?? ""}
+          onChange={(e) => set({ grade: e.target.value || undefined })}
+        >
+          <option value="">Всички класове</option>
+          {grades.map((g) => (
+            <option key={g} value={g}>
+              {g} клас
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Класиране"
+          value={filters.ranking ?? ""}
+          onChange={(e) => set({ ranking: e.target.value || undefined })}
+        >
+          <option value="">Всяко класиране</option>
+          <option value="top">Отличени</option>
+          <option value="ranked">С класиране</option>
+          <option value="unranked">Без класиране</option>
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Град"
+          value={filters.city ?? ""}
+          onChange={(e) => set({ city: e.target.value || undefined })}
+        >
+          <option value="">Всички градове</option>
+          {cities.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Училище"
+          value={filters.schoolId ?? ""}
+          onChange={(e) => set({ schoolId: e.target.value || undefined })}
+        >
+          <option value="">Всички училища</option>
+          {schoolOptions.map(([name, id]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Написан сертификат"
+          value={filters.written ?? ""}
+          onChange={(e) => set({ written: e.target.value || undefined })}
+        >
+          <option value="">Написан: всички</option>
+          <option value="no">Ненаписани</option>
+          <option value="yes">Написани</option>
+        </select>
+
+        <select
+          className={SELECT}
+          aria-label="Ръкописен сертификат"
+          value={filters.handwritten ?? ""}
+          onChange={(e) => set({ handwritten: e.target.value || undefined })}
+        >
+          <option value="">Ръкописен: всички</option>
+          <option value="yes">Ръкописни</option>
+          <option value="no">Неръкописни</option>
+        </select>
+      </FilterBar>
 
       {participants.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : participants.isError ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-destructive">
-            Неуспешно зареждане на участниците.
-          </CardContent>
-        </Card>
-      ) : rows.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Няма участници по тези филтри.
-          </CardContent>
-        </Card>
+        <p className="py-12 text-center text-sm text-destructive">
+          Неуспешно зареждане на участниците.
+        </p>
       ) : (
-        <Card>
-          <CardContent className="overflow-x-auto p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">ИД</th>
-                  <th className="px-4 py-2 font-medium">Име</th>
-                  <th className="px-4 py-2 font-medium">Град</th>
-                  <th className="px-4 py-2 font-medium">Училище</th>
-                  <th className="px-4 py-2 font-medium">Категория</th>
-                  <th className="px-4 py-2 text-center font-medium">
-                    Класиране
-                  </th>
-                  <th className="px-4 py-2 text-center font-medium">
-                    Ръкописен
-                  </th>
-                  <th className="px-4 py-2 text-center font-medium">
-                    Написан
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ p, name, category, school, city, rank }) => {
-                  const r = p.registration;
-                  const pending = pendingId === r.id;
-                  return (
-                    <tr
-                      key={r.id}
-                      className={cn(
-                        "border-b",
-                        r.certificateWritten &&
-                          "bg-[color-mix(in_oklab,var(--success)_8%,transparent)]",
-                      )}
-                    >
-                      <td className="px-4 py-2 font-mono tabular-nums">
-                        {r.code}
-                      </td>
-                      <td className="px-4 py-2 font-medium">{name}</td>
-                      <td className="px-4 py-2">{city}</td>
-                      <td className="px-4 py-2">{school}</td>
-                      <td className="px-4 py-2 text-muted-foreground">
-                        {category}
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        {rank === null ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : (
-                          <span className="inline-flex min-w-10 justify-center rounded-md bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] px-2 py-1 text-base font-black tabular-nums text-primary">
-                            {rank}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        <Checkbox
-                          className="size-5"
-                          aria-label={`Ръкописен сертификат за ${name}`}
-                          checked={r.handwrittenCertificate}
-                          disabled={pending}
-                          onCheckedChange={(checked) =>
-                            toggle(r.id, {
-                              handwrittenCertificate: checked === true,
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        <Checkbox
-                          className="size-5"
-                          aria-label={`Написан сертификат за ${name}`}
-                          checked={r.certificateWritten}
-                          disabled={pending}
-                          onCheckedChange={(checked) =>
-                            toggle(r.id, { certificateWritten: checked === true })
-                          }
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+        <>
+          <p className="text-sm text-muted-foreground">
+            Показани {rows.length} от {all.length}
+          </p>
+          <OpsTable
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.p.registration.id}
+            rowTint={(r) =>
+              r.p.registration.certificateWritten ? "bg-success/10" : ""
+            }
+            primaryColumnId="name"
+            emptyLabel="Няма участници по тези филтри."
+          />
+        </>
       )}
     </div>
   );
