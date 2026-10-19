@@ -1,4 +1,4 @@
-import { LogIn } from "lucide-react";
+import { LogIn, RefreshCw } from "lucide-react";
 import { useEvents } from "@/application/events";
 import { useMyRegistrations } from "@/application/registrations";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities";
@@ -16,10 +16,21 @@ import { isRegistrationOpen } from "@/ui/pages/participant/dashboard-data";
 import { RegistrationHelpVideos } from "@/ui/pages/participant/RegistrationHelpVideos";
 
 export function DashboardPage() {
-  const { isAuthenticated, login, register } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, login, register } = useAuth();
   const regs = useMyRegistrations(isAuthenticated);
   const events = useEvents(isAuthenticated);
   const now = useCurrentTime();
+
+  if (isAuthLoading || (isAuthenticated && regs.isLoading)) {
+    return (
+      <RegistrationLayout dashboardTheme>
+        <div className="space-y-3">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      </RegistrationLayout>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -48,13 +59,19 @@ export function DashboardPage() {
     );
   }
 
-  if (regs.isLoading) {
+  if (regs.isError) {
     return (
       <RegistrationLayout dashboardTheme>
-        <div className="space-y-3">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
+        <EmptyState
+          icon={RefreshCw}
+          title="Не успяхме да заредим таблото"
+          description="Регистрациите и събитията не са налични в момента. Опитайте отново."
+          action={
+            <Button onClick={() => void Promise.all([events.refetch(), regs.refetch()])}>
+              Опитай отново
+            </Button>
+          }
+        />
       </RegistrationLayout>
     );
   }

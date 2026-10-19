@@ -1,8 +1,7 @@
 import { useLogto } from "@logto/react";
 import { useContext } from "react";
+import { rememberPostLoginRedirect } from "@/infrastructure/auth/postLoginRedirect";
 import { AuthReadinessContext } from "./authReadiness";
-
-const RETURN_KEY = "postLoginRedirect";
 
 /**
  * Auth wrapper over the Logto SDK that remembers where to return after sign-in.
@@ -22,20 +21,14 @@ export function useAuth() {
   const isLoading = !initialReady || (isAuthenticated && hasRefreshToken === null);
   const canUseApi = isAuthenticated && hasRefreshToken === true;
 
-  const rememberReturnTo = (returnTo?: string) => {
-    const target =
-      returnTo ?? window.location.pathname + window.location.search;
-    sessionStorage.setItem(RETURN_KEY, target);
-  };
-
   const login = (returnTo?: string) => {
-    rememberReturnTo(returnTo);
-    signIn(`${window.location.origin}/callback`);
+    rememberPostLoginRedirect(returnTo);
+    return signIn(`${window.location.origin}/callback`);
   };
 
   const register = (returnTo?: string) => {
-    rememberReturnTo(returnTo);
-    signIn({
+    rememberPostLoginRedirect(returnTo);
+    return signIn({
       redirectUri: `${window.location.origin}/callback`,
       firstScreen: "register",
     });
@@ -44,11 +37,4 @@ export function useAuth() {
   const logout = () => signOut(window.location.origin);
 
   return { isAuthenticated: canUseApi, isLoading, login, register, logout };
-}
-
-/** Reads and clears the stashed post-login destination. */
-export function takePostLoginRedirect(): string {
-  const target = sessionStorage.getItem(RETURN_KEY) ?? "/";
-  sessionStorage.removeItem(RETURN_KEY);
-  return target;
 }

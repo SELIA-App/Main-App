@@ -35,6 +35,22 @@ come from the backend's exported `ApiType` — a committed declaration in
 (`AuthBridge` in `App.tsx`), so the domain/data layers stay framework-agnostic.
 (Logto's own Account API is reached separately via `logtoAccountClient`.)
 
+When Logto rejects token renewal as unauthorized, or the backend returns 401,
+the app replaces protected content with a session-expired screen. Its sign-in action
+remembers the current path, query, and hash for the callback redirect. The
+TanStack Query cache is cleared so stale private data is not shown after
+reauthentication. A successful Logto callback clears the expired state before
+returning to that path. If the sign-in redirect cannot start or its callback is
+invalid, interrupted, or stale, the user gets a plain-language retry screen
+instead of an endless loading state. Redirect storage failures safely fall back
+to the app home page. Access-token acquisition is serialized across resources
+and, where browser Web Locks are available, across tabs so Logto refresh-token
+rotation cannot make concurrent calls invalidate each other. If Logto cannot
+issue a token because of a temporary failure, the app stops the API request
+before it can be mistaken for an expired session. Other API failures remain page-level errors; the
+participant dashboard and registration detail never interpret a failed request
+as empty data.
+
 ## Run
 
 Prereqs: the backend running (`cd ../backend && bun run dev`) and Logto up
