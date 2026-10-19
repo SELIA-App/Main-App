@@ -1,17 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { Check, ChevronDown, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { normalizeSearchText } from '@/ui/lib/searchText';
+import { createSearchIndex } from '@/ui/lib/searchText';
 import { Badge } from '@/ui/components/ui/badge';
 import { Button } from '@/ui/components/ui/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList
-} from '@/ui/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/components/ui/popover';
 
 export interface ComboboxOption {
@@ -40,9 +34,7 @@ export function Combobox({
   emptyText = 'Няма резултати.',
   disabled,
   className,
-  popoverClassName,
-  maxItems,
-  moreHint = 'Не намираш търсеното? Започни да пишеш.'
+  popoverClassName
 }: {
   options: ComboboxOption[];
   value?: string;
@@ -53,31 +45,10 @@ export function Combobox({
   disabled?: boolean;
   className?: string;
   popoverClassName?: string;
-  maxItems?: number;
-  /**
-   * Shown under the list when, without a search, only the first `maxItems`
-   * options fit — so people know theirs may be among the hidden ones.
-   */
-  moreHint?: string;
 }) {
-  const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
 
   const selected = useMemo(() => options.find(o => o.value === value), [options, value]);
-
-  const isSearching = normalizeSearchText(search).length > 0;
-  const matchingOptions = useMemo(() => {
-    const query = normalizeSearchText(search);
-    return query.length === 0
-      ? options
-      : options.filter(option =>
-          [option.label, ...(option.keywords ?? [])].some(text =>
-            normalizeSearchText(text).includes(query)
-          )
-        );
-  }, [search, options]);
-  const filteredOptions = matchingOptions.slice(0, maxItems ?? 10);
-  const hiddenCount = matchingOptions.length - filteredOptions.length;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -102,43 +73,177 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent align='start' className={cn('w-[var(--radix-popover-trigger-width)] p-0', popoverClassName)}>
-        <Command shouldFilter={false} label={searchPlaceholder}>
-          <CommandInput
-            aria-label={searchPlaceholder}
-            placeholder={searchPlaceholder}
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList>
-            {filteredOptions.length === 0 ? (
-              <CommandEmpty>{emptyText}</CommandEmpty>
-            ) : (
-              <CommandGroup>
-                {filteredOptions.map(o => (
-                  <CommandItem
-                    key={o.value}
-                    value={o.label}
-                    onSelect={() => {
-                      onChange(o.value);
-                      setOpen(false);
-                    }}>
-                    <Check className={cn('mr-2 size-4', o.value === value ? 'opacity-100' : 'opacity-0')} />
-                    <span className='min-w-0 flex-1 whitespace-normal break-words'>{o.label}</span>
-                    {o.badge && <OptionBadge text={o.badge} />}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-          {/* Outside the scrolling list so it stays visible. */}
-          {hiddenCount > 0 && (
-            <p role='note' className='border-t px-3 py-2 text-xs text-muted-foreground'>
-              Показани са {filteredOptions.length} от {matchingOptions.length}.{' '}
-              {isSearching ? 'Уточни търсенето.' : moreHint}
-            </p>
-          )}
-        </Command>
+        <ComboboxPanel
+          options={options}
+          value={value}
+          searchPlaceholder={searchPlaceholder}
+          emptyText={emptyText}
+          onSelect={v => {
+            onChange(v);
+            setOpen(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The search box and the virtualized option list. Mounted only while the
+ * popover is open, so each opening starts with an empty search and the list
+ * scrolled to the current value.
+ */
+function ComboboxPanel({
+  options,
+  value,
+  searchPlaceholder,
+  emptyText,
+  onSelect
+}: {
+  options: ComboboxOption[];
+  value?: string;
+  searchPlaceholder: string;
+  emptyText: string;
+  onSelect: (value: string) => void;
+}) {
+  const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [search, setSearch] = useState('');
+  // Typing stays responsive; the list catches up when React has time.
+  const query = useDeferredValue(search);
+
+  const searchOptions = useMemo(
+    () => createSearchIndex(options, o => [o.label, ...(o.keywords ?? [])]),
+    [options]
+  );
+  const matches = useMemo(() => searchOptions(query), [searchOptions, query]);
+
+  const [active, setActive] = useState(() => Math.max(0, options.findIndex(o => o.value === value)));
+
+  const virtualizer = useVirtualizer({
+    count: matches.length,
+    getScrollElement: () => listRef.current,
+    // Labels may wrap, so rows are measured; this is a one-line row.
+    estimateSize: () => 32,
+    overscan: 8,
+    paddingStart: 4,
+    paddingEnd: 4,
+    scrollPaddingStart: 4,
+    scrollPaddingEnd: 4,
+    // Measuring rows from inside React's commit otherwise warns under React 19.
+    useFlushSync: false
+  });
+
+  useLayoutEffect(() => {
+    if (active > 0) virtualizer.scrollToIndex(active, { align: 'center' });
+    // Only on opening; later moves scroll from the key handler.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A new search starts from the first match, at the top of the list.
+  const lastQuery = useRef(query);
+  useEffect(() => {
+    if (lastQuery.current === query) return;
+    lastQuery.current = query;
+    setActive(0);
+    virtualizer.scrollToOffset(0);
+  }, [query, virtualizer]);
+
+  const moveTo = (index: number) => {
+    if (matches.length === 0) return;
+    const next = Math.min(Math.max(index, 0), matches.length - 1);
+    setActive(next);
+    virtualizer.scrollToIndex(next);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    switch (event.key) {
+      case 'ArrowDown':
+        moveTo(active + 1);
+        break;
+      case 'ArrowUp':
+        moveTo(active - 1);
+        break;
+      case 'Home':
+        moveTo(0);
+        break;
+      case 'End':
+        moveTo(matches.length - 1);
+        break;
+      case 'Enter':
+        // Never let Enter submit the surrounding form.
+        if (matches[active]) onSelect(matches[active].value);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+
+  const activeOption = matches[active];
+
+  return (
+    <div
+      data-slot='command'
+      className='flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground'>
+      <div className='flex h-9 items-center gap-2 border-b px-3'>
+        <SearchIcon className='size-4 shrink-0 opacity-50' />
+        <input
+          data-slot='command-input'
+          role='combobox'
+          aria-expanded
+          aria-controls={listId}
+          aria-autocomplete='list'
+          aria-activedescendant={activeOption ? `${listId}-${active}` : undefined}
+          aria-label={searchPlaceholder}
+          placeholder={searchPlaceholder}
+          autoComplete='off'
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          onKeyDown={onKeyDown}
+          className='flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground'
+        />
+      </div>
+      <div
+        ref={listRef}
+        id={listId}
+        role='listbox'
+        aria-label={searchPlaceholder}
+        className='max-h-[300px] overflow-x-hidden overflow-y-auto'>
+        {matches.length === 0 ? (
+          <p className='py-6 text-center text-sm'>{emptyText}</p>
+        ) : (
+          <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map(row => {
+              const o = matches[row.index];
+              const isActive = row.index === active;
+              return (
+                <div
+                  key={o.value}
+                  ref={virtualizer.measureElement}
+                  data-index={row.index}
+                  id={`${listId}-${row.index}`}
+                  role='option'
+                  aria-selected={isActive}
+                  aria-setsize={matches.length}
+                  aria-posinset={row.index + 1}
+                  data-slot='command-item'
+                  data-selected={isActive}
+                  // Keep focus in the search box.
+                  onMouseDown={e => e.preventDefault()}
+                  onMouseMove={() => !isActive && setActive(row.index)}
+                  onClick={() => onSelect(o.value)}
+                  style={{ transform: `translateY(${row.start}px)` }}
+                  className="absolute inset-x-1 top-0 flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground">
+                  <Check className={cn('mr-2 size-4', o.value === value ? 'opacity-100' : 'opacity-0')} />
+                  <span className='min-w-0 flex-1 whitespace-normal break-words'>{o.label}</span>
+                  {o.badge && <OptionBadge text={o.badge} />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

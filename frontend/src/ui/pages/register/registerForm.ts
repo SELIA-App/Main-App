@@ -579,7 +579,6 @@ export const getRegistrationFormFields = (
           isCombobox: true,
           placeholder: cities.isLoading ? 'Зареждане…' : 'Изберете училище…',
           searchPlaceholder: 'Търсене на училище…',
-          moreHint: 'Не намираш своето училище? Започни да пишеш името или краткото му име.',
           options: (schools.data ?? []).map(school => schoolOption(school))
         },
         {
