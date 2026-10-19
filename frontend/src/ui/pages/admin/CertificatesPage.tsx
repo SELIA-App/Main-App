@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -15,10 +16,11 @@ import {
 } from "@/core/entities";
 import type { AdminRegistrationUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
-import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -54,7 +56,7 @@ interface Filters {
 }
 
 const SELECT =
-  "rounded-md border border-input bg-background px-2 py-2 text-sm";
+  "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-auto sm:max-w-56";
 
 function haystack(r: Row): string {
   const pp = r.p.participant;
@@ -195,9 +197,7 @@ export function CertificatesPage() {
   const writtenCount = all.filter(
     (r) => r.p.registration.certificateWritten,
   ).length;
-  const activeFilterCount = Object.entries(filters).filter(
-    ([k, v]) => k !== "search" && v,
-  ).length;
+  const hasFilters = Object.values(filters).some(Boolean);
 
   const cities = uniqueSorted(all.map((r) => r.city).filter(Boolean));
   const grades = uniqueSorted(
@@ -225,6 +225,7 @@ export function CertificatesPage() {
     {
       id: "code",
       header: "ИД",
+      size: 90,
       accessorFn: (r) => r.p.registration.code,
       cell: ({ row }) => (
         <span className="font-mono tabular-nums">
@@ -240,12 +241,13 @@ export function CertificatesPage() {
         <span className="font-medium">{row.original.name}</span>
       ),
     },
-    { id: "grade", header: "КЛАС", accessorFn: (r) => r.grade ?? "" },
-    { id: "city", header: "ГРАД", accessorFn: (r) => r.city || "—" },
+    { id: "grade", header: "КЛАС", size: 80, accessorFn: (r) => r.grade ?? "" },
+    { id: "city", header: "ГРАД", size: 140, accessorFn: (r) => r.city || "—" },
     { id: "school", header: "УЧИЛИЩЕ", accessorFn: (r) => r.school || "—" },
     {
       id: "category",
       header: "КАТЕГОРИЯ",
+      size: 170,
       accessorFn: (r) => r.category,
       cell: ({ row }) => (
         <div className="leading-tight">
@@ -261,6 +263,7 @@ export function CertificatesPage() {
     {
       id: "rank",
       header: "КЛАСИРАНЕ",
+      size: 130,
       // Unranked sorts last in ascending order.
       accessorFn: (r) => r.rank ?? Number.MAX_SAFE_INTEGER,
       cell: ({ row }) =>
@@ -282,6 +285,7 @@ export function CertificatesPage() {
     {
       id: "handwritten",
       header: "РЪКОПИСЕН",
+      size: 125,
       accessorFn: (r) => r.p.registration.handwrittenCertificate,
       cell: ({ row }) => {
         const reg = row.original.p.registration;
@@ -301,6 +305,7 @@ export function CertificatesPage() {
     {
       id: "written",
       header: "НАПИСАН",
+      size: 115,
       accessorFn: (r) => r.p.registration.certificateWritten,
       cell: ({ row }) => {
         const reg = row.original.p.registration;
@@ -332,120 +337,134 @@ export function CertificatesPage() {
         }
       />
 
-      <FilterBar
-        search={filters.search ?? ""}
-        onSearchChange={(search) => set({ search })}
-        searchPlaceholder="Търсене по ИД, име, град, училище, категория…"
-        onClear={() => setFilters({})}
-        activeFilterCount={activeFilterCount}
-      >
-        <select
-          className={SELECT}
-          aria-label="Категория"
-          value={filters.categoryId ?? ""}
-          onChange={(e) =>
-            set({ categoryId: e.target.value || undefined, subcategoryId: undefined })
-          }
-        >
-          <option value="">Всички категории</option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={filters.search ?? ""}
+            onChange={(e) => set({ search: e.target.value })}
+            placeholder="Търсене по ИД, име, град, училище, категория…"
+            className="pl-9"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className={SELECT}
+            aria-label="Категория"
+            value={filters.categoryId ?? ""}
+            onChange={(e) =>
+              set({ categoryId: e.target.value || undefined, subcategoryId: undefined })
+            }
+          >
+            <option value="">Всички категории</option>
+            {(categories.data ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Подкатегория"
-          value={filters.subcategoryId ?? ""}
-          disabled={subcategoryOptions.length === 0}
-          onChange={(e) => set({ subcategoryId: e.target.value || undefined })}
-        >
-          <option value="">Всички подкатегории</option>
-          {subcategoryOptions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Подкатегория"
+            value={filters.subcategoryId ?? ""}
+            disabled={subcategoryOptions.length === 0}
+            onChange={(e) => set({ subcategoryId: e.target.value || undefined })}
+          >
+            <option value="">Всички подкатегории</option>
+            {subcategoryOptions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Клас"
-          value={filters.grade ?? ""}
-          onChange={(e) => set({ grade: e.target.value || undefined })}
-        >
-          <option value="">Всички класове</option>
-          {grades.map((g) => (
-            <option key={g} value={g}>
-              {g} клас
-            </option>
-          ))}
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Клас"
+            value={filters.grade ?? ""}
+            onChange={(e) => set({ grade: e.target.value || undefined })}
+          >
+            <option value="">Всички класове</option>
+            {grades.map((g) => (
+              <option key={g} value={g}>
+                {g} клас
+              </option>
+            ))}
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Класиране"
-          value={filters.ranking ?? ""}
-          onChange={(e) => set({ ranking: e.target.value || undefined })}
-        >
-          <option value="">Всяко класиране</option>
-          <option value="top">Отличени</option>
-          <option value="ranked">С класиране</option>
-          <option value="unranked">Без класиране</option>
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Класиране"
+            value={filters.ranking ?? ""}
+            onChange={(e) => set({ ranking: e.target.value || undefined })}
+          >
+            <option value="">Всяко класиране</option>
+            <option value="top">Отличени</option>
+            <option value="ranked">С класиране</option>
+            <option value="unranked">Без класиране</option>
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Град"
-          value={filters.city ?? ""}
-          onChange={(e) => set({ city: e.target.value || undefined })}
-        >
-          <option value="">Всички градове</option>
-          {cities.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Град"
+            value={filters.city ?? ""}
+            onChange={(e) => set({ city: e.target.value || undefined })}
+          >
+            <option value="">Всички градове</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Училище"
-          value={filters.schoolId ?? ""}
-          onChange={(e) => set({ schoolId: e.target.value || undefined })}
-        >
-          <option value="">Всички училища</option>
-          {schoolOptions.map(([name, id]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Училище"
+            value={filters.schoolId ?? ""}
+            onChange={(e) => set({ schoolId: e.target.value || undefined })}
+          >
+            <option value="">Всички училища</option>
+            {schoolOptions.map(([name, id]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Написан сертификат"
-          value={filters.written ?? ""}
-          onChange={(e) => set({ written: e.target.value || undefined })}
-        >
-          <option value="">Написан: всички</option>
-          <option value="no">Ненаписани</option>
-          <option value="yes">Написани</option>
-        </select>
+          <select
+            className={SELECT}
+            aria-label="Написан сертификат"
+            value={filters.written ?? ""}
+            onChange={(e) => set({ written: e.target.value || undefined })}
+          >
+            <option value="">Написан: всички</option>
+            <option value="no">Ненаписани</option>
+            <option value="yes">Написани</option>
+          </select>
 
-        <select
-          className={SELECT}
-          aria-label="Ръкописен сертификат"
-          value={filters.handwritten ?? ""}
-          onChange={(e) => set({ handwritten: e.target.value || undefined })}
-        >
-          <option value="">Ръкописен: всички</option>
-          <option value="yes">Ръкописни</option>
-          <option value="no">Неръкописни</option>
-        </select>
-      </FilterBar>
+          <select
+            className={SELECT}
+            aria-label="Ръкописен сертификат"
+            value={filters.handwritten ?? ""}
+            onChange={(e) => set({ handwritten: e.target.value || undefined })}
+          >
+            <option value="">Ръкописен: всички</option>
+            <option value="yes">Ръкописни</option>
+            <option value="no">Неръкописни</option>
+          </select>
+          {hasFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilters({})}
+            >
+              <X /> Изчисти
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       {participants.isLoading ? (
         <Skeleton className="h-64 w-full" />
