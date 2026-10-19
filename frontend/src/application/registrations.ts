@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import type {
   EventDto,
+  EventParticipant,
   RegistrationDto,
   RegistrationForm,
 } from "@/core/entities";
@@ -125,6 +126,45 @@ export function useAdminUpdateRegistration(eventId: string) {
       gateways.registrations.adminUpdate(vars.id, vars.input),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+  });
+}
+
+/**
+ * Admin: flip a registration's certificate flags. Optimistic and cache-patching
+ * rather than invalidating: the participant list resolves every Logto profile,
+ * so refetching it per checkbox click would make a 400-row worklist crawl.
+ */
+export function useSetCertificateFlags(eventId: string) {
+  const qc = useQueryClient();
+  const key = qk.participants(eventId);
+  const patch = (id: string, change: (r: RegistrationDto) => RegistrationDto) =>
+    qc.setQueryData<EventParticipant[]>(key, (rows) =>
+      rows?.map((p) =>
+        p.registration.id === id
+          ? { ...p, registration: change(p.registration) }
+          : p,
+      ),
+    );
+  return useMutation({
+    mutationFn: (vars: {
+      id: string;
+      input: Pick<
+        AdminRegistrationUpdate,
+        "certificateWritten" | "handwrittenCertificate"
+      >;
+    }) => gateways.registrations.adminUpdate(vars.id, vars.input),
+    onMutate: async ({ id, input }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc
+        .getQueryData<EventParticipant[]>(key)
+        ?.find((p) => p.registration.id === id)?.registration;
+      patch(id, (r) => ({ ...r, ...input }));
+      return { previous };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.previous) patch(id, () => context.previous!);
+    },
+    onSuccess: (registration) => patch(registration.id, () => registration),
   });
 }
 
