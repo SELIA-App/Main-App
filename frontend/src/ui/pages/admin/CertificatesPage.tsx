@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
@@ -19,9 +19,18 @@ import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Combobox } from "@/ui/components/ui/combobox";
 import { Input } from "@/ui/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { cn } from "@/lib/utils";
 
 interface Row {
   p: EventParticipant;
@@ -50,12 +59,83 @@ interface Filters {
   ranking?: string;
   /** `yes` | `no` */
   written?: string;
-  /** `yes` | `no` */
+  /** `yes` only — the chip narrows to handwritten certificates. */
   handwritten?: string;
 }
 
-const SELECT =
-  "h-9 w-full min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm";
+/** Radix Select can't hold an empty value, so "no filter" gets a sentinel. */
+const ALL = "__all__";
+
+function FilterSelect({
+  label,
+  allLabel,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  allLabel: string;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <Select
+      value={value ?? ALL}
+      onValueChange={(v) => onChange(v === ALL ? undefined : v)}
+      disabled={options.length === 0}
+    >
+      <SelectTrigger className="w-full" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>{allLabel}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Same chip look as the admin participants roster's status filter. */
+function FilterChip({
+  active,
+  count,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  count: number;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+        active
+          ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
+          : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+      )}
+    >
+      {children}
+      <span
+        className={cn(
+          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+          active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground",
+        )}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
 const RANK_BADGE =
   "inline-flex min-w-9 justify-center rounded-md px-2 py-0.5 text-base font-black tabular-nums";
@@ -193,6 +273,9 @@ export function CertificatesPage() {
   const rows = all.filter((r) => matches(r, filters));
   const writtenCount = all.filter(
     (r) => r.p.registration.certificateWritten,
+  ).length;
+  const handwrittenCount = all.filter(
+    (r) => r.p.registration.handwrittenCertificate,
   ).length;
   const hasFilters = Object.values(filters).some(Boolean);
 
@@ -368,116 +451,65 @@ export function CertificatesPage() {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <select
-          className={SELECT}
-          aria-label="Категория"
-          value={filters.categoryId ?? ""}
-          onChange={(e) =>
-            set({
-              categoryId: e.target.value || undefined,
-              subcategoryId: undefined,
-            })
-          }
-        >
-          <option value="">Всички категории</option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Подкатегория"
-          value={filters.subcategoryId ?? ""}
-          disabled={subcategoryOptions.length === 0}
-          onChange={(e) => set({ subcategoryId: e.target.value || undefined })}
-        >
-          <option value="">Всички подкатегории</option>
-          {subcategoryOptions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Клас"
-          value={filters.grade ?? ""}
-          onChange={(e) => set({ grade: e.target.value || undefined })}
-        >
-          <option value="">Всички класове</option>
-          {grades.map((g) => (
-            <option key={g} value={g}>
-              {g} клас
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Класиране"
-          value={filters.ranking ?? ""}
-          onChange={(e) => set({ ranking: e.target.value || undefined })}
-        >
-          <option value="">Всяко класиране</option>
-          <option value="top">Отличени</option>
-          <option value="ranked">С класиране</option>
-          <option value="unranked">Без класиране</option>
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Град"
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+        <FilterSelect
+          label="Категория"
+          allLabel="Всички категории"
+          value={filters.categoryId}
+          onChange={(categoryId) => set({ categoryId, subcategoryId: undefined })}
+          options={(categories.data ?? []).map((c) => ({
+            value: c.id,
+            label: c.name,
+          }))}
+        />
+        <FilterSelect
+          label="Подкатегория"
+          allLabel="Всички подкатегории"
+          value={filters.subcategoryId}
+          onChange={(subcategoryId) => set({ subcategoryId })}
+          options={subcategoryOptions.map((s) => ({
+            value: s.id,
+            label: s.name,
+          }))}
+        />
+        <FilterSelect
+          label="Клас"
+          allLabel="Всички класове"
+          value={filters.grade}
+          onChange={(grade) => set({ grade })}
+          options={grades.map((g) => ({ value: String(g), label: `${g} клас` }))}
+        />
+        <FilterSelect
+          label="Класиране"
+          allLabel="Всяко класиране"
+          value={filters.ranking}
+          onChange={(ranking) => set({ ranking })}
+          options={[
+            { value: "top", label: "Отличени" },
+            { value: "ranked", label: "С класиране" },
+            { value: "unranked", label: "Без класиране" },
+          ]}
+        />
+        <Combobox
           value={filters.city ?? ""}
-          onChange={(e) => set({ city: e.target.value || undefined })}
-        >
-          <option value="">Всички градове</option>
-          {cities.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Училище"
+          onChange={(city) => set({ city: city || undefined })}
+          placeholder="Всички градове"
+          searchPlaceholder="Търсене на град…"
+          options={[
+            { value: "", label: "Всички градове" },
+            ...cities.map((c) => ({ value: c, label: c })),
+          ]}
+        />
+        <Combobox
           value={filters.schoolId ?? ""}
-          onChange={(e) => set({ schoolId: e.target.value || undefined })}
-        >
-          <option value="">Всички училища</option>
-          {schoolOptions.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Написан сертификат"
-          value={filters.written ?? ""}
-          onChange={(e) => set({ written: e.target.value || undefined })}
-        >
-          <option value="">Написани и ненаписани</option>
-          <option value="no">Само ненаписани</option>
-          <option value="yes">Само написани</option>
-        </select>
-
-        <select
-          className={SELECT}
-          aria-label="Ръкописен сертификат"
-          value={filters.handwritten ?? ""}
-          onChange={(e) => set({ handwritten: e.target.value || undefined })}
-        >
-          <option value="">Ръкописни и печатни</option>
-          <option value="yes">Само ръкописни</option>
-          <option value="no">Само печатни</option>
-        </select>
+          onChange={(schoolId) => set({ schoolId: schoolId || undefined })}
+          placeholder="Всички училища"
+          searchPlaceholder="Търсене на училище…"
+          options={[
+            { value: "", label: "Всички училища" },
+            ...schoolOptions.map(([id, name]) => ({ value: id, label: name })),
+          ]}
+        />
       </div>
 
       {participants.isLoading ? (
@@ -488,19 +520,56 @@ export function CertificatesPage() {
         </p>
       ) : (
         <>
-          <div className="flex h-8 items-center justify-between text-sm text-muted-foreground">
-            <span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <FilterChip
+              active={!filters.written}
+              count={all.length}
+              onClick={() => set({ written: undefined })}
+            >
+              Всички
+            </FilterChip>
+            <FilterChip
+              active={filters.written === "no"}
+              count={all.length - writtenCount}
+              onClick={() =>
+                set({ written: filters.written === "no" ? undefined : "no" })
+              }
+            >
+              Ненаписани
+            </FilterChip>
+            <FilterChip
+              active={filters.written === "yes"}
+              count={writtenCount}
+              onClick={() =>
+                set({ written: filters.written === "yes" ? undefined : "yes" })
+              }
+            >
+              Написани
+            </FilterChip>
+            <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+            <FilterChip
+              active={filters.handwritten === "yes"}
+              count={handwrittenCount}
+              onClick={() =>
+                set({
+                  handwritten: filters.handwritten === "yes" ? undefined : "yes",
+                })
+              }
+            >
+              Ръкописни
+            </FilterChip>
+            <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Показани {rows.length} от {all.length}
+              {hasFilters ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFilters({})}
+                >
+                  <X /> Изчисти
+                </Button>
+              ) : null}
             </span>
-            {hasFilters ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setFilters({})}
-              >
-                <X /> Изчисти филтрите
-              </Button>
-            ) : null}
           </div>
           <OpsTable
             columns={columns}
