@@ -7,6 +7,12 @@ import { BirthdayField } from '@/ui/components/BirthdayField';
 import { Input } from '@/ui/components/ui/input';
 import type { ComponentType } from 'react';
 
+/**
+ * Select fields with more options than this render as the virtualized,
+ * searchable combobox: a plain select mounts every option and slows down.
+ */
+const LONG_SELECT_OPTIONS = 50;
+
 export const FormFieldType = {
   Group: 'group',
   Text: 'text',
@@ -222,7 +228,7 @@ export function FormFromField<T extends Record<string, any>>({
               />
             </FormControl>
           ) : field.type === FormFieldType.Select ? (
-            field.isCombobox ? (
+            field.isCombobox || field.options.length > LONG_SELECT_OPTIONS ? (
               <FormControl>
                 <Combobox
                   value={f.value ?? ''}

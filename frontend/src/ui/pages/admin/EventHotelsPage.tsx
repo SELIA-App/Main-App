@@ -17,6 +17,7 @@ import { useMe } from "@/application/me";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { Button } from "@/ui/components/ui/button";
+import { Combobox } from "@/ui/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -385,18 +386,14 @@ function EventHotelDialog({
               <Label htmlFor="event-hotel-hotel">
                 Хотел <span className="text-destructive">*</span>
               </Label>
-              <Select value={hotelId} onValueChange={setHotelId}>
-                <SelectTrigger id="event-hotel-hotel" className="w-full">
-                  <SelectValue placeholder="Изберете от справочника" />
-                </SelectTrigger>
-                <SelectContent>
-                  {available.map((h) => (
-                    <SelectItem key={h.id} value={h.id}>
-                      {h.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Combobox
+                id="event-hotel-hotel"
+                value={hotelId}
+                onChange={setHotelId}
+                placeholder="Изберете от справочника"
+                searchPlaceholder="Търсене на хотел…"
+                options={available.map((h) => ({ value: h.id, label: h.name }))}
+              />
               {catalog.isSuccess && available.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   Всички хотели от справочника вече са добавени.{" "}

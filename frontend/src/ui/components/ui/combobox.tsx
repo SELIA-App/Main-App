@@ -34,7 +34,8 @@ export function Combobox({
   emptyText = 'Няма резултати.',
   disabled,
   className,
-  popoverClassName
+  popoverClassName,
+  id
 }: {
   options: ComboboxOption[];
   value?: string;
@@ -45,15 +46,19 @@ export function Combobox({
   disabled?: boolean;
   className?: string;
   popoverClassName?: string;
+  /** Put on the trigger, so a `<Label htmlFor>` can point at it. */
+  id?: string;
 }) {
   const [open, setOpen] = useState(false);
 
   const selected = useMemo(() => options.find(o => o.value === value), [options, value]);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal, so inside a dialog or sheet the list still scrolls and keeps focus.
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           type='button'
           variant='outline'
           role='combobox'
