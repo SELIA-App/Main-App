@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
+  Award,
   BarChart3,
   Bus,
   ClipboardCheck,
@@ -43,6 +44,7 @@ const TABS: {
   { to: "/admin/events/$eventSlug/scoring", label: "Оценяване", icon: SlidersHorizontal },
   { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
+  { to: "/admin/events/$eventSlug/certificates", label: "Сертификати", icon: Award },
   { to: "/admin/events/$eventSlug/transport", label: "Транспорт", icon: Bus },
   {
     to: "/admin/events/$eventSlug/hotels",

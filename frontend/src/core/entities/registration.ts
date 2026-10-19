@@ -97,6 +97,8 @@ export interface RegistrationDto {
   transportationOptions: TransportationOptions | null;
   accommodationType: AccommodationType | null;
   attended: boolean;
+  certificateWritten: boolean;
+  handwrittenCertificate: boolean;
   status: RegistrationStatus;
   cancellationReason: string | null;
   cancelledAt: string | null;

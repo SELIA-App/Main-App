@@ -134,6 +134,13 @@
       "when": 1791984784981,
       "tag": "0018_event_short_name",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792410723783,
+      "tag": "0019_certificate_flags",
+      "breakpoints": true
     }
   ]
 }

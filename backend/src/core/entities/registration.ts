@@ -223,6 +223,8 @@ export const registrationDataSchema = z.object({
   accommodationType: accommodationTypeSchema.nullable(),
   payment: paymentSchema.nullable(),
   attended: z.boolean(),
+  certificateWritten: z.boolean(),
+  handwrittenCertificate: z.boolean(),
   status: registrationStatusSchema,
   cancellationReason: z.string().nullable(),
   cancelledAt: z.date().nullable(),
@@ -557,6 +559,8 @@ export const updateRegistrationSchema = registrationFormBaseSchema
     // are always captured and cancelled rows cannot be reactivated by editing.
     status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
+    certificateWritten: z.boolean().optional(),
+    handwrittenCertificate: z.boolean().optional(),
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;

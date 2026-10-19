@@ -1,0 +1,2 @@
+ALTER TABLE "registrations" ADD COLUMN "certificate_written" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "registrations" ADD COLUMN "handwritten_certificate" boolean DEFAULT false NOT NULL;
