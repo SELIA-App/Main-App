@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Check, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
 import { useCategories } from "@/application/events";
@@ -16,8 +15,8 @@ import {
 import type { AdminRegistrationUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Button } from "@/ui/components/ui/button";
 import { Card, CardContent } from "@/ui/components/ui/card";
+import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -196,8 +195,11 @@ export function CertificatesPage() {
                   <th className="px-4 py-2 text-center font-medium">
                     Класиране
                   </th>
-                  <th className="px-4 py-2 font-medium">
-                    <span className="sr-only">Действия</span>
+                  <th className="px-4 py-2 text-center font-medium">
+                    Ръкописен
+                  </th>
+                  <th className="px-4 py-2 text-center font-medium">
+                    Написан
                   </th>
                 </tr>
               </thead>
@@ -224,45 +226,37 @@ export function CertificatesPage() {
                         {category}
                       </td>
                       <td className="px-4 py-2 text-center">
-                        <span className="inline-flex min-w-10 justify-center rounded-md bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] px-2 py-1 text-base font-black tabular-nums text-primary">
-                          {rank ?? "—"}
-                        </span>
+                        {rank === null ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <span className="inline-flex min-w-10 justify-center rounded-md bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] px-2 py-1 text-base font-black tabular-nums text-primary">
+                            {rank}
+                          </span>
+                        )}
                       </td>
-                      <td className="px-4 py-2">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant={
-                              r.handwrittenCertificate ? "default" : "outline"
-                            }
-                            disabled={pending}
-                            aria-pressed={r.handwrittenCertificate}
-                            onClick={() =>
-                              toggle(r.id, {
-                                handwrittenCertificate:
-                                  !r.handwrittenCertificate,
-                              })
-                            }
-                          >
-                            <PenLine /> Ръкописен
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant={
-                              r.certificateWritten ? "default" : "outline"
-                            }
-                            disabled={pending}
-                            aria-pressed={r.certificateWritten}
-                            onClick={() =>
-                              toggle(r.id, {
-                                certificateWritten: !r.certificateWritten,
-                              })
-                            }
-                          >
-                            <Check />{" "}
-                            {r.certificateWritten ? "Написан" : "Маркирай написан"}
-                          </Button>
-                        </div>
+                      <td className="px-4 py-2 text-center">
+                        <Checkbox
+                          className="size-5"
+                          aria-label={`Ръкописен сертификат за ${name}`}
+                          checked={r.handwrittenCertificate}
+                          disabled={pending}
+                          onCheckedChange={(checked) =>
+                            toggle(r.id, {
+                              handwrittenCertificate: checked === true,
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="px-4 py-2 text-center">
+                        <Checkbox
+                          className="size-5"
+                          aria-label={`Написан сертификат за ${name}`}
+                          checked={r.certificateWritten}
+                          disabled={pending}
+                          onCheckedChange={(checked) =>
+                            toggle(r.id, { certificateWritten: checked === true })
+                          }
+                        />
                       </td>
                     </tr>
                   );
