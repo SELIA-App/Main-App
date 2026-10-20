@@ -184,7 +184,6 @@ export const categories = pgTable(
     }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
-    scoreTemplate: jsonb("score_template").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -461,7 +460,6 @@ export const criteria = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     eventId: uuid("event_id")
-      .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     categoryId: uuid("category_id")
       .notNull()
