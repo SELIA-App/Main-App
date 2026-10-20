@@ -330,6 +330,12 @@ export const registrations = pgTable(
     accommodationType: accommodationType("accommodation_type"),
     payment: jsonb("payment").$type<Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo>>>(),
     attended: boolean("attended").notNull().default(false),
+    /** Staff marked the participant's certificate as written. */
+    certificateWritten: boolean("certificate_written").notNull().default(false),
+    /** The certificate must be written by hand (not printed). */
+    handwrittenCertificate: boolean("handwritten_certificate")
+      .notNull()
+      .default(false),
     status: registrationStatus("status").notNull().default("confirmed"),
     cancellationReason: text("cancellation_reason"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),

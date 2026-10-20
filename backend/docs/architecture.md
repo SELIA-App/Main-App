@@ -205,6 +205,15 @@ admin roster. An administrator-cancelled registration blocks future attempts
 for that participant and event in the registration use case. The admin
 participant projection includes both current and cancelled attempts.
 
+### Certificates
+
+Two staff flags on the registration back the admin console's Сертификати screen
+(`/admin/events/:slug/certificates`): `certificateWritten` (the certificate has
+been written) and `handwrittenCertificate` (it must be written by hand). Both are
+set through the staff edit `PATCH /registrations/:id` (`manage:registrations`),
+like `attended`. The screen's rank column is read from the category results
+endpoint, so it also needs `read:scores`.
+
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:

@@ -90,6 +90,8 @@ const mockRegistration: Registration = {
   accommodationType: "personal",
   payment: null,
   attended: false,
+  certificateWritten: false,
+  handwrittenCertificate: false,
   status: "confirmed",
   cancellationReason: null,
   cancelledAt: null,

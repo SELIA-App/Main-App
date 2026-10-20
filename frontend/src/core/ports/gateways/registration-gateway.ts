@@ -32,6 +32,8 @@ export type RegistrationUpdate = Omit<
 export type AdminRegistrationUpdate = RegistrationUpdate & {
   status?: Exclude<RegistrationDto["status"], "cancelled_by_participant" | "cancelled_by_admin">;
   attended?: boolean;
+  certificateWritten?: boolean;
+  handwrittenCertificate?: boolean;
 };
 
 export interface ExportColumnDto {
