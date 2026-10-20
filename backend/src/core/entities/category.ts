@@ -14,10 +14,8 @@ export const scoreCriterionSchema = z.object({
 export type ScoreCriterion = z.infer<typeof scoreCriterionSchema>;
 
 /** Structured scoring config for a category: a list of criteria (mixed auto/manual). */
-export const scoreTemplateSchema = z.object({
-  criteria: z.array(scoreCriterionSchema),
-});
-export type ScoreTemplate = z.infer<typeof scoreTemplateSchema>;
+export const criteriaSchema = z.array(scoreCriterionSchema);
+export type CriteriaTemplate = z.infer<typeof criteriaSchema>;
 
 export const categoryDataSchema = z.object({
   // A category is owned by a type (template) or an event (per-event copy).
@@ -25,19 +23,22 @@ export const categoryDataSchema = z.object({
   eventId: z.uuid().nullable(),
   name: z.string().min(1),
   slug: z.string().min(1),
-  scoreTemplate: scoreTemplateSchema.nullable(),
 });
 export type CategoryData = z.infer<typeof categoryDataSchema>;
 
-export const categorySchema = baseEntitySchema.merge(categoryDataSchema);
+export const categorySchema = categoryDataSchema.merge(baseEntitySchema);
 export type Category = z.infer<typeof categorySchema>;
+
+export const categoryWithCriteriaSchema = categorySchema.merge(z.object({
+  criteria: criteriaSchema
+}));
+export type CategoryWithCriteria = z.infer<typeof categoryWithCriteriaSchema>;
 
 export const createCategoryInputSchema = z.object({
   eventTypeId: z.uuid().nullish(),
   eventId: z.uuid().nullish(),
   name: z.string().min(1),
-  slug: z.string().min(1),
-  scoreTemplate: scoreTemplateSchema.nullish(),
+  slug: z.string().min(1)
 });
 export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
@@ -55,6 +56,6 @@ export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 /** Update-category request body (partial). Slug is regenerated from the name. */
 export const updateCategoryBodySchema = z.object({
   name: z.string().min(1).optional(),
-  scoreTemplate: scoreTemplateSchema.nullish(),
+  criteria: criteriaSchema
 });
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBodySchema>;

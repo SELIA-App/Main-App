@@ -10,7 +10,7 @@ import {
   useUpdateEventCategory,
 } from "@/application/categories";
 import { useCreateCategory } from "@/application/eventTypes";
-import type { CategoryDto, ScoreTemplate } from "@/core/entities";
+import type { CategoryDto } from "@/core/entities";
 import {
   Dialog,
   DialogContent,
@@ -47,7 +47,7 @@ function toDefaults(category?: CategoryDto | null): FormValues {
   return {
     name: category?.name ?? "",
     criteria:
-      category?.scoreTemplate?.criteria?.map((c) => ({
+      category?.criteria?.map((c) => ({
         label: c.label,
         maxPoints: c.maxPoints,
         computed: c.computed,
@@ -91,9 +91,6 @@ export function CategoryFormDialog({
 
   function onSubmit(values: FormValues) {
     const parsed = schema.parse(values);
-    const scoreTemplate: ScoreTemplate | null =
-      parsed.criteria.length > 0 ? { criteria: parsed.criteria } : null;
-    const payload = { name: parsed.name, scoreTemplate };
     const onDone = () => {
       toast.success(editing ? "Категорията е обновена" : "Категорията е създадена");
       onOpenChange(false);
@@ -101,9 +98,9 @@ export function CategoryFormDialog({
     const onError = (e: unknown) =>
       toast.error(e instanceof Error ? e.message : "Възникна неочаквана грешка");
     if (category) {
-      update.mutate({ id: category.id, input: payload }, { onSuccess: onDone, onError });
+      update.mutate({ id: category.id, input: parsed }, { onSuccess: onDone, onError });
     } else {
-      create.mutate(payload, { onSuccess: onDone, onError });
+      create.mutate(parsed, { onSuccess: onDone, onError });
     }
   }
 

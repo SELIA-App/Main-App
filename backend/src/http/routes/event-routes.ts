@@ -11,7 +11,7 @@ import { listOpenEventsFn } from "../../app/event/listOpenEventsFn";
 import { updateEventFn } from "../../app/event/updateEventFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
-  categorySchema,
+  categoryWithCriteriaSchema,
   createCategoryBodySchema,
   createEventBodySchema,
   deleteEventBodySchema,
@@ -121,7 +121,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope("Categories", "categories", z.array(categorySchema)),
+            200: envelope("Categories", "categories", z.array(categoryWithCriteriaSchema)),
             400: errors[400]("Invalid route parameters"),
             401: errors[401](),
           },
@@ -132,7 +132,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           const { eventId } = c.req.valid("param");
           const categories = await listCategoriesByEventFn(
             { eventId },
-            { categoryRepository: dependencies.categoryRepository },
+            dependencies,
           );
           return c.json({ categories });
         },
@@ -302,7 +302,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            201: envelope("Created category", "category", categorySchema),
+            201: envelope("Created category", "category", categoryWithCriteriaSchema),
             400: errors[400](),
             401: errors[401](),
             403: errors[403](),

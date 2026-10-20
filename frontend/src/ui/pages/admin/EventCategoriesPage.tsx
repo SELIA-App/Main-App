@@ -117,7 +117,7 @@ function EventCategoryCard({
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">
           {category.name}
-          {category.scoreTemplate ? (
+          {category.criteria?.length ? (
             <Badge className="ml-2 bg-brand-purple">оценяване</Badge>
           ) : null}
         </CardTitle>

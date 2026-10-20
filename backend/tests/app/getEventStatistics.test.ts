@@ -42,7 +42,6 @@ const category = (id: string, name: string, owner = EVENT_ID): Category =>
     eventTypeId: owner ? null : "type-1",
     name,
     slug: name.toLocaleLowerCase(),
-    scoreTemplate: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   }) as Category;

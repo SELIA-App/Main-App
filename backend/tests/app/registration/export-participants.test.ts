@@ -181,7 +181,6 @@ function createMockDeps(
           name: "Програмиране",
           eventTypeId: null,
           eventId: mockEvent.id,
-          scoreTemplate: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         },

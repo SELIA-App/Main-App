@@ -2,6 +2,7 @@ import type {
   CategoryRepository,
   Criterion,
   CriterionRepository,
+  ScoreCriterion,
   ScoreRepository,
 } from "../../core";
 import { CriterionHasScoresError } from "./criteriaFns";
@@ -13,37 +14,24 @@ interface Deps {
 }
 
 /**
- * Bridge between the admin-facing `category.scoreTemplate` (a JSON list of
- * criteria, edited in Catalog) and the relational `criteria` rows the scoring
- * engine reads. Idempotently reconciles the event+category criteria to match the
- * category's template — matched by label — creating/updating/removing rows, then
- * returns the current criteria.
- *
  * Criterion identity is the label within an (event, category). Renaming a label
  * is treated as remove+add (its scores are dropped by cascade); adjusting points
  * or the auto/jury flag preserves the row and its scores.
  */
-export async function syncEventCategoryCriteriaFn(
-  payload: { eventId: string; categoryId: string },
-  { categoryRepository, criterionRepository, scoreRepository }: Deps,
+export async function syncCriteriaFn(
+  { eventId, categoryId, criteria }: { eventId: string | null; categoryId: string; criteria: ScoreCriterion[] },
+  { criterionRepository, scoreRepository }: Deps,
 ): Promise<Criterion[]> {
-  const { eventId, categoryId } = payload;
-  const category = await categoryRepository.get(categoryId);
-
   const existing = await criterionRepository.listByEventCategory(
     eventId,
     categoryId,
   );
 
-  // No template = this category isn't managed via scoreTemplate; leave any
-  // existing criteria untouched (don't wipe rows created another way).
-  if (!category?.scoreTemplate) return existing;
-  const template = category.scoreTemplate.criteria;
   const byLabel = new Map(existing.map((c) => [c.name, c]));
-  const templateLabels = new Set(template.map((c) => c.label));
+  const templateLabels = new Set(criteria.map((c) => c.label));
 
   // Upsert each template criterion (keyed by label).
-  for (const [index, crit] of template.entries()) {
+  for (const [index, crit] of criteria.entries()) {
     const current = byLabel.get(crit.label);
     if (current) {
       if (

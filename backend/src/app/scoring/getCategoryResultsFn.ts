@@ -15,7 +15,6 @@ import {
   type SubcategoryRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 import { getTopNQualification } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
@@ -66,8 +65,7 @@ async function computeScopeResults(
 ): Promise<ScopeResults> {
   const { eventId, categoryId, subcategoryId } = scope;
 
-  // Bridge: reconcile criteria rows from the category's scoreTemplate first.
-  const all = await syncEventCategoryCriteriaFn({ eventId, categoryId }, deps);
+  const all = await deps.criterionRepository.listByEventCategory(eventId, categoryId);
   let criteria = all.filter((c) => c.subcategoryId === null);
   if (subcategoryId) {
     const sub = all.filter((c) => c.subcategoryId === subcategoryId);

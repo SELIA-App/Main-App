@@ -58,20 +58,13 @@ declare const createEventInputSchema: z.ZodObject<{
 type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
 declare const categorySchema: z.ZodObject<{
-    id: z.ZodString;
-    createdAt: z.ZodDate;
-    updatedAt: z.ZodDate;
     eventTypeId: z.ZodNullable<z.ZodUUID>;
     eventId: z.ZodNullable<z.ZodUUID>;
     name: z.ZodString;
     slug: z.ZodString;
-    scoreTemplate: z.ZodNullable<z.ZodObject<{
-        criteria: z.ZodArray<z.ZodObject<{
-            label: z.ZodString;
-            maxPoints: z.ZodNumber;
-            computed: z.ZodBoolean;
-        }, z.core.$strip>>;
-    }, z.core.$strip>>;
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
 }, z.core.$strip>;
 type Category = z.infer<typeof categorySchema>;
 declare const createCategoryInputSchema: z.ZodObject<{
@@ -79,13 +72,6 @@ declare const createCategoryInputSchema: z.ZodObject<{
     eventId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     name: z.ZodString;
     slug: z.ZodString;
-    scoreTemplate: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        criteria: z.ZodArray<z.ZodObject<{
-            label: z.ZodString;
-            maxPoints: z.ZodNumber;
-            computed: z.ZodBoolean;
-        }, z.core.$strip>>;
-    }, z.core.$strip>>>;
 }, z.core.$strip>;
 type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
@@ -466,7 +452,7 @@ declare const criterionSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
-    eventId: z.ZodUUID;
+    eventId: z.ZodNullable<z.ZodUUID>;
     categoryId: z.ZodUUID;
     subcategoryId: z.ZodNullable<z.ZodUUID>;
     phaseId: z.ZodNullable<z.ZodUUID>;
@@ -477,7 +463,7 @@ declare const criterionSchema: z.ZodObject<{
 }, z.core.$strip>;
 type Criterion = z.infer<typeof criterionSchema>;
 declare const createCriterionInputSchema: z.ZodObject<{
-    eventId: z.ZodUUID;
+    eventId: z.ZodNullable<z.ZodUUID>;
     categoryId: z.ZodUUID;
     subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     phaseId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
@@ -1395,8 +1381,8 @@ interface CategoryRepository extends GenericRepository<Category, CreateCategoryI
 }
 
 interface CriterionRepository extends GenericRepository<Criterion, CreateCriterionInput> {
-    listByEvent(eventId: string): Promise<Criterion[]>;
-    listByEventCategory(eventId: string, categoryId: string): Promise<Criterion[]>;
+    listByEvent(eventId: string | null): Promise<Criterion[]>;
+    listByEventCategory(eventId: string | null, categoryId: string): Promise<Criterion[]>;
 }
 
 interface EventRepository extends GenericRepository<Event, CreateEventInput> {
@@ -2137,20 +2123,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 categories: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -2163,13 +2147,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2178,20 +2155,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -2277,20 +2252,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 categories: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -2474,31 +2447,22 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name: string;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null | undefined;
                 };
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -2683,14 +2647,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                     name?: string | undefined;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2705,14 +2667,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                     name?: string | undefined;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2721,20 +2681,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -4791,7 +4749,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -4828,7 +4786,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -4884,7 +4842,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -5258,7 +5216,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -5333,7 +5291,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;

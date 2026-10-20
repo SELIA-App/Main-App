@@ -31,7 +31,7 @@ const ALL = "__all__";
 export function ResultsPage() {
   const { eventId } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
-  const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
+  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
 
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);

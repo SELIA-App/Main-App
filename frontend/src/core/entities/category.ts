@@ -8,10 +8,6 @@ export interface ScoreCriterion {
   computed: boolean;
 }
 
-export interface ScoreTemplate {
-  criteria: ScoreCriterion[];
-}
-
 export interface CategoryDto {
   id: string;
   // Owned by a type (default template) or an event (per-event copy) — one is set.
@@ -19,7 +15,7 @@ export interface CategoryDto {
   eventId: string | null;
   name: string;
   slug: string;
-  scoreTemplate: ScoreTemplate | null;
+  criteria: ScoreCriterion[];
   createdAt: string;
   updatedAt: string;
 }

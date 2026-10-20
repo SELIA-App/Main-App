@@ -41,7 +41,7 @@ const ALL_PHASES = "__all_phases__";
 export function EventScoringPage() {
   const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
-  const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
+  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
   const [importOpen, setImportOpen] = useState(false);
 
   return (
@@ -380,7 +380,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
   );
 }
 
-// ---- Read-only criteria summary (edited via the category scoreTemplate) ----
+// ---- Read-only criteria summary (edited via the category) ----
 
 function CriteriaSummaryCard({
   scored,
@@ -414,7 +414,7 @@ function CriteriaSummaryCard({
               <div key={c.id} className="rounded-md border p-4">
                 <div className="mb-2 font-medium">{c.name}</div>
                 <ul className="divide-y text-sm">
-                  {c.scoreTemplate!.criteria.map((crit, i) => (
+                  {(c.criteria ?? []).map((crit, i) => (
                     <li
                       key={i}
                       className="flex items-center justify-between py-2"

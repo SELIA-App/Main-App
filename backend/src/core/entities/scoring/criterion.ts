@@ -7,7 +7,7 @@ import { baseEntitySchema } from "../base";
  * (Git Gate / Moodle) rather than by jury members.
  */
 export const criterionDataSchema = z.object({
-  eventId: z.uuid(),
+  eventId: z.uuid().nullable(),
   categoryId: z.uuid(),
   subcategoryId: z.uuid().nullable(),
   phaseId: z.uuid().nullable(),
@@ -22,7 +22,7 @@ export const criterionSchema = baseEntitySchema.merge(criterionDataSchema);
 export type Criterion = z.infer<typeof criterionSchema>;
 
 export const createCriterionInputSchema = z.object({
-  eventId: z.uuid(),
+  eventId: z.uuid().nullable(),
   categoryId: z.uuid(),
   subcategoryId: z.uuid().nullish(),
   phaseId: z.uuid().nullish(),

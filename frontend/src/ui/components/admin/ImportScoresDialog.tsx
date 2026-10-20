@@ -44,7 +44,7 @@ export function ImportScoresDialog({
   const criteria = useMemo<AutomaticCriterionOption[]>(
     () =>
       categories.flatMap((category) =>
-        (category.scoreTemplate?.criteria ?? []).flatMap((criterion, index) =>
+        (category.criteria ?? []).flatMap((criterion, index) =>
           criterion.computed
             ? [
                 {

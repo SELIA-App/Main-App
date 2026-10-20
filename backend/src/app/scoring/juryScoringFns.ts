@@ -13,7 +13,6 @@ import {
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 import { getTopNQualification } from "./topNQualification";
 
 // --- Errors ------------------------------------------------------------------
@@ -117,11 +116,9 @@ async function resolveScope(
   if (!registration.categoryId) {
     throw new RegistrationNotScorableError();
   }
-  // Bridge: reconcile the criteria rows from the category's scoreTemplate first.
   const all = (
-    await syncEventCategoryCriteriaFn(
-      { eventId: registration.eventId, categoryId: registration.categoryId },
-      deps,
+    await deps.criterionRepository.listByEventCategory(
+      registration.eventId, registration.categoryId 
     )
   ).filter((c) => !c.isAutomatic);
 

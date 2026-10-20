@@ -8,7 +8,6 @@ import type {
   ScoreRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 export interface TopNQualificationDependencies {
   eventRepository: EventRepository;
@@ -73,10 +72,7 @@ export async function getTopNQualification(
   // subcategory config creates a separate subcategory qualification pool.
   const qualificationSubcategoryId = exactConfig ? scope.subcategoryId : null;
 
-  const allCriteria = await syncEventCategoryCriteriaFn(
-    { eventId: scope.eventId, categoryId: scope.categoryId },
-    deps,
-  );
+  const allCriteria = await deps.criterionRepository.listByEventCategory(scope.eventId, scope.categoryId);
   let scopedCriteria = allCriteria.filter(
     (criterion) => criterion.subcategoryId === null,
   );

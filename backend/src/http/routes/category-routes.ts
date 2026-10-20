@@ -11,7 +11,7 @@ import {
 } from "../../app/subcategory/subcategoryFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
-  categorySchema,
+  categoryWithCriteriaSchema,
   createSubcategoryBodySchema,
   subcategorySchema,
   updateCategoryBodySchema,
@@ -48,7 +48,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         security: bearer,
         parameters: [pathParam("id", "Category id.")],
         responses: {
-          200: envelope("Updated category", "category", categorySchema),
+          200: envelope("Updated category", "category", categoryWithCriteriaSchema),
           400: errors[400](),
           401: errors[401](),
           403: errors[403](),

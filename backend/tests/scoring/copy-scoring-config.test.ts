@@ -12,7 +12,7 @@ import type {
 const S = "event-source";
 const T = "event-target";
 
-function fakeRepo<TRow extends { id: string; eventId: string }>(
+function fakeRepo<TRow extends { id: string; eventId: string | null }>(
   prefix: string,
   seed: TRow[],
 ) {

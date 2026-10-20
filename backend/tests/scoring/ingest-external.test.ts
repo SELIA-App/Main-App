@@ -92,7 +92,7 @@ function makeDeps(opts: {
   const deps = {
     categoryRepository: {
       get: async (id: string) =>
-        ({ id, eventId: "e1", scoreTemplate: null }) as unknown as Category,
+        ({ id, eventId: "e1" }) as unknown as Category,
     } as unknown as CategoryRepository,
     criterionRepository: {
       get: async (id: string) => opts.criteria[id] ?? null,

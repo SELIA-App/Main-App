@@ -9,7 +9,6 @@ import {
   type RegistrationRepository,
   type ScoreRepository,
 } from "../../core";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
 
 /** Bad ingest payload (unknown/foreign criterion, non-automatic, unknown group). */
 export class IngestValidationError extends DomainError {
@@ -150,9 +149,8 @@ export async function importAutomaticScoresFn(
       `Категорията ${payload.categoryId} не е намерена в това състезание`,
     );
   }
-  const criteria = await syncEventCategoryCriteriaFn(
-    { eventId: payload.eventId, categoryId: payload.categoryId },
-    deps,
+  const criteria = await deps.criterionRepository.listByEventCategory(
+    payload.eventId, payload.categoryId
   );
   const criterion = criteria.find(
     (candidate) => candidate.name === payload.criterionName,
