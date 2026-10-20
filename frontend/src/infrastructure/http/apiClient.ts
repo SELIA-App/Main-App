@@ -2,6 +2,7 @@ import { hc } from "hono/client";
 import type { ClientResponse } from "hono/client";
 import type { ApiType } from "@/generated/api-types";
 import type { TokenProvider } from "@/core/ports";
+import { reportSessionExpired } from "@/infrastructure/auth/sessionExpiry";
 
 /**
  * Domain-level HTTP failure. Unlike axios, `fetch`/the Hono client does NOT
@@ -70,7 +71,11 @@ export async function unwrap<R extends ClientResponse<unknown, number, string>>(
   call: Promise<R>,
 ): Promise<SuccessBody<R>> {
   const res = await call;
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) {
+    const error = await toApiError(res);
+    if (error.status === 401) reportSessionExpired();
+    throw error;
+  }
   if (res.status === 204) return undefined as SuccessBody<R>;
   return (await res.json()) as SuccessBody<R>;
 }

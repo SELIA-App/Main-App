@@ -1,6 +1,7 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import type { TokenProvider } from "@/core/ports";
 import { ApiError } from "./apiClient";
+import { reportSessionExpired } from "@/infrastructure/auth/sessionExpiry";
 
 /** Normalizes an axios failure into our domain-level {@link ApiError}. */
 function toApiError(error: unknown): ApiError {
@@ -59,7 +60,9 @@ export function createLogtoAccountClient(baseUrl: string): LogtoAccountClient {
       if (response.status === 204) return undefined as T;
       return response.data;
     } catch (error) {
-      throw toApiError(error);
+      const apiError = toApiError(error);
+      if (apiError.status === 401) reportSessionExpired();
+      throw apiError;
     }
   }
 

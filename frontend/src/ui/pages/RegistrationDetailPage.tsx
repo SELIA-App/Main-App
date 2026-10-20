@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Inbox, LogIn } from 'lucide-react';
+import { ArrowLeft, Inbox, LogIn, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCategories, useEvents } from '@/application/events';
 import { useCancelMyRegistration, useMyRegistration } from '@/application/registrations';
@@ -29,13 +29,24 @@ import { accommodationLabel, payerLabel, roleLabel, transactionLabel } from '../
 import { resolveSubcategory } from './register/registerForm';
 
 export function RegistrationDetailPage() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const params = useParams({ strict: false }) as { eventId?: string };
   const eventId = params.eventId ?? '';
   const events = useEvents(isAuthenticated);
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
+
+  if (isAuthLoading || (isAuthenticated && (reg.isLoading || events.isLoading || profile.isLoading))) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <div className='space-y-4'>
+          <Skeleton className='h-32 w-full' />
+          <Skeleton className='h-48 w-full' />
+        </div>
+      </RegistrationLayout>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -50,13 +61,19 @@ export function RegistrationDetailPage() {
     );
   }
 
-  if (reg.isLoading || events.isLoading || profile.isLoading) {
+  if (reg.isError || events.isError || profile.isError) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
-        <div className='space-y-4'>
-          <Skeleton className='h-32 w-full' />
-          <Skeleton className='h-48 w-full' />
-        </div>
+        <EmptyState
+          icon={RefreshCw}
+          title='Не успяхме да заредим регистрацията'
+          description='Данните не са налични в момента. Опитайте отново.'
+          action={
+            <Button onClick={() => void Promise.all([reg.refetch(), events.refetch(), profile.refetch()])}>
+              Опитай отново
+            </Button>
+          }
+        />
       </RegistrationLayout>
     );
   }
