@@ -118,6 +118,10 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
       return c.json({});
     })
     .post("/events/:eventId/accommodation/placement-preview", (c) => c.json({}))
+    .post("/no-op", (c) => {
+      c.set("auditSkip", true);
+      return c.json({});
+    })
     .post("/conflict", () => {
       throw new Conflict("nope");
     });
@@ -179,6 +183,13 @@ describe("audit middleware", () => {
     await send(app, "GET", `/events/${EVENT}/accommodation/participants`);
     await send(app, "POST", "/conflict", {});
     await send(app, "POST", `/events/${EVENT}/accommodation/placement-preview`, {});
+    expect(recorded).toEqual([]);
+  });
+
+  test("a write whose handler set auditSkip is not recorded", async () => {
+    const { app, recorded } = buildApp();
+    const res = await send(app, "POST", "/no-op", {});
+    expect(res.status).toBe(200);
     expect(recorded).toEqual([]);
   });
 

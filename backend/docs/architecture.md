@@ -163,6 +163,10 @@ value, so a field's previous value is the previous entry for the same target.
   (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
+- A write whose handler sets `auditSkip` on the context because it changed
+  nothing is not recorded — the jury draft auto-save
+  (`POST /registrations/:registrationId/scores`) does this when every value is
+  already stored, so the trail only holds real score changes.
 - The table has **no foreign keys** so entries outlive the rows they describe.
 - Recording happens after the handler; a failed insert is logged and swallowed
   (the change is already committed), so the trail is best-effort, not

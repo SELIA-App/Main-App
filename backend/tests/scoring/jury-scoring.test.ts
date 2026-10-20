@@ -5,6 +5,7 @@ import {
   getMyScoresFn,
   MaxExaminersReachedError,
   ScoreNotFinishableError,
+  ScoresAlreadyFinishedError,
   ScoreValidationError,
   ScoringAccessError,
   submitScoresFn,
@@ -324,9 +325,40 @@ describe("jury scoring", () => {
       },
       deps,
     );
-    expect(saved).toHaveLength(2);
+    expect(saved.scores).toHaveLength(2);
+    expect(saved.changed).toBe(true);
     expect(store.every((s) => !s.isFinished)).toBe(true);
     expect(store.find((s) => s.criterionId === "c1")?.value).toBe(7.5);
+  });
+
+  test("reports no change when the values are already stored", async () => {
+    const { deps } = makeDeps({ assignments: assign("j1") });
+    const payload = {
+      registrationId: "r1",
+      jurySubject: "j1",
+      items: [{ criterionId: "c1", value: 7.5 }],
+    };
+    await submitScoresFn(payload, deps);
+    const again = await submitScoresFn(payload, deps);
+    expect(again.changed).toBe(false);
+    expect(again.scores[0].value).toBe(7.5);
+  });
+
+  test("rejects saving once the jury member has finished", async () => {
+    const { deps } = makeDeps({
+      assignments: assign("j1"),
+      scores: [finishedScore("j1", "c1"), finishedScore("j1", "c2")],
+    });
+    await expect(
+      submitScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 1 }],
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(ScoresAlreadyFinishedError);
   });
 
   test("cannot finish until every criterion is scored", async () => {

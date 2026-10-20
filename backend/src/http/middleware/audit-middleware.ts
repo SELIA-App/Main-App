@@ -162,7 +162,8 @@ async function resolveTarget(
  * API right after authentication. Like the auth gate it is **default-on**:
  * every successful authenticated write is recorded, so a new route is audited
  * without anyone remembering to call a logger. Reads, failed requests (4xx/5xx)
- * and anonymous requests are not recorded.
+ * and anonymous requests are not recorded, nor is a write whose handler set
+ * `auditSkip` because it changed nothing.
  *
  * The entry is written after the handler has produced its response. A failure
  * to record is logged and swallowed — the change it describes has already been
@@ -178,6 +179,7 @@ export function createAuditMiddleware(dependencies: Dependencies) {
     const principal = c.get("principal");
     if (!MUTATING_METHODS.has(method) || !principal) return;
     if (c.res.status >= 400) return;
+    if (c.get("auditSkip")) return;
 
     // Prefer the matched route matching the mutating method to avoid picking up
     // trailing catch-all middlewares (like production SPA serveStatic "/*").

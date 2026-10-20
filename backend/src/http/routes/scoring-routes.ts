@@ -99,7 +99,9 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
-          409: errors[409]("Registration is not scorable"),
+          409: errors[409](
+            "Registration is not scorable or already finished by the caller",
+          ),
         },
       }),
       requireScopes("manage:scores"),
@@ -128,7 +130,9 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
-          409: errors[409]("Registration is not scorable"),
+          409: errors[409](
+            "Registration is not scorable or already finished by the caller",
+          ),
         },
       }),
       requireScopes("manage:scores"),
@@ -158,14 +162,17 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
-          409: errors[409]("Registration is not scorable"),
+          409: errors[409](
+            "Registration is not scorable or already finished by the caller",
+          ),
         },
       }),
       requireScopes("manage:scores"),
       validateJson(scoreSubmitSchema, "Невалидни оценки"),
       async (c) => {
-        // The whole batch is validated then written atomically.
-        const scores = await dependencies.unitOfWork.run((scope) =>
+        // The whole batch is validated then written atomically. A save that
+        // changes nothing (a repeated auto-save) is not audited.
+        const { scores, changed } = await dependencies.unitOfWork.run((scope) =>
           submitScoresFn(
             {
               registrationId: c.req.param("registrationId"),
@@ -175,6 +182,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             scope,
           ),
         );
+        if (!changed) c.set("auditSkip", true);
         return c.json({ scores });
       },
     )

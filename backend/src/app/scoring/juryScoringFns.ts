@@ -71,6 +71,14 @@ export class ScoreNotFinishableError extends DomainError {
   }
 }
 
+/** The jury member already finished this participant; their scores are locked. */
+export class ScoresAlreadyFinishedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Вече сте приключили оценяването на този участник") {
+    super(message);
+  }
+}
+
 /** The maximum number of examiners have already finished this participant. */
 export class MaxExaminersReachedError extends DomainError {
   readonly status = 409 as const;
@@ -288,7 +296,9 @@ export async function getMyScoresFn(
 /**
  * Save (auto-save) a batch of per-criterion values as draft (`isFinished=false`).
  * Validates every value against its criterion's max and the point-step grid
- * before writing anything.
+ * before writing anything. Only values that differ from what is stored are
+ * written; `changed` reports whether anything was, so the caller can skip the
+ * audit entry for a no-op auto-save.
  */
 export async function submitScoresFn(
   payload: {
@@ -297,7 +307,7 @@ export async function submitScoresFn(
     items: ScoreSubmitItem[];
   },
   deps: Deps,
-): Promise<Score[]> {
+): Promise<{ scores: Score[]; changed: boolean }> {
   const { registration, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
@@ -324,9 +334,30 @@ export async function submitScoresFn(
     }
   }
 
-  const saved: Score[] = [];
+  const mine = new Map(
+    (await deps.scoreRepository.listByRegistration(registration.id))
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
+      .map((s) => [s.criterionId, s]),
+  );
+  if (
+    scope.juryCriteria.length > 0 &&
+    scope.juryCriteria.every((c) => mine.get(c.id)?.isFinished)
+  ) {
+    throw new ScoresAlreadyFinishedError();
+  }
+
+  const scores: Score[] = [];
+  let changed = false;
   for (const item of payload.items) {
-    saved.push(
+    const existing = mine.get(item.criterionId);
+    if (existing && existing.value === item.value) {
+      scores.push(existing);
+      continue;
+    }
+    changed = true;
+    scores.push(
       await deps.scoreRepository.upsertScore({
         registrationId: registration.id,
         criterionId: item.criterionId,
@@ -337,7 +368,7 @@ export async function submitScoresFn(
       }),
     );
   }
-  return saved;
+  return { scores, changed };
 }
 
 /**

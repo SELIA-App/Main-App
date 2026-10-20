@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   useFinishScores,
@@ -31,6 +31,21 @@ interface ScoreParticipantSheetProps {
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 
+/** Drafts are saved this long after the last keystroke. */
+const AUTOSAVE_DELAY_MS = 2_000;
+
+type SaveStatus =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "saved"; at: Date }
+  | { kind: "error"; message: string };
+
+const timeFormat = new Intl.DateTimeFormat("bg-BG", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 export function ScoreParticipantSheet({
   registrationId,
   participantLabel,
@@ -42,17 +57,28 @@ export function ScoreParticipantSheet({
   const submit = useSubmitScores(registrationId ?? "");
   const finish = useFinishScores(registrationId ?? "");
 
-  // Local editable values keyed by criterion id, seeded from the context.
+  // Local editable values keyed by criterion id, seeded once per participant
+  // from the context (later refetches must not clobber what is being typed).
   const [values, setValues] = useState<Record<string, string>>({});
+  // What the server holds, so auto-save only sends values that changed.
+  const savedRef = useRef<Record<string, string>>({});
+  const seededForRef = useRef<string | null>(null);
+  const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
+
   useEffect(() => {
-    if (context.data) {
-      setValues(
-        Object.fromEntries(
-          context.data.myScores.map((s) => [s.criterionId, String(s.value)]),
-        ),
-      );
+    if (!open) {
+      seededForRef.current = null;
+      setStatus({ kind: "idle" });
+      return;
     }
-  }, [context.data]);
+    if (!context.data || seededForRef.current === registrationId) return;
+    seededForRef.current = registrationId;
+    const seeded = Object.fromEntries(
+      context.data.myScores.map((s) => [s.criterionId, String(s.value)]),
+    );
+    savedRef.current = seeded;
+    setValues(seeded);
+  }, [open, registrationId, context.data]);
 
   const data = context.data;
   const readOnly = data?.finishedByMe ?? false;
@@ -68,11 +94,57 @@ export function ScoreParticipantSheet({
       value: Number(values[c.id] ?? 0),
     }));
 
-  const handleSave = () =>
-    submit.mutate(toScoreInputs(), {
-      onSuccess: () => toast.success("Оценката е запазена като чернова"),
-      onError: (e) => toast.error(errMessage(e)),
+  /** Changed values that are valid to save (in range, on the point-step grid). */
+  const dirtyInputs = useCallback((): ScoreInput[] => {
+    if (!data) return [];
+    return data.criteria.flatMap((c) => {
+      const raw = values[c.id] ?? "";
+      if (raw === savedRef.current[c.id]) return [];
+      const value = Number(raw);
+      if (raw.trim() === "" || !Number.isFinite(value)) return [];
+      if (value < 0 || value > c.maxPoints) return [];
+      const steps = value / data.pointStep;
+      if (data.pointStep > 0 && Math.abs(steps - Math.round(steps)) > 1e-9) {
+        return [];
+      }
+      return [{ criterionId: c.id, value }];
     });
+  }, [data, values]);
+
+  // `mutate` is stable across renders, unlike the mutation result object, so
+  // depending on it keeps the auto-save timer from resetting on every render.
+  const submitMutate = submit.mutate;
+  const save = useCallback(
+    (inputs: ScoreInput[]) => {
+      if (inputs.length === 0) return;
+      setStatus({ kind: "saving" });
+      submitMutate(inputs, {
+        onSuccess: () => {
+          for (const input of inputs) {
+            savedRef.current[input.criterionId] = String(input.value);
+          }
+          setStatus({ kind: "saved", at: new Date() });
+        },
+        onError: (e) => setStatus({ kind: "error", message: errMessage(e) }),
+      });
+    },
+    [submitMutate],
+  );
+
+  // Auto-save the draft a moment after the last change.
+  useEffect(() => {
+    if (!open || readOnly || finish.isPending) return;
+    const inputs = dirtyInputs();
+    if (inputs.length === 0) return;
+    const timer = window.setTimeout(() => save(inputs), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, readOnly, finish.isPending, dirtyInputs, save]);
+
+  // Closing saves whatever is still pending instead of dropping it.
+  const handleOpenChange = (next: boolean) => {
+    if (!next && !readOnly) save(dirtyInputs());
+    onOpenChange(next);
+  };
 
   // Finish persists the current values first, then marks scoring complete.
   const handleFinish = () =>
@@ -89,10 +161,10 @@ export function ScoreParticipantSheet({
       onError: (e) => toast.error(errMessage(e)),
     });
 
-  const pending = submit.isPending || finish.isPending;
+  const pending = finish.isPending;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         className="flex w-full flex-col gap-0 sm:max-w-md"
@@ -167,22 +239,31 @@ export function ScoreParticipantSheet({
         </div>
 
         <SheetFooter>
+          {data && !readOnly && data.criteria.length > 0 && (
+            <p
+              className={`text-xs ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              aria-live="polite"
+            >
+              {status.kind === "saving" && "Чернова: запазва се…"}
+              {status.kind === "saved" &&
+                `Чернова: запазено в ${timeFormat.format(status.at)}`}
+              {status.kind === "error" &&
+                `Черновата не е запазена: ${status.message}`}
+              {status.kind === "idle" &&
+                "Черновата се запазва автоматично."}
+            </p>
+          )}
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             disabled={pending}
           >
             Затвори
           </Button>
           {data && !readOnly && data.criteria.length > 0 && (
-            <>
-              <Button variant="secondary" onClick={handleSave} disabled={pending}>
-                Запази чернова
-              </Button>
-              <Button onClick={handleFinish} disabled={pending}>
-                Приключи оценяването
-              </Button>
-            </>
+            <Button onClick={handleFinish} disabled={pending || submit.isPending}>
+              Приключи оценяването
+            </Button>
           )}
         </SheetFooter>
       </SheetContent>
