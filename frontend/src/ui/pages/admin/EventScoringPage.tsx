@@ -20,6 +20,7 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/ui/components/ui/card";
@@ -167,6 +168,11 @@ function ConfigCard({
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Настройки на категориите</CardTitle>
+        <CardDescription>
+          „Оценители на участник“ е колко членове на журито оценяват всеки
+          участник. След като толкова приключат оценяването му, участникът се
+          заключва за останалите. 0 означава без ограничение.
+        </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {loading || configs.isLoading ? (
@@ -180,7 +186,7 @@ function ConfigCard({
             <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
               <span>Категория</span>
               <span className="text-right">Стъпка на оценката</span>
-              <span className="text-right">Макс. брой жури</span>
+              <span className="text-right">Оценители на участник</span>
               <span className="text-right">Топ класирани</span>
               <span />
             </div>
