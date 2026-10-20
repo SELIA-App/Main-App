@@ -3,7 +3,6 @@ import {
   deleteCategoryFn,
   CategoryHasRegistrationsError,
 } from "../../src/app/category/deleteCategoryFn";
-import { updateCategoryFn } from "../../src/app/category/updateCategoryFn";
 import {
   deleteSubcategoryFn,
   updateSubcategoryFn,
