@@ -3864,7 +3864,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended?: boolean | undefined;
                     certificateWritten?: boolean | undefined;
                     handwrittenCertificate?: boolean | undefined;
-                    turnedIn?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -3940,7 +3939,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended?: boolean | undefined;
                     certificateWritten?: boolean | undefined;
                     handwrittenCertificate?: boolean | undefined;
-                    turnedIn?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -5557,6 +5555,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     attended: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;

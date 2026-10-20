@@ -91,7 +91,6 @@ export function AdminParticipantFilterBar({
             placeholder="Всички училища"
             searchPlaceholder="Търсене на училище…"
             options={[{ value: "", label: "Всички училища" }, ...school.options]}
-            maxItems={15}
             className="h-10"
           />
         </div>
