@@ -29,7 +29,14 @@ export const qk = {
   myRegistrations: ["me", "registrations"] as const,
   scoringContext: (registrationId: string) =>
     ["registrations", registrationId, "scoring"] as const,
-  scoringQueue: ["me", "scoring-queue"] as const,
+  scoringOverview: ["scoring", "overview"] as const,
+  /** Prefix of every board, to refresh them all after a score/turn-in change. */
+  scoringBoards: ["scoring", "board"] as const,
+  scoringBoard: (
+    eventId: string,
+    categoryId: string,
+    subcategoryId: string | null,
+  ) => ["scoring", "board", eventId, categoryId, subcategoryId] as const,
   judges: ["judges"] as const,
   jury: (eventId: string) => ["events", eventId, "jury"] as const,
   scoringConfigs: (eventId: string) =>

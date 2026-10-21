@@ -1,0 +1,464 @@
+import { describe, expect, test } from "bun:test";
+import {
+  correctJurorScoresFn,
+  getScoringBoardFn,
+  getScoringOverviewFn,
+  markTurnedInByJuryFn,
+  pickScoringEvent,
+} from "../../src/app/scoring/scoringBoardFns";
+import {
+  ScoreValidationError,
+  ScoringAccessError,
+} from "../../src/app/scoring/juryScoringFns";
+import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
+import type {
+  Category,
+  Criterion,
+  Event,
+  JuryAssignment,
+  Registration,
+  Score,
+} from "../../src/core";
+
+const NOW = new Date("2026-11-14T10:00:00Z");
+const HOUR = 3_600_000;
+
+const event = (id: string, startOffsetH: number, endOffsetH: number) =>
+  ({
+    id,
+    name: `Event ${id}`,
+    shortName: id.toUpperCase(),
+    startsAt: new Date(NOW.getTime() + startOffsetH * HOUR),
+    endsAt: new Date(NOW.getTime() + endOffsetH * HOUR),
+    currentPhaseId: null,
+  }) as unknown as Event;
+
+const criterion = (
+  id: string,
+  extra: Partial<Criterion> = {},
+): Criterion =>
+  ({
+    id,
+    eventId: "e1",
+    categoryId: "cat",
+    subcategoryId: null,
+    phaseId: null,
+    name: id.toUpperCase(),
+    maxPoints: 10,
+    isAutomatic: false,
+    position: 0,
+    ...extra,
+  }) as unknown as Criterion;
+
+const registration = (
+  id: string,
+  extra: Partial<Registration> = {},
+): Registration =>
+  ({
+    id,
+    eventId: "e1",
+    code: id.replace("r", "10"),
+    logtoSubject: `user-${id}`,
+    status: "confirmed",
+    categoryId: "cat",
+    subcategoryId: null,
+    turnedInAt: new Date("2026-11-14T08:00:00Z"),
+    ...extra,
+  }) as unknown as Registration;
+
+const assignment = (
+  jurySubject: string,
+  extra: Partial<JuryAssignment> = {},
+): JuryAssignment =>
+  ({
+    id: `a-${jurySubject}`,
+    eventId: "e1",
+    categoryId: "cat",
+    subcategoryId: null,
+    phaseId: null,
+    jurySubject,
+    ...extra,
+  }) as unknown as JuryAssignment;
+
+const score = (
+  jurySubject: string,
+  registrationId: string,
+  criterionId: string,
+  value: number,
+  isFinished = true,
+): Score =>
+  ({
+    id: `${jurySubject}-${registrationId}-${criterionId}`,
+    registrationId,
+    criterionId,
+    jurySubject,
+    value,
+    isFinished,
+    source: "jury",
+  }) as unknown as Score;
+
+function makeDeps(opts: {
+  events?: Event[];
+  criteria?: Criterion[];
+  registrations?: Registration[];
+  assignments?: JuryAssignment[];
+  scores?: Score[];
+  categories?: Category[];
+}) {
+  const events = opts.events ?? [event("e1", -1, 8)];
+  const registrations = opts.registrations ?? [];
+  const assignments = opts.assignments ?? [];
+  const store = [...(opts.scores ?? [])];
+  const categories =
+    opts.categories ?? ([{ id: "cat", name: "Math", eventId: "e1" }] as Category[]);
+  const deps = {
+    eventRepository: {
+      get: async (id: string) => events.find((e) => e.id === id) ?? null,
+      getAll: async () => events,
+    },
+    phaseRepository: { get: async () => null, listByEvent: async () => [] },
+    categoryRepository: {
+      get: async (id: string) => categories.find((c) => c.id === id) ?? null,
+      listByEvent: async (eventId: string) =>
+        categories.filter((c) => c.eventId === eventId),
+    },
+    subcategoryRepository: {
+      get: async (id: string) => ({ id, name: `Sub ${id}`, categoryId: "cat" }),
+    },
+    criterionRepository: {
+      listByEventCategory: async (_e: string, categoryId: string) =>
+        (opts.criteria ?? [criterion("c1"), criterion("c2")]).filter(
+          (c) => c.categoryId === categoryId,
+        ),
+    },
+    eventScoringConfigRepository: {
+      findScope: async () => ({ pointStep: 0.5, maxExaminers: 2, topN: null }),
+    },
+    juryAssignmentRepository: {
+      listBySubject: async (subject: string) =>
+        assignments.filter((a) => a.jurySubject === subject),
+      listByJury: async (eventId: string, subject: string) =>
+        assignments.filter(
+          (a) => a.eventId === eventId && a.jurySubject === subject,
+        ),
+      listByEvent: async (eventId: string) =>
+        assignments.filter((a) => a.eventId === eventId),
+    },
+    registrationRepository: {
+      get: async (id: string) => registrations.find((r) => r.id === id) ?? null,
+      listByEvent: async (eventId: string) =>
+        registrations.filter((r) => r.eventId === eventId),
+      update: async (id: string, data: Partial<Registration>) => {
+        const row = registrations.find((r) => r.id === id)!;
+        Object.assign(row, data);
+        return row;
+      },
+    },
+    scoreRepository: {
+      listByRegistration: async (id: string) =>
+        store.filter((s) => s.registrationId === id),
+      listByRegistrationIds: async (ids: string[]) =>
+        store.filter((s) => ids.includes(s.registrationId)),
+      upsertScore: async (input: Omit<Score, "id" | "createdAt" | "updatedAt">) => {
+        const existing = store.find(
+          (s) =>
+            s.registrationId === input.registrationId &&
+            s.criterionId === input.criterionId &&
+            s.jurySubject === input.jurySubject,
+        );
+        if (existing) return Object.assign(existing, input);
+        const row = { id: `new-${store.length}`, ...input } as Score;
+        store.push(row);
+        return row;
+      },
+    },
+    participantDirectory: {
+      ensureAllIds: async () => {},
+      findById: async (subject: string) => ({
+        givenName: `Name of ${subject}`,
+      }),
+    },
+  };
+  return { deps: deps as never, store, registrations };
+}
+
+const juror = { subject: "j1", isAdmin: false, now: NOW };
+const admin = { subject: "boss", isAdmin: true, now: NOW };
+
+describe("pickScoringEvent", () => {
+  test("prefers the running event, earliest start first", () => {
+    const picked = pickScoringEvent(
+      [event("late", -1, 5), event("early", -3, 5), event("next", 2, 9)],
+      NOW,
+    );
+    expect(picked?.event.id).toBe("early");
+    expect(picked?.window).toBe("active");
+  });
+
+  test("falls back to the next event, then to the last one that ended", () => {
+    expect(
+      pickScoringEvent([event("old", -48, -40), event("next", 2, 9)], NOW),
+    ).toMatchObject({ event: { id: "next" }, window: "not_started" });
+    expect(
+      pickScoringEvent([event("older", -96, -90), event("old", -48, -40)], NOW),
+    ).toMatchObject({ event: { id: "old" }, window: "ended" });
+    expect(pickScoringEvent([], NOW)).toBeNull();
+  });
+});
+
+describe("getScoringOverviewFn", () => {
+  test("a juror gets their assignments as tabs while the event runs", async () => {
+    const { deps } = makeDeps({
+      assignments: [
+        assignment("j1"),
+        assignment("j1", { id: "a2", phaseId: "p2" }),
+        assignment("j1", { id: "a3", subcategoryId: "s5" }),
+      ],
+    });
+    const overview = await getScoringOverviewFn(juror, deps);
+    expect(overview.window).toBe("active");
+    expect(overview.event?.shortName).toBe("E1");
+    expect(overview.scopes).toEqual([
+      {
+        categoryId: "cat",
+        categoryName: "Math",
+        subcategoryId: null,
+        subcategoryName: null,
+      },
+      {
+        categoryId: "cat",
+        categoryName: "Math",
+        subcategoryId: "s5",
+        subcategoryName: "Sub s5",
+      },
+    ]);
+  });
+
+  test("a juror outside the event's run gets the reason and no tabs", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", 20, 30)],
+      assignments: [assignment("j1")],
+    });
+    const overview = await getScoringOverviewFn(juror, deps);
+    expect(overview.window).toBe("not_started");
+    expect(overview.event?.id).toBe("e1");
+    expect(overview.scopes).toEqual([]);
+  });
+
+  test("an organizer sees every category with criteria, even after the end", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", -30, -20)],
+      categories: [
+        { id: "cat", name: "Math", eventId: "e1" },
+        { id: "empty", name: "No criteria", eventId: "e1" },
+      ] as Category[],
+    });
+    const overview = await getScoringOverviewFn(admin, deps);
+    expect(overview.window).toBe("ended");
+    expect(overview.scopes.map((s) => s.categoryId)).toEqual(["cat"]);
+  });
+
+  test("no assignment means nothing to show", async () => {
+    const { deps } = makeDeps({});
+    expect((await getScoringOverviewFn(juror, deps)).window).toBe("none");
+  });
+});
+
+describe("getScoringBoardFn", () => {
+  const scope = { eventId: "e1", categoryId: "cat", subcategoryId: null };
+
+  test("a juror sees everyone in the category with their own scores", async () => {
+    const { deps } = makeDeps({
+      registrations: [
+        registration("r1"),
+        registration("r2", { turnedInAt: null }),
+        registration("r3", { status: "cancelled_by_admin" }),
+      ],
+      assignments: [assignment("j1"), assignment("j2")],
+      scores: [
+        score("j1", "r1", "c1", 7),
+        score("j1", "r1", "c2", 5, false),
+        score("j2", "r1", "c1", 9),
+        score("j2", "r1", "c2", 9),
+      ],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+
+    expect(board.canScore).toBe(true);
+    expect(board.criteria.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(board.participants.map((p) => p.registrationId)).toEqual([
+      "r1",
+      "r2",
+    ]);
+    const [r1, r2] = board.participants;
+    expect(r1.firstName).toBe("Name of user-r1");
+    expect(r1.myScores).toEqual({ c1: 7, c2: 5 });
+    expect(r1.myState).toBe("draft");
+    expect(r1.myTotal).toBe(12);
+    expect(r1.juryTotal).toBe(18);
+    expect(r1.finishedJurors).toBe(1);
+    expect(r1.criteriaAverages).toBeNull();
+    expect(r1.jurors).toBeNull();
+    expect(r2.turnedIn).toBe(false);
+    expect(r2.myState).toBe("todo");
+  });
+
+  test("a juror assigned to one subcategory sees only that subcategory", async () => {
+    const { deps } = makeDeps({
+      registrations: [
+        registration("r1", { subcategoryId: "s5" }),
+        registration("r2", { subcategoryId: "s6" }),
+      ],
+      assignments: [assignment("j1", { subcategoryId: "s5" })],
+    });
+    const board = await getScoringBoardFn(
+      { ...scope, subcategoryId: "s5" },
+      juror,
+      deps,
+    );
+    expect(board.participants.map((p) => p.registrationId)).toEqual(["r1"]);
+    expect(board.participants[0].subcategoryName).toBe("Sub s5");
+    await expect(getScoringBoardFn(scope, juror, deps)).rejects.toBeInstanceOf(
+      ScoringAccessError,
+    );
+  });
+
+  test("a juror only sees the criteria of the phases they are assigned to", async () => {
+    const { deps } = makeDeps({
+      criteria: [criterion("c1", { phaseId: "p1" }), criterion("c2", { phaseId: "p2" })],
+      registrations: [registration("r1")],
+      assignments: [assignment("j1", { phaseId: "p2" })],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.criteria.map((c) => c.id)).toEqual(["c2"]);
+  });
+
+  test("a juror cannot open the board outside the event's run", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", -30, -20)],
+      assignments: [assignment("j1")],
+    });
+    await expect(getScoringBoardFn(scope, juror, deps)).rejects.toBeInstanceOf(
+      ScoringWindowClosedError,
+    );
+  });
+
+  test("an organizer sees averages and every assigned juror, any time", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", -30, -20)],
+      registrations: [registration("r1")],
+      assignments: [assignment("j1"), assignment("j2"), assignment("j3")],
+      scores: [
+        score("j1", "r1", "c1", 6),
+        score("j1", "r1", "c2", 8),
+        score("j2", "r1", "c1", 8),
+        score("j2", "r1", "c2", 4),
+        score("j3", "r1", "c1", 1, false),
+      ],
+    });
+    const board = await getScoringBoardFn(scope, admin, deps);
+    const [r1] = board.participants;
+    expect(board.canScore).toBe(false);
+    expect(r1.myScores).toBeNull();
+    expect(r1.criteriaAverages).toEqual({ c1: 7, c2: 6 });
+    expect(r1.total).toBe(13);
+    expect(r1.jurors).toEqual([
+      { subject: "j1", state: "finished", scores: { c1: 6, c2: 8 }, total: 14 },
+      { subject: "j2", state: "finished", scores: { c1: 8, c2: 4 }, total: 12 },
+      { subject: "j3", state: "draft", scores: { c1: 1 }, total: 1 },
+    ]);
+  });
+});
+
+describe("markTurnedInByJuryFn", () => {
+  test("marks the work turned in, once", async () => {
+    const { deps, registrations } = makeDeps({
+      registrations: [registration("r1", { turnedInAt: null })],
+      assignments: [assignment("j1")],
+    });
+    const first = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
+    expect(first.changed).toBe(true);
+    expect(registrations[0].turnedInAt).toEqual(NOW);
+
+    const again = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
+    expect(again.changed).toBe(false);
+  });
+
+  test("refuses a juror outside the participant's scope", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1", { turnedInAt: null })],
+      assignments: [assignment("j1", { categoryId: "other" })],
+    });
+    await expect(
+      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
+    ).rejects.toBeInstanceOf(ScoringAccessError);
+  });
+
+  test("refuses outside the event's run", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", 5, 9)],
+      registrations: [registration("r1", { turnedInAt: null })],
+      assignments: [assignment("j1")],
+    });
+    await expect(
+      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
+    ).rejects.toBeInstanceOf(ScoringWindowClosedError);
+  });
+});
+
+describe("correctJurorScoresFn", () => {
+  test("changes a juror's existing value and keeps it finished", async () => {
+    const { deps, store } = makeDeps({
+      registrations: [registration("r1")],
+      scores: [score("j1", "r1", "c1", 6), score("j1", "r1", "c2", 8)],
+    });
+    const result = await correctJurorScoresFn(
+      {
+        registrationId: "r1",
+        jurySubject: "j1",
+        items: [
+          { criterionId: "c1", value: 6 },
+          { criterionId: "c2", value: 9.5 },
+        ],
+      },
+      deps,
+    );
+    expect(result.changed).toBe(true);
+    const c2 = store.find((s) => s.criterionId === "c2")!;
+    expect(c2.value).toBe(9.5);
+    expect(c2.isFinished).toBe(true);
+  });
+
+  test("reports no change when nothing differs", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1")],
+      scores: [score("j1", "r1", "c1", 6)],
+    });
+    const result = await correctJurorScoresFn(
+      {
+        registrationId: "r1",
+        jurySubject: "j1",
+        items: [{ criterionId: "c1", value: 6 }],
+      },
+      deps,
+    );
+    expect(result.changed).toBe(false);
+  });
+
+  test("never scores on a juror's behalf", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1")],
+      scores: [score("j1", "r1", "c1", 6)],
+    });
+    await expect(
+      correctJurorScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c2", value: 3 }],
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(ScoreValidationError);
+  });
+});

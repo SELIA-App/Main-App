@@ -56,9 +56,14 @@ export function canManageTurnIn(principal: Principal | undefined): boolean {
   return principal?.scopes.includes("manage:turn-in") ?? false;
 }
 
+/** Jurors score on the board; organizers review it and correct scores. */
+export function canViewScoringBoard(principal: Principal | undefined): boolean {
+  return canScore(principal) || isOrganizer(principal);
+}
+
 /** Access to either operational surface inside the scoring module. */
 export function canAccessScoring(principal: Principal | undefined): boolean {
-  return canScore(principal) || canManageTurnIn(principal);
+  return canViewScoringBoard(principal) || canManageTurnIn(principal);
 }
 
 /** Permanent event deletion is intentionally separate from normal admin work. */

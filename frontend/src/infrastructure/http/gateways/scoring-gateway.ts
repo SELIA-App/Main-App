@@ -25,8 +25,31 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
-    async getQueue() {
-      return await unwrap(api.me["scoring-queue"].$get());
+    async getOverview() {
+      return await unwrap(api.scoring.overview.$get());
+    },
+    async getBoard(eventId, categoryId, subcategoryId) {
+      return await unwrap(
+        api.events[":eventId"]["scoring-board"].$get({
+          param: { eventId },
+          query: subcategoryId ? { categoryId, subcategoryId } : { categoryId },
+        }),
+      );
+    },
+    async markTurnedIn(registrationId) {
+      await unwrap(
+        api.registrations[":registrationId"].scoring["turn-in"].$post({
+          param: { registrationId },
+        }),
+      );
+    },
+    async correctJurorScores(registrationId, jurySubject, scores) {
+      await unwrap(
+        api.registrations[":registrationId"].scores.jurors[":jurySubject"].$put({
+          param: { registrationId, jurySubject },
+          json: { scores },
+        }),
+      );
     },
   };
 }

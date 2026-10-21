@@ -184,32 +184,73 @@ export const eventStatisticsSchema = z.object({
   ),
 });
 
-/** `ScoringState` — src/app/scoring/scoringQueueFns.ts */
+/** `ScoringState` — src/app/scoring/scoringBoardFns.ts */
 export const scoringStateSchema = z.enum(["todo", "draft", "finished"]);
 
-/** `ScoringQueue` — src/app/scoring/scoringQueueFns.ts */
-export const scoringQueueSchema = z.object({
-  events: z.array(
-    z.object({
-      eventId: z.string(),
-      eventName: z.string(),
-      eventSlug: z.string(),
-      currentPhaseId: z.string().nullable(),
+const scoringBoardScopeSchema = z.object({
+  categoryId: z.string(),
+  categoryName: z.string(),
+  subcategoryId: z.string().nullable(),
+  subcategoryName: z.string().nullable(),
+});
+
+/** `ScoringOverview` — src/app/scoring/scoringBoardFns.ts */
+export const scoringOverviewSchema = z.object({
+  window: z.enum(["active", "not_started", "ended", "none"]),
+  event: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      shortName: z.string(),
+      startsAt: z.iso.datetime().nullable(),
+      endsAt: z.iso.datetime().nullable(),
       currentPhaseName: z.string().nullable(),
-      participants: z.array(
-        z.object({
-          registrationId: z.string(),
-          code: z.string(),
-          categoryId: z.string().nullable(),
-          categoryName: z.string().nullable(),
-          subcategoryId: z.string().nullable(),
-          subcategoryName: z.string().nullable(),
-          state: scoringStateSchema,
-          finishedJurors: z.number().int().nonnegative(),
-          maxExaminers: z.number().int().nonnegative(),
-          capacityReached: z.boolean(),
-        }),
-      ),
+    })
+    .nullable(),
+  isAdmin: z.boolean(),
+  scopes: z.array(scoringBoardScopeSchema),
+});
+
+/** `ScoringBoard` — src/app/scoring/scoringBoardFns.ts */
+export const scoringBoardSchema = z.object({
+  scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
+  isAdmin: z.boolean(),
+  canScore: z.boolean(),
+  criteria: z.array(
+    z.object({ id: z.string(), name: z.string(), maxPoints: z.number() }),
+  ),
+  hasAutomatic: z.boolean(),
+  topNRestricted: z.boolean(),
+  participants: z.array(
+    z.object({
+      registrationId: z.string(),
+      code: z.string(),
+      firstName: z.string().nullable(),
+      subcategoryId: z.string().nullable(),
+      subcategoryName: z.string().nullable(),
+      turnedIn: z.boolean(),
+      pointStep: z.number(),
+      criterionIds: z.array(z.string()),
+      myScores: z.record(z.string(), z.number()).nullable(),
+      myTotal: z.number().nullable(),
+      myState: scoringStateSchema.nullable(),
+      criteriaAverages: z.record(z.string(), z.number()).nullable(),
+      juryTotal: z.number(),
+      externalTotal: z.number(),
+      total: z.number(),
+      finishedJurors: z.number().int().nonnegative(),
+      maxExaminers: z.number().int().nonnegative(),
+      capacityReached: z.boolean(),
+      jurors: z
+        .array(
+          z.object({
+            subject: z.string(),
+            state: scoringStateSchema,
+            scores: z.record(z.string(), z.number()),
+            total: z.number().nullable(),
+          }),
+        )
+        .nullable(),
     }),
   ),
 });

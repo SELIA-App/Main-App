@@ -23,7 +23,7 @@ export function useSetTurnedIn(eventId: string) {
       void queryClient.invalidateQueries({
         queryKey: qk.participants(eventId),
       });
-      void queryClient.invalidateQueries({ queryKey: qk.scoringQueue });
+      void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
       void queryClient.invalidateQueries({
         queryKey: ["events", eventId, "results"],
       });

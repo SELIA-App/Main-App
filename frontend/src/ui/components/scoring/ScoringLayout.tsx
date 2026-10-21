@@ -4,7 +4,7 @@ import { Gavel, PackageCheck } from "lucide-react";
 import {
   canAccessScoring,
   canManageTurnIn,
-  canScore,
+  canViewScoringBoard,
   useMe,
 } from "@/application/me";
 import type { Principal } from "@/core/entities";
@@ -24,7 +24,12 @@ const NAV: {
   icon: ComponentType<{ className?: string }>;
   visible: (principal: Principal | undefined) => boolean;
 }[] = [
-  { to: "/scoring", label: "Оценяване", icon: Gavel, visible: canScore },
+  {
+    to: "/scoring",
+    label: "Оценяване",
+    icon: Gavel,
+    visible: canViewScoringBoard,
+  },
   {
     to: "/scoring/turn-in",
     label: "Предадени работи",
@@ -76,7 +81,7 @@ export function ScoringLayout() {
 
   if (
     pathname === "/scoring" &&
-    !canScore(me.data) &&
+    !canViewScoringBoard(me.data) &&
     canManageTurnIn(me.data)
   ) {
     return <Navigate to="/scoring/turn-in" replace />;

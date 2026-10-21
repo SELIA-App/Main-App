@@ -1,249 +1,326 @@
-import { useState } from "react";
-import { canScore, useMe } from "@/application/me";
-import { useScoringQueue, useScoringRealtime } from "@/application/scoring";
-import type {
-  ScoringQueueEvent,
-  ScoringQueueParticipant,
-  ScoringState,
-} from "@/core/entities";
-import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
-import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Badge } from "@/ui/components/ui/badge";
-import { Button } from "@/ui/components/ui/button";
+import { useMemo, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { canScore, isOrganizer, useMe } from "@/application/me";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/ui/components/ui/card";
+  useMarkTurnedIn,
+  useScoringBoard,
+  useScoringOverview,
+  useScoringRealtime,
+} from "@/application/scoring";
+import { useJudges } from "@/application/scoringAdmin";
+import type {
+  ScoringBoardParticipant,
+  ScoringBoardScope,
+  ScoringOverview,
+} from "@/core/entities";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
+import {
+  CorrectJurorScoresSheet,
+  type JurorCorrectionTarget,
+} from "@/ui/components/scoring/CorrectJurorScoresSheet";
+import { ScoringBoardTable } from "@/ui/components/scoring/ScoringBoardTable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/ui/components/ui/alert-dialog";
+import { Card, CardContent } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
+import { participantLabel, type ScoringSearch } from "@/ui/lib/scoringBoard";
 
-const STATE_STYLE: Record<ScoringState, string> = {
-  todo: "bg-muted text-muted-foreground",
-  draft: "bg-amber-500",
-  finished: "bg-emerald-600",
-};
-const STATE_LABEL: Record<ScoringState, string> = {
-  todo: "За оценяване",
-  draft: "Чернова",
-  finished: "Оценено",
-};
+const scopeKey = (scope: ScoringBoardScope) =>
+  `${scope.categoryId}:${scope.subcategoryId ?? ""}`;
+
+const scopeLabel = (scope: ScoringBoardScope) =>
+  [scope.categoryName, scope.subcategoryName].filter(Boolean).join(" · ");
+
+const dateTime = new Intl.DateTimeFormat("bg-BG", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const formatDate = (iso: string | null) =>
+  iso ? dateTime.format(new Date(iso)) : "неизвестна дата";
+
+/** Why there is nothing to score right now, in words. */
+function windowReason(overview: ScoringOverview): string {
+  const event = overview.event;
+  if (!event) {
+    return overview.isAdmin
+      ? "Няма състезание с въведени начална и крайна дата."
+      : "Не сте разпределени като жури в нито едно състезание.";
+  }
+  const name = `„${event.name}“ (${event.shortName})`;
+  if (overview.window === "not_started") {
+    return `${name} започва на ${formatDate(event.startsAt)}.`;
+  }
+  return `${name} приключи на ${formatDate(event.endsAt)}.`;
+}
 
 /**
- * The judge-facing scoring view (top-level, gated on `manage:scores`). Lists the
- * participants the signed-in judge is assigned to score, grouped by event, and
- * opens the scoring dialog per participant. Participants show by code (blind).
+ * The scoring module's main screen: the running event's categories as tabs
+ * and, per tab, every participant with code, first name and scores. Jurors
+ * score from here while the event runs; organizers (`manage:events`) review
+ * every juror's scores and correct them at any time.
  */
 export function JudgeScoringPage() {
   const me = useMe();
-  const allowed = canScore(me.data);
-  const queue = useScoringQueue(allowed);
-  const realtime = useScoringRealtime(allowed);
+  const allowed = canScore(me.data) || isOrganizer(me.data);
+  const overview = useScoringOverview(allowed);
+  const realtime = useScoringRealtime(canScore(me.data));
+  const judges = useJudges(isOrganizer(me.data));
+  const markTurnedIn = useMarkTurnedIn();
 
-  const [scoring, setScoring] = useState<{
-    id: string;
-    label: string;
-  } | null>(null);
+  const search = useSearch({ strict: false }) as ScoringSearch;
+  const navigate = useNavigate();
+  const setSearch = (patch: Partial<ScoringSearch>) =>
+    void navigate({
+      to: "/scoring",
+      search: (prev: ScoringSearch) => ({ ...prev, ...patch }),
+      replace: true,
+    });
+
+  const data = overview.data;
+  const scopes = data?.scopes ?? [];
+  const selected =
+    scopes.find((scope) => scopeKey(scope) === search.scope) ?? scopes[0];
+  const canOpenBoard =
+    data?.event && (data.isAdmin || data.window === "active");
+  const board = useScoringBoard(
+    canOpenBoard && selected
+      ? {
+          eventId: data.event!.id,
+          categoryId: selected.categoryId,
+          subcategoryId: selected.subcategoryId,
+        }
+      : undefined,
+  );
+
+  const judgeNames = useMemo(
+    () =>
+      new Map(
+        (judges.data ?? []).map((judge) => [
+          judge.subject,
+          judge.name ?? judge.username ?? judge.email ?? judge.subject,
+        ]),
+      ),
+    [judges.data],
+  );
+
+  const [scoring, setScoring] = useState<ScoringBoardParticipant | null>(null);
+  const [confirmTurnIn, setConfirmTurnIn] =
+    useState<ScoringBoardParticipant | null>(null);
+  const [correction, setCorrection] = useState<JurorCorrectionTarget | null>(
+    null,
+  );
+
+  const openScoring = (participant: ScoringBoardParticipant) => {
+    if (participant.myState !== "finished") {
+      realtime.startScoring(participant.registrationId);
+    }
+    setScoring(participant);
+  };
+
+  const handleConfirmTurnIn = () => {
+    const participant = confirmTurnIn;
+    if (!participant) return;
+    markTurnedIn.mutate(participant.registrationId, {
+      onSuccess: () => {
+        // Same refresh signal as a finished scoring, for the other jurors.
+        realtime.markScored(participant.registrationId);
+        toast.success(`${participantLabel(participant)} е отбелязан като предал`);
+        setConfirmTurnIn(null);
+        openScoring({ ...participant, turnedIn: true });
+      },
+      onError: (e) =>
+        toast.error(e instanceof Error ? e.message : "Възникна грешка"),
+    });
+  };
+
+  if (overview.isLoading) {
+    return <Skeleton className="h-60 w-full" />;
+  }
+
+  if (overview.isError || !data) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center text-sm text-destructive">
+          Неуспешно зареждане на оценяването.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!data.event || (!data.isAdmin && data.window !== "active")) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <PageHeader eyebrow="Оценяване" title="Няма активно състезание" />
+        <Card>
+          <CardContent className="space-y-2 py-10 text-center text-sm">
+            <p className="font-medium">{windowReason(data)}</p>
+            <p className="text-muted-foreground">
+              Оценяването е възможно само между началото и края на
+              състезанието.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const event = data.event;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow="Оценяване"
+        eyebrow={event.shortName}
         title="Оценяване"
-        description="Участниците, разпределени към вас, подредени по състезание."
+        description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
       />
 
-      {queue.isLoading ? (
-        <Skeleton className="h-40 w-full" />
-      ) : queue.data && queue.data.events.length > 0 ? (
-        <div className="space-y-6">
-          {queue.data.events.map((event) => (
-            <EventQueueCard
-              key={event.eventId}
-              event={event}
-              activeScorers={realtime.activeScorers}
-              onScore={(participant) => {
-                if (participant.state !== "finished") {
-                  realtime.startScoring(participant.registrationId);
-                }
-                setScoring({
-                  id: participant.registrationId,
-                  label: `#${participant.code}`,
-                });
-              }}
-            />
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Все още нямате участници за оценяване. Организаторите разпределят
-            журито по категории.
+      {data.window !== "active" && (
+        <Card className="border-amber-500/40 bg-amber-500/10">
+          <CardContent className="py-3 text-sm">
+            {windowReason(data)} Журито не може да оценява извън времето на
+            състезанието; като организатор можете да преглеждате и коригирате
+            оценките.
           </CardContent>
         </Card>
       )}
 
+      {scopes.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            {data.isAdmin
+              ? "В това състезание няма категории с критерии за оценяване."
+              : "Не сте разпределени към категория в това състезание."}
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {scopes.length > 1 && selected && (
+            <Tabs
+              value={scopeKey(selected)}
+              onValueChange={(value) => setSearch({ scope: value })}
+            >
+              <TabsList className="h-auto flex-wrap justify-start">
+                {scopes.map((scope) => (
+                  <TabsTrigger key={scopeKey(scope)} value={scopeKey(scope)}>
+                    {scopeLabel(scope)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+          {scopes.length === 1 && selected && (
+            <h2 className="text-base font-semibold">{scopeLabel(selected)}</h2>
+          )}
+
+          {board.isLoading ? (
+            <Skeleton className="h-60 w-full" />
+          ) : board.isError || !board.data ? (
+            <Card>
+              <CardContent className="py-12 text-center text-sm text-destructive">
+                {board.error instanceof Error
+                  ? board.error.message
+                  : "Неуспешно зареждане на участниците."}
+              </CardContent>
+            </Card>
+          ) : (
+            <ScoringBoardTable
+              board={board.data}
+              activeScorers={realtime.activeScorers}
+              judgeNames={judgeNames}
+              sort={search.sort ?? "code"}
+              direction={
+                search.dir ?? (search.sort === "total" ? "desc" : "asc")
+              }
+              onSortChange={(sort, dir) => setSearch({ sort, dir })}
+              mineOnly={search.mine ?? false}
+              onMineOnlyChange={(mine) =>
+                setSearch({ mine: mine || undefined })
+              }
+              onScore={openScoring}
+              onMarkTurnedIn={setConfirmTurnIn}
+              onCorrect={(participant, juror) =>
+                setCorrection({
+                  registrationId: participant.registrationId,
+                  participantLabel: participantLabel(participant),
+                  juror,
+                  jurorName: judgeNames.get(juror.subject) ?? juror.subject,
+                  criteria: board.data!.criteria.filter((c) =>
+                    participant.criterionIds.includes(c.id),
+                  ),
+                  pointStep: participant.pointStep,
+                })
+              }
+            />
+          )}
+        </>
+      )}
+
       <ScoreParticipantSheet
-        registrationId={scoring?.id ?? null}
-        participantLabel={scoring?.label}
+        registrationId={scoring?.registrationId ?? null}
+        participantLabel={scoring ? participantLabel(scoring) : undefined}
         onOpenChange={(open) => {
           if (!open && scoring) {
-            realtime.stopScoring(scoring.id);
+            realtime.stopScoring(scoring.registrationId);
             setScoring(null);
           }
         }}
         onFinished={() => {
-          if (scoring) realtime.markScored(scoring.id);
+          if (scoring) realtime.markScored(scoring.registrationId);
         }}
       />
-    </div>
-  );
-}
 
-function EventQueueCard({
-  event,
-  onScore,
-  activeScorers,
-}: {
-  event: ScoringQueueEvent;
-  onScore: (participant: ScoringQueueParticipant) => void;
-  activeScorers: Map<string, number>;
-}) {
-  const graded = event.participants.filter(
-    (p) => p.state === "finished" || p.capacityReached,
-  );
-  const pending = event.participants.filter(
-    (p) => p.state !== "finished" && !p.capacityReached,
-  );
+      <CorrectJurorScoresSheet
+        target={correction}
+        onOpenChange={(open) => {
+          if (!open) setCorrection(null);
+        }}
+      />
 
-  return (
-    <Card>
-      <CardHeader className="gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base">{event.eventName}</CardTitle>
-            <CardDescription className="mt-1">
-              Текущ етап: {event.currentPhaseName ?? "Без етап"}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <QueueSection
-          title="За оценяване"
-          participants={pending}
-          emptyMessage="Всички участници са оценени."
-          onScore={onScore}
-          activeScorers={activeScorers}
-        />
-        <QueueSection
-          title="Вече оценени"
-          participants={graded}
-          emptyMessage="Все още няма оценени участници."
-          onScore={onScore}
-          activeScorers={activeScorers}
-          graded
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-function QueueSection({
-  title,
-  participants,
-  emptyMessage,
-  onScore,
-  graded = false,
-  activeScorers,
-}: {
-  title: string;
-  participants: ScoringQueueParticipant[];
-  emptyMessage: string;
-  onScore: (participant: ScoringQueueParticipant) => void;
-  graded?: boolean;
-  activeScorers: Map<string, number>;
-}) {
-  const sortedParticipants = [...participants].sort(
-    (a, b) =>
-      (activeScorers.get(a.registrationId) ?? 0) -
-      (activeScorers.get(b.registrationId) ?? 0),
-  );
-  return (
-    <section className={graded ? "border-t bg-muted/20" : "border-t"}>
-      <div className="flex items-center justify-between px-6 py-2.5">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {participants.length}
-        </span>
-      </div>
-      {participants.length === 0 ? (
-        <p className="border-t px-6 py-4 text-sm text-muted-foreground">
-          {emptyMessage}
-        </p>
-      ) : (
-        <div className="divide-y border-t">
-          {sortedParticipants.map((participant) => (
-            <QueueRow
-              key={participant.registrationId}
-              participant={participant}
-              onScore={() => onScore(participant)}
-              activeScorers={activeScorers.get(participant.registrationId) ?? 0}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function QueueRow({
-  participant: p,
-  onScore,
-  activeScorers,
-}: {
-  participant: ScoringQueueParticipant;
-  onScore: () => void;
-  activeScorers: number;
-}) {
-  const scope = [p.categoryName, p.subcategoryName].filter(Boolean).join(" · ");
-  return (
-    <div className="flex flex-col items-stretch gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-3">
-      <div className="min-w-0 flex-1">
-        <div className="font-mono font-medium tabular-nums">#{p.code}</div>
-        {scope && (
-          <div className="text-xs break-words text-muted-foreground sm:truncate">
-            {scope}
-          </div>
-        )}
-      </div>
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end sm:gap-3">
-        {activeScorers > 0 && (
-          <Badge variant="secondary" className="whitespace-nowrap tabular-nums">
-            Оценяват: {activeScorers}
-          </Badge>
-        )}
-        <Badge className="bg-brand-blue whitespace-nowrap tabular-nums">
-          Оценили {p.finishedJurors}/{p.maxExaminers || "∞"}
-        </Badge>
-        <Badge className={`${STATE_STYLE[p.state]} whitespace-nowrap`}>
-          {p.capacityReached ? "Запълнено" : STATE_LABEL[p.state]}
-        </Badge>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-1 w-full sm:mt-0 sm:w-auto"
-          onClick={onScore}
-          disabled={p.capacityReached && p.state !== "finished"}
-        >
-          {p.capacityReached && p.state !== "finished"
-            ? "Недостъпно"
-            : p.state === "finished"
-              ? "Преглед"
-              : "Оцени"}
-        </Button>
-      </div>
+      <AlertDialog
+        open={confirmTurnIn !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmTurnIn(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Отбелязване като предал</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmTurnIn
+                ? `Потвърждавате ли, че ${participantLabel(confirmTurnIn)} е предал работата си? Действието се записва в дневника и може да бъде отменено само от бюрото за предадени работи.`
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={markTurnedIn.isPending}>
+              Отказ
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={markTurnedIn.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmTurnIn();
+              }}
+            >
+              Потвърди
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

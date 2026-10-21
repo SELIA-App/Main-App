@@ -1695,7 +1695,14 @@ interface RepositoryHost {
     getAuditLogRepository(databaseService: DatabaseService): AuditLogRepository;
 }
 
-/** Where the caller stands on a participant: nothing, a draft, or finished. */
+/**
+ * Where "now" falls relative to an event's run (`startsAt`..`endsAt`,
+ * inclusive). Jury scoring is only open while the event is `active`; an event
+ * missing either date is never active.
+ */
+type ScoringWindowState = "active" | "not_started" | "ended";
+
+/** Where a juror stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
 type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "status";
@@ -4471,28 +4478,216 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
-    "/me/scoring-queue": {
+    "/scoring/overview": {
         $get: {
             input: {};
             output: {
-                events: {
-                    eventId: string;
-                    eventName: string;
-                    eventSlug: string;
-                    currentPhaseId: string | null;
+                window: ScoringWindowState | "none";
+                event: {
+                    id: string;
+                    name: string;
+                    shortName: string;
+                    startsAt: string | null;
+                    endsAt: string | null;
                     currentPhaseName: string | null;
-                    participants: {
-                        registrationId: string;
-                        code: string;
-                        categoryId: string | null;
-                        categoryName: string | null;
-                        subcategoryId: string | null;
-                        subcategoryName: string | null;
+                } | null;
+                isAdmin: boolean;
+                scopes: {
+                    categoryId: string;
+                    categoryName: string;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/scoring-board": {
+        $get: {
+            input: {
+                query: {
+                    categoryId: string;
+                    subcategoryId?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                scope: {
+                    categoryId: string;
+                    categoryName: string;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                    eventId: string;
+                };
+                isAdmin: boolean;
+                canScore: boolean;
+                criteria: {
+                    id: string;
+                    name: string;
+                    maxPoints: number;
+                }[];
+                hasAutomatic: boolean;
+                topNRestricted: boolean;
+                participants: {
+                    registrationId: string;
+                    code: string;
+                    firstName: string | null;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                    turnedIn: boolean;
+                    pointStep: number;
+                    criterionIds: string[];
+                    myScores: {
+                        [x: string]: number;
+                    } | null;
+                    myTotal: number | null;
+                    myState: ScoringState | null;
+                    criteriaAverages: {
+                        [x: string]: number;
+                    } | null;
+                    juryTotal: number;
+                    externalTotal: number;
+                    total: number;
+                    finishedJurors: number;
+                    maxExaminers: number;
+                    capacityReached: boolean;
+                    jurors: {
+                        subject: string;
                         state: ScoringState;
-                        finishedJurors: number;
-                        maxExaminers: number;
-                        capacityReached: boolean;
+                        scores: {
+                            [x: string]: number;
+                        };
+                        total: number | null;
+                    }[] | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/scoring/turn-in": {
+        $post: {
+            input: {
+                param: {
+                    registrationId: string;
+                };
+            };
+            output: {
+                registration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/scores/jurors/:jurySubject": {
+        $put: {
+            input: {
+                json: {
+                    scores: {
+                        criterionId: string;
+                        value: number;
                     }[];
+                };
+            } & {
+                param: {
+                    registrationId: string;
+                } & {
+                    jurySubject: string;
+                };
+            };
+            output: {
+                scores: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    criterionId: string;
+                    jurySubject: string;
+                    value: number;
+                    isFinished: boolean;
+                    source: "jury" | "automatic" | "moodle";
                 }[];
             };
             outputFormat: "json";

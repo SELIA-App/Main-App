@@ -82,6 +82,24 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+The scoring module (`/scoring` in the SPA) is driven by two reads.
+`GET /scoring/overview` picks the event: the one running now
+(`startsAt ≤ now ≤ endsAt`, earliest start if several overlap), else the next
+one, else the last that ended — with that window state, the event's short name
+and the tabs (a juror's assignments; every category with criteria for an
+organizer with `manage:events`). `GET /events/:eventId/scoring-board?categoryId=
+[&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
+code and first name (Logto `givenName`), whether their work is turned in, the
+caller's own scores, the jury average total and the overall total; in a
+Top-N-only phase only the qualifiers. Organizers additionally get per-criterion
+averages and every assigned or scoring juror's values. Jurors may only read the
+board, write scores (`…/scores`, `…/scores/finish`) and mark work turned in
+(`POST /registrations/:registrationId/scoring/turn-in`) while the event runs
+(`ScoringWindowClosedError`, 409); a juror's finished scores are locked
+(`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
+keeping their draft/finished state, with `PUT
+/registrations/:registrationId/scores/jurors/:jurySubject` at any time.
+
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
 authenticates the same Logto API-resource token and requires `manage:scores`.

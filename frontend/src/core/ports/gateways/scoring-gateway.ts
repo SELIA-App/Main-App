@@ -1,7 +1,8 @@
 import type {
   ScoreInput,
+  ScoringBoard,
   ScoringContextDto,
-  ScoringQueue,
+  ScoringOverview,
 } from "../../entities";
 
 export interface ScoringGateway {
@@ -11,6 +12,20 @@ export interface ScoringGateway {
   submit(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** Mark the caller's scoring of this registration complete. */
   finish(registrationId: string): Promise<void>;
-  /** The caller's own scoring queue (assigned participants, grouped by event). */
-  getQueue(): Promise<ScoringQueue>;
+  /** The event the scoring module is about, its window state and tabs. */
+  getOverview(): Promise<ScoringOverview>;
+  /** Every participant of one category/subcategory with scores. */
+  getBoard(
+    eventId: string,
+    categoryId: string,
+    subcategoryId: string | null,
+  ): Promise<ScoringBoard>;
+  /** A juror marks a participant's work turned in. */
+  markTurnedIn(registrationId: string): Promise<void>;
+  /** An organizer corrects a juror's existing scores. */
+  correctJurorScores(
+    registrationId: string,
+    jurySubject: string,
+    scores: ScoreInput[],
+  ): Promise<void>;
 }

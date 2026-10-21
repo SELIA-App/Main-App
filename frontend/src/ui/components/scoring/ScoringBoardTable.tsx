@@ -1,0 +1,439 @@
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Search,
+} from "lucide-react";
+import type {
+  ScoringBoard,
+  ScoringBoardJuror,
+  ScoringBoardParticipant,
+  ScoringState,
+} from "@/core/entities";
+import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Input } from "@/ui/components/ui/input";
+import { Label } from "@/ui/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/ui/components/ui/table";
+import { cn } from "@/lib/utils";
+import {
+  type BoardSort,
+  type SortDirection,
+  tieGroups,
+  tieKey,
+  visibleBoardRows,
+} from "@/ui/lib/scoringBoard";
+
+const STATE_LABEL: Record<ScoringState, string> = {
+  todo: "За оценяване",
+  draft: "Чернова",
+  finished: "Оценено",
+};
+const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
+  todo: "neutral",
+  draft: "warning",
+  finished: "success",
+};
+
+/** Row tints for groups of participants sharing a total (see `tieGroups`). */
+const TIE_COLORS = [
+  "bg-amber-100/70 dark:bg-amber-500/15",
+  "bg-sky-100/70 dark:bg-sky-500/15",
+  "bg-violet-100/70 dark:bg-violet-500/15",
+  "bg-rose-100/70 dark:bg-rose-500/15",
+  "bg-emerald-100/70 dark:bg-emerald-500/15",
+  "bg-orange-100/70 dark:bg-orange-500/15",
+  "bg-cyan-100/70 dark:bg-cyan-500/15",
+  "bg-fuchsia-100/70 dark:bg-fuchsia-500/15",
+  "bg-lime-100/70 dark:bg-lime-500/15",
+  "bg-indigo-100/70 dark:bg-indigo-500/15",
+];
+
+const formatPoints = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? "—"
+    : value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });
+
+export function ScoringBoardTable({
+  board,
+  activeScorers,
+  judgeNames,
+  sort,
+  direction,
+  onSortChange,
+  mineOnly,
+  onMineOnlyChange,
+  onScore,
+  onMarkTurnedIn,
+  onCorrect,
+}: {
+  board: ScoringBoard;
+  activeScorers: Map<string, number>;
+  judgeNames: Map<string, string>;
+  sort: BoardSort;
+  direction: SortDirection;
+  onSortChange: (sort: BoardSort, direction: SortDirection) => void;
+  mineOnly: boolean;
+  onMineOnlyChange: (mineOnly: boolean) => void;
+  onScore: (participant: ScoringBoardParticipant) => void;
+  onMarkTurnedIn: (participant: ScoringBoardParticipant) => void;
+  onCorrect: (
+    participant: ScoringBoardParticipant,
+    juror: ScoringBoardJuror,
+  ) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Ctrl/⌘+F jumps to the participant search instead of the browser's find.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const ties = useMemo(() => tieGroups(board.participants), [board]);
+
+  const rows = useMemo(
+    () =>
+      visibleBoardRows(board.participants, { query, mineOnly, sort, direction }),
+    [board, query, mineOnly, sort, direction],
+  );
+
+  const { isAdmin, canScore } = board;
+  const showSubcategory =
+    board.scope.subcategoryId === null &&
+    board.participants.some((p) => p.subcategoryName);
+  const columnCount =
+    (isAdmin ? 1 : 0) +
+    2 +
+    (showSubcategory ? 1 : 0) +
+    board.criteria.length +
+    (canScore ? 1 : 0) +
+    (board.hasAutomatic ? 1 : 0) +
+    4;
+
+  const toggleSort = (column: BoardSort) => {
+    if (sort === column) {
+      onSortChange(column, direction === "asc" ? "desc" : "asc");
+    } else {
+      onSortChange(column, column === "total" ? "desc" : "asc");
+    }
+  };
+
+  const sortIcon = (column: BoardSort) =>
+    sort !== column ? null : direction === "asc" ? (
+      <ArrowUp className="size-3.5" />
+    ) : (
+      <ArrowDown className="size-3.5" />
+    );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={searchRef}
+            type="search"
+            placeholder="Търсене по код или име (Ctrl/⌘+F)"
+            className="pl-8"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        {canScore && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="mine-only"
+              checked={mineOnly}
+              onCheckedChange={(checked) => onMineOnlyChange(checked === true)}
+            />
+            <Label htmlFor="mine-only" className="text-sm font-normal">
+              Само неоценени от мен
+            </Label>
+          </div>
+        )}
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+          {rows.length} от {board.participants.length} участници
+        </span>
+      </div>
+
+      {board.topNRestricted && (
+        <p className="text-xs text-muted-foreground">
+          Текущият етап е само за класиралите се — показани са само те.
+        </p>
+      )}
+
+      <div className="overflow-x-auto rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {isAdmin && <TableHead className="w-8" />}
+              <TableHead>
+                <button
+                  type="button"
+                  className="flex items-center gap-1"
+                  onClick={() => toggleSort("code")}
+                >
+                  Код {sortIcon("code")}
+                </button>
+              </TableHead>
+              <TableHead>Име</TableHead>
+              {showSubcategory && <TableHead>Подкатегория</TableHead>}
+              {board.criteria.map((c) => (
+                <TableHead key={c.id} className="text-right">
+                  {c.name}
+                  <span className="ml-1 text-xs text-muted-foreground">
+                    /{c.maxPoints}
+                  </span>
+                </TableHead>
+              ))}
+              {canScore && <TableHead className="text-right">Мое общо</TableHead>}
+              {board.hasAutomatic && (
+                <TableHead className="text-right">Автоматични</TableHead>
+              )}
+              <TableHead className="text-right">Средно жури</TableHead>
+              <TableHead className="text-right">
+                <button
+                  type="button"
+                  className="ml-auto flex items-center gap-1"
+                  onClick={() => toggleSort("total")}
+                >
+                  Общо {sortIcon("total")}
+                </button>
+              </TableHead>
+              <TableHead>Статус</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={columnCount}
+                  className="py-10 text-center text-sm text-muted-foreground"
+                >
+                  Няма участници, които отговарят на търсенето.
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.map((p) => {
+              const group = ties.get(tieKey(p.total));
+              const tint =
+                group === undefined
+                  ? undefined
+                  : TIE_COLORS[group % TIE_COLORS.length];
+              const isExpanded = expanded.has(p.registrationId);
+              const scorers = activeScorers.get(p.registrationId) ?? 0;
+              return (
+                <Fragment key={p.registrationId}>
+                  <TableRow
+                    className={cn(tint, !p.turnedIn && "text-muted-foreground")}
+                  >
+                    {isAdmin && (
+                      <TableCell className="w-8 pr-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7"
+                          aria-label={
+                            isExpanded ? "Скрий журито" : "Покажи журито"
+                          }
+                          onClick={() =>
+                            setExpanded((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(p.registrationId)) {
+                                next.delete(p.registrationId);
+                              } else {
+                                next.add(p.registrationId);
+                              }
+                              return next;
+                            })
+                          }
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="size-4" />
+                          ) : (
+                            <ChevronRight className="size-4" />
+                          )}
+                        </Button>
+                      </TableCell>
+                    )}
+                    <TableCell className="font-mono font-medium tabular-nums">
+                      #{p.code}
+                    </TableCell>
+                    <TableCell>{p.firstName ?? "—"}</TableCell>
+                    {showSubcategory && (
+                      <TableCell className="text-xs">
+                        {p.subcategoryName ?? "—"}
+                      </TableCell>
+                    )}
+                    {board.criteria.map((c) => (
+                      <TableCell key={c.id} className="text-right tabular-nums">
+                        {!p.criterionIds.includes(c.id)
+                          ? ""
+                          : isAdmin
+                            ? formatPoints(p.criteriaAverages?.[c.id])
+                            : formatPoints(p.myScores?.[c.id])}
+                      </TableCell>
+                    ))}
+                    {canScore && (
+                      <TableCell className="text-right tabular-nums">
+                        {formatPoints(p.myTotal)}
+                      </TableCell>
+                    )}
+                    {board.hasAutomatic && (
+                      <TableCell className="text-right tabular-nums">
+                        {formatPoints(p.externalTotal)}
+                      </TableCell>
+                    )}
+                    <TableCell className="text-right tabular-nums">
+                      {p.finishedJurors > 0 ? formatPoints(p.juryTotal) : "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatPoints(p.total)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {!p.turnedIn ? (
+                          <Badge variant="neutral">Не е предал</Badge>
+                        ) : (
+                          <>
+                            {p.myState && (
+                              <Badge variant={STATE_VARIANT[p.myState]}>
+                                {p.capacityReached
+                                  ? "Запълнено"
+                                  : STATE_LABEL[p.myState]}
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="outline"
+                              className="whitespace-nowrap tabular-nums"
+                            >
+                              Оценили {p.finishedJurors}/
+                              {p.maxExaminers || "∞"}
+                            </Badge>
+                            {scorers > 0 && (
+                              <Badge
+                                variant="secondary"
+                                className="whitespace-nowrap tabular-nums"
+                              >
+                                Оценяват: {scorers}
+                              </Badge>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canScore && !p.turnedIn && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onMarkTurnedIn(p)}
+                        >
+                          Предал
+                        </Button>
+                      )}
+                      {canScore && p.turnedIn && (
+                        <Button
+                          variant={p.myState === "finished" ? "ghost" : "outline"}
+                          size="sm"
+                          onClick={() => onScore(p)}
+                          disabled={p.capacityReached}
+                        >
+                          {p.capacityReached
+                            ? "Недостъпно"
+                            : p.myState === "finished"
+                              ? "Преглед"
+                              : "Оцени"}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  {isAdmin &&
+                    isExpanded &&
+                    (p.jurors?.length ? (
+                      p.jurors.map((juror) => (
+                        <TableRow
+                          key={`${p.registrationId}-${juror.subject}`}
+                          className="bg-muted/30 text-sm"
+                        >
+                          <TableCell />
+                          <TableCell
+                            colSpan={2 + (showSubcategory ? 1 : 0)}
+                            className="pl-6"
+                          >
+                            {judgeNames.get(juror.subject) ?? juror.subject}
+                          </TableCell>
+                          {board.criteria.map((c) => (
+                            <TableCell
+                              key={c.id}
+                              className="text-right tabular-nums"
+                            >
+                              {p.criterionIds.includes(c.id)
+                                ? formatPoints(juror.scores[c.id])
+                                : ""}
+                            </TableCell>
+                          ))}
+                          {canScore && <TableCell />}
+                          {board.hasAutomatic && <TableCell />}
+                          <TableCell className="text-right tabular-nums">
+                            {formatPoints(juror.total)}
+                          </TableCell>
+                          <TableCell />
+                          <TableCell>
+                            <Badge variant={STATE_VARIANT[juror.state]}>
+                              {STATE_LABEL[juror.state]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {juror.state !== "todo" && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onCorrect(p, juror)}
+                              >
+                                Коригирай
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow className="bg-muted/30">
+                        <TableCell
+                          colSpan={columnCount}
+                          className="pl-14 text-sm text-muted-foreground"
+                        >
+                          Няма разпределено жури за този участник.
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}

@@ -35,17 +35,73 @@ export function useFinishScores(registrationId: string) {
     mutationFn: () => gateways.scoring.finish(registrationId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
-      qc.invalidateQueries({ queryKey: qk.scoringQueue });
+      qc.invalidateQueries({ queryKey: qk.scoringBoards });
     },
   });
 }
 
-/** The caller's own scoring queue (assigned participants, grouped by event). */
-export function useScoringQueue(enabled = true) {
+/** Board data changes with every other juror's work; this is the fallback
+ * when the realtime channel is unavailable (organizers have none). */
+const BOARD_POLL_MS = 30_000;
+
+/** The event the scoring module is about, its window state and tabs. */
+export function useScoringOverview(enabled = true) {
   return useQuery({
-    queryKey: qk.scoringQueue,
-    queryFn: () => gateways.scoring.getQueue(),
+    queryKey: qk.scoringOverview,
+    queryFn: () => gateways.scoring.getOverview(),
     enabled,
+    // The window opens/closes on its own; re-check now and then.
+    refetchInterval: 60_000,
+  });
+}
+
+/** Every participant of one category/subcategory with scores. */
+export function useScoringBoard(
+  scope:
+    | { eventId: string; categoryId: string; subcategoryId: string | null }
+    | undefined,
+) {
+  return useQuery({
+    queryKey: qk.scoringBoard(
+      scope?.eventId ?? "",
+      scope?.categoryId ?? "",
+      scope?.subcategoryId ?? null,
+    ),
+    queryFn: () =>
+      gateways.scoring.getBoard(
+        scope!.eventId,
+        scope!.categoryId,
+        scope!.subcategoryId,
+      ),
+    enabled: Boolean(scope),
+    refetchInterval: BOARD_POLL_MS,
+  });
+}
+
+/** A juror marks a participant's work turned in. */
+export function useMarkTurnedIn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (registrationId: string) =>
+      gateways.scoring.markTurnedIn(registrationId),
+    onSuccess: (_result, registrationId) => {
+      qc.invalidateQueries({ queryKey: qk.scoringBoards });
+      qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
+    },
+  });
+}
+
+/** An organizer corrects a juror's existing scores. */
+export function useCorrectJurorScores(registrationId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { jurySubject: string; scores: ScoreInput[] }) =>
+      gateways.scoring.correctJurorScores(
+        registrationId,
+        input.jurySubject,
+        input.scores,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.scoringBoards }),
   });
 }
 
@@ -149,7 +205,7 @@ export function useScoringRealtime(enabled: boolean) {
             return next;
           });
           if (message.type === "scored") {
-            void queryClient.invalidateQueries({ queryKey: qk.scoringQueue });
+            void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
           }
         } catch {
           // Ignore malformed server messages and keep the channel alive.

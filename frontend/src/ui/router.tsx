@@ -37,6 +37,7 @@ import { EventHotelsPage } from "./pages/admin/EventHotelsPage";
 import { EventExportsPage } from "./pages/admin/EventExportsPage";
 import { EventStatisticsPage } from "./pages/admin/EventStatisticsPage";
 import { JudgeScoringPage } from "./pages/JudgeScoringPage";
+import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
@@ -305,7 +306,7 @@ const eventSettingsRoute = createRoute({
   component: EventSettingsPage,
 });
 
-// Scoring module: jury queue and independent work-submission desk.
+// Scoring module: category scoring board and independent work-submission desk.
 const scoringRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/scoring",
@@ -316,6 +317,7 @@ const judgeScoringRoute = createRoute({
   getParentRoute: () => scoringRoute,
   path: "/",
   component: JudgeScoringPage,
+  validateSearch: validateScoringSearch,
 });
 
 const turnInRoute = createRoute({
