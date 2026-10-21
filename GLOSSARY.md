@@ -14,14 +14,18 @@ A named bundle of permissions assigned to a person in the Logto console. The ser
 _Avoid_: Group, profile
 
 **Module**:
-A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Admin, Accommodation, Logistics, Scoring).
+A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
 _Avoid_: Section, app, tab
 
 ## Modules
 
-**Admin**:
-The module for running events themselves: their configuration, the participant list, statistics, the change history and the export.
-_Avoid_: Backoffice (that is all modules together)
+**Events**:
+The module for creating and running every event: its configuration, categories, the participant list, statistics, the event's change history and the export.
+_Avoid_: Admin (as a module name), backoffice (that is all modules together)
+
+**System**:
+The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts and the change history across all events.
+_Avoid_: Settings, catalog (as a module name)
 
 **Accommodation**:
 The module for hotels, rooms, travel groups and their placement, plus the on-site desks that work the participant list.

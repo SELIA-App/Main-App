@@ -32,8 +32,9 @@ describes the live scopes and is rewritten when this ships.
 
 | Permission | Grants |
 |---|---|
-| `admin:admin` | Events, categories (incl. their subcategory labels), event types, schools, transport options (the registration-form questions). The participant list: status confirmed/waitlisted, cancellation, form and personal-data edits. Statistics. Change history per event **and a new global history**. The single participant export. Empty accounts. |
-| `admin:delete-events` | Permanently delete an empty event (unchanged rules: name + reason confirmation). Kept apart on purpose. |
+| `events:admin` | Creating and configuring **every** event (no per-event assignment), its categories (incl. their subcategory labels) and transport options (the registration-form questions). The participant list: status confirmed/waitlisted, cancellation, form and personal-data edits. Statistics. Change history per event. The single participant export. |
+| `events:delete` | Permanently delete an empty event (unchanged rules: name + reason confirmation). Kept apart on purpose. |
+| `system:admin` | Everything not tied to one event: schools, event types (incl. their template categories), the global hotel catalog, empty accounts, the **new global history**. |
 | `accommodation:admin` | Hotel/room inventory (incl. copy from another event), travel groups, placement runs. Everything the accommodation desks can do. Status and cancellation of registrations. |
 | `accommodation:rooms` | Reception: rooms and who sleeps in them; edit a participant; payment; call status, note, attendance intent. |
 | `accommodation:arrivals` | Registry: record **arrival** and badge handover; edit a participant; payment; call status, note, attendance intent. |
@@ -53,8 +54,8 @@ describes the live scopes and is rewritten when this ships.
 
 | Role | Permissions | Replaces (legacy / current) |
 |---|---|---|
-| Организатор | `admin:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` | current Organizer / Admin |
-| Организатор (изтриване) | Организатор + `admin:delete-events` | current event-deletion administrator |
+| Организатор | `events:admin`, `system:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` | current Organizer / Admin |
+| Организатор (изтриване) | Организатор + `events:delete` | current event-deletion administrator |
 | Админ настаняване | `accommodation:admin` | logistics `admin` (hotel side; with Админ логистика) |
 | Рецепция | `accommodation:rooms` | logistics `hotel`, current Hotel reception |
 | Регистратура | `accommodation:arrivals` | logistics `registrar`, current Admissioner |
@@ -78,33 +79,34 @@ health, docs, invoice lookup) are unchanged. `GET /events`, `GET /events/:id`,
 categories/subcategories/transport-options/schools reads stay "any
 authenticated principal".
 
-### Admin
+### Events and System
 
 | Route | Now | New |
 |---|---|---|
-| `POST /events`, `PATCH /events/:id`, `POST /events/:eventId/categories` | `manage:events` | `admin:admin` (+ `accommodation:admin` when copying hotels) |
-| `PATCH/DELETE /categories/:id`, subcategory writes | `manage:events` | `admin:admin` (subcategories become labels — separate change) |
-| `/event-types/**` | `manage:events` | `admin:admin` |
-| `GET /schools/types`, `POST /schools`, `PATCH /schools/:id` | `manage:events` | `admin:admin` |
-| `POST/PATCH/DELETE /events/:eventId/transport-options/**` | `manage:events` | `admin:admin` |
-| `GET /accounts/empty` | `manage:events` \| `manage:registrations` | `admin:admin` |
+| `POST /events`, `PATCH /events/:id`, `POST /events/:eventId/categories` | `manage:events` | `events:admin` (+ `accommodation:admin` when copying hotels) |
+| `PATCH/DELETE /categories/:id`, subcategory writes | `manage:events` | `events:admin` (subcategories become labels — separate change) |
+| `/event-types/**` | `manage:events` | `system:admin` |
+| `GET /schools/types`, `POST /schools`, `PATCH /schools/:id` | `manage:events` | `system:admin` |
+| `POST/PATCH/DELETE /events/:eventId/transport-options/**` | `manage:events` | `events:admin` |
+| `GET /accounts/empty` | `manage:events` \| `manage:registrations` | `system:admin` |
 | `GET /admin/events` (all-event picker) | `manage:events` \| `manage:turn-in` | any backoffice permission |
-| `GET /events/:eventId/participants` | `manage:registrations` | `admin:admin` (admin's projection) |
-| `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `admin:admin` |
-| `POST /registrations/:id/cancel` | `manage:registrations` | `admin:admin` \| `accommodation:admin` |
-| `PATCH /registrations/:id` — form fields | `manage:registrations` | `admin:admin` \| `accommodation:admin\|rooms\|arrivals` |
-| `PATCH /registrations/:id` — `status` | `manage:registrations` | **new** `PATCH /registrations/:id/status`: `admin:admin` \| `accommodation:admin` |
+| `GET /events/:eventId/participants` | `manage:registrations` | `events:admin` (admin's projection) |
+| `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `events:admin` |
+| `POST /registrations/:id/cancel` | `manage:registrations` | `events:admin` \| `accommodation:admin` |
+| `PATCH /registrations/:id` — form fields | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals` |
+| `PATCH /registrations/:id` — `status` | `manage:registrations` | **new** `PATCH /registrations/:id/status`: `events:admin` \| `accommodation:admin` |
 | `PATCH /registrations/:id` — `attended` | `manage:registrations` | **removed**, derived from arrival |
 | `PATCH /registrations/:id` — certificate flags | `manage:registrations` | **new** endpoint, see Scoring |
-| `PATCH /registrations/:id/profile` | `manage:registrations` | `admin:admin` \| `accommodation:admin\|rooms\|arrivals` |
-| `GET /audit-log`, `GET /audit-log/actors` | `read:audit` | `admin:admin`; per-event filter + **new** global view |
-| `DELETE /events/:id` | `delete:events` | `admin:delete-events` |
+| `PATCH /registrations/:id/profile` | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals` |
+| `GET /audit-log`, `GET /audit-log/actors` | `read:audit` | `system:admin` (any filter — the **new** global view); `events:admin` only with an `eventId` filter (new check) |
+| `DELETE /events/:id` | `delete:events` | `events:delete` |
 
 ### Accommodation
 
 | Route | Now | New |
 |---|---|---|
-| `/hotels/**`, `/events/:eventId/hotels/**` (incl. `copy-from`) | `manage:accommodation` | `accommodation:admin` |
+| `/hotels/**` (global catalog) | `manage:accommodation` | `system:admin`; `GET /hotels` also `accommodation:admin` (to pick catalog hotels for an event) |
+| `/events/:eventId/hotels/**` (incl. `copy-from`) | `manage:accommodation` | `accommodation:admin` |
 | travel groups, `/accommodation/board`, placement preview/runs/commit/discard, `/accommodation/placements/**` | `manage:accommodation` | `accommodation:admin` |
 | `GET …/hotels/:eventHotelId/board`, `GET …/rooms` | `rooms` \| `accommodation` | `accommodation:rooms\|admin` |
 | `POST …/rooms`, `PATCH/DELETE /rooms/:id`, `PUT /rooms/:id/occupants` | `manage:accommodation:rooms` only | `accommodation:rooms\|admin` (module admin now included) |
@@ -150,8 +152,9 @@ authenticated principal".
 
 | Screen | Now | Change |
 |---|---|---|
+| `/admin` (event-independent pages: schools, catalog, hotels, empty accounts) | `manage:events` | Move to `/system` (`system:admin`); the global history lives there too |
 | Backoffice entry | `isAdmin()` = `manage:events` \| `manage:registrations` | Module picker showing each module the user holds any permission in |
-| `/admin/events/:slug/*` tabs | mostly visible to every admin | Admin keeps: overview, participants, categories, transport options, statistics, export, history, settings |
+| `/admin/events/:slug/*` tabs | mostly visible to every admin | Move to `/events/:slug/*`, which keeps: overview, participants, categories, transport options, statistics, export, history, settings |
 | `/admin/events/:slug/admission` | sets `attended` | **Removed** — arrival lives at `/accommodation/:slug/registry` |
 | `/admin/events/:slug/transport` | options + coaches | Options stay; coaches move to `/logistics/:slug` |
 | `/admin/events/:slug/hotels` | hotel inventory | Moves into `/accommodation/:slug` |
@@ -169,7 +172,7 @@ authenticated principal".
   derived (participant status track, export filter/column). Migration: for each
   registration with `attended = true` and no `arrivedAt`, set `arrivedAt`.
 - **Subcategories → labels** on the category, required at registration when the
-  category defines any — a separate change; the permission (`admin:admin`)
+  category defines any — a separate change; the permission (`events:admin`)
   does not depend on it.
 
 ## 7. Rollout — at once, by hand, between events

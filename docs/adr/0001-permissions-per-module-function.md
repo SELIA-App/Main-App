@@ -16,7 +16,7 @@ to see what that module shows. Read permissions exist only for machines, under
   the bus escort would all be the same "write".
 - **A baseline `read:registrations` for all staff** — rejected: it would hand every
   desk the full participant record, and it is a role no one actually has as a job.
-- **`admin:admin` as a superuser that passes every check** — rejected: it recreates
+- **A single admin permission (then `admin:admin`) as a superuser that passes every check** — rejected: it recreates
   the one-permission-does-everything problem; the Logto *Organizer* role bundles the
   module admins instead.
 
@@ -26,3 +26,10 @@ to see what that module shows. Read permissions exist only for machines, under
   not a shared participant endpoint.
 - Write endpoints are split by purpose (form, status, arrival, certificate) so each
   can carry its own permission set.
+
+## Update — 2026-10-21
+
+The original Admin module was split into **Events** (`events:admin`,
+`events:delete`) and **System** (`system:admin`) so that event-independent setup
+has its own module; see the wayfinder ticket
+[Split Admin into a global module and an event-admin module?](../wayfinder/permissions-redesign/tickets/01-split-admin-module.md).
