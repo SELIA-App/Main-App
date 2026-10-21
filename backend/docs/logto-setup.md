@@ -90,6 +90,10 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   `manage:events` or `manage:registrations`; it excludes subjects registered as
   participants or guardians, including cancelled registrations, and all users
   holding any Logto user role.
+  The scoring board (`GET /scoring/overview`,
+  `GET /events/:eventId/scoring-board`) accepts either `manage:scores` (a
+  juror: only their assigned scopes, only while the event runs) or
+  `manage:events` (an organizer: every category, any time).
 
 ### Accommodation & logistics: capability scoping, not row scoping
 
