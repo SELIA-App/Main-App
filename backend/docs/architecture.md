@@ -102,10 +102,17 @@ keeping their draft/finished state, with `PUT
 
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
-authenticates the same Logto API-resource token and requires `manage:scores`.
-The channel carries only ephemeral `scoring`, `stop_scoring`, and `scored`
+authenticates the same Logto API-resource token and requires `manage:scores`
+(a juror) or `manage:events` (an organizer, who watches every participant).
+The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
 signals among judges whose assignments overlap the participant's event,
-category/subcategory, and current phase. Presence is process-local, refreshed by
+category/subcategory, and current phase — organizers get them all, with the
+subjects of who is scoring. The REST writes also push a `changed` message
+after they commit (`ScoringRealtimeHub.scoringChanged`: draft saved, scoring
+finished, work turned in by a juror or the desk, organizer correction):
+covering jurors get it for everything but another juror's draft, organizers
+for everything, with the actor's display name, so the board refreshes and the
+organizer sees a live activity feed. Presence is process-local, refreshed by
 client keepalives, and expires after 30 seconds. It never validates scoring
 capacity, blocks a judge, or writes scores; REST remains authoritative for all
 scoring state, and `scored` merely tells clients to refresh that state.

@@ -21,7 +21,11 @@ const registration = {
 
 function createTestApp(scopes: string[]) {
   const updates: Record<string, unknown>[] = [];
+  const changes: unknown[] = [];
   const dependencies = {
+    scoringRealtime: {
+      scoringChanged: (change: unknown) => changes.push(change),
+    },
     registrationRepository: {
       listByEvent: async () => [
         registration,
@@ -54,7 +58,7 @@ function createTestApp(scopes: string[]) {
     return next();
   });
   app.route("/", turnInRoutes(dependencies));
-  return { app, updates };
+  return { app, updates, changes };
 }
 
 describe("work-submission routes", () => {
@@ -82,7 +86,7 @@ describe("work-submission routes", () => {
   });
 
   test("manage:turn-in can set the server timestamp", async () => {
-    const { app, updates } = createTestApp(["manage:turn-in"]);
+    const { app, updates, changes } = createTestApp(["manage:turn-in"]);
     const response = await app.request(
       `/registrations/${REGISTRATION_ID}/turn-in`,
       {
@@ -95,6 +99,14 @@ describe("work-submission routes", () => {
     expect(response.status).toBe(200);
     expect(updates).toHaveLength(1);
     expect(updates[0]?.turnedInAt).toBeInstanceOf(Date);
+    // Open scoring boards are told to refresh.
+    expect(changes).toEqual([
+      {
+        registrationId: REGISTRATION_ID,
+        kind: "turned_in",
+        actorSubject: "staff-1",
+      },
+    ]);
   });
 
   test("manage:registrations alone cannot change turn-in state", async () => {

@@ -171,7 +171,15 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           viewerOf(c.get("principal")),
           boardDeps,
         );
-        if (!changed) c.set("auditSkip", true);
+        if (changed) {
+          dependencies.scoringRealtime.scoringChanged({
+            registrationId: registration.id,
+            kind: "turned_in",
+            actorSubject: c.get("principal").subject,
+          });
+        } else {
+          c.set("auditSkip", true);
+        }
         return c.json({ registration });
       },
     )
@@ -212,7 +220,16 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             scope,
           ),
         );
-        if (!changed) c.set("auditSkip", true);
+        if (changed) {
+          dependencies.scoringRealtime.scoringChanged({
+            registrationId: c.req.param("registrationId"),
+            kind: "corrected",
+            actorSubject: c.get("principal").subject,
+            jurySubject: c.req.param("jurySubject"),
+          });
+        } else {
+          c.set("auditSkip", true);
+        }
         return c.json({ scores });
       },
     )
@@ -313,7 +330,17 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             scope,
           ),
         );
-        if (!changed) c.set("auditSkip", true);
+        if (changed) {
+          const subject = c.get("principal").subject;
+          dependencies.scoringRealtime.scoringChanged({
+            registrationId: c.req.param("registrationId"),
+            kind: "draft",
+            actorSubject: subject,
+            jurySubject: subject,
+          });
+        } else {
+          c.set("auditSkip", true);
+        }
         return c.json({ scores });
       },
     )
@@ -349,6 +376,13 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             ),
           { isolationLevel: "serializable" },
         );
+        const subject = c.get("principal").subject;
+        dependencies.scoringRealtime.scoringChanged({
+          registrationId: c.req.param("registrationId"),
+          kind: "finished",
+          actorSubject: subject,
+          jurySubject: subject,
+        });
         return c.json({ scores });
       },
     );

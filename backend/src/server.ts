@@ -7,7 +7,6 @@ import { principalHasScopes } from "./core";
 import {
   SCORING_REALTIME_PATH,
   SCORING_REALTIME_PROTOCOL,
-  ScoringRealtimeHub,
   type ScoringSocketData,
 } from "./realtime/scoring-realtime-hub";
 
@@ -18,7 +17,7 @@ if (env.MIGRATE_ON_STARTUP) {
 
 const dependencies = createServerDependencies();
 const app = createApp(dependencies);
-const scoringRealtime = new ScoringRealtimeHub(dependencies);
+const scoringRealtime = dependencies.scoringRealtime;
 const presenceTimer = setInterval(
   () => scoringRealtime.expireStalePresence(),
   5_000,
@@ -45,14 +44,18 @@ export default {
 
     try {
       const principal = await dependencies.tokenVerifier.verify(token);
-      if (!principalHasScopes(principal, ["manage:scores"])) {
+      // Jurors (`manage:scores`) and organizers (`manage:events`, who watch
+      // every participant) may connect.
+      const juror = principalHasScopes(principal, ["manage:scores"]);
+      const organizer = principalHasScopes(principal, ["manage:events"]);
+      if (!juror && !organizer) {
         return new Response("Forbidden", { status: 403 });
       }
-      const assignments = await scoringRealtime.assignmentsFor(
-        principal.subject,
-      );
+      const assignments = juror
+        ? await scoringRealtime.assignmentsFor(principal.subject)
+        : [];
       const upgraded = server.upgrade(request, {
-        data: { subject: principal.subject, assignments },
+        data: { subject: principal.subject, assignments, organizer },
         headers: { "Sec-WebSocket-Protocol": SCORING_REALTIME_PROTOCOL },
       });
       return upgraded

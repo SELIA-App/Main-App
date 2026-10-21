@@ -85,6 +85,11 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         if (!registration) {
           return c.json({ message: "Регистрацията не е намерена" }, 404);
         }
+        dependencies.scoringRealtime.scoringChanged({
+          registrationId: registration.id,
+          kind: "turned_in",
+          actorSubject: c.get("principal").subject,
+        });
         return c.json({ registration });
       },
     );

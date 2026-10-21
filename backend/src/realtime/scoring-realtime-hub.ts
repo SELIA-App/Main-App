@@ -1,6 +1,7 @@
 import type {
   JuryAssignment,
   JuryAssignmentRepository,
+  ParticipantDirectory,
   RegistrationRepository,
   EventRepository,
 } from "../core";
@@ -12,6 +13,24 @@ export const SCORING_PRESENCE_TTL_MS = 30_000;
 export interface ScoringSocketData {
   subject: string;
   assignments: JuryAssignment[];
+  /**
+   * An organizer (`manage:events`): sees every participant's presence and
+   * changes, with who is scoring and who changed what, but announces no
+   * presence of their own unless an assignment covers the participant.
+   */
+  organizer?: boolean;
+}
+
+/** What happened to a participant's scoring, as reported by the REST writes. */
+export type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+
+export interface ScoringChange {
+  registrationId: string;
+  kind: ScoringChangeKind;
+  /** Who made the change (a juror, the desk, or an organizer). */
+  actorSubject: string;
+  /** Whose scores changed, when it was scores. */
+  jurySubject?: string;
 }
 
 export interface ScoringSocket {
@@ -26,6 +45,7 @@ type ClientMessage = {
 
 interface ParticipantScope {
   registrationId: string;
+  code: string;
   eventId: string;
   categoryId: string;
   subcategoryId: string | null;
@@ -41,11 +61,15 @@ interface Dependencies {
   juryAssignmentRepository: JuryAssignmentRepository;
   registrationRepository: RegistrationRepository;
   eventRepository: EventRepository;
+  /** Resolves display names for organizers' activity feed (cached upstream). */
+  participantDirectory?: Pick<ParticipantDirectory, "findById">;
 }
 
 /**
- * Ephemeral, process-local judge presence. It deliberately neither saves nor
- * blocks scores: the REST scoring use cases remain the source of truth.
+ * Ephemeral, process-local judge presence, plus fan-out of the changes the
+ * REST scoring writes report (`scoringChanged`). It deliberately neither saves
+ * nor blocks scores: the REST scoring use cases remain the source of truth, and
+ * a change message only tells clients what to refresh.
  */
 export class ScoringRealtimeHub {
   private readonly sockets = new Set<ScoringSocket>();
@@ -69,8 +93,58 @@ export class ScoringRealtimeHub {
       participants: [...counts].map(([registrationId, activeScorers]) => ({
         registrationId,
         activeScorers,
+        ...(socket.data.organizer
+          ? { scorers: this.scorerSubjects(registrationId) }
+          : {}),
       })),
     });
+  }
+
+  /**
+   * Called by the REST writes after they commit. Jurors covering the
+   * participant get a refresh signal for finished scores, turn-ins and
+   * corrections (another juror's draft does not change their board);
+   * organizers get every change with who made it. Fire-and-forget.
+   */
+  scoringChanged(change: ScoringChange): void {
+    void this.resolveScope(change.registrationId)
+      .then(async (scope) => {
+        if (!scope) return;
+        const hasOrganizer = [...this.sockets].some((s) => s.data.organizer);
+        const actorName = hasOrganizer
+          ? await this.displayName(change.actorSubject)
+          : null;
+        const juryName =
+          hasOrganizer && change.jurySubject
+            ? await this.displayName(change.jurySubject)
+            : null;
+        const at = new Date(this.now()).toISOString();
+        for (const socket of this.sockets) {
+          if (socket.data.organizer) {
+            this.send(socket, {
+              type: "changed",
+              registrationId: change.registrationId,
+              code: scope.code,
+              kind: change.kind,
+              actorSubject: change.actorSubject,
+              actorName,
+              jurySubject: change.jurySubject ?? null,
+              juryName,
+              at,
+            });
+          } else if (
+            change.kind !== "draft" &&
+            assignmentCovers(socket.data.assignments, scope)
+          ) {
+            this.send(socket, {
+              type: "changed",
+              registrationId: change.registrationId,
+              kind: change.kind,
+            });
+          }
+        }
+      })
+      .catch(() => undefined);
   }
 
   close(socket: ScoringSocket): void {
@@ -171,6 +245,7 @@ export class ScoringRealtimeHub {
     if (!event) return null;
     return {
       registrationId,
+      code: registration.code,
       eventId: registration.eventId,
       categoryId: registration.categoryId,
       subcategoryId: registration.subcategoryId ?? null,
@@ -182,25 +257,48 @@ export class ScoringRealtimeHub {
     scope: ParticipantScope,
     type: "scoring" | "stop_scoring" | "scored",
   ): void {
-    const payload = JSON.stringify({
+    const message = {
       type,
       registrationId: scope.registrationId,
       activeScorers: this.activeScorers(scope.registrationId),
+    };
+    const payload = JSON.stringify(message);
+    const organizerPayload = JSON.stringify({
+      ...message,
+      scorers: this.scorerSubjects(scope.registrationId),
     });
     for (const socket of this.sockets) {
-      if (assignmentCovers(socket.data.assignments, scope))
+      if (socket.data.organizer) socket.send(organizerPayload);
+      else if (assignmentCovers(socket.data.assignments, scope))
         socket.send(payload);
     }
   }
 
-  private activeScorers(registrationId: string): number {
+  private async displayName(subject: string): Promise<string | null> {
+    const profile = await this.dependencies.participantDirectory
+      ?.findById(subject)
+      .catch(() => null);
+    if (!profile) return null;
+    const fullName = [profile.givenName, profile.familyName]
+      .filter(Boolean)
+      .join(" ");
+    return (
+      profile.name || fullName || profile.username || profile.email || null
+    );
+  }
+
+  private scorerSubjects(registrationId: string): string[] {
     const subjects = new Set<string>();
     for (const [socket, item] of this.presence) {
       if (item.scope.registrationId === registrationId) {
         subjects.add(socket.data.subject);
       }
     }
-    return subjects.size;
+    return [...subjects];
+  }
+
+  private activeScorers(registrationId: string): number {
+    return this.scorerSubjects(registrationId).length;
   }
 
   private countsVisibleTo(socket: ScoringSocket): Map<string, number> {
@@ -210,7 +308,10 @@ export class ScoringRealtimeHub {
       scopes.set(item.scope.registrationId, item.scope);
     }
     for (const [registrationId, scope] of scopes) {
-      if (assignmentCovers(socket.data.assignments, scope)) {
+      if (
+        socket.data.organizer ||
+        assignmentCovers(socket.data.assignments, scope)
+      ) {
         result.set(registrationId, this.activeScorers(registrationId));
       }
     }

@@ -20,6 +20,7 @@ import {
   CorrectJurorScoresSheet,
   type JurorCorrectionTarget,
 } from "@/ui/components/scoring/CorrectJurorScoresSheet";
+import { ScoringActivityFeed } from "@/ui/components/scoring/ScoringActivityFeed";
 import { ScoringBoardTable } from "@/ui/components/scoring/ScoringBoardTable";
 import {
   AlertDialog,
@@ -77,7 +78,7 @@ export function JudgeScoringPage() {
   const me = useMe();
   const allowed = canScore(me.data) || isOrganizer(me.data);
   const overview = useScoringOverview(allowed);
-  const realtime = useScoringRealtime(canScore(me.data));
+  const realtime = useScoringRealtime(allowed);
   const judges = useJudges(isOrganizer(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
@@ -136,8 +137,6 @@ export function JudgeScoringPage() {
     if (!participant) return;
     markTurnedIn.mutate(participant.registrationId, {
       onSuccess: () => {
-        // Same refresh signal as a finished scoring, for the other jurors.
-        realtime.markScored(participant.registrationId);
         toast.success(`${participantLabel(participant)} е отбелязан като предал`);
         setConfirmTurnIn(null);
         openScoring({ ...participant, turnedIn: true });
@@ -240,6 +239,8 @@ export function JudgeScoringPage() {
             <ScoringBoardTable
               board={board.data}
               activeScorers={realtime.activeScorers}
+              scorerSubjects={realtime.scorerSubjects}
+              flashing={realtime.flashing}
               judgeNames={judgeNames}
               sort={search.sort ?? "code"}
               direction={
@@ -267,6 +268,18 @@ export function JudgeScoringPage() {
             />
           )}
         </>
+      )}
+
+      {data.isAdmin && (
+        <ScoringActivityFeed
+          activity={realtime.activity}
+          nameOf={(subject) => judgeNames.get(subject) ?? subject}
+          participantNameOf={(registrationId) =>
+            board.data?.participants.find(
+              (p) => p.registrationId === registrationId,
+            )?.firstName ?? null
+          }
+        />
       )}
 
       <ScoreParticipantSheet

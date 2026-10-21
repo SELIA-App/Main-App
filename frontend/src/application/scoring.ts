@@ -107,21 +107,63 @@ export function useCorrectJurorScores(registrationId: string) {
 
 type ScoringSignal = "scoring" | "stop_scoring" | "scored";
 
+export type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+
+/** One change as organizers see it on the live activity feed. */
+export interface ScoringActivity {
+  id: number;
+  registrationId: string;
+  code: string;
+  kind: ScoringChangeKind;
+  actorSubject: string;
+  actorName: string | null;
+  jurySubject: string | null;
+  juryName: string | null;
+  at: Date;
+}
+
 type ServerMessage =
   | {
       type: "state";
-      participants: { registrationId: string; activeScorers: number }[];
+      participants: {
+        registrationId: string;
+        activeScorers: number;
+        scorers?: string[];
+      }[];
     }
   | {
       type: ScoringSignal;
       registrationId: string;
       activeScorers: number;
+      /** Who is scoring — only sent to organizers. */
+      scorers?: string[];
+    }
+  | {
+      type: "changed";
+      registrationId: string;
+      kind: ScoringChangeKind;
+      /** Only sent to organizers. */
+      code?: string;
+      actorSubject?: string;
+      actorName?: string | null;
+      jurySubject?: string | null;
+      juryName?: string | null;
+      at?: string;
     };
 
 const REALTIME_PROTOCOL = "selia-scoring";
 const KEEPALIVE_MS = 10_000;
+/** Collapse a burst of changes (many auto-saves) into one board refetch. */
+const REFRESH_THROTTLE_MS = 2_000;
+/** How long a changed row stays highlighted. */
+const FLASH_MS = 4_000;
+const MAX_ACTIVITY = 50;
 
-/** Ephemeral collaboration signals for the judge queue. */
+/**
+ * Live collaboration over `/ws/scoring`: who is scoring which participant
+ * (counts for jurors, names for organizers), board refreshes when scores or
+ * turn-ins change, and — for organizers — a feed of who changed what.
+ */
 export function useScoringRealtime(enabled: boolean) {
   const queryClient = useQueryClient();
   const socketRef = useRef<WebSocket | null>(null);
@@ -129,6 +171,11 @@ export function useScoringRealtime(enabled: boolean) {
   const [activeScorers, setActiveScorers] = useState<Map<string, number>>(
     () => new Map(),
   );
+  const [scorerSubjects, setScorerSubjects] = useState<Map<string, string[]>>(
+    () => new Map(),
+  );
+  const [activity, setActivity] = useState<ScoringActivity[]>([]);
+  const [flashing, setFlashing] = useState<Set<string>>(() => new Set());
 
   const send = useCallback((type: ScoringSignal, registrationId: string) => {
     const socket = socketRef.current;
@@ -141,13 +188,62 @@ export function useScoringRealtime(enabled: boolean) {
     if (!enabled) {
       activeRegistrationRef.current = null;
       setActiveScorers(new Map());
+      setScorerSubjects(new Map());
       return;
     }
 
     let cancelled = false;
     let retryTimer: number | undefined;
     let keepaliveTimer: number | undefined;
+    let refreshTimer: number | undefined;
     let retryMs = 1_000;
+    let activitySeq = 0;
+    const flashTimers = new Map<string, number>();
+
+    const refreshBoards = () => {
+      if (refreshTimer !== undefined) return;
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
+      }, REFRESH_THROTTLE_MS);
+    };
+
+    const flash = (registrationId: string) => {
+      setFlashing((current) => new Set(current).add(registrationId));
+      window.clearTimeout(flashTimers.get(registrationId));
+      flashTimers.set(
+        registrationId,
+        window.setTimeout(() => {
+          flashTimers.delete(registrationId);
+          setFlashing((current) => {
+            const next = new Set(current);
+            next.delete(registrationId);
+            return next;
+          });
+        }, FLASH_MS),
+      );
+    };
+
+    const setPresence = (
+      registrationId: string,
+      count: number,
+      scorers: string[] | undefined,
+    ) => {
+      setActiveScorers((current) => {
+        const next = new Map(current);
+        if (count > 0) next.set(registrationId, count);
+        else next.delete(registrationId);
+        return next;
+      });
+      if (scorers) {
+        setScorerSubjects((current) => {
+          const next = new Map(current);
+          if (scorers.length > 0) next.set(registrationId, scorers);
+          else next.delete(registrationId);
+          return next;
+        });
+      }
+    };
 
     const connect = async () => {
       const token = await getApiAccessToken();
@@ -186,6 +282,40 @@ export function useScoringRealtime(enabled: boolean) {
                 ]),
               ),
             );
+            setScorerSubjects(
+              new Map(
+                message.participants
+                  .filter((participant) => participant.scorers?.length)
+                  .map((participant) => [
+                    participant.registrationId,
+                    participant.scorers!,
+                  ]),
+              ),
+            );
+            return;
+          }
+          if (message.type === "changed") {
+            refreshBoards();
+            flash(message.registrationId);
+            const { actorSubject, code, at } = message;
+            if (actorSubject && code && at) {
+              setActivity((current) =>
+                [
+                  {
+                    id: ++activitySeq,
+                    registrationId: message.registrationId,
+                    code,
+                    kind: message.kind,
+                    actorSubject,
+                    actorName: message.actorName ?? null,
+                    jurySubject: message.jurySubject ?? null,
+                    juryName: message.juryName ?? null,
+                    at: new Date(at),
+                  },
+                  ...current,
+                ].slice(0, MAX_ACTIVITY),
+              );
+            }
             return;
           }
           if (
@@ -195,18 +325,12 @@ export function useScoringRealtime(enabled: boolean) {
           ) {
             return;
           }
-          setActiveScorers((current) => {
-            const next = new Map(current);
-            if (message.activeScorers > 0) {
-              next.set(message.registrationId, message.activeScorers);
-            } else {
-              next.delete(message.registrationId);
-            }
-            return next;
-          });
-          if (message.type === "scored") {
-            void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
-          }
+          setPresence(
+            message.registrationId,
+            message.activeScorers,
+            message.scorers,
+          );
+          if (message.type === "scored") refreshBoards();
         } catch {
           // Ignore malformed server messages and keep the channel alive.
         }
@@ -216,6 +340,7 @@ export function useScoringRealtime(enabled: boolean) {
         if (socketRef.current === socket) socketRef.current = null;
         if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
         setActiveScorers(new Map());
+        setScorerSubjects(new Map());
         if (!cancelled) {
           retryTimer = window.setTimeout(connect, retryMs);
           retryMs = Math.min(retryMs * 2, 15_000);
@@ -228,6 +353,8 @@ export function useScoringRealtime(enabled: boolean) {
       cancelled = true;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      for (const timer of flashTimers.values()) window.clearTimeout(timer);
       socketRef.current?.close();
       socketRef.current = null;
     };
@@ -264,5 +391,13 @@ export function useScoringRealtime(enabled: boolean) {
     [send],
   );
 
-  return { activeScorers, startScoring, stopScoring, markScored };
+  return {
+    activeScorers,
+    scorerSubjects,
+    activity,
+    flashing,
+    startScoring,
+    stopScoring,
+    markScored,
+  };
 }

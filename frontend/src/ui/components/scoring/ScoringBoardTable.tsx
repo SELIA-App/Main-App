@@ -67,6 +67,8 @@ const formatPoints = (value: number | null | undefined) =>
 export function ScoringBoardTable({
   board,
   activeScorers,
+  scorerSubjects,
+  flashing,
   judgeNames,
   sort,
   direction,
@@ -79,6 +81,10 @@ export function ScoringBoardTable({
 }: {
   board: ScoringBoard;
   activeScorers: Map<string, number>;
+  /** Who is scoring each participant (organizers only). */
+  scorerSubjects: Map<string, string[]>;
+  /** Rows that just changed, highlighted for a moment. */
+  flashing: Set<string>;
   judgeNames: Map<string, string>;
   sort: BoardSort;
   direction: SortDirection;
@@ -246,7 +252,12 @@ export function ScoringBoardTable({
               return (
                 <Fragment key={p.registrationId}>
                   <TableRow
-                    className={cn(tint, !p.turnedIn && "text-muted-foreground")}
+                    className={cn(
+                      tint,
+                      !p.turnedIn && "text-muted-foreground",
+                      flashing.has(p.registrationId) &&
+                        "outline-2 -outline-offset-2 outline-sky-500 transition-[outline-color]",
+                    )}
                   >
                     {isAdmin && (
                       <TableCell className="w-8 pr-0">
@@ -335,8 +346,17 @@ export function ScoringBoardTable({
                               <Badge
                                 variant="secondary"
                                 className="whitespace-nowrap tabular-nums"
+                                title={(scorerSubjects.get(p.registrationId) ?? [])
+                                  .map((s) => judgeNames.get(s) ?? s)
+                                  .join(", ")}
                               >
-                                Оценяват: {scorers}
+                                {scorerSubjects.has(p.registrationId)
+                                  ? `Оценява: ${(
+                                      scorerSubjects.get(p.registrationId) ?? []
+                                    )
+                                      .map((s) => judgeNames.get(s) ?? s)
+                                      .join(", ")}`
+                                  : `Оценяват: ${scorers}`}
                               </Badge>
                             )}
                           </>

@@ -35,6 +35,7 @@ import type {
   TokenVerifier,
   UnitOfWork,
 } from "../core";
+import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
 import { createUnitOfWork } from "./create-unit-of-work";
@@ -75,6 +76,8 @@ export interface ServerDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   auditLogRepository: AuditLogRepository;
+  /** Live judge presence + change fan-out for `/ws/scoring` (process-local). */
+  scoringRealtime: ScoringRealtimeHub;
 }
 
 export function createServerDependencies(): ServerDependencies {
@@ -169,5 +172,11 @@ export function createServerDependencies(): ServerDependencies {
     participantLogisticsRepository,
     participantPaymentRepository,
     auditLogRepository,
+    scoringRealtime: new ScoringRealtimeHub({
+      juryAssignmentRepository,
+      registrationRepository,
+      eventRepository,
+      participantDirectory,
+    }),
   };
 }

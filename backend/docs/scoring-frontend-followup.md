@@ -12,7 +12,7 @@ scoring config, and results with CSV export. This doc is the map of what exists 
 |---|---|---|
 | Jury scoring panel (auto-saved drafts, 2 s after the last edit and on close; then „Приключи“) | `ScoreParticipantSheet`, opened from the scoring board and the admin Participants tab | `manage:scores` + a jury assignment, only while the event runs |
 | **Scoring board** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage`: the running event's short name, one tab per assignment (hidden when there is one), every participant of the tab by code + first name, own scores, jury average total, total; search (Ctrl/⌘+F), sort by code/total (URL), „Само неоценени от мен“, rows sharing a total > 0 tinted per group; not-turned-in rows are dimmed and a juror can mark them turned in (confirmed). Outside the event's run jurors see „Няма активно състезание“ with the reason | `manage:scores` |
-| **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run | `manage:events` |
+| **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run. Live over `/ws/scoring`: who is scoring each row by name, changed rows highlighted, „Активност на живо“ feed (`ScoringActivityFeed`) | `manage:events` |
 | **Work submission** | `/scoring/turn-in` inside the scoring module → `TurnInPage`; includes its own event selector | `manage:turn-in` (independent of `manage:scores`) |
 | **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
 | **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
@@ -48,7 +48,8 @@ scoring config, and results with CSV export. This doc is the map of what exists 
   `correctJurorScores`), `scoring-admin-gateway`, `scoring-results-gateway` — all on the
   typed Hono RPC client (`infrastructure/http/apiClient.ts`)
 - Hooks: `application/scoring.ts` (`useScoringOverview`, `useScoringBoard` — polls every
-  30 s and refreshes on the realtime `scored` signal), `application/scoringAdmin.ts`,
+  30 s and refreshes on the realtime `changed`/`scored` messages; `useScoringRealtime` —
+  presence, row highlights, and the organizer activity feed), `application/scoringAdmin.ts`,
   `application/scoringResults.ts`
 - Entities: `core/entities/scoring.ts`; board helpers (search/sort/ties/URL state) in
   `ui/lib/scoringBoard.ts`

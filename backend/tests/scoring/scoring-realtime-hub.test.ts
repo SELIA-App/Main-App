@@ -34,10 +34,14 @@ function assignment(
   };
 }
 
-function socket(subject: string, assignments: JuryAssignment[]) {
+function socket(
+  subject: string,
+  assignments: JuryAssignment[],
+  organizer = false,
+) {
   const messages: unknown[] = [];
   const value: ScoringSocket = {
-    data: { subject, assignments },
+    data: { subject, assignments, organizer },
     send(data) {
       messages.push(JSON.parse(data));
       return data.length;
@@ -57,6 +61,7 @@ function hub(now: () => number) {
           id === registrationId
             ? ({
                 id,
+                code: "00123",
                 eventId,
                 categoryId,
                 subcategoryId,
@@ -170,5 +175,100 @@ describe("ScoringRealtimeHub", () => {
     const observer = socket("judge-2", [assignment("judge-2")]);
     realtime.open(observer.value);
     expect(observer.messages).toEqual([{ type: "state", participants: [] }]);
+  });
+
+  test("an organizer sees every participant's presence with who is scoring", async () => {
+    const realtime = hub(() => 0);
+    const judge = socket("judge-1", [assignment("judge-1")]);
+    const organizer = socket("boss", [], true);
+    realtime.open(judge.value);
+    realtime.open(organizer.value);
+
+    await realtime.message(
+      judge.value,
+      JSON.stringify({ type: "scoring", registrationId }),
+    );
+    expect(organizer.messages.at(-1)).toEqual({
+      type: "scoring",
+      registrationId,
+      activeScorers: 1,
+      scorers: ["judge-1"],
+    });
+
+    const late = socket("boss-2", [], true);
+    realtime.open(late.value);
+    expect(late.messages).toEqual([
+      {
+        type: "state",
+        participants: [{ registrationId, activeScorers: 1, scorers: ["judge-1"] }],
+      },
+    ]);
+  });
+
+  test("an organizer without an assignment announces no presence", async () => {
+    const realtime = hub(() => 0);
+    const organizer = socket("boss", [], true);
+    realtime.open(organizer.value);
+    await realtime.message(
+      organizer.value,
+      JSON.stringify({ type: "scoring", registrationId }),
+    );
+    expect(organizer.messages.at(-1)).toEqual({
+      type: "error",
+      code: "not_assigned",
+    });
+  });
+
+  test("changes reach organizers with the actor, jurors only when it matters", async () => {
+    const realtime = hub(() => Date.parse("2026-11-14T10:00:00Z"));
+    const judge = socket("judge-2", [assignment("judge-2")]);
+    const outsider = socket("judge-3", [
+      assignment("judge-3", { categoryId: crypto.randomUUID() }),
+    ]);
+    const organizer = socket("boss", [], true);
+    for (const s of [judge, outsider, organizer]) realtime.open(s.value);
+
+    realtime.scoringChanged({
+      registrationId,
+      kind: "draft",
+      actorSubject: "judge-1",
+      jurySubject: "judge-1",
+    });
+    realtime.scoringChanged({
+      registrationId,
+      kind: "finished",
+      actorSubject: "judge-1",
+      jurySubject: "judge-1",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(organizer.messages.slice(1)).toEqual([
+      {
+        type: "changed",
+        registrationId,
+        code: "00123",
+        kind: "draft",
+        actorSubject: "judge-1",
+        actorName: null,
+        jurySubject: "judge-1",
+        juryName: null,
+        at: "2026-11-14T10:00:00.000Z",
+      },
+      {
+        type: "changed",
+        registrationId,
+        code: "00123",
+        kind: "finished",
+        actorSubject: "judge-1",
+        actorName: null,
+        jurySubject: "judge-1",
+        juryName: null,
+        at: "2026-11-14T10:00:00.000Z",
+      },
+    ]);
+    expect(judge.messages.slice(1)).toEqual([
+      { type: "changed", registrationId, kind: "finished" },
+    ]);
+    expect(outsider.messages.slice(1)).toEqual([]);
   });
 });
