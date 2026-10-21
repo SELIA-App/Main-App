@@ -5,42 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: read
-
 # Group of jobs that must all pass before a deploy is allowed.
 # Deploy workflows gate on this workflow completing successfully (workflow_run).
 jobs:
-  # A push to a branch with an open pull request would run everything twice
-  # (once for the push, once for the PR). The PR run covers it, so the push run
-  # skips its jobs. Pushes to main and branches without a PR always run.
-  should-run:
-    name: Skip push when a PR covers it
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq length)
-          if [ "$open" -gt 0 ]; then
-            echo "An open PR runs these checks; skipping the push run."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
   build-backend:
     name: Build and test backend
-    needs: should-run
-    if: needs.should-run.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -70,8 +39,6 @@ jobs:
 
   build-frontend:
     name: Build frontend
-    needs: should-run
-    if: needs.should-run.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
