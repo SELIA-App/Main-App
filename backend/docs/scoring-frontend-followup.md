@@ -48,7 +48,9 @@ scoring config, and results with CSV export. This doc is the map of what exists 
   `correctJurorScores`), `scoring-admin-gateway`, `scoring-results-gateway` — all on the
   typed Hono RPC client (`infrastructure/http/apiClient.ts`)
 - Hooks: `application/scoring.ts` (`useScoringOverview`, `useScoringBoard` — polls every
-  30 s and refreshes on the realtime `changed`/`scored` messages; `useScoringRealtime` —
+  30 s and refreshes on the realtime `changed`/`scored` messages, debounced — 2 s
+  (at most 5 s) for organizers, 10 s (at most 30 s) for jurors so their table does
+  not reshuffle while they score; their own saves refresh at once; `useScoringRealtime` —
   presence, row highlights, and the organizer activity feed), `application/scoringAdmin.ts`,
   `application/scoringResults.ts`
 - Entities: `core/entities/scoring.ts`; board helpers (search/sort/ties/URL state) in

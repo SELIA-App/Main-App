@@ -153,8 +153,16 @@ type ServerMessage =
 
 const REALTIME_PROTOCOL = "selia-scoring";
 const KEEPALIVE_MS = 10_000;
-/** Collapse a burst of changes (many auto-saves) into one board refetch. */
-const REFRESH_THROTTLE_MS = 2_000;
+/**
+ * How long the board waits after the last change before refetching, so a
+ * burst of changes becomes one refresh; `maxWaitMs` caps the wait while
+ * changes keep coming. Organizers watch closely; jurors are mid-scoring and
+ * should not see their table reshuffle every few seconds.
+ */
+const REFRESH_DEBOUNCE = {
+  organizer: { waitMs: 2_000, maxWaitMs: 5_000 },
+  juror: { waitMs: 10_000, maxWaitMs: 30_000 },
+} as const;
 /** How long a changed row stays highlighted. */
 const FLASH_MS = 4_000;
 const MAX_ACTIVITY = 50;
@@ -164,7 +172,11 @@ const MAX_ACTIVITY = 50;
  * (counts for jurors, names for organizers), board refreshes when scores or
  * turn-ins change, and — for organizers — a feed of who changed what.
  */
-export function useScoringRealtime(enabled: boolean) {
+export function useScoringRealtime(
+  enabled: boolean,
+  options: { organizer?: boolean } = {},
+) {
+  const organizer = options.organizer ?? false;
   const queryClient = useQueryClient();
   const socketRef = useRef<WebSocket | null>(null);
   const activeRegistrationRef = useRef<string | null>(null);
@@ -196,16 +208,23 @@ export function useScoringRealtime(enabled: boolean) {
     let retryTimer: number | undefined;
     let keepaliveTimer: number | undefined;
     let refreshTimer: number | undefined;
+    let firstPendingAt: number | null = null;
     let retryMs = 1_000;
     let activitySeq = 0;
     const flashTimers = new Map<string, number>();
 
+    const { waitMs, maxWaitMs } =
+      REFRESH_DEBOUNCE[organizer ? "organizer" : "juror"];
     const refreshBoards = () => {
-      if (refreshTimer !== undefined) return;
+      const now = Date.now();
+      firstPendingAt ??= now;
+      window.clearTimeout(refreshTimer);
+      const delay = Math.min(waitMs, firstPendingAt + maxWaitMs - now);
       refreshTimer = window.setTimeout(() => {
         refreshTimer = undefined;
+        firstPendingAt = null;
         void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
-      }, REFRESH_THROTTLE_MS);
+      }, Math.max(0, delay));
     };
 
     const flash = (registrationId: string) => {
@@ -296,7 +315,9 @@ export function useScoringRealtime(enabled: boolean) {
           }
           if (message.type === "changed") {
             refreshBoards();
-            flash(message.registrationId);
+            // Jurors' rows only update on the delayed refresh; a flash now
+            // would point at a row that has not changed yet.
+            if (organizer) flash(message.registrationId);
             const { actorSubject, code, at } = message;
             if (actorSubject && code && at) {
               setActivity((current) =>
@@ -358,7 +379,7 @@ export function useScoringRealtime(enabled: boolean) {
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [enabled, queryClient, send]);
+  }, [enabled, organizer, queryClient, send]);
 
   const startScoring = useCallback(
     (registrationId: string) => {

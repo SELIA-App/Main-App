@@ -78,7 +78,9 @@ export function JudgeScoringPage() {
   const me = useMe();
   const allowed = canScore(me.data) || isOrganizer(me.data);
   const overview = useScoringOverview(allowed);
-  const realtime = useScoringRealtime(allowed);
+  const realtime = useScoringRealtime(allowed, {
+    organizer: isOrganizer(me.data),
+  });
   const judges = useJudges(isOrganizer(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
