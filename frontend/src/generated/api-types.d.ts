@@ -5457,10 +5457,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                     }[];
                     topNRegistrationIds: string[];
-                    duplicateTotalGroups: {
-                        total: number;
-                        registrationIds: string[];
-                    }[];
                 };
                 registrations: {
                     id: string;
@@ -5532,10 +5528,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                     }[];
                     topNRegistrationIds: string[];
-                    duplicateTotalGroups: {
-                        total: number;
-                        registrationIds: string[];
-                    }[];
                 };
                 registrations: {
                     id: string;

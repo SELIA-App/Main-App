@@ -294,12 +294,6 @@ const categoryResultsSchema = z.object({
   participants: z.array(participantResultSchema),
   ranking: z.array(participantResultSchema),
   topNRegistrationIds: z.array(z.string()),
-  duplicateTotalGroups: z.array(
-    z.object({
-      total: z.number(),
-      registrationIds: z.array(z.string()),
-    }),
-  ),
 });
 
 /** `ScopeResults` — src/app/scoring/getCategoryResultsFn.ts */

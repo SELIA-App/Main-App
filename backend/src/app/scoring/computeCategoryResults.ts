@@ -1,7 +1,6 @@
 import type {
   CategoryResults,
   ComputeResultsInput,
-  DuplicateTotalGroup,
   EngineScore,
   ParticipantResult,
 } from "../../core";
@@ -150,20 +149,5 @@ export function computeCategoryResults(
       .map((p) => p.registrationId);
   }
 
-  // Duplicate positive totals among official participants.
-  const idsByTotal = new Map<number, string[]>();
-  for (const p of ranking) {
-    if (p.total <= 0) continue;
-    const list = idsByTotal.get(p.total) ?? [];
-    list.push(p.registrationId);
-    idsByTotal.set(p.total, list);
-  }
-  const duplicateTotalGroups: DuplicateTotalGroup[] = [];
-  for (const [total, ids] of idsByTotal) {
-    if (ids.length > 1) {
-      duplicateTotalGroups.push({ total, registrationIds: ids });
-    }
-  }
-
-  return { participants, ranking, topNRegistrationIds, duplicateTotalGroups };
+  return { participants, ranking, topNRegistrationIds };
 }

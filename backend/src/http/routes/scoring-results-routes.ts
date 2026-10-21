@@ -21,8 +21,7 @@ const readScope = "Requires scope `read:scores`.";
 
 /**
  * Read-only scoring results: per-criterion averages, jury/external/total,
- * dense ranking, tie-inclusive top-N, and duplicate-total groups — all from the
- * single scoring engine. Guarded by `read:scores`.
+ * dense ranking and tie-inclusive top-N — all from the single scoring engine. Guarded by `read:scores`.
  */
 export function scoringResultsRoutes(dependencies: ServerDependencies) {
   const view = requireScopes("read:scores");

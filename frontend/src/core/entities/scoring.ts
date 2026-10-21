@@ -162,16 +162,10 @@ export interface ParticipantResultDto {
   rank: number | null;
 }
 
-export interface DuplicateTotalGroupDto {
-  total: number;
-  registrationIds: string[];
-}
-
 export interface CategoryResultsDto {
   participants: ParticipantResultDto[];
   ranking: ParticipantResultDto[];
   topNRegistrationIds: string[];
-  duplicateTotalGroups: DuplicateTotalGroupDto[];
 }
 
 export interface ResultCriterionDto {

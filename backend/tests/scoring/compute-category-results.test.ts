@@ -169,23 +169,6 @@ describe("computeCategoryResults", () => {
     expect(three.topNRegistrationIds.sort()).toEqual(["r1", "r2", "r3"]);
   });
 
-  test("reports duplicate positive totals among official participants", () => {
-    const { duplicateTotalGroups } = computeCategoryResults({
-      registrationIds: ["r1", "r2", "r3"],
-      criteria: [crit("c1")],
-      scores: [
-        jury("r1", "j1", "c1", 30),
-        jury("r2", "j1", "c1", 30),
-        jury("r3", "j1", "c1", 20),
-      ],
-      maxExaminers: 1,
-    });
-
-    expect(duplicateTotalGroups).toHaveLength(1);
-    expect(duplicateTotalGroups[0].total).toBe(30);
-    expect(duplicateTotalGroups[0].registrationIds.sort()).toEqual(["r1", "r2"]);
-  });
-
   test("buckets jury averages by phase", () => {
     const { participants } = computeCategoryResults({
       registrationIds: ["r1"],
