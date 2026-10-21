@@ -1,0 +1,67 @@
+# SELIA registration service
+
+Registration, scoring and on-site logistics for SELIA contests: participants
+register for an event, staff run it from the backoffice.
+
+## Access
+
+**Permission**:
+A single named right on the registration API resource in Logto, checked by the service on every request. Named `<module>:<function>`: `<module>:admin` is everything in the module, any other function is one job within it (e.g. `scoring:jury`).
+_Avoid_: Scope (except when talking about the raw token claim), access, right
+
+**Role**:
+A named bundle of permissions assigned to a person in the Logto console. The service never checks roles, only the permissions they carry.
+_Avoid_: Group, profile
+
+**Module**:
+A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Admin, Accommodation, Logistics, Scoring).
+_Avoid_: Section, app, tab
+
+## Modules
+
+**Admin**:
+The module for running events themselves: their configuration, the participant list, statistics, the change history and the export.
+_Avoid_: Backoffice (that is all modules together)
+
+**Accommodation**:
+The module for hotels, rooms, travel groups and their placement, plus the on-site desks that work the participant list.
+_Avoid_: Accommodation and logistics (as one module)
+
+**Logistics**:
+The module for buses: which coaches run, who sits in which, and who has boarded.
+_Avoid_: Transport (as a module name)
+
+**Travel group**:
+Participants who travel and are housed together; the unit that placement puts into rooms.
+
+## Event structure
+
+**Subcategory**:
+An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
+_Avoid_: Age group (as a separate concept)
+
+## On-site
+
+**Registry**:
+The on-site desk where arriving participants are recorded and handed their badge.
+_Avoid_: Admission, arrivals desk, registrar
+
+**Arrival**:
+The fact that a participant has shown up at the event, recorded once at the Registry.
+_Avoid_: Attended, check-in (as a separate fact)
+
+## Scoring
+
+**Juror**:
+A person who scores participants, only in the categories they are assigned to.
+_Avoid_: Judge (in UI copy), evaluator
+
+**Coordinator**:
+A scoring staff member who oversees every category's scores and ranking, arranges subcategories and participant groups and records turned-in work, but never scores.
+_Avoid_: Team, observer
+
+## Payment
+
+**Payment status**:
+Whether a participant has paid a part of their fees; accommodation and transport are separate parts and can be paid independently.
+_Avoid_: Payment info (that is who pays and how, not whether they paid)
