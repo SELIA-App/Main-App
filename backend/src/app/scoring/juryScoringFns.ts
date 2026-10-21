@@ -13,6 +13,7 @@ import {
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
+import { assertScoringWindowOpen } from "./scoringWindow";
 import { getTopNQualification } from "./topNQualification";
 
 // --- Errors ------------------------------------------------------------------
@@ -295,7 +296,7 @@ export async function getMyScoresFn(
 
 /**
  * Save (auto-save) a batch of per-criterion values as draft (`isFinished=false`).
- * Validates every value against its criterion's max and the point-step grid
+ * Only while the event is running (see `scoringWindow`). Validates every value against its criterion's max and the point-step grid
  * before writing anything. Only values that differ from what is stored are
  * written; `changed` reports whether anything was, so the caller can skip the
  * audit entry for a no-op auto-save.
@@ -312,6 +313,10 @@ export async function submitScoresFn(
     payload.registrationId,
     payload.jurySubject,
     deps,
+  );
+  assertScoringWindowOpen(
+    await deps.eventRepository.get(registration.eventId),
+    new Date(),
   );
   const byId = new Map(scope.juryCriteria.map((c) => [c.id, c]));
 
@@ -374,7 +379,7 @@ export async function submitScoresFn(
 /**
  * Mark this jury member's scoring of a registration complete. Requires a score
  * for every applicable criterion, and blocks once `maxExaminers` other jury have
- * already finished.
+ * already finished. Only while the event is running.
  */
 export async function finishScoresFn(
   payload: { registrationId: string; jurySubject: string },
@@ -384,6 +389,10 @@ export async function finishScoresFn(
     payload.registrationId,
     payload.jurySubject,
     deps,
+  );
+  assertScoringWindowOpen(
+    await deps.eventRepository.get(registration.eventId),
+    new Date(),
   );
   const criterionIds = scope.juryCriteria.map((c) => c.id);
   const all = await deps.scoreRepository.listByRegistration(registration.id);

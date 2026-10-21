@@ -12,6 +12,7 @@ import {
   TopNScoringAccessError,
   WorkNotTurnedInError,
 } from "../../src/app/scoring/juryScoringFns";
+import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
 import type {
   CategoryRepository,
   Criterion,
@@ -74,6 +75,7 @@ function makeDeps(opts: {
   scoringConfig?: EventScoringConfig;
   currentPhase?: Phase | null;
   registrations?: Registration[];
+  eventWindow?: { startsAt: Date | null; endsAt: Date | null };
 }) {
   const store: Score[] = [...(opts.scores ?? [])];
   const registrations = opts.registrations ?? [REG];
@@ -136,7 +138,11 @@ function makeDeps(opts: {
     scoreRepository: scoreRepository as unknown as ScoreRepository,
     eventRepository: {
       get: async () =>
-        ({ currentPhaseId: opts.currentPhase?.id ?? null }) as unknown as Event,
+        ({
+          currentPhaseId: opts.currentPhase?.id ?? null,
+          startsAt: opts.eventWindow?.startsAt ?? new Date(Date.now() - 3_600_000),
+          endsAt: opts.eventWindow?.endsAt ?? new Date(Date.now() + 3_600_000),
+        }) as unknown as Event,
     } as unknown as EventRepository,
     phaseRepository: {
       get: async () => opts.currentPhase ?? null,
@@ -359,6 +365,29 @@ describe("jury scoring", () => {
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoresAlreadyFinishedError);
+  });
+
+  test("rejects saving and finishing outside the event's run", async () => {
+    const ended = makeDeps({
+      assignments: assign("j1"),
+      eventWindow: {
+        startsAt: new Date("2020-01-01T08:00:00Z"),
+        endsAt: new Date("2020-01-01T18:00:00Z"),
+      },
+    });
+    await expect(
+      submitScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 5 }],
+        },
+        ended.deps,
+      ),
+    ).rejects.toBeInstanceOf(ScoringWindowClosedError);
+    await expect(
+      finishScoresFn({ registrationId: "r1", jurySubject: "j1" }, ended.deps),
+    ).rejects.toBeInstanceOf(ScoringWindowClosedError);
   });
 
   test("cannot finish until every criterion is scored", async () => {
