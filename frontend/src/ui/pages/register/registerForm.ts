@@ -350,11 +350,14 @@ export const getRegistrationFormFields = (
               const length = value?.trim().length ?? 0;
               if (length < 2) return 'Източникът на стипендията трябва да съдържа поне 2 символа.';
               if (length > 128) return 'Източникът на стипендията не може да надвишава 128 символа.';
+              if ((value.match(/[А-Яа-яЁёЍѝ]/g) ?? []).length < 2) {
+                return 'Източникът на стипендията трябва да съдържа поне 2 букви на кирилица.';
+              }
               return true;
             },
             pattern: {
-              value: CYRILLIC_NAME_PATTERN,
-              message: 'Източникът на стипендията трябва да бъде изписан на кирилица.'
+              value: /^[А-Яа-яЁёЍѝ'’\-\s0-9]+$/,
+              message: 'Източникът на стипендията трябва да бъде изписан на кирилица и може да съдържа цифри и тирета.'
             }
           },
           hidden: paymentValue.payerType !== 'grant'
