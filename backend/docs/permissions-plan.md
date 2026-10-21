@@ -1,0 +1,204 @@
+# Permissions redesign — plan
+
+**Status:** Agreed, not implemented · **Date:** 2026-10-21
+
+Today's 14 Logto scopes grew by copying: `manage:events` covers event setup,
+schools, transport questions, all scoring configuration and score corrections;
+`manage:accommodation` covers both hotels and buses; `manage:registrations` is
+both "see the participant list" and "edit/cancel anyone"; one
+`PATCH /registrations/:id` edits the form, the status, attendance and the
+certificate flags. This plan replaces them with permissions named
+**`<module>:<function>`**, one module per backoffice area. The reasoning is in
+[ADR 0001](../../docs/adr/0001-permissions-per-module-function.md); the
+vocabulary is in [GLOSSARY.md](../../GLOSSARY.md).
+
+Nothing here is enforced yet — [logto-setup.md](./logto-setup.md) still
+describes the live scopes and is rewritten when this ships.
+
+## 1. Rules
+
+- **`<module>:admin` is everything in its module; any other function is one
+  job inside it.** No module's admin implies another module's — the Logto
+  *Organizer* role bundles them.
+- **No read-only roles for people.** A module that needs participant data gets
+  its own projection endpoint with only the columns it uses (as
+  `GET /events/:eventId/accommodation/participants` already does). Read
+  permissions exist only for machines, under `service:*`.
+- **One write endpoint per purpose**, each with its own permission set —
+  never a single endpoint whose fields need different rights.
+- The service checks permissions only, never role names.
+
+## 2. Modules and permissions
+
+| Permission | Grants |
+|---|---|
+| `admin:admin` | Events, categories (incl. their subcategory labels), event types, schools, transport options (the registration-form questions). The participant list: status confirmed/waitlisted, cancellation, form and personal-data edits. Statistics. Change history per event **and a new global history**. The single participant export. Empty accounts. |
+| `admin:delete-events` | Permanently delete an empty event (unchanged rules: name + reason confirmation). Kept apart on purpose. |
+| `accommodation:admin` | Hotel/room inventory (incl. copy from another event), travel groups, placement runs. Everything the accommodation desks can do. Status and cancellation of registrations. |
+| `accommodation:rooms` | Reception: rooms and who sleeps in them; edit a participant; payment; call status, note, attendance intent. |
+| `accommodation:arrivals` | Registry: record **arrival** and badge handover; edit a participant; payment; call status, note, attendance intent. |
+| `logistics:admin` | Coaches and who sits in which; everything `logistics:boarding` can do. |
+| `logistics:boarding` | Bus escort (not the driver): mark aboard, record payment in the bus. |
+| `scoring:admin` | Phases, criteria, jury assignments, copying scoring setup, participant groups; correct a juror's scores; switch phases; every category's board, ranking and public export; certificates; CSV import. |
+| `scoring:jury` | Score assigned categories; see the ranking of assigned categories only; mark work turned in while scoring (not clear it). |
+| `scoring:coordinator` | Every category's scores read-only (incl. watching `/ws/scoring` live), ranking and public export, participant groups, turned-in work. Never scores. |
+| `scoring:turn-in` | The minimal turn-in roster and the turned-in marker only. |
+| `scoring:certificates` | The certificates page only (its own projection and its own write). |
+| `service:read-registrations` | M2M: read registrations. |
+| `service:read-scores` | M2M: read scores/results. |
+| `service:read-accommodation` | M2M: read the accommodation projection. |
+| `service:ingest-scores` | M2M: Git Gate automatic scores. (Moodle has no account — its results arrive as a CSV that staff import in `/scoring`.) |
+
+## 3. Logto roles
+
+| Role | Permissions | Replaces (legacy / current) |
+|---|---|---|
+| Организатор | `admin:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` | current Organizer / Admin |
+| Организатор (изтриване) | Организатор + `admin:delete-events` | current event-deletion administrator |
+| Админ настаняване | `accommodation:admin` | logistics `admin` (hotel side; with Админ логистика) |
+| Рецепция | `accommodation:rooms` | logistics `hotel`, current Hotel reception |
+| Регистратура | `accommodation:arrivals` | logistics `registrar`, current Admissioner |
+| Админ логистика | `logistics:admin` | logistics `admin` (bus side; with Админ настаняване) |
+| Придружител автобус | `logistics:boarding` | logistics `bus`, current Bus staff |
+| Админ оценяване | `scoring:admin` | score `admin` |
+| Жури | `scoring:jury` | score `jury`, current Judge |
+| Координатор | `scoring:coordinator` | score `team` |
+| Предадени работи | `scoring:turn-in` | current Work-submission desk |
+| Сертификати | `scoring:certificates` | — |
+| Service consumer (M2M) | `service:read-registrations`, `service:read-scores`, `service:read-accommodation` | current Service consumer |
+| Git Gate (M2M) | `service:ingest-scores` | current Automatic scoring service |
+
+Shared desk accounts vs. personal accounts is an operational choice per event;
+the permissions work the same either way.
+
+## 4. Endpoint map (current → new)
+
+Public and self-service routes (`/me/**`, own registration, statistics,
+health, docs, invoice lookup) are unchanged. `GET /events`, `GET /events/:id`,
+categories/subcategories/transport-options/schools reads stay "any
+authenticated principal".
+
+### Admin
+
+| Route | Now | New |
+|---|---|---|
+| `POST /events`, `PATCH /events/:id`, `POST /events/:eventId/categories` | `manage:events` | `admin:admin` (+ `accommodation:admin` when copying hotels) |
+| `PATCH/DELETE /categories/:id`, subcategory writes | `manage:events` | `admin:admin` (subcategories become labels — separate change) |
+| `/event-types/**` | `manage:events` | `admin:admin` |
+| `GET /schools/types`, `POST /schools`, `PATCH /schools/:id` | `manage:events` | `admin:admin` |
+| `POST/PATCH/DELETE /events/:eventId/transport-options/**` | `manage:events` | `admin:admin` |
+| `GET /accounts/empty` | `manage:events` \| `manage:registrations` | `admin:admin` |
+| `GET /admin/events` (all-event picker) | `manage:events` \| `manage:turn-in` | any backoffice permission |
+| `GET /events/:eventId/participants` | `manage:registrations` | `admin:admin` (admin's projection) |
+| `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `admin:admin` |
+| `POST /registrations/:id/cancel` | `manage:registrations` | `admin:admin` \| `accommodation:admin` |
+| `PATCH /registrations/:id` — form fields | `manage:registrations` | `admin:admin` \| `accommodation:admin\|rooms\|arrivals` |
+| `PATCH /registrations/:id` — `status` | `manage:registrations` | **new** `PATCH /registrations/:id/status`: `admin:admin` \| `accommodation:admin` |
+| `PATCH /registrations/:id` — `attended` | `manage:registrations` | **removed**, derived from arrival |
+| `PATCH /registrations/:id` — certificate flags | `manage:registrations` | **new** endpoint, see Scoring |
+| `PATCH /registrations/:id/profile` | `manage:registrations` | `admin:admin` \| `accommodation:admin\|rooms\|arrivals` |
+| `GET /audit-log`, `GET /audit-log/actors` | `read:audit` | `admin:admin`; per-event filter + **new** global view |
+| `DELETE /events/:id` | `delete:events` | `admin:delete-events` |
+
+### Accommodation
+
+| Route | Now | New |
+|---|---|---|
+| `/hotels/**`, `/events/:eventId/hotels/**` (incl. `copy-from`) | `manage:accommodation` | `accommodation:admin` |
+| travel groups, `/accommodation/board`, placement preview/runs/commit/discard, `/accommodation/placements/**` | `manage:accommodation` | `accommodation:admin` |
+| `GET …/hotels/:eventHotelId/board`, `GET …/rooms` | `rooms` \| `accommodation` | `accommodation:rooms\|admin` |
+| `POST …/rooms`, `PATCH/DELETE /rooms/:id`, `PUT /rooms/:id/occupants` | `manage:accommodation:rooms` only | `accommodation:rooms\|admin` (module admin now included) |
+| `GET /events/:eventId/accommodation/participants` | all five ops scopes | `accommodation:admin\|rooms\|arrivals`, `service:read-accommodation` |
+| `POST …/arrival`, `POST …/badge` | `manage:arrivals` | `accommodation:arrivals\|admin` |
+| `PATCH …/attendance-intent`, `…/call-status`, `…/note` | accommodation \| rooms \| arrivals | `accommodation:admin\|rooms\|arrivals` |
+| `PATCH …/payment` (accommodation + transport parts) | accommodation \| rooms \| boarding | `accommodation:admin\|rooms\|arrivals`, `logistics:admin\|boarding` |
+
+### Logistics
+
+| Route | Now | New |
+|---|---|---|
+| `GET/POST/PATCH/DELETE /events/:eventId/buses/**` | `manage:accommodation` | `logistics:admin` |
+| `PATCH …/participants/:registrationId/bus` | `manage:accommodation` | `logistics:admin` |
+| `POST …/boarding` | `manage:boarding` | `logistics:boarding\|admin` |
+| **new** `GET /events/:eventId/logistics/participants` | — | `logistics:admin\|boarding` |
+
+### Scoring
+
+| Route | Now | New |
+|---|---|---|
+| `GET /judges` | `manage:events` | `scoring:admin`; lists users holding `scoring:jury` (`listJudgesFn`) |
+| phases, criteria, scoring-config, jury, `scoring/copy-from` | `manage:events` | `scoring:admin` |
+| participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`) | `manage:events` | `scoring:admin\|coordinator` |
+| `GET /scoring/overview`, `GET /events/:eventId/scoring-board` | `manage:scores` \| `manage:events` | `scoring:jury\|admin\|coordinator` |
+| `PUT /registrations/:id/scores/jurors/:jurySubject` | `manage:events` | `scoring:admin` |
+| own scoring, `my-scores`, `scores`, `scores/finish` | `manage:scores` | `scoring:jury` |
+| `POST /registrations/:id/scoring/turn-in` | `manage:scores` | `scoring:jury` |
+| `POST /events/:eventId/scores/import` (incl. the Moodle CSV) | `manage:scores` | `scoring:admin` |
+| `POST /events/:eventId/scores/ingest` | `write:scores:external` | `service:ingest-scores` |
+| `…/categories/:id/results`, `…/subcategories/:id/results` | `read:scores` | `scoring:admin\|coordinator`, `scoring:jury` (assigned categories only — new check), `service:read-scores` |
+| `GET /events/:eventId/turn-ins`, `PATCH /registrations/:id/turn-in` | `manage:turn-in` | `scoring:turn-in\|coordinator\|admin` |
+| **new** certificates projection + `PATCH /registrations/:id/certificate` | (`manage:registrations`) | `scoring:certificates\|admin` |
+| `/ws/scoring` (`server.ts`) | `manage:scores` scores, `manage:events` watches | `scoring:jury` scores, `scoring:admin\|coordinator` watch |
+
+### Service
+
+| Route | Now | New |
+|---|---|---|
+| `GET /registrations/:id`, `GET /events/:eventId/registrations` | `read:registrations` | `service:read-registrations` |
+
+## 5. Screens
+
+| Screen | Now | Change |
+|---|---|---|
+| Backoffice entry | `isAdmin()` = `manage:events` \| `manage:registrations` | Module picker showing each module the user holds any permission in |
+| `/admin/events/:slug/*` tabs | mostly visible to every admin | Admin keeps: overview, participants, categories, transport options, statistics, export, history, settings |
+| `/admin/events/:slug/admission` | sets `attended` | **Removed** — arrival lives at `/accommodation/:slug/registry` |
+| `/admin/events/:slug/transport` | options + coaches | Options stay; coaches move to `/logistics/:slug` |
+| `/admin/events/:slug/hotels` | hotel inventory | Moves into `/accommodation/:slug` |
+| `/admin/events/:slug/scoring`, `jury`, `results`, `certificates` | admin tabs | Move into `/scoring` (certificates page reachable with `scoring:certificates` alone) |
+| `/accommodation/:slug/bus-boarding`, `in-bus` | accommodation | Move to `/logistics/:slug` (new design allowed); `/accommodation` design otherwise kept |
+| `/accommodation/:slug/participants` | — | Keeps the transport-paid column |
+| `/accommodation/:slug/all-data`, `statistics` | join needs `manage:registrations` | Read from the accommodation projection (extend its columns) |
+| `/admin/audit-log` | — | **New** global history |
+| Export | participant field groups | Add "Настаняване" (hotel, room, travel group, payment) and "Логистика" (coach, transport answers, boarded/arrived) groups; legacy transport-export becomes a saved field preset |
+
+## 6. Data changes
+
+- **Arrival merge:** `registrations.attended` and `participant_logistics.arrivedAt`
+  record the same fact. Arrival becomes the single source; `attended` is
+  derived (participant status track, export filter/column). Migration: for each
+  registration with `attended = true` and no `arrivedAt`, set `arrivedAt`.
+- **Subcategories → labels** on the category, required at registration when the
+  category defines any — a separate change; the permission (`admin:admin`)
+  does not depend on it.
+
+## 7. Rollout — at once, by hand, between events
+
+1. Logto console → API resource: create all permissions in §2.
+2. Create the roles in §3.
+3. Reassign every staff user from old roles to new ones (mapping in §3).
+4. Reassign M2M apps; **check whether Git Gate / other consumers request
+   scopes by name** in their token call — they must switch to the `service:*`
+   names in the same window.
+5. Deploy backend + frontend together (frontend `logtoConfig.ts` requests the
+   new scope list).
+6. Staff sign out and in again (old access tokens still carry old scopes until
+   they expire).
+7. Delete the old permissions and roles from Logto.
+
+## 8. Implementation order (one branch, shipped together)
+
+1. Backend: new names, split `PATCH /registrations/:id`, new projections
+   (logistics, certificates), jury-scoped results, `/ws/scoring`, `listJudgesFn`.
+2. Arrival merge migration.
+3. Frontend: scope predicates (`application/me.ts`,
+   `ui/components/accommodation/scopes.ts`), module picker, screen moves.
+4. Export field groups.
+5. Docs in the same change: `logto-setup.md` (scope table, roles, access
+   tiers), `architecture.md`, the `requireScopes("manage:events")` example in
+   `CLAUDE.md`, and mark this plan as done.
+
+## 9. Not decided here
+
+- Exact columns of each new projection.
+- Design of the global history page and the module picker.

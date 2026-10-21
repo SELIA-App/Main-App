@@ -123,6 +123,10 @@ you only assign roles to **admins** and **service** apps.
 
 ## 2. Define scopes (permissions) on the API resource
 
+> A redesign of these scopes into `<module>:<function>` permissions is agreed but
+> not implemented — see [permissions-plan.md](./permissions-plan.md). The table
+> below is what the code enforces today.
+
 | Scope | Grants |
 |---|---|
 | `read:registrations` | Read registrations over M2M (other services / admin). |
