@@ -28,6 +28,7 @@ export * from "./ports/services/logger-service";
 export * from "./ports/services/rate-limit-service";
 export * from "./ports/services/token-verifier";
 export * from "./ports/services/participant-directory";
+export * from "./ports/services/scoring-change-notifier";
 export * from "./ports/services/account-center-directory";
 export * from "./ports/services/outbound-service-directory";
 

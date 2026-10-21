@@ -1317,6 +1317,25 @@ interface ParticipantDirectory {
     mergeCustomData(subject: string, data: Record<string, unknown>): Promise<boolean>;
 }
 
+/** What happened to a participant's scoring, as reported by the REST writes. */
+type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+interface ScoringChange {
+    registrationId: string;
+    kind: ScoringChangeKind;
+    /** Who made the change (a juror, the desk, or an organizer). */
+    actorSubject: string;
+    /** Whose scores changed, when it was scores. */
+    jurySubject?: string;
+}
+/**
+ * Tells connected scoring clients that a participant's scoring changed, after
+ * the write committed. Fire-and-forget: it never fails the request.
+ * Implemented by the `/ws/scoring` hub (`realtime/scoring-realtime-hub.ts`).
+ */
+interface ScoringChangeNotifier {
+    scoringChanged(change: ScoringChange): void;
+}
+
 /**
  * A social connector offered by the Logto tenant, reduced to what a first-party
  * app needs to render a "link account" affordance and start the flow.
@@ -1743,6 +1762,8 @@ interface ServerDependencies {
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
     auditLogRepository: AuditLogRepository;
+    /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
+    scoringRealtime: ScoringChangeNotifier;
 }
 
 interface RequestContext {

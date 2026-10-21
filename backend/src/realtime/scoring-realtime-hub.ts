@@ -4,6 +4,8 @@ import type {
   ParticipantDirectory,
   RegistrationRepository,
   EventRepository,
+  ScoringChange,
+  ScoringChangeNotifier,
 } from "../core";
 
 export const SCORING_REALTIME_PATH = "/ws/scoring";
@@ -19,18 +21,6 @@ export interface ScoringSocketData {
    * presence of their own unless an assignment covers the participant.
    */
   organizer?: boolean;
-}
-
-/** What happened to a participant's scoring, as reported by the REST writes. */
-export type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
-
-export interface ScoringChange {
-  registrationId: string;
-  kind: ScoringChangeKind;
-  /** Who made the change (a juror, the desk, or an organizer). */
-  actorSubject: string;
-  /** Whose scores changed, when it was scores. */
-  jurySubject?: string;
 }
 
 export interface ScoringSocket {
@@ -71,7 +61,7 @@ interface Dependencies {
  * nor blocks scores: the REST scoring use cases remain the source of truth, and
  * a change message only tells clients what to refresh.
  */
-export class ScoringRealtimeHub {
+export class ScoringRealtimeHub implements ScoringChangeNotifier {
   private readonly sockets = new Set<ScoringSocket>();
   private readonly presence = new Map<ScoringSocket, Presence>();
   private readonly messageQueues = new Map<ScoringSocket, Promise<void>>();

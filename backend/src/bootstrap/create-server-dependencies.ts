@@ -30,6 +30,7 @@ import type {
   RepositoryHost,
   SchoolRepository,
   ScoreRepository,
+  ScoringChangeNotifier,
   ServiceHost,
   SubcategoryRepository,
   TokenVerifier,
@@ -76,11 +77,14 @@ export interface ServerDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   auditLogRepository: AuditLogRepository;
-  /** Live judge presence + change fan-out for `/ws/scoring` (process-local). */
-  scoringRealtime: ScoringRealtimeHub;
+  /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
+  scoringRealtime: ScoringChangeNotifier;
 }
 
-export function createServerDependencies(): ServerDependencies {
+/** The routes see the hub only as a notifier; `server.ts` also drives its sockets. */
+export function createServerDependencies(): ServerDependencies & {
+  scoringRealtime: ScoringRealtimeHub;
+} {
   const databaseService = serviceHost.getDatabaseService();
   const unitOfWork = createUnitOfWork(databaseService, repositoryHost);
   const loggerService = serviceHost.getLoggerService();
