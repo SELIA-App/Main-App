@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import { canScore, useMe } from "@/application/me";
 import {
   useAdminCancelRegistration,
   useAdminUpdateRegistration,
+  useAdminUpdateParticipantProfile,
   useEventParticipants,
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
@@ -43,6 +44,11 @@ import {
 } from "@/ui/pages/admin/views/AdminParticipantsView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import {
+  emptyAdminParticipantFilters,
+  filterAdminParticipants,
+  type AdminParticipantFilters,
+} from "@/ui/lib/adminParticipantFiltering";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -56,9 +62,15 @@ import { Textarea } from "@/ui/components/ui/textarea";
 
 function displayName(p: EventParticipant): string {
   return (
-    [p.participant?.givenName, p.participant?.middleName, p.participant?.familyName].filter(n => !!n).join(' ')
-    || p.participant?.username
-    || p.registration.logtoSubject
+    [
+      p.participant?.givenName,
+      p.participant?.middleName,
+      p.participant?.familyName,
+    ]
+      .filter((n) => !!n)
+      .join(" ") ||
+    p.participant?.username ||
+    p.registration.logtoSubject
   );
 }
 
@@ -75,7 +87,32 @@ const FILTER_LABELS: Record<string, string> = {
 export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
-  const { filter } = useSearch({ strict: false }) as { filter?: string };
+  const search = useSearch({ strict: false }) as {
+    filter?: string;
+    participant?: string;
+  } & Partial<AdminParticipantFilters>;
+  const { filter } = search;
+  const filters = useMemo<AdminParticipantFilters>(() => ({
+    search: search.search ?? "",
+    categoryId: search.categoryId ?? "",
+    subcategoryId: search.subcategoryId ?? "",
+    busId: search.busId ?? "",
+    schoolId: search.schoolId ?? "",
+    city: search.city ?? "",
+    role: search.role ?? "",
+    boarding: search.boarding ?? "",
+    arrival: search.arrival ?? "",
+    submitted: search.submitted ?? "",
+  }), [search.search, search.categoryId, search.subcategoryId, search.busId,
+    search.schoolId, search.city, search.role, search.boarding, search.arrival,
+    search.submitted]);
+  const updateSearch = useCallback((patch: Record<string, string | undefined>, replace = true) =>
+    navigate({
+      to: "/admin/events/$eventSlug/participants",
+      params: { eventSlug },
+      search: { ...search, ...patch },
+      replace,
+    }), [navigate, eventSlug, search]);
   const participants = useOperationalParticipants(eventId);
   // The operational projection excludes cancelled registrations. Keep their
   // history and cancellation actor available in the admin roster.
@@ -116,13 +153,15 @@ export function ParticipantsPage() {
   });
   const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const updateProfile = useAdminUpdateParticipantProfile(eventId);
   const cancel = useAdminCancelRegistration(eventId);
   const me = useMe();
   const showScore = canScore(me.data);
   const mySubject = me.data?.subject;
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const selectedId = search.participant ?? null;
+  const setSelectedId = (id: string | null) =>
+    updateSearch({ participant: id ?? undefined }, false);
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoringLabel, setScoringLabel] = useState<string>();
   const [cancellationId, setCancellationId] = useState<string | null>(null);
@@ -138,6 +177,13 @@ export function ParticipantsPage() {
     const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
     return (id: string | null) => (id ? (map.get(id) ?? "—") : "—");
   }, [categories.data]);
+
+  const subcategoryNames = useMemo(() => new Map(
+    subcategories.flatMap((result) => (result.data ?? []).map((item) => [item.id, item.name] as const)),
+  ), [subcategories]);
+  const schoolNames = useMemo(() => new Map(
+    (schools.data ?? []).map((school) => [school.id, school.fullName] as const),
+  ), [schools.data]);
 
   const rows: AdminParticipant[] = useMemo(() => {
     // The viewer's own jury assignments decide who they may score — mirrors the
@@ -178,6 +224,11 @@ export function ParticipantsPage() {
       email: p.participant?.email ?? "—",
       phone: p.participant?.phone ?? "—",
       category: categoryName(p.registration.categoryId),
+      subcategoryName: p.registration.subcategoryId
+        ? subcategoryNames.get(p.registration.subcategoryId) ?? null : null,
+      schoolName: (p.registration.schoolId
+        ? schoolNames.get(p.registration.schoolId)
+        : null) ?? operationalById.get(p.registration.id)?.school?.name ?? null,
       role: PARTICIPATION_ROLE_LABELS[p.registration.participationRole],
       teacherSubject:
         p.registration.participationRole === "teacher"
@@ -187,6 +238,7 @@ export function ParticipantsPage() {
           : null,
       status: p.registration.status,
       attended: p.registration.attended,
+      turnedInAt: p.registration.turnedInAt,
       cancellationReason: p.registration.cancellationReason,
       cancelledAt: p.registration.cancelledAt,
       cancelledBySubject: p.registration.cancelledBySubject,
@@ -197,7 +249,7 @@ export function ParticipantsPage() {
       profile: p.participant,
       operational: operationalById.get(p.registration.id) ?? null,
     }));
-  }, [participants.data, history.data, categoryName, jury.data, mySubject]);
+  }, [participants.data, history.data, categoryName, subcategoryNames, schoolNames, jury.data, mySubject]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -225,23 +277,31 @@ export function ParticipantsPage() {
     else if (filter === "cancelled")
       list = list.filter((r) => isCancelledRegistrationStatus(r.status));
     else if (filter) list = list.filter((r) => r.status === filter);
-    const q = query.trim().toLowerCase();
-    if (q) {
-      list = list.filter((r) =>
-        [r.code, r.name, r.phone, r.email].join(" ").toLowerCase().includes(q),
-      );
+    return filterAdminParticipants(list, filters);
+  }, [rows, filters, filter]);
+
+  useEffect(() => {
+    if (selectedId && participants.isSuccess && history.isSuccess &&
+      !filtered.some((row) => row.id === selectedId)) {
+      void updateSearch({ participant: undefined });
     }
-    return list;
-  }, [rows, query, filter]);
+  }, [selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
 
   return (
     <div>
       <AdminParticipantsView
         participants={filtered}
+        allParticipants={rows}
         selectedId={selectedId}
         onSelect={setSelectedId}
-        query={query}
-        onQueryChange={setQuery}
+        filters={filters}
+        onFilterChange={(key, value) => updateSearch({
+          [key]: value || undefined,
+          ...(key === "categoryId" ? { subcategoryId: undefined } : {}),
+        })}
+        onClearFilters={() => updateSearch({ ...Object.fromEntries(
+          Object.keys(emptyAdminParticipantFilters).map((key) => [key, undefined]),
+        ), filter: undefined })}
         loading={participants.isLoading || history.isLoading}
         error={
           participants.isError || history.isError
@@ -263,6 +323,10 @@ export function ParticipantsPage() {
               onError(error);
               throw error;
             }
+          },
+          onSaveProfile: async (id, input) => {
+            await updateProfile.mutateAsync({ id, input });
+            toast.success("Личните данни са обновени");
           },
           logisticsUpdating:
             arrival.isPending ||
@@ -290,26 +354,20 @@ export function ParticipantsPage() {
           },
         }}
         activeStatus={activeStatus}
+        filterValue={filter}
         statusCounts={statusCounts}
-        onFilterStatus={(st) =>
-          navigate({
-            to: "/admin/events/$eventSlug/participants",
-            params: { eventSlug },
-            search: st ? { filter: st } : {},
-          })
-        }
+        onFilterStatus={(st) => updateSearch({ filter: st ?? undefined, arrival: undefined, submitted: undefined })}
+        onQuickView={(view) => updateSearch({
+          filter: undefined,
+          arrival: view === "notArrived" && filters.arrival !== "no" ? "no" : undefined,
+          submitted: view === "notSubmitted" && filters.submitted !== "no" ? "no" : undefined,
+        })}
         filterLabel={
           filter && !activeStatus
             ? (FILTER_LABELS[filter] ?? filter)
             : undefined
         }
-        onClearFilter={() =>
-          navigate({
-            to: "/admin/events/$eventSlug/participants",
-            params: { eventSlug },
-            search: {},
-          })
-        }
+        onClearFilter={() => updateSearch({ filter: undefined })}
         showScore={showScore}
         updating={update.isPending}
         onStatusChange={(id, status: RegistrationStatus) => {
@@ -390,7 +448,11 @@ export function ParticipantsPage() {
             />
             <p
               id="admin-cancellation-reason-message"
-              className={cancellationReasonError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+              className={
+                cancellationReasonError
+                  ? "text-xs text-destructive"
+                  : "text-xs text-muted-foreground"
+              }
             >
               {cancellationReasonError ??
                 `Незадължително: до ${CANCELLATION_REASON_MAX_LENGTH} символа на кирилица.`}

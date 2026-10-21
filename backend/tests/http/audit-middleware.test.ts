@@ -109,11 +109,19 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
       await c.req.json();
       return c.json({});
     })
+    .patch("/registrations/:id/profile", async (c) => {
+      await c.req.json();
+      return c.body(null, 204);
+    })
     .put("/rooms/:roomId/occupants", async (c) => {
       await c.req.json();
       return c.json({});
     })
     .post("/events/:eventId/accommodation/placement-preview", (c) => c.json({}))
+    .post("/no-op", (c) => {
+      c.set("auditSkip", true);
+      return c.json({});
+    })
     .post("/conflict", () => {
       throw new Conflict("nope");
     });
@@ -178,6 +186,13 @@ describe("audit middleware", () => {
     expect(recorded).toEqual([]);
   });
 
+  test("a write whose handler set auditSkip is not recorded", async () => {
+    const { app, recorded } = buildApp();
+    const res = await send(app, "POST", "/no-op", {});
+    expect(res.status).toBe(200);
+    expect(recorded).toEqual([]);
+  });
+
   test("anonymous requests are not recorded", async () => {
     const { app, recorded } = buildApp();
     const res = await send(
@@ -201,6 +216,19 @@ describe("audit middleware", () => {
       ["/events/:eventId/registrations", regPayload, REG],
       ["/me/profile", null, null],
     ]);
+  });
+
+  test("records the changed fields of an admin profile correction", async () => {
+    const { app, recorded } = buildApp();
+    const body = { givenName: "Мария", birthdate: "2008-05-01" };
+    await send(app, "PATCH", `/registrations/${REG}/profile`, body);
+    expect(recorded).toMatchObject([{
+      route: "/registrations/:id/profile",
+      eventId: EVENT,
+      registrationId: REG,
+      actorSubject: "staff-subject",
+      body,
+    }]);
   });
 
   test("looks up the event for routes that address a row by its own id", async () => {

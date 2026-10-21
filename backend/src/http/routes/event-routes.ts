@@ -11,7 +11,7 @@ import { listOpenEventsFn } from "../../app/event/listOpenEventsFn";
 import { updateEventFn } from "../../app/event/updateEventFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
-  categorySchema,
+  categoryWithCriteriaSchema,
   createCategoryBodySchema,
   createEventBodySchema,
   deleteEventBodySchema,
@@ -19,7 +19,7 @@ import {
   principalHasScopes,
   updateEventInputSchema,
 } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -47,8 +47,10 @@ const deleteScope = "Requires scope `delete:events`.";
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
  *
- * Admin (manage:events):
+ * Staff event picker (manage:events or manage:turn-in):
  *   - GET   /admin/events                 List all events (every status)
+ *
+ * Admin (manage:events):
  *   - POST  /events                       Create event (+ seed categories/subcategories/hotels/rooms)
  *   - PATCH /events/:id                   Update event
  *   - POST  /events/:eventId/categories   Create event-owned category
@@ -66,8 +68,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "List open events",
-          description:
-            "Catalog of events currently open for registration.",
+          description: "Catalog of events currently open for registration.",
           security: bearer,
           responses: {
             200: envelope("Open events", "events", z.array(eventSchema)),
@@ -120,7 +121,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope("Categories", "categories", z.array(categorySchema)),
+            200: envelope("Categories", "categories", z.array(categoryWithCriteriaSchema)),
             400: errors[400]("Invalid route parameters"),
             401: errors[401](),
           },
@@ -131,7 +132,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           const { eventId } = c.req.valid("param");
           const categories = await listCategoriesByEventFn(
             { eventId },
-            { categoryRepository: dependencies.categoryRepository },
+            dependencies,
           );
           return c.json({ categories });
         },
@@ -144,7 +145,8 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "List all events",
-          description: `Admin catalog (every status). ${adminScope}`,
+          description:
+            "Admin catalog (every status). Requires either `manage:events` or `manage:turn-in`.",
           security: bearer,
           responses: {
             200: envelope("All events", "events", z.array(eventSchema)),
@@ -152,7 +154,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:events"),
+        requireAnyScope("manage:events", "manage:turn-in"),
         async (c) => {
           const events = await listEventsFn({
             eventRepository: dependencies.eventRepository,
@@ -227,7 +229,10 @@ export function eventRoutes(dependencies: ServerDependencies) {
           const { id } = c.req.valid("param");
           const event = await updateEventFn(
             { id, input: c.req.valid("json") },
-            { eventRepository: dependencies.eventRepository },
+            {
+              eventRepository: dependencies.eventRepository,
+              phaseRepository: dependencies.phaseRepository,
+            },
           );
           if (!event) {
             return c.json({ message: "Състезанието не е намерено" }, 404);
@@ -297,7 +302,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            201: envelope("Created category", "category", categorySchema),
+            201: envelope("Created category", "category", categoryWithCriteriaSchema),
             400: errors[400](),
             401: errors[401](),
             403: errors[403](),

@@ -47,7 +47,12 @@ export type TshirtSize = z.infer<typeof tshirtSizeSchema>;
 export const tshirtGenderSchema = z.enum(["male", "female"]);
 export type TshirtGender = z.infer<typeof tshirtGenderSchema>;
 
-export const guardianTypeSchema = z.enum(["standalone", "teacher", "parent", "other"]);
+export const guardianTypeSchema = z.enum([
+  "standalone",
+  "teacher",
+  "parent",
+  "other",
+]);
 export type GuardianType = z.infer<typeof guardianTypeSchema>;
 
 export const transportationTypeSchema = z.enum([
@@ -86,9 +91,7 @@ export type PayerType = z.infer<typeof payerTypeSchema>;
 export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 
-const bulgarianPhoneNumberSchema = z
-  .string()
-  .regex(/^(?:08\d{8}|098\d{7})$/);
+const bulgarianPhoneNumberSchema = z.string().regex(/^(?:08\d{8}|098\d{7})$/);
 
 const companyEikPattern = /^(?:\d{9}|\d{13})$/;
 const vatNumberPattern = /^(?:BG)?\d{9,10}$/i;
@@ -120,7 +123,8 @@ export const invoiceSchema = z.object({
     .refine(
       (value) =>
         value.length === 0 ||
-        (cyrillicLetterPattern.test(value) && cyrillicInvoiceTextPattern.test(value)),
+        (cyrillicLetterPattern.test(value) &&
+          cyrillicInvoiceTextPattern.test(value)),
       "Използвайте само кирилица, цифри и стандартни символи.",
     )
     .nullish(),
@@ -131,7 +135,8 @@ export const invoiceSchema = z.object({
     .refine(
       (value) =>
         value.length === 0 ||
-        (cyrillicLetterPattern.test(value) && cyrillicInvoiceTextPattern.test(value)),
+        (cyrillicLetterPattern.test(value) &&
+          cyrillicInvoiceTextPattern.test(value)),
       "Използвайте само кирилица, цифри и стандартни символи.",
     )
     .nullish(),
@@ -153,7 +158,8 @@ export const invoiceSchema = z.object({
       "Използвайте само кирилица, единични интервали, тирета или апострофи.",
     )
     .refine(
-      (value) => value.length === 0 || hasAtLeastTwoCyrillicLettersPerNamePart(value),
+      (value) =>
+        value.length === 0 || hasAtLeastTwoCyrillicLettersPerNamePart(value),
       "Всяка част от името трябва да съдържа поне 2 букви.",
     )
     .nullish(),
@@ -210,9 +216,15 @@ export const registrationDataSchema = z.object({
   tshirtGender: tshirtGenderSchema.nullable(),
   guardianType: guardianTypeSchema.nullable(),
   parentName: z.string().nullable(),
-  parentPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
+  parentPhoneNumber: z
+    .string()
+    .regex(/^\+?[\d\s\-()]+$/)
+    .nullable(),
   guardianName: z.string().nullable(),
-  guardianPhoneNumber: z.string().regex(/^\+?[\d\s\-()]+$/).nullable(),
+  guardianPhoneNumber: z
+    .string()
+    .regex(/^\+?[\d\s\-()]+$/)
+    .nullable(),
   guardianSubject: z.string().nullable(),
   transportationType: transportationTypeSchema.nullable(),
   /**
@@ -225,6 +237,8 @@ export const registrationDataSchema = z.object({
   attended: z.boolean(),
   certificateWritten: z.boolean(),
   handwrittenCertificate: z.boolean(),
+  /** When staff confirmed that the participant submitted their work. */
+  turnedInAt: z.date().nullable(),
   status: registrationStatusSchema,
   cancellationReason: z.string().nullable(),
   cancelledAt: z.date().nullable(),
@@ -233,10 +247,12 @@ export const registrationDataSchema = z.object({
 
 export type RegistrationData = z.infer<typeof registrationDataSchema>;
 
-export const registrationSchema = baseEntitySchema.merge(registrationDataSchema);
+export const registrationSchema = baseEntitySchema.merge(
+  registrationDataSchema,
+);
 export type Registration = z.infer<typeof registrationSchema>;
 
-// Enrollment fields the caller supplies (no identity/status/attendance).
+// Enrollment fields the caller supplies (no identity/status/attendance/work submission).
 export const registrationFormBaseSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullish(),
@@ -257,7 +273,7 @@ export const registrationFormBaseSchema = z.object({
   transportationType: transportationTypeSchema.nullish(),
   transportationOptions: transportationOptionsSchema.nullish(),
   accommodationType: accommodationTypeSchema.nullish(),
-  payment: paymentSchema.nullish()
+  payment: paymentSchema.nullish(),
 });
 
 const requiredRegistrationTextSchema = z
@@ -270,10 +286,7 @@ export const teacherSubjectSchema = z
   .trim()
   .min(2, "Предметът трябва да съдържа поне 2 символа")
   .max(128, "Предметът не може да е по-дълъг от 128 символа")
-  .regex(
-    /^[А-Яа-яЁёЍѝ'’\-\s]+$/,
-    "Предметът трябва да е написан на кирилица",
-  );
+  .regex(/^[А-Яа-яЁёЍѝ'’\-\s]+$/, "Предметът трябва да е написан на кирилица");
 
 // Students compete, so they must pick a category + grade subcategory
 // (predefined). Accompanying roles (teacher/parent/…) don't need them.
@@ -336,10 +349,7 @@ function requireCategoryForStudents(
     });
   }
 
-  if (
-    value.guardianType === "teacher" ||
-    value.guardianType === "other"
-  ) {
+  if (value.guardianType === "teacher" || value.guardianType === "other") {
     if (!value.guardianName) {
       ctx.addIssue({
         code: "custom",
@@ -351,8 +361,7 @@ function requireCategoryForStudents(
       ctx.addIssue({
         code: "custom",
         path: ["guardianPhoneNumber"],
-        message:
-          "Телефонът на придружителя е задължителен",
+        message: "Телефонът на придружителя е задължителен",
       });
     }
   }
@@ -560,10 +569,16 @@ export const updateRegistrationSchema = registrationFormBaseSchema
     status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
     certificateWritten: z.boolean().optional(),
-    handwrittenCertificate: z.boolean().optional(),
+    handwrittenCertificate: z.boolean().optional()
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
+
+/** Dedicated work-submission toggle; guarded by `manage:turn-in`. */
+export const setTurnedInSchema = z.object({
+  turnedIn: z.boolean(),
+});
+export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 
 export const cancelMyRegistrationSchema = z.object({
   reason: cancellationReasonSchema,

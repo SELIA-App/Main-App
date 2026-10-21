@@ -1,53 +1,75 @@
 # Scoring frontend — reference & remaining work
 
-_Last updated: 2026-07-07._
+_Last updated: 2026-10-21._
 
 The scoring **backend** is complete (all 5 phases) and the **frontend** now covers the
-full core flow: jury scoring, a dedicated judge view, jury-assignment admin, scoring
-config, and results with CSV export. This doc is the map of what exists and what's left.
+full core flow: jury scoring from a per-category scoring board, jury-assignment admin,
+scoring config, and results with CSV export. This doc is the map of what exists and what's left.
 
 ## What's built
 
 | Area | Where | Access |
 |---|---|---|
-| Jury scoring dialog | `ScoreParticipantDialog`, opened from the Participants tab **and** the judge view | `manage:scores` + a jury assignment |
-| **Judge view** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage` | `manage:scores` |
-| **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage` | `manage:events` |
-| **Scoring config** (pointStep/maxExaminers/topN + phases + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
+| Jury scoring panel (auto-saved drafts, 2 s after the last edit and on close; then „Приключи“) | `ScoreParticipantSheet`, opened from the scoring board and the admin Participants tab | `manage:scores` + a jury assignment, only while the event runs |
+| **Scoring board** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage`: the running event's short name, one tab per assignment (hidden when there is one), every participant of the tab by code + first name, own scores, jury average total, total; search (Ctrl/⌘+F), sort by code/total (URL), „Само неоценени от мен“, rows sharing a total > 0 tinted per group; not-turned-in rows are dimmed and a juror can mark them turned in (confirmed). Outside the event's run jurors see „Няма активно състезание“ with the reason | `manage:scores` |
+| **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run. Live over `/ws/scoring`: who is scoring each row by name, changed rows highlighted, „Активност на живо“ feed (`ScoringActivityFeed`) | `manage:events` |
+| **Work submission** | `/scoring/turn-in` inside the scoring module → `TurnInPage`; includes its own event selector | `manage:turn-in` (independent of `manage:scores`) |
+| **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
+| **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
 | **Results / ranking + CSV** | `/admin/events/$slug/results` → `ResultsPage` | `read:scores` |
 
 ### Backend endpoints these consume
-- Jury scoring: `GET/POST /registrations/:id/scoring|scores|scores/finish` (`manage:scores`)
-- Judge queue: `GET /me/scoring-queue` (`manage:scores`) — assigned participants, grouped
-  by event, each with a `todo|draft|finished` state (blind: identified by code)
+- Jury scoring: `GET/POST /registrations/:id/scoring|scores|scores/finish` (`manage:scores`);
+  writes only while the event runs (409 otherwise), a finished juror's scores are locked,
+  and a submit that changes nothing is not audited; participants at `maxExaminers` are
+  read-only for jurors who have not finished them
+- Board: `GET /scoring/overview` and `GET /events/:eventId/scoring-board?categoryId=[&subcategoryId=]`
+  (`manage:scores` or `manage:events`); juror turn-in:
+  `POST /registrations/:registrationId/scoring/turn-in` (`manage:scores`); organizer
+  correction: `PUT /registrations/:registrationId/scores/jurors/:jurySubject` (`manage:events`)
+- Work submission: `GET /events/:id/turn-ins` and
+  `PATCH /registrations/:id/turn-in` (`manage:turn-in`) — minimal named roster
+  and the server-timestamped submission toggle
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
 - Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
-- Config: `GET/POST /events/:id/scoring-config`; phases `GET/POST /events/:id/phases`,
+- Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is
+  set with `PATCH /events/:id`; phases `GET/POST /events/:id/phases`,
   `PATCH/DELETE /phases/:id` (`manage:events`)
+- A current phase marked `topNOnly` restricts judge queues, direct scoring, and
+  the ranked result block to the tie-inclusive Top-N computed from earlier-phase
+  scores. Scores from that phase can reorder the frozen qualifiers but cannot
+  change membership. The results table and CSV still include everyone, with the
+  frozen Top-N first and all other participants afterward.
 - Results: `GET /events/:id/categories/:cid/results`, `.../subcategories/:sid/results`
   (`read:scores`) — now also returns `registrations: {id, code}[]` for display
 
 ### Frontend data layer
-- Gateways: `scoring-gateway` (+`getQueue`), `scoring-admin-gateway`, `scoring-results-gateway`
-- Hooks: `application/scoring.ts` (+`useScoringQueue`), `application/scoringAdmin.ts`,
+- Gateways: `scoring-gateway` (`getOverview`, `getBoard`, `markTurnedIn`,
+  `correctJurorScores`), `scoring-admin-gateway`, `scoring-results-gateway` — all on the
+  typed Hono RPC client (`infrastructure/http/apiClient.ts`)
+- Hooks: `application/scoring.ts` (`useScoringOverview`, `useScoringBoard` — polls every
+  30 s and refreshes on the realtime `changed`/`scored` messages, debounced — 2 s
+  (at most 5 s) for organizers, 10 s (at most 30 s) for jurors so their table does
+  not reshuffle while they score; their own saves refresh at once; `useScoringRealtime` —
+  presence, row highlights, and the organizer activity feed), `application/scoringAdmin.ts`,
   `application/scoringResults.ts`
-- Entities: `core/entities/scoring.ts`; routes in `infrastructure/http/routes.ts`
+- Entities: `core/entities/scoring.ts`; board helpers (search/sort/ties/URL state) in
+  `ui/lib/scoringBoard.ts`
 
 ## Preconditions to use it (unchanged Logto setup)
 
 1. A judge's Logto role must **grant `manage:scores`** (see `logto-setup.md`).
 2. Sign out/in after any scope change so the token carries it.
 3. An organizer must **assign the judge** to a category on the Jury tab before they can
-   score those participants (otherwise the dialog returns 403 "Not assigned").
+   score those participants (otherwise the board has no tab for it and scoring returns 403).
+4. The event needs `startsAt`/`endsAt`: jurors can only score between them.
 
 ## Still deferred / possible next steps
 
 - **Subcategory-level config** — the config UI edits category-level settings only; the
   backend supports subcategory scope (`upsertConfig` takes `subcategoryId`).
-- **Relational criteria editing** — criteria are still edited via the category
-  `scoreTemplate` (the bridge syncs them); the Scoring tab only *summarizes* them.
-- **Phase assignment for criteria** — phases can be created, but assigning a criterion to
-  a phase isn't surfaced (criteria come from the scoreTemplate, which has no phase field).
+- **Phase assignment for criteria** — phases can be created, but the category dialog
+  that edits criteria (name, max points, automatic) has no phase field.
 - **Excel / PDF exports** — only CSV is implemented (client-side, from the results view).
 - **Participant-group / team-scoring UI** — backend ready (`participantGroupFns` + routes);
   no UI to create groups or assign registrations.

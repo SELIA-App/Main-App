@@ -2,8 +2,12 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
+import { adminUpdateParticipantProfileFn } from "../../app/participant/adminUpdateParticipantProfileFn";
 import { createRegistrationFn } from "../../app/registration/createRegistrationFn";
-import { cancelMyRegistrationFn, cancelRegistrationFn } from "../../app/registration/cancelRegistrationFns";
+import {
+  cancelMyRegistrationFn,
+  cancelRegistrationFn,
+} from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
 import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
@@ -36,6 +40,7 @@ import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
   eventParticipantSchema,
+  patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
   bearer,
@@ -188,7 +193,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -228,7 +236,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               { registrationRepository: dependencies.registrationRepository },
             );
             if (!existing) {
-              return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+              return c.json(
+                { message: "Нямате регистрация за това състезание" },
+                404,
+              );
             }
             const profileError = await registrationProfileError(
               dependencies,
@@ -253,7 +264,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -264,7 +278,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel your own registration",
-          description: "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
+          description:
+            "Requires an authenticated user and an open registration period. Saves the cancellation reason and actor.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -281,7 +296,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireUser(),
-        validateJson(cancelMyRegistrationSchema, "Невалидни данни за отказване"),
+        validateJson(
+          cancelMyRegistrationSchema,
+          "Невалидни данни за отказване",
+        ),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -296,7 +314,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { isolationLevel: "serializable" },
           );
           if (!registration) {
-            return c.json({ message: "Нямате регистрация за това състезание" }, 404);
+            return c.json(
+              { message: "Нямате регистрация за това състезание" },
+              404,
+            );
           }
           return c.json({ registration });
         },
@@ -341,7 +362,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Cancel a registration as an administrator",
-          description: "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
+          description:
+            "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -358,7 +380,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(adminCancelRegistrationSchema, "Невалидни данни за отказване"),
+        validateJson(
+          adminCancelRegistrationSchema,
+          "Невалидни данни за отказване",
+        ),
         async (c) => {
           const registration = await dependencies.unitOfWork.run(
             (scope) =>
@@ -385,7 +410,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Admin-edit a registration",
           description:
-            "Requires scope `manage:registrations`. Enrollment fields plus status/attendance.",
+            "Requires scope `manage:registrations`. Enrollment fields plus status and attendance. Work submission is managed separately under `manage:turn-in`.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -416,6 +441,47 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
           return c.json({ registration });
+        },
+      )
+
+      .patch(
+        "/registrations/:id/profile",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Correct a participant's personal details",
+          description:
+            "Requires `manage:registrations`. Updates only given, middle and family name, birthdate and gender in the participant's Logto profile.",
+          security: bearer,
+          parameters: [pathParam("id", "Registration id.")],
+          responses: {
+            204: { description: "Participant profile updated" },
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration or participant"),
+          },
+        }),
+        requireScopes("manage:registrations"),
+        validateJson(
+          patchProfileFieldsSchema.refine(
+            (fields) => Object.keys(fields).length > 0,
+            "Посочете поне една промяна",
+          ),
+          "Невалидни лични данни",
+        ),
+        async (c) => {
+          const updated = await adminUpdateParticipantProfileFn(
+            c.req.param("id"),
+            c.req.valid("json"),
+            {
+              registrationRepository: dependencies.registrationRepository,
+              participantDirectory: dependencies.participantDirectory,
+              loggerService: dependencies.loggerService,
+            },
+          );
+          return updated
+            ? c.body(null, 204)
+            : c.json({ message: "Регистрацията или участникът не е намерен" }, 404);
         },
       )
 
@@ -544,7 +610,10 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireScopes("manage:registrations"),
-        validateJson(exportParticipantsBodySchema, "Невалидни настройки за експорт"),
+        validateJson(
+          exportParticipantsBodySchema,
+          "Невалидни настройки за експорт",
+        ),
         async (c) => {
           const body = c.req.valid("json");
           const result = await exportParticipantsFn(
@@ -576,4 +645,3 @@ export function registrationRoutes(dependencies: ServerDependencies) {
       )
   );
 }
-

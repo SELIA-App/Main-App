@@ -30,11 +30,13 @@ import type {
   RepositoryHost,
   SchoolRepository,
   ScoreRepository,
+  ScoringChangeNotifier,
   ServiceHost,
   SubcategoryRepository,
   TokenVerifier,
   UnitOfWork,
 } from "../core";
+import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
 import { createUnitOfWork } from "./create-unit-of-work";
@@ -75,9 +77,14 @@ export interface ServerDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   auditLogRepository: AuditLogRepository;
+  /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
+  scoringRealtime: ScoringChangeNotifier;
 }
 
-export function createServerDependencies(): ServerDependencies {
+/** The routes see the hub only as a notifier; `server.ts` also drives its sockets. */
+export function createServerDependencies(): ServerDependencies & {
+  scoringRealtime: ScoringRealtimeHub;
+} {
   const databaseService = serviceHost.getDatabaseService();
   const unitOfWork = createUnitOfWork(databaseService, repositoryHost);
   const loggerService = serviceHost.getLoggerService();
@@ -169,5 +176,11 @@ export function createServerDependencies(): ServerDependencies {
     participantLogisticsRepository,
     participantPaymentRepository,
     auditLogRepository,
+    scoringRealtime: new ScoringRealtimeHub({
+      juryAssignmentRepository,
+      registrationRepository,
+      eventRepository,
+      participantDirectory,
+    }),
   };
 }

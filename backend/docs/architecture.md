@@ -82,6 +82,41 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+The scoring module (`/scoring` in the SPA) is driven by two reads.
+`GET /scoring/overview` picks the event: the one running now
+(`startsAt ≤ now ≤ endsAt`, earliest start if several overlap), else the next
+one, else the last that ended — with that window state, the event's short name
+and the tabs (a juror's assignments; every category with criteria for an
+organizer with `manage:events`). `GET /events/:eventId/scoring-board?categoryId=
+[&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
+code and first name (Logto `givenName`), whether their work is turned in, the
+caller's own scores, the jury average total and the overall total; in a
+Top-N-only phase only the qualifiers. Organizers additionally get per-criterion
+averages and every assigned or scoring juror's values. Jurors may only read the
+board, write scores (`…/scores`, `…/scores/finish`) and mark work turned in
+(`POST /registrations/:registrationId/scoring/turn-in`) while the event runs
+(`ScoringWindowClosedError`, 409); a juror's finished scores are locked
+(`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
+keeping their draft/finished state, with `PUT
+/registrations/:registrationId/scores/jurors/:jurySubject` at any time.
+
+Judge collaboration uses a deliberately separate WebSocket endpoint at
+`/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
+authenticates the same Logto API-resource token and requires `manage:scores`
+(a juror) or `manage:events` (an organizer, who watches every participant).
+The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
+signals among judges whose assignments overlap the participant's event,
+category/subcategory, and current phase — organizers get them all, with the
+subjects of who is scoring. The REST writes also push a `changed` message
+after they commit (`ScoringRealtimeHub.scoringChanged`: draft saved, scoring
+finished, work turned in by a juror or the desk, organizer correction):
+covering jurors get it for everything but another juror's draft, organizers
+for everything, with the actor's display name, so the board refreshes and the
+organizer sees a live activity feed. Presence is process-local, refreshed by
+client keepalives, and expires after 30 seconds. It never validates scoring
+capacity, blocks a judge, or writes scores; REST remains authoritative for all
+scoring state, and `scored` merely tells clients to refresh that state.
+
 An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
 from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
@@ -123,6 +158,19 @@ the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `manage:events` or
 `manage:registrations`.
 
+Organisers with `manage:registrations` may correct a registered participant's
+given, middle and family name, birthdate, and gender via
+`PATCH /registrations/:id/profile`. The registration identifies the Logto
+subject; the profile remains in Logto and no local profile copy is written.
+
+The admin scoring page imports CSV scores through
+`POST /events/:eventId/scores/import` (`manage:scores`). The browser parses the
+file and sends only a selected participant-code column and score column for one
+automatic criterion. The backend synchronizes that category's template-backed
+criteria, resolves codes strictly among eligible registrations in the requested
+event and category, replaces prior automatic scores for the selected criterion,
+and returns unmatched codes as warnings instead of failing the batch.
+
 ### Audit trail
 
 Every **successful, authenticated write request** (`POST`/`PUT`/`PATCH`/`DELETE`
@@ -136,9 +184,14 @@ registration it concerns (from the path, or looked up for `PATCH
 value, so a field's previous value is the previous entry for the same target.
 
 - **Self-service bodies are not retained** (`/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
-  recorded, the payload (the caller's own profile/enrollment data) is not.
+  recorded, while the profile or enrollment payload is not. Staff profile corrections
+  (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
+- A write whose handler sets `auditSkip` on the context because it changed
+  nothing is not recorded — the jury draft auto-save
+  (`POST /registrations/:registrationId/scores`) does this when every value is
+  already stored, so the trail only holds real score changes.
 - The table has **no foreign keys** so entries outlive the rows they describe.
 - Recording happens after the handler; a failed insert is logged and swallowed
   (the change is already committed), so the trail is best-effort, not
@@ -169,10 +222,30 @@ throw domain errors mapped to HTTP `409 Conflict`:
    fall outside the proposed range.
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
    Cannot be deleted or removed from a category template if scores exist
-   (`CriterionHasScoresError`). Points (`maxPoints`, `minScore`) cannot be
+   (`CriterionHasScoresError`). The maximum score (`maxPoints`) cannot be
    altered once scores have been recorded by jury or external systems.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
+   Jury assignments may target one phase; a null phase covers all phases.
+   Deleting an unused phase also removes its phase-specific jury assignments so
+   their scope cannot accidentally broaden to all phases.
+   When the selected current phase is flagged `topNOnly`, only the tie-inclusive
+   Top-N from the preceding phases can be scored. That qualification set is
+   frozen against scores from the current and later phases: those scores may
+   reorder qualifiers, but cannot add or remove participants. Judge queues,
+   direct scoring access, and results all use the same qualification rule.
+   Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
+   independent `manage:turn-in` scope read the minimal named roster at
+   `GET /events/:eventId/turn-ins` and set or clear the marker through
+   `PATCH /registrations/:id/turn-in`; the server records the current time when
+   it is enabled. Neither `manage:registrations` nor `manage:scores` grants this
+   write. Until it is set, a
+   registration is excluded from judge queues, direct jury and automatic
+   scoring, Top-N qualification, and results.
+   Results and CSV still include every turned-in participant, ordered with the
+   frozen Top-N block first and all remaining eligible participants afterward.
+   An event may also select a nullable `currentPhaseId`; this is an
+   administrator-set configuration value and does not yet gate scoring.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
    deleted if occupants are assigned or travel groups are placed
    (`InventoryInUseError`).
@@ -180,13 +253,14 @@ throw domain errors mapped to HTTP `409 Conflict`:
    (`InventoryInUseError`).
 8. **Participant Groups (`deleteParticipantGroupFn`)**: Cannot be deleted if
    members are assigned (`GroupHasMembersError`).
-   
+
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
 rows within the same UnitOfWork transaction, alongside accommodation defaults.
 After creation, the event configuration is completely independent of the event
 type template, and `eventTypeId` is immutable (cannot be modified via update).
 All events own their category configuration directly.
+
 ### Registration cancellation and history
 
 A registration row represents one attempt to enter an event. Cancelling it keeps
@@ -249,7 +323,7 @@ the still-open questions are in
 
 - **A `travel_group` is a school's whole travelling party** (students, teachers,
   parents, drivers) and is the **unit of placement** — never split across hotels.
-  Its *membership is derived* from `registrations.school_id` at read time rather
+  Its _membership is derived_ from `registrations.school_id` at read time rather
   than stored, so it cannot go stale; `travel_group_overrides` is the single
   documented exception. A group that divides at the last minute is split by
   hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
@@ -288,7 +362,7 @@ manage the groups under `manage:events` (`POST/PATCH/DELETE
 /events/:eventId/transport-options[/:groupId]`). Deleting a group leaves
 existing answers in place as orphans — staff still want to see what people
 said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
-option groups describe the *route*, which is why they hang off the
+option groups describe the _route_, which is why they hang off the
 `transportation_type` rather than off a bus.
 
 **Legacy features deliberately not carried over** (legacy Laravel logistics app,
@@ -388,4 +462,5 @@ guards the read endpoints (see `docs/logto-setup.md`).
     within a domain; cross-domain access goes through repository ports in `app/`.
   - The SPA is co-shipped in the API image, so a frontend-only change redeploys
     the backend. Accepted for now (simpler); revisit only if it becomes painful.
+
 ```

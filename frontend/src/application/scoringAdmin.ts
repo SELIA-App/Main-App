@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
+  ImportAutomaticScoresInput,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
 } from "@/core/entities";
@@ -98,5 +99,16 @@ export function useDeletePhase(eventId: string) {
   return useMutation({
     mutationFn: (id: string) => gateways.scoringAdmin.deletePhase(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.phases(eventId) }),
+  });
+}
+
+export function useImportAutomaticScores(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ImportAutomaticScoresInput) =>
+      gateways.scoringAdmin.importAutomaticScores(eventId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["events", eventId, "results"] });
+    },
   });
 }

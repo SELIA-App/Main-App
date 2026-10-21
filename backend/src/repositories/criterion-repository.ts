@@ -17,13 +17,13 @@ export function getCriterionRepository(
 
   return {
     ...base,
-    listByEvent(eventId: string) {
+    listByEvent(eventId: string | null) {
       return base.getAll({
         constraints: [{ field: "eventId", operator: "eq", value: eventId }],
         orderBy: { field: "position", direction: "asc" },
       });
     },
-    listByEventCategory(eventId: string, categoryId: string) {
+    listByEventCategory(eventId: string | null, categoryId: string) {
       return base.getAll({
         constraints: [
           { field: "eventId", operator: "eq", value: eventId },

@@ -50,6 +50,7 @@ export async function copyScoringConfigFn(
       slug: phase.slug,
       name: phase.name,
       order: phase.order,
+      topNOnly: phase.topNOnly,
     });
     phaseIdMap.set(phase.id, created.id);
   }

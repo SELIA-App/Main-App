@@ -71,9 +71,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       eventId: null,
       name: "Информатика",
       slug: "informatika",
-      scoreTemplate: {
-        criteria: [{ label: "Задача", maxPoints: 100, computed: true, minScore: 0 }],
-      },
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -144,7 +141,6 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           eventTypeId: input.eventTypeId ?? null,
           name: input.name,
           slug: input.slug,
-          scoreTemplate: input.scoreTemplate ?? null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -171,6 +167,11 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       },
     };
 
+    const criterionRepository = {
+      getAll: async () => [],
+      listByEventCategory: async () => [],
+    };
+
     const unitOfWork: UnitOfWork = {
       run: async <T>(work: (scope: any) => Promise<T>) => {
         const scope = {
@@ -178,8 +179,9 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           eventTypeRepository,
           categoryRepository,
           subcategoryRepository,
+          criterionRepository,
           eventHotelRepository: { listByEvent: async () => [] },
-          roomRepository: { listByEventHotels: async () => [] },
+          roomRepository: { listByEventHotels: async () => [] }
         };
         return work(scope);
       },
@@ -193,9 +195,10 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       eventTypeRepository,
       categoryRepository,
       subcategoryRepository,
+      criterionRepository,
       registrationRepository: { listByEvent: async () => [] },
       schoolRepository: { listByIds: async () => [] },
-      participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} },
+      participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} }
     } as unknown as ServerDependencies;
 
     return { deps, events, categories, subcategories };
@@ -299,6 +302,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       endsAt: new Date("2026-11-03T00:00:00.000Z"),
       registrationOpensAt: null,
       registrationClosesAt: null,
+      currentPhaseId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

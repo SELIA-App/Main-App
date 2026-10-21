@@ -8,6 +8,7 @@ import {
   updateRegistrationFn,
   CancelledRegistrationImmutableError,
 } from "../../src/app/registration/updateRegistrationFn";
+import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
 import {
   createRegistrationFn,
   RegistrationConflictError,
@@ -38,7 +39,9 @@ const mockEvent = (overrides: Partial<Event> = {}): Event =>
     ...overrides,
   }) as Event;
 
-const mockRegistration = (overrides: Partial<Registration> = {}): Registration =>
+const mockRegistration = (
+  overrides: Partial<Registration> = {},
+): Registration =>
   ({
     id: "reg-1",
     code: "12345",
@@ -322,7 +325,50 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
   });
 });
 
-describe("updateRegistrationFn — cancelled immutability", () => {
+describe("registration staff edits", () => {
+  test("records the server time when work is marked as turned in", async () => {
+    const registration = mockRegistration({ turnedInAt: null });
+    let update: Partial<Registration> | undefined;
+    const before = Date.now();
+
+    await setRegistrationTurnedInFn("reg-1", true, {
+      registrationRepository: {
+        get: async () => registration,
+        update: async (_id: string, input: Partial<Registration>) => {
+          update = input;
+          return { ...registration, ...input };
+        },
+      } as unknown as RegistrationRepository,
+    });
+
+    expect(update?.turnedInAt).toBeInstanceOf(Date);
+    expect((update?.turnedInAt as Date).getTime()).toBeGreaterThanOrEqual(
+      before,
+    );
+    expect((update?.turnedInAt as Date).getTime()).toBeLessThanOrEqual(
+      Date.now(),
+    );
+    expect(update).not.toHaveProperty("turnedIn");
+  });
+
+  test("clears the timestamp when work is marked as not turned in", async () => {
+    const registration = mockRegistration({ turnedInAt: new Date() });
+    let update: Partial<Registration> | undefined;
+
+    await setRegistrationTurnedInFn("reg-1", false, {
+      registrationRepository: {
+        get: async () => registration,
+        update: async (_id: string, input: Partial<Registration>) => {
+          update = input;
+          return { ...registration, ...input };
+        },
+      } as unknown as RegistrationRepository,
+    });
+
+    expect(update?.turnedInAt).toBeNull();
+    expect(update).not.toHaveProperty("turnedIn");
+  });
+
   test("throws CancelledRegistrationImmutableError when trying to edit participant-cancelled registration", async () => {
     const cancelled = mockRegistration({ status: "cancelled_by_participant" });
 

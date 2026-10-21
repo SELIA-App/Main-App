@@ -65,11 +65,9 @@ export function EventOverviewPage() {
     {
       key: "scoring",
       label: "Зададени критерии за оценяване",
-      // A category is "scored" when it has a scoreTemplate with criteria — the
+      // A category is "scored" when it has >= 1 criteria — the
       // same source the Scoring tab lists under "Criteria".
-      done: (categories.data ?? []).some(
-        (c) => (c.scoreTemplate?.criteria?.length ?? 0) > 0,
-      ),
+      done: (categories.data ?? []).some(c => c.criteria?.length),
     },
     { key: "jury", label: "Разпределено жури", done: (jury.data?.length ?? 0) > 0 },
     {

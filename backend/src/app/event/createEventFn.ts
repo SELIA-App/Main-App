@@ -76,6 +76,7 @@ export async function createEventFn(
     eventTypeRepository,
     categoryRepository,
     subcategoryRepository,
+    criterionRepository
   } = dependencies;
 
   if (eventInput.eventTypeId) {
@@ -106,8 +107,7 @@ export async function createEventFn(
         eventId: event.id,
         eventTypeId: null,
         name: template.name,
-        slug: template.slug,
-        scoreTemplate: template.scoreTemplate,
+        slug: template.slug
       });
 
       const groups = await subcategoryRepository.listByCategory(template.id);
@@ -118,6 +118,20 @@ export async function createEventFn(
           minGrade: group.minGrade,
           maxGrade: group.maxGrade,
         });
+      }
+
+      if (!copyScoringFromEventId) {
+        const criteria = await criterionRepository.listByEventCategory(null, template.id);
+        for (const criterion of criteria) {
+          await criterionRepository.create({
+            eventId: event.id,
+            categoryId: categoryCopy.id,
+            name: criterion.name,
+            maxPoints: criterion.maxPoints,
+            isAutomatic: criterion.isAutomatic,
+            position: criterion.position
+          });
+        }
       }
     }
   }

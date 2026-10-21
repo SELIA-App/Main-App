@@ -39,6 +39,7 @@ import { scoringIngestRoutes } from "./routes/scoring-ingest-routes";
 import { transportOptionRoutes } from "./routes/transport-option-routes";
 import type { AppEnv } from "./types";
 import { invoiceRoutes } from "./routes/invoice-routes";
+import { turnInRoutes } from "./routes/turn-in-routes";
 
 // Users read API errors as-is, so Zod's built-in validation messages (the ones
 // a schema doesn't override) are reported in Bulgarian like our own.
@@ -135,7 +136,10 @@ function buildApiApp(dependencies: ServerDependencies) {
           error: error instanceof Error ? error.message : String(error),
           stack: error instanceof Error ? error.stack : undefined,
         });
-        return c.json({ message: "Възникна неочаквана грешка. Опитайте отново" }, 500);
+        return c.json(
+          { message: "Възникна неочаквана грешка. Опитайте отново" },
+          500,
+        );
       })
       .route("/", healthRoutes())
       .route("/", invoiceRoutes())
@@ -151,6 +155,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", scoringConfigRoutes(dependencies))
       .route("/", scoringResultsRoutes(dependencies))
       .route("/", scoringIngestRoutes(dependencies))
+      .route("/", turnInRoutes(dependencies))
       .route("/", accommodationRoutes(dependencies))
       .route("/", accommodationHotelRoutes(dependencies))
       .route("/", accommodationOpsRoutes(dependencies))

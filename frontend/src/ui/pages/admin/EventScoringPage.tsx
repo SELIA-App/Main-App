@@ -1,36 +1,49 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { useCategories } from "@/application/events";
+import { useCategories, useUpdateEvent } from "@/application/events";
 import {
   useCreatePhase,
   useDeletePhase,
   usePhases,
   useScoringConfigs,
+  useUpdatePhase,
   useUpsertScoringConfig,
 } from "@/application/scoringAdmin";
 import type { CategoryDto, EventScoringConfigDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ImportScoresDialog } from "@/ui/components/admin/ImportScoresDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/ui/components/ui/card";
 import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
+const ALL_PHASES = "__all_phases__";
 
 export function EventScoringPage() {
-  const { eventId } = useScopedEvent();
+  const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
-  const scored = (categories.data ?? []).filter((c) => c.scoreTemplate);
+  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
+  const [importOpen, setImportOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -38,6 +51,23 @@ export function EventScoringPage() {
         eyebrow="Събитие"
         title="Оценяване"
         description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            onClick={() => setImportOpen(true)}
+          >
+            <Upload className="size-4" /> Import Scores
+          </Button>
+        }
+      />
+
+      <ImportScoresDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        eventId={eventId}
+        categories={categories.data ?? []}
       />
 
       <ConfigCard
@@ -45,9 +75,79 @@ export function EventScoringPage() {
         scored={scored}
         loading={categories.isLoading}
       />
+      <CurrentPhaseCard
+        eventId={eventId}
+        currentPhaseId={event?.currentPhaseId ?? null}
+        loading={eventLoading}
+      />
       <PhasesCard eventId={eventId} />
       <CriteriaSummaryCard scored={scored} loading={categories.isLoading} />
     </div>
+  );
+}
+
+// ---- Current scoring phase ----
+
+function CurrentPhaseCard({
+  eventId,
+  currentPhaseId,
+  loading,
+}: {
+  eventId: string;
+  currentPhaseId: string | null;
+  loading: boolean;
+}) {
+  const phases = usePhases(eventId || undefined);
+  const updateEvent = useUpdateEvent();
+
+  const onChange = (value: string) => {
+    updateEvent.mutate(
+      {
+        id: eventId,
+        input: {
+          currentPhaseId: value === ALL_PHASES ? null : value,
+        },
+      },
+      {
+        onSuccess: () => toast.success("Текущият етап е запазен"),
+        onError: (e) => toast.error(errMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Текущ етап на оценяване</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {loading || phases.isLoading ? (
+          <Skeleton className="h-9 w-72" />
+        ) : (
+          <Select
+            value={currentPhaseId ?? ALL_PHASES}
+            onValueChange={onChange}
+            disabled={!eventId || updateEvent.isPending}
+          >
+            <SelectTrigger className="w-full max-w-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_PHASES}>Без етап</SelectItem>
+              {(phases.data ?? []).map((phase) => (
+                <SelectItem key={phase.id} value={phase.id}>
+                  {phase.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <p className="text-sm text-muted-foreground">
+          „Без етап“ оставя настройката празна. Избраният етап се пази като
+          текущ за състезанието.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -68,6 +168,11 @@ function ConfigCard({
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Настройки на категориите</CardTitle>
+        <CardDescription>
+          „Оценители на участник“ е колко членове на журито оценяват всеки
+          участник. След като толкова приключат оценяването му, участникът се
+          заключва за останалите. 0 означава без ограничение.
+        </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {loading || configs.isLoading ? (
@@ -81,7 +186,7 @@ function ConfigCard({
             <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
               <span>Категория</span>
               <span className="text-right">Стъпка на оценката</span>
-              <span className="text-right">Макс. брой жури</span>
+              <span className="text-right">Оценители на участник</span>
               <span className="text-right">Топ класирани</span>
               <span />
             </div>
@@ -176,17 +281,20 @@ function PhasesCard({ eventId }: { eventId: string }) {
   const phases = usePhases(eventId || undefined);
   const create = useCreatePhase(eventId);
   const del = useDeletePhase(eventId);
+  const update = useUpdatePhase(eventId);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [topNOnly, setTopNOnly] = useState(false);
 
   const onAdd = () => {
     create.mutate(
-      { name, slug, order: (phases.data?.length ?? 0) + 1 },
+      { name, slug, order: (phases.data?.length ?? 0) + 1, topNOnly },
       {
         onSuccess: () => {
           toast.success("Етапът е добавен");
           setName("");
           setSlug("");
+          setTopNOnly(false);
         },
         onError: (e) => toast.error(errMessage(e)),
       },
@@ -212,6 +320,13 @@ function PhasesCard({ eventId }: { eventId: string }) {
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
+          <label className="flex h-9 items-center gap-2 text-sm">
+            <Checkbox
+              checked={topNOnly}
+              onCheckedChange={(checked) => setTopNOnly(checked === true)}
+            />
+            Само Top-N
+          </label>
           <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
             Добави етап
           </Button>
@@ -234,19 +349,34 @@ function PhasesCard({ eventId }: { eventId: string }) {
                   <span className="font-medium">{p.name}</span>
                   <span className="text-muted-foreground">{p.slug}</span>
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={del.isPending ? "Изтриване на етап" : "Изтрий етапа"}
-                  disabled={del.isPending}
-                  onClick={() =>
-                    del.mutate(p.id, {
-                      onError: (e) => toast.error(errMessage(e)),
-                    })
-                  }
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={p.topNOnly}
+                      disabled={update.isPending}
+                      onCheckedChange={(checked) =>
+                        update.mutate(
+                          { id: p.id, input: { topNOnly: checked === true } },
+                          { onError: (e) => toast.error(errMessage(e)) },
+                        )
+                      }
+                    />
+                    Само Top-N
+                  </label>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={del.isPending ? "Изтриване на етап" : "Изтрий етапа"}
+                    disabled={del.isPending}
+                    onClick={() =>
+                      del.mutate(p.id, {
+                        onError: (e) => toast.error(errMessage(e)),
+                      })
+                    }
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -256,7 +386,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
   );
 }
 
-// ---- Read-only criteria summary (edited via the category scoreTemplate) ----
+// ---- Read-only criteria summary (edited via the category) ----
 
 function CriteriaSummaryCard({
   scored,
@@ -290,7 +420,7 @@ function CriteriaSummaryCard({
               <div key={c.id} className="rounded-md border p-4">
                 <div className="mb-2 font-medium">{c.name}</div>
                 <ul className="divide-y text-sm">
-                  {c.scoreTemplate!.criteria.map((crit, i) => (
+                  {(c.criteria ?? []).map((crit, i) => (
                     <li
                       key={i}
                       className="flex items-center justify-between py-2"
@@ -308,8 +438,7 @@ function CriteriaSummaryCard({
                         </Badge>
                       </span>
                       <span className="tabular-nums text-muted-foreground">
-                        {crit.minScore != null ? `${crit.minScore}–` : ""}
-                        {crit.maxPoints} т.
+                        до {crit.maxPoints} т.
                       </span>
                     </li>
                   ))}

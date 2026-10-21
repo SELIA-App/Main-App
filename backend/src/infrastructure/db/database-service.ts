@@ -366,6 +366,6 @@ export function createDatabaseService(db: Executor): DatabaseService {
           throw error;
         }
       }
-    },
+    }
   };
 }

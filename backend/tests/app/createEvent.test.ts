@@ -30,7 +30,9 @@ const TYPE_ID = "9bfe9877-c1d6-4bb0-b41a-d1bafadf4bdb";
 /** Scoring repositories for tests that copy no scoring — never touched. */
 const noScoringCopy = {
   phaseRepository: {} as PhaseRepository,
-  criterionRepository: {} as CriterionRepository,
+  criterionRepository: {
+    listByEventCategory: async () => [] as any
+  } as any as CriterionRepository,
   eventScoringConfigRepository: {} as EventScoringConfigRepository,
 };
 
@@ -85,12 +87,6 @@ const templateCategories: Category[] = [
     eventId: null,
     name: "Алгоритмично програмиране",
     slug: "algoritmichno-programirane",
-    scoreTemplate: {
-      criteria: [
-        { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
-        { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
-      ],
-    },
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -100,7 +96,6 @@ const templateCategories: Category[] = [
     eventId: null,
     name: "Информационни технологии",
     slug: "informatsionni-tehnologii",
-    scoreTemplate: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -168,7 +163,6 @@ describe("createEventFn — categories and subcategories copying", () => {
           eventTypeId: input.eventTypeId ?? null,
           name: input.name,
           slug: input.slug,
-          scoreTemplate: input.scoreTemplate ?? null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -225,21 +219,14 @@ describe("createEventFn — categories and subcategories copying", () => {
       eventId: "event-100",
       eventTypeId: null,
       name: "Алгоритмично програмиране",
-      slug: "algoritmichno-programirane",
-      scoreTemplate: {
-        criteria: [
-          { label: "Задача 1", maxPoints: 100, computed: true, minScore: 0 },
-          { label: "Задача 2", maxPoints: 100, computed: true, minScore: 0 },
-        ],
-      },
+      slug: "algoritmichno-programirane"
     });
     expect(createdCategories[1]).toMatchObject({
       id: "new-cat-2",
       eventId: "event-100",
       eventTypeId: null,
       name: "Информационни технологии",
-      slug: "informatsionni-tehnologii",
-      scoreTemplate: null,
+      slug: "informatsionni-tehnologii"
     });
 
     // All subcategories copied and remapped to new category ids
@@ -276,7 +263,6 @@ describe("createEventFn — categories and subcategories copying", () => {
         eventId: null,
         name: "Original Name",
         slug: "original-name",
-        scoreTemplate: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -292,7 +278,6 @@ describe("createEventFn — categories and subcategories copying", () => {
           eventTypeId: null,
           name: input.name,
           slug: input.slug,
-          scoreTemplate: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };

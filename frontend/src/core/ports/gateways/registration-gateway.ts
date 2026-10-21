@@ -2,6 +2,7 @@ import type {
   EventParticipant,
   RegistrationDto,
   RegistrationForm,
+  TurnInParticipantDto,
 } from "../../entities";
 
 /**
@@ -30,10 +31,21 @@ export type RegistrationUpdate = Omit<
 };
 
 export type AdminRegistrationUpdate = RegistrationUpdate & {
-  status?: Exclude<RegistrationDto["status"], "cancelled_by_participant" | "cancelled_by_admin">;
+  status?: Exclude<
+    RegistrationDto["status"],
+    "cancelled_by_participant" | "cancelled_by_admin"
+  >;
   attended?: boolean;
   certificateWritten?: boolean;
   handwrittenCertificate?: boolean;
+};
+
+export type AdminParticipantProfileUpdate = {
+  givenName?: string;
+  middleName?: string;
+  familyName?: string;
+  birthdate?: string;
+  gender?: "male" | "female";
 };
 
 export interface ExportColumnDto {
@@ -72,6 +84,8 @@ export interface ExportParticipantsInput {
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
   listParticipants(eventId: string): Promise<EventParticipant[]>;
+  listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
+  setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
   getMine(eventId: string): Promise<RegistrationDto | null>;
   listMine(): Promise<RegistrationDto[]>;
   updateMine(
@@ -84,6 +98,7 @@ export interface RegistrationGateway {
     id: string,
     input: AdminRegistrationUpdate,
   ): Promise<RegistrationDto>;
+  adminUpdateProfile(id: string, input: AdminParticipantProfileUpdate): Promise<void>;
   getExportSchema(eventId: string): Promise<ExportSchemaDto>;
   exportParticipants(
     eventId: string,

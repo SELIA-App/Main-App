@@ -84,10 +84,16 @@ Not everything is scope-gated. The endpoints fall into four tiers:
 - **Scoped (roles required):** admins, operational staff and other services only — see below.
   Specifically, administrative catalog templates (`GET /event-types`, `GET /event-types/:typeId/categories`,
   `POST/PATCH/DELETE /event-types/*`, `POST /schools`, `PATCH /schools/:id`) require `manage:events`.
+  The all-event picker (`GET /admin/events`) accepts either `manage:events` or
+  `manage:turn-in`, so submission-desk staff can reach their dedicated page.
   `GET /accounts/empty` is available to any principal with
   `manage:events` or `manage:registrations`; it excludes subjects registered as
   participants or guardians, including cancelled registrations, and all users
   holding any Logto user role.
+  The scoring board (`GET /scoring/overview`,
+  `GET /events/:eventId/scoring-board`) accepts either `manage:scores` (a
+  juror: only their assigned scopes, only while the event runs) or
+  `manage:events` (an organizer: every category, any time).
 
 ### Accommodation & logistics: capability scoping, not row scoping
 
@@ -121,10 +127,11 @@ you only assign roles to **admins** and **service** apps.
 |---|---|
 | `read:registrations` | Read registrations over M2M (other services / admin). |
 | `read:scores` | Read a registration's score (judges / M2M). |
-| `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`). Does **not** allow permanent event deletion. |
+| `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`); in the scoring module, open every category's board with all jurors' scores (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`, one-of with `manage:scores`), watch live presence and changes on `/ws/scoring`, and correct a juror's existing scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`). Does **not** allow permanent event deletion. |
 | `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations and edit a registration as staff (`PATCH /registrations/:id`, incl. the attendance and certificate flags); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
-| `manage:scores` | Create/update scores (judges). |
+| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations, edit registrations (`PATCH /registrations/:id`), and correct a participant's Logto personal details (`PATCH /registrations/:id/profile`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
+| `manage:turn-in` | View the minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and set or clear a registration's server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). Independent of `manage:scores` and `manage:registrations`; also permits the all-event picker (`GET /admin/events`). |
+| `manage:scores` | Create/update scores while the event runs (auto-saved drafts and finishing), open the scoring board of an assigned category (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`, one-of with `manage:events`), mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with `manage:turn-in`), import one automatic criterion from CSV (`POST /events/:eventId/scores/import`), and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges; organizers with `manage:events` may connect too, as watchers). |
 | `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
 | `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory (incl. copying an event's hotels and rooms from another event, `POST /events/:eventId/hotels/copy-from/:sourceEventId`), travel groups, run and commit placement. |
 | `manage:accommodation:rooms` | Hotel reception: create rooms and set who sleeps in them. |
@@ -143,6 +150,10 @@ token's `scope` claim (`requireScopes(...)`) and self-registration uses
 the allowlist. So a newly-added route is protected unless it is deliberately
 listed as public. All in `src/http/middleware/auth-middleware.ts`
 (`createAuthentication`, `createAuthGate`, `requireScopes`, `requireUser`).
+The separate `/ws/scoring` upgrade performs the equivalent token verification
+and accepts `manage:scores` (a juror) or `manage:events` (an organizer, who
+watches every participant) before accepting a socket; the browser passes the
+API-resource access token in the `selia-scoring` WebSocket subprotocol handshake.
 
 ## 3. Roles → scope mapping
 
@@ -150,9 +161,10 @@ Only these need roles (participants need none):
 
 | Role | Scopes |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
+| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:turn-in`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
 | Event deletion administrator | Every scope assigned to Organizer / Admin, plus `delete:events`. |
 | Judge | `read:registrations`, `read:scores`, `manage:scores` |
+| Work-submission desk | `manage:turn-in` |
 | Hotel reception | `manage:accommodation:rooms` |
 | Bus staff | `manage:boarding` |
 | Admissioner (arrivals desk) | `manage:arrivals` |
@@ -270,7 +282,8 @@ a signed-in user links/unlinks GitHub and Discord themselves, using Logto's
     first registration fills in missing details (`PATCH /me/profile`, which
     refuses to change a set field and writes through Logto's merging
     `PATCH /api/users/:id/profile` — `PATCH /api/users/:id` would replace the
-    whole profile), `PUT /me/teacher-subject` stores
+    whole profile), organisers may correct a registered participant's personal
+    details with `PATCH /registrations/:id/profile`, `PUT /me/teacher-subject` stores
     `customData.teacherSubject`, and each registration mirrors the participant's
     5-digit code into `customData.participantCode` (best-effort; our database
     stays the source of truth).

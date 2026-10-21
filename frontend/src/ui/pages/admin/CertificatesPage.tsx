@@ -206,7 +206,7 @@ export function CertificatesPage() {
   // Rank comes from the scoring engine, one results call per scored category.
   const results = useQueries({
     queries: (categories.data ?? [])
-      .filter((c) => c.scoreTemplate)
+      .filter((c) => c.criteria?.length)
       .map((c) => ({
         queryKey: qk.categoryResults(eventId, c.id),
         queryFn: () => gateways.scoringResults.categoryResults(eventId, c.id),

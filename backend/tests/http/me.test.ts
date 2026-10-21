@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import type { ServerDependencies } from "../../src/bootstrap/create-server-dependencies";
-import type { LoggerService, Registration, RegistrationRepository, TokenVerifier } from "../../src/core";
+import type {
+  LoggerService,
+  Registration,
+  RegistrationRepository,
+  TokenVerifier,
+} from "../../src/core";
 import { createAuthentication } from "../../src/http/middleware/auth-middleware";
 import { requestContextMiddleware } from "../../src/http/middleware/request-context-middleware";
 import { meRoutes } from "../../src/http/routes/me-routes";
@@ -28,7 +33,9 @@ const userTokenVerifier: TokenVerifier = {
   },
 };
 
-function createMockRegistrationRepo(registrations: Registration[] = []): Partial<RegistrationRepository> {
+function createMockRegistrationRepo(
+  registrations: Registration[] = [],
+): Partial<RegistrationRepository> {
   return {
     listBySubject: async (logtoSubject: string) => {
       return registrations.filter((r) => r.logtoSubject === logtoSubject);
@@ -92,6 +99,7 @@ const mockRegistration: Registration = {
   attended: false,
   certificateWritten: false,
   handwrittenCertificate: false,
+  turnedInAt: null,
   status: "confirmed",
   cancellationReason: null,
   cancelledAt: null,
@@ -127,7 +135,9 @@ describe("GET /me/registrations", () => {
       headers: { Authorization: "Bearer valid-user" },
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { registrations: Array<{ id: string; eventId: string }> };
+    const body = (await res.json()) as {
+      registrations: Array<{ id: string; eventId: string }>;
+    };
     expect(body.registrations.length).toBe(1);
     expect(body.registrations[0].id).toBe(mockRegistration.id);
     expect(body.registrations[0].eventId).toBe(mockRegistration.eventId);
@@ -154,13 +164,19 @@ describe("GET /me/registrations", () => {
       headers: { Authorization: "Bearer valid-user" },
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { registrations: Array<{ id: string; status: string }> };
+    const body = (await res.json()) as {
+      registrations: Array<{ id: string; status: string }>;
+    };
     expect(body.registrations.length).toBe(2);
     expect(body.registrations.map((r) => r.id)).toEqual([
       mockRegistration.id,
       adminCancelledReg.id,
     ]);
-    expect(body.registrations.some((r) => r.status === "cancelled_by_participant")).toBe(false);
-    expect(body.registrations.some((r) => r.status === "cancelled_by_admin")).toBe(true);
+    expect(
+      body.registrations.some((r) => r.status === "cancelled_by_participant"),
+    ).toBe(false);
+    expect(
+      body.registrations.some((r) => r.status === "cancelled_by_admin"),
+    ).toBe(true);
   });
 });

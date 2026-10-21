@@ -4,14 +4,17 @@ import {
   type Criterion,
   type CriterionRepository,
   type EventScoringConfigRepository,
+  type EventRepository,
   type JuryAssignmentRepository,
   type Registration,
   type RegistrationRepository,
+  type PhaseRepository,
   type Score,
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+import { assertScoringWindowOpen } from "./scoringWindow";
+import { getTopNQualification } from "./topNQualification";
 
 // --- Errors ------------------------------------------------------------------
 
@@ -30,10 +33,26 @@ export class RegistrationNotScorableError extends DomainError {
   }
 }
 
+/** Work must be submitted before any scores can be read or written. */
+export class WorkNotTurnedInError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Работата на участника все още не е предадена") {
+    super(message);
+  }
+}
+
 /** The jury member is not assigned to this participant's scope. */
 export class ScoringAccessError extends DomainError {
   readonly status = 403 as const;
   constructor(message = "Не сте определени да оценявате този участник") {
+    super(message);
+  }
+}
+
+/** The current phase is Top-N-only and this participant did not qualify. */
+export class TopNScoringAccessError extends DomainError {
+  readonly status = 403 as const;
+  constructor(message = "Участникът не е класиран за текущия Top-N етап") {
     super(message);
   }
 }
@@ -49,6 +68,14 @@ export class ScoreValidationError extends DomainError {
 export class ScoreNotFinishableError extends DomainError {
   readonly status = 409 as const;
   constructor(message = "Оценете всички критерии, преди да приключите") {
+    super(message);
+  }
+}
+
+/** The jury member already finished this participant; their scores are locked. */
+export class ScoresAlreadyFinishedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Вече сте приключили оценяването на този участник") {
     super(message);
   }
 }
@@ -70,6 +97,8 @@ interface Deps {
   eventScoringConfigRepository: EventScoringConfigRepository;
   juryAssignmentRepository: JuryAssignmentRepository;
   scoreRepository: ScoreRepository;
+  eventRepository: EventRepository;
+  phaseRepository: PhaseRepository;
 }
 
 interface Scope {
@@ -96,11 +125,9 @@ async function resolveScope(
   if (!registration.categoryId) {
     throw new RegistrationNotScorableError();
   }
-  // Bridge: reconcile the criteria rows from the category's scoreTemplate first.
   const all = (
-    await syncEventCategoryCriteriaFn(
-      { eventId: registration.eventId, categoryId: registration.categoryId },
-      deps,
+    await deps.criterionRepository.listByEventCategory(
+      registration.eventId, registration.categoryId 
     )
   ).filter((c) => !c.isAutomatic);
 
@@ -141,20 +168,52 @@ async function loadScorable(
 ): Promise<{ registration: Registration; scope: Scope }> {
   const registration = await deps.registrationRepository.get(registrationId);
   if (!registration) throw new RegistrationNotFoundError();
+  if (registration.turnedInAt === null) throw new WorkNotTurnedInError();
 
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
     jurySubject,
   );
-  const allowed = assignments.some(
+  const matchingAssignments = assignments.filter(
     (a) =>
       a.categoryId === registration.categoryId &&
       (a.subcategoryId === null ||
         a.subcategoryId === registration.subcategoryId),
   );
-  if (!allowed) throw new ScoringAccessError();
+  if (matchingAssignments.length === 0) throw new ScoringAccessError();
 
-  return { registration, scope: await resolveScope(registration, deps) };
+  const scope = await resolveScope(registration, deps);
+  if (!registration.categoryId) throw new RegistrationNotScorableError();
+  const qualification = await getTopNQualification(
+    {
+      eventId: registration.eventId,
+      categoryId: registration.categoryId,
+      subcategoryId: registration.subcategoryId ?? null,
+    },
+    deps,
+  );
+  if (
+    qualification.restricted &&
+    !qualification.registrationIds.has(registration.id)
+  ) {
+    throw new TopNScoringAccessError();
+  }
+  const coversAllPhases = matchingAssignments.some(
+    (assignment) => (assignment.phaseId ?? null) === null,
+  );
+  if (coversAllPhases) return { registration, scope };
+
+  const phaseIds = new Set(matchingAssignments.map((a) => a.phaseId));
+  return {
+    registration,
+    scope: {
+      ...scope,
+      juryCriteria: scope.juryCriteria.filter(
+        (criterion) =>
+          criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
+      ),
+    },
+  };
 }
 
 // --- Use cases ---------------------------------------------------------------
@@ -185,7 +244,9 @@ export async function getScoringContextFn(
   );
   const mine = new Map(
     all
-      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
       .map((s) => [s.criterionId, s]),
   );
   return {
@@ -215,17 +276,30 @@ export async function getMyScoresFn(
   payload: { registrationId: string; jurySubject: string },
   deps: Deps,
 ): Promise<Score[]> {
-  await loadScorable(payload.registrationId, payload.jurySubject, deps);
+  const { scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  const criterionIds = new Set(
+    scope.juryCriteria.map((criterion) => criterion.id),
+  );
   const scores = await deps.scoreRepository.listByRegistration(
     payload.registrationId,
   );
-  return scores.filter((s) => s.jurySubject === payload.jurySubject);
+  return scores.filter(
+    (score) =>
+      score.jurySubject === payload.jurySubject &&
+      criterionIds.has(score.criterionId),
+  );
 }
 
 /**
  * Save (auto-save) a batch of per-criterion values as draft (`isFinished=false`).
- * Validates every value against its criterion's max and the point-step grid
- * before writing anything.
+ * Only while the event is running (see `scoringWindow`). Validates every value against its criterion's max and the point-step grid
+ * before writing anything. Only values that differ from what is stored are
+ * written; `changed` reports whether anything was, so the caller can skip the
+ * audit entry for a no-op auto-save.
  */
 export async function submitScoresFn(
   payload: {
@@ -234,11 +308,15 @@ export async function submitScoresFn(
     items: ScoreSubmitItem[];
   },
   deps: Deps,
-): Promise<Score[]> {
+): Promise<{ scores: Score[]; changed: boolean }> {
   const { registration, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+  );
+  assertScoringWindowOpen(
+    await deps.eventRepository.get(registration.eventId),
+    new Date(),
   );
   const byId = new Map(scope.juryCriteria.map((c) => [c.id, c]));
 
@@ -261,9 +339,30 @@ export async function submitScoresFn(
     }
   }
 
-  const saved: Score[] = [];
+  const mine = new Map(
+    (await deps.scoreRepository.listByRegistration(registration.id))
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
+      .map((s) => [s.criterionId, s]),
+  );
+  if (
+    scope.juryCriteria.length > 0 &&
+    scope.juryCriteria.every((c) => mine.get(c.id)?.isFinished)
+  ) {
+    throw new ScoresAlreadyFinishedError();
+  }
+
+  const scores: Score[] = [];
+  let changed = false;
   for (const item of payload.items) {
-    saved.push(
+    const existing = mine.get(item.criterionId);
+    if (existing && existing.value === item.value) {
+      scores.push(existing);
+      continue;
+    }
+    changed = true;
+    scores.push(
       await deps.scoreRepository.upsertScore({
         registrationId: registration.id,
         criterionId: item.criterionId,
@@ -274,13 +373,13 @@ export async function submitScoresFn(
       }),
     );
   }
-  return saved;
+  return { scores, changed };
 }
 
 /**
  * Mark this jury member's scoring of a registration complete. Requires a score
  * for every applicable criterion, and blocks once `maxExaminers` other jury have
- * already finished.
+ * already finished. Only while the event is running.
  */
 export async function finishScoresFn(
   payload: { registrationId: string; jurySubject: string },
@@ -291,13 +390,19 @@ export async function finishScoresFn(
     payload.jurySubject,
     deps,
   );
+  assertScoringWindowOpen(
+    await deps.eventRepository.get(registration.eventId),
+    new Date(),
+  );
   const criterionIds = scope.juryCriteria.map((c) => c.id);
   const all = await deps.scoreRepository.listByRegistration(registration.id);
 
   // This jury must have a value for every applicable criterion.
   const mine = new Map(
     all
-      .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
+      .filter(
+        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
+      )
       .map((s) => [s.criterionId, s]),
   );
   if (!criterionIds.every((id) => mine.has(id))) {

@@ -37,6 +37,7 @@ declare const eventSchema: z.ZodObject<{
     endsAt: z.ZodNullable<z.ZodDate>;
     registrationOpensAt: z.ZodNullable<z.ZodDate>;
     registrationClosesAt: z.ZodNullable<z.ZodDate>;
+    currentPhaseId: z.ZodNullable<z.ZodUUID>;
 }, z.core.$strip>;
 type Event = z.infer<typeof eventSchema>;
 declare const createEventInputSchema: z.ZodObject<{
@@ -57,21 +58,13 @@ declare const createEventInputSchema: z.ZodObject<{
 type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
 declare const categorySchema: z.ZodObject<{
-    id: z.ZodString;
-    createdAt: z.ZodDate;
-    updatedAt: z.ZodDate;
     eventTypeId: z.ZodNullable<z.ZodUUID>;
     eventId: z.ZodNullable<z.ZodUUID>;
     name: z.ZodString;
     slug: z.ZodString;
-    scoreTemplate: z.ZodNullable<z.ZodObject<{
-        criteria: z.ZodArray<z.ZodObject<{
-            label: z.ZodString;
-            maxPoints: z.ZodNumber;
-            computed: z.ZodBoolean;
-            minScore: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
-        }, z.core.$strip>>;
-    }, z.core.$strip>>;
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
 }, z.core.$strip>;
 type Category = z.infer<typeof categorySchema>;
 declare const createCategoryInputSchema: z.ZodObject<{
@@ -79,14 +72,6 @@ declare const createCategoryInputSchema: z.ZodObject<{
     eventId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     name: z.ZodString;
     slug: z.ZodString;
-    scoreTemplate: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        criteria: z.ZodArray<z.ZodObject<{
-            label: z.ZodString;
-            maxPoints: z.ZodNumber;
-            computed: z.ZodBoolean;
-            minScore: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
-        }, z.core.$strip>>;
-    }, z.core.$strip>>>;
 }, z.core.$strip>;
 type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
@@ -300,6 +285,7 @@ declare const registrationSchema: z.ZodObject<{
     attended: z.ZodBoolean;
     certificateWritten: z.ZodBoolean;
     handwrittenCertificate: z.ZodBoolean;
+    turnedInAt: z.ZodNullable<z.ZodDate>;
     status: z.ZodEnum<{
         confirmed: "confirmed";
         waitlisted: "waitlisted";
@@ -466,7 +452,7 @@ declare const criterionSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
-    eventId: z.ZodUUID;
+    eventId: z.ZodNullable<z.ZodUUID>;
     categoryId: z.ZodUUID;
     subcategoryId: z.ZodNullable<z.ZodUUID>;
     phaseId: z.ZodNullable<z.ZodUUID>;
@@ -477,7 +463,7 @@ declare const criterionSchema: z.ZodObject<{
 }, z.core.$strip>;
 type Criterion = z.infer<typeof criterionSchema>;
 declare const createCriterionInputSchema: z.ZodObject<{
-    eventId: z.ZodUUID;
+    eventId: z.ZodNullable<z.ZodUUID>;
     categoryId: z.ZodUUID;
     subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     phaseId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
@@ -496,6 +482,7 @@ declare const phaseSchema: z.ZodObject<{
     slug: z.ZodString;
     name: z.ZodString;
     order: z.ZodNumber;
+    topNOnly: z.ZodBoolean;
 }, z.core.$strip>;
 type Phase = z.infer<typeof phaseSchema>;
 declare const createPhaseInputSchema: z.ZodObject<{
@@ -503,6 +490,7 @@ declare const createPhaseInputSchema: z.ZodObject<{
     slug: z.ZodString;
     name: z.ZodString;
     order: z.ZodDefault<z.ZodNumber>;
+    topNOnly: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strip>;
 type CreatePhaseInput = z.infer<typeof createPhaseInputSchema>;
 
@@ -1329,6 +1317,25 @@ interface ParticipantDirectory {
     mergeCustomData(subject: string, data: Record<string, unknown>): Promise<boolean>;
 }
 
+/** What happened to a participant's scoring, as reported by the REST writes. */
+type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+interface ScoringChange {
+    registrationId: string;
+    kind: ScoringChangeKind;
+    /** Who made the change (a juror, the desk, or an organizer). */
+    actorSubject: string;
+    /** Whose scores changed, when it was scores. */
+    jurySubject?: string;
+}
+/**
+ * Tells connected scoring clients that a participant's scoring changed, after
+ * the write committed. Fire-and-forget: it never fails the request.
+ * Implemented by the `/ws/scoring` hub (`realtime/scoring-realtime-hub.ts`).
+ */
+interface ScoringChangeNotifier {
+    scoringChanged(change: ScoringChange): void;
+}
+
 /**
  * A social connector offered by the Logto tenant, reduced to what a first-party
  * app needs to render a "link account" affordance and start the flow.
@@ -1393,8 +1400,8 @@ interface CategoryRepository extends GenericRepository<Category, CreateCategoryI
 }
 
 interface CriterionRepository extends GenericRepository<Criterion, CreateCriterionInput> {
-    listByEvent(eventId: string): Promise<Criterion[]>;
-    listByEventCategory(eventId: string, categoryId: string): Promise<Criterion[]>;
+    listByEvent(eventId: string | null): Promise<Criterion[]>;
+    listByEventCategory(eventId: string | null, categoryId: string): Promise<Criterion[]>;
 }
 
 interface EventRepository extends GenericRepository<Event, CreateEventInput> {
@@ -1507,6 +1514,8 @@ interface ScoreRepository extends GenericRepository<Score, CreateScoreInput> {
     listByRegistrationIds(registrationIds: string[]): Promise<Score[]>;
     /** Insert, or update value/isFinished/source, on the unique key. */
     upsertScore(input: CreateScoreInput): Promise<Score>;
+    /** Replace every non-jury score for one registration + criterion. */
+    replaceAutomaticScore(input: CreateScoreInput): Promise<Score>;
 }
 
 interface SubcategoryRepository extends GenericRepository<Subcategory, CreateSubcategoryInput> {
@@ -1705,7 +1714,14 @@ interface RepositoryHost {
     getAuditLogRepository(databaseService: DatabaseService): AuditLogRepository;
 }
 
-/** Where the caller stands on a participant: nothing, a draft, or finished. */
+/**
+ * Where "now" falls relative to an event's run (`startsAt`..`endsAt`,
+ * inclusive). Jury scoring is only open while the event is `active`; an event
+ * missing either date is never active.
+ */
+type ScoringWindowState = "active" | "not_started" | "ended";
+
+/** Where a juror stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
 type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "status";
@@ -1746,6 +1762,8 @@ interface ServerDependencies {
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
     auditLogRepository: AuditLogRepository;
+    /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
+    scoringRealtime: ScoringChangeNotifier;
 }
 
 interface RequestContext {
@@ -1756,6 +1774,11 @@ interface AppEnv {
     Variables: {
         requestContext: RequestContext;
         principal: Principal;
+        /**
+         * Set by a handler whose write turned out to be a no-op (e.g. an
+         * auto-save with unchanged values) so the audit middleware skips it.
+         */
+        auditSkip?: boolean;
     };
 }
 
@@ -1902,6 +1925,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -2132,21 +2156,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 categories: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -2159,14 +2180,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2175,21 +2188,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -2214,6 +2224,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -2253,6 +2264,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";
@@ -2273,21 +2285,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 categories: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -2312,6 +2321,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -2371,6 +2381,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";
@@ -2394,6 +2405,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
+                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -2416,6 +2428,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
+                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -2432,6 +2445,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt: string | null;
                     registrationOpensAt: string | null;
                     registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
                 };
             };
             outputFormat: "json";
@@ -2466,33 +2480,22 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name: string;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null | undefined;
                 };
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -2677,15 +2680,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                     name?: string | undefined;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2700,15 +2700,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                     name?: string | undefined;
-                    scoreTemplate?: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null | undefined;
                 };
             } & {
                 param: {
@@ -2717,21 +2714,18 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 category: {
-                    id: string;
-                    createdAt: string;
-                    updatedAt: string;
                     eventTypeId: string | null;
                     eventId: string | null;
                     name: string;
                     slug: string;
-                    scoreTemplate: {
-                        criteria: {
-                            label: string;
-                            maxPoints: number;
-                            computed: boolean;
-                            minScore?: number | null | undefined;
-                        }[];
-                    } | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -3072,6 +3066,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -3172,6 +3167,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -3463,6 +3459,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -3571,6 +3568,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -3671,6 +3669,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -3779,6 +3778,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -4007,6 +4007,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -4015,6 +4016,46 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:id/profile": {
+        $patch: {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        } | {
+            input: {
+                json: {
+                    givenName?: string | undefined;
+                    middleName?: string | undefined;
+                    familyName?: string | undefined;
+                    birthdate?: string | undefined;
+                    gender?: "male" | "female" | undefined;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
         };
     };
 } & {
@@ -4096,6 +4137,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -4186,6 +4228,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         attended: boolean;
                         certificateWritten: boolean;
                         handwrittenCertificate: boolean;
+                        turnedInAt: string | null;
                         status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                         cancellationReason: string | null;
                         cancelledAt: string | null;
@@ -4456,23 +4499,216 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
-    "/me/scoring-queue": {
+    "/scoring/overview": {
         $get: {
             input: {};
             output: {
-                events: {
+                window: ScoringWindowState | "none";
+                event: {
+                    id: string;
+                    name: string;
+                    shortName: string;
+                    startsAt: string | null;
+                    endsAt: string | null;
+                    currentPhaseName: string | null;
+                } | null;
+                isAdmin: boolean;
+                scopes: {
+                    categoryId: string;
+                    categoryName: string;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/scoring-board": {
+        $get: {
+            input: {
+                query: {
+                    categoryId: string;
+                    subcategoryId?: string | undefined;
+                };
+            } & {
+                param: {
                     eventId: string;
-                    eventName: string;
-                    eventSlug: string;
-                    participants: {
-                        registrationId: string;
-                        code: string;
-                        categoryId: string | null;
-                        categoryName: string | null;
-                        subcategoryId: string | null;
-                        subcategoryName: string | null;
+                };
+            };
+            output: {
+                scope: {
+                    categoryId: string;
+                    categoryName: string;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                    eventId: string;
+                };
+                isAdmin: boolean;
+                canScore: boolean;
+                criteria: {
+                    id: string;
+                    name: string;
+                    maxPoints: number;
+                }[];
+                hasAutomatic: boolean;
+                topNRestricted: boolean;
+                participants: {
+                    registrationId: string;
+                    code: string;
+                    firstName: string | null;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                    turnedIn: boolean;
+                    pointStep: number;
+                    criterionIds: string[];
+                    myScores: {
+                        [x: string]: number;
+                    } | null;
+                    myTotal: number | null;
+                    myState: ScoringState | null;
+                    criteriaAverages: {
+                        [x: string]: number;
+                    } | null;
+                    juryTotal: number;
+                    externalTotal: number;
+                    total: number;
+                    finishedJurors: number;
+                    maxExaminers: number;
+                    capacityReached: boolean;
+                    jurors: {
+                        subject: string;
                         state: ScoringState;
+                        scores: {
+                            [x: string]: number;
+                        };
+                        total: number | null;
+                    }[] | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/scoring/turn-in": {
+        $post: {
+            input: {
+                param: {
+                    registrationId: string;
+                };
+            };
+            output: {
+                registration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/scores/jurors/:jurySubject": {
+        $put: {
+            input: {
+                json: {
+                    scores: {
+                        criterionId: string;
+                        value: number;
                     }[];
+                };
+            } & {
+                param: {
+                    registrationId: string;
+                } & {
+                    jurySubject: string;
+                };
+            };
+            output: {
+                scores: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    criterionId: string;
+                    jurySubject: string;
+                    value: number;
+                    isFinished: boolean;
+                    source: "jury" | "automatic" | "moodle";
                 }[];
             };
             outputFormat: "json";
@@ -4621,6 +4857,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 }[];
             };
             outputFormat: "json";
@@ -4635,6 +4872,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     slug: string;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4650,6 +4888,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 };
             };
             outputFormat: "json";
@@ -4664,6 +4903,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug?: string | undefined;
                     name?: string | undefined;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4681,6 +4921,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug?: string | undefined;
                     name?: string | undefined;
                     order?: number | undefined;
+                    topNOnly?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4696,6 +4937,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     slug: string;
                     name: string;
                     order: number;
+                    topNOnly: boolean;
                 };
             };
             outputFormat: "json";
@@ -4728,7 +4970,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -4765,7 +5007,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -4821,7 +5063,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -5164,6 +5406,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
                     cancelledAt: string | null;
@@ -5194,7 +5437,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -5235,10 +5478,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                     }[];
                     topNRegistrationIds: string[];
-                    duplicateTotalGroups: {
-                        total: number;
-                        registrationIds: string[];
-                    }[];
                 };
                 registrations: {
                     id: string;
@@ -5269,7 +5508,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     createdAt: string;
                     updatedAt: string;
-                    eventId: string;
+                    eventId: string | null;
                     categoryId: string;
                     subcategoryId: string | null;
                     phaseId: string | null;
@@ -5310,10 +5549,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                     }[];
                     topNRegistrationIds: string[];
-                    duplicateTotalGroups: {
-                        total: number;
-                        registrationIds: string[];
-                    }[];
                 };
                 registrations: {
                     id: string;
@@ -5345,6 +5580,160 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 written: number;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/scores/import": {
+        $post: {
+            input: {
+                json: {
+                    categoryId: string;
+                    criterionName: string;
+                    rows: {
+                        id: string;
+                        score: number;
+                    }[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                written: number;
+                unmatchedIds: string[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/turn-ins": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                participants: {
+                    registrationId: string;
+                    code: string;
+                    fullName: string;
+                    turnedInAt: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:id/turn-in": {
+        $patch: {
+            input: {
+                json: {
+                    turnedIn: boolean;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    turnedIn: boolean;
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                registration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    code: string;
+                    logtoSubject: string;
+                    eventId: string;
+                    participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    grade: number | null;
+                    schoolId: string | null;
+                    participantGroupId: string | null;
+                    region: string | null;
+                    settlement: string | null;
+                    diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                    tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                    tshirtGender: "male" | "female" | null;
+                    guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                    parentName: string | null;
+                    parentPhoneNumber: string | null;
+                    guardianName: string | null;
+                    guardianPhoneNumber: string | null;
+                    guardianSubject: string | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                    transportationOptions: {
+                        [x: string]: string;
+                    } | null;
+                    accommodationType: "personal" | "organized" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
+                    attended: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
+                    turnedInAt: string | null;
+                    status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    cancellationReason: string | null;
+                    cancelledAt: string | null;
+                    cancelledBySubject: string | null;
+                };
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -5759,6 +6148,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         attended: boolean;
                         certificateWritten: boolean;
                         handwrittenCertificate: boolean;
+                        turnedInAt: string | null;
                         status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                         cancellationReason: string | null;
                         cancelledAt: string | null;
@@ -5912,6 +6302,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             attended: boolean;
                             certificateWritten: boolean;
                             handwrittenCertificate: boolean;
+                            turnedInAt: string | null;
                             status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;
@@ -6521,6 +6912,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             attended: boolean;
                             certificateWritten: boolean;
                             handwrittenCertificate: boolean;
+                            turnedInAt: string | null;
                             status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;
@@ -6757,6 +7149,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             attended: boolean;
                             certificateWritten: boolean;
                             handwrittenCertificate: boolean;
+                            turnedInAt: string | null;
                             status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
                             cancelledAt: string | null;

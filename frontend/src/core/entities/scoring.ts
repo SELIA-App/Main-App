@@ -1,26 +1,68 @@
-// ---- Judge scoring queue (dedicated judge view) ----
+// ---- Scoring module: event overview + category board ----
 
 export type ScoringState = "todo" | "draft" | "finished";
 
-export interface ScoringQueueParticipant {
-  registrationId: string;
-  code: string;
-  categoryId: string | null;
-  categoryName: string | null;
+/** Where now falls against the event's run; `none` = nothing to show. */
+export type ScoringWindow = "active" | "not_started" | "ended" | "none";
+
+export interface ScoringBoardScope {
+  categoryId: string;
+  categoryName: string;
   subcategoryId: string | null;
   subcategoryName: string | null;
+}
+
+export interface ScoringOverview {
+  window: ScoringWindow;
+  event: {
+    id: string;
+    name: string;
+    shortName: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    currentPhaseName: string | null;
+  } | null;
+  isAdmin: boolean;
+  scopes: ScoringBoardScope[];
+}
+
+export interface ScoringBoardJuror {
+  subject: string;
   state: ScoringState;
+  scores: Record<string, number>;
+  total: number | null;
 }
 
-export interface ScoringQueueEvent {
-  eventId: string;
-  eventName: string;
-  eventSlug: string;
-  participants: ScoringQueueParticipant[];
+export interface ScoringBoardParticipant {
+  registrationId: string;
+  code: string;
+  firstName: string | null;
+  subcategoryId: string | null;
+  subcategoryName: string | null;
+  turnedIn: boolean;
+  pointStep: number;
+  criterionIds: string[];
+  myScores: Record<string, number> | null;
+  myTotal: number | null;
+  myState: ScoringState | null;
+  criteriaAverages: Record<string, number> | null;
+  juryTotal: number;
+  externalTotal: number;
+  total: number;
+  finishedJurors: number;
+  maxExaminers: number;
+  capacityReached: boolean;
+  jurors: ScoringBoardJuror[] | null;
 }
 
-export interface ScoringQueue {
-  events: ScoringQueueEvent[];
+export interface ScoringBoard {
+  scope: ScoringBoardScope & { eventId: string };
+  isAdmin: boolean;
+  canScore: boolean;
+  criteria: { id: string; name: string; maxPoints: number }[];
+  hasAutomatic: boolean;
+  topNRestricted: boolean;
+  participants: ScoringBoardParticipant[];
 }
 
 // ---- Jury assignments + judge directory (admin) ----
@@ -37,6 +79,7 @@ export interface JuryAssignmentDto {
   eventId: string;
   categoryId: string;
   subcategoryId: string | null;
+  phaseId: string | null;
   jurySubject: string;
   createdAt: string;
   updatedAt: string;
@@ -46,6 +89,7 @@ export interface CreateJuryAssignmentInput {
   jurySubject: string;
   categoryId: string;
   subcategoryId: string | null;
+  phaseId: string | null;
 }
 
 // ---- Scoring config + phases (admin) ----
@@ -74,18 +118,32 @@ export interface PhaseDto {
   slug: string;
   name: string;
   order: number;
+  topNOnly: boolean;
 }
 
 export interface CreatePhaseInput {
   slug: string;
   name: string;
   order?: number;
+  topNOnly?: boolean;
 }
 
 export interface UpdatePhaseInput {
   slug?: string;
   name?: string;
   order?: number;
+  topNOnly?: boolean;
+}
+
+export interface ImportAutomaticScoresInput {
+  categoryId: string;
+  criterionName: string;
+  rows: { id: string; score: number }[];
+}
+
+export interface ImportAutomaticScoresResult {
+  written: number;
+  unmatchedIds: string[];
 }
 
 // ---- Results / ranking (read-only) ----
@@ -104,16 +162,10 @@ export interface ParticipantResultDto {
   rank: number | null;
 }
 
-export interface DuplicateTotalGroupDto {
-  total: number;
-  registrationIds: string[];
-}
-
 export interface CategoryResultsDto {
   participants: ParticipantResultDto[];
   ranking: ParticipantResultDto[];
   topNRegistrationIds: string[];
-  duplicateTotalGroups: DuplicateTotalGroupDto[];
 }
 
 export interface ResultCriterionDto {

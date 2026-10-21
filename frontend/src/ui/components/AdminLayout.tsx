@@ -6,12 +6,7 @@ import { canManageAccommodation } from "./accommodation/scopes";
 import { useAuth } from "../hooks/useAuth";
 import { ModuleSidebarShell } from "./ModuleSidebarShell";
 import { BackofficeAccessScreen } from "./BackofficeAccessScreen";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import {
   SidebarGroup,
   SidebarMenu,

@@ -25,7 +25,11 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 
 function StatusBadge({ status }: { status: EventStatus }) {
-  return <Badge className={EVENT_STATUS_STYLES[status]}>{EVENT_STATUS_LABELS[status]}</Badge>;
+  return (
+    <Badge className={EVENT_STATUS_STYLES[status]}>
+      {EVENT_STATUS_LABELS[status]}
+    </Badge>
+  );
 }
 
 export function EventsPage() {

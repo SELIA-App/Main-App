@@ -17,7 +17,11 @@ import {
   Users,
 } from "lucide-react";
 import { useMe } from "@/application/me";
-import { EVENT_STATUS_LABELS, EVENT_STATUS_STYLES, type Principal } from "@/core/entities";
+import {
+  EVENT_STATUS_LABELS,
+  EVENT_STATUS_STYLES,
+  type Principal,
+} from "@/core/entities";
 import {
   canManageAccommodation,
   canReadAudit,
@@ -37,11 +41,32 @@ const TABS: {
   /** Hide the tab from principals who couldn't use the page anyway. */
   visible?: (p: Principal | undefined) => boolean;
 }[] = [
-  { to: "/admin/events/$eventSlug", label: "Преглед", icon: LayoutDashboard, exact: true },
-  { to: "/admin/events/$eventSlug/participants", label: "Участници", icon: Users },
-  { to: "/admin/events/$eventSlug/admission", label: "Регистратура", icon: ClipboardCheck },
-  { to: "/admin/events/$eventSlug/categories", label: "Категории", icon: ListChecks },
-  { to: "/admin/events/$eventSlug/scoring", label: "Оценяване", icon: SlidersHorizontal },
+  {
+    to: "/admin/events/$eventSlug",
+    label: "Преглед",
+    icon: LayoutDashboard,
+    exact: true,
+  },
+  {
+    to: "/admin/events/$eventSlug/participants",
+    label: "Участници",
+    icon: Users,
+  },
+  {
+    to: "/admin/events/$eventSlug/admission",
+    label: "Регистратура",
+    icon: ClipboardCheck,
+  },
+  {
+    to: "/admin/events/$eventSlug/categories",
+    label: "Категории",
+    icon: ListChecks,
+  },
+  {
+    to: "/admin/events/$eventSlug/scoring",
+    label: "Оценяване",
+    icon: SlidersHorizontal,
+  },
   { to: "/admin/events/$eventSlug/jury", label: "Жури", icon: Gavel },
   { to: "/admin/events/$eventSlug/results", label: "Резултати", icon: Trophy },
   { to: "/admin/events/$eventSlug/certificates", label: "Сертификати", icon: Award },
@@ -52,15 +77,27 @@ const TABS: {
     icon: Hotel,
     visible: canManageAccommodation,
   },
-  { to: "/admin/events/$eventSlug/statistics", label: "Статистика", icon: BarChart3 },
-  { to: "/admin/events/$eventSlug/exports", label: "Експорт", icon: FileSpreadsheet },
+  {
+    to: "/admin/events/$eventSlug/statistics",
+    label: "Статистика",
+    icon: BarChart3,
+  },
+  {
+    to: "/admin/events/$eventSlug/exports",
+    label: "Експорт",
+    icon: FileSpreadsheet,
+  },
   {
     to: "/admin/events/$eventSlug/audit-log",
     label: "История",
     icon: History,
     visible: canReadAudit,
   },
-  { to: "/admin/events/$eventSlug/settings", label: "Настройки", icon: Settings },
+  {
+    to: "/admin/events/$eventSlug/settings",
+    label: "Настройки",
+    icon: Settings,
+  },
 ];
 
 /**

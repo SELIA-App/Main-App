@@ -6,11 +6,11 @@ import {
   Lock,
   Mail,
   Phone,
-  Search,
+  Pencil,
   Star,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type {
   CategoryDto,
   ParticipantProfileDto,
@@ -22,7 +22,7 @@ import type {
   SubcategoryDto,
   TransportOptionGroupDto,
 } from "@/core/entities";
-import type { AdminRegistrationUpdate } from "@/core/ports";
+import type { AdminParticipantProfileUpdate, AdminRegistrationUpdate } from "@/core/ports";
 import type {
   ArrivalStatus,
   CallStatus,
@@ -32,7 +32,6 @@ import type {
 import {
   ACTIVE_REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
-  REGISTRATION_STATUSES,
   isCancelledRegistrationStatus,
   ACCOMMODATION_LABELS,
   DIET_LABELS,
@@ -80,6 +79,9 @@ import {
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { cn } from "@/lib/utils";
 import { schoolOption } from "@/ui/lib/schoolOption";
+import { AdminParticipantFilterBar } from "./AdminParticipantFilterBar";
+import { filterAdminParticipants, type AdminParticipantFilters } from "@/ui/lib/adminParticipantFiltering";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/ui/components/ui/sheet";
 
 /**
  * Whether the current juror/admin may score this participant:
@@ -89,17 +91,8 @@ import { schoolOption } from "@/ui/lib/schoolOption";
  */
 export type ScoreState = "assignable" | "unassigned" | "no-category";
 
-/**
- * The colour of the dot in front of every roster row. It encodes registration
- * status and nothing else — the legend above the list spells that out, since a
- * bare coloured dot is not self-explanatory.
- */
-const STATUS_DOT: Record<RegistrationStatus, string> = {
-  confirmed: "bg-[var(--success)]",
-  waitlisted: "bg-yellow-400 dark:bg-yellow-300 ring-1 ring-yellow-500/50",
-  cancelled_by_participant: "border border-[var(--destructive)] bg-transparent",
-  cancelled_by_admin: "bg-[var(--destructive)]",
-};
+type RosterSort = "code" | "name" | "category" | "school";
+const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
 
 export interface AdminParticipant {
   id: string;
@@ -108,10 +101,13 @@ export interface AdminParticipant {
   email: string;
   phone: string;
   category: string;
+  subcategoryName: string | null;
+  schoolName: string | null;
   role: string;
   teacherSubject: string | null;
   status: RegistrationStatus;
   attended: boolean;
+  turnedInAt: string | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledBySubject: string | null;
@@ -132,6 +128,7 @@ interface ParticipantDetailsProps {
     id: string,
     input: AdminRegistrationUpdate,
   ) => Promise<void>;
+  onSaveProfile: (id: string, input: AdminParticipantProfileUpdate) => Promise<void>;
   logisticsUpdating: boolean;
   onArrivalChange: (id: string, status: ArrivalStatus) => void;
   onBoardingChange: (id: string, boarded: boolean) => void;
@@ -149,21 +146,23 @@ interface ParticipantDetailsProps {
 }
 
 /**
- * Master-detail participants workspace: a compact roster on the left, a full
- * detail panel for the selected participant on the right (status, attendance,
- * scoring and contact in one place) — replacing scattered inline cells.
+ * Full-width participant roster with details and actions in a right-side sheet.
  */
 export function AdminParticipantsView({
   participants,
+  allParticipants,
   selectedId,
   onSelect,
-  query,
-  onQueryChange,
+  filters,
+  onFilterChange,
+  onClearFilters,
   loading,
   showScore,
   activeStatus,
+  filterValue,
   statusCounts,
   onFilterStatus,
+  onQuickView,
   filterLabel,
   onClearFilter,
   onStatusChange,
@@ -176,20 +175,24 @@ export function AdminParticipantsView({
   participantDetails,
 }: {
   participants: AdminParticipant[];
+  allParticipants: AdminParticipant[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
-  query: string;
-  onQueryChange: (q: string) => void;
+  onSelect: (id: string | null) => void;
+  filters: AdminParticipantFilters;
+  onFilterChange: (key: keyof AdminParticipantFilters, value: string) => void;
+  onClearFilters: () => void;
   loading?: boolean;
   showScore?: boolean;
   activeStatus?: RegistrationStatus | null;
+  filterValue?: string | null;
   statusCounts?: Record<string, number>;
-  onFilterStatus?: (status: RegistrationStatus | null) => void;
+  onFilterStatus?: (status: RegistrationStatus | "cancelled" | "attended" | null) => void;
+  onQuickView?: (view: "notArrived" | "notSubmitted") => void;
   filterLabel?: string;
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
   onToggleAttended?: (id: string, attended: boolean) => void;
-  /** Prevents a second status/attendance write for the selected participant. */
+  /** Prevents a second registration write for the selected participant. */
   updating?: boolean;
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
@@ -198,6 +201,38 @@ export function AdminParticipantsView({
   participantDetails?: ParticipantDetailsProps;
 }) {
   const selected = participants.find((p) => p.id === selectedId) ?? null;
+  const selectedRowRef = useRef<HTMLButtonElement | null>(null);
+  const [sortBy, setSortBy] = useState<RosterSort>("code");
+  const [sortDescending, setSortDescending] = useState(false);
+  const sortedParticipants = useMemo(() => participants.toSorted((a, b) => {
+    const value = (participant: AdminParticipant) => {
+      switch (sortBy) {
+        case "name": return participant.name;
+        case "category": return participant.category;
+        case "school": return participant.schoolName ?? "";
+        default: return participant.code;
+      }
+    };
+    const comparison = value(a).localeCompare(value(b), "bg", { numeric: true });
+    return (sortDescending ? -1 : 1) * (comparison || a.code.localeCompare(b.code, "bg", { numeric: true }));
+  }), [participants, sortBy, sortDescending]);
+  const quickViewRows = useMemo(() => filterAdminParticipants(allParticipants, {
+    ...filters,
+    arrival: "",
+    submitted: "",
+  }), [allParticipants, filters]);
+  const quickCounts = Object.values(filters).some(Boolean)
+    ? {
+        all: quickViewRows.length,
+        confirmed: quickViewRows.filter((p) => p.status === "confirmed").length,
+        waitlisted: quickViewRows.filter((p) => p.status === "waitlisted").length,
+        cancelled_by_participant: quickViewRows.filter((p) => p.status === "cancelled_by_participant").length,
+        cancelled_by_admin: quickViewRows.filter((p) => p.status === "cancelled_by_admin").length,
+      }
+    : statusCounts;
+  const notArrivedCount = quickViewRows.filter((p) => p.operational && !p.operational.logistics.arrivedAt).length;
+  const notSubmittedCount = quickViewRows.filter((p) => p.operational && !p.turnedInAt).length;
+  const hasActiveFilters = Object.values(filters).some(Boolean) || Boolean(filterValue);
 
   return (
     <div>
@@ -221,95 +256,61 @@ export function AdminParticipantsView({
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div>
         {/* Roster */}
         <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="space-y-2 border-b p-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                placeholder="Търсене по име, идентификатор или телефон…"
-                value={query}
-                onChange={(e) => onQueryChange(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => onFilterStatus?.(null)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
-                  !activeStatus && !filterLabel
-                    ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
-                    : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
-                )}
-              >
-                <span>Всички</span>
-                {statusCounts?.all !== undefined && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                      !activeStatus && !filterLabel
-                        ? "bg-primary/20 text-primary"
-                        : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {statusCounts.all}
-                  </span>
-                )}
-              </button>
-
-              {REGISTRATION_STATUSES.map((st) => {
-                const isSelected = activeStatus === st;
-                const count = statusCounts?.[st];
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => onFilterStatus?.(isSelected ? null : st)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition-colors",
-                      isSelected
-                        ? "border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30"
-                        : "border-border/60 bg-background text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        STATUS_DOT[st],
-                      )}
-                    />
-                    <span>{REGISTRATION_STATUS_LABELS[st]}</span>
-                    {count !== undefined && (
-                      <span
-                        className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                          isSelected
-                            ? "bg-primary/20 text-primary"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-
+          <AdminParticipantFilterBar rows={allParticipants} filters={filters} statusFilterActive={Boolean(filterValue)} onChange={onFilterChange} onClear={onClearFilters} />
+          <div className="space-y-2 border-b px-4 py-3">
+            <p className="text-xs font-semibold text-muted-foreground">Бързи изгледи</p>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { value: null, label: "Всички", tone: "blue", showDot: false, count: quickCounts?.all },
+                { value: "confirmed", label: "Потвърдени", tone: "green", showDot: true, count: quickCounts?.confirmed },
+                { value: "waitlisted", label: "Изчакващи", tone: "amber", showDot: true, count: quickCounts?.waitlisted },
+                { value: "cancelled_by_participant", label: REGISTRATION_STATUS_LABELS.cancelled_by_participant, tone: "redOutline", showDot: true, count: quickCounts?.cancelled_by_participant },
+                { value: "cancelled_by_admin", label: REGISTRATION_STATUS_LABELS.cancelled_by_admin, tone: "red", showDot: true, count: quickCounts?.cancelled_by_admin },
+              ] as const).map((view) => (
+                <QuickViewButton
+                  key={view.value ?? "all"}
+                  label={view.label}
+                  tone={view.tone}
+                  showDot={view.showDot}
+                  count={view.count}
+                  selected={(filterValue ?? null) === view.value && !filters.arrival && !filters.submitted}
+                  onClick={() => onFilterStatus?.((filterValue ?? null) === view.value ? null : view.value)}
+                />
+              ))}
+              <QuickViewButton label="Не са дошли" tone="orange" count={notArrivedCount} selected={filters.arrival === "no" && !filterValue} onClick={() => onQuickView?.("notArrived")} />
+              <QuickViewButton label="Не са предали" tone="violet" count={notSubmittedCount} selected={filters.submitted === "no" && !filterValue} onClick={() => onQuickView?.("notSubmitted")} />
               {filterLabel && (
-                <button
-                  type="button"
-                  onClick={onClearFilter}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-semibold text-primary transition-colors hover:bg-primary/20"
-                >
-                  <span>{filterLabel}</span>
-                  <X className="size-3" />
+                <button type="button" onClick={onClearFilter} className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1.5 text-xs text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {filterLabel} <X className="size-3" />
+                </button>
+              )}
+              {activeStatus && !["confirmed", "waitlisted"].includes(activeStatus) && (
+                <button type="button" onClick={onClearFilter} className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1.5 text-xs text-primary">
+                  {REGISTRATION_STATUS_LABELS[activeStatus]} <X className="size-3" />
                 </button>
               )}
             </div>
           </div>
+          {!loading && !error && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-sm">
+              <p aria-live="polite"><span className="font-semibold">{participants.length}</span> от {allParticipants.length} участници</p>
+              <div className="flex items-center gap-2">
+                <label htmlFor="participant-sort" className="text-xs text-muted-foreground">Подреди по</label>
+                <select id="participant-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value as RosterSort)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                  <option value="code">Код</option>
+                  <option value="name">Име</option>
+                  <option value="category">Категория</option>
+                  <option value="school">Училище</option>
+                </select>
+                <Button type="button" variant="outline" size="sm" aria-label={sortDescending ? "Сортирай възходящо" : "Сортирай низходящо"} title={sortDescending ? "Възходящо" : "Низходящо"} onClick={() => setSortDescending((value) => !value)}>
+                  {sortDescending ? "↓" : "↑"}
+                </Button>
+              </div>
+            </div>
+          )}
           {error ? (
             <p role="alert" className="p-6 text-sm text-destructive">
               {error}
@@ -317,88 +318,113 @@ export function AdminParticipantsView({
           ) : loading ? (
             <p className="p-6 text-sm text-muted-foreground">Зареждане…</p>
           ) : participants.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">
-              {query || activeStatus || filterLabel
-                ? "Няма намерени участници за избрания филтър."
-                : "Все още няма регистрации за това събитие."}
-            </p>
+            <div className="space-y-3 p-6 text-sm text-muted-foreground">
+              <p>{hasActiveFilters
+                ? "Няма намерени участници за избраните филтри."
+                : "Все още няма регистрации за това събитие."}</p>
+              {hasActiveFilters && (
+                <Button type="button" variant="outline" size="sm" onClick={onClearFilters}>
+                  <X className="size-4" /> Изчисти филтрите
+                </Button>
+              )}
+            </div>
           ) : (
-            <ul className="max-h-[560px] overflow-y-auto">
-              {participants.map((p) => (
-                <li key={p.id}>
+            <div className="overflow-x-auto">
+              <div className="min-w-[68rem]">
+              <div className={cn("grid gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground", ROSTER_COLUMNS)} aria-hidden="true">
+                <span>Участник · статус</span>
+                <span>Роля</span>
+                <span>Категория</span>
+                <span>Училище</span>
+                <span>Град</span>
+                <span>Транспорт</span>
+                <span>Качен в автобуса</span>
+                <span>Дошъл на място</span>
+                <span>Предал работа</span>
+              </div>
+              <ul>
+              {sortedParticipants.map((p) => {
+                const city = p.operational?.school?.settlement ?? p.registration?.settlement;
+                const organized = p.registration?.transportationType === "organized_sofia" || p.registration?.transportationType === "organized_plovdiv";
+                const boarding = p.operational && organized ? Boolean(p.operational.logistics.boardedAt) : null;
+                const arrival = p.operational ? Boolean(p.operational.logistics.arrivedAt) : null;
+                const work = isCancelledRegistrationStatus(p.status) ? null : Boolean(p.turnedInAt);
+                const bus = p.operational?.bus?.name ?? (p.operational && organized
+                  ? "Не е назначен"
+                  : p.registration?.transportationType === "personal" ? "Личен транспорт" : "—");
+                return <li key={p.id} className="odd:bg-muted/15">
                   <button
                     type="button"
-                    onClick={() => onSelect(p.id)}
+                    onClick={(event) => {
+                      selectedRowRef.current = event.currentTarget;
+                      onSelect(p.id);
+                    }}
+                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
                     className={cn(
-                      "flex w-full items-center justify-between gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0",
+                      "w-full border-b px-4 py-3 text-left transition-colors last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
                     )}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <span
-                        title={`Статус: ${REGISTRATION_STATUS_LABELS[p.status]}`}
-                        className={cn(
-                          "size-2 shrink-0 rounded-full",
-                          STATUS_DOT[p.status],
-                        )}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">
-                          {p.name}
-                        </span>
-                        <span className="block truncate text-sm text-muted-foreground">
-                          {p.category} · {p.role}
-                        </span>
+                    <div className={cn("grid items-center gap-2", ROSTER_COLUMNS)}>
+                      <div className="min-w-0">
+                        <span className="block break-words font-semibold leading-snug">{p.name}</span>
+                        <span className="block font-mono text-xs text-muted-foreground">{p.code}</span>
+                        <Badge variant={registrationStatusBadgeVariant(p.status)} className="mt-1 text-xs">{REGISTRATION_STATUS_LABELS[p.status]}</Badge>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Badge
-                        variant={registrationStatusBadgeVariant(p.status)}
-                        className="text-[11px] font-medium"
-                      >
-                        {REGISTRATION_STATUS_LABELS[p.status]}
-                      </Badge>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {p.code}
-                      </span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined}>{p.schoolName ?? "—"}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined}>{city ?? "—"}</span>
+                      <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
+                      <RosterFact value={boarding} />
+                      <RosterFact value={arrival} />
+                      <RosterFact value={work} />
                     </div>
                   </button>
-                </li>
-              ))}
-            </ul>
+                </li>;
+              })}
+              </ul>
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Detail panel */}
-        <aside className="rounded-xl border bg-card p-6">
-          {!selected ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              Изберете участник, за да видите подробности.
-            </p>
-          ) : (
-            <div className="space-y-6">
+        {/* Participant details */}
+        <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) onSelect(null); }}>
+          <SheetContent
+            side="right"
+            className="w-full gap-0 overflow-hidden bg-white p-0 sm:max-w-xl"
+            onCloseAutoFocus={(event) => {
+              if (selectedRowRef.current?.isConnected) {
+                event.preventDefault();
+                selectedRowRef.current.focus();
+              }
+            }}
+          >
+            <SheetHeader className="shrink-0 border-b bg-white pr-16">
+              <SheetTitle>Детайли на участник</SheetTitle>
+              <SheetDescription>Преглед и действия за избрания участник</SheetDescription>
+            </SheetHeader>
+          {selected && (
+            <div key={selected.id} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
               <div>
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-xl font-extrabold leading-tight">
-                    {selected.name}
-                  </h3>
-                  <Badge
-                    variant={registrationStatusBadgeVariant(selected.status)}
-                  >
+                  <div className="min-w-0">
+                    <p className="font-mono text-base font-semibold text-muted-foreground">{selected.code}</p>
+                    <h3 className="mt-1 text-xl font-extrabold leading-tight">{selected.name}</h3>
+                  </div>
+                  <Badge variant={registrationStatusBadgeVariant(selected.status)}>
                     {REGISTRATION_STATUS_LABELS[selected.status]}
                   </Badge>
                 </div>
-                <p className="mt-1 font-mono text-sm text-muted-foreground">
-                  {selected.code}
-                </p>
               </div>
 
               <div className="space-y-2 text-sm">
                 <div className="flex items-center gap-2 text-muted-foreground">
-                  <Mail className="size-4" /> {selected.email}
+                  <Mail className="size-4" /> {selected.email || "—"}
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
-                  <Phone className="size-4" /> {selected.phone}
+                  <Phone className="size-4" /> {selected.phone || "—"}
                 </div>
               </div>
 
@@ -406,10 +432,7 @@ export function AdminParticipantsView({
                 <Row label="Категория" value={selected.category} />
                 <Row label="Участва като" value={selected.role} />
                 {selected.teacherSubject !== null && (
-                  <Row
-                    label="Предмет на преподаване"
-                    value={selected.teacherSubject}
-                  />
+                  <Row label="Предмет на преподаване" value={selected.teacherSubject} />
                 )}
               </dl>
 
@@ -427,31 +450,16 @@ export function AdminParticipantsView({
                   <dl className="space-y-2 text-sm">
                     <Row
                       label="Отказана от"
-                      value={
-                        selected.status === "cancelled_by_participant"
-                          ? "Участник"
-                          : "Администратор"
-                      }
+                      value={selected.status === "cancelled_by_participant" ? "Участник" : "Администратор"}
                     />
                     {selected.cancelledAt && (
-                      <Row
-                        label="Дата"
-                        value={new Date(selected.cancelledAt).toLocaleString()}
-                      />
+                      <Row label="Дата" value={new Date(selected.cancelledAt).toLocaleString()} />
                     )}
                     {selected.cancellationReason && (
-                      <Row
-                        label="Причина"
-                        value={selected.cancellationReason}
-                      />
+                      <Row label="Причина" value={selected.cancellationReason} />
                     )}
                     {selected.status === "cancelled_by_admin" && (
-                      <Row
-                        label="Администратор"
-                        value={
-                          selected.cancellationActorName ?? "Администратор"
-                        }
-                      />
+                      <Row label="Администратор" value={selected.cancellationActorName ?? "Администратор"} />
                     )}
                   </dl>
                 </DetailSection>
@@ -463,64 +471,28 @@ export function AdminParticipantsView({
                     <Button
                       variant={selected.attended ? "default" : "outline"}
                       size="sm"
-                      disabled={updating}
-                      onClick={() =>
-                        onToggleAttended?.(selected.id, !selected.attended)
-                      }
+                      disabled={updating || !canManageRegistrations(participantDetails?.principal)}
+                      onClick={() => onToggleAttended?.(selected.id, !selected.attended)}
                     >
-                      <Check />{" "}
-                      {selected.attended ? "Присъства" : "Маркирай присъствие"}
+                      <Check /> {selected.attended ? "Присъства" : "Маркирай присъствие"}
                     </Button>
-
-                    {showScore && selected.scoreState === "assignable" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onScore?.(selected.id)}
-                      >
-                        <Star /> Оцени
-                      </Button>
-                    )}
-
-                    {showScore && selected.scoreState === "unassigned" && (
-                      <>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
-                              <Lock className="size-3.5" /> Нямате права за
-                              оценяване
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-xs">
-                            Не сте разпределени в журито за{" "}
-                            <span className="font-semibold">
-                              {selected.category}
-                            </span>
-                            . Оценяването е достъпно само за разпределено жури —
-                            добавете разпределение в раздел „Жури“, за да
-                            оценявате този участник.
-                          </TooltipContent>
-                        </Tooltip>
-                        <Button variant="ghost" size="sm" onClick={onOpenJury}>
-                          Разпредели в Жури <ArrowRight />
-                        </Button>
-                      </>
-                    )}
-
-                    {showScore && selected.scoreState === "no-category" && (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Lock className="size-3.5" /> Няма категория за
-                        оценяване
-                      </span>
-                    )}
+                    <ScoringAction selected={selected} showScore={showScore} onScore={onScore} onOpenJury={onOpenJury} />
                   </div>
+                  <p className="text-xs font-medium text-muted-foreground">Статус на регистрацията</p>
                   <div className="flex flex-wrap gap-2">
                     {ACTIVE_REGISTRATION_STATUSES.map((s) => (
                       <Button
                         key={s}
                         size="sm"
-                        variant={selected.status === s ? "secondary" : "ghost"}
-                        disabled={updating}
+                        variant="outline"
+                        className={cn(
+                          "h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent",
+                          selected.status === s && s === "confirmed" &&
+                            "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white",
+                          selected.status === s && s === "waitlisted" &&
+                            "border-amber-500 bg-amber-500 text-amber-950 hover:bg-amber-600 hover:text-amber-950",
+                        )}
+                        disabled={updating || !canManageRegistrations(participantDetails?.principal)}
                         onClick={() => onStatusChange?.(selected.id, s)}
                       >
                         {REGISTRATION_STATUS_LABELS[s]}
@@ -528,15 +500,10 @@ export function AdminParticipantsView({
                     ))}
                     <Button
                       size="sm"
-                      variant={
-                        selected.status === "cancelled_by_admin"
-                          ? "secondary"
-                          : "ghost"
-                      }
-                      disabled={updating}
-                      onClick={() =>
-                        onStatusChange?.(selected.id, "cancelled_by_admin")
-                      }
+                      variant="outline"
+                      className="h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent"
+                      disabled={updating || !canManageRegistrations(participantDetails?.principal)}
+                      onClick={() => onStatusChange?.(selected.id, "cancelled_by_admin")}
                     >
                       {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
                     </Button>
@@ -556,9 +523,122 @@ export function AdminParticipantsView({
               )}
             </div>
           )}
-        </aside>
+          </SheetContent>
+        </Sheet>
       </div>
     </div>
+  );
+}
+
+function ScoringAction({ selected, showScore, onScore, onOpenJury }: {
+  selected: AdminParticipant;
+  showScore?: boolean;
+  onScore?: (id: string) => void;
+  onOpenJury?: () => void;
+}) {
+  if (!showScore) return null;
+  if (!selected.turnedInAt) {
+    return <p className="text-xs text-muted-foreground">Оценяването е достъпно след предаване на работата.</p>;
+  }
+  if (selected.scoreState === "assignable") {
+    return <Button variant="outline" size="sm" onClick={() => onScore?.(selected.id)}><Star /> Оцени</Button>;
+  }
+  if (selected.scoreState === "no-category") {
+    return <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5" /> Няма категория за оценяване</p>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex cursor-default items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+            <Lock className="size-3.5" /> Нямате права за оценяване
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          Не сте разпределени в журито за <span className="font-semibold">{selected.category}</span>.
+          Оценяването е достъпно само за разпределено жури.
+        </TooltipContent>
+      </Tooltip>
+      {onOpenJury && <Button variant="ghost" size="sm" onClick={onOpenJury}>Разпредели в Жури <ArrowRight /></Button>}
+    </div>
+  );
+}
+
+function factLabel(value: boolean | null) {
+  return value === null ? "не е приложимо" : value ? "да" : "не";
+}
+
+function RosterFact({ value }: { value: boolean | null }) {
+  if (value === null) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm">
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", value ? "bg-emerald-600" : "bg-red-600")} />
+      {value ? "Да" : "Не"}
+    </span>
+  );
+}
+
+const QUICK_VIEW_TONES = {
+  blue: {
+    dot: "bg-sky-600",
+    selected: "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300",
+    count: "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300",
+  },
+  green: {
+    dot: "bg-emerald-600",
+    selected: "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300",
+    count: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300",
+  },
+  amber: {
+    dot: "bg-amber-500",
+    selected: "border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
+    count: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
+  },
+  red: {
+    dot: "bg-red-600",
+    selected: "border-red-500 bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300",
+    count: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
+  },
+  redOutline: {
+    dot: "border border-red-600 bg-transparent",
+    selected: "border-red-500 bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300",
+    count: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
+  },
+  orange: {
+    dot: "bg-orange-500",
+    selected: "border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/30 dark:text-orange-300",
+    count: "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300",
+  },
+  violet: {
+    dot: "bg-violet-500",
+    selected: "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300",
+    count: "bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300",
+  },
+} as const;
+
+function QuickViewButton({ label, tone, showDot = true, count, selected, onClick }: {
+  label: string;
+  tone: keyof typeof QUICK_VIEW_TONES;
+  showDot?: boolean;
+  count?: number;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const colors = QUICK_VIEW_TONES[tone];
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? colors.selected : "text-muted-foreground",
+      )}
+    >
+      {showDot && <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", colors.dot)} />}
+      {label}
+      {count !== undefined && <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", selected ? colors.count : "bg-muted text-foreground")}>{count}</span>}
+    </button>
   );
 }
 
@@ -670,6 +750,131 @@ const PROFILE_LABELS: Record<
   customData: "Допълнителни данни",
 };
 
+const EDITABLE_PROFILE_FIELDS = ["givenName", "middleName", "familyName", "birthdate", "gender"] as const;
+type EditableProfileField = (typeof EDITABLE_PROFILE_FIELDS)[number];
+type ProfileDraft = Record<EditableProfileField, string>;
+
+function ProfileDetailsEditor({ profile, disabled, canEdit, onSave }: {
+  profile: ParticipantProfileDto;
+  disabled: boolean;
+  canEdit: boolean;
+  onSave: (input: AdminParticipantProfileUpdate) => Promise<void>;
+}) {
+  const baseline: ProfileDraft = {
+    givenName: profile.givenName ?? "",
+    middleName: profile.middleName ?? "",
+    familyName: profile.familyName ?? "",
+    birthdate: profile.birthdate ?? "",
+    gender: profile.gender ?? "",
+  };
+  const [draft, setDraft] = useState<ProfileDraft>(baseline);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changes = Object.fromEntries(
+    EDITABLE_PROFILE_FIELDS.filter((key) => draft[key].trim() !== baseline[key]).map((key) => [key, draft[key].trim()]),
+  ) as AdminParticipantProfileUpdate;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (Object.keys(changes).length === 0) return;
+    if (Object.values(changes).some((value) => !value)) {
+      setError("Променените полета не могат да бъдат празни.");
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      await onSave(changes);
+      setEditing(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Неуспешно запазване на личните данни.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {canEdit && !editing && (
+        <Button type="button" className="h-10 w-full font-semibold shadow-sm" disabled={disabled} onClick={() => setEditing(true)}>
+          <Pencil className="size-4" /> Редактирай лични данни
+        </Button>
+      )}
+      {editing ? (
+        <form className="space-y-4 rounded-lg border bg-white p-4" onSubmit={submit}>
+          <p className="text-xs text-muted-foreground">Корекциите се записват в профила на участника в Logto.</p>
+          {(["givenName", "middleName", "familyName"] as const).map((key) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`profile-${key}`}>{PROFILE_LABELS[key]}</Label>
+              <Input
+                id={`profile-${key}`}
+                value={draft[key]}
+                maxLength={32}
+                disabled={disabled || saving}
+                onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            </div>
+          ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-gender">Пол</Label>
+              <Select
+                value={draft.gender || undefined}
+                onValueChange={(value) => setDraft((current) => ({ ...current, gender: value }))}
+                disabled={disabled || saving}
+              >
+                <SelectTrigger id="profile-gender" className="w-full"><SelectValue placeholder="Изберете пол" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="female">Жена</SelectItem>
+                  <SelectItem value="male">Мъж</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-birthdate">Дата на раждане</Label>
+              <Input
+                id="profile-birthdate"
+                type="date"
+                value={draft.birthdate}
+                disabled={disabled || saving}
+                onChange={(event) => setDraft((current) => ({ ...current, birthdate: event.target.value }))}
+              />
+            </div>
+          </div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={disabled || saving || Object.keys(changes).length === 0}>
+              {saving ? "Запазване…" : "Запази промените"}
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => {
+              setDraft(baseline);
+              setError(null);
+              setEditing(false);
+            }}>Отказ</Button>
+          </div>
+        </form>
+      ) : (
+        <dl className="divide-y">
+          {(Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]).map((key) => (
+            <Row
+              key={key}
+              label={PROFILE_LABELS[key]}
+              value={key === "customData"
+                ? JSON.stringify(profile.customData, null, 2)
+                : key === "name"
+                  ? ([profile.givenName, profile.middleName, profile.familyName].filter(Boolean).join(" ") || profile.name || "—")
+                : key === "gender"
+                  ? (GENDER_LABELS[profile.gender ?? ""] ?? profile.gender ?? "—")
+                  : String(profile[key] ?? "—")}
+            />
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 function ParticipantDetails({
   selected,
   updating,
@@ -739,29 +944,14 @@ function ParticipantDetails({
   return (
     <>
       <DetailSection title="Лични данни">
-        <p className="text-xs text-muted-foreground">
-          Данните от профила са само за преглед.
-        </p>
         {selected.profile ? (
-          <dl className="divide-y">
-            {(
-              Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]
-            ).map((key) => (
-              <Row
-                key={key}
-                label={PROFILE_LABELS[key]}
-                value={
-                  key === "customData"
-                    ? JSON.stringify(selected.profile?.customData, null, 2)
-                    : key === "gender"
-                      ? (GENDER_LABELS[selected.profile?.gender ?? ""] ??
-                        selected.profile?.gender ??
-                        "—")
-                      : String(selected.profile?.[key] ?? "—")
-                }
-              />
-            ))}
-          </dl>
+          <ProfileDetailsEditor
+            key={`${selected.profile.id}:${selected.profile.givenName}:${selected.profile.middleName}:${selected.profile.familyName}:${selected.profile.birthdate}:${selected.profile.gender}`}
+            profile={selected.profile}
+            disabled={disabled}
+            canEdit={canManageRegistrations(principal)}
+            onSave={(input) => actions.onSaveProfile(selected.id, input)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             Профилът не е достъпен.
@@ -770,7 +960,7 @@ function ParticipantDetails({
       </DetailSection>
 
       {ops ? (
-        <DetailSection title="Пътуване и настаняване" defaultOpen>
+        <DetailSection title="Логистика и настаняване · подробности">
           <dl className="divide-y">
             <Row
               label="Придружител"
@@ -888,14 +1078,14 @@ function ParticipantDetails({
           </DetailSection>
         </DetailSection>
       ) : (
-        <DetailSection title="Пътуване и настаняване" defaultOpen>
+        <DetailSection title="Логистика и настаняване · подробности">
           <p className="text-sm text-muted-foreground">
             Няма оперативни логистични данни за отказана регистрация.
           </p>
         </DetailSection>
       )}
 
-      <DetailSection title="Данни за регистрацията" defaultOpen>
+      <DetailSection title="Данни и редакция на регистрацията">
         <dl className="divide-y">
           <Row label="Номер на участника" value={r.code} />
           <Row
@@ -907,6 +1097,14 @@ function ParticipantDetails({
             value={new Date(r.updatedAt).toLocaleString("bg-BG")}
           />
           <Row label="Присъствие" value={r.attended ? "Да" : "Не"} />
+          <Row
+            label="Предадена работа"
+            value={
+              r.turnedInAt
+                ? new Date(r.turnedInAt).toLocaleString("bg-BG")
+                : "Не"
+            }
+          />
           <Row label="Статус" value={REGISTRATION_STATUS_LABELS[r.status]} />
         </dl>
         <form

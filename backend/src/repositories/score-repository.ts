@@ -56,5 +56,32 @@ export function getScoreRepository(
         "jurySubject",
       ]);
     },
+    async replaceAutomaticScore(input: CreateScoreInput) {
+      const existing = await base.getAll({
+        constraints: [
+          {
+            field: "registrationId",
+            operator: "eq",
+            value: input.registrationId,
+          },
+          {
+            field: "criterionId",
+            operator: "eq",
+            value: input.criterionId,
+          },
+          {
+            field: "source",
+            operator: "in",
+            value: ["automatic", "moodle"],
+          },
+        ],
+      });
+      for (const score of existing) await base.delete(score.id);
+      return databaseService.upsertMerge<Score>(DatabaseTable.SCORES, input, [
+        "registrationId",
+        "criterionId",
+        "jurySubject",
+      ]);
+    },
   };
 }

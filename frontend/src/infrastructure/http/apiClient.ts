@@ -31,6 +31,11 @@ export function setApiTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider;
 }
 
+/** Resolve the same API-resource token for transports that are not HTTP. */
+export function getApiAccessToken(): ReturnType<TokenProvider> {
+  return tokenProvider();
+}
+
 /**
  * The typed Hono RPC client for the registration API (mounted at `/api`). Route
  * shapes are inferred from the backend's exported `ApiType` (a generated,

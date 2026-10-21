@@ -1,8 +1,4 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
   EventParticipant,
@@ -10,6 +6,7 @@ import type {
   RegistrationForm,
 } from "@/core/entities";
 import type {
+  AdminParticipantProfileUpdate,
   AdminRegistrationUpdate,
   ExportParticipantsInput,
   RegistrationUpdate,
@@ -130,8 +127,9 @@ export function useAdminUpdateRegistration(eventId: string) {
   return useMutation({
     mutationFn: (vars: { id: string; input: AdminRegistrationUpdate }) =>
       gateways.registrations.adminUpdate(vars.id, vars.input),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
   });
 }
 
@@ -171,6 +169,21 @@ export function useSetCertificateFlags(eventId: string) {
       if (context?.previous) patch(id, () => context.previous!);
     },
     onSuccess: (registration) => patch(registration.id, () => registration),
+  });
+}
+
+/** Admin: correct personal details in Logto and refresh this event's roster. */
+export function useAdminUpdateParticipantProfile(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; input: AdminParticipantProfileUpdate }) =>
+      gateways.registrations.adminUpdateProfile(vars.id, vars.input),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+      ]);
+    },
   });
 }
 

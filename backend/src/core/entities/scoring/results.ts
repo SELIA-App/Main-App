@@ -33,6 +33,10 @@ export interface ComputeResultsInput {
   maxExaminers: number;
   /** Advancement cutoff; null = no top-N. */
   topN?: number | null;
+  /** Optional frozen pool allowed into the ranking. */
+  rankingRegistrationIds?: string[];
+  /** Optional frozen Top-N membership; bypasses cutoff recalculation. */
+  fixedTopNRegistrationIds?: string[];
 }
 
 export type ResultStatus = "official" | "pending";
@@ -52,11 +56,6 @@ export interface ParticipantResult {
   rank: number | null;
 }
 
-export interface DuplicateTotalGroup {
-  total: number;
-  registrationIds: string[];
-}
-
 export interface CategoryResults {
   /** Every participant in scope (official + pending). */
   participants: ParticipantResult[];
@@ -64,6 +63,4 @@ export interface CategoryResults {
   ranking: ParticipantResult[];
   /** Official participants at or above the top-N cutoff (tie-inclusive). */
   topNRegistrationIds: string[];
-  /** Groups of official participants sharing the same (rounded) positive total. */
-  duplicateTotalGroups: DuplicateTotalGroup[];
 }

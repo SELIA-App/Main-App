@@ -254,7 +254,7 @@ function CategoriesColumn({
             onClick={() => onSelect(c.id)}
             title={c.name}
             badge={
-              c.scoreTemplate ? (
+              c.criteria?.length ? (
                 <Badge variant="neutral" className="shrink-0">
                   оценяване
                 </Badge>

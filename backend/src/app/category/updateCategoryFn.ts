@@ -1,12 +1,13 @@
 import type {
   Category,
   CategoryRepository,
+  CategoryWithCriteria,
   CriterionRepository,
   ScoreRepository,
   UpdateCategoryBody,
 } from "../../core";
-import { CriterionHasScoresError } from "../scoring/criteriaFns";
 import { slugify, uniqueSlug } from "../../utils/slug";
+import { syncCriteriaFn } from "../scoring/syncCriteria";
 
 interface Payload {
   id: string;
@@ -15,74 +16,24 @@ interface Payload {
 
 interface Dependencies {
   categoryRepository: CategoryRepository;
-  criterionRepository?: CriterionRepository;
+  criterionRepository: CriterionRepository;
   scoreRepository?: ScoreRepository;
 }
 
 export async function updateCategoryFn(
   payload: Payload,
   dependencies: Dependencies,
-): Promise<Category | null> {
-  const { categoryRepository, criterionRepository, scoreRepository } = dependencies;
+): Promise<CategoryWithCriteria | null> {
+  const { categoryRepository } = dependencies;
 
   const current = await categoryRepository.get(payload.id);
   if (!current) return null;
 
-  // Reject modifying points or removing criteria from the scoreTemplate if they already have scores
-  if (
-    payload.input.scoreTemplate !== undefined &&
-    criterionRepository &&
-    scoreRepository
-  ) {
-    const existingCriteria = await criterionRepository.getAll({
-      constraints: [{ field: "categoryId", operator: "eq", value: current.id }],
-    });
-    if (existingCriteria.length > 0) {
-      const allCritIds = existingCriteria.map((c) => c.id);
-      const scores = await scoreRepository.getAll({
-        constraints: [{ field: "criterionId", operator: "in", value: allCritIds }],
-      });
-
-      if (scores.length > 0) {
-        const scoredCritIds = new Set(scores.map((s) => s.criterionId));
-
-        // 1. Reject removing or renaming criteria that have scores
-        const newCriteria = payload.input.scoreTemplate?.criteria ?? [];
-        const newLabels = new Set(newCriteria.map((c) => c.label));
-        const removedCriteria = existingCriteria.filter(
-          (c) => !newLabels.has(c.name) && scoredCritIds.has(c.id),
-        );
-        if (removedCriteria.length > 0) {
-          throw new CriterionHasScoresError(
-            `Критерият "${removedCriteria[0].name}" има въведени оценки и не може да бъде премахнат`,
-          );
-        }
-
-        // 2. Reject modifying maxPoints or minScore on criteria that have scores
-        const prevCriteriaMap = new Map(
-          current.scoreTemplate?.criteria?.map((c) => [c.label, c]) ?? [],
-        );
-        for (const crit of newCriteria) {
-          const existingCrit = existingCriteria.find((c) => c.name === crit.label);
-          if (existingCrit && scoredCritIds.has(existingCrit.id)) {
-            const prevTemplateCrit = prevCriteriaMap.get(crit.label);
-            const prevMin = prevTemplateCrit?.minScore ?? null;
-            const newMin = crit.minScore ?? null;
-            const minChanged = prevMin !== newMin;
-            const maxChanged =
-              existingCrit.maxPoints !== crit.maxPoints ||
-              (prevTemplateCrit !== undefined && prevTemplateCrit.maxPoints !== crit.maxPoints);
-
-            if (maxChanged || minChanged) {
-              throw new CriterionHasScoresError(
-                `Критерият "${crit.label}" има въведени оценки и точките му (мин/макс) не могат да бъдат променяни`,
-              );
-            }
-          }
-        }
-      }
-    }
-  }
+  const criteria = await syncCriteriaFn({
+    eventId: current.eventId,
+    categoryId: current.id,
+    criteria: payload.input.criteria
+  }, dependencies);
 
   const patch: Partial<Category> = { ...payload.input };
 
@@ -103,5 +54,10 @@ export async function updateCategoryFn(
     );
   }
 
-  return categoryRepository.update(payload.id, patch);
+  const category = await categoryRepository.update(payload.id, patch);
+
+  return category == null ? null : {
+    ...category,
+    criteria: criteria.map(c => ({ label: c.name, maxPoints: c.maxPoints, computed: c.isAutomatic }))
+  };
 }

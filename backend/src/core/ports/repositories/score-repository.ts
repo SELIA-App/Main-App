@@ -1,8 +1,10 @@
 import type { CreateScoreInput, Score } from "../../entities/score";
 import type { GenericRepository } from "./generic-repository";
 
-export interface ScoreRepository
-  extends GenericRepository<Score, CreateScoreInput> {
+export interface ScoreRepository extends GenericRepository<
+  Score,
+  CreateScoreInput
+> {
   /** The score for an exact (registration, criterion, jury) key, or null. */
   findByKey(
     registrationId: string,
@@ -15,4 +17,6 @@ export interface ScoreRepository
   listByRegistrationIds(registrationIds: string[]): Promise<Score[]>;
   /** Insert, or update value/isFinished/source, on the unique key. */
   upsertScore(input: CreateScoreInput): Promise<Score>;
+  /** Replace every non-jury score for one registration + criterion. */
+  replaceAutomaticScore(input: CreateScoreInput): Promise<Score>;
 }

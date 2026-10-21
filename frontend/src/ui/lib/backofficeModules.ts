@@ -1,6 +1,6 @@
 import { BedDouble, Gavel, ShieldCheck } from "lucide-react";
 import type { Principal } from "@/core/entities";
-import { canScore, isAdmin } from "@/application/me";
+import { canAccessScoring, isAdmin } from "@/application/me";
 import { canSeeAccommodation } from "@/ui/components/accommodation/scopes";
 
 export const BACKOFFICE_MODULES = [
@@ -29,7 +29,7 @@ export const BACKOFFICE_MODULES = [
     description: "Оценяване на разпределените участници.",
     to: "/scoring",
     icon: Gavel,
-    canAccess: canScore,
+    canAccess: canAccessScoring,
   },
 ] as const;
 

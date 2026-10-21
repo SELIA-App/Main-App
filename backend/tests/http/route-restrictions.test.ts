@@ -71,6 +71,7 @@ function buildTestApp() {
     endsAt: new Date("2026-11-03T00:00:00.000Z"),
     registrationOpensAt: null,
     registrationClosesAt: null,
+    currentPhaseId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -88,7 +89,6 @@ function buildTestApp() {
     eventTypeId: null,
     name: "Algorithms",
     slug: "algorithms",
-    scoreTemplate: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -152,6 +152,9 @@ function buildTestApp() {
     },
     subcategoryRepository: {
       listByCategory: async () => [mockSubcategory],
+    },
+    criterionRepository: {
+      getAll: async () => [],
     },
     schoolRepository: {
       searchSchools: async () => [mockSchool],

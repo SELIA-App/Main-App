@@ -38,7 +38,7 @@ Open `http://localhost:3002` and create the initial admin account. Then:
 1. **API resource** — *API resources → Create*. Set the **indicator** to match
    `LOGTO_API_RESOURCE` (e.g. `https://api.selia.local/registration`). Add
    **permissions/scopes**: `read:registrations`, `read:scores`,
-   `manage:events`, `manage:registrations`, `manage:scores`, `delete:events` (the authoritative
+   `manage:events`, `manage:registrations`, `manage:turn-in`, `manage:scores`, `delete:events` (the authoritative
    set enforced in code — see [logto-setup.md](./logto-setup.md)).
 
 2. **This service's M2M app** — *Applications → Create → Machine-to-machine*,

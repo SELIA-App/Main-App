@@ -1,16 +1,11 @@
 /**
  * A scoring criterion. `computed` criteria are auto-scored (e.g. correctness);
- * non-computed ones need manual jury input. `minScore` is an optional threshold.
+ * non-computed ones need manual jury input.
  */
 export interface ScoreCriterion {
   label: string;
   maxPoints: number;
   computed: boolean;
-  minScore?: number | null;
-}
-
-export interface ScoreTemplate {
-  criteria: ScoreCriterion[];
 }
 
 export interface CategoryDto {
@@ -20,7 +15,7 @@ export interface CategoryDto {
   eventId: string | null;
   name: string;
   slug: string;
-  scoreTemplate: ScoreTemplate | null;
+  criteria: ScoreCriterion[];
   createdAt: string;
   updatedAt: string;
 }

@@ -11,7 +11,7 @@ import {
 } from "../../app/event-type/eventTypeFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
-  categorySchema,
+  categoryWithCriteriaSchema,
   createCategoryBodySchema,
   createEventTypeInputSchema,
   eventTypeSchema,
@@ -147,7 +147,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         security: bearer,
         parameters: [pathParam("typeId", "Event type id.")],
         responses: {
-          200: envelope("Categories", "categories", z.array(categorySchema)),
+          200: envelope("Categories", "categories", z.array(categoryWithCriteriaSchema)),
           401: errors[401](),
           403: errors[403](),
         },
@@ -156,7 +156,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
       async (c) => {
         const categories = await listCategoriesByEventTypeFn(
           { eventTypeId: c.req.param("typeId") },
-          { categoryRepository: dependencies.categoryRepository },
+          dependencies,
         );
         return c.json({ categories });
       },
@@ -171,7 +171,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
         security: bearer,
         parameters: [pathParam("typeId", "Event type id.")],
         responses: {
-          201: envelope("Created category", "category", categorySchema),
+          201: envelope("Created category", "category", categoryWithCriteriaSchema),
           400: errors[400](),
           401: errors[401](),
           403: errors[403](),

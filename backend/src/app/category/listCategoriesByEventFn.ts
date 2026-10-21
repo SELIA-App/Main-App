@@ -1,4 +1,5 @@
-import type { Category, CategoryRepository } from "../../core";
+import type { CategoryRepository, CategoryWithCriteria, CriterionRepository } from "../../core";
+import { loadCriteriaForCategoriesFn } from "./loadCriteriaForCategoriesFn";
 
 interface Payload {
   eventId: string;
@@ -6,6 +7,7 @@ interface Payload {
 
 interface Dependencies {
   categoryRepository: CategoryRepository;
+  criterionRepository: CriterionRepository;
 }
 
 /**
@@ -15,6 +17,6 @@ interface Dependencies {
 export async function listCategoriesByEventFn(
   payload: Payload,
   dependencies: Dependencies,
-): Promise<Category[]> {
-  return dependencies.categoryRepository.listByEvent(payload.eventId);
+): Promise<CategoryWithCriteria[]> {
+  return loadCriteriaForCategoriesFn(await dependencies.categoryRepository.listByEvent(payload.eventId), dependencies);
 }

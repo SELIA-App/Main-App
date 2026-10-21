@@ -1,7 +1,6 @@
 import type {
   CategoryResults,
   ComputeResultsInput,
-  DuplicateTotalGroup,
   EngineScore,
   ParticipantResult,
 } from "../../core";
@@ -33,6 +32,9 @@ export function computeCategoryResults(
 ): CategoryResults {
   const { registrationIds, criteria, scores, maxExaminers } = input;
   const topN = input.topN ?? null;
+  const rankingRegistrationIds = input.rankingRegistrationIds
+    ? new Set(input.rankingRegistrationIds)
+    : null;
 
   const juryCriteria = criteria.filter((c) => !c.isAutomatic);
   const automaticCriteria = criteria.filter((c) => c.isAutomatic);
@@ -119,7 +121,11 @@ export function computeCategoryResults(
 
   // Dense ranking over official participants (ties share a rank).
   const ranking = participants
-    .filter((p) => p.status === "official")
+    .filter(
+      (p) =>
+        p.status === "official" &&
+        (!rankingRegistrationIds || rankingRegistrationIds.has(p.registrationId)),
+    )
     .sort((a, b) => b.total - a.total);
   let currentRank = 0;
   let previousTotal: number | null = null;
@@ -130,28 +136,18 @@ export function computeCategoryResults(
   }
 
   // Top-N: everyone whose total is >= the N-th ranked total (tie-inclusive).
-  let topNRegistrationIds: string[] = [];
-  if (topN != null && topN > 0 && ranking.length > 0) {
+  let topNRegistrationIds = input.fixedTopNRegistrationIds ?? [];
+  if (
+    input.fixedTopNRegistrationIds === undefined &&
+    topN != null &&
+    topN > 0 &&
+    ranking.length > 0
+  ) {
     const cutoff = ranking[Math.min(topN, ranking.length) - 1].total;
     topNRegistrationIds = ranking
       .filter((p) => p.total >= cutoff)
       .map((p) => p.registrationId);
   }
 
-  // Duplicate positive totals among official participants.
-  const idsByTotal = new Map<number, string[]>();
-  for (const p of ranking) {
-    if (p.total <= 0) continue;
-    const list = idsByTotal.get(p.total) ?? [];
-    list.push(p.registrationId);
-    idsByTotal.set(p.total, list);
-  }
-  const duplicateTotalGroups: DuplicateTotalGroup[] = [];
-  for (const [total, ids] of idsByTotal) {
-    if (ids.length > 1) {
-      duplicateTotalGroups.push({ total, registrationIds: ids });
-    }
-  }
-
-  return { participants, ranking, topNRegistrationIds, duplicateTotalGroups };
+  return { participants, ranking, topNRegistrationIds };
 }

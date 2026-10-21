@@ -7,13 +7,15 @@ import {
   type EngineCriterion,
   type EngineScore,
   type EventScoringConfigRepository,
+  type EventRepository,
+  type PhaseRepository,
   type RegistrationRepository,
   type Score,
   type ScoreRepository,
   type SubcategoryRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
-import { syncEventCategoryCriteriaFn } from "./syncCriteriaFromTemplate";
+import { getTopNQualification } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
@@ -29,6 +31,8 @@ interface Deps {
   scoreRepository: ScoreRepository;
   eventScoringConfigRepository: EventScoringConfigRepository;
   subcategoryRepository: SubcategoryRepository;
+  eventRepository: EventRepository;
+  phaseRepository: PhaseRepository;
 }
 
 export interface ScopeResults {
@@ -61,8 +65,7 @@ async function computeScopeResults(
 ): Promise<ScopeResults> {
   const { eventId, categoryId, subcategoryId } = scope;
 
-  // Bridge: reconcile criteria rows from the category's scoreTemplate first.
-  const all = await syncEventCategoryCriteriaFn({ eventId, categoryId }, deps);
+  const all = await deps.criterionRepository.listByEventCategory(eventId, categoryId);
   let criteria = all.filter((c) => c.subcategoryId === null);
   if (subcategoryId) {
     const sub = all.filter((c) => c.subcategoryId === subcategoryId);
@@ -74,14 +77,14 @@ async function computeScopeResults(
     await deps.registrationRepository.listByEvent(eventId)
   ).filter(
     (r) =>
+      r.turnedInAt !== null &&
       r.categoryId === categoryId &&
       (subcategoryId ? r.subcategoryId === subcategoryId : true),
   );
   const registrationIds = registrations.map((r) => r.id);
 
-  const scores = await deps.scoreRepository.listByRegistrationIds(
-    registrationIds,
-  );
+  const scores =
+    await deps.scoreRepository.listByRegistrationIds(registrationIds);
 
   const scoped = await deps.eventScoringConfigRepository.findScope(
     eventId,
@@ -98,19 +101,28 @@ async function computeScopeResults(
       : null;
   const config = scoped ?? fallback;
 
+  const qualification = await getTopNQualification(scope, deps);
+  const fixedTopNRegistrationIds = qualification.restricted
+    ? [...qualification.registrationIds]
+    : undefined;
   const results = computeCategoryResults({
     registrationIds,
     criteria: criteria.map(toEngineCriterion),
     scores: scores.map(toEngineScore),
     maxExaminers: config?.maxExaminers ?? 2,
     topN: config?.topN ?? null,
+    rankingRegistrationIds: fixedTopNRegistrationIds,
+    fixedTopNRegistrationIds,
   });
 
   return {
     scope,
     criteria,
     results,
-    registrations: registrations.map((r) => ({ id: r.id, code: r.code })),
+    registrations: registrations.map((registration) => ({
+      id: registration.id,
+      code: registration.code,
+    })),
   };
 }
 
@@ -119,7 +131,11 @@ export function getCategoryResultsFn(
   deps: Deps,
 ): Promise<ScopeResults> {
   return computeScopeResults(
-    { eventId: payload.eventId, categoryId: payload.categoryId, subcategoryId: null },
+    {
+      eventId: payload.eventId,
+      categoryId: payload.categoryId,
+      subcategoryId: null,
+    },
     deps,
   );
 }

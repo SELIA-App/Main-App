@@ -22,7 +22,7 @@ export function useEvents(enabled = true) {
   });
 }
 
-/** Admin: all events (requires manage:events). */
+/** Staff: all events (requires manage:events or manage:turn-in). */
 export function useAdminEvents(enabled = true) {
   return useQuery({
     queryKey: [...qk.events, "all"],
@@ -73,7 +73,12 @@ export function useUpdateEvent() {
   return useMutation({
     mutationFn: (vars: { id: string; input: UpdateEventInput }) =>
       gateways.events.update(vars.id, vars.input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+    onSuccess: () => {
+      // The scoring page resolves its event from the admin event-list cache.
+      // Update that cache immediately, rather than waiting for its refetch, so
+      // a phase selection remains visible as soon as the PATCH succeeds.
+      void qc.invalidateQueries({ queryKey: qk.events });
+    },
   });
 }
 

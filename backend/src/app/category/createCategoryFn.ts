@@ -1,6 +1,6 @@
 import type {
-  Category,
   CategoryRepository,
+  CategoryWithCriteria,
   CreateCategoryInput,
 } from "../../core";
 import { slugify, uniqueSlug } from "../../utils/slug";
@@ -19,7 +19,7 @@ interface Dependencies {
 export async function createCategoryFn(
   payload: CreateCategoryPayload,
   dependencies: Dependencies,
-): Promise<Category> {
+): Promise<CategoryWithCriteria> {
   const { categoryRepository } = dependencies;
 
   const siblings = payload.eventId
@@ -33,5 +33,5 @@ export async function createCategoryFn(
     taken.has(candidate),
   );
 
-  return categoryRepository.create({ ...payload, slug });
+  return { ...await categoryRepository.create({ ...payload, slug }), criteria: [] };
 }

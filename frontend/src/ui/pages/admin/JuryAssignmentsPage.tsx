@@ -7,6 +7,7 @@ import {
   useAssignJury,
   useJudges,
   useJuryAssignments,
+  usePhases,
   useRemoveJury,
 } from "@/application/scoringAdmin";
 import type { JuryAssignmentDto } from "@/core/entities";
@@ -39,12 +40,14 @@ export function JuryAssignmentsPage() {
   const judges = useJudges();
   const categories = useCategories(eventId || undefined);
   const assignments = useJuryAssignments(eventId || undefined);
+  const phases = usePhases(eventId || undefined);
   const assign = useAssignJury(eventId);
   const remove = useRemoveJury(eventId);
 
   const [judge, setJudge] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
+  const [phaseId, setPhaseId] = useState(ALL);
   const subcategories = useSubcategories(categoryId || undefined);
 
   const judgeName = useMemo(() => {
@@ -71,6 +74,14 @@ export function JuryAssignmentsPage() {
     return (id: string) => map.get(id) ?? "—";
   }, [categories.data]);
 
+  const phaseName = useMemo(() => {
+    const map = new Map(
+      (phases.data ?? []).map((phase) => [phase.id, phase.name]),
+    );
+    return (id: string | null) =>
+      id ? (map.get(id) ?? "етап") : "Всички етапи";
+  }, [phases.data]);
+
   const canAdd = Boolean(judge && categoryId) && !assign.isPending;
 
   const onAdd = () => {
@@ -79,6 +90,7 @@ export function JuryAssignmentsPage() {
         jurySubject: judge,
         categoryId,
         subcategoryId: subcategoryId === ALL ? null : subcategoryId,
+        phaseId: phaseId === ALL ? null : phaseId,
       },
       {
         onSuccess: () => {
@@ -86,6 +98,7 @@ export function JuryAssignmentsPage() {
           setJudge("");
           setCategoryId("");
           setSubcategoryId(ALL);
+          setPhaseId(ALL);
         },
         onError: (e) => toast.error(errMessage(e)),
       },
@@ -97,7 +110,7 @@ export function JuryAssignmentsPage() {
       <PageHeader
         eyebrow="Събитие"
         title="Жури"
-        description="Разпределете журито към категориите и възрастовите групи, които ще оценява."
+        description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
       />
 
       <Card>
@@ -158,6 +171,22 @@ export function JuryAssignmentsPage() {
             </Select>
           </Field>
 
+          <Field label="Етап">
+            <Select value={phaseId} onValueChange={setPhaseId}>
+              <SelectTrigger className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Всички етапи</SelectItem>
+                {(phases.data ?? []).map((phase) => (
+                  <SelectItem key={phase.id} value={phase.id}>
+                    {phase.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+
           <Button onClick={onAdd} disabled={!canAdd}>
             Разпредели
           </Button>
@@ -183,6 +212,7 @@ export function JuryAssignmentsPage() {
                   assignment={a}
                   judgeName={judgeName(a.jurySubject)}
                   categoryName={categoryName(a.categoryId)}
+                  phaseName={phaseName(a.phaseId)}
                   removing={remove.isPending}
                   onRemove={() =>
                     remove.mutate(a.id, {
@@ -218,12 +248,14 @@ function AssignmentRow({
   assignment: a,
   judgeName,
   categoryName,
+  phaseName,
   removing,
   onRemove,
 }: {
   assignment: JuryAssignmentDto;
   judgeName: string;
   categoryName: string;
+  phaseName: string;
   removing: boolean;
   onRemove: () => void;
 }) {
@@ -241,7 +273,7 @@ function AssignmentRow({
       <div>
         <div className="font-medium">{judgeName}</div>
         <div className="text-xs text-muted-foreground">
-          {categoryName} · {subName}
+          {categoryName} · {subName} · {phaseName}
         </div>
       </div>
       <Button
@@ -249,7 +281,11 @@ function AssignmentRow({
         size="icon"
         disabled={removing}
         onClick={onRemove}
-        aria-label={removing ? "Премахване на разпределението" : "Премахни разпределението"}
+        aria-label={
+          removing
+            ? "Премахване на разпределението"
+            : "Премахни разпределението"
+        }
       >
         <Trash2 className="h-4 w-4 text-destructive" />
       </Button>

@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { baseEntitySchema } from "../base";
 
-/** A round within an event (e.g. "standard", "top-n"). Criteria belong to a phase. */
+/** A round within an event. `topNOnly` is configuration metadata for now. */
 export const phaseDataSchema = z.object({
   eventId: z.uuid(),
   slug: z.string().min(1),
   name: z.string().min(1),
   order: z.number().int(),
+  topNOnly: z.boolean(),
 });
 export type PhaseData = z.infer<typeof phaseDataSchema>;
 
@@ -18,6 +19,7 @@ export const createPhaseInputSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   order: z.number().int().default(0),
+  topNOnly: z.boolean().default(false),
 });
 export type CreatePhaseInput = z.infer<typeof createPhaseInputSchema>;
 
@@ -31,5 +33,6 @@ export const updatePhaseBodySchema = z.object({
   slug: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   order: z.number().int().optional(),
+  topNOnly: z.boolean().optional(),
 });
 export type UpdatePhaseBody = z.infer<typeof updatePhaseBodySchema>;

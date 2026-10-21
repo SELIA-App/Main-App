@@ -30,6 +30,7 @@ export function Combobox({
   value,
   onChange,
   placeholder = 'Изберете…',
+  ariaLabel,
   searchPlaceholder = 'Търсене…',
   emptyText = 'Няма резултати.',
   disabled,
@@ -41,6 +42,7 @@ export function Combobox({
   value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  ariaLabel?: string;
   searchPlaceholder?: string;
   emptyText?: string;
   disabled?: boolean;
@@ -62,6 +64,7 @@ export function Combobox({
           type='button'
           variant='outline'
           role='combobox'
+          aria-label={ariaLabel}
           aria-expanded={open}
           disabled={disabled}
           title={selected?.label}

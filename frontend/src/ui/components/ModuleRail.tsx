@@ -2,10 +2,15 @@ import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { BedDouble, Gavel, LayoutDashboard } from "lucide-react";
 import type { Principal } from "@/core/entities";
-import { canScore, isAdmin, isOrganizer, useMe } from "@/application/me";
+import {
+  canAccessScoring,
+  isAdmin,
+  isOrganizer,
+  useMe,
+} from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { canSeeAccommodation } from "./accommodation/scopes";
-import { useSubdomain } from '../hooks/useSubdomain';
+import { useSubdomain } from "../hooks/useSubdomain";
 import { cn } from "@/lib/utils";
 
 const MODULES: {
@@ -21,7 +26,12 @@ const MODULES: {
     icon: BedDouble,
     visible: canSeeAccommodation,
   },
-  { to: "/scoring", label: "Оценяване", icon: Gavel, visible: canScore }
+  {
+    to: "/scoring",
+    label: "Оценяване",
+    icon: Gavel,
+    visible: canAccessScoring,
+  },
 ];
 
 /**
@@ -44,7 +54,7 @@ export function ModuleShell() {
   const showRail =
     isAuthenticated &&
     isOrganizer(me.data) &&
-    subdomain === 'backoffice' &&
+    subdomain === "backoffice" &&
     !isAccommodation;
   const modules = showRail ? MODULES.filter((m) => m.visible(me.data)) : [];
 

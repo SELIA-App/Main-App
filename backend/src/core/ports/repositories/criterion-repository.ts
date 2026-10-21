@@ -3,6 +3,6 @@ import type { GenericRepository } from "./generic-repository";
 
 export interface CriterionRepository
   extends GenericRepository<Criterion, CreateCriterionInput> {
-  listByEvent(eventId: string): Promise<Criterion[]>;
-  listByEventCategory(eventId: string, categoryId: string): Promise<Criterion[]>;
+  listByEvent(eventId: string | null): Promise<Criterion[]>;
+  listByEventCategory(eventId: string | null, categoryId: string): Promise<Criterion[]>;
 }

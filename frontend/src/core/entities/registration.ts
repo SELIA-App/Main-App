@@ -1,22 +1,18 @@
 import type { ParticipantProfileDto } from "./participant";
 
 export type ParticipationRole =
-  | "student"
-  | "teacher"
-  | "director"
-  | "parent"
-  | "chaperone"
-  | "driver";
+  "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
 
 export type Diet = "omnivore" | "no_pork" | "vegetarian";
 export type TshirtSize = "xs" | "s" | "m" | "l" | "xl" | "xxl";
 export type TshirtGender = "male" | "female";
 export type GuardianType = "standalone" | "teacher" | "parent" | "other";
 export type TransportationType =
-  | "personal"
-  | "organized_sofia"
-  | "organized_plovdiv";
-export type OrganizedTransportationType = Exclude<TransportationType, "personal">;
+  "personal" | "organized_sofia" | "organized_plovdiv";
+export type OrganizedTransportationType = Exclude<
+  TransportationType,
+  "personal"
+>;
 /** Answers to the event's transport option groups: group id → chosen choice. */
 export type TransportationOptions = Record<string, string>;
 export type AccommodationType = "personal" | "organized";
@@ -56,9 +52,9 @@ export function isValidCancellationReason(value: string): boolean {
 }
 
 export type PaymentInfo = {
-  payerType?: 'self' | 'school' | 'company' | 'grant' | null;
+  payerType?: "self" | "school" | "company" | "grant" | null;
   grantSource?: string | null;
-  transactionType?: 'bank-transfer' | 'cash' | null;
+  transactionType?: "bank-transfer" | "cash" | null;
 
   invoiceDetails?: {
     eik?: string | null;
@@ -69,7 +65,9 @@ export type PaymentInfo = {
   } | null;
 };
 
-export type Payment = Partial<Record<'all' | 'transport' | 'accommodation', PaymentInfo | null>>;
+export type Payment = Partial<
+  Record<"all" | "transport" | "accommodation", PaymentInfo | null>
+>;
 
 export interface RegistrationDto {
   id: string;
@@ -99,6 +97,7 @@ export interface RegistrationDto {
   attended: boolean;
   certificateWritten: boolean;
   handwrittenCertificate: boolean;
+  turnedInAt: string | null;
   status: RegistrationStatus;
   cancellationReason: string | null;
   cancelledAt: string | null;
@@ -168,7 +167,10 @@ export const ORGANIZED_TRANSPORTATION_TYPES: OrganizedTransportationType[] = [
 ];
 
 /** Short route names for admin screens ("София" / "Пловдив"). */
-export const TRANSPORT_ROUTE_LABELS: Record<OrganizedTransportationType, string> = {
+export const TRANSPORT_ROUTE_LABELS: Record<
+  OrganizedTransportationType,
+  string
+> = {
   organized_sofia: "София",
   organized_plovdiv: "Пловдив",
 };
@@ -226,8 +228,7 @@ export function isCancelledRegistrationStatus(
   status: RegistrationStatus,
 ): boolean {
   return (
-    status === "cancelled_by_participant" ||
-    status === "cancelled_by_admin"
+    status === "cancelled_by_participant" || status === "cancelled_by_admin"
   );
 }
 
@@ -244,3 +245,11 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled_by_participant: "var(--brand-red)",
   cancelled_by_admin: "var(--brand-red)",
 };
+
+/** Minimal roster row returned to users with `manage:turn-in`. */
+export interface TurnInParticipantDto {
+  registrationId: string;
+  code: string;
+  fullName: string;
+  turnedInAt: string | null;
+}
