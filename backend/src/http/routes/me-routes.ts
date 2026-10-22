@@ -3,9 +3,12 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { getAccountLinkingOptionsFn } from "../../app/account/getAccountLinkingOptionsFn";
 import { getParticipantProfileFn } from "../../app/participant/getParticipantProfileFn";
-import { listMyRegistrationsFn } from "../../app/registration/myRegistrationFns";
+import {
+  listMyRegistrationsFn,
+  withAttendedFn,
+} from "../../app/registration/myRegistrationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema, teacherSubjectSchema } from "../../core";
+import { participantRegistrationSchema, teacherSubjectSchema } from "../../core";
 import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
@@ -57,7 +60,7 @@ export function meRoutes(dependencies: ServerDependencies) {
           200: envelope(
             "Caller's registrations",
             "registrations",
-            z.array(registrationSchema),
+            z.array(participantRegistrationSchema),
           ),
           401: errors[401](),
         },
@@ -69,7 +72,13 @@ export function meRoutes(dependencies: ServerDependencies) {
           { subject: principal.subject },
           { registrationRepository: dependencies.registrationRepository },
         );
-        return c.json({ registrations });
+        return c.json({
+          registrations: await Promise.all(
+            registrations.map((registration) =>
+              withAttendedFn(registration, dependencies),
+            ),
+          ),
+        });
       },
     )
 

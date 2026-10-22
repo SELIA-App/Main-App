@@ -42,7 +42,7 @@ import {
   AdminParticipantsView,
   type AdminParticipant,
   type ScoreState,
-} from "@/ui/pages/admin/views/AdminParticipantsView";
+} from "@/ui/pages/events/views/AdminParticipantsView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import {
   emptyAdminParticipantFilters,
@@ -109,7 +109,7 @@ export function ParticipantsPage() {
     search.submitted]);
   const updateSearch = useCallback((patch: Record<string, string | undefined>, replace = true) =>
     navigate({
-      to: "/admin/events/$eventSlug/participants",
+      to: "/events/$eventSlug/participants",
       params: { eventSlug },
       search: { ...search, ...patch },
       replace,
@@ -385,12 +385,6 @@ export function ParticipantsPage() {
             );
           }
         }}
-        onToggleAttended={(id, attended) =>
-          update.mutate(
-            { id, input: { attended } },
-            { onError, onSuccess: refreshParticipants },
-          )
-        }
         onScore={(id) => {
           const p = rows.find((x) => x.id === id);
           setScoringId(id);
@@ -404,13 +398,13 @@ export function ParticipantsPage() {
         }
         onExport={() =>
           navigate({
-            to: "/admin/events/$eventSlug/exports",
+            to: "/events/$eventSlug/export",
             params: { eventSlug },
           })
         }
         onAddParticipant={() =>
           navigate({
-            to: "/admin/events/$eventSlug/add-participant",
+            to: "/events/$eventSlug/add-participant",
             params: { eventSlug },
           })
         }

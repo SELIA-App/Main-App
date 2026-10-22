@@ -234,7 +234,6 @@ export const registrationDataSchema = z.object({
   transportationOptions: transportationOptionsSchema.nullable(),
   accommodationType: accommodationTypeSchema.nullable(),
   payment: paymentSchema.nullable(),
-  attended: z.boolean(),
   certificateWritten: z.boolean(),
   handwrittenCertificate: z.boolean(),
   /** When staff confirmed that the participant submitted their work. */
@@ -251,6 +250,17 @@ export const registrationSchema = baseEntitySchema.merge(
   registrationDataSchema,
 );
 export type Registration = z.infer<typeof registrationSchema>;
+
+/**
+ * A registration as its owner sees it: plus whether they have arrived, derived
+ * from the arrival the Registry recorded (`participant_logistics.arrivedAt`).
+ */
+export const participantRegistrationSchema = registrationSchema.extend({
+  attended: z.boolean(),
+});
+export type ParticipantRegistration = z.infer<
+  typeof participantRegistrationSchema
+>;
 
 // Enrollment fields the caller supplies (no identity/status/attendance/work submission).
 export const registrationFormBaseSchema = z.object({
@@ -560,12 +570,9 @@ export const updateMyRegistrationSchema = registrationFormBaseSchema
   .superRefine(requireGrantSources);
 export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 
-/** Staff editing a registration: enrollment fields plus attendance (status and the certificate flags have their own writes). */
+/** Staff editing a registration: enrollment fields (status, arrival and the certificate flags have their own writes). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
-  .extend({
-    attended: z.boolean().optional(),
-  })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 

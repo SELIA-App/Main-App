@@ -36,3 +36,9 @@ export const updatePhaseBodySchema = z.object({
   topNOnly: z.boolean().optional(),
 });
 export type UpdatePhaseBody = z.infer<typeof updatePhaseBodySchema>;
+
+/** `PUT /events/:eventId/current-phase`: `null` clears it ("no phase"). */
+export const setCurrentPhaseBodySchema = z.object({
+  phaseId: z.uuid().nullable(),
+});
+export type SetCurrentPhaseBody = z.infer<typeof setCurrentPhaseBodySchema>;

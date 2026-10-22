@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Check,
   ChevronDown,
   FileSpreadsheet,
   Lock,
@@ -18,12 +17,13 @@ import type {
   PaymentInfo,
   Principal,
   RegistrationDto,
+  RegistrationWithAttendanceDto,
   RegistrationStatus,
   SchoolDto,
   SubcategoryDto,
   TransportOptionGroupDto,
 } from "@/core/entities";
-import type { AdminParticipantProfileUpdate, AdminRegistrationUpdate } from "@/core/ports";
+import type { AdminParticipantProfileUpdate, RegistrationUpdate } from "@/core/ports";
 import type {
   ArrivalStatus,
   CallStatus,
@@ -114,7 +114,7 @@ export interface AdminParticipant {
   cancelledBySubject: string | null;
   cancellationActorName: string | null;
   scoreState: ScoreState;
-  registration?: RegistrationDto;
+  registration?: RegistrationWithAttendanceDto;
   profile?: ParticipantProfileDto | null;
   operational?: OperationalParticipantDto | null;
 }
@@ -127,7 +127,7 @@ interface ParticipantDetailsProps {
   principal?: Principal;
   onSaveRegistration: (
     id: string,
-    input: AdminRegistrationUpdate,
+    input: RegistrationUpdate,
   ) => Promise<void>;
   onSaveProfile: (id: string, input: AdminParticipantProfileUpdate) => Promise<void>;
   logisticsUpdating: boolean;
@@ -168,7 +168,6 @@ export function AdminParticipantsView({
   filterLabel,
   onClearFilter,
   onStatusChange,
-  onToggleAttended,
   updating = false,
   onScore,
   onOpenJury,
@@ -194,7 +193,6 @@ export function AdminParticipantsView({
   filterLabel?: string;
   onClearFilter?: () => void;
   onStatusChange?: (id: string, status: RegistrationStatus) => void;
-  onToggleAttended?: (id: string, attended: boolean) => void;
   /** Prevents a second registration write for the selected participant. */
   updating?: boolean;
   onScore?: (id: string) => void;
@@ -486,14 +484,6 @@ export function AdminParticipantsView({
               {!isCancelledRegistrationStatus(selected.status) && (
                 <DetailSection title="Действия" defaultOpen>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant={selected.attended ? "default" : "outline"}
-                      size="sm"
-                      disabled={updating || !canManageRegistrations(participantDetails?.principal)}
-                      onClick={() => onToggleAttended?.(selected.id, !selected.attended)}
-                    >
-                      <Check /> {selected.attended ? "Присъства" : "Маркирай присъствие"}
-                    </Button>
                     <ScoringAction selected={selected} showScore={showScore} onScore={onScore} onOpenJury={onOpenJury} />
                   </div>
                   <p className="text-xs font-medium text-muted-foreground">Статус на регистрацията</p>
@@ -715,7 +705,7 @@ function FieldSelect({
   );
 }
 
-function registrationDefaults(r: RegistrationDto): AdminRegistrationUpdate {
+function registrationDefaults(r: RegistrationDto): RegistrationUpdate {
   return {
     participationRole: r.participationRole,
     categoryId: r.categoryId,
@@ -903,7 +893,7 @@ function ParticipantDetails({
   principal,
   ...actions
 }: ParticipantDetailsProps & {
-  selected: AdminParticipant & { registration: RegistrationDto };
+  selected: AdminParticipant & { registration: RegistrationWithAttendanceDto };
   updating: boolean;
 }) {
   const [baseline, setBaseline] = useState(() =>
@@ -913,9 +903,9 @@ function ParticipantDetails({
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const disabled = updating || saving || !canManageRegistrations(principal);
-  function setField<K extends keyof AdminRegistrationUpdate>(
+  function setField<K extends keyof RegistrationUpdate>(
     key: K,
-    value: AdminRegistrationUpdate[K],
+    value: RegistrationUpdate[K],
   ) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
@@ -1148,10 +1138,10 @@ function ParticipantDetails({
                 ([key, value]) =>
                   JSON.stringify(value) !==
                   JSON.stringify(
-                    baseline[key as keyof AdminRegistrationUpdate],
+                    baseline[key as keyof RegistrationUpdate],
                   ),
               ),
-            ) as AdminRegistrationUpdate;
+            ) as RegistrationUpdate;
             setSaving(true);
             try {
               await actions.onSaveRegistration(selected.id, input);

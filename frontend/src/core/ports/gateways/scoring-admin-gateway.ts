@@ -34,6 +34,8 @@ export interface ScoringAdminGateway {
   createPhase(eventId: string, input: CreatePhaseInput): Promise<PhaseDto>;
   updatePhase(id: string, input: UpdatePhaseInput): Promise<PhaseDto>;
   deletePhase(id: string): Promise<void>;
+  /** The event's current scoring phase (`null`: no phase). */
+  setCurrentPhase(eventId: string, phaseId: string | null): Promise<void>;
 
   /** Clone another event's phases, criteria and per-scope config into this one. */
   copyFrom(

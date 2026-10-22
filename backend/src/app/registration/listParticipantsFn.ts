@@ -51,7 +51,8 @@ const isActive = (registration: Registration) =>
  * The one participant list (ADR 0002, plan §4a): an event's registrations,
  * each carrying only the field groups the caller's permissions unlock.
  * Active registrations by default; cancelled ones on request, `events:admin`
- * only. Data behind a group is loaded only when some group needs it.
+ * only. Data behind a group is loaded only when some group needs it. The admin
+ * group's `attended` is derived from the Registry's arrival.
  */
 export async function listParticipantsFn(
   payload: Payload,
@@ -74,7 +75,7 @@ export async function listParticipantsFn(
     );
 
   const operational =
-    has("travel") || has("accommodation")
+    has("travel") || has("accommodation") || has("admin")
       ? new Map(
           (
             await listOperationalParticipantsFn(
@@ -194,7 +195,7 @@ export async function listParticipantsFn(
           : undefined;
       row.admin = {
         logtoSubject: registration.logtoSubject,
-        attended: registration.attended,
+        attended: view?.logistics.arrivedAt != null,
         participantGroupId: registration.participantGroupId,
         cancellationReason: registration.cancellationReason,
         cancelledAt: registration.cancelledAt,

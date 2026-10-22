@@ -598,7 +598,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     group: "status",
     width: 16,
     defaultSelected: true,
-    getValue: (r) => (r.registration.attended ? "Да" : "Не"),
+    getValue: (r) => yesNo(r.operational?.logistics.arrivedAt),
   },
   {
     id: "createdAt",

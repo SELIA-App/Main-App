@@ -17,7 +17,7 @@ import type {
   HotelInput,
 } from "@/core/entities/accommodation";
 import type {
-  AdminRegistrationUpdate,
+  RegistrationUpdate,
   DeskParticipantInput,
   OperationalParticipantLogistics,
 } from "@/core/ports";
@@ -36,8 +36,7 @@ import { qk } from "./queryKeys";
  * response, so a failure that goes unreported leaves the row showing its old
  * value while the operator believes the write went through — on an arrivals
  * desk that means staff think someone is checked in when they are not.
- * Mirrors the toast convention already used in
- * `frontend/src/ui/pages/admin/AdmissionPage.tsx`.
+ * Mirrors the toast convention used across the console.
  */
 function reportMutationError(error: unknown): void {
   toast.error(
@@ -408,7 +407,7 @@ export function useCompleteParentDetails(eventId: string) {
     mutationFn: (vars: {
       registrationId: string;
       input: Pick<
-        AdminRegistrationUpdate,
+        RegistrationUpdate,
         | "parentName"
         | "parentPhoneNumber"
         | "guardianType"

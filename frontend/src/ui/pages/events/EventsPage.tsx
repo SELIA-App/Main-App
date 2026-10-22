@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { useAdminEvents } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
+import { isOrganizer, useMe } from "@/application/me";
 import {
   EVENT_STATUS_STYLES,
   EVENT_STATUS_LABELS,
@@ -35,6 +36,7 @@ function StatusBadge({ status }: { status: EventStatus }) {
 export function EventsPage() {
   const events = useAdminEvents();
   const types = useEventTypes();
+  const canConfigure = isOrganizer(useMe().data);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editEvent, setEditEvent] = useState<EventDto | null>(null);
@@ -56,7 +58,7 @@ export function EventsPage() {
         ),
         cell: ({ row }) => (
           <Link
-            to="/admin/events/$eventSlug"
+            to="/events/$eventSlug"
             params={{ eventSlug: row.original.slug }}
             // Table cells don't wrap by default; long names wrap here instead
             // of widening the table into a horizontal scroll.
@@ -113,22 +115,24 @@ export function EventsPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link
-                    to="/admin/events/$eventSlug"
+                    to="/events/$eventSlug"
                     params={{ eventSlug: row.original.slug }}
                   >
                     Отвори
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEditEvent(row.original)}>
-                  Редактирай
-                </DropdownMenuItem>
+                {canConfigure ? (
+                  <DropdownMenuItem onClick={() => setEditEvent(row.original)}>
+                    Редактирай
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         ),
       },
     ],
-    [typeName],
+    [typeName, canConfigure],
   );
 
   return (
@@ -138,9 +142,11 @@ export function EventsPage() {
         title="Събития"
         description="Изберете събитие, за да управлявате участниците, регистратурата, категориите и оценяването, или създайте ново."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Ново събитие
-          </Button>
+          canConfigure ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> Ново събитие
+            </Button>
+          ) : undefined
         }
       />
 

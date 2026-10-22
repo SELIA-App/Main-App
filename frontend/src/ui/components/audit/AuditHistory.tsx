@@ -100,7 +100,7 @@ function matchesAuditSearch(entry: AuditEntryDto, term: string): boolean {
 
 /**
  * `История на промените` — the audit trail (`GET /audit-log`), newest first,
- * paged with Зареди още. The per-event view (`/admin/events/:slug/audit-log`)
+ * paged with Зареди още. The per-event view (`/events/:slug/history`)
  * and the global one (`/system/history`) are this one component: the global
  * view adds the Event column and filter (including "no event") and drops the
  * participant filter. The Module, actor, action and period filters run on the

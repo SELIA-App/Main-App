@@ -83,6 +83,17 @@ export async function exportParticipantsFn(
     payload.eventId,
   );
 
+  // Accommodation and logistics (hotel, room, coach, arrival, payments); the
+  // `attended` filter and column derive from the arrival recorded there.
+  const operationalById = new Map(
+    (
+      await listOperationalParticipantsFn(
+        { eventId: payload.eventId },
+        dependencies,
+      )
+    ).participants.map((row) => [row.registration.id, row]),
+  );
+
   // 2. Apply filters
   const filters = payload.filters;
   const filteredRegistrations = allRegistrations.filter((reg) => {
@@ -93,7 +104,8 @@ export async function exportParticipantsFn(
       if (!filters.status.includes(reg.status)) return false;
     }
     if (filters?.attended !== undefined && filters.attended !== null) {
-      if (reg.attended !== filters.attended) return false;
+      const arrived = operationalById.get(reg.id)?.logistics.arrivedAt != null;
+      if (arrived !== filters.attended) return false;
     }
     if (filters?.categoryId) {
       if (reg.categoryId !== filters.categoryId) return false;
@@ -148,16 +160,7 @@ export async function exportParticipantsFn(
   );
   const profileBySubject = new Map(profiles);
 
-  // 3e. Accommodation and logistics (hotel, room, coach, presence, payments)
-  // and the transport questions' labels.
-  const operationalById = new Map(
-    (
-      await listOperationalParticipantsFn(
-        { eventId: payload.eventId },
-        dependencies,
-      )
-    ).participants.map((row) => [row.registration.id, row]),
-  );
+  // 3e. The transport questions' labels.
   const optionLabelById = new Map(
     (
       await dependencies.transportOptionGroupRepository.listByEvent(

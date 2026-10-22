@@ -7,7 +7,7 @@ import {
   AdminOverviewView,
   type ChecklistItem,
   type OverviewStat,
-} from "@/ui/pages/admin/views/AdminOverviewView";
+} from "@/ui/pages/events/views/AdminOverviewView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 
@@ -97,7 +97,7 @@ export function EventOverviewPage() {
         activity={activity}
         onSelectStat={(key) =>
           navigate({
-            to: "/admin/events/$eventSlug/participants",
+            to: "/events/$eventSlug/participants",
             params: { eventSlug },
             search: { filter: STAT_FILTER[key] },
           })
@@ -106,7 +106,7 @@ export function EventOverviewPage() {
           switch (key) {
             case "categories":
               navigate({
-                to: "/admin/events/$eventSlug/categories",
+                to: "/events/$eventSlug/categories",
                 params: { eventSlug },
               });
               break;
@@ -124,7 +124,7 @@ export function EventOverviewPage() {
               break;
             case "registration":
               navigate({
-                to: "/admin/events/$eventSlug/settings",
+                to: "/events/$eventSlug/settings",
                 params: { eventSlug },
               });
               break;

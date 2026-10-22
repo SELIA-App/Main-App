@@ -209,14 +209,14 @@ function MobileNavLink({
  * Reproduces the legacy top-nav IA (Начало · Участници ▾ · Хотели и групи ·
  * Настаняване ▾ · Автобуси ▾ · Регистратура · Всички данни · Статистики) so
  * existing staff navigate exactly as they do today. Kept separate from the
- * sidebar AdminLayout on purpose — this is its own module.
+ * sidebar module layouts on purpose — this is its own module.
  *
  * Every item is scope-gated: an affordance the principal cannot use is not
  * rendered, because a 403 here would be a bug in the UI, not a server decision.
  *
  * The whole nav + `Outlet` is additionally gated behind `authorized`
  * (authenticated AND holding at least one operational scope, `canSeeAccommodation`)
- * — mirrors `AdminLayout`'s `authorized = isAuthenticated && isAdmin(me.data)`
+ * — mirrors the other modules' `authorized = isAuthenticated && can…(me.data)`
  * pattern. Without this, `GET /events` (public) lets the picker forward into
  * this shell for anyone, signed in or not, and they'd see an empty nav with no
  * way to sign in — this module has no other auth gate anywhere.
@@ -291,6 +291,18 @@ export function AccommodationLayout() {
             kind: "link",
             label: "Хотели и групи",
             to: "/accommodation/$eventSlug/hotels-groups",
+            params: { eventSlug },
+          },
+        ] satisfies NavEntry[])
+      : []),
+    // The event's hotel inventory (`accommodation:admin`), moved here from the
+    // old admin console.
+    ...(canManageAccommodation(p)
+      ? ([
+          {
+            kind: "link",
+            label: "Хотели на събитието",
+            to: "/accommodation/$eventSlug/hotels",
             params: { eventSlug },
           },
         ] satisfies NavEntry[])

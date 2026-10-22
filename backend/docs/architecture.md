@@ -82,6 +82,16 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
+The Events module of the SPA (`events:admin`; `events:delete` also enters it, for the
+danger zone on the settings page) is `/events` (the events list, create event)
+and `/events/:eventSlug/…`: overview, `participants` (with `add-participant`),
+`categories`, `transport` (the registration-form questions only; coaches live in
+Logistics), `statistics`, `export`, `history` and `settings`, with the shared
+event picker atop its side menu. The old `/admin` and `/admin/events/:slug/*`
+URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/hotels`
+(the event's hotel inventory, `accommodation:admin`) and `/accommodation/:slug/registry`
+(the former admission page, removed).
+
 The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
 shared picker, side navigation with one page per permission: `/` board, `ranking`, `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
 the selected event — a juror may open any event they have a jury assignment in
@@ -127,7 +137,7 @@ client keepalives, and expires after 30 seconds. It never validates scoring
 capacity, blocks a judge, or writes scores; REST remains authoritative for all
 scoring state, and `scored` merely tells clients to refresh that state.
 
-An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
+An event's **slug** (the `/events/<slug>` segment of the SPA's Events module, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
 from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
@@ -189,9 +199,15 @@ commit in one serializable transaction; arrival needs
 checked before Logto is touched. A registration's status has its own route,
 `PATCH /registrations/:id/status` (`events:admin` or `accommodation:admin`); the
 form-field edit `PATCH /registrations/:id` is open to the three desks too
-(`attended` stays `events:admin`) and runs in a transaction because switching
+and runs in a transaction because switching
 `transportationType` to `personal` deletes the coach assignment. No staff route
-changes phone or e-mail.
+changes phone or e-mail or sets `attended`: arrival is recorded once, at the
+Registry (`participant_logistics.arrived_at`), and `attended` is derived from it
+wherever it is read (the participant's status track on `/me/registrations` and
+`GET /events/:eventId/registrations/me`, the participant list's admin group, the
+export column and `attended` filter). Migration `0025` backfills `arrived_at` for
+every registration that had `attended = true` and no arrival (idempotent, never
+overwrites an arrival), then `0026` drops `registrations.attended`.
 
 Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
@@ -308,7 +324,9 @@ throw domain errors mapped to HTTP `409 Conflict`:
    Results and CSV still include every turned-in participant, ordered with the
    frozen Top-N block first and all remaining eligible participants afterward.
    An event may also select a nullable `currentPhaseId`; this is an
-   administrator-set configuration value and does not yet gate scoring.
+   administrator-set configuration value and does not yet gate scoring. It is
+   switched with `PUT /events/:eventId/current-phase` (`scoring:admin`, the
+   scoring Setup page); `PATCH /events/:id` (`events:admin`) no longer accepts it.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
    deleted if occupants are assigned or travel groups are placed
    (`InventoryInUseError`).

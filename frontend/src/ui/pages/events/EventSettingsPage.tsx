@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useDeleteEvent } from "@/application/events";
 import { useEventTypes } from "@/application/eventTypes";
-import { canDeleteEvents, useMe } from "@/application/me";
+import { canDeleteEvents, isOrganizer, useMe } from "@/application/me";
 import { EVENT_DATE_HINTS, EVENT_STATUS_LABELS, EVENT_STATUS_STYLES } from "@/core/entities";
 import { formatDateTime } from "@/lib/datetime";
 import { DeleteEventDialog } from "@/ui/components/admin/DeleteEventDialog";
@@ -38,9 +38,11 @@ export function EventSettingsPage() {
         <CardHeader className="grid-rows-1 items-center">
           <CardTitle className="text-xl font-bold">{event?.name ?? "—"}</CardTitle>
           <CardAction className="row-span-1 self-center">
-            <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
-              Редактирай
-            </Button>
+            {isOrganizer(me.data) ? (
+              <Button size="sm" onClick={() => setEditOpen(true)} disabled={!event}>
+                Редактирай
+              </Button>
+            ) : null}
           </CardAction>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
@@ -114,7 +116,7 @@ export function EventSettingsPage() {
           // The URL carries the slug: follow a changed one, or the page loses its event.
           if (event && saved.slug !== event.slug) {
             void navigate({
-              to: "/admin/events/$eventSlug/settings",
+              to: "/events/$eventSlug/settings",
               params: { eventSlug: saved.slug },
               replace: true,
             });
@@ -133,7 +135,7 @@ export function EventSettingsPage() {
             {
               onSuccess: () => {
                 toast.success(`Събитието „${event.name}“ беше изтрито`);
-                navigate({ to: "/admin" });
+                navigate({ to: "/events" });
               },
               onError: (e) =>
                 toast.error(
