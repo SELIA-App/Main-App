@@ -49,8 +49,11 @@ import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePag
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
-import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
-import { InBusPage } from "./pages/accommodation/InBusPage";
+import { LogisticsLayout } from "./components/logistics/LogisticsLayout";
+import { AssignmentPage } from "./pages/logistics/AssignmentPage";
+import { BoardingPage } from "./pages/logistics/BoardingPage";
+import { BusesPage } from "./pages/logistics/BusesPage";
+import { InBusPage } from "./pages/logistics/InBusPage";
 import { AllDataPage } from "./pages/accommodation/AllDataPage";
 import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
@@ -450,13 +453,25 @@ const accommodationRoomsRoute = createRoute({
 const accommodationBusBoardingRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "bus-boarding",
-  component: BusBoardingPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/logistics/$eventSlug/boarding",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationInBusRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "in-bus",
-  component: InBusPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/logistics/$eventSlug/in-bus",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationRegistryRoute = createRoute({
@@ -477,8 +492,7 @@ const accommodationStatisticsRoute = createRoute({
   component: StatisticsPage,
 });
 
-// Logistics: the shared picker, then — until the module gets its own pages —
-// the accommodation console's bus screens.
+// Logistics: the shared picker, then the module's pages under the event.
 const logisticsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/logistics",
@@ -494,13 +508,38 @@ const logisticsIndexRoute = createRoute({
 const logisticsEventRoute = createRoute({
   getParentRoute: () => logisticsRoute,
   path: "$eventSlug",
-  beforeLoad: ({ params }) => {
-    throw redirect({
-      to: "/accommodation/$eventSlug/bus-boarding",
-      params: { eventSlug: params.eventSlug },
-      replace: true,
-    });
-  },
+  component: LogisticsLayout,
+});
+
+// The layout forwards the bare `/logistics/:slug` to the caller's first page.
+const logisticsEventIndexRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "/",
+  component: () => null,
+});
+
+const logisticsBusesRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "buses",
+  component: BusesPage,
+});
+
+const logisticsAssignmentRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "assignment",
+  component: AssignmentPage,
+});
+
+const logisticsBoardingRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "boarding",
+  component: BoardingPage,
+});
+
+const logisticsInBusRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "in-bus",
+  component: InBusPage,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -514,7 +553,16 @@ const routeTree = rootRoute.addChildren([
     scoringIndexRoute,
     scoringEventRoute.addChildren([judgeScoringRoute, turnInRoute]),
   ]),
-  logisticsRoute.addChildren([logisticsIndexRoute, logisticsEventRoute]),
+  logisticsRoute.addChildren([
+    logisticsIndexRoute,
+    logisticsEventRoute.addChildren([
+      logisticsEventIndexRoute,
+      logisticsBusesRoute,
+      logisticsAssignmentRoute,
+      logisticsBoardingRoute,
+      logisticsInBusRoute,
+    ]),
+  ]),
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,

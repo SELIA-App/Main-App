@@ -1,19 +1,18 @@
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-  useBuses,
   useOperationalParticipants,
   useSetBoarding,
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { canManageBoarding } from "@/ui/components/accommodation/scopes";
-import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -21,17 +20,18 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
 /**
- * `Качване в автобуса` — marking who boarded. Scope: logistics:boarding.
+ * `Качване в автобус` — marking who boarded (`logistics:boarding` for their
+ * coach, `logistics:admin` for every coach).
  *
  * Resolution of spec Q14: this screen and `В автобуса` (InBusPage.tsx) run on
  * the same coach-assigned population but exist for different jobs — this one
  * is the boarding stamp, the other settles transport payment. Kept genuinely
  * distinct rather than collapsed into one screen.
  */
-export function BusBoardingPage() {
+export function BoardingPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
-  const buses = useBuses(eventId);
+  const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();
   // `POST …/boarding` requires `logistics:boarding` exactly
@@ -48,8 +48,6 @@ export function BusBoardingPage() {
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId);
 
   // Only participants actually on a coach appear on this screen.
   const onCoach = useMemo(
@@ -129,10 +127,17 @@ export function BusBoardingPage() {
       accessorFn: (r) => r.guardian?.name ?? null,
       cell: ({ row }) => row.original.guardian?.name ?? "—",
     },
-    actionsColumn,
   ];
 
-  if (view.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (view.isLoading || buses.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (notAssigned) {
+    return (
+      <div>
+        <PageTitle>Качване в автобус</PageTitle>
+        <p className="mt-4 text-muted-foreground">{NOT_ASSIGNED_MESSAGE}</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -187,20 +192,22 @@ export function BusBoardingPage() {
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
         onClear={() => setFilters({})}
       >
-        <select
-          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-          value={filters.busId ?? ""}
-          onChange={(e) =>
-            setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
-          }
-        >
-          <option value="">Всички автобуси</option>
-          {(buses.data ?? []).map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        {isEscort ? null : (
+          <select
+            className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+            value={filters.busId ?? ""}
+            onChange={(e) =>
+              setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
+            }
+          >
+            <option value="">Всички автобуси</option>
+            {(buses.data ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="rounded-md border border-input bg-background px-2 py-2 text-sm"
@@ -223,7 +230,6 @@ export function BusBoardingPage() {
           r.logistics.boardedAt !== null ? "bg-success/10" : "bg-destructive/10"
         }
       />
-      {participantActionSheets}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import type {
   TravelGroupDto,
   ArrivalStatus,
   CallStatus,
+  EscortCandidateDto,
   PaymentField,
 } from "@/core/entities/accommodation";
 
@@ -47,6 +48,12 @@ export interface AccommodationGateway {
   updateBus(eventId: string, busId: string, input: Partial<BusInput>): Promise<BusDto>;
   /** 409 while passengers are still assigned to the coach. */
   deleteBus(eventId: string, busId: string): Promise<void>;
+  /** Replace a coach's escorts; 409 when one already escorts another coach. */
+  setBusEscorts(eventId: string, busId: string, subjects: string[]): Promise<BusDto>;
+  /** Accounts holding `logistics:boarding`. */
+  listEscortCandidates(): Promise<EscortCandidateDto[]>;
+  /** Put a participant on a coach by hand (pinned), or take them off (`null`). */
+  assignBus(eventId: string, registrationId: string, busId: string | null): Promise<void>;
   listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
 
   /** All hotels' board in one call (admin scope). */

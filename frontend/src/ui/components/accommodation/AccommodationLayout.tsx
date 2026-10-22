@@ -28,7 +28,6 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   canManageAccommodation,
   canManageArrivals,
-  canManageBoarding,
   canManageRooms,
   canSeeAccommodation,
 } from "./scopes";
@@ -309,26 +308,6 @@ export function AccommodationLayout() {
               to: "/accommodation/$eventSlug/rooms/$eventHotelId",
               params: { eventSlug, eventHotelId: h.id },
             })),
-          },
-        ] satisfies NavEntry[])
-      : []),
-    ...(canManageBoarding(p)
-      ? ([
-          {
-            kind: "group",
-            label: "Автобуси",
-            items: [
-              {
-                label: "Качване в автобуса",
-                to: "/accommodation/$eventSlug/bus-boarding",
-                params: { eventSlug },
-              },
-              {
-                label: "В автобуса",
-                to: "/accommodation/$eventSlug/in-bus",
-                params: { eventSlug },
-              },
-            ],
           },
         ] satisfies NavEntry[])
       : []),

@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { Bus, MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useDeleteBus, useEventBuses } from "@/application/accommodation";
-import { useMe } from "@/application/me";
 import {
   useDeleteTransportOption,
   useTransportOptions,
@@ -13,10 +11,6 @@ import {
   type OrganizedTransportationType,
   type TransportOptionGroupDto,
 } from "@/core/entities";
-import type { BusDto } from "@/core/entities/accommodation";
-import { formatDateTime } from "@/lib/datetime";
-import { canManageBuses } from "@/ui/components/accommodation/scopes";
-import { BusFormDialog } from "@/ui/components/admin/BusFormDialog";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { TransportOptionGroupDialog } from "@/ui/components/admin/TransportOptionGroupDialog";
 import { Badge } from "@/ui/components/ui/badge";
@@ -29,43 +23,25 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/ui/components/ui/table";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 type GroupDialogState =
   | { open: false }
   | { open: true; route: OrganizedTransportationType; group: TransportOptionGroupDto | null };
 
-type BusDialogState =
-  | { open: false }
-  | { open: true; route: OrganizedTransportationType; bus: BusDto | null };
-
 /**
  * Per-event transport configuration: the questions each organised route asks
  * during registration (stops, arrival windows, directions — whatever this
- * edition needs) and the coaches the ops team seats people on.
+ * edition needs). The coaches live in the Logistics module (`/logistics`).
  */
 export function EventTransportPage() {
   const { eventId } = useScopedEvent();
-  const me = useMe();
-  const mayManageBuses = canManageBuses(me.data);
 
   const groups = useTransportOptions(eventId || undefined);
-  const buses = useEventBuses(eventId, mayManageBuses);
   const deleteGroup = useDeleteTransportOption(eventId);
-  const deleteBus = useDeleteBus(eventId);
 
   const [groupDialog, setGroupDialog] = useState<GroupDialogState>({ open: false });
-  const [busDialog, setBusDialog] = useState<BusDialogState>({ open: false });
   const [groupToDelete, setGroupToDelete] = useState<TransportOptionGroupDto | null>(null);
-  const [busToDelete, setBusToDelete] = useState<BusDto | null>(null);
 
   const groupsFor = (route: OrganizedTransportationType) =>
     (groups.data ?? []).filter((g) => g.transportationType === route);
@@ -141,84 +117,6 @@ export function EventTransportPage() {
         );
       })}
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Bus className="h-4 w-4" /> Автобуси
-          </CardTitle>
-          <Button
-            size="sm"
-            disabled={!eventId || !mayManageBuses}
-            onClick={() => setBusDialog({ open: true, route: "organized_sofia", bus: null })}
-          >
-            <Plus className="mr-1 h-4 w-4" /> Добави автобус
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {!mayManageBuses ? (
-            <p className="text-sm text-muted-foreground">
-              За управление на автобусите е необходимо разрешение <code>logistics:admin</code>.
-            </p>
-          ) : buses.isLoading ? (
-            <Skeleton className="h-16 w-full" />
-          ) : (buses.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Все още няма автобуси. Добавете превозните средства, с които екипът
-              ще превозва участниците.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Име</TableHead>
-                    <TableHead>Маршрут</TableHead>
-                    <TableHead>Превозвач</TableHead>
-                    <TableHead className="text-right">Капацитет</TableHead>
-                    <TableHead>Отпътуване</TableHead>
-                    <TableHead className="w-10" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(buses.data ?? []).map((bus) => (
-                    <TableRow key={bus.id}>
-                      <TableCell className="font-medium">{bus.name}</TableCell>
-                      <TableCell>
-                        {bus.transportationType === "personal"
-                          ? "—"
-                          : TRANSPORT_ROUTE_LABELS[bus.transportationType]}
-                      </TableCell>
-                      <TableCell>{bus.operator ?? "—"}</TableCell>
-                      <TableCell className="text-right">{bus.capacity ?? "—"}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {[bus.departurePoint, bus.departsAt ? formatDateTime(bus.departsAt) : null]
-                          .filter(Boolean)
-                          .join(" · ") || "—"}
-                      </TableCell>
-                      <TableCell>
-                        <RowMenu
-                          onEdit={() =>
-                            setBusDialog({
-                              open: true,
-                              route:
-                                bus.transportationType === "personal"
-                                  ? "organized_sofia"
-                                  : bus.transportationType,
-                              bus,
-                            })
-                          }
-                          onDelete={() => setBusToDelete(bus)}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
       {groupDialog.open ? (
         <TransportOptionGroupDialog
           open
@@ -227,15 +125,6 @@ export function EventTransportPage() {
           route={groupDialog.route}
           group={groupDialog.group}
           nextSortOrder={nextSortOrderFor(groupDialog.route)}
-        />
-      ) : null}
-      {busDialog.open ? (
-        <BusFormDialog
-          open
-          onOpenChange={(open) => !open && setBusDialog({ open: false })}
-          eventId={eventId}
-          route={busDialog.route}
-          bus={busDialog.bus}
         />
       ) : null}
 
@@ -251,22 +140,6 @@ export function EventTransportPage() {
             onSuccess: () => {
               toast.success("Въпросът е изтрит");
               setGroupToDelete(null);
-            },
-          });
-        }}
-      />
-      <ConfirmDialog
-        open={busToDelete != null}
-        onOpenChange={(open) => !open && setBusToDelete(null)}
-        title={`Изтриване на автобус „${busToDelete?.name}“?`}
-        description="Автобусът не може да бъде изтрит, докато има разпределени към него пътници."
-        loading={deleteBus.isPending}
-        onConfirm={() => {
-          if (!busToDelete) return;
-          deleteBus.mutate(busToDelete.id, {
-            onSuccess: () => {
-              toast.success("Автобусът е изтрит");
-              setBusToDelete(null);
             },
           });
         }}

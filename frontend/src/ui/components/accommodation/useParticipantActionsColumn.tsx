@@ -4,8 +4,8 @@ import { ActionsCell } from "./ActionsCell";
 import { useParticipantSheets } from "./useParticipantSheets";
 
 /**
- * The ДЕЙСТВИЯ column (Task 19) on the four row screens (RegistryPage,
- * ParticipantsPage, BusBoardingPage, InBusPage), wired to the shared
+ * The ДЕЙСТВИЯ column (Task 19) on the desk row screens (RegistryPage,
+ * ParticipantsPage), wired to the shared
  * `useParticipantSheets`. Opt-in (`{ withNote: true }`): the Коментар button +
  * its staff-note dialog, gated on `canWriteStaffNote` independently of the
  * other two buttons. Off by default so the bus screens keep their compact

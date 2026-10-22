@@ -139,6 +139,16 @@ export interface BusDto {
   transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
   departurePoint: string | null;
   departsAt: string | null;
+  /** Logto subjects of the coach's escorts (`logistics:boarding`). */
+  escortSubjects: string[];
+}
+
+/** An account that can escort a coach (holds `logistics:boarding`). */
+export interface EscortCandidateDto {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  username: string | null;
 }
 
 export interface BusInput {

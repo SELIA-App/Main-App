@@ -19,7 +19,10 @@ import type { OperationalParticipantLogistics } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
-import { canManageAccommodation, canManageBuses } from "@/ui/components/accommodation/scopes";
+import {
+  canManageAccommodation,
+  canManageBoarding,
+} from "@/ui/components/accommodation/scopes";
 import { qk } from "./queryKeys";
 
 /**
@@ -198,11 +201,12 @@ export interface BusSummary {
  * The event's coaches, scope-aware for the same reason {@link useEventHotels}
  * is: `GET /events/:eventId/buses`
  * (backend/src/http/routes/accommodation-routes.ts) requires
- * `logistics:admin` (escorts: task 08). The Registry (`accommodation:arrivals`,
+ * `logistics:admin` (every coach) or `logistics:boarding` (their own coach).
+ * The Registry (`accommodation:arrivals`,
  * the scope the registry desk is actually built for) would get a 403 and see
  * an empty coach menu, even though the legacy screen always had this filter.
  *
- * - Logistics admin (`logistics:admin`): keep the authoritative endpoint — it's
+ * - Logistics (`logistics:admin|boarding`): keep the authoritative endpoint — it's
  *   the only source that includes a coach with nobody assigned to it yet.
  * - Everyone else: derive the distinct `{ id, name }` pairs from the shared
  *   participants projection they already load for their own screens
@@ -220,7 +224,8 @@ export function useBuses(eventId: string): {
   error: unknown;
 } {
   const me = useMe();
-  const isAdmin = canManageBuses(me.data);
+  // An escort reads it too, and gets only the coach they escort.
+  const isAdmin = canManageBoarding(me.data);
   const knowsRole = me.isSuccess;
 
   const adminBuses = useQuery({
@@ -791,6 +796,46 @@ export function useDeleteBus(eventId: string) {
   return useMutation({
     mutationFn: (busId: string) => gateways.accommodation.deleteBus(eventId, busId),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+/** Replace a coach's escorts (`logistics:admin`). */
+export function useSetBusEscorts(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { busId: string; subjects: string[] }) =>
+      gateways.accommodation.setBusEscorts(eventId, vars.busId, vars.subjects),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+/** Accounts that can escort a coach (`logistics:admin`). */
+export function useEscortCandidates(enabled = true) {
+  return useQuery({
+    queryKey: qk.escortCandidates,
+    queryFn: () => gateways.accommodation.listEscortCandidates(),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/**
+ * Put participants on a coach by hand (pinned), or take them off with `null`.
+ * Several at once for the "move the selection" action; the list is refetched
+ * once when all are written.
+ */
+export function useAssignBus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { registrationIds: string[]; busId: string | null }) => {
+      for (const registrationId of vars.registrationIds) {
+        await gateways.accommodation.assignBus(eventId, registrationId, vars.busId);
+      }
+    },
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
     onError: reportMutationError,
   });
 }

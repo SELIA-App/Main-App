@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useBuses, useOperationalParticipants } from "@/application/accommodation";
+import { useOperationalParticipants } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
 import type {
   OperationalParticipantDto,
   PaymentStatus,
@@ -14,7 +15,6 @@ import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
 import { canWritePayment } from "@/ui/components/accommodation/scopes";
-import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -22,16 +22,17 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 
 /**
- * `В автобуса` — the conductor's payment desk. Scope: logistics:boarding.
+ * `В автобуса` — the escort records transport paid on the bus
+ * (`logistics:boarding` for their coach, `logistics:admin` for every coach).
  *
- * This is what distinguishes it from `Качване в автобуса` (BusBoardingPage.tsx,
+ * This is what distinguishes it from `Качване в автобус` (BoardingPage.tsx,
  * spec Q14): same coach-assigned rows, but the job here is settling transport
  * payment, not marking boarding.
  */
 export function InBusPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
-  const buses = useBuses(eventId);
+  const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const me = useMe();
   // `PATCH …/payment` accepts any accommodation:* or logistics:* permission
   // (accommodation-ops-routes.ts) — gate on the endpoint's
@@ -39,8 +40,6 @@ export function InBusPage() {
   // #2), so a bookmarked URL renders the control disabled instead of live.
   const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
   const [filters, setFilters] = useState<OpsFilters>({});
-  const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId);
 
   const onCoach = useMemo(
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
@@ -106,10 +105,17 @@ export function InBusPage() {
       accessorFn: (r) => r.hotel?.name ?? null,
       cell: ({ row }) => row.original.hotel?.name ?? "—",
     },
-    actionsColumn,
   ];
 
-  if (view.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (view.isLoading || buses.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (notAssigned) {
+    return (
+      <div>
+        <PageTitle>В автобуса</PageTitle>
+        <p className="mt-4 text-muted-foreground">{NOT_ASSIGNED_MESSAGE}</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -135,20 +141,22 @@ export function InBusPage() {
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
         onClear={() => setFilters({})}
       >
-        <select
-          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-          value={filters.busId ?? ""}
-          onChange={(e) =>
-            setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
-          }
-        >
-          <option value="">Всички автобуси</option>
-          {(buses.data ?? []).map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        {isEscort ? null : (
+          <select
+            className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+            value={filters.busId ?? ""}
+            onChange={(e) =>
+              setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
+            }
+          >
+            <option value="">Всички автобуси</option>
+            {(buses.data ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="rounded-md border border-input bg-background px-2 py-2 text-sm"
@@ -175,7 +183,6 @@ export function InBusPage() {
         rowKey={(r) => r.registration.id}
         rowTint={(r) => (r.logistics.boardedAt !== null ? "bg-success/10" : "")}
       />
-      {participantActionSheets}
     </div>
   );
 }
