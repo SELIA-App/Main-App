@@ -116,7 +116,7 @@ describe("listAuditLogFn", () => {
     expect(page.entries[0]).toMatchObject({
       module: "events",
       eventName: "К26",
-      objectName: "Конкурс 2026",
+      objectName: "К26",
     });
   });
 

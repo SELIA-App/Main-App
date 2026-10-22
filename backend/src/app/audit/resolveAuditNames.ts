@@ -200,7 +200,7 @@ export async function resolveAuditNames(
     category: (id) => categories.get(id)?.name,
     subcategory: (id) => subcategories.get(id)?.name,
     eventType: (id) => eventTypes.get(id)?.name,
-    event: (id) => events.get(id)?.name,
+    event: (id) => events.get(id)?.shortName,
     phase: (id) => phases.get(id)?.name,
     criterion: (id) => criteria.get(id)?.name,
     jury: (id) => {

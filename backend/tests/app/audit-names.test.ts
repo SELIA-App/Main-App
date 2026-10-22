@@ -196,7 +196,7 @@ describe("audit object names, one per kind", () => {
         route: "/events/:id",
         params: { id: "ev-1" },
       }),
-    ).toBe("Конкурс 2026");
+    ).toBe("К26");
     expect(
       await objectNameOf({
         method: "POST",
