@@ -17,6 +17,14 @@ _Avoid_: Group, profile
 A named set of participant fields (e.g. Personal, Travel) that a permission unlocks in the participant list. Holding several permissions shows the union of their groups.
 _Avoid_: Projection, view, column set
 
+**Portal**:
+The participants' app, on its own domain (`portal.…`): registering for an event, one's own registrations and profile.
+_Avoid_: Site, frontend
+
+**Backoffice**:
+The staff app, on its own domain (`backoffice.…`): every module together. The same login works on both apps; what one sees in the backoffice depends on one's permissions.
+_Avoid_: Admin, admin panel
+
 **Module**:
 A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
 _Avoid_: Section, app, tab

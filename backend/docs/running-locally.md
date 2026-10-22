@@ -150,7 +150,8 @@ profile so the deps-only dev workflow above is unaffected.
 ```bash
 # root .env (see .env.example): VITE_LOGTO_APP_ID, LOGTO_M2M_CLIENT_ID, LOGTO_M2M_CLIENT_SECRET
 docker compose --profile app up -d --build
-# → http://localhost:3000  (SPA)   http://localhost:3000/api/health
+# → http://portal.localhost:3000 and http://backoffice.localhost:3000  (SPA)
+#   http://localhost:3000/api/health
 ```
 
 The `app` service reaches Logto in-network (`LOGTO_ENDPOINT=http://logto:3001`)

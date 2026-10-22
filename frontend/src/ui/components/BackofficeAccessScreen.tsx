@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { subdomainHref } from "@/ui/hooks/useSubdomain";
 import {
   getAccessibleBackofficeModules,
   getBackofficeModule,
@@ -141,7 +142,7 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
           </Button>
           <Button asChild className="h-auto justify-between py-3">
             <a
-              href="https://portal.example.org/me"
+              href={subdomainHref("portal", "/me")}
               target="_blank"
               rel="noreferrer"
             >

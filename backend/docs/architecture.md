@@ -18,6 +18,16 @@ The service is already a well-layered monolith: a Hono/Bun API that co-ships the
 SPA, one Postgres database it owns, and Logto as the identity provider (source of
 truth for participant profiles, read on demand — never stored here).
 
+The one SPA serves **two apps on two domains**, told apart by the first label
+of the host name: the **portal** (`portal.…`: registration, `/me`) for
+participants and the **backoffice** (`backoffice.…`: the staff modules) — in
+production `portal.example.org` and `backoffice.example.org`, locally
+`portal.localhost:5180` and `backoffice.localhost:5180`. A host without either
+label is redirected to the portal, and a path that belongs to the other app is
+redirected to that app's start page (`SUBDOMAIN_CONFIGS` in
+`frontend/src/ui/router.tsx`). The API is the same for both, under `/api` on
+each domain.
+
 ## Decision
 
 1. **Stay a modular monolith for the shared core.** Registration, events,
