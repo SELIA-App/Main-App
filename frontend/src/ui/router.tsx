@@ -293,7 +293,7 @@ const eventExportsRoute = createRoute({
   component: EventExportsPage,
 });
 
-// Audit trail of write requests; gated on read:audit inside the page.
+// Audit trail of write requests; gated on system:admin / events:admin inside the page.
 const eventAuditLogRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "audit-log",

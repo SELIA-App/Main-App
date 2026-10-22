@@ -1,6 +1,6 @@
 # Permissions redesign — plan
 
-**Status:** Agreed, not implemented · **Date:** 2026-10-21
+**Status:** Being implemented ([build tasks](../../docs/tasks/permissions-redesign/README.md)) · **Date:** 2026-10-21
 
 Today's 14 Logto scopes grew by copying: `manage:events` covers event setup,
 schools, transport questions, all scoring configuration and score corrections;
@@ -12,8 +12,9 @@ certificate flags. This plan replaces them with permissions named
 [ADR 0001](../../docs/adr/0001-permissions-per-module-function.md); the
 vocabulary is in [GLOSSARY.md](../../GLOSSARY.md).
 
-Nothing here is enforced yet — [logto-setup.md](./logto-setup.md) still
-describes the live scopes and is rewritten when this ships.
+The permission names are enforced (build task 01); the behaviour changes land
+task by task. [logto-setup.md](./logto-setup.md) describes what the code
+enforces at any point.
 
 ## 1. Rules
 

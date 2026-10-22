@@ -21,7 +21,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
 /**
- * `Качване в автобуса` — marking who boarded. Scope: manage:boarding.
+ * `Качване в автобуса` — marking who boarded. Scope: logistics:boarding.
  *
  * Resolution of spec Q14: this screen and `В автобуса` (InBusPage.tsx) run on
  * the same coach-assigned population but exist for different jobs — this one
@@ -34,7 +34,7 @@ export function BusBoardingPage() {
   const buses = useBuses(eventId);
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();
-  // `POST …/boarding` requires `manage:boarding` exactly
+  // `POST …/boarding` requires `logistics:boarding` exactly
   // (accommodation-ops-routes.ts) — gate the toggle on it directly (Task 11
   // finding #2) rather than on however the operator reached this page, so a
   // bookmarked URL renders it disabled instead of live-and-403ing.

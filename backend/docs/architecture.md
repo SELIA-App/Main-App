@@ -87,7 +87,7 @@ The scoring module (`/scoring` in the SPA) is driven by two reads.
 (`startsAt ≤ now ≤ endsAt`, earliest start if several overlap), else the next
 one, else the last that ended — with that window state, the event's short name
 and the tabs (a juror's assignments; every category with criteria for an
-organizer with `manage:events`). `GET /events/:eventId/scoring-board?categoryId=
+scoring admin with `scoring:admin`). `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
 code and first name (Logto `givenName`), whether their work is turned in, the
 caller's own scores, the jury average total and the overall total; in a
@@ -102,8 +102,8 @@ keeping their draft/finished state, with `PUT
 
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
-authenticates the same Logto API-resource token and requires `manage:scores`
-(a juror) or `manage:events` (an organizer, who watches every participant).
+authenticates the same Logto API-resource token and requires `scoring:jury`
+(a juror) or `scoring:admin` (who watches every participant).
 The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
 signals among judges whose assignments overlap the participant's event,
 category/subcategory, and current phase — organizers get them all, with the
@@ -133,8 +133,8 @@ blank it. Migration `0018` gave existing events the first 10 characters of
 their name.
 
 Destructive event deletion is an explicit authorization exception: normal event
-administration uses `manage:events`, while `DELETE /events/:id` requires the
-separate `delete:events` scope. Its request body is validated by the same core
+administration uses `events:admin`, while `DELETE /events/:id` requires the
+separate `events:delete` permission. Its request body is validated by the same core
 Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
@@ -155,16 +155,15 @@ A subject is considered registered if it appears as either the participant or
 guardian subject on any registration, including cancelled registrations. Accounts
 holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
-client-side in the admin SPA and access requires `manage:events` or
-`manage:registrations`.
+client-side in the admin SPA and access requires `system:admin`.
 
-Organisers with `manage:registrations` may correct a registered participant's
+Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto
 subject; the profile remains in Logto and no local profile copy is written.
 
 The admin scoring page imports CSV scores through
-`POST /events/:eventId/scores/import` (`manage:scores`). The browser parses the
+`POST /events/:eventId/scores/import` (`scoring:admin`). The browser parses the
 file and sends only a selected participant-code column and score column for one
 automatic criterion. The backend synchronizes that category's template-backed
 criteria, resolves codes strictly among eligible registrations in the requested
@@ -197,7 +196,7 @@ value, so a field's previous value is the previous entry for the same target.
   (the change is already committed), so the trail is best-effort, not
   transactional.
 
-Read it via `GET /audit-log` (scope `read:audit`), newest first, filterable by
+Read it via `GET /audit-log` (`system:admin`, or `events:admin` with an `eventId` filter), newest first, filterable by
 `eventId`, `registrationId`, `actorSubject`, `action` (`METHOD route`,
 repeatable — any of them matches) and a `from` (inclusive) / `to` (exclusive)
 period, paged with `before`. `GET /audit-log/actors` (same scope) lists the
@@ -212,7 +211,7 @@ throw domain errors mapped to HTTP `409 Conflict`:
 
 1. **Events (`deleteEventFn`)**: Cannot be deleted if any registrations exist
    (`EventHasRegistrationsError`). Only empty events (0 participants) can be
-   deleted, requiring `delete:events` scope, exact name matching, and a 10–500
+   deleted, requiring the `events:delete` permission, exact name matching, and a 10–500
    character justification reason.
 2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if registrations
    exist (`CategoryHasRegistrationsError`).
@@ -235,10 +234,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
    Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
-   independent `manage:turn-in` scope read the minimal named roster at
+   `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the minimal named roster at
    `GET /events/:eventId/turn-ins` and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
-   it is enabled. Neither `manage:registrations` nor `manage:scores` grants this
+   it is enabled. Neither `events:admin` nor `scoring:jury` grants this
    write. Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
@@ -284,9 +283,9 @@ participant projection includes both current and cancelled attempts.
 Two staff flags on the registration back the admin console's Сертификати screen
 (`/admin/events/:slug/certificates`): `certificateWritten` (the certificate has
 been written) and `handwrittenCertificate` (it must be written by hand). Both are
-set through the staff edit `PATCH /registrations/:id` (`manage:registrations`),
+set through the staff edit `PATCH /registrations/:id` (`events:admin`),
 like `attended`. The screen's rank column is read from the category results
-endpoint, so it also needs `read:scores`.
+endpoint, so it also needs a results permission (`scoring:admin`, `scoring:coordinator`, `scoring:jury`).
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -358,7 +357,7 @@ field per group; the participant's answers are stored on the registration as
 `transportation_options` (`{ groupId: choice }`) and validated on every
 registration write by `checkTransportOptions` (missing required answer, choice
 not offered, answer for another route → 400 with per-group `issues`). Admins
-manage the groups under `manage:events` (`POST/PATCH/DELETE
+manage the groups under `events:admin` (`POST/PATCH/DELETE
 /events/:eventId/transport-options[/:groupId]`). Deleting a group leaves
 existing answers in place as orphans — staff still want to see what people
 said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
@@ -394,7 +393,7 @@ catalog, while `event_hotels` (capacity/order) and `rooms` (label/capacity) are
 per-event configuration. Nothing is copied implicitly: a new event starts with
 no event hotels unless the creator names a source event
 (`POST /events` `copyHotelsFromEventId`, which additionally needs
-`manage:accommodation`), or an accommodation admin later runs
+`accommodation:admin`), or an accommodation admin later runs
 `POST /events/:eventId/hotels/copy-from/:sourceEventId` (`copyEventHotelsFn`).
 Either path clones the source's hotels (capacity, position) and their rooms,
 remapping the new event-hotel ids — and only onto an event with no hotels yet
@@ -437,8 +436,8 @@ guards the read endpoints (see `docs/logto-setup.md`).
 
 - **Transport:** REST/JSON over HTTPS, `Bearer` token.
 - **Token:** OAuth2 client-credentials from the shared Logto tenant; audience =
-  the core API resource; scopes = least-privilege reads (`read:registrations`,
-  `read:scores`). Each satellite gets its **own** M2M app.
+  the core API resource; permissions = least-privilege reads (`service:read-registrations`,
+  `service:read-scores`). Each satellite gets its **own** M2M app.
 - **Direction:** satellites call the core (**pull**). The core never calls
   satellites — it stays ignorant of them, which is what keeps extensibility
   clean. If a satellite must _react_ to core changes, start by polling; add a

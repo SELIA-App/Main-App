@@ -56,7 +56,7 @@ export interface ParticipantDirectory {
   /** Bypasses any cached profile so registration checks see the latest data. */
   findByIdFresh?(subject: string): Promise<ParticipantProfile | null>;
   /**
-   * All users whose roles grant the given API scope (e.g. `manage:scores` to
+   * All users whose roles grant the given API scope (e.g. `scoring:jury` to
    * list judges). Resolved via the Management API's roles → scopes → users.
    */
   listByScope(scopeName: string): Promise<ParticipantProfile[]>;

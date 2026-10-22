@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
+import { assertAuditAccess } from "../../app/audit/auditAccess";
 import { listAuditActorsFn } from "../../app/audit/listAuditActorsFn";
 import { listAuditLogFn } from "../../app/audit/listAuditLogFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -7,7 +8,7 @@ import {
   listAuditActorsQuerySchema,
   listAuditLogQuerySchema,
 } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
   errors,
@@ -27,7 +28,7 @@ export function auditRoutes(dependencies: ServerDependencies) {
         tags: [Tags.audit],
         summary: "Browse the audit trail of write requests",
         description:
-          "Requires scope `read:audit`. Newest first. Every successful " +
+          "Requires `system:admin`, or `events:admin` with an `eventId` filter. Newest first. Every successful " +
           "authenticated write is recorded (self-service routes without their " +
           "body; staff profile corrections include changed fields). " +
           "Page with `before` = the previous page's `nextBefore`. " +
@@ -38,13 +39,16 @@ export function auditRoutes(dependencies: ServerDependencies) {
           200: jsonResponse("A page of entries", auditLogPageSchema),
           400: errors[400]("Invalid query parameters"),
           401: errors[401](),
-          403: errors[403](),
+          403: errors[403]("Missing permission, or no `eventId` without `system:admin`"),
         },
       }),
-      requireScopes("read:audit"),
+      requireAnyScope("system:admin", "events:admin"),
       validateQuery(listAuditLogQuerySchema, "Невалидни параметри за журнала"),
-      async (c) =>
-        c.json(await listAuditLogFn(c.req.valid("query"), dependencies)),
+      async (c) => {
+        const query = c.req.valid("query");
+        assertAuditAccess(c.get("principal"), query.eventId);
+        return c.json(await listAuditLogFn(query, dependencies));
+      },
     )
     .get(
       "/audit-log/actors",
@@ -52,7 +56,7 @@ export function auditRoutes(dependencies: ServerDependencies) {
         tags: [Tags.audit],
         summary: "List everyone who appears in the audit trail",
         description:
-          "Requires scope `read:audit`. Distinct actors (optionally of one " +
+          "Requires `system:admin`, or `events:admin` with an `eventId` filter. Distinct actors (optionally of one " +
           "event) with their Logto display names — the options for the " +
           "trail's `actorSubject` filter.",
         security: bearer,
@@ -60,15 +64,18 @@ export function auditRoutes(dependencies: ServerDependencies) {
           200: jsonResponse("The actors", auditActorsSchema),
           400: errors[400]("Invalid query parameters"),
           401: errors[401](),
-          403: errors[403](),
+          403: errors[403]("Missing permission, or no `eventId` without `system:admin`"),
         },
       }),
-      requireScopes("read:audit"),
+      requireAnyScope("system:admin", "events:admin"),
       validateQuery(
         listAuditActorsQuerySchema,
         "Невалидни параметри за журнала",
       ),
-      async (c) =>
-        c.json(await listAuditActorsFn(c.req.valid("query"), dependencies)),
+      async (c) => {
+        const query = c.req.valid("query");
+        assertAuditAccess(c.get("principal"), query.eventId);
+        return c.json(await listAuditActorsFn(query, dependencies));
+      },
     );
 }

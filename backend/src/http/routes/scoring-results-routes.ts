@@ -5,7 +5,7 @@ import {
   getSubcategoryResultsFn,
 } from "../../app/scoring/getCategoryResultsFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
   errors,
@@ -17,14 +17,20 @@ import { scopeResultsSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 /** Read scope for the results endpoints. */
-const readScope = "Requires scope `read:scores`.";
+const readScope =
+  "Requires `scoring:admin`, `scoring:coordinator`, `scoring:jury` or `service:read-scores`.";
 
 /**
  * Read-only scoring results: per-criterion averages, jury/external/total,
- * dense ranking and tie-inclusive top-N — all from the single scoring engine. Guarded by `read:scores`.
+ * dense ranking and tie-inclusive top-N — all from the single scoring engine. Guarded by `readScope`.
  */
 export function scoringResultsRoutes(dependencies: ServerDependencies) {
-  const view = requireScopes("read:scores");
+  const view = requireAnyScope(
+    "scoring:admin",
+    "scoring:coordinator",
+    "scoring:jury",
+    "service:read-scores",
+  );
 
   const resultsDeps = {
     registrationRepository: dependencies.registrationRepository,

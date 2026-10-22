@@ -6,7 +6,7 @@ import type {
 } from "../../entities";
 
 /**
- * Admin-edit body for `PATCH /registrations/:id` (requires `manage:registrations`).
+ * Admin-edit body for `PATCH /registrations/:id` (requires `events:admin`).
  * Creation requires the common registration fields, while update endpoints
  * deliberately accept nullable partial enrollment data for legacy/admin edits.
  */

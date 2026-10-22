@@ -16,7 +16,7 @@ export interface ScoringSocketData {
   subject: string;
   assignments: JuryAssignment[];
   /**
-   * An organizer (`manage:events`): sees every participant's presence and
+   * A scoring admin (`scoring:admin`): sees every participant's presence and
    * changes, with who is scoring and who changed what, but announces no
    * presence of their own unless an assignment covers the participant.
    */

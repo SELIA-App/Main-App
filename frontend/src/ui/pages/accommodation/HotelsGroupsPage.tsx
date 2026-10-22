@@ -56,7 +56,7 @@ const COLUMN =
 const COLUMN_HEADER =
   "flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2.5 lg:sticky lg:top-0 lg:z-10";
 
-/** Детайли / Редактирай on every chip; absent without `manage:registrations`. */
+/** Детайли / Редактирай on every chip; absent without `events:admin`. */
 type ChipActions = ComponentProps<typeof ParticipantChip>["actions"];
 
 /**
@@ -112,7 +112,7 @@ const NO_HOTEL_COLUMN = "Без настаняване";
  * group's menu also offers `Без настаняване`, which takes it out of its hotel
  * (`useUnplaceGroup`) rather than moving it.
  *
- * Scope: manage:accommodation, both for viewing the board and for moving a
+ * Scope: accommodation:admin, both for viewing the board and for moving a
  * group — the move control is gated on the same predicate for that reason.
  *
  * Spec §4.3 requires a column per hotel PLUS `Без настаняване` — the backend's

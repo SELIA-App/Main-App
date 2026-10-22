@@ -1,5 +1,5 @@
 /**
- * One recorded write request (`GET /audit-log`, scope `read:audit`). Mirrors
+ * One recorded write request (`GET /audit-log`, `system:admin` | `events:admin`). Mirrors
  * the backend's `AuditEntry` plus the directory-resolved `actorName`.
  * Timestamps are ISO strings, as JSON delivers them.
  */

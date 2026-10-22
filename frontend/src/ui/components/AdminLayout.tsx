@@ -1,8 +1,7 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Calendar, GraduationCap, Hotel, Layers, UserX } from "lucide-react";
-import { isAdmin, isOrganizer, useMe } from "@/application/me";
-import { canManageAccommodation } from "./accommodation/scopes";
+import { canAdministerSystem, isAdmin, useMe } from "@/application/me";
 import { useAuth } from "../hooks/useAuth";
 import { ModuleSidebarShell } from "./ModuleSidebarShell";
 import { BackofficeAccessScreen } from "./BackofficeAccessScreen";
@@ -32,26 +31,28 @@ const NAV: {
     label: "Типове събития",
     icon: Layers,
     match: (p) => p.startsWith("/admin/catalog"),
+    visible: canAdministerSystem,
   },
   {
     to: "/admin/empty-accounts",
     label: "Акаунти без регистрации",
     icon: UserX,
     match: (p) => p.startsWith("/admin/empty-accounts"),
+    visible: canAdministerSystem,
   },
   {
     to: "/admin/schools",
     label: "Училища",
     icon: GraduationCap,
     match: (p) => p.startsWith("/admin/schools"),
-    visible: isOrganizer,
+    visible: canAdministerSystem,
   },
   {
     to: "/admin/hotels",
     label: "Хотели",
     icon: Hotel,
     match: (p) => p.startsWith("/admin/hotels"),
-    visible: canManageAccommodation,
+    visible: canAdministerSystem,
   },
 ];
 
@@ -61,9 +62,9 @@ export function AdminLayout() {
   const authorized = isAuthenticated && isAdmin(me.data);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isSchoolsPage = pathname.startsWith("/admin/schools");
-  const canManageSchools = isOrganizer(me.data);
+  const canManageSchools = canAdministerSystem(me.data);
   const isHotelsPage = pathname.startsWith("/admin/hotels");
-  const canManageHotels = canManageAccommodation(me.data);
+  const canManageHotels = canAdministerSystem(me.data);
   const accessScreen = isAuthLoading ? (
     <BackofficeAccessScreen state="loading" />
   ) : !isAuthenticated ? (

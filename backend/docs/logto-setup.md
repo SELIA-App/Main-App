@@ -81,122 +81,123 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   `GET /schools/cities`, and the caller's own data: `GET /me`,
   `GET /me/registrations`, `GET /me/profile`, `GET /me/participant-code`, and
   `GET /me/account/linking`.
-- **Scoped (roles required):** admins, operational staff and other services only — see below.
-  Specifically, administrative catalog templates (`GET /event-types`, `GET /event-types/:typeId/categories`,
-  `POST/PATCH/DELETE /event-types/*`, `POST /schools`, `PATCH /schools/:id`) require `manage:events`.
-  The all-event picker (`GET /admin/events`) accepts either `manage:events` or
-  `manage:turn-in`, so submission-desk staff can reach their dedicated page.
-  `GET /accounts/empty` is available to any principal with
-  `manage:events` or `manage:registrations`; it excludes subjects registered as
-  participants or guardians, including cancelled registrations, and all users
-  holding any Logto user role.
-  The scoring board (`GET /scoring/overview`,
-  `GET /events/:eventId/scoring-board`) accepts either `manage:scores` (a
-  juror: only their assigned scopes, only while the event runs) or
-  `manage:events` (an organizer: every category, any time).
+- **Permission-gated (roles required):** staff and other services only — see
+  the tables below. Permissions are named `<module>:<function>`
+  ([ADR 0001](../../docs/adr/0001-permissions-per-module-function.md)); the
+  full list lives in `src/core/permissions.ts`, and `requireScopes(...)` /
+  `requireAnyScope(...)` only accept names from it. The shared event picker
+  (`GET /admin/events`) accepts any staff permission.
 
 ### Accommodation & logistics: capability scoping, not row scoping
 
-The four operational views (admin / hotel / bus / admissioner) get **four
-separate scopes**, but **none of them is restricted to a particular hotel or
-coach**. A hotel account can read and edit rooms in *every* hotel of the event;
-the hotel selector in the UI is a filter, not a permission boundary. There is
-deliberately no user→hotel binding table.
+The accommodation desks (admin / reception / Registry) and the logistics
+permissions (admin / escort) are **not restricted to a particular hotel or
+coach** yet. A reception account can read and edit rooms in *every* hotel of
+the event; the hotel selector in the UI is a filter, not a permission boundary.
+(Scoping an escort to their own coach is planned — see
+[permissions-plan.md](./permissions-plan.md) §4.)
 
-What the scopes do separate is *capability*: a coach conductor cannot mark people
-arrived, an admissioner cannot rewrite rooms, and neither can run the placement
+What the permissions do separate is *capability*: an escort cannot mark people
+arrived, the Registry cannot rewrite rooms, and neither can run the placement
 algorithm. The one shared read is
-`GET /events/:eventId/accommodation/participants`, which all four roles reach via
+`GET /events/:eventId/accommodation/participants`, which every `accommodation:*`
+and `logistics:*` permission (and `service:read-accommodation`) reaches via
 `requireAnyScope(...)` (one-of) rather than `requireScopes(...)` (all-of) — the
 views render the same population with different columns.
 
 Some writes are intentionally shared, because more than one desk legitimately
-performs them: `…/attendance-intent`, `…/call-status` and `…/note` (admin,
-hotel, admissioner — any of `manage:accommodation`,
-`manage:accommodation:rooms`, `manage:arrivals`), and `…/payment` (admin,
-hotel, bus).
+performs them: `…/attendance-intent`, `…/call-status` and `…/note` (any of
+`accommodation:admin`, `accommodation:rooms`, `accommodation:arrivals`), and
+`…/payment` (those three plus `logistics:admin` and `logistics:boarding`).
 
 See `docs/accommodation-phase0.md` for the reasoning and the open questions.
 
 So a brand-new Logto user can browse events and register themselves immediately;
-you only assign roles to **admins** and **service** apps.
+you only assign roles to **staff** and **service** apps.
 
-## 2. Define scopes (permissions) on the API resource
+## 2. Define permissions on the API resource
 
-> A redesign of these scopes into `<module>:<function>` permissions is agreed but
-> not implemented — see [permissions-plan.md](./permissions-plan.md). The table
-> below is what the code enforces today.
+Create exactly these permissions on the API resource. This table equals
+`PERMISSIONS` in `src/core/permissions.ts` (a test keeps them equal).
 
-| Scope | Grants |
+| Permission | Grants |
 |---|---|
-| `read:registrations` | Read registrations over M2M (other services / admin). |
-| `read:scores` | Read a registration's score (judges / M2M). |
-| `manage:events` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `manage:accommodation`); administer categories and per-event transport option groups; list all events; list empty accounts (`GET /accounts/empty`, one-of with `manage:registrations`); in the scoring module, open every category's board with all jurors' scores (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`, one-of with `manage:scores`), watch live presence and changes on `/ws/scoring`, and correct a juror's existing scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`). Does **not** allow permanent event deletion. |
-| `delete:events` | Delete an empty event (0 participants) with name confirmation. |
-| `manage:registrations` | Browse event participants (`GET /events/:eventId/participants`), export them to Excel (`GET /events/:eventId/export/participants[/schema]`), cancel registrations, edit registrations (`PATCH /registrations/:id`), and correct a participant's Logto personal details (`PATCH /registrations/:id/profile`); list empty accounts (`GET /accounts/empty`, one-of with `manage:events`). |
-| `manage:turn-in` | View the minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and set or clear a registration's server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). Independent of `manage:scores` and `manage:registrations`; also permits the all-event picker (`GET /admin/events`). |
-| `manage:scores` | Create/update scores while the event runs (auto-saved drafts and finishing), open the scoring board of an assigned category (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`, one-of with `manage:events`), mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with `manage:turn-in`), import one automatic criterion from CSV (`POST /events/:eventId/scores/import`), and connect to the ephemeral judge collaboration WebSocket at `/ws/scoring` (judges; organizers with `manage:events` may connect too, as watchers). |
-| `write:scores:external` | Ingest automatic scores over M2M (Git Gate / Moodle). |
-| `manage:accommodation` | Administer accommodation & logistics: hotel/room/coach inventory (incl. copying an event's hotels and rooms from another event, `POST /events/:eventId/hotels/copy-from/:sourceEventId`), travel groups, run and commit placement. |
-| `manage:accommodation:rooms` | Hotel reception: create rooms and set who sleeps in them. |
-| `manage:boarding` | Bus staff: mark participants aboard a coach. |
-| `manage:arrivals` | Admissioner desk: set arrival status and record badge handovers. |
-| `read:accommodation` | Read the accommodation projection (other services / read-only consumers). |
-| `read:audit` | Browse the audit trail of write requests (`GET /audit-log`) and list who appears in it (`GET /audit-log/actors`). |
+| `events:admin` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `accommodation:admin`); categories and subcategories (`POST /events/:eventId/categories`, `PATCH/DELETE /categories/:id`, subcategory writes); per-event transport option groups; browse event participants (`GET /events/:eventId/participants`) and export them (`GET/POST /events/:eventId/export/participants[/schema]`); edit registrations (`PATCH /registrations/:id`); cancel registrations (`POST /registrations/:id/cancel`, one-of with `accommodation:admin`); correct a participant's Logto personal details (`PATCH /registrations/:id/profile`, one-of with the accommodation desks); read one event's audit trail (`GET /audit-log[/actors]` with an `eventId` filter). Does **not** allow permanent event deletion. |
+| `events:delete` | Delete an empty event (0 participants) with name confirmation (`DELETE /events/:id`). |
+| `system:admin` | Event types and their template categories (`/event-types/**`); schools (`GET /schools/types`, `POST /schools`, `PATCH /schools/:id`); the global hotel catalog (`GET/POST /hotels`, `PATCH /hotels/:hotelId`); empty accounts (`GET /accounts/empty`); the whole audit trail (`GET /audit-log`, `GET /audit-log/actors`, any filter). |
+| `accommodation:admin` | Read the hotel catalog (`GET /hotels`); an event's hotels (`/events/:eventId/hotels/**`, incl. `copy-from`); travel groups; the accommodation board and placement runs (preview, run, commit, discard, `DELETE …/accommodation/placements/:travelGroupId`); everything the three desks can do; cancel registrations. |
+| `accommodation:rooms` | Reception: per-hotel board and rooms, create/edit/delete rooms and set who sleeps in them; move a travel group to another hotel (`PATCH …/accommodation/placements/:travelGroupId`); attendance intent, call status, note, payment; correct personal details. |
+| `accommodation:arrivals` | Registry: record arrival and badge handover (`POST …/arrival`, `POST …/badge`); attendance intent, call status, note, payment; correct personal details. |
+| `logistics:admin` | Coaches (`/events/:eventId/buses/**`) and who sits in which (`PATCH …/participants/:registrationId/bus`); mark boarding; payment. |
+| `logistics:boarding` | Bus escort: list the event's coaches (`GET /events/:eventId/buses`), mark participants aboard (`POST …/boarding`), payment. |
+| `scoring:admin` | Phases, criteria, scoring config, jury assignments (incl. `GET /judges`), copying scoring setup, participant groups; correct a juror's scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`); open every category's scoring board (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`) and watch `/ws/scoring`; CSV import (`POST /events/:eventId/scores/import`); results; turn-in. |
+| `scoring:jury` | Create/update scores while the event runs (auto-saved drafts and finishing); open the scoring board of an assigned category; mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with the turn-in desk); results; connect to `/ws/scoring`. Listed by `GET /judges`. |
+| `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); the scoring board; results; turn-in roster and marker. |
+| `scoring:turn-in` | The minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
+| `scoring:certificates` | Reserved for the certificates page (not yet enforced by any route). |
+| `service:read-registrations` | M2M: read registrations (`GET /registrations/:id`, `GET /events/:eventId/registrations`). |
+| `service:read-scores` | M2M: read results (`…/categories/:id/results`, `…/subcategories/:id/results`, also open to `scoring:admin|coordinator|jury`). |
+| `service:read-accommodation` | M2M: read the accommodation projection (`GET /events/:eventId/accommodation/participants`). |
+| `service:ingest-scores` | M2M: ingest automatic scores (Git Gate) (`POST /events/:eventId/scores/ingest`). |
 
-(Reading events requires an authenticated principal — no special administrative scope is needed.)
+(Reading events requires an authenticated principal — no special administrative permission is needed.)
 
 Authentication is **global and default-deny**: one middleware verifies the
 token once, then a gate rejects any route that is not on an explicit public
-allowlist unless a principal was resolved (401). Scoped routes then check the
-token's `scope` claim (`requireScopes(...)`) and self-registration uses
-`requireUser()` (any user); the public catalog is reachable because it is on
-the allowlist. So a newly-added route is protected unless it is deliberately
-listed as public. All in `src/http/middleware/auth-middleware.ts`
-(`createAuthentication`, `createAuthGate`, `requireScopes`, `requireUser`).
-The separate `/ws/scoring` upgrade performs the equivalent token verification
-and accepts `manage:scores` (a juror) or `manage:events` (an organizer, who
-watches every participant) before accepting a socket; the browser passes the
-API-resource access token in the `selia-scoring` WebSocket subprotocol handshake.
+allowlist unless a principal was resolved (401). Permission-gated routes then
+check the token's `scope` claim (`requireScopes(...)` — all of,
+`requireAnyScope(...)` — one of) and self-registration uses `requireUser()`
+(any user); the public catalog is reachable because it is on the allowlist. So
+a newly-added route is protected unless it is deliberately listed as public.
+All in `src/http/middleware/auth-middleware.ts` (`createAuthentication`,
+`createAuthGate`, `requireScopes`, `requireAnyScope`, `requireUser`). The
+separate `/ws/scoring` upgrade performs the equivalent token verification and
+accepts `scoring:jury` (a juror) or `scoring:admin` (who watches every
+participant) before accepting a socket; the browser passes the API-resource
+access token in the `selia-scoring` WebSocket subprotocol handshake.
 
-## 3. Roles → scope mapping
+## 3. Roles → permission mapping
 
 Only these need roles (participants need none):
 
-| Role | Scopes |
+| Role | Permissions |
 |---|---|
-| Organizer / Admin | `manage:events`, `manage:registrations`, `manage:turn-in`, `manage:scores`, `manage:accommodation`, `read:audit` (+ `read:registrations`, `read:scores`, `read:accommodation` if desired) |
-| Event deletion administrator | Every scope assigned to Organizer / Admin, plus `delete:events`. |
-| Judge | `read:registrations`, `read:scores`, `manage:scores` |
-| Work-submission desk | `manage:turn-in` |
-| Hotel reception | `manage:accommodation:rooms` |
-| Bus staff | `manage:boarding` |
-| Admissioner (arrivals desk) | `manage:arrivals` |
-| Service consumer (other microservice, M2M) | `read:registrations`, `read:scores`, `read:accommodation` |
-| Automatic scoring service (Git Gate / Moodle, M2M) | `write:scores:external` |
+| Организатор | `events:admin`, `system:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` |
+| Организатор (изтриване) | Every permission of Организатор, plus `events:delete` |
+| Админ настаняване | `accommodation:admin` |
+| Рецепция | `accommodation:rooms` |
+| Регистратура | `accommodation:arrivals` |
+| Админ логистика | `logistics:admin` |
+| Придружител автобус | `logistics:boarding` |
+| Админ оценяване | `scoring:admin` |
+| Жури | `scoring:jury` |
+| Координатор | `scoring:coordinator` |
+| Предадени работи | `scoring:turn-in` |
+| Сертификати | `scoring:certificates` |
+| Service consumer (other microservice, M2M) | `service:read-registrations`, `service:read-scores`, `service:read-accommodation` |
+| Git Gate (M2M) | `service:ingest-scores` |
 
-The three operational roles are expected to be **shared accounts** (one login per
-desk, as the legacy system used), but nothing in the model assumes it — assigning
-the same role to individual staff users works unchanged and gives better audit
-trails, since every write is recorded in the audit log with the acting subject
-(see "Audit trail" in [architecture.md](./architecture.md)).
+The desk roles may be **shared accounts** (one login per desk, as the legacy
+system used) or personal ones — nothing in the model assumes either, and
+personal accounts give better audit trails, since every write is recorded in
+the audit log with the acting subject (see "Audit trail" in
+[architecture.md](./architecture.md)).
 
-Assign the admin role to your organizers in the Logto console. The mapping lives
-in Logto, not in code.
+Assign the roles in the Logto console. The mapping lives in Logto, not in code;
+the service checks permissions only, never role names.
 
 ### Permanent event deletion
 
 `DELETE /events/:id` is deliberately **not** part of normal event management.
-The route requires `delete:events`, while create/update and normal event
-configuration remain under `manage:events`. The currently configured Logto user
-role for deletion carries the regular administrator scopes plus `delete:events`;
-the ordinary Organizer / Admin role must not receive that additional scope. The
-role's display name is a Logto-console choice — the stable contract enforced by
-the application is the `delete:events` scope.
+The route requires `events:delete`, while create/update and normal event
+configuration remain under `events:admin`. The Logto role for deletion carries
+the Организатор permissions plus `events:delete`; the ordinary Организатор role
+must not receive it. The role's display name is a Logto-console choice — the
+stable contract enforced by the application is the `events:delete` permission.
 
 The deletion action is intentionally hidden from the events list and appears
 only in an event's **Settings → Опасна зона** for a principal whose token has
-`delete:events`. Before the API accepts the request, the caller must submit the
+`events:delete`. Before the API accepts the request, the caller must submit the
 exact current event name and a trimmed deletion reason of 10–500 characters.
 The backend checks both values itself; hiding the UI is only an additional
 usability safeguard. The reason is not stored on any domain row, but the
@@ -206,17 +207,18 @@ like every other successful write.
 To configure another environment or a new deletion administrator in Logto:
 
 1. Open **API resources** and select the registration API resource.
-2. Ensure the `delete:events` permission exists.
-3. Create or update a **User** role containing every needed administrator scope
-   plus `delete:events`.
-4. Assign that role only to approved people; do not add `delete:events` to the
-   ordinary Organizer / Admin role.
+2. Ensure the `events:delete` permission exists.
+3. Create or update a **User** role containing the Организатор permissions
+   plus `events:delete`.
+4. Assign that role only to approved people; do not add `events:delete` to the
+   ordinary Организатор role.
 5. Sign out and sign in again so the user's access token carries the updated
-   scope.
+   permission.
 
-The frontend requests `delete:events` with the other registration API scopes,
-but a request does not grant a permission: the Logto role assignment controls
-which scopes appear in the token.
+The frontend requests `events:delete` with the other staff permissions
+(`frontend/src/infrastructure/auth/logtoConfig.ts`), but a request does not
+grant a permission: the Logto role assignment controls which permissions
+appear in the token.
 
 ## 4. Applications
 
@@ -230,7 +232,7 @@ which scopes appear in the token.
   empty-accounts listing of user profiles, creation times and role memberships).
   It obtains its own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
   Other microservices that call this service's read endpoints use their **own**
-  M2M apps, granted `read:registrations` / `read:scores` on this API resource.
+  M2M apps, granted `service:read-registrations` / `service:read-scores` on this API resource.
 
 ### Consuming participant data (ownership)
 

@@ -574,7 +574,7 @@ export const updateRegistrationSchema = registrationFormBaseSchema
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 
-/** Dedicated work-submission toggle; guarded by `manage:turn-in`. */
+/** Dedicated work-submission toggle; guarded by the `scoring:turn-in` desk. */
 export const setTurnedInSchema = z.object({
   turnedIn: z.boolean(),
 });

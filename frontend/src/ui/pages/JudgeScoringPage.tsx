@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { canScore, isOrganizer, useMe } from "@/application/me";
+import { canViewScoringBoard, isScoringAdmin, useMe } from "@/application/me";
 import {
   useMarkTurnedIn,
   useScoringBoard,
@@ -71,17 +71,17 @@ function windowReason(overview: ScoringOverview): string {
 /**
  * The scoring module's main screen: the running event's categories as tabs
  * and, per tab, every participant with code, first name and scores. Jurors
- * score from here while the event runs; organizers (`manage:events`) review
+ * score from here while the event runs; scoring admins (`scoring:admin`) review
  * every juror's scores and correct them at any time.
  */
 export function JudgeScoringPage() {
   const me = useMe();
-  const allowed = canScore(me.data) || isOrganizer(me.data);
+  const allowed = canViewScoringBoard(me.data);
   const overview = useScoringOverview(allowed);
   const realtime = useScoringRealtime(allowed, {
-    organizer: isOrganizer(me.data),
+    organizer: isScoringAdmin(me.data),
   });
-  const judges = useJudges(isOrganizer(me.data));
+  const judges = useJudges(isScoringAdmin(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
   const search = useSearch({ strict: false }) as ScoringSearch;

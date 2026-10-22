@@ -7,7 +7,7 @@ import {
 } from "../../app/registration/turnInFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { registrationSchema, setTurnedInSchema } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -27,7 +27,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.turnIn],
         summary: "List participants and their work-submission state",
         description:
-          "Minimal active-participant roster for the submission desk. Requires scope `manage:turn-in`.",
+          "Minimal active-participant roster for the submission desk. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -40,7 +40,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:turn-in"),
+      requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
       async (c) => {
         const participants = await listTurnInParticipantsFn(
           c.req.param("eventId"),
@@ -58,7 +58,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.turnIn],
         summary: "Set a registration's work-submission state",
         description:
-          "Sets the submission timestamp to the server time, or clears it. Requires scope `manage:turn-in`.",
+          "Sets the submission timestamp to the server time, or clears it. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("id", "Registration id.")],
         responses: {
@@ -74,7 +74,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Cancelled registrations cannot be edited"),
         },
       }),
-      requireScopes("manage:turn-in"),
+      requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
       validateJson(setTurnedInSchema, "Невалидна стойност за предадена работа"),
       async (c) => {
         const registration = await setRegistrationTurnedInFn(

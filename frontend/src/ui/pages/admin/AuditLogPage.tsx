@@ -92,13 +92,13 @@ function matchesAuditSearch(
 
 /**
  * `Дневник на действията` — the event's audit trail (`GET /audit-log`,
- * scope `read:audit`), newest first, paged with Зареди още. The participant,
+ * `system:admin`, or `events:admin` for one event), newest first, paged with Зареди още. The participant,
  * actor, action and period filters run on the server (so they cover the whole
  * trail); the free-text search is client-side over the loaded pages, with
  * automatic background fetching of older ones.
  *
  * Participant names are resolved from `useEventParticipants` (the admin
- * participants list, `manage:registrations`) — the same cached query the
+ * participants list, `events:admin`) — the same cached query the
  * Participants tab uses. Without that scope the column falls back to the
  * registration id rather than firing a request that would 403.
  */
@@ -243,7 +243,7 @@ export function AuditLogPage() {
   if (!mayRead) {
     return (
       <p className="text-sm text-muted-foreground">
-        Нямате достъп до историята на промените (изисква се `read:audit`).
+        Нямате достъп до историята на промените (изисква се `system:admin` или `events:admin`).
       </p>
     );
   }

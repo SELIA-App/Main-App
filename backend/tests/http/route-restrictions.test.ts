@@ -45,13 +45,13 @@ const tokenVerifier: TokenVerifier = {
       return { type: "user", subject: "user-1", scopes: [] };
     }
     if (token === "admin-token") {
-      return { type: "user", subject: "admin-1", scopes: ["manage:events"] };
+      return { type: "user", subject: "admin-1", scopes: ["events:admin", "system:admin"] };
     }
     if (token === "service-token") {
       return {
         type: "service",
         subject: "svc-1",
-        scopes: ["manage:events"],
+        scopes: ["events:admin", "system:admin"],
         clientId: "svc-app",
       };
     }
@@ -314,12 +314,12 @@ describe("Public route restrictions & access tiers", () => {
   });
 
   describe("Negative tests: Scope & principal type enforcement (403 Forbidden)", () => {
-    test("GET /api/event-types returns 403 for participant without manage:events scope", async () => {
+    test("GET /api/event-types returns 403 for participant without system:admin", async () => {
       const res = await app.request("/api/event-types", bearer("participant-token"));
       expect(res.status).toBe(403);
     });
 
-    test("GET /api/event-types/:typeId/categories returns 403 for participant without manage:events scope", async () => {
+    test("GET /api/event-types/:typeId/categories returns 403 for participant without system:admin", async () => {
       const res = await app.request(
         `/api/event-types/${TYPE_ID}/categories`,
         bearer("participant-token"),
@@ -412,14 +412,14 @@ describe("Public route restrictions & access tiers", () => {
       expect(data.name).toBe("Тестова Компания ООД");
     });
 
-    test("GET /api/event-types returns 200 for admin with manage:events scope", async () => {
+    test("GET /api/event-types returns 200 for admin with system:admin", async () => {
       const res = await app.request("/api/event-types", bearer("admin-token"));
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data).toHaveProperty("eventTypes");
     });
 
-    test("GET /api/event-types/:typeId/categories returns 200 for admin with manage:events scope", async () => {
+    test("GET /api/event-types/:typeId/categories returns 200 for admin with system:admin", async () => {
       const res = await app.request(
         `/api/event-types/${TYPE_ID}/categories`,
         bearer("admin-token"),

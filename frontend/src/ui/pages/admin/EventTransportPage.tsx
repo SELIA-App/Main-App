@@ -15,7 +15,7 @@ import {
 } from "@/core/entities";
 import type { BusDto } from "@/core/entities/accommodation";
 import { formatDateTime } from "@/lib/datetime";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { canManageBuses } from "@/ui/components/accommodation/scopes";
 import { BusFormDialog } from "@/ui/components/admin/BusFormDialog";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { TransportOptionGroupDialog } from "@/ui/components/admin/TransportOptionGroupDialog";
@@ -55,10 +55,10 @@ type BusDialogState =
 export function EventTransportPage() {
   const { eventId } = useScopedEvent();
   const me = useMe();
-  const canManageBuses = canManageAccommodation(me.data);
+  const mayManageBuses = canManageBuses(me.data);
 
   const groups = useTransportOptions(eventId || undefined);
-  const buses = useEventBuses(eventId, canManageBuses);
+  const buses = useEventBuses(eventId, mayManageBuses);
   const deleteGroup = useDeleteTransportOption(eventId);
   const deleteBus = useDeleteBus(eventId);
 
@@ -148,16 +148,16 @@ export function EventTransportPage() {
           </CardTitle>
           <Button
             size="sm"
-            disabled={!eventId || !canManageBuses}
+            disabled={!eventId || !mayManageBuses}
             onClick={() => setBusDialog({ open: true, route: "organized_sofia", bus: null })}
           >
             <Plus className="mr-1 h-4 w-4" /> Добави автобус
           </Button>
         </CardHeader>
         <CardContent>
-          {!canManageBuses ? (
+          {!mayManageBuses ? (
             <p className="text-sm text-muted-foreground">
-              За управление на автобусите е необходимо разрешение <code>manage:accommodation</code>.
+              За управление на автобусите е необходимо разрешение <code>logistics:admin</code>.
             </p>
           ) : buses.isLoading ? (
             <Skeleton className="h-16 w-full" />

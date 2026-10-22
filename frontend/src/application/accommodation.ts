@@ -19,7 +19,7 @@ import type { OperationalParticipantLogistics } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { canManageAccommodation, canManageBuses } from "@/ui/components/accommodation/scopes";
 import { qk } from "./queryKeys";
 
 /**
@@ -69,12 +69,12 @@ export interface EventHotelSummary {
  * Scope-aware because there is no operational-scoped endpoint that lists an
  * event's hotels: both `GET /hotels` and `GET /events/:eventId/hotels`
  * (backend/src/http/routes/accommodation-routes.ts) require
- * `manage:accommodation` — admin only. A hotel-desk/bus/registry principal
+ * `accommodation:admin` (the catalog also `system:admin`). A hotel-desk/bus/registry principal
  * (holding one of the other three operational scopes) would get a 403 from
  * both and see an empty hotel menu, even though their own per-hotel
  * board/room endpoints work fine.
  *
- * - Admin (`manage:accommodation`): unchanged — join the two admin endpoints
+ * - Admin (`accommodation:admin`): unchanged — join the two admin endpoints
  *   for names. This is the authoritative source and the only one that
  *   includes hotels with zero participants.
  * - Everyone else: reconstruct the hotel list from the shared participants
@@ -198,11 +198,11 @@ export interface BusSummary {
  * The event's coaches, scope-aware for the same reason {@link useEventHotels}
  * is: `GET /events/:eventId/buses`
  * (backend/src/http/routes/accommodation-routes.ts) requires
- * `manage:accommodation` — admin only. The admissioner (`manage:arrivals`,
+ * `logistics:admin` (escorts: task 08). The Registry (`accommodation:arrivals`,
  * the scope the registry desk is actually built for) would get a 403 and see
  * an empty coach menu, even though the legacy screen always had this filter.
  *
- * - Admin (`manage:accommodation`): keep the authoritative endpoint — it's
+ * - Logistics admin (`logistics:admin`): keep the authoritative endpoint — it's
  *   the only source that includes a coach with nobody assigned to it yet.
  * - Everyone else: derive the distinct `{ id, name }` pairs from the shared
  *   participants projection they already load for their own screens
@@ -220,7 +220,7 @@ export function useBuses(eventId: string): {
   error: unknown;
 } {
   const me = useMe();
-  const isAdmin = canManageAccommodation(me.data);
+  const isAdmin = canManageBuses(me.data);
   const knowsRole = me.isSuccess;
 
   const adminBuses = useQuery({
@@ -479,7 +479,7 @@ export function useSetPayment(eventId: string) {
   });
 }
 
-/** All hotels' board for `Хотели и групи` (admin scope: manage:accommodation). */
+/** All hotels' board for `Хотели и групи` (admin scope: accommodation:admin). */
 export function useBoard(eventId: string) {
   return useQuery({
     queryKey: qk.accommodationBoard(eventId),
@@ -751,7 +751,7 @@ export function useCopyEventHotels(eventId: string) {
 // --- Coaches (admin inventory) ------------------------------------------------
 
 /**
- * The full coach rows for the admin Transport tab (`manage:accommodation`).
+ * The full coach rows for the admin Transport tab (`logistics:admin`).
  * Shares {@link useBuses}'s cache key — same endpoint, same data.
  */
 export function useEventBuses(eventId: string, enabled = true) {

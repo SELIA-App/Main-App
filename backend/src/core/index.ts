@@ -1,6 +1,9 @@
 // Errors
 export * from "./errors";
 
+// Permissions
+export * from "./permissions";
+
 // Entities
 export * from "./entities/base";
 export * from "./entities/person-name";

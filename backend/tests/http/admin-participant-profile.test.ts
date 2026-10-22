@@ -7,7 +7,7 @@ import type { AppEnv } from "../../src/http/types";
 
 const registrationId = "11111111-1111-4111-8111-111111111111";
 
-function testApp(scopes: string[] = ["manage:registrations"], exists = true) {
+function testApp(scopes: string[] = ["events:admin"], exists = true) {
   const patches: { subject: string; fields: PatchParticipantProfileFields }[] = [];
   const dependencies = {
     registrationRepository: {
@@ -50,7 +50,7 @@ describe("PATCH /registrations/:id/profile", () => {
     expect(patches).toEqual([{ subject: "participant-1", fields: { givenName: "Мария", gender: "female" } }]);
   });
 
-  test("requires manage:registrations", async () => {
+  test("requires events:admin or an accommodation desk", async () => {
     const { app, patches } = testApp([]);
     expect((await patch(app, { givenName: "Мария" })).status).toBe(403);
     expect(patches).toEqual([]);

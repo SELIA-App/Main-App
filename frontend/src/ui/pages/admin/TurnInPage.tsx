@@ -109,7 +109,7 @@ export function TurnInPage() {
         <CardHeader>
           <CardTitle>Нямате достъп</CardTitle>
           <CardDescription>
-            Управлението на предадените работи изисква право manage:turn-in.
+            Управлението на предадените работи изисква право scoring:turn-in, scoring:coordinator или scoring:admin.
           </CardDescription>
         </CardHeader>
       </Card>

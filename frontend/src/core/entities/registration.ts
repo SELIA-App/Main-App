@@ -246,7 +246,7 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled_by_admin: "var(--brand-red)",
 };
 
-/** Minimal roster row returned to users with `manage:turn-in`. */
+/** Minimal roster row returned to users with `scoring:turn-in`. */
 export interface TurnInParticipantDto {
   registrationId: string;
   code: string;

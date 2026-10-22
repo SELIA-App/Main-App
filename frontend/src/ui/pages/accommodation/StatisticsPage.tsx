@@ -164,7 +164,7 @@ function dietBreakdown(
  * Sofia calendar day of `registration.createdAt`, which the accommodation
  * projection carries on every row — no join needed.
  *
- * The joined data needs `manage:registrations` (`canManageRegistrations`),
+ * The joined data needs `events:admin` (`canManageRegistrations`),
  * which only the Organizer / Admin role holds, so for the hotel/bus/arrivals
  * desks `По размери`/`По тип храна` degrade to an all-"Без размер"/all-"Неуточнена" reading rather than
  * breaking if a principal ever lacks it (same "—"-on-missing-data contract

@@ -23,7 +23,7 @@ import type { AppEnv } from "../types";
 
 /**
  * Inbound automatic/Moodle score ingestion for external services (Git Gate,
- * Moodle). M2M-only via the `write:scores:external` scope. Idempotent; a group
+ * Moodle). M2M-only via the `service:ingest-scores` scope. Idempotent; a group
  * target fans out to its member registrations.
  */
 export function scoringIngestRoutes(dependencies: ServerDependencies) {
@@ -35,7 +35,7 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
         summary: "Ingest external (automatic/Moodle) scores",
         description:
           "M2M-only. Idempotent upsert; a group target fans out to member " +
-          "registrations. Requires scope `write:scores:external`.",
+          "registrations. Requires scope `service:ingest-scores`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -45,7 +45,7 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("write:scores:external"),
+      requireScopes("service:ingest-scores"),
       validateJson(ingestScoresSchema, "Невалидни данни за оценки"),
       async (c) => {
         const body = c.req.valid("json");
@@ -73,7 +73,7 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
         description:
           "Admin import by participant code for one automatic criterion. " +
           "Only registrations in this event and criterion category are matched. " +
-          "Requires scope `manage:scores`.",
+          "Requires `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -83,7 +83,7 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:admin"),
       validateJson(importAutomaticScoresSchema, "Невалидни данни за импорт"),
       async (c) => {
         const body = c.req.valid("json");

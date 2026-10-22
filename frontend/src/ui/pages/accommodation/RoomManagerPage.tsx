@@ -71,10 +71,9 @@ interface GroupMember {
  *   `eventHotelId` (== `EventHotelSummary.id`) — `HotelBoardDto` itself has no
  *   name field at all, only `eventHotelId`/`hotelId`.
  *
- * Room writes (create/delete/occupant changes) require `manage:accommodation:rooms`
- * specifically — an admin holding only `manage:accommodation` can view this
- * board (the GETs accept either scope) but would 403 on a write. `mayWrite`
- * gates every write affordance for that reason, matching the discipline
+ * Room writes (create/delete/occupant changes) require `accommodation:rooms`
+ * or `accommodation:admin`, the same set as the GETs. `mayWrite` still gates
+ * every write affordance (a bookmarked URL renders read-only), matching the discipline
  * `HotelsGroupsPage` already applies to its own move control.
  *
  * DATA-LOSS RACE (fixed): because every write here sends the room's full

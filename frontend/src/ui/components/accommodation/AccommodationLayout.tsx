@@ -256,7 +256,7 @@ export function AccommodationLayout() {
       params: { eventSlug },
       exact: true,
     },
-    // Hotel desk's screen, but an admin holds manage:accommodation without the
+    // Hotel desk's screen, but an admin holds accommodation:admin without the
     // rooms scope and must still reach it (spec §6: admin sees everything).
     // The backing projection accepts any operational scope, so gating on rooms
     // alone denied admins a screen the API would have served.
@@ -281,8 +281,8 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
-    // GET /events/:eventId/accommodation/board is `manage:accommodation` only —
-    // admin, not `manage:accommodation:rooms` (accommodation-routes.ts). Gating
+    // GET /events/:eventId/accommodation/board is `accommodation:admin` only —
+    // admin, not `accommodation:rooms` (accommodation-routes.ts). Gating
     // on `canManageRooms` here would hide the link from the admin account that
     // can actually use it and show it to the hotel desk account that would 403.
     ...(canManageAccommodation(p)
@@ -296,9 +296,8 @@ export function AccommodationLayout() {
         ] satisfies NavEntry[])
       : []),
     // Same reasoning: the per-hotel board and rooms GETs are
-    // requireAnyScope("manage:accommodation:rooms", "manage:accommodation"), so
-    // an admin may view the room manager. Only the room writes are rooms-only,
-    // and those gate themselves.
+    // requireAnyScope("accommodation:rooms", "accommodation:admin"), so
+    // an admin may use the room manager too.
     ...(canManageRooms(p) || canManageAccommodation(p)
       ? ([
           {

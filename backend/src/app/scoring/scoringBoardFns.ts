@@ -52,7 +52,7 @@ export type ScoringState = "todo" | "draft" | "finished";
 /** Who is looking: a jury member (by subject) and/or an organizer. */
 export interface ScoringViewer {
   subject: string;
-  /** `manage:events` — sees every category, every juror, and may correct scores. */
+  /** `scoring:admin` — sees every category, every juror, and may correct scores. */
   isAdmin: boolean;
   now: Date;
 }
@@ -574,7 +574,7 @@ export async function getScoringBoardFn(
 /**
  * A juror marks a participant's work as turned in from the scoring table, so
  * they can score someone the submission desk missed. Only forward (clearing
- * stays with `manage:turn-in`), only within the juror's assignment, and only
+ * stays with `scoring:turn-in`), only within the juror's assignment, and only
  * while the event runs. `changed` is false when it was already turned in.
  */
 export async function markTurnedInByJuryFn(

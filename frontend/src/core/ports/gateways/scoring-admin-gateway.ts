@@ -11,9 +11,9 @@ import type {
   UpsertScoringConfigInput,
 } from "../../entities";
 
-/** Scoring configuration admin — all under `manage:events`. */
+/** Scoring configuration admin — all under `scoring:admin`. */
 export interface ScoringAdminGateway {
-  /** Users eligible to be assigned as jury (Logto role grants manage:scores). */
+  /** Users eligible to be assigned as jury (Logto role grants scoring:jury). */
   listJudges(): Promise<Judge[]>;
 
   listJury(eventId: string): Promise<JuryAssignmentDto[]>;

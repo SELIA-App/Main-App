@@ -29,13 +29,13 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-/** Every write here needs the `manage:events` admin scope. */
-const adminScope = "Requires scope `manage:events`.";
+/** Every write here needs `events:admin`. */
+const adminScope = "Requires `events:admin`.";
 
 /**
  * Category edit/delete + subcategories (grade brackets).
  * - Authenticated: list a category's subcategories.
- * - Admin (`manage:events`): edit/delete categories, manage subcategories.
+ * - Admin (`events:admin`): edit/delete categories, manage subcategories.
  */
 export function categoryRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
@@ -56,7 +56,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Criterion has scores"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       validateJson(updateCategoryBodySchema, "Невалидни данни за категория"),
       async (c) => {
         const category = await updateCategoryFn(
@@ -89,7 +89,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Категорията има регистрирани участници"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       async (c) => {
         await deleteCategoryFn(
           { id: c.req.param("id") },
@@ -147,7 +147,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       validateJson(createSubcategoryBodySchema, "Невалидни данни за подкатегория"),
       async (c) => {
         const subcategory = await createSubcategoryFn(
@@ -179,7 +179,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Подкатегорията има регистрирани участници"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       validateJson(updateSubcategoryBodySchema, "Невалидни данни за подкатегория"),
       async (c) => {
         const subcategory = await updateSubcategoryFn(
@@ -211,7 +211,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Подкатегорията има регистрирани участници"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       async (c) => {
         await deleteSubcategoryFn(
           { id: c.req.param("id") },

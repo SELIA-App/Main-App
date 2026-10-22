@@ -9,12 +9,12 @@ export interface JudgeSummary {
 
 /**
  * Users eligible to be assigned as jury — everyone whose Logto role grants
- * `manage:scores`. Used by the jury-assignment admin UI to pick judges by name.
+ * `scoring:jury`. Used by the jury-assignment admin UI to pick judges by name.
  */
 export async function listJudgesFn(deps: {
   participantDirectory: ParticipantDirectory;
 }): Promise<JudgeSummary[]> {
-  const users = await deps.participantDirectory.listByScope("manage:scores");
+  const users = await deps.participantDirectory.listByScope("scoring:jury");
   return users
     .map((u) => ({
       subject: u.id,

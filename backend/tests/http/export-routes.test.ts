@@ -21,7 +21,7 @@ const fakeVerifier: TokenVerifier = {
       return {
         type: "user",
         subject: "admin-1",
-        scopes: ["manage:registrations"],
+        scopes: ["events:admin"],
       };
     }
     if (token === "unauthorized") {

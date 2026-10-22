@@ -34,7 +34,7 @@ const STATUSES: ArrivalStatus[] = [
   "not_coming",
 ];
 
-/** `Регистратура` — the arrivals desk. Scope: manage:arrivals. */
+/** `Регистратура` — the arrivals desk. Scope: accommodation:arrivals. */
 export function RegistryPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
@@ -47,7 +47,7 @@ export function RegistryPage() {
   const categories = useCategories(eventId);
   const setStatus = useSetArrivalStatus(eventId);
   const me = useMe();
-  // `POST …/arrival` requires `manage:arrivals` exactly
+  // `POST …/arrival` requires `accommodation:arrivals` exactly
   // (accommodation-ops-routes.ts) — gate the СТАТУС dropdown on it directly
   // (Task 11 finding #2), not on however the operator reached this page, so a
   // bookmarked URL renders it disabled rather than live-and-403ing.
@@ -63,7 +63,7 @@ export function RegistryPage() {
     () => new Set(),
   );
   // `withNote`: the admissioner desk may read/write the staff-only note too
-  // (`manage:arrivals` is in `PATCH …/note`'s scope set).
+  // (`accommodation:arrivals` is in `PATCH …/note`'s scope set).
   const { column: actionsColumn, sheets: participantActionSheets } =
     useParticipantActionsColumn(eventId, { withNote: true });
 

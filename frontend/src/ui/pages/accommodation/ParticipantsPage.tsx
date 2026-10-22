@@ -33,7 +33,7 @@ import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/u
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
-/** `Участници` — the hotel desk's master table. Scope: manage:accommodation:rooms. */
+/** `Участници` — the hotel desk's master table. Scope: accommodation:rooms. */
 export function ParticipantsPage() {
   const { eventId } = useOperationalEvent();
   const search = useSearch({ strict: false }) as { hotel?: string };
@@ -43,7 +43,7 @@ export function ParticipantsPage() {
   const setIntent = useSetAttendanceIntent(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
   // Endpoint scope gates (Task 11 finding #2): the nav only gets this page in
-  // front of `manage:accommodation` / `manage:accommodation:rooms` principals,
+  // front of `accommodation:admin` / `accommodation:rooms` principals,
   // but a bookmarked URL bypasses the nav. Gate each write control on the
   // scope ITS endpoint actually requires (accommodation-ops-routes.ts), not on
   // whatever got the operator onto this page, and render disabled rather than

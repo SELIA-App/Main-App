@@ -52,7 +52,7 @@ import {
   updateEventHotelSchema,
   updateHotelSchema,
 } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -71,7 +71,7 @@ import type { AppEnv } from "../types";
 
 /**
  * Admin surface for accommodation & logistics: hotel/room/coach inventory, travel
- * groups, and the placement run lifecycle. All under `manage:accommodation`.
+ * groups, and the placement run lifecycle. Each route names its permissions.
  *
  * The placement flow is deliberately two-step — `POST …/placement-runs` computes
  * and stores a proposal without touching anything, and `…/commit` applies it — so
@@ -87,7 +87,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "List the hotel catalog",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `system:admin` or `accommodation:admin`.",
           security: bearer,
           responses: {
             200: envelope("Hotels", "hotels", z.array(hotelSchema)),
@@ -95,7 +95,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireAnyScope("system:admin", "accommodation:admin"),
         async (c) => c.json({ hotels: await listHotelsFn(dependencies) }),
       )
 
@@ -104,7 +104,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "Add a hotel to the catalog",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `system:admin`.",
           security: bearer,
           responses: {
             201: envelope("Created hotel", "hotel", hotelSchema),
@@ -114,7 +114,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("A hotel with that name already exists"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("system:admin"),
         validateJson(createHotelInputSchema, "Невалидни данни за хотел"),
         async (c) => {
           const hotel = await createHotelFn(c.req.valid("json"), dependencies);
@@ -127,7 +127,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "Update a catalog hotel",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `system:admin`.",
           security: bearer,
           parameters: [pathParam("hotelId", "Hotel id.")],
           responses: {
@@ -139,7 +139,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("A hotel with that name already exists"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("system:admin"),
         validateJson(updateHotelSchema, "Невалидни данни за промяна"),
         async (c) => {
           const hotel = await updateHotelFn(
@@ -156,7 +156,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "List an event's hotels and their capacity",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -165,7 +165,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) =>
           c.json({
             eventHotels: await listEventHotelsFn(
@@ -181,7 +181,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Add a hotel to an event, with its allotment",
           description:
-            "Requires scope `manage:accommodation`. A null capacity means unbounded.",
+            "Requires `accommodation:admin`. A null capacity means unbounded.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -193,7 +193,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Hotel is already part of this event"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(createEventHotelBodySchema, "Невалидни данни за хотел в състезанието"),
         async (c) => {
           const eventHotel = await addEventHotelFn(
@@ -209,7 +209,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "Change a hotel's allotment or display order",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `accommodation:admin`.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -223,7 +223,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Event hotel"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(updateEventHotelSchema, "Невалидни данни за промяна"),
         async (c) => {
           const eventHotel = await updateEventHotelFn(
@@ -244,7 +244,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Remove a hotel from an event",
           description:
-            "Requires scope `manage:accommodation`. Refused with 409 while groups " +
+            "Requires `accommodation:admin`. Refused with 409 while groups " +
             "are still placed there — move them first so nobody is silently unplaced.",
           security: bearer,
           parameters: [
@@ -259,7 +259,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Groups are placed or participants assigned to rooms in this hotel"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) => {
           await removeEventHotelFn(
             {
@@ -278,7 +278,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Copy hotels, capacities and rooms from another event",
           description:
-            "Requires scope `manage:accommodation`. Adds each of the source " +
+            "Requires `accommodation:admin`. Adds each of the source " +
             "event's hotels (capacity, position) and its rooms to this event. " +
             "Only for an event with no hotels yet — otherwise 409. Placements, " +
             "occupants and payments are never copied.",
@@ -295,7 +295,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("This event already has hotels"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) => {
           // Hotels and their rooms land together or not at all; serializable
           // so two concurrent copies can't both pass the "no hotels yet" check.
@@ -320,7 +320,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "List an event's coaches",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `logistics:admin` or `logistics:boarding`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -329,7 +329,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireAnyScope("logistics:admin", "logistics:boarding"),
         async (c) =>
           c.json({
             buses: await listBusesFn(
@@ -344,7 +344,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "Add a coach to an event",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -355,7 +355,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("A coach with that name already exists"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("logistics:admin"),
         validateJson(createBusBodySchema, "Невалидни данни за автобус"),
         async (c) => {
           const bus = await createBusFn(
@@ -371,7 +371,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "Update a coach",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `logistics:admin`.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -385,7 +385,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Bus"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("logistics:admin"),
         validateJson(updateBusSchema, "Невалидни данни за промяна"),
         async (c) => {
           const bus = await updateBusFn(
@@ -406,7 +406,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Delete a coach",
           description:
-            "Requires scope `manage:accommodation`. Refused with 409 while " +
+            "Requires `logistics:admin`. Refused with 409 while " +
             "passengers are still assigned.",
           security: bearer,
           parameters: [
@@ -421,7 +421,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Passengers are still assigned to this coach"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("logistics:admin"),
         async (c) => {
           await deleteBusFn(
             { eventId: c.req.param("eventId"), busId: c.req.param("busId") },
@@ -437,7 +437,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Put a participant on a coach by hand (or take them off)",
           description:
-            "Requires scope `manage:accommodation`. Recorded as a manual, pinned " +
+            "Requires `logistics:admin`. Recorded as a manual, pinned " +
             "assignment so the next incremental run honours it. Send `busId: null` " +
             "to release the seat.",
           security: bearer,
@@ -453,7 +453,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration or bus"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("logistics:admin"),
         validateJson(assignBusBodySchema, "Невалидно разпределение по автобус"),
         async (c) => {
           const body = c.req.valid("json");
@@ -477,7 +477,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "List travel groups with their members",
           description:
-            "Requires scope `manage:accommodation`. Group rows are synced from " +
+            "Requires `accommodation:admin`. Group rows are synced from " +
             "the event's registrations on read, so late registrations always appear. " +
             "Membership is derived from each registration's school (with overrides).",
           security: bearer,
@@ -492,7 +492,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) =>
           c.json({
             travelGroups: await listTravelGroupsFn(
@@ -508,7 +508,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Move a participant into a specific travel group",
           description:
-            "Requires scope `manage:accommodation`. Send `travelGroupId: null` to " +
+            "Requires `accommodation:admin`. Send `travelGroupId: null` to " +
             "drop the override and fall back to the derived (school-based) group. " +
             "A room outside the new group's hotel is released, and a subgroup " +
             "left empty is deleted.",
@@ -525,7 +525,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration or travel group"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(assignTravelGroupBodySchema, "Невалидно разпределение на група"),
         async (c) => {
           // Multi-write: the override and any room it invalidates.
@@ -550,7 +550,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Split members off a travel group into a subgroup",
           description:
-            "Requires scope `manage:accommodation`. Creates a subgroup named " +
+            "Requires `accommodation:admin`. Creates a subgroup named " +
             "after the source (`<name> (2)`, `(3)`, …) and moves the given members " +
             "into it. It is placed in the source group's hotel unless " +
             "`eventHotelId` is given (`null` = no hotel); members lose a room " +
@@ -569,7 +569,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Travel group or hotel"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(splitTravelGroupBodySchema, "Невалидно разделяне на група"),
         async (c) => {
           const body = c.req.valid("json");
@@ -598,7 +598,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Hotels with their placed groups and rooms",
           description:
-            "Requires scope `manage:accommodation`. Backs the admin " +
+            "Requires `accommodation:admin`. Backs the admin " +
             "'hotels & groups' board.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
@@ -608,7 +608,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) =>
           c.json({
             board: await listHotelGroupsFn(
@@ -624,7 +624,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Compute a placement proposal without storing it",
           description:
-            "Requires scope `manage:accommodation`. Writes nothing at all — not " +
+            "Requires `accommodation:admin`. Writes nothing at all — not " +
             "even a run record. Use `placement-runs` when the proposal should be " +
             "reviewable and committable.",
           security: bearer,
@@ -636,7 +636,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(startPlacementRunBodySchema, "Невалидни параметри за разпределение"),
         async (c) =>
           c.json({
@@ -655,7 +655,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "List placement runs (newest first)",
-          description: "Requires scope `manage:accommodation`.",
+          description: "Requires `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -664,7 +664,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) =>
           c.json({
             runs: await listPlacementRunsFn(
@@ -680,7 +680,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Start a placement run (dry run)",
           description:
-            "Requires scope `manage:accommodation`. Computes a proposal and stores " +
+            "Requires `accommodation:admin`. Computes a proposal and stores " +
             "it as `proposed` — **no placements are written**. Review the diff, then " +
             "commit or discard it.",
           security: bearer,
@@ -692,7 +692,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         validateJson(startPlacementRunBodySchema, "Невалидни параметри за разпределение"),
         async (c) => {
           const run = await startPlacementRunFn(
@@ -713,7 +713,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Apply a proposed run",
           description:
-            "Requires scope `manage:accommodation`. Applies the stored proposal " +
+            "Requires `accommodation:admin`. Applies the stored proposal " +
             "verbatim — what was reviewed is what is written — inside one " +
             "transaction. Room assignments invalidated by a hotel move are cleared.",
           security: bearer,
@@ -729,7 +729,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Run is no longer proposed"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) => {
           // Multi-write: placements, coach seats and room deletions must land
           // together, or a half-applied proposal would leave the event
@@ -754,7 +754,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Discard a proposed run",
           description:
-            "Requires scope `manage:accommodation`. Leaves placements untouched.",
+            "Requires `accommodation:admin`. Leaves placements untouched.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -768,7 +768,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Run is no longer proposed"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) => {
           const run = await discardPlacementRunFn(
             {
@@ -787,7 +787,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Move a group to another hotel by hand",
           description:
-            "Requires scope `manage:accommodation`. Recorded as manual and pinned " +
+            "Requires `accommodation:rooms` or `accommodation:admin`. Recorded as manual and pinned " +
             "by default, so the next incremental run treats it as fixed input. The " +
             "group's room assignments in the old hotel are cleared.",
           security: bearer,
@@ -803,7 +803,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Hotel is not part of this event"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireAnyScope("accommodation:rooms", "accommodation:admin"),
         validateJson(moveGroupPlacementBodySchema, "Невалидно преместване"),
         async (c) => {
           const body = c.req.valid("json");
@@ -829,7 +829,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Take a group out of its hotel",
           description:
-            "Requires scope `manage:accommodation`. Moves the group to the " +
+            "Requires `accommodation:admin`. Moves the group to the " +
             "board's `Без настаняване` column: the placement is removed and the " +
             "members' room assignments are cleared. Nothing is pinned, so a later " +
             "placement run may place the group again. No-op for an unplaced group.",
@@ -845,7 +845,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Travel group"),
           },
         }),
-        requireScopes("manage:accommodation"),
+        requireScopes("accommodation:admin"),
         async (c) => {
           // Read-then-write across two tables (rooms cleared + placement removed).
           await dependencies.unitOfWork.run((scope) =>

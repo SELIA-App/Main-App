@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import type { LoggerService, Principal, TokenVerifier } from "../../src/core";
+import type {
+  LoggerService,
+  Permission,
+  Principal,
+  TokenVerifier,
+} from "../../src/core";
 import {
   createAuthentication,
   createAuthGate,
@@ -24,13 +29,13 @@ const noopLogger: LoggerService = {
 
 /** Each token maps to a principal holding exactly the named scopes. */
 const scopesByToken: Record<string, string[]> = {
-  admin: ["manage:accommodation"],
-  hotel: ["manage:accommodation:rooms"],
-  bus: ["manage:boarding"],
-  desk: ["manage:arrivals"],
-  reader: ["read:accommodation"],
-  judge: ["manage:scores"],
-  both: ["manage:boarding", "manage:arrivals"],
+  admin: ["accommodation:admin"],
+  hotel: ["accommodation:rooms"],
+  bus: ["logistics:boarding"],
+  desk: ["accommodation:arrivals"],
+  reader: ["service:read-accommodation"],
+  judge: ["scoring:jury"],
+  both: ["logistics:boarding", "accommodation:arrivals"],
 };
 
 const fakeVerifier: TokenVerifier = {
@@ -41,12 +46,12 @@ const fakeVerifier: TokenVerifier = {
   },
 };
 
-const OPERATIONAL = [
-  "manage:accommodation",
-  "manage:accommodation:rooms",
-  "manage:boarding",
-  "manage:arrivals",
-  "read:accommodation",
+const OPERATIONAL: Permission[] = [
+  "accommodation:admin",
+  "accommodation:rooms",
+  "logistics:boarding",
+  "accommodation:arrivals",
+  "service:read-accommodation",
 ];
 
 function buildApp() {
@@ -61,17 +66,17 @@ function buildApp() {
   app.use("*", createAuthGate());
 
   app.get("/shared", requireAnyScope(...OPERATIONAL), (c) => c.text("ok"));
-  app.post("/boarding", requireScopes("manage:boarding"), (c) => c.text("ok"));
-  app.post("/arrival", requireScopes("manage:arrivals"), (c) => c.text("ok"));
+  app.post("/boarding", requireScopes("logistics:boarding"), (c) => c.text("ok"));
+  app.post("/arrival", requireScopes("accommodation:arrivals"), (c) => c.text("ok"));
   app.post(
     "/rooms",
-    requireScopes("manage:accommodation:rooms"),
+    requireScopes("accommodation:rooms"),
     (c) => c.text("ok"),
   );
   // All-of, to contrast with the one-of behaviour above.
   app.get(
     "/both-required",
-    requireScopes("manage:boarding", "manage:arrivals"),
+    requireScopes("logistics:boarding", "accommodation:arrivals"),
     (c) => c.text("ok"),
   );
   return app;

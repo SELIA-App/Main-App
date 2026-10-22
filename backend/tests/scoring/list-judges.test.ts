@@ -13,7 +13,7 @@ describe("listJudgesFn", () => {
   test("maps directory profiles to judge summaries, sorted by name", async () => {
     const directory = {
       listByScope: async (scope: string) => {
-        expect(scope).toBe("manage:scores");
+        expect(scope).toBe("scoring:jury");
         return [
           profile("u2", "Zoe", "zoe@x.io"),
           profile("u1", "Alice", "alice@x.io"),

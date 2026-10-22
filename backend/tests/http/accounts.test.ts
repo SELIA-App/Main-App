@@ -48,10 +48,10 @@ function createTestApp() {
         type: "user" as const,
         subject: "admin",
         scopes:
-          token === "registrations"
-            ? ["manage:registrations"]
+          token === "system"
+            ? ["system:admin"]
             : token === "events"
-              ? ["manage:events"]
+              ? ["events:admin"]
               : [],
       }),
     },
@@ -90,17 +90,17 @@ function request(app: ReturnType<typeof createTestApp>, token?: string) {
 }
 
 describe("GET /api/accounts/empty", () => {
-  test("requires authentication and either admin scope", async () => {
+  test("requires authentication and system:admin", async () => {
     const app = createTestApp();
 
     expect((await request(app)).status).toBe(401);
     expect((await request(app, "no-scopes")).status).toBe(403);
-    expect((await request(app, "registrations")).status).toBe(200);
-    expect((await request(app, "events")).status).toBe(200);
+    expect((await request(app, "system")).status).toBe(200);
+    expect((await request(app, "events")).status).toBe(403);
   });
 
   test("returns the accounts envelope with ISO creation times and no extra profile data", async () => {
-    const response = await request(createTestApp(), "registrations");
+    const response = await request(createTestApp(), "system");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({

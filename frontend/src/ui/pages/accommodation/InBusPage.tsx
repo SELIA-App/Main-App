@@ -22,7 +22,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 
 /**
- * `В автобуса` — the conductor's payment desk. Scope: manage:boarding.
+ * `В автобуса` — the conductor's payment desk. Scope: logistics:boarding.
  *
  * This is what distinguishes it from `Качване в автобуса` (BusBoardingPage.tsx,
  * spec Q14): same coach-assigned rows, but the job here is settling transport
@@ -33,8 +33,8 @@ export function InBusPage() {
   const view = useOperationalParticipants(eventId);
   const buses = useBuses(eventId);
   const me = useMe();
-  // `PATCH …/payment` accepts manage:accommodation | manage:accommodation:rooms
-  // | manage:boarding (accommodation-ops-routes.ts) — gate on the endpoint's
+  // `PATCH …/payment` accepts any accommodation:* or logistics:* permission
+  // (accommodation-ops-routes.ts) — gate on the endpoint's
   // scope, not on whatever nav item got the operator here (Task 11 finding
   // #2), so a bookmarked URL renders the control disabled instead of live.
   const mayWritePayment = canWritePayment(me.data);

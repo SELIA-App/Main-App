@@ -1,0 +1,34 @@
+/**
+ * Every permission the service checks, named `<module>:<function>`
+ * (ADR 0001, `backend/docs/permissions-plan.md` §2). `<module>:admin` is the
+ * whole module; any other function is one job inside it. `service:*` are the
+ * machine-to-machine permissions. `backend/docs/logto-setup.md` lists exactly
+ * these.
+ */
+export const PERMISSIONS = [
+  "events:admin",
+  "events:delete",
+  "system:admin",
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+  "logistics:admin",
+  "logistics:boarding",
+  "scoring:admin",
+  "scoring:jury",
+  "scoring:coordinator",
+  "scoring:turn-in",
+  "scoring:certificates",
+  "service:read-registrations",
+  "service:read-scores",
+  "service:read-accommodation",
+  "service:ingest-scores",
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+/** Permissions held by backoffice staff (every one except `service:*`). */
+export const STAFF_PERMISSIONS = PERMISSIONS.filter(
+  (permission): permission is Exclude<Permission, `service:${string}`> =>
+    !permission.startsWith("service:"),
+);

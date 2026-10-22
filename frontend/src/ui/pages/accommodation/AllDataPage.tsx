@@ -121,7 +121,7 @@ function accessorText(
  *   `logistics.note` (staff-only)
  * - **ДАТА НА РЕГИСТРАЦИЯ** ← `registration.createdAt`, Europe/Sofia
  *
- * The joined (`useEventParticipants`) data needs `manage:registrations`
+ * The joined (`useEventParticipants`) data needs `events:admin`
  * (`canManageRegistrations`), which only the Organizer / Admin role holds —
  * for the hotel/bus/arrivals desks the joined columns degrade to `—` per row
  * rather than breaking.
@@ -178,7 +178,7 @@ export function AllDataPage() {
   // The three restored columns below all read off `fullById` (the joined
   // `useEventParticipants` registration), so each degrades to "—" per row
   // when the join hasn't resolved yet or the principal lacks
-  // `manage:registrations` — never breaks, just shows unknown.
+  // `events:admin` — never breaks, just shows unknown.
   const diet = (r: OperationalParticipantDto): string => {
     const d = fullById.get(r.registration.id)?.registration.diet;
     return d ? DIET_LABELS[d] : "—";
