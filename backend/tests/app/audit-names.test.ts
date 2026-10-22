@@ -353,6 +353,9 @@ describe("audit catalog", () => {
     expect(auditModuleOf("PATCH", "/registrations/:id")).toBe("events");
     expect(auditModuleOf("POST", "/events/:eventId/buses")).toBe("logistics");
     expect(auditModuleOf("PATCH", "/me/profile")).toBe("self_service");
+    expect(auditModuleOf("POST", "/events/:eventId/registrations")).toBe(
+      "self_service",
+    );
     expect(auditModuleOf("DELETE", "/gone")).toBeNull();
   });
 

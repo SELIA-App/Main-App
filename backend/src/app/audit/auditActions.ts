@@ -120,7 +120,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "events",
     object: param("transportOption", "groupId"),
   },
-  "POST /events/:eventId/registrations": { module: "events" },
+  "POST /events/:eventId/registrations": { module: "self_service" },
   "PATCH /registrations/:id": { module: "events", object: registration },
   "PATCH /registrations/:id/status": { module: "events", object: registration },
   "POST /registrations/:id/cancel": { module: "events", object: registration },

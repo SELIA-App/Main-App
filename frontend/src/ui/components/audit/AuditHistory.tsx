@@ -16,6 +16,7 @@ import {
   actionLabel,
   MODULE_LABELS,
 } from "./auditLabels";
+import { ModuleBadge } from "./ModuleBadge";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
@@ -544,7 +545,7 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                           </TableCell>
                         ) : null}
                         <TableCell>
-                          {entry.module ? MODULE_LABELS[entry.module] : "—"}
+                          {entry.module ? <ModuleBadge module={entry.module} /> : "—"}
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center gap-2">

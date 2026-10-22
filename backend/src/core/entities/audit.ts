@@ -13,8 +13,8 @@ export type AuditActorKind = z.infer<typeof auditActorKindSchema>;
 
 /**
  * The backoffice area an audited write belongs to (derived from the action,
- * see `app/audit/auditActions.ts`); `self_service` is a participant's own
- * changes.
+ * see `app/audit/auditActions.ts`); `self_service` (shown as
+ * Участници) is a participant's own registration and profile changes.
  */
 export const auditModuleSchema = z.enum([
   "events",
