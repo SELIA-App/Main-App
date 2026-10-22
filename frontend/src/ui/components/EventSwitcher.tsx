@@ -44,7 +44,7 @@ export function EventSwitcher({ moduleId }: { moduleId: BackofficeModuleId }) {
       >
         <CalendarDays className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">
-          {shown?.name ?? "Изберете събитие"}
+          {shown?.shortName ?? "Изберете събитие"}
         </span>
         <ChevronsUpDown className="size-4 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
@@ -59,7 +59,7 @@ export function EventSwitcher({ moduleId }: { moduleId: BackofficeModuleId }) {
               <Check
                 className={`size-4 ${e.slug === shown?.slug ? "" : "invisible"}`}
               />
-              <span className="min-w-0 flex-1 truncate">{e.name}</span>
+              <span className="min-w-0 flex-1 truncate">{e.shortName}</span>
               <span className="text-xs text-muted-foreground">
                 {EVENT_STATUS_LABELS[e.status]}
               </span>
