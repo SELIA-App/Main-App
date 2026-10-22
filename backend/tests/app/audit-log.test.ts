@@ -109,13 +109,13 @@ describe("listAuditLogFn", () => {
     });
     const page = await listAuditLogFn(listAuditLogQuerySchema.parse({}), {
       ...auditNameDependencies({
-        eventRepository: [{ id: "ev-1", name: "Конкурс 2026" }],
+        eventRepository: [{ id: "ev-1", name: "Конкурс 2026", shortName: "К26" }],
       }).dependencies,
       auditLogRepository: { list: async () => [entry] } as never,
     });
     expect(page.entries[0]).toMatchObject({
       module: "events",
-      eventName: "Конкурс 2026",
+      eventName: "К26",
       objectName: "Конкурс 2026",
     });
   });

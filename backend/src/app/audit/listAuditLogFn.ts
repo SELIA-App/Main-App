@@ -15,6 +15,7 @@ export interface AuditLogEntryView extends AuditEntry {
   /** Display name of a user actor, resolved from Logto; null for services. */
   actorName: string | null;
   /** Name of the entry's event; null when it belongs to no event. */
+  /** The event's short name. */
   eventName: string | null;
   /** Derived from the action; null for a route that is no longer audited. */
   module: AuditModule | null;

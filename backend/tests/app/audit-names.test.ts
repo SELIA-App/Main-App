@@ -14,8 +14,8 @@ const created = new Date("2026-10-03T08:00:00Z");
 /** One row of every kind of object an audited write can change. */
 const rows = {
   eventRepository: [
-    { id: "ev-1", name: "Конкурс 2026" },
-    { id: "ev-2", name: "Конкурс 2025" },
+    { id: "ev-1", name: "Конкурс 2026", shortName: "К26" },
+    { id: "ev-2", name: "Конкурс 2025", shortName: "К25" },
   ],
   registrationRepository: [
     { id: "reg-1", code: "P-0042", logtoSubject: "alice" },
@@ -314,8 +314,8 @@ describe("resolveAuditNames batching", () => {
     const { dependencies, queries } = auditNameDependencies(rows);
     const { eventNames } = await resolveAuditNames(entries, dependencies);
 
-    expect(eventNames.get("ev-1")).toBe("Конкурс 2026");
-    expect(eventNames.get("ev-2")).toBe("Конкурс 2025");
+    expect(eventNames.get("ev-1")).toBe("К26");
+    expect(eventNames.get("ev-2")).toBe("К25");
     expect(queries.roomRepository).toBe(1);
     expect(queries.hotelRepository).toBe(1);
     expect(queries.eventRepository).toBe(1);

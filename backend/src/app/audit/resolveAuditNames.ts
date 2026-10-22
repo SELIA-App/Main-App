@@ -213,7 +213,7 @@ export async function resolveAuditNames(
   };
 
   return {
-    eventNames: new Map([...events].map(([id, event]) => [id, event.name])),
+    eventNames: new Map([...events].map(([id, event]) => [id, event.shortName])),
     objectNames: new Map(
       [...refs].map(([entryId, ref]) => [
         entryId,

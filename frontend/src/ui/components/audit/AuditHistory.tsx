@@ -337,7 +337,7 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                 <option value={NO_EVENT}>Без събитие</option>
                 {(events.data ?? []).map((event) => (
                   <option key={event.id} value={event.id}>
-                    {event.name}
+                    {event.shortName}
                   </option>
                 ))}
               </select>
