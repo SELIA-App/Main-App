@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import {
   useAdminEvents,
   useCategories,
-  useUpdateEvent,
 } from "@/application/events";
 import {
   useCopyScoringSetup,
@@ -13,6 +12,7 @@ import {
   useDeletePhase,
   usePhases,
   useScoringConfigs,
+  useSetCurrentPhase,
   useUpdatePhase,
   useUpsertScoringConfig,
 } from "@/application/scoringAdmin";
@@ -156,21 +156,13 @@ function CurrentPhaseCard({
   loading: boolean;
 }) {
   const phases = usePhases(eventId || undefined);
-  const updateEvent = useUpdateEvent();
+  const setCurrentPhase = useSetCurrentPhase(eventId);
 
   const onChange = (value: string) => {
-    updateEvent.mutate(
-      {
-        id: eventId,
-        input: {
-          currentPhaseId: value === ALL_PHASES ? null : value,
-        },
-      },
-      {
-        onSuccess: () => toast.success("Текущият етап е запазен"),
-        onError: (e) => toast.error(errMessage(e)),
-      },
-    );
+    setCurrentPhase.mutate(value === ALL_PHASES ? null : value, {
+      onSuccess: () => toast.success("Текущият етап е запазен"),
+      onError: (e) => toast.error(errMessage(e)),
+    });
   };
 
   return (
@@ -185,7 +177,7 @@ function CurrentPhaseCard({
           <Select
             value={currentPhaseId ?? ALL_PHASES}
             onValueChange={onChange}
-            disabled={!eventId || updateEvent.isPending}
+            disabled={!eventId || setCurrentPhase.isPending}
           >
             <SelectTrigger className="w-full max-w-sm">
               <SelectValue />

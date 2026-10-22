@@ -102,6 +102,17 @@ export function useDeletePhase(eventId: string) {
   });
 }
 
+/** The scoring Setup page's current-phase select (`scoring:admin`). */
+export function useSetCurrentPhase(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (phaseId: string | null) =>
+      gateways.scoringAdmin.setCurrentPhase(eventId, phaseId),
+    // The Setup page resolves its event from the admin event-list cache.
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+  });
+}
+
 /** Copy another event's scoring setup into this one. */
 export function useCopyScoringSetup(eventId: string) {
   const qc = useQueryClient();

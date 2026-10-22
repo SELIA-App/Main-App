@@ -67,6 +67,14 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
     async deletePhase(id) {
       await unwrap(api.phases[":id"].$delete({ param: { id } }));
     },
+    async setCurrentPhase(eventId, phaseId) {
+      await unwrap(
+        api.events[":eventId"]["current-phase"].$put({
+          param: { eventId },
+          json: { phaseId },
+        }),
+      );
+    },
 
     async copyFrom(eventId, sourceEventId) {
       return (
