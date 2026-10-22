@@ -395,11 +395,13 @@ appears.
 Its HTTP surface is three route files, split by the role that uses them rather
 than by aggregate — `accommodation-routes.ts` (admin: inventory, travel groups,
 the run lifecycle), `accommodation-hotel-routes.ts` (rooms and occupancy), and
-`accommodation-ops-routes.ts` (the shared participant projection plus the day-of
-writes). Scopes separate **capability, not rows**: no role is restricted to one
-hotel or coach. The shared read uses `requireAnyScope(...)` (one-of) instead of
-`requireScopes(...)` (all-of), because all four views render the same population
-with different columns. See `docs/logto-setup.md` for the scope table.
+`accommodation-ops-routes.ts` (the day-of writes). Permissions separate
+**capability, not rows**, with one exception: an escort (`logistics:boarding`
+without `logistics:admin`) works only on the coach they escort. A coach's
+escorts are Logto subjects stored on the coach (`buses.escort_subjects`, at most
+one coach per escort per event, `escortFns.ts`); the coach list, the participant
+list, boarding and transport paid on the bus all check it. See
+`docs/logto-setup.md` for the permission table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global
 catalog, while `event_hotels` (capacity/order) and `rooms` (label/capacity) are

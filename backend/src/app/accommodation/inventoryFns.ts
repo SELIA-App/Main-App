@@ -251,6 +251,7 @@ export function createBusFn(
     transportationType: payload.input.transportationType,
     departurePoint: payload.input.departurePoint ?? null,
     departsAt: payload.input.departsAt ?? null,
+    escortSubjects: [],
   });
 }
 

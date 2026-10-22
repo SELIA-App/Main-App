@@ -16,6 +16,12 @@ import {
 } from "../../app/accommodation/inventoryFns";
 import { copyEventHotelsFn } from "../../app/accommodation/copyEventHotelsFn";
 import {
+  findEscortedBusFn,
+  isEscortOnly,
+  listEscortCandidatesFn,
+  setBusEscortsFn,
+} from "../../app/accommodation/escortFns";
+import {
   assignBusFn,
   commitPlacementRunFn,
   discardPlacementRunFn,
@@ -45,6 +51,7 @@ import {
   moveGroupPlacementBodySchema,
   placementDiffSchema,
   placementRunSchema,
+  setBusEscortsBodySchema,
   splitTravelGroupBodySchema,
   startPlacementRunBodySchema,
   travelGroupSchema,
@@ -64,6 +71,7 @@ import {
 } from "../openapi/helpers";
 import {
   copyEventHotelsResultSchema,
+  escortCandidateSchema,
   hotelGroupsViewSchema,
   travelGroupWithMembersSchema,
 } from "../openapi/schemas";
@@ -320,7 +328,9 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.accommodation],
           summary: "List an event's coaches",
-          description: "Requires `logistics:admin` or `logistics:boarding`.",
+          description:
+            "Requires `logistics:admin` (every coach) or `logistics:boarding` " +
+            "(only the coach the caller escorts; none without one).",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -330,13 +340,85 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           },
         }),
         requireAnyScope("logistics:admin", "logistics:boarding"),
-        async (c) =>
-          c.json({
-            buses: await listBusesFn(
-              { eventId: c.req.param("eventId") },
+        async (c) => {
+          const eventId = c.req.param("eventId");
+          const principal = c.get("principal");
+          if (isEscortOnly(principal)) {
+            const bus = await findEscortedBusFn(
+              { eventId, subject: principal.subject },
               dependencies,
+            );
+            return c.json({ buses: bus ? [bus] : [] });
+          }
+          return c.json({ buses: await listBusesFn({ eventId }, dependencies) });
+        },
+      )
+
+      .put(
+        "/events/:eventId/buses/:busId/escorts",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Set a coach's escorts",
+          description:
+            "Requires `logistics:admin`. Replaces the coach's escorts (Logto " +
+            "subjects of accounts holding `logistics:boarding`). An account " +
+            "escorts at most one coach per event: naming one who escorts " +
+            "another coach is refused with 409.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("busId", "Bus id."),
+          ],
+          responses: {
+            200: envelope("Updated bus", "bus", busSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Bus"),
+            409: errors[409]("An escort already escorts another coach"),
+          },
+        }),
+        requireScopes("logistics:admin"),
+        validateJson(setBusEscortsBodySchema, "Невалидни придружители"),
+        async (c) => {
+          const bus = await dependencies.unitOfWork.run(
+            (scope) =>
+              setBusEscortsFn(
+                {
+                  eventId: c.req.param("eventId"),
+                  busId: c.req.param("busId"),
+                  subjects: c.req.valid("json").subjects,
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
+          );
+          return c.json({ bus });
+        },
+      )
+
+      .get(
+        "/escort-candidates",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "List accounts that can escort a coach",
+          description:
+            "Requires `logistics:admin`. Every user whose Logto role grants " +
+            "`logistics:boarding`.",
+          security: bearer,
+          responses: {
+            200: envelope(
+              "Escort candidates",
+              "candidates",
+              z.array(escortCandidateSchema),
             ),
-          }),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireScopes("logistics:admin"),
+        async (c) =>
+          c.json({ candidates: await listEscortCandidatesFn(dependencies) }),
       )
 
       .post(

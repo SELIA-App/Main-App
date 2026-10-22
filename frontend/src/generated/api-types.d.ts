@@ -865,6 +865,7 @@ declare const busSchema: z.ZodObject<{
     }>;
     departurePoint: z.ZodNullable<z.ZodString>;
     departsAt: z.ZodNullable<z.ZodDate>;
+    escortSubjects: z.ZodArray<z.ZodString>;
 }, z.core.$strip>;
 type Bus = z.infer<typeof busSchema>;
 declare const createBusInputSchema: z.ZodObject<{
@@ -879,6 +880,7 @@ declare const createBusInputSchema: z.ZodObject<{
     }>;
     departurePoint: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     departsAt: z.ZodOptional<z.ZodNullable<z.ZodCoercedDate<unknown>>>;
+    escortSubjects: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>;
 type CreateBusInput = z.infer<typeof createBusInputSchema>;
 declare const busAssignmentSchema: z.ZodObject<{
@@ -5933,6 +5935,56 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
                     departurePoint: string | null;
                     departsAt: string | null;
+                    escortSubjects: string[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/buses/:busId/escorts": {
+        $put: {
+            input: {
+                json: {
+                    subjects: string[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    busId: string;
+                };
+            };
+            output: {
+                bus: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    name: string;
+                    operator: string | null;
+                    capacity: number | null;
+                    transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
+                    departurePoint: string | null;
+                    departsAt: string | null;
+                    escortSubjects: string[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/escort-candidates": {
+        $get: {
+            input: {};
+            output: {
+                candidates: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    username: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -5968,6 +6020,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
                     departurePoint: string | null;
                     departsAt: string | null;
+                    escortSubjects: string[];
                 };
             };
             outputFormat: "json";
@@ -6005,6 +6058,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
                     departurePoint: string | null;
                     departsAt: string | null;
+                    escortSubjects: string[];
                 };
             };
             outputFormat: "json";

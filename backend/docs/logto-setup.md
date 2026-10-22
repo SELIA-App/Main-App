@@ -90,12 +90,16 @@ Not everything is scope-gated. The endpoints fall into four tiers:
 
 ### Accommodation & logistics: capability scoping, not row scoping
 
-The accommodation desks (admin / reception / Registry) and the logistics
-permissions (admin / escort) are **not restricted to a particular hotel or
-coach** yet. A reception account can read and edit rooms in *every* hotel of
-the event; the hotel selector in the UI is a filter, not a permission boundary.
-(Scoping an escort to their own coach is planned — see
-[permissions-plan.md](./permissions-plan.md) §4.)
+The accommodation desks (admin / reception / Registry) are **not restricted to
+a particular hotel**: a reception account can read and edit rooms in *every*
+hotel of the event; the hotel selector in the UI is a filter, not a permission
+boundary. The one row-scoped permission is the escort: `logistics:boarding`
+without `logistics:admin` works only on the coach the `logistics:admin` made
+them escort (`PUT /events/:eventId/buses/:busId/escorts`; one coach per escort
+per event). They see only that coach in `GET /events/:eventId/buses`, only its
+passengers in the participant list (when boarding is their only list
+permission), and boarding or transport paid on the bus for anyone else is
+refused with 403.
 
 What the permissions do separate is *capability*: an escort cannot mark people
 arrived, the Registry cannot rewrite rooms, and neither can run the placement
@@ -152,8 +156,8 @@ Create exactly these permissions on the API resource. This table equals
 | `accommodation:admin` | Read the hotel catalog (`GET /hotels`); an event's hotels (`/events/:eventId/hotels/**`, incl. `copy-from`); travel groups; the accommodation board and placement runs (preview, run, commit, discard, `DELETE …/accommodation/placements/:travelGroupId`); everything the three desks can do; cancel registrations. |
 | `accommodation:rooms` | Reception: per-hotel board and rooms, create/edit/delete rooms and set who sleeps in them; move a travel group to another hotel (`PATCH …/accommodation/placements/:travelGroupId`); attendance intent, call status, note, accommodation payment and transport paid in advance; correct personal details. |
 | `accommodation:arrivals` | Registry: record arrival and badge handover (`POST …/arrival`, `POST …/badge`); attendance intent, call status, note, accommodation payment and transport paid in advance; correct personal details. |
-| `logistics:admin` | Coaches (`/events/:eventId/buses/**`) and who sits in which (`PATCH …/participants/:registrationId/bus`); mark boarding; transport paid on the bus. |
-| `logistics:boarding` | Bus escort: list the event's coaches (`GET /events/:eventId/buses`), mark participants aboard (`POST …/boarding`), record transport paid on the bus. |
+| `logistics:admin` | Coaches (`/events/:eventId/buses/**`), their escorts (`PUT /events/:eventId/buses/:busId/escorts`, candidates from `GET /escort-candidates`) and who sits in which (`PATCH …/participants/:registrationId/bus`); mark boarding; transport paid on the bus. |
+| `logistics:boarding` | Bus escort, for the one coach they escort: see it (`GET /events/:eventId/buses`), mark its passengers aboard (`POST …/boarding`), record their transport paid on the bus. Listed by `GET /escort-candidates`. |
 | `scoring:admin` | Phases, criteria, scoring config, jury assignments (incl. `GET /judges`), copying scoring setup, participant groups; correct a juror's scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`); open every category's scoring board (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`) and watch `/ws/scoring`; CSV import (`POST /events/:eventId/scores/import`); results; turn-in. |
 | `scoring:jury` | Create/update scores while the event runs (auto-saved drafts and finishing); open the scoring board of an assigned category; mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with the turn-in desk); results; connect to `/ws/scoring`. Listed by `GET /judges`. |
 | `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); the scoring board; results; turn-in roster and marker. |

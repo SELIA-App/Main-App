@@ -1,3 +1,4 @@
+import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import {
@@ -139,7 +140,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Mark a participant aboard (or correct a mis-scan)",
           description:
-            "Requires `logistics:boarding` or `logistics:admin`. Only touches the boarding stamp, so " +
+            "Requires `logistics:admin`, or `logistics:boarding` for a passenger of the coach the caller escorts (403 otherwise). Only touches the boarding stamp, so " +
             "it can't clobber an arrival recorded at the desk.",
           security: bearer,
           parameters: [
@@ -157,6 +158,14 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
         requireAnyScope("logistics:boarding", "logistics:admin"),
         validateJson(setBoardingBodySchema, "Невалидна промяна на качване"),
         async (c) => {
+          await assertEscortsPassengerFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              principal: c.get("principal"),
+            },
+            dependencies,
+          );
           const logistics = await setBoardingFn(
             {
               eventId: c.req.param("eventId"),
@@ -293,7 +302,8 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             "`accommodationStatus` and `transportAdvanceStatus` (paid in " +
             "advance) need `accommodation:admin|rooms|arrivals`; " +
             "`transportOnBusStatus` (paid on the bus) needs `logistics:admin` " +
-            "or `logistics:boarding`. Sending a field outside the caller's set " +
+            "or `logistics:boarding` (an escort only for their coach's " +
+            "passengers). Sending a field outside the caller's set " +
             "refuses the whole request (403). Omit a field to leave it alone; " +
             "send null to clear it.",
           security: bearer,
@@ -318,6 +328,16 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
         ),
         validateJson(setParticipantPaymentBodySchema, "Невалидни данни за плащане"),
         async (c) => {
+          if (c.req.valid("json").transportOnBusStatus !== undefined) {
+            await assertEscortsPassengerFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationId: c.req.param("registrationId"),
+                principal: c.get("principal"),
+              },
+              dependencies,
+            );
+          }
           const payment = await setParticipantPaymentFn(
             {
               eventId: c.req.param("eventId"),

@@ -535,7 +535,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           description:
             "The one participant list (plan §4a, ADR 0002). Each row carries " +
             "Basics plus the field groups unlocked by the caller's permissions " +
-            "(`groups` names them; absent groups are omitted). Active " +
+            "(`groups` names them; absent groups are omitted). A caller whose " +
+            "only list permission is `logistics:boarding` gets just the " +
+            "passengers of the coach they escort. Active " +
             "registrations only, unless `includeCancelled=true` (`events:admin` " +
             "only). Requires any permission that unlocks a group: " +
             "`events:admin`, `accommodation:*`, `logistics:*`, " +
@@ -558,6 +560,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               {
                 eventId: c.req.param("eventId"),
                 scopes: c.get("principal").scopes,
+                subject: c.get("principal").subject,
                 includeCancelled: c.req.valid("query").includeCancelled,
               },
               dependencies,

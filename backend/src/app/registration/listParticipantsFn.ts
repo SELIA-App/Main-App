@@ -13,6 +13,7 @@ import {
   listOperationalParticipantsFn,
   type OperationalParticipant,
 } from "../accommodation/viewFns";
+import { findEscortedBusFn } from "../accommodation/escortFns";
 import { getCategoryResultsFn } from "../scoring/getCategoryResultsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
@@ -31,6 +32,8 @@ interface Payload {
   eventId: string;
   /** The caller's permissions; they decide the field groups. */
   scopes: readonly string[];
+  /** The caller's Logto subject (an escort sees only their coach). */
+  subject: string;
   includeCancelled: boolean;
 }
 
@@ -205,17 +208,29 @@ export async function listParticipantsFn(
   });
 
   if (isBoardingOnly(payload.scopes)) {
-    // An escort sees only the passengers of the coach they escort. Escorts are
-    // assigned to coaches in build task 08, which narrows the rows here.
-    rows = restrictToEscortedCoach(rows);
+    rows = await restrictToEscortedCoach(rows, payload, dependencies);
   }
 
   return { groups, participants: rows };
 }
 
-/** Placeholder until escorts exist (build task 08): every row passes. */
-function restrictToEscortedCoach(rows: ParticipantRow[]): ParticipantRow[] {
-  return rows;
+/** An escort sees only the passengers of the coach they escort (none without). */
+async function restrictToEscortedCoach(
+  rows: ParticipantRow[],
+  payload: Payload,
+  dependencies: Dependencies,
+): Promise<ParticipantRow[]> {
+  const bus = await findEscortedBusFn(
+    { eventId: payload.eventId, subject: payload.subject },
+    dependencies,
+  );
+  if (!bus) return [];
+  const passengers = new Set(
+    (await dependencies.busAssignmentRepository.listByBus(bus.id)).map(
+      (assignment) => assignment.registrationId,
+    ),
+  );
+  return rows.filter((row) => passengers.has(row.id));
 }
 
 /** Profiles of participants, guardians and cancelling admins, one per subject. */

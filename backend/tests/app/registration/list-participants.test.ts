@@ -90,7 +90,10 @@ function setup() {
 }
 
 const list = (scopes: Permission[], includeCancelled = false) =>
-  listParticipantsFn({ eventId: EVENT, scopes, includeCancelled }, setup());
+  listParticipantsFn(
+    { eventId: EVENT, scopes, subject: "staff", includeCancelled },
+    setup(),
+  );
 
 describe("fieldGroupsFor", () => {
   const cases: [Permission, FieldGroup[]][] = [
@@ -132,7 +135,7 @@ describe("fieldGroupsFor", () => {
 
 describe("listParticipantsFn", () => {
   test("rows carry exactly the caller's groups", async () => {
-    const { groups, participants } = await list(["logistics:boarding"]);
+    const { groups, participants } = await list(["logistics:admin"]);
     expect(groups).toEqual(["basics", "travel"]);
     expect(Object.keys(participants[0]!).sort()).toEqual(["basics", "id", "travel"]);
     expect(participants[0]!.basics).toMatchObject({

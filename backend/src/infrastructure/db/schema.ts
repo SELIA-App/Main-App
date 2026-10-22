@@ -943,6 +943,14 @@ export const buses = pgTable(
     transportationType: transportationType("transportation_type").notNull(),
     departurePoint: text("departure_point"),
     departsAt: timestamp("departs_at", { withTimezone: true }),
+    /**
+     * Logto subjects of the coach's escorts (`logistics:boarding`). An account
+     * escorts at most one coach per event; the use case enforces it.
+     */
+    escortSubjects: jsonb("escort_subjects")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
