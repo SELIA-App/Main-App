@@ -1,5 +1,11 @@
 import type { ComponentType } from "react";
-import { Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useParams,
+  useRouterState,
+} from "@tanstack/react-router";
 import { Gavel, PackageCheck } from "lucide-react";
 import {
   canAccessScoring,
@@ -9,6 +15,7 @@ import {
 } from "@/application/me";
 import type { Principal } from "@/core/entities";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
+import { EventSwitcher } from "@/ui/components/EventSwitcher";
 import { ModuleSidebarShell } from "@/ui/components/ModuleSidebarShell";
 import {
   SidebarGroup,
@@ -19,19 +26,19 @@ import {
 import { useAuth } from "@/ui/hooks/useAuth";
 
 const NAV: {
-  to: "/scoring" | "/scoring/turn-in";
+  to: "/scoring/$eventSlug" | "/scoring/$eventSlug/turn-in";
   label: string;
   icon: ComponentType<{ className?: string }>;
   visible: (principal: Principal | undefined) => boolean;
 }[] = [
   {
-    to: "/scoring",
+    to: "/scoring/$eventSlug",
     label: "Оценяване",
     icon: Gavel,
     visible: canViewScoringBoard,
   },
   {
-    to: "/scoring/turn-in",
+    to: "/scoring/$eventSlug/turn-in",
     label: "Предадени работи",
     icon: PackageCheck,
     visible: canManageTurnIn,
@@ -44,6 +51,7 @@ export function ScoringLayout() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
   const authorized = isAuthenticated && canAccessScoring(me.data);
 
   const accessScreen = isAuthLoading ? (
@@ -80,25 +88,38 @@ export function ScoringLayout() {
   }
 
   if (
-    pathname === "/scoring" &&
+    eventSlug &&
+    pathname === `/scoring/${eventSlug}` &&
     !canViewScoringBoard(me.data) &&
     canManageTurnIn(me.data)
   ) {
-    return <Navigate to="/scoring/turn-in" replace />;
+    return (
+      <Navigate
+        to="/scoring/$eventSlug/turn-in"
+        params={{ eventSlug }}
+        replace
+      />
+    );
   }
 
   return (
     <ModuleSidebarShell
       title="Оценяване"
+      subtitle={<EventSwitcher moduleId="scoring" />}
       nav={
         <SidebarGroup>
           <SidebarMenu>
-            {NAV.filter((item) => item.visible(me.data)).map((item) => {
+            {NAV.filter(
+              (item) => eventSlug && item.visible(me.data),
+            ).map((item) => {
               const Icon = item.icon;
               return (
                 <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={pathname === item.to}>
-                    <Link to={item.to}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === item.to.replace("$eventSlug", eventSlug!)}
+                  >
+                    <Link to={item.to} params={{ eventSlug: eventSlug! }}>
                       <Icon className="size-4" />
                       <span>{item.label}</span>
                     </Link>
