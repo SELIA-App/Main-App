@@ -25,8 +25,8 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
-    async getOverview() {
-      return await unwrap(api.scoring.overview.$get());
+    async getOverview(eventId) {
+      return await unwrap(api.scoring.overview.$get({ query: { eventId } }));
     },
     async getBoard(eventId, categoryId, subcategoryId) {
       return await unwrap(

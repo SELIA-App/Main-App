@@ -60,6 +60,7 @@ import {
 } from "../openapi/helpers";
 import {
   copyScoringConfigResultSchema,
+  participantGroupWithMembersSchema,
   participantProfileSchema,
 } from "../openapi/schemas";
 import type { AppEnv } from "../types";
@@ -510,7 +511,11 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             pathParam("categoryId", "Category id."),
           ],
           responses: {
-            200: envelope("Groups", "groups", z.array(participantGroupSchema)),
+            200: envelope(
+              "Groups",
+              "groups",
+              z.array(participantGroupWithMembersSchema),
+            ),
             ...authErrors,
           },
         }),
@@ -524,6 +529,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
+              registrationRepository: dependencies.registrationRepository,
             },
           );
           return c.json({ groups });

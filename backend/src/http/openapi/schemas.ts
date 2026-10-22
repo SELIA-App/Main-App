@@ -6,6 +6,7 @@ import {
   callStatusSchema,
   isBirthdateInRange,
   singlePersonNameSchema,
+  participantGroupSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -180,19 +181,22 @@ const scoringBoardScopeSchema = z.object({
   subcategoryName: z.string().nullable(),
 });
 
+/** `ParticipantGroupWithMembers` — src/app/scoring/participantGroupFns.ts */
+export const participantGroupWithMembersSchema = participantGroupSchema.extend({
+  registrationIds: z.array(z.string()),
+});
+
 /** `ScoringOverview` — src/app/scoring/scoringBoardFns.ts */
 export const scoringOverviewSchema = z.object({
-  window: z.enum(["active", "not_started", "ended", "none"]),
-  event: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      shortName: z.string(),
-      startsAt: z.iso.datetime().nullable(),
-      endsAt: z.iso.datetime().nullable(),
-      currentPhaseName: z.string().nullable(),
-    })
-    .nullable(),
+  window: z.enum(["active", "not_started", "ended"]),
+  event: z.object({
+    id: z.string(),
+    name: z.string(),
+    shortName: z.string(),
+    startsAt: z.iso.datetime().nullable(),
+    endsAt: z.iso.datetime().nullable(),
+    currentPhaseName: z.string().nullable(),
+  }),
   isAdmin: z.boolean(),
   scopes: z.array(scoringBoardScopeSchema),
 });
@@ -201,6 +205,8 @@ export const scoringOverviewSchema = z.object({
 export const scoringBoardSchema = z.object({
   scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
   isAdmin: z.boolean(),
+  seesAll: z.boolean(),
+  window: z.enum(["active", "not_started", "ended"]),
   canScore: z.boolean(),
   criteria: z.array(
     z.object({ id: z.string(), name: z.string(), maxPoints: z.number() }),

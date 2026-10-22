@@ -1,19 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
-  EventParticipant,
+  ParticipantListDto,
   RegistrationDto,
   RegistrationForm,
 } from "@/core/entities";
 import type {
   AdminParticipantProfileUpdate,
   AdminRegistrationUpdate,
+  CertificateUpdate,
   ExportParticipantsInput,
   RegistrationUpdate,
 } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { useEvents } from "./events";
 import { qk } from "./queryKeys";
+
+type CertificateFlags = NonNullable<
+  ParticipantListDto["participants"][number]["certificates"]
+>;
 
 export function useRegisterForEvent(eventId: string) {
   const qc = useQueryClient();
@@ -133,42 +138,55 @@ export function useAdminUpdateRegistration(eventId: string) {
   });
 }
 
+/** The participant list rows with the caller's field groups (no cancelled). */
+export function useParticipantRows(
+  eventId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: qk.participantRows(eventId ?? ""),
+    queryFn: () => gateways.registrations.listParticipantRows(eventId!),
+    enabled: Boolean(eventId) && enabled,
+  });
+}
+
 /**
- * Admin: flip a registration's certificate flags. Optimistic and cache-patching
- * rather than invalidating: the participant list resolves every Logto profile,
- * so refetching it per checkbox click would make a 400-row worklist crawl.
+ * Flip a registration's certificate flags (`scoring:certificates|admin`).
+ * Optimistic and cache-patching rather than invalidating: the participant list
+ * resolves every Logto profile and the category results, so refetching it per
+ * checkbox click would make a 400-row worklist crawl.
  */
 export function useSetCertificateFlags(eventId: string) {
   const qc = useQueryClient();
-  const key = qk.participants(eventId);
-  const patch = (id: string, change: (r: RegistrationDto) => RegistrationDto) =>
-    qc.setQueryData<EventParticipant[]>(key, (rows) =>
-      rows?.map((p) =>
-        p.registration.id === id
-          ? { ...p, registration: change(p.registration) }
-          : p,
-      ),
+  const key = qk.participantRows(eventId);
+  const patch = (
+    id: string,
+    change: (certificates: CertificateFlags) => CertificateFlags,
+  ) =>
+    qc.setQueryData<ParticipantListDto>(key, (list) =>
+      list && {
+        ...list,
+        participants: list.participants.map((row) =>
+          row.id === id && row.certificates
+            ? { ...row, certificates: change(row.certificates) }
+            : row,
+        ),
+      },
     );
   return useMutation({
-    mutationFn: (vars: {
-      id: string;
-      input: Pick<
-        AdminRegistrationUpdate,
-        "certificateWritten" | "handwrittenCertificate"
-      >;
-    }) => gateways.registrations.adminUpdate(vars.id, vars.input),
+    mutationFn: (vars: { id: string; input: CertificateUpdate }) =>
+      gateways.registrations.setCertificate(vars.id, vars.input),
     onMutate: async ({ id, input }) => {
       await qc.cancelQueries({ queryKey: key });
       const previous = qc
-        .getQueryData<EventParticipant[]>(key)
-        ?.find((p) => p.registration.id === id)?.registration;
-      patch(id, (r) => ({ ...r, ...input }));
+        .getQueryData<ParticipantListDto>(key)
+        ?.participants.find((row) => row.id === id)?.certificates;
+      patch(id, (c) => ({ ...c, ...input }));
       return { previous };
     },
     onError: (_error, { id }, context) => {
       if (context?.previous) patch(id, () => context.previous!);
     },
-    onSuccess: (registration) => patch(registration.id, () => registration),
   });
 }
 

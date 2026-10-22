@@ -68,6 +68,44 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
       await unwrap(api.phases[":id"].$delete({ param: { id } }));
     },
 
+    async copyFrom(eventId, sourceEventId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].scoring["copy-from"][":sourceEventId"].$post({
+            param: { eventId, sourceEventId },
+          }),
+        )
+      ).copied;
+    },
+
+    async listGroups(eventId, categoryId) {
+      return (
+        await unwrap(
+          api.events[":eventId"].categories[":categoryId"][
+            "participant-groups"
+          ].$get({ param: { eventId, categoryId } }),
+        )
+      ).groups;
+    },
+    async createGroup(eventId, categoryId, name) {
+      await unwrap(
+        api.events[":eventId"].categories[":categoryId"][
+          "participant-groups"
+        ].$post({ param: { eventId, categoryId }, json: { name } }),
+      );
+    },
+    async deleteGroup(id) {
+      await unwrap(api["participant-groups"][":id"].$delete({ param: { id } }));
+    },
+    async assignGroup(registrationId, participantGroupId) {
+      await unwrap(
+        api.registrations[":registrationId"]["participant-group"].$patch({
+          param: { registrationId },
+          json: { participantGroupId },
+        }),
+      );
+    },
+
     async importAutomaticScores(eventId, input) {
       return unwrap(
         api.events[":eventId"].scores.import.$post({

@@ -396,7 +396,7 @@ export function ParticipantsPage() {
         }}
         onOpenJury={() =>
           navigate({
-            to: "/admin/events/$eventSlug/jury",
+            to: "/scoring/$eventSlug/jury",
             params: { eventSlug },
           })
         }

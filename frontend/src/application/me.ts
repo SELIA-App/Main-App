@@ -58,6 +58,26 @@ export function isScoringAdmin(principal: Principal | undefined): boolean {
   return has(principal, "scoring:admin");
 }
 
+/** `scoring:coordinator`: every category read-only, groups, turned-in work. */
+export function isScoringCoordinator(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:coordinator");
+}
+
+/** Admins and coordinators watch every category and juror live. */
+export function canWatchAllScoring(principal: Principal | undefined): boolean {
+  return isScoringAdmin(principal) || isScoringCoordinator(principal);
+}
+
+/** Participant groups: coordinators and scoring admins. */
+export function canManageGroups(principal: Principal | undefined): boolean {
+  return canWatchAllScoring(principal);
+}
+
+/** The certificates page: its own permission, or a scoring admin. */
+export function canManageCertificates(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:certificates") || isScoringAdmin(principal);
+}
+
 /** Jury members score participants of their assigned categories. */
 export function canScore(principal: Principal | undefined): boolean {
   return has(principal, "scoring:jury");
@@ -81,9 +101,13 @@ export function canViewScoringBoard(principal: Principal | undefined): boolean {
   );
 }
 
-/** Access to either operational surface inside the scoring module. */
+/** Access to any page inside the scoring module. */
 export function canAccessScoring(principal: Principal | undefined): boolean {
-  return canViewScoringBoard(principal) || canManageTurnIn(principal);
+  return (
+    canViewScoringBoard(principal) ||
+    canManageTurnIn(principal) ||
+    canManageCertificates(principal)
+  );
 }
 
 /** Permanent event deletion is intentionally separate from normal admin work. */

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
@@ -6,14 +6,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { qk } from "@/application/queryKeys";
 import {
-  useEventParticipants,
+  useParticipantRows,
   useSetCertificateFlags,
 } from "@/application/registrations";
-import { useSchools } from "@/application/schools";
-import {
-  isCancelledRegistrationStatus,
-  type EventParticipant,
-} from "@/core/entities";
+import type { ParticipantRowDto } from "@/core/entities";
+import type { CertificateUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
@@ -33,7 +30,7 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { cn } from "@/lib/utils";
 
 interface Row {
-  p: EventParticipant;
+  p: ParticipantRowDto;
   name: string;
   grade: number | null;
   city: string;
@@ -141,14 +138,9 @@ const RANK_BADGE =
   "inline-flex min-w-9 justify-center rounded-md px-2 py-0.5 text-base font-black tabular-nums";
 
 function haystack(r: Row): string {
-  const pp = r.p.participant;
   return [
-    r.p.registration.code,
+    r.p.basics.code,
     r.name,
-    pp?.givenName,
-    pp?.familyName,
-    pp?.email,
-    pp?.phone,
     r.grade === null ? null : String(r.grade),
     r.city,
     r.school,
@@ -161,7 +153,7 @@ function haystack(r: Row): string {
 }
 
 function matches(r: Row, f: Filters): boolean {
-  const reg = r.p.registration;
+  const flags = r.p.certificates;
   const yesNo = (v: string | undefined, actual: boolean) =>
     !v || actual === (v === "yes");
   if (f.categoryId && r.categoryId !== f.categoryId) return false;
@@ -172,8 +164,8 @@ function matches(r: Row, f: Filters): boolean {
   if (f.ranking === "top" && !r.top) return false;
   if (f.ranking === "ranked" && r.rank === null) return false;
   if (f.ranking === "unranked" && r.rank !== null) return false;
-  if (!yesNo(f.written, reg.certificateWritten)) return false;
-  if (!yesNo(f.handwritten, reg.handwrittenCertificate)) return false;
+  if (!yesNo(f.written, flags?.certificateWritten ?? false)) return false;
+  if (!yesNo(f.handwritten, flags?.handwrittenCertificate ?? false)) return false;
   const t = f.search?.trim().toLowerCase();
   if (!t) return true;
   // Every token must appear, so "иван пловдив" narrows.
@@ -186,13 +178,13 @@ const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 /**
  * Worklist for the people writing certificates: every competing student with
  * their school, city and rank, plus the two flags they flip while working
- * (certificate written / must be handwritten).
+ * (certificate written / must be handwritten). Flags, rank and laureate come
+ * from the participant list's Certificates group.
  */
 export function CertificatesPage() {
   const { eventId } = useScopedEvent();
-  const participants = useEventParticipants(eventId || undefined);
+  const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
-  const schools = useSchools();
   const setFlags = useSetCertificateFlags(eventId);
   const [filters, setFilters] = useState<Filters>({});
   const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
@@ -203,63 +195,30 @@ export function CertificatesPage() {
       queryFn: () => gateways.categories.listSubcategories(c.id),
     })),
   });
-  // Rank comes from the scoring engine, one results call per scored category.
-  const results = useQueries({
-    queries: (categories.data ?? [])
-      .filter((c) => c.criteria?.length)
-      .map((c) => ({
-        queryKey: qk.categoryResults(eventId, c.id),
-        queryFn: () => gateways.scoringResults.categoryResults(eventId, c.id),
-        enabled: Boolean(eventId),
-      })),
-  });
-
   const subcategories = subcategoryQueries.flatMap((q) => q.data ?? []);
-  const schoolById = useMemo(
-    () => new Map((schools.data ?? []).map((s) => [s.id, s])),
-    [schools.data],
-  );
-
   const categoryName = new Map(
     (categories.data ?? []).map((c) => [c.id, c.name]),
   );
   const subcategoryName = new Map(subcategories.map((s) => [s.id, s.name]));
-  const rankById = new Map(
-    results.flatMap((r) =>
-      (r.data?.results.participants ?? []).map(
-        (p) => [p.registrationId, p.rank] as const,
-      ),
-    ),
-  );
-  const topIds = new Set(
-    results.flatMap((r) => r.data?.results.topNRegistrationIds ?? []),
-  );
-
-  const all: Row[] = (participants.data ?? [])
-    .filter(
-      (p) =>
-        p.registration.categoryId &&
-        !isCancelledRegistrationStatus(p.registration.status),
-    )
+  const all: Row[] = (participants.data?.participants ?? [])
+    .filter((p) => p.basics.categoryId)
     .map((p) => {
-      const reg = p.registration;
-      const school = reg.schoolId ? schoolById.get(reg.schoolId) : undefined;
+      const { basics } = p;
       return {
         p,
-        name:
-          p.participant?.name ?? p.participant?.username ?? reg.logtoSubject,
-        grade: reg.grade,
-        city: reg.settlement ?? school?.settlement ?? "",
-        schoolId: reg.schoolId,
-        school: school ? (school.shortName ?? school.fullName) : "",
-        categoryId: reg.categoryId!,
-        category: categoryName.get(reg.categoryId!) ?? "",
-        subcategoryId: reg.subcategoryId,
-        subcategory: reg.subcategoryId
-          ? (subcategoryName.get(reg.subcategoryId) ?? "")
+        name: basics.name ?? basics.code,
+        grade: basics.grade,
+        city: basics.settlement ?? basics.school?.settlement ?? "",
+        schoolId: basics.school?.id ?? null,
+        school: basics.school?.name ?? "",
+        categoryId: basics.categoryId!,
+        category: categoryName.get(basics.categoryId!) ?? "",
+        subcategoryId: basics.subcategoryId,
+        subcategory: basics.subcategoryId
+          ? (subcategoryName.get(basics.subcategoryId) ?? "")
           : "",
-        rank: rankById.get(reg.id) ?? null,
-        top: topIds.has(reg.id),
+        rank: p.certificates?.rank ?? null,
+        top: p.certificates?.laureate ?? false,
       };
     })
     // Default order for writing: category, then best rank first.
@@ -272,10 +231,10 @@ export function CertificatesPage() {
 
   const rows = all.filter((r) => matches(r, filters));
   const writtenCount = all.filter(
-    (r) => r.p.registration.certificateWritten,
+    (r) => r.p.certificates?.certificateWritten,
   ).length;
   const handwrittenCount = all.filter(
-    (r) => r.p.registration.handwrittenCertificate,
+    (r) => r.p.certificates?.handwrittenCertificate,
   ).length;
   const hasFilters = Object.values(filters).some(Boolean);
 
@@ -295,10 +254,7 @@ export function CertificatesPage() {
     (s) => !filters.categoryId || s.categoryId === filters.categoryId,
   );
 
-  function toggle(
-    id: string,
-    input: { certificateWritten: boolean } | { handwrittenCertificate: boolean },
-  ) {
+  function toggle(id: string, input: CertificateUpdate) {
     setFlags.mutate(
       { id, input },
       {
@@ -313,10 +269,10 @@ export function CertificatesPage() {
       id: "code",
       header: "ИД",
       size: 80,
-      accessorFn: (r) => r.p.registration.code,
+      accessorFn: (r) => r.p.basics.code,
       cell: ({ row }) => (
         <span className="font-mono tabular-nums">
-          {row.original.p.registration.code}
+          {row.original.p.basics.code}
         </span>
       ),
     },
@@ -390,16 +346,16 @@ export function CertificatesPage() {
       id: "handwritten",
       header: "РЪКОПИСЕН",
       size: 124,
-      accessorFn: (r) => r.p.registration.handwrittenCertificate,
+      accessorFn: (r) => r.p.certificates?.handwrittenCertificate ?? false,
       cell: ({ row }) => {
-        const reg = row.original.p.registration;
+        const p = row.original.p;
         return (
           <Checkbox
             className="size-5"
             aria-label={`Ръкописен сертификат за ${row.original.name}`}
-            checked={reg.handwrittenCertificate}
+            checked={p.certificates?.handwrittenCertificate ?? false}
             onCheckedChange={(checked) =>
-              toggle(reg.id, { handwrittenCertificate: checked === true })
+              toggle(p.id, { handwrittenCertificate: checked === true })
             }
           />
         );
@@ -409,16 +365,16 @@ export function CertificatesPage() {
       id: "written",
       header: "НАПИСАН",
       size: 112,
-      accessorFn: (r) => r.p.registration.certificateWritten,
+      accessorFn: (r) => r.p.certificates?.certificateWritten ?? false,
       cell: ({ row }) => {
-        const reg = row.original.p.registration;
+        const p = row.original.p;
         return (
           <Checkbox
             className="size-5"
             aria-label={`Написан сертификат за ${row.original.name}`}
-            checked={reg.certificateWritten}
+            checked={p.certificates?.certificateWritten ?? false}
             onCheckedChange={(checked) =>
-              toggle(reg.id, { certificateWritten: checked === true })
+              toggle(p.id, { certificateWritten: checked === true })
             }
           />
         );
@@ -429,7 +385,7 @@ export function CertificatesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Събитие"
+        eyebrow="Оценяване"
         title="Сертификати"
         description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат."
         actions={
@@ -574,9 +530,9 @@ export function CertificatesPage() {
           <OpsTable
             columns={columns}
             rows={rows}
-            rowKey={(r) => r.p.registration.id}
+            rowKey={(r) => r.p.id}
             rowTint={(r) =>
-              r.p.registration.certificateWritten ? "bg-success/10" : ""
+              r.p.certificates?.certificateWritten ? "bg-success/10" : ""
             }
             primaryColumnId="name"
             emptyLabel="Няма участници по тези филтри."

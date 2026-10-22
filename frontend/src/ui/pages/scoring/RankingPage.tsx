@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { useCategories } from "@/application/events";
 import { useSubcategories } from "@/application/categories";
+import { useScoringOverview } from "@/application/scoring";
 import {
   useCategoryResults,
   useSubcategoryResults,
@@ -28,10 +29,18 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const ALL = "__all__";
 
-export function ResultsPage() {
+/**
+ * Ranking of the selected event, with the public CSV export. A juror sees only
+ * the categories they are assigned to (the server refuses the rest).
+ */
+export function RankingPage() {
   const { eventId } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
-  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
+  const overview = useScoringOverview(eventId || undefined);
+  const allowed = new Set((overview.data?.scopes ?? []).map((s) => s.categoryId));
+  const scored = (categories.data ?? []).filter(
+    (c) => c.criteria?.length && allowed.has(c.id),
+  );
 
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
@@ -54,8 +63,8 @@ export function ResultsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Събитие"
-        title="Резултати"
+        eyebrow="Оценяване"
+        title="Класиране"
         description="Класиране по категории с разбивка по критерии."
       />
 

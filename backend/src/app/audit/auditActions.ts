@@ -298,6 +298,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: participant,
   },
   "PATCH /registrations/:id/turn-in": { module: "scoring", object: registration },
+  "PATCH /registrations/:id/certificate": { module: "scoring", object: registration },
   "POST /events/:eventId/scores/import": { module: "scoring" },
   "POST /events/:eventId/scores/ingest": { module: "scoring" },
 };

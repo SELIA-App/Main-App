@@ -90,7 +90,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     id: "scoring",
     label: "Оценяване",
     shortLabel: "Оценяване",
-    description: "Табло, предадени работи и оценяване на участниците.",
+    description: "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
     icon: Gavel,
     eventBound: true,
     canAccess: canAccessScoring,

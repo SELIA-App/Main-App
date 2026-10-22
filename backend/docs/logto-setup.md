@@ -160,11 +160,11 @@ Create exactly these permissions on the API resource. This table equals
 | `accommodation:arrivals` | Registry: record arrival and badge handover (`POST …/arrival`, `POST …/badge`); attendance intent, call status, note, accommodation payment and transport paid in advance; correct personal details. |
 | `logistics:admin` | Coaches (`/events/:eventId/buses/**`), their escorts (`PUT /events/:eventId/buses/:busId/escorts`, candidates from `GET /escort-candidates`) and who sits in which (`PATCH …/participants/:registrationId/bus`); mark boarding; transport paid on the bus. |
 | `logistics:boarding` | Bus escort, for the one coach they escort: see it (`GET /events/:eventId/buses`), mark its passengers aboard (`POST …/boarding`), record their transport paid on the bus. Listed by `GET /escort-candidates`. |
-| `scoring:admin` | Phases, criteria, scoring config, jury assignments (incl. `GET /judges`), copying scoring setup, participant groups; correct a juror's scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`); open every category's scoring board (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`) and watch `/ws/scoring`; CSV import (`POST /events/:eventId/scores/import`); results; turn-in. |
-| `scoring:jury` | Create/update scores while the event runs (auto-saved drafts and finishing); open the scoring board of an assigned category; mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with the turn-in desk); results; connect to `/ws/scoring`. Listed by `GET /judges`. |
-| `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); the scoring board; results; turn-in roster and marker. |
+| `scoring:admin` | Phases, criteria, scoring config, jury assignments (incl. `GET /judges`), copying scoring setup, participant groups; correct a juror's scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`); open every category's scoring board (`GET /scoring/overview?eventId=`, `GET /events/:eventId/scoring-board`) and watch `/ws/scoring`; CSV import (`POST /events/:eventId/scores/import`); results of every category; turn-in; certificates (`PATCH /registrations/:id/certificate`). |
+| `scoring:jury` | Create/update scores while the event runs (auto-saved drafts and finishing); open the scoring board of an assigned category of any assigned event (read-only outside the event's run); mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with the turn-in desk); results of **assigned categories only** (403 for others; `…/categories/:id/results`, `…/subcategories/:id/results`); connect to `/ws/scoring`. Listed by `GET /judges`. |
+| `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); every category's scoring board, read-only and never scoring (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`), watching `/ws/scoring`; results of every category; the turn-in roster and marker. |
 | `scoring:turn-in` | The participant list with the Turn-in group, and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
-| `scoring:certificates` | The participant list with the Certificates group (the certificate write comes with the Scoring module). |
+| `scoring:certificates` | The participant list with the Certificates group, and the certificate flags (`PATCH /registrations/:id/certificate`). |
 | `service:read-registrations` | M2M: read registrations (`GET /registrations/:id`, `GET /events/:eventId/registrations`). |
 | `service:read-scores` | M2M: read results (`…/categories/:id/results`, `…/subcategories/:id/results`, also open to `scoring:admin|coordinator|jury`). |
 | `service:read-accommodation` | M2M: read the participant list with the Basics, Travel and Accommodation groups. |
@@ -182,8 +182,8 @@ a newly-added route is protected unless it is deliberately listed as public.
 All in `src/http/middleware/auth-middleware.ts` (`createAuthentication`,
 `createAuthGate`, `requireScopes`, `requireAnyScope`, `requireUser`). The
 separate `/ws/scoring` upgrade performs the equivalent token verification and
-accepts `scoring:jury` (a juror) or `scoring:admin` (who watches every
-participant) before accepting a socket; the browser passes the API-resource
+accepts `scoring:jury` (a juror) or `scoring:admin` / `scoring:coordinator`
+(who watch every participant) before accepting a socket; the browser passes the API-resource
 access token in the `selia-scoring` WebSocket subprotocol handshake.
 
 ## 3. Roles → permission mapping

@@ -6,11 +6,22 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { Gavel, PackageCheck } from "lucide-react";
+import {
+  Award,
+  Gavel,
+  ListOrdered,
+  PackageCheck,
+  SlidersHorizontal,
+  Trophy,
+  Users,
+} from "lucide-react";
 import {
   canAccessScoring,
+  canManageCertificates,
+  canManageGroups,
   canManageTurnIn,
   canViewScoringBoard,
+  isScoringAdmin,
   useMe,
 } from "@/application/me";
 import type { Principal } from "@/core/entities";
@@ -23,18 +34,35 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/ui/components/ui/sidebar";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/ui/components/ui/card";
 import { useAuth } from "@/ui/hooks/useAuth";
 
+type ScoringPath =
+  | "/scoring/$eventSlug"
+  | "/scoring/$eventSlug/ranking"
+  | "/scoring/$eventSlug/turn-in"
+  | "/scoring/$eventSlug/groups"
+  | "/scoring/$eventSlug/certificates"
+  | "/scoring/$eventSlug/setup"
+  | "/scoring/$eventSlug/jury";
+
+/** The module's pages, each hidden (and refused) without its permission. */
 const NAV: {
-  to: "/scoring/$eventSlug" | "/scoring/$eventSlug/turn-in";
+  to: ScoringPath;
   label: string;
   icon: ComponentType<{ className?: string }>;
   visible: (principal: Principal | undefined) => boolean;
 }[] = [
   {
     to: "/scoring/$eventSlug",
-    label: "Оценяване",
+    label: "Табло",
     icon: Gavel,
+    visible: canViewScoringBoard,
+  },
+  {
+    to: "/scoring/$eventSlug/ranking",
+    label: "Класиране",
+    icon: Trophy,
     visible: canViewScoringBoard,
   },
   {
@@ -42,6 +70,30 @@ const NAV: {
     label: "Предадени работи",
     icon: PackageCheck,
     visible: canManageTurnIn,
+  },
+  {
+    to: "/scoring/$eventSlug/groups",
+    label: "Групи участници",
+    icon: Users,
+    visible: canManageGroups,
+  },
+  {
+    to: "/scoring/$eventSlug/certificates",
+    label: "Сертификати",
+    icon: Award,
+    visible: canManageCertificates,
+  },
+  {
+    to: "/scoring/$eventSlug/setup",
+    label: "Настройка",
+    icon: SlidersHorizontal,
+    visible: isScoringAdmin,
+  },
+  {
+    to: "/scoring/$eventSlug/jury",
+    label: "Жури",
+    icon: ListOrdered,
+    visible: isScoringAdmin,
   },
 ];
 
@@ -87,19 +139,14 @@ export function ScoringLayout() {
     return <main className="mx-auto max-w-3xl px-4 py-10">{accessScreen}</main>;
   }
 
-  if (
-    eventSlug &&
-    pathname === `/scoring/${eventSlug}` &&
-    !canViewScoringBoard(me.data) &&
-    canManageTurnIn(me.data)
-  ) {
-    return (
-      <Navigate
-        to="/scoring/$eventSlug/turn-in"
-        params={{ eventSlug }}
-        replace
-      />
-    );
+  const pathOf = (to: ScoringPath) => to.replace("$eventSlug", eventSlug ?? "");
+  const current = NAV.find((item) => pathname === pathOf(item.to));
+  const denied = Boolean(eventSlug && current && !current.visible(me.data));
+
+  // The module opens on the board; whoever lacks it lands on their first page.
+  const first = NAV.find((item) => item.visible(me.data));
+  if (eventSlug && pathname === `/scoring/${eventSlug}` && denied && first) {
+    return <Navigate to={first.to} params={{ eventSlug }} replace />;
   }
 
   return (
@@ -117,7 +164,7 @@ export function ScoringLayout() {
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
                     asChild
-                    isActive={pathname === item.to.replace("$eventSlug", eventSlug!)}
+                    isActive={pathname === pathOf(item.to)}
                   >
                     <Link to={item.to} params={{ eventSlug: eventSlug! }}>
                       <Icon className="size-4" />
@@ -133,7 +180,18 @@ export function ScoringLayout() {
     >
       <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
         <div className="mx-auto w-full max-w-6xl min-w-0">
-          <Outlet />
+          {denied ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Нямате достъп</CardTitle>
+                <CardDescription>
+                  Нямате право да виждате тази страница.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : (
+            <Outlet />
+          )}
         </div>
       </main>
     </ModuleSidebarShell>

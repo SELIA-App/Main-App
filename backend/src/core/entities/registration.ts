@@ -560,7 +560,7 @@ export const updateMyRegistrationSchema = registrationFormBaseSchema
   .superRefine(requireGrantSources);
 export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 
-/** Admin editing a registration: enrollment fields plus status/attendance. */
+/** Admin editing a registration: enrollment fields plus status/attendance (certificate flags have their own write). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
   .extend({
@@ -568,8 +568,6 @@ export const updateRegistrationSchema = registrationFormBaseSchema
     // are always captured and cancelled rows cannot be reactivated by editing.
     status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
-    certificateWritten: z.boolean().optional(),
-    handwrittenCertificate: z.boolean().optional()
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
@@ -579,6 +577,18 @@ export const setTurnedInSchema = z.object({
   turnedIn: z.boolean(),
 });
 export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
+
+/** Dedicated certificate-flags write; guarded by `scoring:certificates`. */
+export const setCertificateSchema = z
+  .object({
+    certificateWritten: z.boolean().optional(),
+    handwrittenCertificate: z.boolean().optional(),
+  })
+  .refine(
+    (flags) => Object.keys(flags).length > 0,
+    "Посочете поне един сертификат",
+  );
+export type SetCertificate = z.infer<typeof setCertificateSchema>;
 
 export const cancelMyRegistrationSchema = z.object({
   reason: cancellationReasonSchema,

@@ -418,7 +418,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Admin-edit a registration",
           description:
-            "Requires `events:admin`. Enrollment fields plus status and attendance. Work submission is managed separately under `scoring:turn-in`.",
+            "Requires `events:admin`. Enrollment fields plus status and attendance. Work submission and the certificate flags have their own endpoints (`scoring:turn-in`, `scoring:certificates`).",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {

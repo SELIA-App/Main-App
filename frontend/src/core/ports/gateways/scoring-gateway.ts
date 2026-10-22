@@ -12,8 +12,8 @@ export interface ScoringGateway {
   submit(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** Mark the caller's scoring of this registration complete. */
   finish(registrationId: string): Promise<void>;
-  /** The event the scoring module is about, its window state and tabs. */
-  getOverview(): Promise<ScoringOverview>;
+  /** The selected event's window state and the caller's tabs. */
+  getOverview(eventId: string): Promise<ScoringOverview>;
   /** Every participant of one category/subcategory with scores. */
   getBoard(
     eventId: string,

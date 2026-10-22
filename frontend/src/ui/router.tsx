@@ -1,4 +1,3 @@
-import { CertificatesPage } from './pages/admin/CertificatesPage';
 import {
   createRootRoute,
   createRoute,
@@ -29,16 +28,18 @@ import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
 import { AdmissionPage } from "./pages/admin/AdmissionPage";
 import { AuditLogPage } from "./pages/admin/AuditLogPage";
 import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
-import { EventScoringPage } from "./pages/admin/EventScoringPage";
-import { TurnInPage } from "./pages/admin/TurnInPage";
-import { JuryAssignmentsPage } from "./pages/admin/JuryAssignmentsPage";
-import { ResultsPage } from "./pages/admin/ResultsPage";
+import { CertificatesPage } from "./pages/scoring/CertificatesPage";
+import { GroupsPage } from "./pages/scoring/GroupsPage";
+import { JuryPage } from "./pages/scoring/JuryPage";
+import { RankingPage } from "./pages/scoring/RankingPage";
+import { SetupPage } from "./pages/scoring/SetupPage";
+import { TurnInPage } from "./pages/scoring/TurnInPage";
 import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
 import { EventTransportPage } from "./pages/admin/EventTransportPage";
 import { EventHotelsPage } from "./pages/admin/EventHotelsPage";
 import { EventExportsPage } from "./pages/admin/EventExportsPage";
 import { EventStatisticsPage } from "./pages/admin/EventStatisticsPage";
-import { JudgeScoringPage } from "./pages/JudgeScoringPage";
+import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { StyleguidePage } from "./pages/StyleguidePage";
@@ -303,29 +304,40 @@ const eventCategoriesRoute = createRoute({
   component: EventCategoriesPage,
 });
 
-const eventScoringRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "scoring",
-  component: EventScoringPage,
-});
+// The scoring tabs moved into the Scoring module; the old URLs still work.
+const legacyScoringRedirect = (
+  path: string,
+  to:
+    | "/scoring/$eventSlug/setup"
+    | "/scoring/$eventSlug/jury"
+    | "/scoring/$eventSlug/ranking"
+    | "/scoring/$eventSlug/certificates",
+) =>
+  createRoute({
+    getParentRoute: () => eventScopeRoute,
+    path,
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to,
+        params: { eventSlug: params.eventSlug },
+        replace: true,
+      });
+    },
+  });
 
-const eventJuryRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "jury",
-  component: JuryAssignmentsPage,
-});
-
-const eventResultsRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "results",
-  component: ResultsPage,
-});
-
-const eventCertificatesRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: 'certificates',
-  component: CertificatesPage
-});
+const eventScoringRoute = legacyScoringRedirect(
+  "scoring",
+  "/scoring/$eventSlug/setup",
+);
+const eventJuryRoute = legacyScoringRedirect("jury", "/scoring/$eventSlug/jury");
+const eventResultsRoute = legacyScoringRedirect(
+  "results",
+  "/scoring/$eventSlug/ranking",
+);
+const eventCertificatesRoute = legacyScoringRedirect(
+  "certificates",
+  "/scoring/$eventSlug/certificates",
+);
 
 const eventTransportRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
@@ -372,8 +384,6 @@ const scoringRoute = createRoute({
 });
 
 // `/scoring` is the shared event picker; the pages live under the event.
-// ponytail: the board still shows the running event until the scoring pages
-// are rebuilt around the selected event.
 const scoringIndexRoute = createRoute({
   getParentRoute: () => scoringRoute,
   path: "/",
@@ -386,17 +396,47 @@ const scoringEventRoute = createRoute({
   component: Outlet,
 });
 
-const judgeScoringRoute = createRoute({
+const scoringBoardRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "/",
-  component: JudgeScoringPage,
+  component: ScoringBoardPage,
   validateSearch: validateScoringSearch,
+});
+
+const scoringRankingRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "ranking",
+  component: RankingPage,
 });
 
 const turnInRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "turn-in",
   component: TurnInPage,
+});
+
+const scoringGroupsRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "groups",
+  component: GroupsPage,
+});
+
+const scoringCertificatesRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "certificates",
+  component: CertificatesPage,
+});
+
+const scoringSetupRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "setup",
+  component: SetupPage,
+});
+
+const scoringJuryRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "jury",
+  component: JuryPage,
 });
 
 // Self-service account management (linked social accounts). Top-level; the page
@@ -603,7 +643,15 @@ const routeTree = rootRoute.addChildren([
   linkCallbackRoute,
   scoringRoute.addChildren([
     scoringIndexRoute,
-    scoringEventRoute.addChildren([judgeScoringRoute, turnInRoute]),
+    scoringEventRoute.addChildren([
+      scoringBoardRoute,
+      scoringRankingRoute,
+      turnInRoute,
+      scoringGroupsRoute,
+      scoringCertificatesRoute,
+      scoringSetupRoute,
+      scoringJuryRoute,
+    ]),
   ]),
   logisticsRoute.addChildren([
     logisticsIndexRoute,

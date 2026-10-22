@@ -44,10 +44,12 @@ export default {
 
     try {
       const principal = await dependencies.tokenVerifier.verify(token);
-      // Jurors (`scoring:jury`) and scoring admins (`scoring:admin`, who
-      // watch every participant) may connect.
+      // Jurors (`scoring:jury`) and scoring admins and coordinators
+      // (`scoring:admin|coordinator`, who watch every participant) may connect.
       const juror = principalHasScopes(principal, ["scoring:jury"]);
-      const organizer = principalHasScopes(principal, ["scoring:admin"]);
+      const organizer =
+        principalHasScopes(principal, ["scoring:admin"]) ||
+        principalHasScopes(principal, ["scoring:coordinator"]);
       if (!juror && !organizer) {
         return new Response("Forbidden", { status: 403 });
       }

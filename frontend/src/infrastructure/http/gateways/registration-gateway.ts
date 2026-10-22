@@ -39,6 +39,16 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
+    async setCertificate(id, input) {
+      return (
+        await unwrap(
+          api.registrations[":id"].certificate.$patch({
+            param: { id },
+            json: input,
+          }),
+        )
+      ).registration;
+    },
     async getMine(eventId) {
       try {
         return (

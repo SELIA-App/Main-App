@@ -112,13 +112,13 @@ export function EventOverviewPage() {
               break;
             case "scoring":
               navigate({
-                to: "/admin/events/$eventSlug/scoring",
+                to: "/scoring/$eventSlug/setup",
                 params: { eventSlug },
               });
               break;
             case "jury":
               navigate({
-                to: "/admin/events/$eventSlug/jury",
+                to: "/scoring/$eventSlug/jury",
                 params: { eventSlug },
               });
               break;

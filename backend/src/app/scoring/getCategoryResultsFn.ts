@@ -8,6 +8,7 @@ import {
   type EngineScore,
   type EventScoringConfigRepository,
   type EventRepository,
+  type JuryAssignmentRepository,
   type PhaseRepository,
   type RegistrationRepository,
   type Score,
@@ -15,6 +16,7 @@ import {
   type SubcategoryRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
+import { ScoringAccessError } from "./juryScoringFns";
 import { getTopNQualification } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
@@ -33,6 +35,8 @@ interface Deps {
   subcategoryRepository: SubcategoryRepository;
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
+  /** Needed only when `jurySubject` is passed. */
+  juryAssignmentRepository?: JuryAssignmentRepository;
 }
 
 export interface ScopeResults {
@@ -126,34 +130,57 @@ async function computeScopeResults(
   };
 }
 
-export function getCategoryResultsFn(
-  payload: { eventId: string; categoryId: string },
+/**
+ * A juror (without admin/coordinator/service rights) reads results only for
+ * categories they have a jury assignment in; for a subcategory, an assignment
+ * covering it. `jurySubject` is set only for such a caller.
+ */
+async function assertJuryAssigned(
+  scope: { eventId: string; categoryId: string; subcategoryId: string | null },
+  jurySubject: string | undefined,
+  deps: Deps,
+): Promise<void> {
+  if (jurySubject === undefined) return;
+  const assignments = await deps.juryAssignmentRepository!.listByJury(
+    scope.eventId,
+    jurySubject,
+  );
+  const covered = assignments.some(
+    (a) =>
+      a.categoryId === scope.categoryId &&
+      (scope.subcategoryId === null ||
+        a.subcategoryId === null ||
+        a.subcategoryId === scope.subcategoryId),
+  );
+  if (!covered) throw new ScoringAccessError();
+}
+
+export async function getCategoryResultsFn(
+  payload: { eventId: string; categoryId: string; jurySubject?: string },
   deps: Deps,
 ): Promise<ScopeResults> {
-  return computeScopeResults(
-    {
-      eventId: payload.eventId,
-      categoryId: payload.categoryId,
-      subcategoryId: null,
-    },
-    deps,
-  );
+  const scope = {
+    eventId: payload.eventId,
+    categoryId: payload.categoryId,
+    subcategoryId: null,
+  };
+  await assertJuryAssigned(scope, payload.jurySubject, deps);
+  return computeScopeResults(scope, deps);
 }
 
 export async function getSubcategoryResultsFn(
-  payload: { eventId: string; subcategoryId: string },
+  payload: { eventId: string; subcategoryId: string; jurySubject?: string },
   deps: Deps,
 ): Promise<ScopeResults> {
   const subcategory = await deps.subcategoryRepository.get(
     payload.subcategoryId,
   );
   if (!subcategory) throw new SubcategoryNotFoundError();
-  return computeScopeResults(
-    {
-      eventId: payload.eventId,
-      categoryId: subcategory.categoryId,
-      subcategoryId: payload.subcategoryId,
-    },
-    deps,
-  );
+  const scope = {
+    eventId: payload.eventId,
+    categoryId: subcategory.categoryId,
+    subcategoryId: payload.subcategoryId,
+  };
+  await assertJuryAssigned(scope, payload.jurySubject, deps);
+  return computeScopeResults(scope, deps);
 }

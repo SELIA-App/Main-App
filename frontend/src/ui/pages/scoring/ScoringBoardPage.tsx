@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { canViewScoringBoard, isScoringAdmin, useMe } from "@/application/me";
+import {
+  canViewScoringBoard,
+  canWatchAllScoring,
+  isScoringAdmin,
+  useMe,
+} from "@/application/me";
 import {
   useMarkTurnedIn,
   useScoringBoard,
@@ -35,6 +40,7 @@ import {
 import { Card, CardContent } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { participantLabel, type ScoringSearch } from "@/ui/lib/scoringBoard";
 
 const scopeKey = (scope: ScoringBoardScope) =>
@@ -53,14 +59,9 @@ const dateTime = new Intl.DateTimeFormat("bg-BG", {
 const formatDate = (iso: string | null) =>
   iso ? dateTime.format(new Date(iso)) : "неизвестна дата";
 
-/** Why there is nothing to score right now, in words. */
+/** Why jurors cannot score right now, in words. */
 function windowReason(overview: ScoringOverview): string {
   const event = overview.event;
-  if (!event) {
-    return overview.isAdmin
-      ? "Няма състезание с въведени начална и крайна дата."
-      : "Не сте разпределени като жури в нито едно състезание.";
-  }
   const name = `„${event.name}“ (${event.shortName})`;
   if (overview.window === "not_started") {
     return `${name} започва на ${formatDate(event.startsAt)}.`;
@@ -69,18 +70,18 @@ function windowReason(overview: ScoringOverview): string {
 }
 
 /**
- * The scoring module's main screen: the running event's categories as tabs
- * and, per tab, every participant with code, first name and scores. Jurors
- * score from here while the event runs; scoring admins (`scoring:admin`) review
- * every juror's scores and correct them at any time.
+ * The scoring board of the selected event: its categories as tabs and, per
+ * tab, every participant with code, first name and scores. Jurors score from
+ * here while the event runs (read-only otherwise); scoring admins review every
+ * juror's scores and correct them at any time; coordinators only review.
  */
-export function JudgeScoringPage() {
+export function ScoringBoardPage() {
   const me = useMe();
+  const { eventId, eventSlug } = useScopedEvent();
   const allowed = canViewScoringBoard(me.data);
-  const overview = useScoringOverview(allowed);
-  const realtime = useScoringRealtime(allowed, {
-    organizer: isScoringAdmin(me.data),
-  });
+  const watchesAll = canWatchAllScoring(me.data);
+  const overview = useScoringOverview(eventId || undefined, allowed);
+  const realtime = useScoringRealtime(allowed, { organizer: watchesAll });
   const judges = useJudges(isScoringAdmin(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
@@ -88,7 +89,8 @@ export function JudgeScoringPage() {
   const navigate = useNavigate();
   const setSearch = (patch: Partial<ScoringSearch>) =>
     void navigate({
-      to: "/scoring",
+      to: "/scoring/$eventSlug",
+      params: { eventSlug },
       search: (prev: ScoringSearch) => ({ ...prev, ...patch }),
       replace: true,
     });
@@ -97,12 +99,10 @@ export function JudgeScoringPage() {
   const scopes = data?.scopes ?? [];
   const selected =
     scopes.find((scope) => scopeKey(scope) === search.scope) ?? scopes[0];
-  const canOpenBoard =
-    data?.event && (data.isAdmin || data.window === "active");
   const board = useScoringBoard(
-    canOpenBoard && selected
+    data && selected
       ? {
-          eventId: data.event!.id,
+          eventId: data.event.id,
           categoryId: selected.categoryId,
           subcategoryId: selected.subcategoryId,
         }
@@ -148,7 +148,7 @@ export function JudgeScoringPage() {
     });
   };
 
-  if (overview.isLoading) {
+  if (overview.isLoading || !eventId) {
     return <Skeleton className="h-60 w-full" />;
   }
 
@@ -156,26 +156,11 @@ export function JudgeScoringPage() {
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-destructive">
-          Неуспешно зареждане на оценяването.
+          {overview.error instanceof Error
+            ? overview.error.message
+            : "Неуспешно зареждане на оценяването."}
         </CardContent>
       </Card>
-    );
-  }
-
-  if (!data.event || (!data.isAdmin && data.window !== "active")) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <PageHeader eyebrow="Оценяване" title="Няма активно състезание" />
-        <Card>
-          <CardContent className="space-y-2 py-10 text-center text-sm">
-            <p className="font-medium">{windowReason(data)}</p>
-            <p className="text-muted-foreground">
-              Оценяването е възможно само между началото и края на
-              състезанието.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
     );
   }
 
@@ -185,7 +170,7 @@ export function JudgeScoringPage() {
     <div className="space-y-4">
       <PageHeader
         eyebrow={event.shortName}
-        title="Оценяване"
+        title="Табло"
         description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
       />
 
@@ -193,8 +178,8 @@ export function JudgeScoringPage() {
         <Card className="border-amber-500/40 bg-amber-500/10">
           <CardContent className="py-3 text-sm">
             {windowReason(data)} Журито не може да оценява извън времето на
-            състезанието; като организатор можете да преглеждате и коригирате
-            оценките.
+            състезанието, затова таблото е само за четене
+            {data.isAdmin ? "; като администратор можете да коригирате оценките" : ""}.
           </CardContent>
         </Card>
       )}
@@ -202,7 +187,7 @@ export function JudgeScoringPage() {
       {scopes.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            {data.isAdmin
+            {watchesAll
               ? "В това състезание няма категории с критерии за оценяване."
               : "Не сте разпределени към категория в това състезание."}
           </CardContent>
@@ -272,7 +257,7 @@ export function JudgeScoringPage() {
         </>
       )}
 
-      {data.isAdmin && (
+      {watchesAll && (
         <ScoringActivityFeed
           activity={realtime.activity}
           nameOf={(subject) => judgeNames.get(subject) ?? subject}
