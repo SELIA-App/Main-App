@@ -103,6 +103,13 @@ event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are lock
 keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
+Participant groups (teams) are managed per category through
+`GET|POST /events/:eventId/categories/:categoryId/participant-groups`,
+`DELETE /participant-groups/:id` and `PATCH /registrations/:registrationId/participant-group`
+(`scoring:admin` or `scoring:coordinator`). The list returns each group with its
+members' registration ids, because membership is otherwise visible only in the
+participant list's Admin group (`events:admin`).
+
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
 authenticates the same Logto API-resource token and requires `scoring:jury`

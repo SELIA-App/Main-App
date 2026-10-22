@@ -6,6 +6,7 @@ import {
   callStatusSchema,
   isBirthdateInRange,
   singlePersonNameSchema,
+  participantGroupSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -178,6 +179,11 @@ const scoringBoardScopeSchema = z.object({
   categoryName: z.string(),
   subcategoryId: z.string().nullable(),
   subcategoryName: z.string().nullable(),
+});
+
+/** `ParticipantGroupWithMembers` — src/app/scoring/participantGroupFns.ts */
+export const participantGroupWithMembersSchema = participantGroupSchema.extend({
+  registrationIds: z.array(z.string()),
 });
 
 /** `ScoringOverview` — src/app/scoring/scoringBoardFns.ts */

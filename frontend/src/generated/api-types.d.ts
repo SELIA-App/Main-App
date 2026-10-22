@@ -5283,6 +5283,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     externalId: string | null;
                     name: string;
                     source: "git_gate" | "excel" | "manual";
+                    registrationIds: string[];
                 }[];
             };
             outputFormat: "json";
