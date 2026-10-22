@@ -17,6 +17,7 @@ import type {
   HotelInput,
 } from "@/core/entities/accommodation";
 import type {
+  AdminRegistrationUpdate,
   DeskParticipantInput,
   OperationalParticipantLogistics,
 } from "@/core/ports";
@@ -389,6 +390,36 @@ export function useSetTransportationType(eventId: string) {
           transportationType: registration.transportationType,
         },
         bus: registration.transportationType === "personal" ? null : row.bus,
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The parent-details dialog: parent and companion fields through
+ * `PATCH /registrations/:id` (no separate guardian route). The response is the
+ * whole registration, so the cached row takes it as is.
+ */
+export function useCompleteParentDetails(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      input: Pick<
+        AdminRegistrationUpdate,
+        | "parentName"
+        | "parentPhoneNumber"
+        | "guardianType"
+        | "guardianName"
+        | "guardianPhoneNumber"
+      >;
+    }) => gateways.registrations.adminUpdate(vars.registrationId, vars.input),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: { ...row.registration, ...registration },
       }));
       qc.invalidateQueries({ queryKey: qk.participants(eventId) });
     },
