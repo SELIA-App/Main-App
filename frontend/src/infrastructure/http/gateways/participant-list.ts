@@ -3,7 +3,7 @@ import type {
   ParticipantListDto,
   ParticipantProfileDto,
   ParticipantRowDto,
-  RegistrationDto,
+  RegistrationWithAttendanceDto,
   TurnInParticipantDto,
 } from "@/core/entities";
 import type {
@@ -54,7 +54,7 @@ function toProfile(row: ParticipantRowDto): ParticipantProfileDto {
 function toRegistration(
   row: ParticipantRowDto,
   eventId: string,
-): RegistrationDto & { participantGroupId: string | null } {
+): RegistrationWithAttendanceDto & { participantGroupId: string | null } {
   const { basics, travel, accommodation, personal, certificates, turnIn, admin } =
     row;
   return {
@@ -104,6 +104,7 @@ export function toEventParticipant(
   const cancelledByName = row.admin?.cancelledByName ?? null;
   return {
     registration: toRegistration(row, eventId),
+    row,
     participant: toProfile(row),
     cancellationActor:
       cancelledByName && row.admin?.cancelledBySubject

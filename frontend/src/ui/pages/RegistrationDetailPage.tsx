@@ -10,7 +10,7 @@ import {
   type CategoryDto,
   type PaymentInfo,
   type ParticipantProfileDto,
-  type RegistrationDto,
+  type RegistrationWithAttendanceDto,
   type SchoolDto,
   type SubcategoryDto,
   type TransportOptionGroupDto
@@ -113,7 +113,7 @@ export function RegistrationDetailPage() {
 }
 
 function getDetailSections(
-  reg: RegistrationDto,
+  reg: RegistrationWithAttendanceDto,
   profile: ParticipantProfileDto | null,
   schools: SchoolDto[],
   categories: CategoryDto[],
@@ -276,7 +276,7 @@ function DetailContent({
 }: {
   eventId: string;
   eventName: string;
-  registration: RegistrationDto;
+  registration: RegistrationWithAttendanceDto;
   profile: ParticipantProfileDto | null;
   cancellationAllowed: boolean;
 }) {

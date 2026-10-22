@@ -2,12 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
   ParticipantListDto,
-  RegistrationDto,
+  RegistrationWithAttendanceDto,
   RegistrationForm,
 } from "@/core/entities";
 import type {
   AdminParticipantProfileUpdate,
-  AdminRegistrationUpdate,
   CertificateUpdate,
   RegistrationStatusUpdate,
   ExportParticipantsInput,
@@ -54,7 +53,7 @@ export function useMyRegistrations(enabled = true) {
       return event ? { event, registration } : null;
     })
     .filter(
-      (x): x is { event: EventDto; registration: RegistrationDto } => x != null,
+      (x): x is { event: EventDto; registration: RegistrationWithAttendanceDto } => x != null,
     );
 
   const isLoading = events.isLoading || myRegs.isLoading;
@@ -131,7 +130,7 @@ export function useEventParticipants(
 export function useAdminUpdateRegistration(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; input: AdminRegistrationUpdate }) =>
+    mutationFn: (vars: { id: string; input: RegistrationUpdate }) =>
       gateways.registrations.adminUpdate(vars.id, vars.input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.participants(eventId) });

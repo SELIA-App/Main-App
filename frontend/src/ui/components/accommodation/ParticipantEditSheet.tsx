@@ -17,7 +17,7 @@ import type {
   TransportationType,
   TshirtSize,
 } from "@/core/entities";
-import type { AdminRegistrationUpdate } from "@/core/ports";
+import type { RegistrationUpdate } from "@/core/ports";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
@@ -104,7 +104,7 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
 
 const s = <T,>(x: string): T | null => (x ? (x as T) : null);
 
-function toPayload(v: EditValues): AdminRegistrationUpdate {
+function toPayload(v: EditValues): RegistrationUpdate {
   return {
     participationRole: v.participationRole as RegistrationDto["participationRole"],
     categoryId: s<string>(v.categoryId),

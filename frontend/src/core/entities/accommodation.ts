@@ -12,7 +12,7 @@
  * fields the wire genuinely doesn't carry).
  */
 
-import type { RegistrationDto } from "./registration";
+import type { RegistrationWithAttendanceDto } from "./registration";
 import type { ParticipantProfileDto } from "./participant";
 
 /** The single status the admissioner's dropdown works in. */
@@ -50,7 +50,7 @@ export type TransportationType =
 
 export interface OperationalParticipantDto {
   /** The endpoint carries the full registration, including enrollment fields. */
-  registration: RegistrationDto & { participantGroupId: string | null };
+  registration: RegistrationWithAttendanceDto & { participantGroupId: string | null };
   /** Logto profile. Null when the directory lookup fails. */
   participant: ParticipantProfileDto | null;
   guardian: { subject: string; name: string | null; phone: string | null } | null;

@@ -1,5 +1,6 @@
 import type {
   EventParticipant,
+  RegistrationWithAttendanceDto,
   RegistrationDto,
   RegistrationForm,
   ParticipantListDto,
@@ -7,7 +8,7 @@ import type {
 } from "../../entities";
 
 /**
- * Staff-edit body for `PATCH /registrations/:id` (`events:admin` or an accommodation desk; `attended` is `events:admin` only).
+ * Staff-edit body for `PATCH /registrations/:id` (`events:admin` or an accommodation desk; arrival is recorded at the Registry).
  * Creation requires the common registration fields, while update endpoints
  * deliberately accept nullable partial enrollment data for legacy/admin edits.
  */
@@ -35,10 +36,6 @@ export type RegistrationStatusUpdate = Exclude<
   RegistrationDto["status"],
   "cancelled_by_participant" | "cancelled_by_admin"
 >;
-
-export type AdminRegistrationUpdate = RegistrationUpdate & {
-  attended?: boolean;
-};
 
 /** The two certificate flags, set through their own endpoint. */
 export type CertificateUpdate =
@@ -87,7 +84,7 @@ export interface ExportParticipantsInput {
 }
 
 export interface RegistrationGateway {
-  register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
+  register(eventId: string, form: RegistrationForm): Promise<RegistrationWithAttendanceDto>;
   /** The one participant list, with the caller's field groups. */
   listParticipantRows(
     eventId: string,
@@ -99,17 +96,17 @@ export interface RegistrationGateway {
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
   setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
   setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;
-  getMine(eventId: string): Promise<RegistrationDto | null>;
-  listMine(): Promise<RegistrationDto[]>;
+  getMine(eventId: string): Promise<RegistrationWithAttendanceDto | null>;
+  listMine(): Promise<RegistrationWithAttendanceDto[]>;
   updateMine(
     eventId: string,
     input: RegistrationUpdate,
-  ): Promise<RegistrationDto>;
-  cancelMine(eventId: string, reason: string): Promise<RegistrationDto>;
+  ): Promise<RegistrationWithAttendanceDto>;
+  cancelMine(eventId: string, reason: string): Promise<RegistrationWithAttendanceDto>;
   adminCancel(id: string, reason?: string): Promise<RegistrationDto>;
   adminUpdate(
     id: string,
-    input: AdminRegistrationUpdate,
+    input: RegistrationUpdate,
   ): Promise<RegistrationDto>;
   /** `PATCH /registrations/:id/status` (`events:admin` or `accommodation:admin`). */
   adminSetStatus(
