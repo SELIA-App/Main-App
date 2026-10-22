@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { EmptyAccountDto } from "@/core/entities";
 import { useEmptyAccounts } from "@/application/accounts";
-import { isAdmin, useMe } from "@/application/me";
+import { canAdministerSystem, useMe } from "@/application/me";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Input } from "@/ui/components/ui/input";
@@ -19,7 +19,7 @@ const EMPTY_ACCOUNTS: EmptyAccountDto[] = [];
 
 export function EmptyAccountsPage() {
   const me = useMe();
-  const accountsQuery = useEmptyAccounts(isAdmin(me.data));
+  const accountsQuery = useEmptyAccounts(canAdministerSystem(me.data));
   const [search, setSearch] = useState("");
   const accounts = accountsQuery.data ?? EMPTY_ACCOUNTS;
   const filteredAccounts = useMemo(() => {

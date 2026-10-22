@@ -1,6 +1,6 @@
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { StatisticsPage } from "@/ui/pages/accommodation/StatisticsPage";
+import { StatisticsPage } from "./StatisticsView";
 
 export function EventStatisticsPage() {
   const { eventId, isLoading } = useScopedEvent();

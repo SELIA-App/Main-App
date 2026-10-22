@@ -262,6 +262,37 @@ The frontend requests `events:delete` with the other staff permissions
 grant a permission: the Logto role assignment controls which permissions
 appear in the token.
 
+### Switching an environment from the old scopes
+
+An environment set up before the permissions redesign has the old scopes
+(`manage:events`, `manage:registrations`, `manage:scores`, `manage:turn-in`,
+`manage:accommodation`, `manage:accommodation:rooms`, `manage:boarding`,
+`manage:arrivals`, `read:*`, `write:scores:external`, `delete:events`). The
+backend and the SPA only know the new names, so the switch happens at once,
+between events:
+
+1. **API resource:** create every permission in §2.
+2. **Roles:** create the roles in §3.
+3. **Staff:** move every user from the old role to the new one — Organizer /
+   Admin → Организатор; the event-deletion role → Организатор (изтриване);
+   Hotel reception → Рецепция; Admissioner → Регистратура; Bus staff →
+   Придружител автобус (then assign each escort to a coach in
+   `/logistics/:slug/buses`); Judge → Жури; Work-submission desk → Предадени
+   работи. Give Админ настаняване / Админ логистика / Админ оценяване /
+   Координатор / Сертификати to whoever does those jobs.
+4. **M2M apps:** Service consumer → `service:read-registrations`,
+   `service:read-scores`, `service:read-accommodation`; Git Gate →
+   `service:ingest-scores`. A consumer that names scopes in its
+   client-credentials call (`scope=…`) must switch to the new names in the
+   same window.
+5. **Deploy** backend and frontend together, and run the migrations
+   (`bun run db:migrate`): they split transport payment (the old value
+   becomes "paid on the bus"), add coach escorts, backfill arrival from the
+   old `attended` flag and drop it.
+6. **Sign out and in again:** old access tokens carry the old scopes until they
+   expire.
+7. **Delete** the old permissions and roles.
+
 ## 4. Applications
 
 - **Frontend SPA** (Phase 5): a Single-Page App application running the

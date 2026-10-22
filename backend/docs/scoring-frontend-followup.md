@@ -2,6 +2,11 @@
 
 _Last updated: 2026-10-21._
 
+> **Historical permission names.** This document predates the permissions
+> redesign: names such as `manage:accommodation` or `manage:scores` are the old
+> scopes. What each route requires now is in [logto-setup.md](./logto-setup.md);
+> the old → new mapping is in [permissions-plan.md](./permissions-plan.md) §4.
+
 The scoring **backend** is complete (all 5 phases) and the **frontend** now covers the
 full core flow: jury scoring from a per-category scoring board, jury-assignment admin,
 scoring config, and results with CSV export. This doc is the map of what exists and what's left.

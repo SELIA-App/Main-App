@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 blocked-by: [04, 05, 06, 07, 08, 09]
 ---
 
@@ -22,3 +22,12 @@ Finish the docs and run the switch.
 ## Done when
 
 - `grep` finds no old permission name outside history/changelog text.
+
+## Progress
+
+Docs sweep done: the living docs use the new names; the older design notes
+(`accommodation-frontend-spec.md`, `accommodation-phase0.md`,
+`scoring-frontend-followup.md`) carry a "historical permission names" banner;
+the plan is marked implemented. Remaining is the switch itself, done by hand in
+Logto: the steps are in `backend/docs/logto-setup.md`, "Switching an
+environment from the old scopes".

@@ -10,7 +10,7 @@
  *   M2M_SCOPE                                   optional  — space-separated scopes
  *
  * Prints ONLY the access token to stdout, e.g.:
- *   TOKEN=$(M2M_SCOPE="read:registrations read:scores" bun run scripts/get-m2m-token.ts)
+ *   TOKEN=$(M2M_SCOPE="service:read-registrations service:read-scores" bun run scripts/get-m2m-token.ts)
  */
 function fromEnv(...keys: string[]): string | undefined {
   for (const key of keys) {

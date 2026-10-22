@@ -2,6 +2,11 @@
 
 **Status:** Ready to build against · **Date:** 2026-07-27 · Backend Phases 1–3 shipped.
 
+> **Historical permission names.** This document predates the permissions
+> redesign: names such as `manage:accommodation` or `manage:scores` are the old
+> scopes. What each route requires now is in [logto-setup.md](./logto-setup.md);
+> the old → new mapping is in [permissions-plan.md](./permissions-plan.md) §4.
+
 The contract for the four operational views. Each section maps a screenshot from
 the legacy system to the data it consumes, the endpoints it calls, the state
 transitions it triggers, and its access scope.

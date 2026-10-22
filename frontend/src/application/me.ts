@@ -33,11 +33,6 @@ export function useMyParticipantCode(enabled = true) {
 const has = (principal: Principal | undefined, permission: string): boolean =>
   principal?.scopes.includes(permission) ?? false;
 
-/** The admin console: event administration or event-independent setup. */
-export function isAdmin(principal: Principal | undefined): boolean {
-  return canAccessEvents(principal) || canAdministerSystem(principal);
-}
-
 /** The Events module: `events:admin`, or `events:delete` on its own. */
 export function canAccessEvents(principal: Principal | undefined): boolean {
   return isOrganizer(principal) || canDeleteEvents(principal);
