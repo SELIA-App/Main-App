@@ -5,6 +5,7 @@ import {
   useDeleteRoom,
   useEventHotels,
   useHotelBoard,
+  useMovePlacement,
   useOperationalParticipants,
   useRooms,
   useSetRoomOccupants,
@@ -125,6 +126,9 @@ export function RoomManagerPage() {
   const createRoom = useCreateRoom(eventId, resolvedEventHotelId);
   const deleteRoom = useDeleteRoom(eventId, resolvedEventHotelId);
   const setOccupants = useSetRoomOccupants(eventId, resolvedEventHotelId);
+  // The reception moves a whole travel group to another hotel (legacy):
+  // `PATCH …/accommodation/placements/:travelGroupId` is rooms|admin.
+  const movePlacement = useMovePlacement(eventId);
   const mayWrite = canManageRooms(me.data);
   // Детайли / Редактирай per room occupant — the hotel lists are checked
   // against these cards before they go out.
@@ -197,6 +201,10 @@ export function RoomManagerPage() {
     }
     return map;
   }, [participants.data]);
+
+  const otherHotels = (hotels.data ?? []).filter(
+    (h) => h.id !== resolvedEventHotelId,
+  );
 
   const participantCount = useMemo(
     () => (board.data?.groups ?? []).reduce((n, g) => n + g.members.length, 0),
@@ -525,6 +533,23 @@ export function RoomManagerPage() {
     );
   };
 
+  function handleMoveGroup(groupId: string, groupName: string, toHotelId: string): void {
+    if (!mayWrite || !toHotelId) return;
+    const target = hotels.data?.find((h) => h.id === toHotelId)?.name ?? "";
+    if (
+      !window.confirm(
+        `Преместване на група ${groupName} в ${target}? Стаите на групата в този хотел се освобождават.`,
+      )
+    ) {
+      return;
+    }
+    movePlacement.mutate({
+      travelGroupId: groupId,
+      eventHotelId: toHotelId,
+      pinned: true,
+    });
+  }
+
   function handleDeleteRoom(room: RoomDto): void {
     // Gate on BOTH the delete-specific lock and the occupant-write lock: an
     // occupant write (drop/remove) targeting this room — as either its
@@ -647,9 +672,29 @@ export function RoomManagerPage() {
                   key={group.id}
                   className="rounded-lg border border-blue-300/80 bg-card p-3 shadow-xs dark:border-blue-800"
                 >
-                  <h3 className="text-sm font-bold text-foreground">
-                    Група {group.name} - ({members.length} участника)
-                  </h3>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Група {group.name} - ({members.length} участника)
+                    </h3>
+                    {mayWrite && otherHotels.length > 0 ? (
+                      <select
+                        aria-label={`Премести група ${group.name} в друг хотел`}
+                        className="max-w-[10rem] shrink-0 rounded-md border border-input bg-background px-1.5 py-1 text-xs disabled:opacity-60"
+                        value=""
+                        disabled={movePlacement.isPending}
+                        onChange={(e) =>
+                          handleMoveGroup(group.id, group.name, e.target.value)
+                        }
+                      >
+                        <option value="">Премести в…</option>
+                        {otherHotels.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                  </div>
                   {schoolName ? (
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       <span className="font-medium text-foreground/80">Училище:</span>{" "}
