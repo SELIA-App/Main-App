@@ -123,16 +123,18 @@ export function ScoringBoardTable({
     [board, query, mineOnly, sort, direction],
   );
 
-  const { isAdmin, canScore } = board;
+  const { isAdmin, seesAll, canScore } = board;
+  // The viewer's own column: a juror's, even when the event is not running.
+  const showMine = board.participants.some((p) => p.myScores !== null);
   const showSubcategory =
     board.scope.subcategoryId === null &&
     board.participants.some((p) => p.subcategoryName);
   const columnCount =
-    (isAdmin ? 1 : 0) +
+    (seesAll ? 1 : 0) +
     2 +
     (showSubcategory ? 1 : 0) +
     board.criteria.length +
-    (canScore ? 1 : 0) +
+    (showMine ? 1 : 0) +
     (board.hasAutomatic ? 1 : 0) +
     4;
 
@@ -192,7 +194,7 @@ export function ScoringBoardTable({
         <Table>
           <TableHeader>
             <TableRow>
-              {isAdmin && <TableHead className="w-8" />}
+              {seesAll && <TableHead className="w-8" />}
               <TableHead>
                 <button
                   type="button"
@@ -212,7 +214,7 @@ export function ScoringBoardTable({
                   </span>
                 </TableHead>
               ))}
-              {canScore && <TableHead className="text-right">Мое общо</TableHead>}
+              {showMine && <TableHead className="text-right">Мое общо</TableHead>}
               {board.hasAutomatic && (
                 <TableHead className="text-right">Автоматични</TableHead>
               )}
@@ -259,7 +261,7 @@ export function ScoringBoardTable({
                         "outline-2 -outline-offset-2 outline-sky-500 transition-[outline-color]",
                     )}
                   >
-                    {isAdmin && (
+                    {seesAll && (
                       <TableCell className="w-8 pr-0">
                         <Button
                           variant="ghost"
@@ -301,12 +303,12 @@ export function ScoringBoardTable({
                       <TableCell key={c.id} className="text-right tabular-nums">
                         {!p.criterionIds.includes(c.id)
                           ? ""
-                          : isAdmin
+                          : seesAll
                             ? formatPoints(p.criteriaAverages?.[c.id])
                             : formatPoints(p.myScores?.[c.id])}
                       </TableCell>
                     ))}
-                    {canScore && (
+                    {showMine && (
                       <TableCell className="text-right tabular-nums">
                         {formatPoints(p.myTotal)}
                       </TableCell>
@@ -389,7 +391,7 @@ export function ScoringBoardTable({
                       )}
                     </TableCell>
                   </TableRow>
-                  {isAdmin &&
+                  {seesAll &&
                     isExpanded &&
                     (p.jurors?.length ? (
                       p.jurors.map((juror) => (
@@ -414,7 +416,7 @@ export function ScoringBoardTable({
                                 : ""}
                             </TableCell>
                           ))}
-                          {canScore && <TableCell />}
+                          {showMine && <TableCell />}
                           {board.hasAutomatic && <TableCell />}
                           <TableCell className="text-right tabular-nums">
                             {formatPoints(juror.total)}
@@ -426,7 +428,7 @@ export function ScoringBoardTable({
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
-                            {juror.state !== "todo" && (
+                            {isAdmin && juror.state !== "todo" && (
                               <Button
                                 variant="ghost"
                                 size="sm"

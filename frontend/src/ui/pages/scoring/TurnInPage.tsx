@@ -1,7 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { useAdminEvents } from "@/application/events";
 import { useMe, canManageTurnIn } from "@/application/me";
 import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
@@ -14,20 +13,12 @@ import {
 } from "@/ui/components/ui/card";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { DataTable, SortableHeader } from "@/ui/components/ui/data-table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 export function TurnInPage() {
   const me = useMe();
   const allowed = canManageTurnIn(me.data);
-  const events = useAdminEvents(allowed);
-  const [selectedEventId, setSelectedEventId] = useState("");
-  const eventId = selectedEventId || events.data?.[0]?.id || "";
+  const { eventId, isLoading: eventLoading } = useScopedEvent();
   const participants = useTurnInParticipants(eventId || undefined, allowed);
   const update = useSetTurnedIn(eventId);
 
@@ -122,29 +113,11 @@ export function TurnInPage() {
         eyebrow="Оценяване"
         title="Предадени работи"
         description="Отбележете кои участници са предали работата си. Само предадени работи се допускат до оценяване."
-        actions={
-          <Select
-            value={eventId || undefined}
-            onValueChange={setSelectedEventId}
-            disabled={events.isLoading || (events.data?.length ?? 0) === 0}
-          >
-            <SelectTrigger className="w-full sm:w-72">
-              <SelectValue placeholder="Изберете събитие" />
-            </SelectTrigger>
-            <SelectContent>
-              {(events.data ?? []).map((event) => (
-                <SelectItem key={event.id} value={event.id}>
-                  {event.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
       />
       <DataTable
         columns={columns}
         data={participants.data ?? []}
-        loading={me.isLoading || events.isLoading || participants.isLoading}
+        loading={me.isLoading || eventLoading || participants.isLoading}
         searchPlaceholder="Търсене по код или име…"
         emptyMessage="Няма активни участници за това събитие."
       />

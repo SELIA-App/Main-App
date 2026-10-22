@@ -4571,6 +4571,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string;
                 };
                 isAdmin: boolean;
+                seesAll: boolean;
                 window: ScoringWindowState;
                 canScore: boolean;
                 criteria: {

@@ -2,8 +2,13 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { useCategories, useUpdateEvent } from "@/application/events";
 import {
+  useAdminEvents,
+  useCategories,
+  useUpdateEvent,
+} from "@/application/events";
+import {
+  useCopyScoringSetup,
   useCreatePhase,
   useDeletePhase,
   usePhases,
@@ -39,7 +44,7 @@ const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 const ALL_PHASES = "__all_phases__";
 
-export function EventScoringPage() {
+export function SetupPage() {
   const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
@@ -48,8 +53,8 @@ export function EventScoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Събитие"
-        title="Оценяване"
+        eyebrow="Оценяване"
+        title="Настройка"
         description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
         actions={
           <Button
@@ -81,8 +86,61 @@ export function EventScoringPage() {
         loading={eventLoading}
       />
       <PhasesCard eventId={eventId} />
+      <CopyCard eventId={eventId} />
       <CriteriaSummaryCard scored={scored} loading={categories.isLoading} />
     </div>
+  );
+}
+
+// ---- Copy the setup of another event ----
+
+function CopyCard({ eventId }: { eventId: string }) {
+  const events = useAdminEvents();
+  const copy = useCopyScoringSetup(eventId);
+  const [sourceId, setSourceId] = useState("");
+  const others = (events.data ?? []).filter((e) => e.id !== eventId);
+
+  const onCopy = () =>
+    copy.mutate(sourceId, {
+      onSuccess: (copied) =>
+        toast.success(
+          `Копирани: ${copied.phases} етапа, ${copied.criteria} критерия, ${copied.configs} настройки`,
+        ),
+      onError: (e) => toast.error(errMessage(e)),
+    });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Копиране от друго събитие</CardTitle>
+        <CardDescription>
+          Копира етапите, критериите и настройките на категориите на избраното
+          събитие в това.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <Select value={sourceId || undefined} onValueChange={setSourceId}>
+          <SelectTrigger className="w-full max-w-sm">
+            <SelectValue placeholder="Изберете събитие" />
+          </SelectTrigger>
+          <SelectContent>
+            {others.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!sourceId || !eventId || copy.isPending}
+          onClick={onCopy}
+        >
+          Копирай
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

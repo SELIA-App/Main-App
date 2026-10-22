@@ -83,7 +83,7 @@ doc-only response schemas live in `http/openapi/`. Treat the satellite-facing re
 routes documented there as a published, additively-versioned contract (see below).
 
 The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
-shared picker) is driven by two reads. `GET /scoring/overview?eventId=` takes
+shared picker, side navigation with one page per permission: `/` board, `ranking`, `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
 the selected event — a juror may open any event they have a jury assignment in
 (403 otherwise), an admin or coordinator any event — and returns its window
 state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the

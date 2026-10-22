@@ -206,7 +206,10 @@ export interface ScoringBoardParticipant {
 
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
+  /** `scoring:admin`: may correct jurors' scores. */
   isAdmin: boolean;
+  /** Admin or coordinator: every juror's scores are included (read-only unless admin). */
+  seesAll: boolean;
   /** Where "now" falls in the event's run. */
   window: ScoringWindowState;
   /** The viewer has an assignment here and the event runs, so may score (and mark work turned in). */
@@ -519,6 +522,7 @@ export async function getScoringBoardFn(
       subcategoryName: subcategory?.name ?? null,
     },
     isAdmin: viewer.isAdmin,
+    seesAll: seesAll(viewer),
     window,
     canScore,
     criteria: allCriteria

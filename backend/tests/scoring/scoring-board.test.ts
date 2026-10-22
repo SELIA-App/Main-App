@@ -345,6 +345,7 @@ describe("getScoringBoardFn", () => {
     });
     const board = await getScoringBoardFn(scope, coordinator, deps);
     expect(board.isAdmin).toBe(false);
+    expect(board.seesAll).toBe(true);
     expect(board.canScore).toBe(false);
     expect(board.participants[0].myScores).toBeNull();
     expect(board.participants[0].criteriaAverages).toEqual({ c1: 6, c2: 8 });

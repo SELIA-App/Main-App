@@ -58,6 +58,7 @@ export interface ScoringBoardParticipant {
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
   isAdmin: boolean;
+  seesAll: boolean;
   window: ScoringWindow;
   canScore: boolean;
   criteria: { id: string; name: string; maxPoints: number }[];

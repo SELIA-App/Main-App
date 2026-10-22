@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
   ParticipantListDto,
+  RegistrationDto,
   RegistrationForm,
 } from "@/core/entities";
 import type {

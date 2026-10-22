@@ -205,6 +205,7 @@ export const scoringOverviewSchema = z.object({
 export const scoringBoardSchema = z.object({
   scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
   isAdmin: z.boolean(),
+  seesAll: z.boolean(),
   window: z.enum(["active", "not_started", "ended"]),
   canScore: z.boolean(),
   criteria: z.array(

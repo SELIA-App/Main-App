@@ -35,7 +35,7 @@ const ALL = "__all__";
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 
-export function JuryAssignmentsPage() {
+export function JuryPage() {
   const { eventId } = useScopedEvent();
   const judges = useJudges();
   const categories = useCategories(eventId || undefined);
@@ -108,7 +108,7 @@ export function JuryAssignmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Събитие"
+        eyebrow="Оценяване"
         title="Жури"
         description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
       />
