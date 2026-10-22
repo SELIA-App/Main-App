@@ -765,6 +765,9 @@ const PROFILE_LABELS: Record<
   customData: "Допълнителни данни",
 };
 
+/** The read-only personal-data box; the name and other fields are edited, not listed. */
+const PROFILE_VIEW_FIELDS = ["email", "phone", "birthdate", "gender", "githubUsername", "discordId"] as const;
+
 const EDITABLE_PROFILE_FIELDS = ["givenName", "middleName", "familyName", "birthdate", "gender"] as const;
 type EditableProfileField = (typeof EDITABLE_PROFILE_FIELDS)[number];
 type ProfileDraft = Record<EditableProfileField, string>;
@@ -871,23 +874,49 @@ function ProfileDetailsEditor({ profile, disabled, canEdit, onSave }: {
         </form>
       ) : (
         <dl className="divide-y">
-          {(Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]).map((key) => (
+          {PROFILE_VIEW_FIELDS.map((key) => (
             <Row
               key={key}
               label={PROFILE_LABELS[key]}
-              value={key === "customData"
-                ? JSON.stringify(profile.customData, null, 2)
-                : key === "name"
-                  ? ([profile.givenName, profile.middleName, profile.familyName].filter(Boolean).join(" ") || profile.name || "—")
-                : key === "gender"
-                  ? (GENDER_LABELS[profile.gender ?? ""] ?? profile.gender ?? "—")
-                  : String(profile[key] ?? "—")}
+              value={key === "gender"
+                ? (GENDER_LABELS[profile.gender ?? ""] ?? profile.gender ?? "—")
+                : String(profile[key] ?? "—")}
             />
           ))}
         </dl>
       )}
     </div>
   );
+}
+
+const GUARDIAN_TYPE_LABELS: Record<NonNullable<RegistrationDto["guardianType"]>, string> = {
+  standalone: "Самостоятелно",
+  teacher: "Учител",
+  parent: "Родител",
+  other: "Друг",
+};
+
+/**
+ * Who accompanies the participant. A linked account (`ops.guardian`) wins;
+ * otherwise the name and phone typed into the registration — the parent's for
+ * `parent`, the companion's for `teacher` / `other`.
+ */
+function guardianSummary(
+  r: RegistrationDto,
+  linked: OperationalParticipantDto["guardian"],
+): string {
+  const type = r.guardianType ? GUARDIAN_TYPE_LABELS[r.guardianType] : null;
+  const typed =
+    r.guardianType === "parent"
+      ? { name: r.parentName, phone: r.parentPhoneNumber }
+      : r.guardianType === "teacher" || r.guardianType === "other"
+        ? { name: r.guardianName, phone: r.guardianPhoneNumber }
+        : { name: null, phone: null };
+  const name = linked?.name ?? typed.name;
+  const phone = linked?.phone ?? typed.phone;
+  const who = [name, phone].filter(Boolean).join(" · ");
+  if (!type) return who || "—";
+  return who ? `${type} · ${who}` : type;
 }
 
 function ParticipantDetails({
@@ -977,14 +1006,7 @@ function ParticipantDetails({
       {ops ? (
         <DetailSection title="Логистика и настаняване · подробности">
           <dl className="divide-y">
-            <Row
-              label="Придружител"
-              value={
-                ops.guardian
-                  ? `${ops.guardian.name ?? "Придружител"} · ${ops.guardian.phone ?? "—"}`
-                  : "—"
-              }
-            />
+            <Row label="Придружител" value={guardianSummary(r, ops.guardian)} />
             <Row label="Училище" value={ops.school?.name ?? "—"} />
             <Row label="Пътуваща група" value={ops.travelGroup?.name ?? "—"} />
             <Row label="Хотел" value={ops.hotel?.name ?? "—"} />
@@ -1092,16 +1114,14 @@ function ParticipantDetails({
               }
             />
           </fieldset>
-          <DetailSection title="Служебна бележка">
-            <StaffNote
-              key={ops.logistics.note ?? ""}
-              value={ops.logistics.note}
-              disabled={
-                actions.logisticsUpdating || !canWriteStaffNote(principal)
-              }
-              onSave={(value) => actions.onSaveNote(selected.id, value)}
-            />
-          </DetailSection>
+          <StaffNote
+            key={ops.logistics.note ?? ""}
+            value={ops.logistics.note}
+            disabled={
+              actions.logisticsUpdating || !canWriteStaffNote(principal)
+            }
+            onSave={(value) => actions.onSaveNote(selected.id, value)}
+          />
         </DetailSection>
       ) : (
         <DetailSection title="Логистика и настаняване · подробности">
@@ -1563,6 +1583,7 @@ function Toggle({
   );
 }
 
+/** Saves on blur, like the other logistics controls — no button of its own. */
 function StaffNote({
   value,
   disabled,
@@ -1573,19 +1594,16 @@ function StaffNote({
   onSave: (value: string | null) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(value ?? "");
+  async function save() {
+    if (disabled || draft === (value ?? "")) return;
+    try {
+      await onSave(draft.trim() || null);
+    } catch {
+      // The mutation reports the error and the draft remains available.
+    }
+  }
   return (
-    <form
-      className="space-y-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (disabled) return;
-        try {
-          await onSave(draft.trim() || null);
-        } catch {
-          // The mutation reports the error and the draft remains available.
-        }
-      }}
-    >
+    <div className="space-y-2">
       <Label htmlFor="admin-participant-note">Служебна бележка</Label>
       <Textarea
         id="admin-participant-note"
@@ -1593,15 +1611,9 @@ function StaffNote({
         maxLength={2000}
         disabled={disabled}
         onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => void save()}
       />
-      <Button
-        type="submit"
-        size="sm"
-        disabled={disabled || draft === (value ?? "")}
-      >
-        Запази бележката
-      </Button>
-    </form>
+    </div>
   );
 }
 
