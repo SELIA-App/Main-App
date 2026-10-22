@@ -370,7 +370,7 @@ export function AddParticipantPage({
     toast.success("Участникът е регистриран");
     if (context === "events") {
       navigate({
-        to: "/admin/events/$eventSlug/participants",
+        to: "/events/$eventSlug/participants",
         params: { eventSlug },
       });
     } else {
@@ -383,7 +383,7 @@ export function AddParticipantPage({
 
   const back =
     context === "events"
-      ? { to: "/admin/events/$eventSlug/participants" as const, label: "Участници" }
+      ? { to: "/events/$eventSlug/participants" as const, label: "Участници" }
       : { to: "/accommodation/$eventSlug/participants" as const, label: "Участници" };
   const showInvoice = payerType === "company" || (payerType === "school" && !isStudent);
   const showTransaction =

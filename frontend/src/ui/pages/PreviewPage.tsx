@@ -16,13 +16,13 @@ import {
 import {
   AdminParticipantsView,
   type AdminParticipant,
-} from "@/ui/pages/admin/views/AdminParticipantsView";
+} from "@/ui/pages/events/views/AdminParticipantsView";
 import { emptyAdminParticipantFilters, filterAdminParticipants } from "@/ui/lib/adminParticipantFiltering";
 import {
   AdminOverviewView,
   type ChecklistItem,
   type OverviewStat,
-} from "@/ui/pages/admin/views/AdminOverviewView";
+} from "@/ui/pages/events/views/AdminOverviewView";
 
 /**
  * Dev-only showcase of redesigned screens, rendered with sample data so the

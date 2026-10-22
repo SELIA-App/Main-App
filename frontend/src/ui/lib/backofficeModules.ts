@@ -46,9 +46,6 @@ export type BackofficeModule = {
 const under = (prefix: string) => (pathname: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-// ponytail: Events still lives under /admin, and Logistics on the accommodation
-// bus pages, until their own build tasks move the pages; only `entry`/`matches`
-// change then.
 export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
   {
     id: "events",
@@ -58,10 +55,8 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     icon: Trophy,
     eventBound: true,
     canAccess: canAccessEvents,
-    entry: (eventSlug) =>
-      eventSlug ? `/admin/events/${eventSlug}` : "/admin",
-    matches: (pathname) =>
-      pathname === "/admin" || pathname.startsWith("/admin/events"),
+    entry: (eventSlug) => (eventSlug ? `/events/${eventSlug}` : "/events"),
+    matches: under("/events"),
   },
   {
     id: "accommodation",

@@ -21,6 +21,7 @@ import {
   useExportSchema,
 } from "@/application/registrations";
 import { useSchools } from "@/application/schools";
+import { useTransportOptions } from "@/application/transportOptions";
 import { qk } from "@/application/queryKeys";
 import { gateways } from "@/services/container";
 import { formatDateTime } from "@/lib/datetime";
@@ -39,6 +40,8 @@ import {
   TRANSPORTATION_LABELS,
 } from "@/core/entities";
 import type { ExportColumnDto } from "@/core/ports";
+import type { PaymentStatus } from "@/core/entities/accommodation";
+import { PAYMENT_STATUS_LABELS } from "@/ui/components/accommodation/labels";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -227,6 +230,16 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "status", label: "Статус", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "attended", label: "Присъствие", group: "status", groupLabel: "Статус и администрация", defaultSelected: true },
   { id: "createdAt", label: "Дата на записване", group: "status", groupLabel: "Статус и администрация", defaultSelected: false },
+  { id: "hotel", label: "Хотел", group: "accommodation", groupLabel: "Настаняване", defaultSelected: false },
+  { id: "room", label: "Стая", group: "accommodation", groupLabel: "Настаняване", defaultSelected: false },
+  { id: "travelGroup", label: "Група", group: "accommodation", groupLabel: "Настаняване", defaultSelected: false },
+  { id: "accommodationPayment", label: "Плащане — настаняване", group: "accommodation", groupLabel: "Настаняване", defaultSelected: false },
+  { id: "bus", label: "Автобус", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "transportAnswers", label: "Отговори за транспорта", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "transportAdvancePayment", label: "Транспорт — платен предварително", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "transportOnBusPayment", label: "Транспорт — платен в автобуса", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "boarded", label: "Качил се", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "arrived", label: "Пристигнал", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
 ];
 
 function getParticipantDisplayName(p: EventParticipant): string {
@@ -266,6 +279,13 @@ function getCompanyInvoiceValue(
   return payment.invoiceDetails?.[field]?.trim() || fallback;
 }
 
+function paymentLabel(
+  status: PaymentStatus | null | undefined,
+  fallback: string,
+): string {
+  return status ? PAYMENT_STATUS_LABELS[status] : fallback;
+}
+
 function formatParticipantExportValue(
   colId: string,
   p: EventParticipant,
@@ -273,6 +293,8 @@ function formatParticipantExportValue(
     catMap: Map<string, string>;
     subcatMap: Map<string, string>;
     schoolMap: Map<string, SchoolDto>;
+    /** The event's transport questions, by id (for the answers column). */
+    transportLabels: Map<string, string>;
     fallback?: string;
   },
 ): string {
@@ -390,6 +412,31 @@ function formatParticipantExportValue(
       return reg.attended ? "Да" : "Не";
     case "createdAt":
       return reg.createdAt ? formatDateTime(reg.createdAt) : fallback;
+    case "hotel":
+      return p.row?.travel?.hotel?.name ?? fallback;
+    case "room":
+      return p.row?.accommodation?.room?.label ?? fallback;
+    case "travelGroup":
+      return p.row?.accommodation?.travelGroup?.name ?? fallback;
+    case "accommodationPayment":
+      return paymentLabel(p.row?.accommodation?.accommodationStatus, fallback);
+    case "bus":
+      return p.row?.travel?.bus?.name ?? fallback;
+    case "transportAnswers": {
+      const answers = Object.entries(reg.transportationOptions ?? {}).map(
+        ([groupId, choice]) =>
+          `${options.transportLabels.get(groupId) ?? groupId}: ${choice}`,
+      );
+      return answers.length > 0 ? answers.join("; ") : fallback;
+    }
+    case "transportAdvancePayment":
+      return paymentLabel(p.row?.travel?.transportAdvanceStatus, fallback);
+    case "transportOnBusPayment":
+      return paymentLabel(p.row?.travel?.transportOnBusStatus, fallback);
+    case "boarded":
+      return p.row?.travel?.boardedAt ? "Да" : "Не";
+    case "arrived":
+      return p.row?.accommodation?.arrivedAt ? "Да" : "Не";
     default:
       return fallback;
   }
@@ -414,6 +461,12 @@ export function EventExportsPage() {
   const schoolMap = useMemo(() => {
     return new Map((schoolsQuery.data ?? EMPTY_SCHOOLS).map((s) => [s.id, s]));
   }, [schoolsQuery.data]);
+
+  const transportOptionsQuery = useTransportOptions(eventId || undefined);
+  const transportLabels = useMemo(
+    () => new Map((transportOptionsQuery.data ?? []).map((g) => [g.id, g.label])),
+    [transportOptionsQuery.data],
+  );
 
   const subcategoryQueries = useQueries({
     queries: categories.map((cat) => ({
@@ -682,6 +735,15 @@ export function EventExportsPage() {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allIds));
   };
 
+  // A saved preset (e.g. "Транспорт", "Всички данни") replaces the selection.
+  const handleApplyPreset = (presetColumns: readonly string[]) => {
+    const ids = normalizeSelectedColumnIds(
+      presetColumns.filter((id) => columnMap.has(id)),
+    );
+    setSelectedColumnIds(ids);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(ids));
+  };
+
   const handleClearAll = () => {
     setSelectedColumnIds([]);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
@@ -807,12 +869,13 @@ export function EventExportsPage() {
           catMap,
           subcatMap,
           schoolMap,
+          transportLabels,
           fallback: "—",
         });
       }
       return row;
     });
-  }, [filteredParticipants, previewLimit, selectedColumnIds, catMap, subcatMap, schoolMap]);
+  }, [filteredParticipants, previewLimit, selectedColumnIds, catMap, subcatMap, schoolMap, transportLabels]);
 
   // Download Handler (.xlsx)
   const handleDownloadExcel = async () => {
@@ -862,6 +925,7 @@ export function EventExportsPage() {
           catMap,
           subcatMap,
           schoolMap,
+          transportLabels,
           fallback: "",
         });
         return `"${val.replace(/"/g, '""')}"`;
@@ -1141,7 +1205,20 @@ export function EventExportsPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-auto">
+              {(schemaQuery.data?.presets ?? []).map((preset) => (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs px-2"
+                  title={preset.description}
+                  onClick={() => handleApplyPreset(preset.columns)}
+                >
+                  {preset.name}
+                </Button>
+              ))}
               <Button
                 type="button"
                 variant="ghost"

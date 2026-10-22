@@ -21,7 +21,7 @@ export function CallbackPage() {
     // Clear it here, while the new Logto credentials are already installed.
     clearSessionExpired();
     // Return the user exactly where they triggered sign-in (path + query),
-    // e.g. /register?event=…&step=1 or /admin/events/$slug/participants.
+    // e.g. /register?event=…&step=1 or /events/$slug/participants.
     router.history.push(takePostLoginRedirect());
   });
 
