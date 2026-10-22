@@ -100,7 +100,7 @@ authenticated principal".
 | `PATCH /registrations/:id` — `attended` | `manage:registrations` | **removed**, derived from arrival |
 | `PATCH /registrations/:id` — certificate flags | `manage:registrations` | **new** endpoint, see Scoring |
 | `PATCH /registrations/:id/profile` | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals` |
-| `GET /audit-log`, `GET /audit-log/actors` | `read:audit` | `system:admin` (any filter — the **new** global view); `events:admin` only with an `eventId` filter (new check) |
+| `GET /audit-log`, `GET /audit-log/actors` | `read:audit` | `system:admin` (any filter — the **new** global view); `events:admin` only with an `eventId` filter (new check). New: a "no event" filter, a module filter, and each entry carries its event name and its object's display name |
 | `DELETE /events/:id` | `delete:events` | `events:delete` |
 
 ### Accommodation
@@ -188,7 +188,7 @@ its own routes.
 | `/accommodation/:slug/bus-boarding`, `in-bus` | accommodation | Move to `/logistics/:slug` (new design allowed); `/accommodation` design otherwise kept |
 | `/accommodation/:slug/participants` | — | Keeps the transport-paid column |
 | `/accommodation/:slug/all-data`, `statistics` | all accommodation desks | **Removed from `/accommodation`** (legacy: admin only). Statistics live only in `/events`; All data becomes an export preset |
-| `/admin/audit-log` | — | **New** global history |
+| `/admin/audit-log` | — | **New** global history at `/system/history`: the per-event history page plus an **Event** column and filter (incl. "no event" for schools, types, catalog, accounts) and a **Module** column and filter (derived from the action). No participant filter (that lives in the event's own history). The participant column becomes **Object**: the name of whatever the entry changed (participant code + name, school, hotel, room, coach, …), resolved by the server. `/events/:slug/history` stays and shares the component (gains Module and Object too); clicking an event in the global view only filters by it |
 | Export | participant field groups | Add "Настаняване" (hotel, room, travel group, payment) and "Логистика" (coach, transport answers, boarded/arrived) groups; saved presets "All data" and "Транспорт" (legacy all-data and transport-export) |
 
 ### Scoring pages (`/scoring/:eventSlug/…`, side navigation, hidden without the permission)
@@ -240,4 +240,4 @@ its own routes.
 
 ## 9. Not decided here
 
-- Design of the global history page.
+- The remaining open questions live on the wayfinder map (`docs/wayfinder/permissions-redesign/`).
