@@ -8,7 +8,9 @@ import {
   type RegistrationStatus,
   type SchoolRepository,
   type SubcategoryRepository,
+  type TransportOptionGroupRepository,
 } from "../../core";
+import { listOperationalParticipantsFn } from "../accommodation/viewFns";
 import { generateExcelWorkbook } from "../export/excel-generator";
 import {
   participantExportDefinition,
@@ -37,14 +39,15 @@ export interface ExportParticipantsPayload {
   filters?: ExportParticipantsFilters;
 }
 
-export interface ExportParticipantsDependencies {
+export type ExportParticipantsDependencies = {
   registrationRepository: RegistrationRepository;
   participantDirectory: ParticipantDirectory;
   schoolRepository: SchoolRepository;
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
   eventRepository: EventRepository;
-}
+  transportOptionGroupRepository: TransportOptionGroupRepository;
+} & Parameters<typeof listOperationalParticipantsFn>[1];
 
 export interface ExportParticipantsResult {
   buffer: Uint8Array;
@@ -145,6 +148,30 @@ export async function exportParticipantsFn(
   );
   const profileBySubject = new Map(profiles);
 
+  // 3e. Accommodation and logistics (hotel, room, coach, presence, payments)
+  // and the transport questions' labels.
+  const operationalById = new Map(
+    (
+      await listOperationalParticipantsFn(
+        { eventId: payload.eventId },
+        dependencies,
+      )
+    ).participants.map((row) => [row.registration.id, row]),
+  );
+  const optionLabelById = new Map(
+    (
+      await dependencies.transportOptionGroupRepository.listByEvent(
+        payload.eventId,
+      )
+    ).map((group) => [group.id, group.label]),
+  );
+  const transportAnswersOf = (
+    answers: Record<string, string> | null,
+  ): string =>
+    Object.entries(answers ?? {})
+      .map(([groupId, choice]) => `${optionLabelById.get(groupId) ?? groupId}: ${choice}`)
+      .join("; ");
+
   // 4. Build export data rows
   const rows: ParticipantExportRow[] = filteredRegistrations.map((registration) => ({
     registration,
@@ -156,6 +183,8 @@ export async function exportParticipantsFn(
     subcategoryName: registration.subcategoryId
       ? subcategoryById.get(registration.subcategoryId)?.name ?? null
       : null,
+    operational: operationalById.get(registration.id) ?? null,
+    transportAnswers: transportAnswersOf(registration.transportationOptions),
   }));
 
   // 5. Generate Excel workbook

@@ -6,6 +6,7 @@ import {
   createAuthGate,
 } from "../../src/http/middleware/auth-middleware";
 import type { AppEnv } from "../../src/http/types";
+import { makeAccommodationDeps } from "../accommodation/fakes";
 import type { LoggerService, Principal, TokenVerifier } from "../../src/core";
 
 const noopLogger: LoggerService = {
@@ -37,6 +38,8 @@ const fakeVerifier: TokenVerifier = {
 
 function createTestApp() {
   const mockDeps: any = {
+    ...(makeAccommodationDeps().dependencies as object),
+    transportOptionGroupRepository: { listByEvent: async () => [] },
     eventRepository: {
       get: async (id: string) => ({
         id,

@@ -1,6 +1,7 @@
 import type {
   AccommodationType,
   Diet,
+  PaymentStatus,
   GuardianType,
   ParticipantProfile,
   ParticipationRole,
@@ -9,6 +10,7 @@ import type {
   TransportationType,
 } from "../../core";
 import type { School } from "../../core/entities/school";
+import type { OperationalParticipant } from "../accommodation/viewFns";
 import type { ExportColumn, ExportDefinition } from "./export-definition";
 
 export interface ParticipantExportRow {
@@ -17,7 +19,26 @@ export interface ParticipantExportRow {
   school: School | null;
   categoryName: string | null;
   subcategoryName: string | null;
+  /** Hotel, room, coach, presence and payments; null when not in the view. */
+  operational: OperationalParticipant | null;
+  /** The transport answers, "question: answer" joined. */
+  transportAnswers: string;
 }
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  cash: "Платил кеш",
+  cash_invoice: "Платил кеш (фактура)",
+  bank_transfer: "Банков път",
+  proforma: "Проформа фактура",
+  scholarship: "Стипендия",
+  paid_outbound: "Платил отиване",
+  paid_return: "Платил връщане",
+};
+
+const paymentLabel = (status: PaymentStatus | null | undefined): string =>
+  status ? PAYMENT_STATUS_LABELS[status] : "";
+
+const yesNo = (value: unknown): string => (value ? "Да" : "Не");
 
 export const ROLE_LABELS: Record<ParticipationRole, string> = {
   student: "Ученик",
@@ -477,7 +498,91 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
       getCompanyInvoiceValue(r.registration, "transport", "mol"),
   },
 
-  // 8. Статус & Логистика
+  // 8. Настаняване
+  {
+    id: "hotel",
+    label: "Хотел",
+    group: "accommodation",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => r.operational?.hotel?.name ?? "",
+  },
+  {
+    id: "room",
+    label: "Стая",
+    group: "accommodation",
+    width: 10,
+    defaultSelected: false,
+    getValue: (r) => r.operational?.room?.label ?? "",
+  },
+  {
+    id: "travelGroup",
+    label: "Група",
+    group: "accommodation",
+    width: 26,
+    defaultSelected: false,
+    getValue: (r) => r.operational?.travelGroup?.name ?? "",
+  },
+  {
+    id: "accommodationPayment",
+    label: "Плащане — настаняване",
+    group: "accommodation",
+    width: 20,
+    defaultSelected: false,
+    getValue: (r) => paymentLabel(r.operational?.payment.accommodationStatus),
+  },
+
+  // 9. Логистика
+  {
+    id: "bus",
+    label: "Автобус",
+    group: "logistics",
+    width: 18,
+    defaultSelected: false,
+    getValue: (r) => r.operational?.bus?.name ?? "",
+  },
+  {
+    id: "transportAnswers",
+    label: "Отговори за транспорта",
+    group: "logistics",
+    width: 36,
+    defaultSelected: false,
+    getValue: (r) => r.transportAnswers,
+  },
+  {
+    id: "transportAdvancePayment",
+    label: "Транспорт — платен предварително",
+    group: "logistics",
+    width: 22,
+    defaultSelected: false,
+    getValue: (r) => paymentLabel(r.operational?.payment.transportAdvanceStatus),
+  },
+  {
+    id: "transportOnBusPayment",
+    label: "Транспорт — платен в автобуса",
+    group: "logistics",
+    width: 22,
+    defaultSelected: false,
+    getValue: (r) => paymentLabel(r.operational?.payment.transportOnBusStatus),
+  },
+  {
+    id: "boarded",
+    label: "Качил се",
+    group: "logistics",
+    width: 12,
+    defaultSelected: false,
+    getValue: (r) => yesNo(r.operational?.logistics.boardedAt),
+  },
+  {
+    id: "arrived",
+    label: "Пристигнал",
+    group: "logistics",
+    width: 12,
+    defaultSelected: false,
+    getValue: (r) => yesNo(r.operational?.logistics.arrivedAt),
+  },
+
+  // 10. Статус
   {
     id: "status",
     label: "Статус",
@@ -559,8 +664,28 @@ export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
     ],
   },
   {
+    id: "transport",
+    name: "Транспорт",
+    description:
+      "Код, трите имена, училище, населено място, телефон, тип транспорт, автобус, хотел, отговорите и двете плащания за транспорт, качил се",
+    columns: [
+      "code",
+      "name",
+      "schoolFullName",
+      "settlement",
+      "phone",
+      "transportationType",
+      "bus",
+      "hotel",
+      "transportAnswers",
+      "transportAdvancePayment",
+      "transportOnBusPayment",
+      "boarded",
+    ],
+  },
+  {
     id: "all",
-    name: "Пълен списък",
+    name: "Всички данни",
     description: "Всички налични данни от профила и формата за регистрация",
     columns: participantExportColumns.map((c) => c.id),
   },

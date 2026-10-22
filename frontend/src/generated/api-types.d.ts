@@ -1704,7 +1704,7 @@ type ScoringWindowState = "active" | "not_started" | "ended";
 /** Where a juror stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
-type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "status";
+type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "accommodation" | "logistics" | "status";
 
 interface ServerDependencies {
     serviceHost: ServiceHost;

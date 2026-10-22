@@ -1,3 +1,4 @@
+import { makeAccommodationDeps } from "../../accommodation/fakes";
 import { describe, expect, it } from "bun:test";
 import ExcelJS from "exceljs";
 import {
@@ -164,6 +165,11 @@ function createMockDeps(
   registrations: Registration[] = mockRegistrations,
 ): ExportParticipantsDependencies {
   return {
+    ...(makeAccommodationDeps({ registrations })
+      .dependencies as ExportParticipantsDependencies),
+    transportOptionGroupRepository: {
+      listByEvent: async () => [{ id: "stop", label: "Спирка" }],
+    } as any,
     eventRepository: {
       get: async (id: string) =>
         id === mockEvent.id ? (mockEvent as any) : null,
@@ -448,5 +454,24 @@ describe("exportParticipantsFn", () => {
     expect(ws.getRow(2).getCell(2).value).toBe('МГ "Баба Тонка"');
     expect(ws.getRow(2).getCell(3).value).toBe("Вегетарианско");
     expect(ws.getRow(2).getCell(4).value).toBe("M");
+  });
+  it("exports both transport payments, the coach and the transport answers", async () => {
+    const regs = mockRegistrations.map((r, i) =>
+      i === 0 ? { ...r, transportationOptions: { stop: "Пловдив" } } : r,
+    );
+    const deps = createMockDeps(regs as Registration[]);
+    const result = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        columns: ["code", "transportAnswers", "transportAdvancePayment", "transportOnBusPayment", "bus"],
+      },
+      deps,
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    const header = wb.worksheets[0].getRow(1).values as unknown[];
+    expect(header).toContain("Транспорт — платен предварително");
+    expect(header).toContain("Транспорт — платен в автобуса");
+    expect(wb.worksheets[0].getRow(2).getCell(2).value).toBe("Спирка: Пловдив");
   });
 });

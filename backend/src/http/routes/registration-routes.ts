@@ -643,14 +643,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               columns: body.columns,
               filters: body.filters,
             },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              participantDirectory: dependencies.participantDirectory,
-              schoolRepository: dependencies.schoolRepository,
-              categoryRepository: dependencies.categoryRepository,
-              subcategoryRepository: dependencies.subcategoryRepository,
-              eventRepository: dependencies.eventRepository,
-            },
+            dependencies,
           );
 
           c.header(
