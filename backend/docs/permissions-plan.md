@@ -161,10 +161,10 @@ columns it shows — no field is sent just to be searchable.
 | Basics | id/code, names, school, city, grade, category/subcategory, status | any permission below |
 | Travel | phone, guardian name, hotel, coach, boarded, transport paid in advance, transport paid on the bus, transport answers | `logistics:*`, `accommodation:*`, `events:admin` |
 | Accommodation | room, travel group, accommodation payment, will attend, call status, note, arrival/badge | `accommodation:*`, `events:admin`, `service:read-accommodation` |
-| Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, who pays + invoice details | `accommodation:*`, `events:admin` (as legacy "Преглед" for hotel/registrar) |
+| Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice details | `accommodation:*`, `events:admin` (as legacy "Преглед" for hotel/registrar) |
 | Certificates | the two certificate flags, rank, laureate | `scoring:certificates`, `scoring:admin`, `events:admin` |
 | Turn-in | turned in at | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
-| Admin | cancellation (who/when/why), parent from the form, created/updated | `events:admin` |
+| Admin | cancellation (who/when/why), created/updated | `events:admin` |
 
 Rows: active registrations by default; cancelled ones only with an explicit
 filter, allowed to `events:admin` only. A caller whose only participant-list

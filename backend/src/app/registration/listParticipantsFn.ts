@@ -165,6 +165,9 @@ export async function listParticipantsFn(
         guardianPhoneNumber: registration.guardianPhoneNumber,
         guardianPhone: guardianProfile?.phone ?? null,
         payment: registration.payment,
+        region: registration.region,
+        parentName: registration.parentName,
+        parentPhoneNumber: registration.parentPhoneNumber,
         teacherSubject:
           typeof profile?.customData.teacherSubject === "string"
             ? profile.customData.teacherSubject
@@ -191,9 +194,6 @@ export async function listParticipantsFn(
           : undefined;
       row.admin = {
         logtoSubject: registration.logtoSubject,
-        region: registration.region,
-        parentName: registration.parentName,
-        parentPhoneNumber: registration.parentPhoneNumber,
         attended: registration.attended,
         participantGroupId: registration.participantGroupId,
         cancellationReason: registration.cancellationReason,

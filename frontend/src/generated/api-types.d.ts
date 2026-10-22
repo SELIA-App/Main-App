@@ -4397,6 +4397,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null | undefined;
                         } | null;
+                        region: string | null;
+                        parentName: string | null;
+                        parentPhoneNumber: string | null;
                         teacherSubject: string | null;
                     } | undefined;
                     certificates?: {
@@ -4410,9 +4413,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
-                        region: string | null;
-                        parentName: string | null;
-                        parentPhoneNumber: string | null;
                         attended: boolean;
                         participantGroupId: string | null;
                         cancellationReason: string | null;

@@ -159,6 +159,10 @@ export const participantPersonalSchema = z.object({
   guardianPhone: z.string().nullable(),
   /** Who pays and the invoice details. */
   payment: paymentSchema.nullable(),
+  /** The region and the parent named on the form (the desks edit and complete them). */
+  region: z.string().nullable(),
+  parentName: z.string().nullable(),
+  parentPhoneNumber: z.string().nullable(),
   /** A teacher's subject, from their Logto profile. */
   teacherSubject: z.string().nullable(),
 });
@@ -178,10 +182,6 @@ export const participantTurnInSchema = z.object({
 
 export const participantAdminSchema = z.object({
   logtoSubject: z.string(),
-  region: z.string().nullable(),
-  /** The parent named on the form. */
-  parentName: z.string().nullable(),
-  parentPhoneNumber: z.string().nullable(),
   attended: z.boolean(),
   participantGroupId: z.uuid().nullable(),
   cancellationReason: z.string().nullable(),
