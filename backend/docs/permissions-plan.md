@@ -91,7 +91,7 @@ authenticated principal".
 | `GET /schools/types`, `POST /schools`, `PATCH /schools/:id` | `manage:events` | `system:admin` |
 | `POST/PATCH/DELETE /events/:eventId/transport-options/**` | `manage:events` | `events:admin` |
 | `GET /accounts/empty` | `manage:events` \| `manage:registrations` | `system:admin` |
-| `GET /admin/events` (all-event picker) | `manage:events` \| `manage:turn-in` | any backoffice permission |
+| `GET /admin/events` (the shared event picker) | `manage:events` \| `manage:turn-in` | any backoffice permission; a holder of only `scoring:jury` gets just the events with a jury assignment |
 | `GET /events/:eventId/participants` | `manage:registrations` | **The one participant list** — any permission in §4a; fields per §4a. Cancelled rows only on request and only for `events:admin` |
 | `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `events:admin` |
 | `POST /registrations/:id/cancel` | `manage:registrations` | `events:admin` \| `accommodation:admin` |
@@ -133,7 +133,7 @@ authenticated principal".
 | `GET /judges` | `manage:events` | `scoring:admin`; lists users holding `scoring:jury` (`listJudgesFn`) |
 | phases, criteria, scoring-config, jury, `scoring/copy-from` | `manage:events` | `scoring:admin` |
 | participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`) | `manage:events` | `scoring:admin\|coordinator` |
-| `GET /scoring/overview`, `GET /events/:eventId/scoring-board` | `manage:scores` \| `manage:events` | `scoring:jury\|admin\|coordinator` |
+| `GET /scoring/overview`, `GET /events/:eventId/scoring-board` | `manage:scores` \| `manage:events` | `scoring:jury\|admin\|coordinator`; the overview takes the **selected event** instead of picking the running one. A juror may open any assigned event; scoring writes still only while it runs (read-only board with an explanation otherwise) |
 | `PUT /registrations/:id/scores/jurors/:jurySubject` | `manage:events` | `scoring:admin` |
 | own scoring, `my-scores`, `scores`, `scores/finish` | `manage:scores` | `scoring:jury` |
 | `POST /registrations/:id/scoring/turn-in` | `manage:scores` | `scoring:jury` |
@@ -182,12 +182,25 @@ its own routes.
 | `/admin/events/:slug/admission` | sets `attended` | **Removed** — arrival lives at `/accommodation/:slug/registry` |
 | `/admin/events/:slug/transport` | options + coaches | Options stay; coaches move to `/logistics/:slug` |
 | `/admin/events/:slug/hotels` | hotel inventory | Moves into `/accommodation/:slug` |
-| `/admin/events/:slug/scoring`, `jury`, `results`, `certificates` | admin tabs | Move into `/scoring` (certificates page reachable with `scoring:certificates` alone) |
+| `/admin/events/:slug/scoring`, `jury`, `results`, `certificates` | admin tabs | Move into `/scoring/:eventSlug` — see the Scoring pages table below |
+| `/scoring` (board, running event implicit), `/scoring/turn-in` (own event dropdown) | — | `/scoring/:eventSlug/*`; the turn-in dropdown goes |
+| Event choice | one picker per module | **One shared event picker** in the backoffice bar; every event-bound module is `/<module>/:eventSlug/…`; switching module keeps the slug; the last choice is remembered in the browser; nothing remembered (or no longer allowed) → show the picker |
 | `/accommodation/:slug/bus-boarding`, `in-bus` | accommodation | Move to `/logistics/:slug` (new design allowed); `/accommodation` design otherwise kept |
 | `/accommodation/:slug/participants` | — | Keeps the transport-paid column |
 | `/accommodation/:slug/all-data`, `statistics` | all accommodation desks | **Removed from `/accommodation`** (legacy: admin only). Statistics live only in `/events`; All data becomes an export preset |
 | `/admin/audit-log` | — | **New** global history |
 | Export | participant field groups | Add "Настаняване" (hotel, room, travel group, payment) and "Логистика" (coach, transport answers, boarded/arrived) groups; saved presets "All data" and "Транспорт" (legacy all-data and transport-export) |
+
+### Scoring pages (`/scoring/:eventSlug/…`, side navigation, hidden without the permission)
+
+| Page | Permissions |
+|---|---|
+| Табло (board) | `scoring:jury` (assigned categories), `scoring:coordinator` (read-only), `scoring:admin` |
+| Класиране (ranking + public export) | `scoring:admin`, `scoring:coordinator`, `scoring:jury` (assigned categories) |
+| Предадени работи | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
+| Групи участници | `scoring:coordinator`, `scoring:admin` |
+| Сертификати | `scoring:certificates`, `scoring:admin` |
+| Настройка (phases, criteria, copy, CSV import), Жури (assignments) | `scoring:admin` |
 
 ## 6. Data changes
 

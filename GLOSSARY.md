@@ -44,6 +44,10 @@ Participants who travel and are housed together; the unit that placement puts in
 
 ## Event structure
 
+**Selected event**:
+The one event the backoffice is working on, chosen once and shared by every event-bound module until changed.
+_Avoid_: Current event, running event (that is the one happening now)
+
 **Subcategory**:
 An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
 _Avoid_: Age group (as a separate concept)
