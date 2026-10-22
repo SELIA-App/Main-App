@@ -221,6 +221,10 @@ value, so a field's previous value is the previous entry for the same target.
 - **Self-service bodies are not retained** (`/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
   recorded, while the profile or enrollment payload is not. Staff profile corrections
   (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
+- **A participant registered at a desk** (`POST /events/:eventId/participants`)
+  is recorded without its body — names, birthdate, e-mail and phone go to Logto,
+  not into the audit table. The account lookup (`…/participants/lookup`) is
+  read-only and not recorded.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
 - A write whose handler sets `auditSkip` on the context because it changed
