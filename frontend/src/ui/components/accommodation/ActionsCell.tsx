@@ -20,7 +20,7 @@ export function ActionsCell({
   onView: () => void;
   onEdit: () => void;
   /** Renders Детайли/Редактирай disabled (not hidden) when the principal lacks
-   * `events:admin` — see `canManageRegistrations` in scopes.ts. */
+   * `events:admin` or a desk — see `canEditRegistrations` in scopes.ts. */
   disabled?: boolean;
   /** Opt-in Коментар button. `disabled` here is its own scope gate
    * (`canWriteStaffNote`), independent of the other two buttons'. */

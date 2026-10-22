@@ -85,13 +85,34 @@ export const canReadAudit = (p: Principal | undefined): boolean =>
   has(p, "system:admin") || has(p, "events:admin");
 
 /**
- * `GET /events/:eventId/participants` and `PATCH /registrations/:id` —
- * requireScopes("events:admin") (backend/src/http/routes/
- * registration-routes.ts). Gates the ДЕЙСТВИЯ column's Детайли/Редактирай
- * buttons on the four row screens. The desks do not hold it, so gate on the
- * endpoint's own permission rather than `canSeeAccommodation` (the module's
- * nav-visibility check): for the desks the buttons render disabled instead of
- * live-and-403ing.
+ * `events:admin`: the events participant list's own controls (cancelled rows,
+ * `attended`, the status via `PATCH /registrations/:id/status`).
  */
 export const canManageRegistrations = (p: Principal | undefined): boolean =>
   has(p, "events:admin");
+
+/**
+ * `PATCH /registrations/:id` (form fields) and `PATCH /registrations/:id/profile`
+ * — `events:admin` or any of the three accommodation desks. Gates the
+ * Детайли/Редактирай buttons and the parent-details dialog on the desk screens.
+ */
+export const canEditRegistrations = (p: Principal | undefined): boolean =>
+  canManageRegistrations(p) || isAccommodationDesk(p);
+
+/**
+ * `POST /events/:eventId/participants` — `events:admin` or any of the three
+ * desks: the "Добави участник" button.
+ */
+export const canAddParticipant = canEditRegistrations;
+
+/**
+ * Marking a new participant arrived at once is only for
+ * `accommodation:arrivals|admin` (403 otherwise).
+ */
+export const canMarkNewParticipantArrived = canManageArrivals;
+
+/**
+ * `PATCH /events/:eventId/accommodation/placements/:travelGroupId` — moving a
+ * travel group to another hotel is `accommodation:rooms|admin`.
+ */
+export const canMoveTravelGroup = canManageRooms;
