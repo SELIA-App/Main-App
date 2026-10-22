@@ -99,6 +99,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events/:eventId/scoring/copy-from/:sourceEventId":
     "Копиране на конфигурация за оценяване",
   "PATCH /registrations/:id/turn-in": "Промяна на предадена работа",
+  "PATCH /registrations/:id/certificate": "Промяна на сертификат",
   "POST /events/:eventId/categories/:categoryId/participant-groups":
     "Създаване на отбор",
   "DELETE /participant-groups/:id": "Изтриване на отбор",
