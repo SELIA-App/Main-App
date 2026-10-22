@@ -37,9 +37,12 @@ export type AdminRegistrationUpdate = RegistrationUpdate & {
     "cancelled_by_participant" | "cancelled_by_admin"
   >;
   attended?: boolean;
-  certificateWritten?: boolean;
-  handwrittenCertificate?: boolean;
 };
+
+/** The two certificate flags, set through their own endpoint. */
+export type CertificateUpdate =
+  | { certificateWritten: boolean }
+  | { handwrittenCertificate: boolean };
 
 export type AdminParticipantProfileUpdate = {
   givenName?: string;
@@ -94,6 +97,7 @@ export interface RegistrationGateway {
   /** The list in the former turn-in roster shape. */
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
   setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
+  setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;
   getMine(eventId: string): Promise<RegistrationDto | null>;
   listMine(): Promise<RegistrationDto[]>;
   updateMine(

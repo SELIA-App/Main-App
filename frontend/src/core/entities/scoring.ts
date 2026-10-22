@@ -2,8 +2,8 @@
 
 export type ScoringState = "todo" | "draft" | "finished";
 
-/** Where now falls against the event's run; `none` = nothing to show. */
-export type ScoringWindow = "active" | "not_started" | "ended" | "none";
+/** Where now falls against the event's run; jurors score only while `active`. */
+export type ScoringWindow = "active" | "not_started" | "ended";
 
 export interface ScoringBoardScope {
   categoryId: string;
@@ -21,7 +21,7 @@ export interface ScoringOverview {
     startsAt: string | null;
     endsAt: string | null;
     currentPhaseName: string | null;
-  } | null;
+  };
   isAdmin: boolean;
   scopes: ScoringBoardScope[];
 }
@@ -58,11 +58,21 @@ export interface ScoringBoardParticipant {
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
   isAdmin: boolean;
+  window: ScoringWindow;
   canScore: boolean;
   criteria: { id: string; name: string; maxPoints: number }[];
   hasAutomatic: boolean;
   topNRestricted: boolean;
   participants: ScoringBoardParticipant[];
+}
+
+/** A category's participant group (team) with its members' registration ids. */
+export interface ParticipantGroupDto {
+  id: string;
+  eventId: string;
+  categoryId: string;
+  name: string;
+  registrationIds: string[];
 }
 
 // ---- Jury assignments + judge directory (admin) ----
