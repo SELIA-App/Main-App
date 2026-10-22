@@ -282,7 +282,6 @@ declare const registrationSchema: z.ZodObject<{
             }, z.core.$strip>>>;
         }, z.core.$strip>>>;
     }, z.core.$strip>>;
-    attended: z.ZodBoolean;
     certificateWritten: z.ZodBoolean;
     handwrittenCertificate: z.ZodBoolean;
     turnedInAt: z.ZodNullable<z.ZodDate>;
@@ -1942,7 +1941,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -1950,6 +1948,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
+                    attended: boolean;
                 }[];
             };
             outputFormat: "json";
@@ -2425,7 +2424,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -2448,7 +2446,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     endsAt?: unknown;
                     registrationOpensAt?: unknown;
                     registrationClosesAt?: unknown;
-                    currentPhaseId?: string | null | undefined;
                 };
             };
             output: {
@@ -3017,6 +3014,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 registration: {
+                    attended: false;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -3083,7 +3081,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3184,7 +3181,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3192,6 +3188,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
+                    attended: boolean;
                 };
             };
             outputFormat: "json";
@@ -3476,7 +3473,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3484,6 +3480,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
+                    attended: boolean;
                 };
             };
             outputFormat: "json";
@@ -3585,7 +3582,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3593,6 +3589,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancellationReason: string | null;
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
+                    attended: boolean;
                 };
             };
             outputFormat: "json";
@@ -3686,7 +3683,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3795,7 +3791,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -3871,7 +3866,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
-                    attended?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -3943,7 +3937,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
-                    attended?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -4018,7 +4011,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -4127,7 +4119,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -4257,7 +4248,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -4825,7 +4815,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -5113,6 +5102,54 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: null;
             outputFormat: "body";
             status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/current-phase": {
+        $put: {
+            input: {
+                json: {
+                    phaseId: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    phaseId: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                event: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    shortName: string;
+                    slug: string;
+                    eventTypeId: string | null;
+                    status: "draft" | "open" | "closed";
+                    startsAt: string | null;
+                    endsAt: string | null;
+                    registrationOpensAt: string | null;
+                    registrationClosesAt: string | null;
+                    currentPhaseId: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 } & {
@@ -5562,7 +5599,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -5864,7 +5900,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -5975,7 +6010,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;
@@ -6447,7 +6481,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null | undefined;
                         } | null;
-                        attended: boolean;
                         certificateWritten: boolean;
                         handwrittenCertificate: boolean;
                         turnedInAt: string | null;
@@ -6601,7 +6634,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                     } | null | undefined;
                                 } | null | undefined;
                             } | null;
-                            attended: boolean;
                             certificateWritten: boolean;
                             handwrittenCertificate: boolean;
                             turnedInAt: string | null;
@@ -7211,7 +7243,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                     } | null | undefined;
                                 } | null | undefined;
                             } | null;
-                            attended: boolean;
                             certificateWritten: boolean;
                             handwrittenCertificate: boolean;
                             turnedInAt: string | null;
@@ -7820,7 +7851,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    attended: boolean;
                     certificateWritten: boolean;
                     handwrittenCertificate: boolean;
                     turnedInAt: string | null;

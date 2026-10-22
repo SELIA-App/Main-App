@@ -336,7 +336,6 @@ export const registrations = pgTable(
       jsonb("payment").$type<
         Partial<Record<"all" | "transport" | "accommodation", PaymentInfo>>
       >(),
-    attended: boolean("attended").notNull().default(false),
     /** Staff marked the participant's certificate as written. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
     /** The certificate must be written by hand (not printed). */
@@ -1042,7 +1041,8 @@ export const busAssignments = pgTable(
  * neither. `willAttend = false` is a **staff-set logistics flag** and is
  * deliberately NOT either cancellation status on `registrations`: the participant did
  * not cancel, and they keep their group/room slot until that's confirmed.
- * `registrations.attended` stays the event-level "checked in" boolean.
+ * `arrivedAt` is the single source of arrival: the event-level "attended"
+ * flag the participant sees is derived from it.
  */
 export const participantLogistics = pgTable(
   "participant_logistics",

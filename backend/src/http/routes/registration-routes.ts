@@ -14,14 +14,15 @@ import { listRegistrationsByEventFn } from "../../app/registration/listRegistrat
 import {
   getMyRegistrationFn,
   updateMyRegistrationFn,
+  withAttendedFn,
 } from "../../app/registration/myRegistrationFns";
 import {
-  assertMayEditFields,
   setRegistrationStatusFn,
   updateRegistrationFn,
 } from "../../app/registration/updateRegistrationFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  participantRegistrationSchema,
   registrationFormSchema,
   participantRegistrationProfileSchema,
   registrationSchema,
@@ -133,7 +134,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             201: envelope(
               "Created registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -177,7 +178,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               loggerService: dependencies.loggerService,
             },
           );
-          return c.json({ registration }, 201);
+          // A new registration has not arrived.
+          return c.json({ registration: { ...registration, attended: false } }, 201);
         },
       )
 
@@ -195,7 +197,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Your registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             401: errors[401](),
             403: errors[403](),
@@ -217,7 +219,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -234,7 +238,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Updated registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -288,7 +292,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -305,7 +311,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Cancelled registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -338,7 +344,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -431,7 +439,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           description:
             "Requires `events:admin` or an accommodation desk (`accommodation:admin`, " +
             "`accommodation:rooms`, `accommodation:arrivals`). Enrollment fields; " +
-            "`attended` stays `events:admin` only (403); the certificate flags have their own write. " +
+            "Arrival is recorded at the Registry and the certificate flags have their own write. " +
             "Setting `transportationType` to `personal` also takes the participant off " +
             "their coach. The status has its own route; phone and e-mail are never " +
             "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
@@ -445,7 +453,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             ),
             400: errors[400](),
             401: errors[401](),
-            403: errors[403]("Missing permission, or an `events:admin`-only field"),
+            403: errors[403]("Missing permission"),
             404: errors[404]("Registration"),
             409: errors[409]("Cancelled registrations cannot be edited"),
           },
@@ -454,7 +462,6 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
         async (c) => {
           const input = c.req.valid("json");
-          assertMayEditFields(input, c.get("principal").scopes);
           const registration = await dependencies.unitOfWork.run((scope) =>
             updateRegistrationFn({ id: c.req.param("id"), input }, scope),
           );

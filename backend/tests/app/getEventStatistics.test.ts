@@ -92,7 +92,6 @@ function registration(
     transportationOptions: null,
     accommodationType: null,
     payment: null,
-    attended: false,
     status: "confirmed",
     createdAt: new Date(),
     updatedAt: new Date(),

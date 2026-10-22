@@ -69,7 +69,6 @@ const mockRegistration = (
     transportationOptions: null,
     accommodationType: null,
     payment: null,
-    attended: false,
     status: "confirmed",
     cancellationReason: null,
     cancelledAt: null,
@@ -375,7 +374,7 @@ describe("registration staff edits", () => {
 
     await expect(
       updateRegistrationFn(
-        { id: "reg-1", input: { attended: true } },
+        { id: "reg-1", input: { diet: "vegetarian" } },
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {
@@ -394,7 +393,7 @@ describe("registration staff edits", () => {
 
     await expect(
       updateRegistrationFn(
-        { id: "reg-1", input: { attended: true } },
+        { id: "reg-1", input: { diet: "vegetarian" } },
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {

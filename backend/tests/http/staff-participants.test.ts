@@ -239,9 +239,10 @@ describe("PATCH /registrations/:id", () => {
     expect((await patch(setup(["logistics:admin"]).app, "", { diet: "vegetarian" })).status).toBe(403);
   });
 
-  test("attended stays events:admin only", async () => {
-    expect((await patch(setup(["accommodation:admin"]).app, "", { attended: true })).status).toBe(403);
-    expect((await patch(setup(["events:admin"]).app, "", { attended: true })).status).toBe(200);
+  test("attended is not part of the body (arrival is recorded at the Registry)", async () => {
+    const { app, calls } = setup(["events:admin"]);
+    await patch(app, "", { attended: true, diet: "no_pork" });
+    expect(calls.updates).toEqual([{ diet: "no_pork" }]);
   });
 
   test("status and phone/e-mail are not part of the body", async () => {

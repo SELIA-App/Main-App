@@ -22,8 +22,8 @@ export const STAFF_NOTE_MAX_LENGTH = 2000;
  * `willAttend = false` is a staff-set logistics flag and deliberately NOT
  * `registrations.status = "cancelled_by_participant"` or
  * `"cancelled_by_admin"`: the participant did not cancel, and they
- * keep their group/room slot until that is confirmed. `registrations.attended`
- * remains the event-level "checked in" boolean.
+ * keep their group/room slot until that is confirmed. `arrivedAt` is the single
+ * source of arrival; the event-level "attended" flag is derived from it.
  */
 export const participantLogisticsDataSchema = z.object({
   eventId: z.uuid(),

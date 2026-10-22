@@ -176,6 +176,20 @@
       "when": 1792681854544,
       "tag": "0024_bus_escorts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792684119531,
+      "tag": "0025_backfill_arrived_from_attended",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792684261628,
+      "tag": "0026_drop_registrations_attended",
+      "breakpoints": true
     }
   ]
 }
