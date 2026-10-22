@@ -104,6 +104,8 @@ export interface AdminParticipant {
   category: string;
   subcategoryName: string | null;
   schoolName: string | null;
+  /** The school's short name, when it has one; shown as a chip. */
+  schoolShortName: string | null;
   role: string;
   teacherSubject: string | null;
   status: RegistrationStatus;
@@ -389,7 +391,12 @@ export function AdminParticipantsView({
                       </div>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
-                      <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined}>{p.schoolName ?? "—"}</span>
+                      <span className="min-w-0 text-sm leading-snug" title={p.schoolName ?? undefined}>
+                        <span className="break-words">{p.schoolName ?? "—"}</span>
+                        {p.schoolShortName && p.schoolShortName !== p.schoolName ? (
+                          <Badge variant="outline" className="ml-1.5 align-middle">{p.schoolShortName}</Badge>
+                        ) : null}
+                      </span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined}>{city ?? "—"}</span>
                       <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
                       <RosterFact value={boarding} />

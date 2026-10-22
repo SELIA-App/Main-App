@@ -186,6 +186,9 @@ export function ParticipantsPage() {
   const schoolNames = useMemo(() => new Map(
     (schools.data ?? []).map((school) => [school.id, school.fullName] as const),
   ), [schools.data]);
+  const schoolShortNames = useMemo(() => new Map(
+    (schools.data ?? []).map((school) => [school.id, school.shortName?.trim() || null] as const),
+  ), [schools.data]);
 
   const rows: AdminParticipant[] = useMemo(() => {
     // The viewer's own jury assignments decide who they may score — mirrors the
@@ -231,6 +234,9 @@ export function ParticipantsPage() {
       schoolName: (p.registration.schoolId
         ? schoolNames.get(p.registration.schoolId)
         : null) ?? operationalById.get(p.registration.id)?.school?.name ?? null,
+      schoolShortName: p.registration.schoolId
+        ? schoolShortNames.get(p.registration.schoolId) ?? null
+        : null,
       role: PARTICIPATION_ROLE_LABELS[p.registration.participationRole],
       teacherSubject:
         p.registration.participationRole === "teacher"
@@ -251,7 +257,7 @@ export function ParticipantsPage() {
       profile: p.participant,
       operational: operationalById.get(p.registration.id) ?? null,
     }));
-  }, [participants.data, history.data, categoryName, subcategoryNames, schoolNames, jury.data, mySubject]);
+  }, [participants.data, history.data, categoryName, subcategoryNames, schoolNames, schoolShortNames, jury.data, mySubject]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
