@@ -203,7 +203,7 @@ describe("audit object names, one per kind", () => {
         route: "/events/:eventId/hotels/copy-from/:sourceEventId",
         params: { eventId: "ev-1", sourceEventId: "ev-2" },
       }),
-    ).toBe("Конкурс 2025");
+    ).toBe("К25");
   });
 
   test("phase, criterion and participant group", async () => {
