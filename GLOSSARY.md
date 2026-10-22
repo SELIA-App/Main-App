@@ -13,6 +13,10 @@ _Avoid_: Scope (except when talking about the raw token claim), access, right
 A named bundle of permissions assigned to a person in the Logto console. The service never checks roles, only the permissions they carry.
 _Avoid_: Group, profile
 
+**Field group**:
+A named set of participant fields (e.g. Personal, Travel) that a permission unlocks in the participant list. Holding several permissions shows the union of their groups.
+_Avoid_: Projection, view, column set
+
 **Module**:
 A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
 _Avoid_: Section, app, tab
