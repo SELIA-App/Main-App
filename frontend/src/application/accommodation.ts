@@ -10,12 +10,17 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
+import type { TransportationType } from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
   HotelInput,
 } from "@/core/entities/accommodation";
-import type { OperationalParticipantLogistics } from "@/core/ports";
+import type {
+  AdminRegistrationUpdate,
+  DeskParticipantInput,
+  OperationalParticipantLogistics,
+} from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
@@ -358,6 +363,92 @@ export function useSetArrivalStatus(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The inline transport-type select (Участници): `PATCH /registrations/:id`
+ * with just `transportationType`. Switching to personal takes the participant
+ * off their coach on the server, so the cached row drops its bus too.
+ */
+export function useSetTransportationType(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      transportationType: TransportationType | null;
+    }) =>
+      gateways.registrations.adminUpdate(vars.registrationId, {
+        transportationType: vars.transportationType,
+      }),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: {
+          ...row.registration,
+          transportationType: registration.transportationType,
+        },
+        bus: registration.transportationType === "personal" ? null : row.bus,
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The parent-details dialog: parent and companion fields through
+ * `PATCH /registrations/:id` (no separate guardian route). The response is the
+ * whole registration, so the cached row takes it as is.
+ */
+export function useCompleteParentDetails(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      input: Pick<
+        AdminRegistrationUpdate,
+        | "parentName"
+        | "parentPhoneNumber"
+        | "guardianType"
+        | "guardianName"
+        | "guardianPhoneNumber"
+      >;
+    }) => gateways.registrations.adminUpdate(vars.registrationId, vars.input),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: { ...row.registration, ...registration },
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/** Read-only lookup of the sign-in account behind an exact e-mail or phone. */
+export function useLookupAccount(eventId: string) {
+  return useMutation({
+    mutationFn: (identifier: { email?: string; phone?: string }) =>
+      gateways.accommodation.lookupAccount(eventId, identifier),
+    onError: reportMutationError,
+  });
+}
+
+/** Staff register a participant on the spot, then refresh every list that shows them. */
+export function useCreateParticipant(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DeskParticipantInput) =>
+      gateways.accommodation.createParticipant(eventId, input),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) }),
+      ]),
     onError: reportMutationError,
   });
 }

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import {
   useCreateRoom,
   useDeleteRoom,
   useEventHotels,
   useHotelBoard,
+  useMovePlacement,
   useOperationalParticipants,
   useRooms,
   useSetRoomOccupants,
@@ -16,8 +17,7 @@ import type {
   RoomDto,
 } from "@/core/entities/accommodation";
 import { canManageRooms } from "@/ui/components/accommodation/scopes";
-import { ActionsCell } from "@/ui/components/accommodation/ActionsCell";
-import { genderLabel, roleLabel } from "@/ui/components/accommodation/labels";
+import { roleLabel } from "@/ui/components/accommodation/labels";
 import { useParticipantSheets } from "@/ui/components/accommodation/useParticipantSheets";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -32,6 +32,7 @@ import { Label } from "@/ui/components/ui/label";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { toast } from "sonner";
+import { Eye, Pencil, Plus, Trash2, X } from "lucide-react";
 
 const DRAG_TYPE = "application/x-registration-id";
 
@@ -125,6 +126,9 @@ export function RoomManagerPage() {
   const createRoom = useCreateRoom(eventId, resolvedEventHotelId);
   const deleteRoom = useDeleteRoom(eventId, resolvedEventHotelId);
   const setOccupants = useSetRoomOccupants(eventId, resolvedEventHotelId);
+  // The reception moves a whole travel group to another hotel (legacy):
+  // `PATCH …/accommodation/placements/:travelGroupId` is rooms|admin.
+  const movePlacement = useMovePlacement(eventId);
   const mayWrite = canManageRooms(me.data);
   // Детайли / Редактирай per room occupant — the hotel lists are checked
   // against these cards before they go out.
@@ -133,6 +137,12 @@ export function RoomManagerPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [dragOverRoom, setDragOverRoom] = useState<string | null>(null);
+  const [dragOverLeft, setDragOverLeft] = useState(false);
+  const [roomFilter, setRoomFilter] = useState<"all" | "available">("all");
+  const [roomSearch, setRoomSearch] = useState("");
+  // Where inside the card the pointer grabbed it, so the drag image follows
+  // the cursor from the same spot instead of snapping to the corner.
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   /**
    * The participant picked for tap-to-assign, if any.
    *
@@ -192,10 +202,75 @@ export function RoomManagerPage() {
     return map;
   }, [participants.data]);
 
+  const otherHotels = (hotels.data ?? []).filter(
+    (h) => h.id !== resolvedEventHotelId,
+  );
+
   const participantCount = useMemo(
     () => (board.data?.groups ?? []).reduce((n, g) => n + g.members.length, 0),
     [board.data],
   );
+
+  // Everyone already in a room of this hotel; the left list shows the rest.
+  const assignedRegistrationIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of board.data?.rooms ?? []) {
+      for (const o of r.occupants ?? []) set.add(o.registrationId);
+    }
+    for (const [id, p] of participantByRegistrationId) {
+      if (p.room?.id) set.add(id);
+    }
+    return set;
+  }, [board.data?.rooms, participantByRegistrationId]);
+
+  const unassignedCount = useMemo(
+    () =>
+      (board.data?.groups ?? []).reduce(
+        (n, g) =>
+          n +
+          g.members.filter((m) => !assignedRegistrationIds.has(m.registrationId))
+            .length,
+        0,
+      ),
+    [board.data?.groups, assignedRegistrationIds],
+  );
+
+  const roomStats = useMemo(() => {
+    const all = board.data?.rooms ?? [];
+    let freeBeds = 0;
+    let roomsWithFreeBeds = 0;
+    for (const r of all) {
+      const taken = (r.occupants ?? []).length;
+      if (r.capacity !== null && taken < r.capacity) {
+        freeBeds += r.capacity - taken;
+        roomsWithFreeBeds += 1;
+      }
+    }
+    return { totalRooms: all.length, freeBeds, roomsWithFreeBeds };
+  }, [board.data?.rooms]);
+
+  const filteredRooms = useMemo(() => {
+    let list = board.data?.rooms ?? [];
+    if (roomFilter === "available") {
+      list = list.filter(
+        (r) => r.capacity !== null && (r.occupants ?? []).length < r.capacity,
+      );
+    }
+    const q = roomSearch.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (r) =>
+          r.label.toLowerCase().includes(q) ||
+          (r.occupants ?? []).some((o) =>
+            participantByRegistrationId
+              .get(o.registrationId)
+              ?.participant?.name?.toLowerCase()
+              .includes(q),
+          ),
+      );
+    }
+    return list;
+  }, [board.data?.rooms, roomFilter, roomSearch, participantByRegistrationId]);
 
   function markParticipantPending(registrationId: string): void {
     setPendingParticipantIds((prev) => new Set(prev).add(registrationId));
@@ -308,6 +383,173 @@ export function RoomManagerPage() {
     );
   }
 
+  /** Dropping a roomed participant on the left list takes them out of their room. */
+  function handleUnassign(registrationId: string): void {
+    setDragOverLeft(false);
+    if (!mayWrite || pendingParticipantIds.has(registrationId)) return;
+    const sourceRoomId = participantByRegistrationId.get(registrationId)?.room?.id;
+    const sourceRoom = (board.data?.rooms ?? []).find(
+      (r) =>
+        r.id === sourceRoomId ||
+        (r.occupants ?? []).some((o) => o.registrationId === registrationId),
+    );
+    if (sourceRoom) removeOccupant(sourceRoom, registrationId);
+  }
+
+  const genderText = (row?: OperationalParticipantDto): string | null => {
+    const g = row?.participant?.gender ?? row?.registration.tshirtGender ?? null;
+    return g === "male" ? "Мъж" : g === "female" ? "Жена" : null;
+  };
+
+  /**
+   * One participant as a legacy card: blue when expected, red when they won't
+   * come. Draggable (desktop) and tappable (touch / keyboard: pick, then
+   * "Настани тук" on a room); `onRemove` shows the remove control for a
+   * roomed occupant.
+   */
+  const renderParticipantCard = (
+    registrationId: string,
+    role: string,
+    row?: OperationalParticipantDto,
+    onRemove?: () => void,
+  ) => {
+    const isPending = pendingParticipantIds.has(registrationId);
+    const willAttend = row?.logistics.willAttend ?? true;
+    const isSelected = selectedParticipantId === registrationId;
+    const gender = genderText(row);
+    const school = row?.school?.name ?? "";
+    return (
+      <div
+        key={registrationId}
+        draggable={mayWrite && !isPending}
+        onPointerDown={(e) => {
+          if (e.clientX > 0 && e.clientY > 0) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            dragOffsetRef.current = {
+              x: Math.max(0, e.clientX - rect.left),
+              y: Math.max(0, e.clientY - rect.top),
+            };
+          }
+        }}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DRAG_TYPE, registrationId);
+          e.dataTransfer.effectAllowed = "move";
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.dataTransfer.setDragImage?.(
+            e.currentTarget,
+            Math.min(dragOffsetRef.current.x, rect.width || 300),
+            Math.min(dragOffsetRef.current.y, rect.height || 60),
+          );
+        }}
+        onClick={() => {
+          if (mayWrite && !isPending && !onRemove) {
+            setSelectedParticipantId((prev) =>
+              prev === registrationId ? null : registrationId,
+            );
+          }
+        }}
+        aria-pressed={onRemove ? undefined : isSelected}
+        className={`relative select-none rounded-md border p-2.5 transition-all ${
+          isSelected
+            ? "border-primary bg-primary/15 ring-2 ring-primary"
+            : willAttend
+              ? "border-blue-300 bg-blue-100/80 shadow-xs hover:border-blue-400 hover:bg-blue-200/70 dark:border-blue-600 dark:bg-blue-900/40 dark:hover:bg-blue-900/60"
+              : "border-rose-300 bg-rose-100/80 dark:border-rose-800 dark:bg-rose-950/40"
+        } ${mayWrite && !isPending ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
+          isPending ? "pointer-events-none opacity-50" : ""
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate text-sm font-semibold text-foreground">
+              {row?.participant?.name ?? row?.registration.code ?? "—"}
+            </span>
+            {!willAttend ? (
+              <span className="shrink-0 text-xs font-bold text-rose-600 dark:text-rose-400">
+                НЯМА ДА ДОЙДЕ
+              </span>
+            ) : null}
+            {gender ? (
+              <span className="shrink-0 text-xs font-semibold text-pink-600 dark:text-pink-400">
+                ({gender})
+              </span>
+            ) : null}
+            <span className="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-400">
+              [{roleLabel(role).toLowerCase()}]
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {participantSheets.mayManage && row ? (
+              <>
+                <button
+                  type="button"
+                  title="Детайли"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    participantSheets.view(row);
+                  }}
+                  className="rounded p-1 text-primary transition-colors hover:bg-background/80 hover:text-primary/70"
+                >
+                  <Eye className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Редактирай"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    participantSheets.edit(row);
+                  }}
+                  className="rounded p-1 text-primary transition-colors hover:bg-background/80 hover:text-primary/70"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+              </>
+            ) : null}
+            {mayWrite && onRemove ? (
+              <button
+                type="button"
+                title="Премахни от стаята"
+                disabled={isPending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove();
+                }}
+                className="rounded p-1 text-blue-600 transition-colors hover:bg-background/80 hover:text-destructive disabled:opacity-50 dark:text-blue-400"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {school ? (
+          <div className="mt-1 truncate text-xs text-muted-foreground">{school}</div>
+        ) : null}
+        {row?.logistics.note ? (
+          <div className="mt-0.5 break-words text-xs italic text-muted-foreground/80">
+            Бележка: {row.logistics.note}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  function handleMoveGroup(groupId: string, groupName: string, toHotelId: string): void {
+    if (!mayWrite || !toHotelId) return;
+    const target = hotels.data?.find((h) => h.id === toHotelId)?.name ?? "";
+    if (
+      !window.confirm(
+        `Преместване на група ${groupName} в ${target}? Стаите на групата в този хотел се освобождават.`,
+      )
+    ) {
+      return;
+    }
+    movePlacement.mutate({
+      travelGroupId: groupId,
+      eventHotelId: toHotelId,
+      pinned: true,
+    });
+  }
+
   function handleDeleteRoom(room: RoomDto): void {
     // Gate on BOTH the delete-specific lock and the occupant-write lock: an
     // occupant write (drop/remove) targeting this room — as either its
@@ -375,110 +617,100 @@ export function RoomManagerPage() {
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        {/* Left: the hotel's groups, draggable. */}
-        <section className="rounded-lg border border-border bg-card p-3">
-          <header className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold">Участници</h2>
-            <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        {/* Left: the hotel's groups with the participants still without a room. */}
+        <section
+          onDragOver={(e) => {
+            if (!mayWrite) return;
+            e.preventDefault();
+            setDragOverLeft(true);
+          }}
+          onDragLeave={(e) => {
+            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+            setDragOverLeft(false);
+          }}
+          onDrop={(e) => {
+            if (!mayWrite) return;
+            e.preventDefault();
+            const id = e.dataTransfer.getData(DRAG_TYPE);
+            if (id) handleUnassign(id);
+          }}
+          className={`rounded-lg border bg-card p-3.5 transition-colors ${
+            dragOverLeft
+              ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+              : "border-border"
+          }`}
+        >
+          <header className="mb-3">
+            <h2 className="text-base font-bold text-foreground">Участници</h2>
+            <span className="mt-1 inline-block rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
               {participantCount} участници
+              {unassignedCount < participantCount
+                ? ` (${unassignedCount} чакащи настаняване)`
+                : ""}
             </span>
           </header>
 
           {/* Capped and independently scrollable only from `lg`, where the two
-              panes sit side by side and each needs its own scroll. Stacked on
-              a phone they are just sections of the page, and a 70vh box inside
-              a page that also scrolls means two competing scroll surfaces. */}
-          <div className="space-y-3 lg:max-h-[70vh] lg:overflow-auto">
+              panes sit side by side. Stacked on a phone they are sections of
+              the page, and a capped box inside a scrolling page would be two
+              competing scroll surfaces. */}
+          <div className="space-y-3 pr-1 lg:max-h-[75vh] lg:overflow-auto">
             {(board.data?.groups ?? []).map(({ group, members: rawMembers }) => {
               const members: GroupMember[] = rawMembers.map((m) => ({
                 registrationId: m.registrationId,
                 participationRole: m.participationRole,
                 row: participantByRegistrationId.get(m.registrationId),
               }));
-
+              const unassigned = members.filter(
+                (m) => !assignedRegistrationIds.has(m.registrationId),
+              );
+              const firstSchool = members.find((m) => m.row?.school)?.row?.school;
+              const schoolName = firstSchool?.name ?? "";
               return (
                 <article
                   key={group.id}
-                  className="rounded-md border border-border bg-background p-3"
+                  className="rounded-lg border border-blue-300/80 bg-card p-3 shadow-xs dark:border-blue-800"
                 >
-                  <h3 className="text-sm font-semibold">
-                    Група {group.name} - ({members.length} участника)
-                  </h3>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {members.map((m) => {
-                      const room = m.row?.room ?? null;
-                      const isPending = pendingParticipantIds.has(
-                        m.registrationId,
-                      );
-                      const isSelected =
-                        selectedParticipantId === m.registrationId;
-                      return (
-                        <button
-                          type="button"
-                          key={m.registrationId}
-                          // Still draggable — the desktop interaction is
-                          // unchanged. A button can carry both, so the two
-                          // paths share one element rather than one being a
-                          // touch-only duplicate that drifts.
-                          draggable={mayWrite && !isPending}
-                          onDragStart={(e) =>
-                            e.dataTransfer.setData(DRAG_TYPE, m.registrationId)
-                          }
-                          disabled={!mayWrite || isPending}
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            setSelectedParticipantId((prev) =>
-                              prev === m.registrationId
-                                ? null
-                                : m.registrationId,
-                            )
-                          }
-                          className={`inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
-                            mayWrite && !isPending
-                              ? "cursor-grab"
-                              : "cursor-default"
-                          } ${
-                            isSelected
-                              ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1 ring-offset-background"
-                              : room
-                                ? "bg-muted text-muted-foreground"
-                                : "bg-secondary text-secondary-foreground"
-                          } ${isPending ? "opacity-50" : ""}`}
-                          title={[
-                            room
-                              ? `Стая ${room.label} · ${roleLabel(m.participationRole)}`
-                              : roleLabel(m.participationRole),
-                            m.row?.logistics.note
-                              ? `Бележка: ${m.row.logistics.note}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join("\n")}
-                        >
-                          {m.row?.participant?.name ?? "—"}
-                          {room ? ` · ${room.label}` : ""}
-                          {m.row?.logistics.note ? " ✎" : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* Staff notes (legacy коментар) — the rooming requests
-                      the receptionist honours, e.g. "настанени заедно".
-                      Read-only here; written from Участници/Регистратура. */}
-                  {members.some((m) => m.row?.logistics.note) ? (
-                    <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-                      {members
-                        .filter((m) => m.row?.logistics.note)
-                        .map((m) => (
-                          <li key={m.registrationId} className="break-words">
-                            <span className="font-medium">
-                              {m.row?.participant?.name ?? "—"}:
-                            </span>{" "}
-                            {m.row?.logistics.note}
-                          </li>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Група {group.name} - ({members.length} участника)
+                    </h3>
+                    {mayWrite && otherHotels.length > 0 ? (
+                      <select
+                        aria-label={`Премести група ${group.name} в друг хотел`}
+                        className="max-w-[10rem] shrink-0 rounded-md border border-input bg-background px-1.5 py-1 text-xs disabled:opacity-60"
+                        value=""
+                        disabled={movePlacement.isPending}
+                        onChange={(e) =>
+                          handleMoveGroup(group.id, group.name, e.target.value)
+                        }
+                      >
+                        <option value="">Премести в…</option>
+                        {otherHotels.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name}
+                          </option>
                         ))}
-                    </ul>
+                      </select>
+                    ) : null}
+                  </div>
+                  {schoolName ? (
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground/80">Училище:</span>{" "}
+                      {schoolName}
+                    </div>
+                  ) : null}
+                  {unassigned.length > 0 ? (
+                    <div className="mt-2.5 space-y-1.5">
+                      {unassigned.map((m) =>
+                        renderParticipantCard(
+                          m.registrationId,
+                          m.participationRole,
+                          m.row,
+                        ),
+                      )}
+                    </div>
                   ) : null}
                 </article>
               );
@@ -492,40 +724,85 @@ export function RoomManagerPage() {
 
         {/* Right: rooms as drop targets. Rendered from the board (occupants
             always populated), not `useRooms` — see the module doc comment. */}
-        <section className="rounded-lg border border-border bg-card p-3">
-          <header className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold">Управление на стаи</h2>
-            {mayWrite ? (
-              <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
-                + Стая
-              </Button>
-            ) : null}
+        <section className="rounded-lg border border-border bg-card p-3.5">
+          <header className="mb-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-foreground">Списък със стаи</h2>
+                <span className="text-xs text-muted-foreground">
+                  ({roomStats.totalRooms} общо
+                  {roomStats.freeBeds > 0
+                    ? ` · ${roomStats.freeBeds} свободни легла в ${roomStats.roomsWithFreeBeds} стаи`
+                    : " · няма свободни легла"}
+                  )
+                </span>
+              </div>
+              {mayWrite ? (
+                <button
+                  type="button"
+                  title="Добави нова стая"
+                  onClick={() => setAddOpen(true)}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs transition-colors hover:bg-indigo-700"
+                >
+                  <Plus className="size-4" />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center rounded-md border border-input bg-muted/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setRoomFilter("all")}
+                  className={`rounded px-2 py-1 transition-colors ${
+                    roomFilter === "all"
+                      ? "bg-background font-semibold text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Всички ({roomStats.totalRooms})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoomFilter("available")}
+                  className={`rounded px-2 py-1 transition-colors ${
+                    roomFilter === "available"
+                      ? "bg-emerald-600 font-semibold text-white shadow-xs"
+                      : "font-medium text-emerald-800 hover:bg-emerald-500/10 dark:text-emerald-400"
+                  }`}
+                >
+                  Свободни места ({roomStats.roomsWithFreeBeds})
+                </button>
+              </div>
+              <Input
+                type="text"
+                placeholder="Търси стая или участник..."
+                value={roomSearch}
+                onChange={(e) => setRoomSearch(e.target.value)}
+                className="h-8 max-w-[220px] text-xs"
+              />
+            </div>
           </header>
 
-          {/* Capped and independently scrollable only from `lg`, where the two
-              panes sit side by side and each needs its own scroll. Stacked on
-              a phone they are just sections of the page, and a 70vh box inside
-              a page that also scrolls means two competing scroll surfaces. */}
-          <div className="space-y-3 lg:max-h-[70vh] lg:overflow-auto">
-            {(board.data?.rooms ?? []).map((room) => {
+          <div className="space-y-3 pr-1 lg:max-h-[75vh] lg:overflow-auto">
+            {filteredRooms.map((room) => {
               const occupants = room.occupants ?? [];
               const isDeleting = pendingRoomIds.has(room.id);
               // The per-room occupant-write lock (see the state's doc
-              // comment): keyed by room, so it covers a room whether it is
-              // the DESTINATION of a drop or the SOURCE a participant is
-              // being moved out of (module doc's point 3). While set, the
-              // room must neither accept a drop nor allow a remove/delete —
-              // surfaced below as a visible "Записва…" busy state, not a
-              // silent no-op.
+              // comment): covers a room whether it is the DESTINATION of a
+              // drop or the SOURCE a participant is moved out of. While set,
+              // the room neither accepts a drop nor allows a remove/delete —
+              // shown as a visible "Записва…" state, not a silent no-op.
               const isRoomLocked = pendingRoomWriteIds.has(room.id);
+              const freeBeds =
+                room.capacity !== null
+                  ? Math.max(0, room.capacity - occupants.length)
+                  : 0;
               // A selected participant makes every room a candidate — except
-              // the one they already occupy, where placing is a no-op that
-              // `handleDrop` would drop on the floor anyway.
+              // the one they already occupy.
               const alreadyHere =
                 selectedParticipantId !== null &&
-                occupants.some(
-                  (o) => o.registrationId === selectedParticipantId,
-                );
+                occupants.some((o) => o.registrationId === selectedParticipantId);
               const isPlacementTarget =
                 mayWrite && selectedParticipantId !== null && !alreadyHere;
               return (
@@ -536,145 +813,99 @@ export function RoomManagerPage() {
                     e.preventDefault();
                     setDragOverRoom(room.id);
                   }}
-                  onDragLeave={() => setDragOverRoom(null)}
+                  onDragLeave={(e) => {
+                    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                    setDragOverRoom(null);
+                  }}
                   onDrop={(e) => {
                     if (!mayWrite || isRoomLocked) return;
                     e.preventDefault();
+                    setDragOverRoom(null);
                     const id = e.dataTransfer.getData(DRAG_TYPE);
                     if (id) handleDrop(room, id);
                   }}
                   aria-busy={isRoomLocked}
-                  className={`rounded-md border p-3 transition-colors ${
-                    dragOverRoom === room.id ||
-                    (isPlacementTarget && !isRoomLocked)
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-background"
-                  } ${isRoomLocked ? "opacity-60 cursor-not-allowed" : ""}`}
+                  className={`rounded-lg border p-3.5 transition-all ${
+                    dragOverRoom === room.id || (isPlacementTarget && !isRoomLocked)
+                      ? "border-primary bg-primary/10 shadow-md ring-2 ring-primary/30"
+                      : "border-border bg-card shadow-xs"
+                  } ${isRoomLocked ? "cursor-not-allowed opacity-60" : ""}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">Стая {room.label}</h3>
+                  <div className="flex items-center justify-between pb-2">
                     <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-foreground">
+                        Стая {room.label}
+                      </h3>
+                      {room.capacity !== null ? (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            freeBeds > 0
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300"
+                              : "border-border bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {occupants.length} / {room.capacity} места
+                          {freeBeds > 0 ? ` (${freeBeds} свободни)` : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-1.5">
                       {isRoomLocked ? (
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                           Записва…
                         </span>
                       ) : null}
-                      <span className="text-xs text-muted-foreground">
-                        {occupants.length}
-                        {room.capacity !== null ? ` / ${room.capacity}` : ""}
-                      </span>
                       {mayWrite ? (
                         <button
                           type="button"
                           title="Изтрий стаята"
                           disabled={isDeleting || isRoomLocked}
-                          className="text-destructive hover:opacity-80 disabled:opacity-50"
+                          className="rounded p-1 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                           onClick={() => handleDeleteRoom(room)}
                         >
-                          ✕
+                          <Trash2 className="size-4" />
                         </button>
                       ) : null}
                     </div>
                   </div>
 
                   {/* Explicit button rather than a click handler on the card:
-                      the card already contains the delete-room ✕ and a remove
-                      control per occupant, so a card-wide tap target would
-                      have to guess which taps were meant for it. */}
+                      the card already contains the delete-room control and a
+                      remove control per occupant, so a card-wide tap target
+                      would have to guess which taps were meant for it. */}
                   {isPlacementTarget ? (
                     <Button
                       type="button"
                       size="sm"
-                      className="mt-2 min-h-11 w-full"
+                      className="mb-2 min-h-11 w-full"
                       disabled={isRoomLocked}
-                      onClick={() =>
-                        handleDrop(room, selectedParticipantId)
-                      }
+                      onClick={() => handleDrop(room, selectedParticipantId)}
                     >
                       Настани тук
                     </Button>
                   ) : null}
                   {alreadyHere ? (
-                    <p className="mt-2 text-xs text-muted-foreground">
+                    <p className="mb-2 text-xs text-muted-foreground">
                       Вече е в тази стая.
                     </p>
                   ) : null}
 
-                  <div className="mt-2 space-y-1">
+                  <div className="mt-1 space-y-1.5">
                     {occupants.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Изберете участник, после „Настани тук“ — или го
-                        плъзнете.
-                      </p>
+                      <div className="rounded border border-dashed border-border/80 py-3.5 text-center text-xs text-muted-foreground">
+                        Няма настанени участници. Плъзнете участник тук или
+                        изберете участник и „Настани тук“.
+                      </div>
                     ) : (
                       occupants.map((o) => {
-                        const isPending =
-                          pendingParticipantIds.has(o.registrationId) ||
-                          isRoomLocked;
-                        // Spec §4.4: name, gender badge, role badge, school
-                        // line, per-occupant controls — all data the joined
-                        // projection already carries (Task 11 finding #5), not
-                        // a reduction; only the remove control shipped before.
                         const occupantRow = participantByRegistrationId.get(
                           o.registrationId,
                         );
-                        return (
-                          <div
-                            key={o.registrationId}
-                            className={`flex items-center justify-between gap-2 rounded bg-muted px-2 py-1 text-xs ${
-                              isPending ? "opacity-50" : ""
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1">
-                                <span className="truncate font-medium">
-                                  {occupantRow?.participant?.name ?? "—"}
-                                </span>
-                                <span className="shrink-0 rounded-full bg-background px-1.5 py-0 text-[10px] text-muted-foreground">
-                                  {genderLabel(
-                                    occupantRow?.participant?.gender ?? null,
-                                  )}
-                                </span>
-                                <span className="shrink-0 rounded-full bg-background px-1.5 py-0 text-[10px] text-muted-foreground">
-                                  {occupantRow
-                                    ? roleLabel(
-                                        occupantRow.registration.participationRole,
-                                      )
-                                    : "—"}
-                                </span>
-                              </div>
-                              {occupantRow?.school ? (
-                                <div className="truncate text-[10px] text-muted-foreground">
-                                  {occupantRow.school.name} -{" "}
-                                  {occupantRow.school.settlement}
-                                </div>
-                              ) : null}
-                              {occupantRow?.logistics.note ? (
-                                <div className="break-words text-[10px] text-muted-foreground italic">
-                                  {occupantRow.logistics.note}
-                                </div>
-                              ) : null}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              {occupantRow && participantSheets.mayManage ? (
-                                <ActionsCell
-                                  onView={() => participantSheets.view(occupantRow)}
-                                  onEdit={() => participantSheets.edit(occupantRow)}
-                                />
-                              ) : null}
-                              {mayWrite ? (
-                                <button
-                                  type="button"
-                                  title="Премахни от стаята"
-                                  disabled={isPending}
-                                  className="shrink-0 text-destructive hover:opacity-80 disabled:opacity-50"
-                                  onClick={() => removeOccupant(room, o.registrationId)}
-                                >
-                                  ✕
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
+                        return renderParticipantCard(
+                          o.registrationId,
+                          occupantRow?.registration.participationRole ?? "student",
+                          occupantRow,
+                          () => removeOccupant(room, o.registrationId),
                         );
                       })
                     )}
@@ -683,8 +914,14 @@ export function RoomManagerPage() {
               );
             })}
 
-            {(board.data?.rooms ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">Няма създадени стаи.</p>
+            {filteredRooms.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {(board.data?.rooms ?? []).length === 0
+                  ? "Няма създадени стаи."
+                  : roomFilter === "available"
+                    ? "Няма стаи със свободни места."
+                    : "Няма намерени стаи по зададените критерии."}
+              </p>
             ) : null}
           </div>
         </section>

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Check, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
+  useAdminSetRegistrationStatus,
   useAdminUpdateRegistration,
   useEventParticipants,
 } from "@/application/registrations";
@@ -11,9 +12,11 @@ import {
   REGISTRATION_STATUS_LABELS,
   isCancelledRegistrationStatus,
   type EventParticipant,
-  type RegistrationStatus,
 } from "@/core/entities";
-import type { AdminRegistrationUpdate } from "@/core/ports";
+import type {
+  AdminRegistrationUpdate,
+  RegistrationStatusUpdate,
+} from "@/core/ports";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { Badge } from "@/ui/components/ui/badge";
@@ -41,6 +44,7 @@ export function AdmissionPage() {
   const { eventId, event } = useScopedEvent();
   const participants = useEventParticipants(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const setStatus = useAdminSetRegistrationStatus(eventId);
   const [query, setQuery] = useState("");
   const pendingRegistrationIds = useRef(new Set<string>());
   const [pendingRows, setPendingRows] = useState<ReadonlySet<string>>(
@@ -54,25 +58,36 @@ export function AdmissionPage() {
     id: string,
     input: AdminRegistrationUpdate,
   ) {
+    runRowWrite(id, (options) => update.mutate({ id, input }, options));
+  }
+
+  function setRegistrationStatus(id: string, status: RegistrationStatusUpdate) {
+    runRowWrite(id, (options) => setStatus.mutate({ id, status }, options));
+  }
+
+  function runRowWrite(
+    id: string,
+    write: (options: {
+      onError: (e: unknown) => void;
+      onSettled: () => void;
+    }) => void,
+  ) {
     // The mutation is shared by all rows. Track the affected row separately so
     // a rapid second click cannot enqueue another write for the same record.
     if (pendingRegistrationIds.current.has(id)) return;
     pendingRegistrationIds.current.add(id);
     setPendingRows((rows) => new Set(rows).add(id));
-    update.mutate(
-      { id, input },
-      {
-        onError,
-        onSettled: () => {
-          pendingRegistrationIds.current.delete(id);
-          setPendingRows((rows) => {
-            const next = new Set(rows);
-            next.delete(id);
-            return next;
-          });
-        },
+    write({
+      onError,
+      onSettled: () => {
+        pendingRegistrationIds.current.delete(id);
+        setPendingRows((rows) => {
+          const next = new Set(rows);
+          next.delete(id);
+          return next;
+        });
       },
-    );
+    });
   }
 
   const rows = participants.data ?? [];
@@ -159,12 +174,7 @@ export function AdmissionPage() {
                     value={r.status}
                     disabled={pending}
                     onValueChange={(v) =>
-                      updateRegistration(r.id, {
-                        status: v as Exclude<
-                          RegistrationStatus,
-                          "cancelled_by_participant" | "cancelled_by_admin"
-                        >,
-                      })
+                      setRegistrationStatus(r.id, v as RegistrationStatusUpdate)
                     }
                   >
                     <SelectTrigger size="sm" className="w-32">

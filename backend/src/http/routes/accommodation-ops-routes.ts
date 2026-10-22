@@ -1,4 +1,6 @@
 import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
+import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
+import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import {
@@ -12,7 +14,10 @@ import {
 } from "../../app/accommodation/logisticsFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  deskParticipantBodySchema,
   issueBadgeBodySchema,
+  lookupAccountBodySchema,
+  registrationSchema,
   participantLogisticsSchema,
   participantPaymentSchema,
   setArrivalStatusBodySchema,
@@ -23,10 +28,12 @@ import {
   setStaffNoteBodySchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
+import { z } from "zod";
 import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
@@ -351,5 +358,116 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           return c.json({ payment });
         },
       )
+
+      // --- Desk registration -------------------------------------------------
+      .post(
+        "/events/:eventId/participants/lookup",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Look up a sign-in account by exact e-mail or phone",
+          description:
+            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. Read-only: " +
+            "finds the account a participant created at a desk would reuse, so the form " +
+            "can show their profile. Not written to the change history.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Lookup result", accountLookupSchema),
+            400: errors[400]("Invalid e-mail or phone"),
+            401: errors[401](),
+            403: errors[403](),
+            409: errors[409]("E-mail and phone belong to different accounts"),
+          },
+        }),
+        requireAnyScope("events:admin", ...STAFF_DESKS),
+        validateJson(lookupAccountBodySchema, "Невалидни данни за търсене"),
+        async (c) => {
+          const body = c.req.valid("json");
+          const match =
+            await dependencies.participantDirectory.lookupByExactIdentifier({
+              email: body.email,
+              phone: body.phone,
+            });
+          if (!match) return c.json({ found: false as const });
+          return c.json({
+            found: true as const,
+            subject: match.id,
+            profile: {
+              givenName: match.givenName,
+              middleName: match.middleName,
+              familyName: match.familyName,
+              birthdate: match.birthdate,
+              gender: match.gender,
+              email: match.email,
+              phone: match.phone,
+            },
+          });
+        },
+      )
+
+      .post(
+        "/events/:eventId/participants",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Register a participant at a desk (Добави участник)",
+          description:
+            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. An existing " +
+            "account is found by exact e-mail or phone, otherwise one is created in Logto; " +
+            "the registration starts confirmed. `markArrived` needs " +
+            "`accommodation:arrivals` or `accommodation:admin`, and each payment field its " +
+            "own permission (403 otherwise). Staff can't change phone or e-mail afterwards.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            201: jsonResponse("Created registration", staffCreatedParticipantSchema),
+            400: errors[400]("Invalid data or a role rule is broken"),
+            401: errors[401](),
+            403: errors[403]("Missing permission, arrival or a payment field outside it"),
+            404: errors[404]("Event"),
+            409: errors[409]("Already registered, or cancelled by the organizers"),
+          },
+        }),
+        requireAnyScope("events:admin", ...STAFF_DESKS),
+        validateJson(deskParticipantBodySchema, "Невалидни данни за участник"),
+        async (c) => {
+          const result = await createParticipantByStaffFn(
+            {
+              eventId: c.req.param("eventId"),
+              actor: c.get("principal").subject,
+              scopes: c.get("principal").scopes,
+              body: c.req.valid("json"),
+            },
+            dependencies,
+          );
+          await syncParticipantCodeFn(
+            { subject: result.registration.logtoSubject, code: result.registration.code },
+            dependencies,
+          );
+          return c.json(result, 201);
+        },
+      )
   );
 }
+
+/** What the desk form needs from a looked-up account. */
+const accountLookupSchema = z.union([
+  z.object({ found: z.literal(false) }),
+  z.object({
+    found: z.literal(true),
+    subject: z.string(),
+    profile: z.object({
+      givenName: z.string().nullable(),
+      middleName: z.string().nullable(),
+      familyName: z.string().nullable(),
+      birthdate: z.string().nullable(),
+      gender: z.string().nullable(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+    }),
+  }),
+]);
+
+const staffCreatedParticipantSchema = z.object({
+  registration: registrationSchema,
+  accountCreated: z.boolean(),
+});

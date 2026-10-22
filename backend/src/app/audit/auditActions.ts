@@ -122,7 +122,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   },
   "POST /events/:eventId/registrations": { module: "events" },
   "PATCH /registrations/:id": { module: "events", object: registration },
+  "PATCH /registrations/:id/status": { module: "events", object: registration },
   "POST /registrations/:id/cancel": { module: "events", object: registration },
+  "POST /events/:eventId/participants": { module: "accommodation" },
+  "POST /events/:eventId/participants/lookup": { module: "accommodation" },
   "PATCH /registrations/:id/profile": {
     module: "events",
     object: registration,

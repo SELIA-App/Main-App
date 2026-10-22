@@ -48,5 +48,5 @@ export function useParticipantActionsColumn(
     ),
   };
 
-  return { column, sheets };
+  return { column, sheets, openCard: view, openEdit: edit, openNote: note };
 }

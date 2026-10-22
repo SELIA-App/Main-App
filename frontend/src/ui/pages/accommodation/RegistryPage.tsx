@@ -1,31 +1,48 @@
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import { Fragment, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Eye, MessageSquare, Pencil, Phone, UserPlus, Users } from "lucide-react";
 import {
+  useBuses,
+  useEventHotels,
   useOperationalParticipants,
   useSetArrivalStatus,
-  useEventHotels,
-  useBuses,
 } from "@/application/accommodation";
-import { useMe } from "@/application/me";
 import { useCategories } from "@/application/events";
+import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type {
   ArrivalStatus,
   OperationalParticipantDto,
 } from "@/core/entities/accommodation";
+import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
+import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
+import { ARRIVAL_STATUS_LABELS } from "@/ui/components/accommodation/labels";
 import {
-  ARRIVAL_ROW_TINT,
-  ARRIVAL_STATUS_LABELS,
-} from "@/ui/components/accommodation/labels";
-import { canManageArrivals } from "@/ui/components/accommodation/scopes";
+  canAddParticipant,
+  canEditRegistrations,
+  canManageArrivals,
+  canWriteStaffNote,
+} from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
-import { PageTitle } from "@/ui/components/ui/typography";
+import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { PageTitle } from "@/ui/components/ui/typography";
+import {
+  NO_HOTEL,
+  applyFilters,
+  countActiveFilters,
+  type OpsFilters,
+} from "@/ui/lib/filtering";
+
+interface RegistryGroupSection {
+  id: string;
+  name: string;
+  participants: OperationalParticipantDto[];
+  arrivedCount: number;
+}
 
 const STATUSES: ArrivalStatus[] = [
   "not_boarded",
@@ -34,38 +51,82 @@ const STATUSES: ArrivalStatus[] = [
   "not_coming",
 ];
 
-/** `Регистратура` — the arrivals desk. Scope: accommodation:arrivals. */
+const ROW_TONE: Record<ArrivalStatus, string> = {
+  arrived:
+    "bg-emerald-50/70 hover:bg-emerald-100/80 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30",
+  boarded:
+    "bg-amber-50/70 hover:bg-amber-100/80 dark:bg-amber-950/20 dark:hover:bg-amber-950/30",
+  not_coming:
+    "bg-rose-50/70 hover:bg-rose-100/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/30",
+  not_boarded: "hover:bg-muted/40",
+};
+
+const SELECT_TONE: Record<ArrivalStatus, string> = {
+  arrived:
+    "border-emerald-500/40 bg-emerald-50/60 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 dark:border-emerald-800 font-semibold",
+  boarded:
+    "border-amber-500/40 bg-amber-50/60 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-800 font-semibold",
+  not_coming:
+    "border-rose-500/40 bg-rose-50/60 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200 dark:border-rose-800 font-semibold",
+  not_boarded: "border-input bg-background text-muted-foreground",
+};
+
+const HEADERS = [
+  "Статус",
+  "ID",
+  "Имена",
+  "Група",
+  "Училище",
+  "Клас",
+  "Град",
+  "Телефон",
+  "Категория",
+  "Хотел",
+  "Автобус",
+  "Придружител",
+  "Действия",
+];
+
+const bgCollator = new Intl.Collator("bg");
+
+/**
+ * `Регистратура` — the arrivals desk (`accommodation:arrivals`, and the
+ * accommodation admin). The legacy layout: one compact responsive table
+ * grouped by travel group, leaders first, with the arrival status as an inline
+ * select per row. "Добави участник" registers someone on the spot; a student
+ * without parent details is marked "Недовършена регистрация" and opens the
+ * short parent-details view.
+ */
 export function RegistryPage() {
-  const { eventId } = useOperationalEvent();
+  const { eventId, eventSlug } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
   const hotels = useEventHotels(eventId);
-  // useBuses is itself scope-aware (admin gets the authoritative
-  // GET .../buses; everyone else gets coaches derived from the participants
-  // projection) — see its doc comment in application/accommodation.ts. The
-  // coach filter below can therefore render unconditionally for every role.
+  // Scope-aware (see `useBuses`): the coach filter renders for every role.
   const buses = useBuses(eventId);
   const categories = useCategories(eventId);
   const setStatus = useSetArrivalStatus(eventId);
   const me = useMe();
-  // `POST …/arrival` requires `accommodation:arrivals` exactly
-  // (accommodation-ops-routes.ts) — gate the СТАТУС dropdown on it directly
-  // (Task 11 finding #2), not on however the operator reached this page, so a
-  // bookmarked URL renders it disabled rather than live-and-403ing.
+  // `POST …/arrival` is `accommodation:arrivals|admin`: gate the СТАТУС select
+  // on it directly so a bookmarked URL renders it disabled, not live-and-403ing.
   const mayWrite = canManageArrivals(me.data);
+  const mayEdit = canEditRegistrations(me.data);
+  const mayNote = canWriteStaffNote(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
-  // Per-row in-flight tracking for the СТАТУС dropdown. `setStatus` is one
-  // `useMutation()` instance shared by every row's cell — `setStatus.isPending`
-  // alone would disable ALL ~600 dropdowns while any single write is in
-  // flight. Different rows are different resources, so concurrent writes on
-  // different rows are fine; only the row actually being written should
-  // disable while its POST is out.
+  const [arrivalStatus, setArrivalStatus] = useState<ArrivalStatus | "">("");
+  // `setStatus` is one mutation shared by every row, so in-flight writes are
+  // tracked per row: only the row being written disables.
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // `withNote`: the admissioner desk may read/write the staff-only note too
-  // (`accommodation:arrivals` is in `PATCH …/note`'s scope set).
-  const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId, { withNote: true });
+  const [parentOf, setParentOf] = useState<OperationalParticipantDto | null>(
+    null,
+  );
+  const {
+    sheets: participantActionSheets,
+    openCard,
+    openEdit,
+    openNote,
+  } = useParticipantActionsColumn(eventId, { withNote: true });
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -73,139 +134,71 @@ export function RegistryPage() {
     return map;
   }, [categories.data]);
 
-  const rows = useMemo(
-    () => applyFilters(view.data?.participants ?? [], filters),
-    [view.data, filters],
+  // Travel group, then leaders (every role but student), then name.
+  const sorted = useMemo(
+    () =>
+      [...(view.data?.participants ?? [])].sort((a, b) => {
+        const groupCmp = bgCollator.compare(
+          a.travelGroup?.name ?? "яяя_Без група",
+          b.travelGroup?.name ?? "яяя_Без група",
+        );
+        if (groupCmp !== 0) return groupCmp;
+        const leaderA = a.registration.participationRole !== "student";
+        const leaderB = b.registration.participationRole !== "student";
+        if (leaderA !== leaderB) return leaderA ? -1 : 1;
+        return bgCollator.compare(
+          a.participant?.name ?? a.registration.code,
+          b.participant?.name ?? b.registration.code,
+        );
+      }),
+    [view.data],
   );
 
-  const columns: ColumnDef<OperationalParticipantDto>[] = [
-    {
-      header: "СТАТУС",
-      accessorFn: (r) => r.logistics.status,
-      size: 160,
-      cell: ({ row }) => {
-        const r = row.original;
-        const registrationId = r.registration.id;
-        return (
-          <select
-            className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-            value={r.logistics.status}
-            disabled={!mayWrite || pendingRowIds.has(registrationId)}
-            onChange={(e) => {
-              const status = e.target.value as ArrivalStatus;
-              setPendingRowIds((prev) => new Set(prev).add(registrationId));
-              setStatus.mutate(
-                { registrationId, status },
-                {
-                  onSettled: () =>
-                    setPendingRowIds((prev) => {
-                      const next = new Set(prev);
-                      next.delete(registrationId);
-                      return next;
-                    }),
-                },
-              );
-            }}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {ARRIVAL_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        );
-      },
-    },
-    {
-      header: "ID",
-      accessorFn: (r) => r.registration.code,
-      size: 80,
-      cell: ({ row }) => row.original.registration.code,
-    },
-    {
-      // See ParticipantsPage: explicit id so the card heading is not tied to
-      // the header string.
-      id: "name",
-      header: "ИМЕНА",
-      accessorFn: (r) => r.participant?.name ?? null,
-      cell: ({ row }) => row.original.participant?.name ?? "—",
-    },
-    {
-      header: "УЧИЛИЩЕ",
-      accessorFn: (r) => r.school?.name ?? null,
-      cell: ({ row }) => row.original.school?.name ?? "—",
-    },
-    {
-      header: "КЛАС",
-      accessorFn: (r) => r.registration.grade,
-      size: 64,
-      cell: ({ row }) => row.original.registration.grade ?? "—",
-    },
-    {
-      header: "ГРАД",
-      accessorFn: (r) => r.school?.settlement ?? null,
-      cell: ({ row }) => row.original.school?.settlement ?? "—",
-    },
-    {
-      header: "ТЕЛЕФОН",
-      accessorFn: (r) => r.participant?.phone ?? null,
-      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
-    },
-    {
-      header: "КАТЕГОРИЯ",
-      accessorFn: (r) =>
-        r.registration.categoryId
-          ? categoryName.get(r.registration.categoryId) ?? "Неизв. категория"
-          : null,
-      cell: ({ row }) => {
-        const { categoryId } = row.original.registration;
-        if (!categoryId) return "—";
-        const name = categoryName.get(categoryId);
-        if (name) return name;
-        // categoryId is set but absent from the map (stale/deleted category) —
-        // render this distinctly from "genuinely unset" so an audit doesn't
-        // read the two cases as the same thing.
-        return (
-          <span
-            className="italic text-muted-foreground"
-            title="Категорията не бе намерена (изтрита или невалидна)"
-          >
-            Неизв. категория
-          </span>
-        );
-      },
-    },
-    {
-      header: "ПРИДРУЖИТЕЛ",
-      accessorFn: (r) => r.guardian?.name ?? null,
-      cell: ({ row }) => {
-        const { guardian } = row.original;
-        return guardian ? (
-          <div className="text-xs">
-            <div>{guardian.name ?? "—"}</div>
-            <PhoneCell phone={guardian.phone} fallback={null} />
-          </div>
-        ) : (
-          "—"
-        );
-      },
-    },
-    {
-      header: "АВТОБУС",
-      accessorFn: (r) => r.bus?.name ?? null,
-      cell: ({ row }) => row.original.bus?.name ?? "—",
-    },
-    {
-      header: "ХОТЕЛ",
-      accessorFn: (r) => r.hotel?.name ?? null,
-      cell: ({ row }) => row.original.hotel?.name ?? "—",
-    },
-    actionsColumn,
-  ];
+  const rows = useMemo(
+    () =>
+      applyFilters(sorted, filters).filter(
+        (r) => !arrivalStatus || r.logistics.status === arrivalStatus,
+      ),
+    [sorted, filters, arrivalStatus],
+  );
 
-  // Gate on categories too, not just the participants view: if the categories
-  // query settles later, every КАТЕГОРИЯ cell would briefly show "—" and then
-  // flip to a real name once it lands.
+  const sections = useMemo(() => {
+    const map = new Map<string, RegistryGroupSection>();
+    for (const p of rows) {
+      const id = p.travelGroup?.id ?? "unassigned";
+      let section = map.get(id);
+      if (!section) {
+        section = {
+          id,
+          name: p.travelGroup?.name ?? "Без група (Индивидуални)",
+          participants: [],
+          arrivedCount: 0,
+        };
+        map.set(id, section);
+      }
+      section.participants.push(p);
+      if (p.logistics.status === "arrived") section.arrivedCount += 1;
+    }
+    return [...map.values()];
+  }, [rows]);
+
+  function changeStatus(registrationId: string, status: ArrivalStatus) {
+    setPendingRowIds((prev) => new Set(prev).add(registrationId));
+    setStatus.mutate(
+      { registrationId, status },
+      {
+        onSettled: () =>
+          setPendingRowIds((prev) => {
+            const next = new Set(prev);
+            next.delete(registrationId);
+            return next;
+          }),
+      },
+    );
+  }
+
+  // Gate on categories too: otherwise every КАТЕГОРИЯ cell would flash "—"
+  // before the names land.
   if (view.isLoading || categories.isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
@@ -213,50 +206,59 @@ export function RegistryPage() {
   const t = view.data?.totals;
 
   return (
-    <div>
-      <PageTitle>Регистратура</PageTitle>
+    <div className="space-y-3 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <PageTitle>Регистратура</PageTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Регистрация на участниците при пристигане
+          </p>
+        </div>
+        {canAddParticipant(me.data) ? (
+          <Button size="sm" asChild>
+            <Link
+              to="/accommodation/$eventSlug/add-participant"
+              params={{ eventSlug }}
+            >
+              <UserPlus className="mr-1.5 size-4" />
+              Добави участник
+            </Link>
+          </Button>
+        ) : null}
+      </div>
 
       {t ? (
-        <div className="mt-3">
-          <KpiChips
-            chips={[
-              {
-                // Deviates from the brief's literal formula (`total - arrived`,
-                // copied from the spec): that count includes `not_coming`
-                // rows, inflating the number staff use to judge remaining
-                // work (39 of 547 "unregistered" in the live data will never
-                // arrive). Subtracting `notComing` yields "still expected,
-                // not yet arrived".
-                //
-                // Note this still isn't confirmed to match legacy's own
-                // number: legacy showed 23 "нерегистрирани" alongside 481
-                // "регистрирани" on a 616-row event, and 616 − 481 = 135 ≠ 23
-                // — so the spec's literal formula doesn't reproduce legacy's
-                // number either. Legacy's exact semantics are unconfirmed.
-                count: t.total - t.arrived - t.notComing,
-                label: "нерегистрирани",
-              },
-              {
-                count: t.notComing,
-                label: "няма да дойдат",
-                tone: "bg-destructive/15 text-destructive",
-              },
-              { count: t.organisedTransport, label: "пътуват" },
-              {
-                count: t.arrived,
-                label: "регистрирани",
-                tone: "bg-success/15 text-success",
-              },
-            ]}
-          />
-        </div>
+        <KpiChips
+          chips={[
+            {
+              // Still expected, not yet arrived: `not_coming` rows will never
+              // arrive, so they don't count as remaining work.
+              count: t.total - t.arrived - t.notComing,
+              label: "нерегистрирани",
+            },
+            {
+              count: t.notComing,
+              label: "няма да дойдат",
+              tone: "bg-destructive/15 text-destructive",
+            },
+            { count: t.organisedTransport, label: "пътуват" },
+            {
+              count: t.arrived,
+              label: "регистрирани",
+              tone: "bg-success/15 text-success",
+            },
+          ]}
+        />
       ) : null}
 
       <FilterBar
-        activeFilterCount={countActiveFilters(filters)}
+        activeFilterCount={countActiveFilters(filters) + (arrivalStatus ? 1 : 0)}
         search={filters.search ?? ""}
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
-        onClear={() => setFilters({})}
+        onClear={() => {
+          setFilters({});
+          setArrivalStatus("");
+        }}
       >
         <select
           className="rounded-md border border-input bg-background px-2 py-2 text-sm"
@@ -288,17 +290,259 @@ export function RegistryPage() {
             </option>
           ))}
         </select>
+
+        <select
+          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+          value={arrivalStatus}
+          onChange={(e) => setArrivalStatus(e.target.value as ArrivalStatus | "")}
+        >
+          <option value="">Всички статуси</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {ARRIVAL_STATUS_LABELS[s]}
+            </option>
+          ))}
+        </select>
       </FilterBar>
 
-      <OpsTable
-        // Leading column here is СТАТУС — a dropdown, not a name. The card is
-        // headed by the participant instead.
-        primaryColumnId="name"
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.registration.id}
-        rowTint={(r) => ARRIVAL_ROW_TINT[r.logistics.status]}
+      <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
+        <table className="min-w-full divide-y divide-border text-xs sm:text-sm">
+          <thead className="bg-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <tr>
+              {HEADERS.map((header) => (
+                <th
+                  key={header}
+                  scope="col"
+                  className="whitespace-nowrap px-2.5 py-2.5 text-left"
+                >
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60 bg-background">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={HEADERS.length}
+                  className="px-4 py-8 text-center text-muted-foreground"
+                >
+                  Няма намерени участници.
+                </td>
+              </tr>
+            ) : (
+              sections.map((section, index) => (
+                <Fragment key={section.id}>
+                  <tr
+                    className={`border-y border-border bg-muted/70 text-xs font-semibold text-foreground ${
+                      index > 0 ? "border-t-4 border-t-border" : ""
+                    }`}
+                  >
+                    <td colSpan={HEADERS.length} className="px-3 py-1.5">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Users className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">{section.name}</span>
+                        <span className="shrink-0 rounded-full border bg-background px-1.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                          {section.arrivedCount}/{section.participants.length}{" "}
+                          регистрирани
+                        </span>
+                      </span>
+                    </td>
+                  </tr>
+                  {section.participants.map((p) => {
+                    const registrationId = p.registration.id;
+                    const role = p.registration.participationRole;
+                    const status = p.logistics.status;
+                    const isLeader = role !== "student";
+                    const isIncomplete =
+                      role === "student" &&
+                      p.registration.guardianType !== "standalone" &&
+                      !p.registration.parentPhoneNumber;
+                    const guardianName =
+                      p.guardian?.name ||
+                      (p.registration.guardianType !== "standalone"
+                        ? p.registration.guardianName ||
+                          p.registration.parentName
+                        : null);
+                    const guardianPhone =
+                      p.guardian?.phone ||
+                      (p.registration.guardianType !== "standalone"
+                        ? p.registration.guardianPhoneNumber ||
+                          p.registration.parentPhoneNumber
+                        : null);
+                    return (
+                      <tr
+                        key={registrationId}
+                        style={{
+                          contentVisibility: "auto",
+                          containIntrinsicSize: "0 44px",
+                        }}
+                        className={`transition-colors ${ROW_TONE[status]} ${
+                          isLeader ? "font-medium" : ""
+                        }`}
+                      >
+                        <td className="whitespace-nowrap px-2.5 py-1.5">
+                          <select
+                            className={`w-full rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${SELECT_TONE[status]}`}
+                            value={status}
+                            disabled={!mayWrite || pendingRowIds.has(registrationId)}
+                            onChange={(e) =>
+                              changeStatus(
+                                registrationId,
+                                e.target.value as ArrivalStatus,
+                              )
+                            }
+                          >
+                            {STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {ARRIVAL_STATUS_LABELS[s]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+                          {p.registration.code}
+                        </td>
+                        <td className="px-2.5 py-1.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="whitespace-nowrap text-sm font-semibold text-foreground">
+                              {p.participant?.name ?? "—"}
+                            </span>
+                            {isLeader ? (
+                              <span className="rounded border border-amber-500/40 bg-amber-500/20 px-1.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
+                                {PARTICIPATION_ROLE_LABELS[role] ?? "Ръководител"}
+                              </span>
+                            ) : null}
+                          </div>
+                          {isIncomplete ? (
+                            <button
+                              type="button"
+                              disabled={!mayEdit}
+                              onClick={() => setParentOf(p)}
+                              className="mt-1 inline-flex w-fit cursor-pointer items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-left text-[10px] font-bold text-amber-900 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-200 dark:hover:bg-amber-900/80"
+                              title="Липсват данни за родител. Натиснете за въвеждане."
+                            >
+                              Недовършена регистрация
+                            </button>
+                          ) : null}
+                          {p.logistics.note ? (
+                            <span className="mt-0.5 line-clamp-2 block text-[11px] font-normal italic text-muted-foreground">
+                              {p.logistics.note}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          {p.travelGroup?.name ?? "—"}
+                        </td>
+                        <td className="max-w-[200px] px-2.5 py-1.5 text-muted-foreground">
+                          {p.school?.name ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          {p.registration.grade ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          {p.school?.settlement ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5">
+                          {p.participant?.phone ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="size-3 shrink-0" />
+                              <PhoneCell phone={p.participant.phone} />
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="max-w-[150px] px-2.5 py-1.5 text-muted-foreground">
+                          {p.registration.categoryId ? (
+                            (categoryName.get(p.registration.categoryId) ?? (
+                              <span
+                                className="italic"
+                                title="Категорията не бе намерена (изтрита или невалидна)"
+                              >
+                                Неизв. категория
+                              </span>
+                            ))
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          {p.hotel?.name ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          {p.bus?.name ?? "—"}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-muted-foreground">
+                          {guardianName ? (
+                            <div>
+                              <span>{guardianName}</span>
+                              {guardianPhone ? (
+                                <span className="block text-xs">
+                                  <PhoneCell phone={guardianPhone} />
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={!mayNote}
+                              onClick={() => openNote(p)}
+                              className="relative inline-flex items-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                              title={p.logistics.note ? "Бележка (има)" : "Бележка"}
+                            >
+                              <MessageSquare className="size-3.5" />
+                              {p.logistics.note ? (
+                                <span
+                                  aria-hidden
+                                  className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-success"
+                                />
+                              ) : null}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!mayEdit}
+                              onClick={() => openCard(p)}
+                              className="inline-flex items-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                              title="Преглед на картон"
+                            >
+                              <Eye className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!mayEdit}
+                              onClick={() => openEdit(p)}
+                              className="inline-flex items-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                              title="Редактирай"
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <CompleteParentDetailsDialog
+        open={parentOf !== null}
+        onOpenChange={(open) => {
+          if (!open) setParentOf(null);
+        }}
+        participant={parentOf}
+        eventId={eventId}
       />
+
       {participantActionSheets}
     </div>
   );

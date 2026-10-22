@@ -7,7 +7,7 @@ import type {
 } from "../../entities";
 
 /**
- * Admin-edit body for `PATCH /registrations/:id` (requires `events:admin`).
+ * Staff-edit body for `PATCH /registrations/:id` (`events:admin` or an accommodation desk; `attended` is `events:admin` only).
  * Creation requires the common registration fields, while update endpoints
  * deliberately accept nullable partial enrollment data for legacy/admin edits.
  */
@@ -31,11 +31,12 @@ export type RegistrationUpdate = Omit<
   accommodationType?: RegistrationDto["accommodationType"];
 };
 
+export type RegistrationStatusUpdate = Exclude<
+  RegistrationDto["status"],
+  "cancelled_by_participant" | "cancelled_by_admin"
+>;
+
 export type AdminRegistrationUpdate = RegistrationUpdate & {
-  status?: Exclude<
-    RegistrationDto["status"],
-    "cancelled_by_participant" | "cancelled_by_admin"
-  >;
   attended?: boolean;
 };
 
@@ -109,6 +110,11 @@ export interface RegistrationGateway {
   adminUpdate(
     id: string,
     input: AdminRegistrationUpdate,
+  ): Promise<RegistrationDto>;
+  /** `PATCH /registrations/:id/status` (`events:admin` or `accommodation:admin`). */
+  adminSetStatus(
+    id: string,
+    status: RegistrationStatusUpdate,
   ): Promise<RegistrationDto>;
   adminUpdateProfile(id: string, input: AdminParticipantProfileUpdate): Promise<void>;
   getExportSchema(eventId: string): Promise<ExportSchemaDto>;

@@ -52,13 +52,12 @@ import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePag
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
+import { AddParticipantPage } from "./pages/accommodation/AddParticipantPage";
 import { LogisticsLayout } from "./components/logistics/LogisticsLayout";
 import { AssignmentPage } from "./pages/logistics/AssignmentPage";
 import { BoardingPage } from "./pages/logistics/BoardingPage";
 import { BusesPage } from "./pages/logistics/BusesPage";
 import { InBusPage } from "./pages/logistics/InBusPage";
-import { AllDataPage } from "./pages/accommodation/AllDataPage";
-import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
@@ -269,6 +268,13 @@ const eventOverviewRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "/",
   component: EventOverviewPage,
+});
+
+// Staff add a participant from the events participant list too.
+const eventAddParticipantRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="events" />,
 });
 
 const eventParticipantsRoute = createRoute({
@@ -566,22 +572,42 @@ const accommodationInBusRoute = createRoute({
   },
 });
 
+const accommodationAddParticipantRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="accommodation" />,
+});
+
 const accommodationRegistryRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "registry",
   component: RegistryPage,
 });
 
+// All data is an export preset and statistics live in /events; old links land
+// on the module home.
 const accommodationAllDataRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "all-data",
-  component: AllDataPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationStatisticsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "statistics",
-  component: StatisticsPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 // Logistics: the shared picker, then the module's pages under the event.
@@ -681,6 +707,7 @@ const routeTree = rootRoute.addChildren([
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,
+      eventAddParticipantRoute,
       eventAdmissionRoute,
       eventCategoriesRoute,
       eventScoringRoute,
@@ -705,6 +732,7 @@ const routeTree = rootRoute.addChildren([
       accommodationBusBoardingRoute,
       accommodationInBusRoute,
       accommodationRegistryRoute,
+      accommodationAddParticipantRoute,
       accommodationAllDataRoute,
       accommodationStatisticsRoute,
     ]),

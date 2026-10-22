@@ -8,6 +8,7 @@ import {
   Phone,
   Pencil,
   Star,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -172,6 +173,7 @@ export function AdminParticipantsView({
   onScore,
   onOpenJury,
   onExport,
+  onAddParticipant,
   error,
   participantDetails,
 }: {
@@ -198,6 +200,8 @@ export function AdminParticipantsView({
   onScore?: (id: string) => void;
   onOpenJury?: () => void;
   onExport?: () => void;
+  /** Opens the desk form that registers a participant on the spot. */
+  onAddParticipant?: () => void;
   error?: string;
   participantDetails?: ParticipantDetailsProps;
 }) {
@@ -242,18 +246,31 @@ export function AdminParticipantsView({
         title="Участници"
         description="Преглеждайте регистрациите и променяйте статуса, присъствието или оценяването."
         actions={
-          onExport ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onExport}
-              className="gap-1.5 font-medium"
-            >
-              <FileSpreadsheet className="size-4 text-emerald-600" />
-              Експорт в Excel
-            </Button>
-          ) : undefined
+          <>
+            {onAddParticipant ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onAddParticipant}
+                className="gap-1.5 font-medium"
+              >
+                <UserPlus className="size-4" />
+                Добави участник
+              </Button>
+            ) : null}
+            {onExport ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onExport}
+                className="gap-1.5 font-medium"
+              >
+                <FileSpreadsheet className="size-4 text-emerald-600" />
+                Експорт в Excel
+              </Button>
+            ) : null}
+          </>
         }
       />
 

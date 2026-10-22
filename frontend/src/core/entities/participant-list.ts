@@ -80,6 +80,9 @@ export interface ParticipantRowDto {
     guardianPhoneNumber: string | null;
     guardianPhone: string | null;
     payment: Payment | null;
+    region: string | null;
+    parentName: string | null;
+    parentPhoneNumber: string | null;
     teacherSubject: string | null;
   };
   certificates?: {
@@ -91,9 +94,6 @@ export interface ParticipantRowDto {
   turnIn?: { turnedInAt: string | null };
   admin?: {
     logtoSubject: string;
-    region: string | null;
-    parentName: string | null;
-    parentPhoneNumber: string | null;
     attended: boolean;
     participantGroupId: string | null;
     cancellationReason: string | null;

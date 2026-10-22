@@ -31,6 +31,19 @@ export function isDomainError(error: unknown): error is DomainError {
   return error instanceof DomainError;
 }
 
+/** The e-mail or phone typed for a participant lookup or a new account is unusable. */
+export class InvalidDirectoryInputError extends DomainError {
+  readonly status = 400 as const;
+}
+
+/** The e-mail and the phone typed at the desk belong to two different accounts. */
+export class DirectoryIdentifierConflictError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Имейлът и телефонът принадлежат на различни профили") {
+    super(message);
+  }
+}
+
 /**
  * A unique-constraint violation surfaced by the persistence adapter (Postgres
  * `23505`). Translated at the storage boundary so inner layers can react to a

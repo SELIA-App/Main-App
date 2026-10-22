@@ -1,4 +1,18 @@
-import type { DirectoryAccount, ParticipantDirectory, ParticipantProfile, PatchParticipantProfileFields } from "../../core";
+import { z } from "zod";
+import {
+  DirectoryIdentifierConflictError,
+  InvalidDirectoryInputError,
+  normalizeLogtoPhone,
+  participantRegistrationProfileSchema,
+} from "../../core";
+import type {
+  CreateParticipantAccountInput,
+  DirectoryAccount,
+  ExactParticipantIdentifier,
+  ParticipantDirectory,
+  ParticipantProfile,
+  PatchParticipantProfileFields,
+} from "../../core";
 import type { ManagementTokenProvider } from "./management-token-provider";
 
 export interface LogtoParticipantDirectoryConfig {
@@ -281,7 +295,95 @@ export function createLogtoParticipantDirectory(
     return [...byId.values()];
   }
 
-  return {
+  async function lookupByExactIdentifier(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile | null> {
+    const email = query.email?.trim().toLowerCase() || undefined;
+    const phone = query.phone?.trim() ? normalizeLogtoPhone(query.phone) : undefined;
+    if ((!email && !phone) || (email && !z.email().safeParse(email).success)) {
+      throw new InvalidDirectoryInputError("Въведете валиден имейл или телефон");
+    }
+    const matches = new Map<string, ParticipantProfile>();
+    for (const [field, value] of [
+      ["primaryEmail", email],
+      ["primaryPhone", phone],
+    ] as const) {
+      if (!value) continue;
+      const params = new URLSearchParams({
+        mode: "exact",
+        isCaseSensitive: "false",
+        page: "1",
+        page_size: "100",
+        [`search.${field}`]: value,
+      });
+      for (const user of await getJson<LogtoUser[]>(`/api/users?${params}`)) {
+        // Never adopt an unrelated account if the upstream search misbehaves.
+        if (user[field]?.toLowerCase() === value) {
+          matches.set(user.id, toProfile(user));
+        }
+      }
+    }
+    if (matches.size > 1) throw new DirectoryIdentifierConflictError();
+    return matches.values().next().value ?? null;
+  }
+
+  async function createUser(
+    input: CreateParticipantAccountInput,
+  ): Promise<{ profile: ParticipantProfile; created: boolean }> {
+    const email = input.email.trim().toLowerCase();
+    if (!z.email().safeParse(email).success) {
+      throw new InvalidDirectoryInputError("Имейлът е невалиден");
+    }
+    const phone = normalizeLogtoPhone(input.phone);
+    const parsed = participantRegistrationProfileSchema
+      .omit({ customData: true })
+      .safeParse(input.profile);
+    if (!parsed.success) {
+      throw new InvalidDirectoryInputError(
+        "Попълнете трите имена, рождената дата и пола",
+      );
+    }
+    const fields = parsed.data;
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(usersEndpoint, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        primaryEmail: email,
+        primaryPhone: phone,
+        name: [fields.givenName, fields.middleName, fields.familyName].join(" "),
+        profile: fields,
+      }),
+    });
+    if (response.status === 422) {
+      // The e-mail or phone is taken: adopt that account when it is the one
+      // person (an existing sign-in), never when the two point at different ones.
+      const existing = await lookupByExactIdentifier({ email, phone });
+      if (existing && (await directory.patchById(existing.id, fields))) {
+        const profile = await directory.findByIdFresh!(existing.id);
+        if (profile) return { profile, created: false };
+      }
+      throw new InvalidDirectoryInputError("Профилът не може да бъде създаден");
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    const profile = toProfile((await response.json()) as LogtoUser);
+    profileCache.delete(profile.id);
+    scopeCache.clear();
+    accountsCache.clear();
+    return { profile, created: true };
+  }
+
+  const directory: ParticipantDirectory = {
+    lookupByExactIdentifier,
+    createUser,
     ensureAllIds,
     findById(subject: string): Promise<ParticipantProfile | null> {
       return profileCache.resolve(subject, () => fetchById(subject));
@@ -366,4 +468,5 @@ export function createLogtoParticipantDirectory(
       return true;
     }
   };
+  return directory;
 }
