@@ -10,6 +10,8 @@
  * Reads from env (Bun auto-loads a `.env` in this directory):
  *   LOGTO_ENDPOINT                    required
  *   LOGTO_API_RESOURCE                required — the registration API indicator
+ *   LOGTO_API_RESOURCE_NAME           optional — the registration API name (defaults to "Registration API")
+ *   LOGTO_ROLE_PREFIX                 optional — prefix added to all role names (e.g. "Dev - ")
  *   LOGTO_M2M_CLIENT_ID               required
  *   LOGTO_M2M_CLIENT_SECRET           required
  *   LOGTO_MANAGEMENT_API_RESOURCE     optional — defaults to `${LOGTO_ENDPOINT}/api`
@@ -21,6 +23,8 @@ import { createManagementTokenProvider } from "../src/infrastructure/logto/manag
 
 const endpoint = process.env.LOGTO_ENDPOINT;
 const apiResource = process.env.LOGTO_API_RESOURCE;
+const apiResourceName = process.env.LOGTO_API_RESOURCE_NAME ?? "Registration API";
+const rolePrefix = process.env.LOGTO_ROLE_PREFIX ?? "";
 const clientId = process.env.LOGTO_M2M_CLIENT_ID;
 const clientSecret = process.env.LOGTO_M2M_CLIENT_SECRET;
 
@@ -127,10 +131,13 @@ interface Named {
 }
 
 const resources = await api<(Named & { indicator: string })[]>("GET", "/resources");
-const resource = resources.find((r) => r.indicator === apiResource);
+let resource = resources.find((r) => r.indicator === apiResource);
 if (!resource) {
-  console.error(`No API resource with indicator ${apiResource}; create it first (§1).`);
-  process.exit(1);
+  resource = await api<Named & { indicator: string }>("POST", "/resources", {
+    name: apiResourceName,
+    indicator: apiResource,
+  });
+  console.info(`+ API resource ${apiResourceName} (${apiResource})`);
 }
 
 const scopes = await api<Named[]>(
@@ -150,20 +157,22 @@ for (const permission of PERMISSIONS) {
 
 const roles = await api<(Named & { type: string })[]>("GET", "/roles?page_size=100");
 for (const role of ROLES) {
+  const targetRoleName = rolePrefix ? `${rolePrefix}${role.name}` : role.name;
   const wanted = role.permissions.map((p) => scopeIds.get(p)!);
-  const existing = roles.find((r) => r.name === role.name);
+  const existing = roles.find((r) => r.name === targetRoleName);
+  
   if (!existing) {
     await api("POST", "/roles", {
-      name: role.name,
+      name: targetRoleName,
       description: role.permissions.join(", "),
       type: role.type,
       scopeIds: wanted,
     });
-    console.info(`+ role ${role.name}`);
+    console.info(`+ role ${targetRoleName}`);
     continue;
   }
   if (existing.type !== role.type) {
-    console.error(`Role ${role.name} exists as ${existing.type}, expected ${role.type}.`);
+    console.error(`Role ${targetRoleName} exists as ${existing.type}, expected ${role.type}.`);
     process.exit(1);
   }
   const held = await api<Named[]>("GET", `/roles/${existing.id}/scopes?page_size=100`);
@@ -171,7 +180,7 @@ for (const role of ROLES) {
   const missing = wanted.filter((id) => !heldIds.has(id));
   if (missing.length > 0) {
     await api("POST", `/roles/${existing.id}/scopes`, { scopeIds: missing });
-    console.info(`~ role ${role.name}: +${missing.length} permission(s)`);
+    console.info(`~ role ${targetRoleName}: +${missing.length} permission(s)`);
   }
 }
 
