@@ -155,7 +155,8 @@ export function toOperationalView(
       },
       payment: {
         accommodationStatus: accommodation?.accommodationStatus ?? null,
-        transportStatus: travel?.transportStatus ?? null,
+        transportAdvanceStatus: travel?.transportAdvanceStatus ?? null,
+        transportOnBusStatus: travel?.transportOnBusStatus ?? null,
       },
     };
   });

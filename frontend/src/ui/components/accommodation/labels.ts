@@ -1,6 +1,7 @@
 import type {
   ArrivalStatus,
   CallStatus,
+  PaymentField,
   PaymentStatus,
   TransportationType,
 } from "@/core/entities/accommodation";
@@ -59,12 +60,12 @@ export const TRANSPORT_ONLY_PAYMENT_STATUSES: readonly PaymentStatus[] = [
 
 /** The statuses that apply to one payment field, in label order. */
 export function paymentStatusesFor(
-  field: "accommodationStatus" | "transportStatus",
+  field: PaymentField,
 ): PaymentStatus[] {
   const all = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
-  return field === "transportStatus"
-    ? all
-    : all.filter((s) => !TRANSPORT_ONLY_PAYMENT_STATUSES.includes(s));
+  return field === "accommodationStatus"
+    ? all.filter((s) => !TRANSPORT_ONLY_PAYMENT_STATUSES.includes(s))
+    : all;
 }
 
 /** `null` renders as the legacy placeholder. */

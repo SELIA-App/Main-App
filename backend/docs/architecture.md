@@ -382,7 +382,8 @@ whole group (cancel the registration instead — `status = "cancelled"` removes
 them from every operational view and keeps the record); a server-side
 "advance to next state" toggle; the separate three-value
 Банка/Брой/Проформа payment vocabulary alongside the seven-value payment status
-(one vocabulary here); an all-participants data API that checked no role; free
+(one vocabulary here, used by all three payment fields: accommodation,
+transport paid in advance and transport paid on the bus); an all-participants data API that checked no role; free
 text hotel/bus names; user administration inside the app (Logto owns users and
 roles); and live geocoding of participant cities through a third-party service.
 

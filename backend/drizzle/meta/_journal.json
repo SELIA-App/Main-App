@@ -155,6 +155,20 @@
       "when": 1792512726062,
       "tag": "0021_materialize-scoring-template",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1792681658368,
+      "tag": "0022_split_transport_payment",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1792681663014,
+      "tag": "0023_drop_transport_status",
+      "breakpoints": true
     }
   ]
 }

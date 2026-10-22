@@ -52,7 +52,8 @@ export interface ParticipantRowDto {
     hotel: { eventHotelId: string; hotelId: string; name: string } | null;
     bus: { id: string; name: string } | null;
     boardedAt: string | null;
-    transportStatus: PaymentStatus | null;
+    transportAdvanceStatus: PaymentStatus | null;
+    transportOnBusStatus: PaymentStatus | null;
   };
   accommodation?: {
     accommodationType: AccommodationType | null;

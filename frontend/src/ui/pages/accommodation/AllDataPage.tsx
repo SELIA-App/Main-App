@@ -314,7 +314,12 @@ export function AllDataPage() {
     },
     {
       header: "ТИП ПЛАЩАНЕ ЗА ТРАНСПОРТ",
-      accessorFn: (r) => paymentLabel(r.payment.transportStatus),
+      accessorFn: (r) => paymentLabel(r.payment.transportAdvanceStatus),
+      cell: asText,
+    },
+    {
+      header: "ПЛАЩАНЕ В АВТОБУСА",
+      accessorFn: (r) => paymentLabel(r.payment.transportOnBusStatus),
       cell: asText,
     },
     {

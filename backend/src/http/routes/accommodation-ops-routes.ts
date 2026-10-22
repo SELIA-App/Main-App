@@ -289,10 +289,13 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Record how a fee was settled",
           description:
-            "Requires any `accommodation:*` permission or `logistics:admin` / " +
-            "`logistics:boarding` — the coach conductor records transport, the hotel " +
-            "desk records accommodation. Omit a field to leave it alone; send null " +
-            "to clear it.",
+            "Three independent fields, each with its own permissions: " +
+            "`accommodationStatus` and `transportAdvanceStatus` (paid in " +
+            "advance) need `accommodation:admin|rooms|arrivals`; " +
+            "`transportOnBusStatus` (paid on the bus) needs `logistics:admin` " +
+            "or `logistics:boarding`. Sending a field outside the caller's set " +
+            "refuses the whole request (403). Omit a field to leave it alone; " +
+            "send null to clear it.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -302,7 +305,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             200: envelope("Payment", "payment", participantPaymentSchema),
             400: errors[400](),
             401: errors[401](),
-            403: errors[403](),
+            403: errors[403]("Missing permission, or a payment field outside it"),
             404: errors[404]("Registration"),
           },
         }),
@@ -321,6 +324,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
               registrationId: c.req.param("registrationId"),
               input: c.req.valid("json"),
               actor: c.get("principal").subject,
+              scopes: c.get("principal").scopes,
             },
             dependencies,
           );

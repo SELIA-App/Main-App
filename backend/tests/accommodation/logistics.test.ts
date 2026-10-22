@@ -5,6 +5,7 @@ import {
   setAttendanceIntentFn,
   setBoardingFn,
   setCallStatusFn,
+  PaymentFieldAccessError,
   setParticipantPaymentFn,
   setStaffNoteFn,
 } from "../../src/app/accommodation/logisticsFns";
@@ -230,15 +231,19 @@ describe("issueBadgeFn", () => {
 });
 
 describe("setParticipantPaymentFn", () => {
-  test("the coach conductor's write leaves the hotel desk's alone", async () => {
+  const DESK = ["accommodation:rooms"];
+  const ESCORT = ["logistics:boarding"];
+
+  test("the escort's write leaves the desk's alone", async () => {
     const { dependencies } = setup();
 
     await setParticipantPaymentFn(
       {
         eventId: EVENT,
         registrationId: "r1",
-        input: { accommodationStatus: "bank_transfer" },
+        input: { accommodationStatus: "bank_transfer", transportAdvanceStatus: "proforma" },
         actor: "hotel",
+        scopes: DESK,
       },
       dependencies,
     );
@@ -246,14 +251,16 @@ describe("setParticipantPaymentFn", () => {
       {
         eventId: EVENT,
         registrationId: "r1",
-        input: { transportStatus: "cash" },
+        input: { transportOnBusStatus: "cash" },
         actor: "bus",
+        scopes: ESCORT,
       },
       dependencies,
     );
 
     expect(payment.accommodationStatus).toBe("bank_transfer");
-    expect(payment.transportStatus).toBe("cash");
+    expect(payment.transportAdvanceStatus).toBe("proforma");
+    expect(payment.transportOnBusStatus).toBe("cash");
   });
 
   test("an explicit null clears a status back to not-set", async () => {
@@ -262,8 +269,9 @@ describe("setParticipantPaymentFn", () => {
       {
         eventId: EVENT,
         registrationId: "r1",
-        input: { transportStatus: "cash" },
+        input: { transportOnBusStatus: "cash" },
         actor: "bus",
+        scopes: ESCORT,
       },
       dependencies,
     );
@@ -271,13 +279,60 @@ describe("setParticipantPaymentFn", () => {
       {
         eventId: EVENT,
         registrationId: "r1",
-        input: { transportStatus: null },
+        input: { transportOnBusStatus: null },
         actor: "bus",
+        scopes: ESCORT,
       },
       dependencies,
     );
 
-    expect(payment.transportStatus).toBeNull();
+    expect(payment.transportOnBusStatus).toBeNull();
+  });
+
+  for (const input of [
+    { accommodationStatus: "cash" as const },
+    { transportAdvanceStatus: "cash" as const },
+  ]) {
+    test(`an escort may not write ${Object.keys(input)[0]}`, async () => {
+      const { dependencies } = setup();
+      await expect(
+        setParticipantPaymentFn(
+          { eventId: EVENT, registrationId: "r1", input, actor: "bus", scopes: ESCORT },
+          dependencies,
+        ),
+      ).rejects.toThrow(PaymentFieldAccessError);
+    });
+  }
+
+  test("a desk may not write transport paid on the bus", async () => {
+    const { dependencies } = setup();
+    await expect(
+      setParticipantPaymentFn(
+        {
+          eventId: EVENT,
+          registrationId: "r1",
+          input: { accommodationStatus: "cash", transportOnBusStatus: "cash" },
+          actor: "hotel",
+          scopes: DESK,
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(PaymentFieldAccessError);
+  });
+
+  test("the logistics admin writes transport paid on the bus", async () => {
+    const { dependencies } = setup();
+    const payment = await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { transportOnBusStatus: "paid_return" },
+        actor: "admin",
+        scopes: ["logistics:admin"],
+      },
+      dependencies,
+    );
+    expect(payment.transportOnBusStatus).toBe("paid_return");
   });
 });
 

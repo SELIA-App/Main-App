@@ -1090,7 +1090,10 @@ export const participantPayments = pgTable(
       .notNull()
       .references(() => registrations.id, { onDelete: "cascade" }),
     accommodationStatus: paymentStatus("accommodation_status"),
-    transportStatus: paymentStatus("transport_status"),
+    /** Transport paid in advance (recorded by the accommodation desks). */
+    transportAdvanceStatus: paymentStatus("transport_advance_status"),
+    /** Transport paid on the bus (recorded by the coach's escort). */
+    transportOnBusStatus: paymentStatus("transport_on_bus_status"),
     /** Logto subject of the staff member who last recorded a payment. */
     recordedBy: text("recorded_by"),
     createdAt: timestamp("created_at", { withTimezone: true })

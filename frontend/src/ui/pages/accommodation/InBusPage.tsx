@@ -37,7 +37,7 @@ export function InBusPage() {
   // (accommodation-ops-routes.ts) — gate on the endpoint's
   // scope, not on whatever nav item got the operator here (Task 11 finding
   // #2), so a bookmarked URL renders the control disabled instead of live.
-  const mayWritePayment = canWritePayment(me.data);
+  const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
   const [filters, setFilters] = useState<OpsFilters>({});
   const { column: actionsColumn, sheets: participantActionSheets } =
     useParticipantActionsColumn(eventId);
@@ -52,14 +52,14 @@ export function InBusPage() {
   const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
       header: "СТАТУС НА ПЛАЩАНЕ",
-      accessorFn: (r) => r.payment.transportStatus,
+      accessorFn: (r) => r.payment.transportOnBusStatus,
       size: 208,
       cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
           registrationId={row.original.registration.id}
-          field="transportStatus"
-          value={row.original.payment.transportStatus}
+          field="transportOnBusStatus"
+          value={row.original.payment.transportOnBusStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),

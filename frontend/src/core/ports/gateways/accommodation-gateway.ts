@@ -14,6 +14,7 @@ import type {
   TravelGroupDto,
   ArrivalStatus,
   CallStatus,
+  PaymentField,
 } from "@/core/entities/accommodation";
 
 export interface AccommodationGateway {
@@ -97,8 +98,8 @@ export interface AccommodationGateway {
   setPayment(
     eventId: string,
     registrationId: string,
-    input: { accommodationStatus?: PaymentStatus | null; transportStatus?: PaymentStatus | null },
-  ): Promise<{ accommodationStatus: PaymentStatus | null; transportStatus: PaymentStatus | null }>;
+    input: Partial<Record<PaymentField, PaymentStatus | null>>,
+  ): Promise<Record<PaymentField, PaymentStatus | null>>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(

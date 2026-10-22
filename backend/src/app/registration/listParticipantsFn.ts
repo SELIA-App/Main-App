@@ -129,7 +129,8 @@ export async function listParticipantsFn(
         hotel: view?.hotel ?? null,
         bus: view?.bus ?? null,
         boardedAt: view?.logistics.boardedAt ?? null,
-        transportStatus: view?.payment.transportStatus ?? null,
+        transportAdvanceStatus: view?.payment.transportAdvanceStatus ?? null,
+        transportOnBusStatus: view?.payment.transportOnBusStatus ?? null,
       };
     }
     if (has("accommodation")) {

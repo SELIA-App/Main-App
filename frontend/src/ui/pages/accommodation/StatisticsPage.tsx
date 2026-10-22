@@ -18,7 +18,10 @@ import { useQueries } from "@tanstack/react-query";
 import { qk } from "@/application/queryKeys";
 import { gateways } from "@/services/container";
 import type { CategoryDto, EventParticipant, SubcategoryDto, TransportOptionGroupDto } from "@/core/entities";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import type {
+  OperationalParticipantDto,
+  PaymentField,
+} from "@/core/entities/accommodation";
 import {
   TSHIRT_SIZES,
   type Diet,
@@ -633,7 +636,7 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
     string,
   ][];
   const countBy = (
-    service: "accommodationStatus" | "transportStatus",
+    service: PaymentField,
     status: keyof typeof PAYMENT_STATUS_LABELS | null,
   ) => rows.filter((r) => r.payment[service] === status).length;
   const lines = [
@@ -643,12 +646,14 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
       accommodation: TRANSPORT_ONLY_PAYMENT_STATUSES.includes(status)
         ? null
         : countBy("accommodationStatus", status),
-      transport: countBy("transportStatus", status),
+      transportAdvance: countBy("transportAdvanceStatus", status),
+      transportOnBus: countBy("transportOnBusStatus", status),
     })),
     {
       label: NO_PAYMENT_STATUS,
       accommodation: countBy("accommodationStatus", null),
-      transport: countBy("transportStatus", null),
+      transportAdvance: countBy("transportAdvanceStatus", null),
+      transportOnBus: countBy("transportOnBusStatus", null),
     },
   ];
 
@@ -664,7 +669,10 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
               Настаняване
             </th>
             <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-              Транспорт
+              Транспорт (предварително)
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Транспорт (в автобуса)
             </th>
           </tr>
         </thead>
@@ -676,7 +684,10 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
                 {line.accommodation ?? "—"}
               </td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">
-                {line.transport}
+                {line.transportAdvance}
+              </td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {line.transportOnBus}
               </td>
             </tr>
           ))}

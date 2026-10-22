@@ -8,7 +8,10 @@ import {
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import type {
+  OperationalParticipantDto,
+  PaymentField,
+} from "@/core/entities/accommodation";
 import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
@@ -48,7 +51,7 @@ export function ParticipantsPage() {
   // scope ITS endpoint actually requires (accommodation-ops-routes.ts), not on
   // whatever got the operator onto this page, and render disabled rather than
   // remove the column so the table still matches legacy's layout.
-  const mayWritePayment = canWritePayment(me.data);
+  const mayWritePayment = canWritePayment(me.data, "accommodationStatus");
   const mayWriteAttendance = canWriteAttendanceIntent(me.data);
   const mayWriteCallStatus = canWriteCallStatus(me.data);
   // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
@@ -82,14 +85,14 @@ export function ParticipantsPage() {
   // One chip per payment status that applies to each service, derived from
   // the labels so a new status can't silently drop out of the counts.
   const paymentChips = useMemo(() => {
-    const chipsFor = (field: "accommodationStatus" | "transportStatus") =>
+    const chipsFor = (field: PaymentField) =>
       paymentStatusesFor(field).map((status) => ({
         count: all.filter((r) => r.payment[field] === status).length,
         label: PAYMENT_STATUS_LABELS[status],
       }));
     return {
       accommodation: chipsFor("accommodationStatus"),
-      transport: chipsFor("transportStatus"),
+      transport: chipsFor("transportAdvanceStatus"),
     };
   }, [all]);
 
@@ -194,14 +197,14 @@ export function ParticipantsPage() {
     },
     {
       header: "ПЛАЩАНЕ - ТРАНСПОРТ",
-      accessorFn: (r) => r.payment.transportStatus,
+      accessorFn: (r) => r.payment.transportAdvanceStatus,
       size: 176,
       cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
           registrationId={row.original.registration.id}
-          field="transportStatus"
-          value={row.original.payment.transportStatus}
+          field="transportAdvanceStatus"
+          value={row.original.payment.transportAdvanceStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),

@@ -122,7 +122,10 @@ export const participantTravelSchema = z.object({
     .nullable(),
   bus: named.nullable(),
   boardedAt: z.date().nullable(),
-  transportStatus: paymentStatusSchema.nullable(),
+  /** Transport paid in advance. */
+  transportAdvanceStatus: paymentStatusSchema.nullable(),
+  /** Transport paid on the bus. */
+  transportOnBusStatus: paymentStatusSchema.nullable(),
 });
 
 export const participantAccommodationSchema = z.object({

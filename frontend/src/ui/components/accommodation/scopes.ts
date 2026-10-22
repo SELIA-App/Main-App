@@ -1,4 +1,5 @@
 import type { Principal } from "@/core/entities";
+import type { PaymentField } from "@/core/entities/accommodation";
 
 const has = (p: Principal | undefined, permission: string): boolean =>
   p?.scopes.includes(permission) ?? false;
@@ -36,15 +37,18 @@ export const canSeeAccommodation = (p: Principal | undefined): boolean =>
   isAccommodationDesk(p) || canManageBoarding(p);
 
 /**
- * `PATCH …/participants/:registrationId/payment` — any `accommodation:*` or
- * `logistics:*` permission (backend/src/http/routes/accommodation-ops-routes.ts).
- * Both payment controls (accommodation fee, transport fee) share this one
- * endpoint, so they share this one predicate — gate each dropdown on it, not on
- * the page's own nav-visibility scope, so a bookmarked URL held by a principal
- * without any of them renders the control disabled instead of live-and-403ing.
+ * One field of `PATCH …/participants/:registrationId/payment`, which checks
+ * each field on its own (backend `PAYMENT_FIELD_PERMISSIONS`): accommodation
+ * and transport paid in advance are the desks', transport paid on the bus is
+ * logistics'. Gate each dropdown on its field, not on the page's own
+ * nav-visibility check, so a bookmarked URL renders the control disabled
+ * instead of live-and-403ing.
  */
-export const canWritePayment = (p: Principal | undefined): boolean =>
-  isAccommodationDesk(p) || canManageBoarding(p);
+export const canWritePayment = (
+  p: Principal | undefined,
+  field: PaymentField,
+): boolean =>
+  field === "transportOnBusStatus" ? canManageBoarding(p) : isAccommodationDesk(p);
 
 /**
  * `PATCH …/participants/:registrationId/attendance-intent` — requireAnyScope(

@@ -1,6 +1,7 @@
 import {
   DomainError,
   deriveArrivalStatus,
+  PAYMENT_FIELD_PERMISSIONS,
   type ArrivalStatus,
   type CallStatus,
   type ParticipantLogistics,
@@ -222,9 +223,19 @@ export function listPaymentsFn(
   return dependencies.participantPaymentRepository.listByEvent(payload.eventId);
 }
 
+/** The caller sent a payment field their permissions do not cover. */
+export class PaymentFieldAccessError extends DomainError {
+  readonly status = 403 as const;
+  constructor(message = "Нямате права да записвате това плащане") {
+    super(message);
+  }
+}
+
 /**
- * Records how a fee was settled. Fields are independent so the bus conductor can
- * set transport without touching what the hotel desk recorded.
+ * Records how a fee was settled. Fields are independent so the escort can set
+ * transport paid on the bus without touching what the desks recorded, and each
+ * field is checked against its own permissions (`PAYMENT_FIELD_PERMISSIONS`):
+ * a field outside the caller's set refuses the whole request.
  */
 export async function setParticipantPaymentFn(
   payload: {
@@ -232,12 +243,24 @@ export async function setParticipantPaymentFn(
     registrationId: string;
     input: SetParticipantPaymentBody;
     actor: string | null;
+    /** The caller's permissions. */
+    scopes: readonly string[];
   },
   dependencies: {
     registrationRepository: RegistrationRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
   },
 ): Promise<ParticipantPayment> {
+  for (const field of Object.keys(PAYMENT_FIELD_PERMISSIONS) as (keyof SetParticipantPaymentBody)[]) {
+    if (
+      payload.input[field] !== undefined &&
+      !PAYMENT_FIELD_PERMISSIONS[field].some((permission) =>
+        payload.scopes.includes(permission),
+      )
+    ) {
+      throw new PaymentFieldAccessError();
+    }
+  }
   await assertRegistrationInEvent(
     payload.eventId,
     payload.registrationId,
@@ -247,7 +270,8 @@ export async function setParticipantPaymentFn(
     eventId: payload.eventId,
     registrationId: payload.registrationId,
     accommodationStatus: payload.input.accommodationStatus,
-    transportStatus: payload.input.transportStatus,
+    transportAdvanceStatus: payload.input.transportAdvanceStatus,
+    transportOnBusStatus: payload.input.transportOnBusStatus,
     recordedBy: payload.actor,
   });
 }

@@ -434,7 +434,8 @@ export function useSetStaffNote(eventId: string) {
 
 /**
  * Set payment. Callers pass ONLY the field their screen owns — the bus screen
- * sends `transportStatus`, the hotel screen `accommodationStatus`. Omitting the
+ * sends `transportOnBusStatus`, the desks `accommodationStatus` or
+ * `transportAdvanceStatus`. Omitting the
  * other leaves it untouched server-side; sending `null` clears it.
  *
  * `onSuccess` applies ONLY the field(s) THIS call actually sent, taking their
@@ -457,7 +458,8 @@ export function useSetPayment(eventId: string) {
     mutationFn: (vars: {
       registrationId: string;
       accommodationStatus?: PaymentStatus | null;
-      transportStatus?: PaymentStatus | null;
+      transportAdvanceStatus?: PaymentStatus | null;
+      transportOnBusStatus?: PaymentStatus | null;
     }) => {
       const { registrationId, ...input } = vars;
       return gateways.accommodation.setPayment(eventId, registrationId, input);
@@ -470,8 +472,11 @@ export function useSetPayment(eventId: string) {
           ...(vars.accommodationStatus !== undefined
             ? { accommodationStatus: payment.accommodationStatus }
             : {}),
-          ...(vars.transportStatus !== undefined
-            ? { transportStatus: payment.transportStatus }
+          ...(vars.transportAdvanceStatus !== undefined
+            ? { transportAdvanceStatus: payment.transportAdvanceStatus }
+            : {}),
+          ...(vars.transportOnBusStatus !== undefined
+            ? { transportOnBusStatus: payment.transportOnBusStatus }
             : {}),
         },
       })),

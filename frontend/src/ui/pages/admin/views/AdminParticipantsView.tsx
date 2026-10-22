@@ -138,7 +138,8 @@ interface ParticipantDetailsProps {
     id: string,
     input: {
       accommodationStatus?: PaymentStatus | null;
-      transportStatus?: PaymentStatus | null;
+      transportAdvanceStatus?: PaymentStatus | null;
+      transportOnBusStatus?: PaymentStatus | null;
     },
   ) => void;
   onBadgeChange: (id: string, issued: boolean) => void;
@@ -1047,7 +1048,7 @@ function ParticipantDetails({
               label="Плащане на настаняването"
               value={ops.payment.accommodationStatus}
               options={PAYMENT_STATUS_LABELS}
-              disabled={!canWritePayment(principal)}
+              disabled={!canWritePayment(principal, "accommodationStatus")}
               onChange={(value) =>
                 actions.onPaymentChange(selected.id, {
                   accommodationStatus: value as PaymentStatus | null,
@@ -1055,13 +1056,24 @@ function ParticipantDetails({
               }
             />
             <FieldSelect
-              label="Плащане на транспорта"
-              value={ops.payment.transportStatus}
+              label="Транспорт, платен предварително"
+              value={ops.payment.transportAdvanceStatus}
               options={PAYMENT_STATUS_LABELS}
-              disabled={!canWritePayment(principal)}
+              disabled={!canWritePayment(principal, "transportAdvanceStatus")}
               onChange={(value) =>
                 actions.onPaymentChange(selected.id, {
-                  transportStatus: value as PaymentStatus | null,
+                  transportAdvanceStatus: value as PaymentStatus | null,
+                })
+              }
+            />
+            <FieldSelect
+              label="Транспорт, платен в автобуса"
+              value={ops.payment.transportOnBusStatus}
+              options={PAYMENT_STATUS_LABELS}
+              disabled={!canWritePayment(principal, "transportOnBusStatus")}
+              onChange={(value) =>
+                actions.onPaymentChange(selected.id, {
+                  transportOnBusStatus: value as PaymentStatus | null,
                 })
               }
             />
