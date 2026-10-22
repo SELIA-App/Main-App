@@ -177,14 +177,14 @@ its own routes.
 | Screen | Now | Change |
 |---|---|---|
 | `/admin` (event-independent pages: schools, catalog, hotels, empty accounts) | `manage:events` | Move to `/system` (`system:admin`); the global history lives there too |
-| Backoffice entry | `isAdmin()` = `manage:events` \| `manage:registrations` | Module picker showing each module the user holds any permission in |
+| Backoffice entry | `isAdmin()` = `manage:events` \| `manage:registrations` | `/` keeps the dashboard of module cards, one card per module the user holds any permission in; exactly one module → skip the dashboard and open it (one allowed event → select it too). Anyone with 2+ modules gets the module rail (not only organizers), except in `/accommodation`; on phones the modules sit at the top of the module's drawer menu |
 | `/admin/events/:slug/*` tabs | mostly visible to every admin | Move to `/events/:slug/*`, which keeps: overview, participants, categories, transport options, statistics, export, history, settings |
 | `/admin/events/:slug/admission` | sets `attended` | **Removed** — arrival lives at `/accommodation/:slug/registry` |
 | `/admin/events/:slug/transport` | options + coaches | Options stay; coaches move to `/logistics/:slug` |
 | `/admin/events/:slug/hotels` | hotel inventory | Moves into `/accommodation/:slug` |
 | `/admin/events/:slug/scoring`, `jury`, `results`, `certificates` | admin tabs | Move into `/scoring/:eventSlug` — see the Scoring pages table below |
 | `/scoring` (board, running event implicit), `/scoring/turn-in` (own event dropdown) | — | `/scoring/:eventSlug/*`; the turn-in dropdown goes |
-| Event choice | one picker per module | **One shared event picker** in the backoffice bar; every event-bound module is `/<module>/:eventSlug/…`; switching module keeps the slug; the last choice is remembered in the browser; nothing remembered (or no longer allowed) → show the picker |
+| Event choice | one picker per module | **One shared event picker** at the top of each event-bound module's side menu (in `/accommodation`, its legacy top bar is unchanged and only reads the shared choice); every event-bound module is `/<module>/:eventSlug/…`; switching module keeps the slug; the last choice is remembered in the browser; nothing remembered (or no longer allowed) → show the picker |
 | `/accommodation/:slug/bus-boarding`, `in-bus` | accommodation | Move to `/logistics/:slug` (new design allowed); `/accommodation` design otherwise kept |
 | `/accommodation/:slug/participants` | — | Keeps the transport-paid column |
 | `/accommodation/:slug/all-data`, `statistics` | all accommodation desks | **Removed from `/accommodation`** (legacy: admin only). Statistics live only in `/events`; All data becomes an export preset |
@@ -240,4 +240,4 @@ its own routes.
 
 ## 9. Not decided here
 
-- Design of the global history page and the module picker.
+- Design of the global history page.
