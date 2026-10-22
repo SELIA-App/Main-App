@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
+import { UserPlus } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   useEventHotels,
@@ -17,28 +18,31 @@ import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
+import { TransportTypeSelect } from "@/ui/components/accommodation/TransportTypeSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
   ARRIVAL_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   genderLabel,
   paymentStatusesFor,
-  TRANSPORT_LABELS,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
 import {
+  canAddParticipant,
+  canEditRegistrations,
   canWriteAttendanceIntent,
   canWriteCallStatus,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
+import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
 /** `Участници` — the hotel desk's master table. Scope: accommodation:rooms. */
 export function ParticipantsPage() {
-  const { eventId } = useOperationalEvent();
+  const { eventId, eventSlug } = useOperationalEvent();
   const search = useSearch({ strict: false }) as { hotel?: string };
   const view = useOperationalParticipants(eventId);
   const hotels = useEventHotels(eventId);
@@ -54,6 +58,8 @@ export function ParticipantsPage() {
   const mayWritePayment = canWritePayment(me.data, "accommodationStatus");
   const mayWriteAttendance = canWriteAttendanceIntent(me.data);
   const mayWriteCallStatus = canWriteCallStatus(me.data);
+  // Transport type is `PATCH /registrations/:id`: events:admin or a desk.
+  const mayEditRegistration = canEditRegistrations(me.data);
   // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
   // this screen's ДЕЙСТВИЯ column.
   const { column: actionsColumn, sheets: participantActionSheets } =
@@ -186,14 +192,17 @@ export function ParticipantsPage() {
       ),
     },
     {
-      // Read-only: no accommodation endpoint writes transportationType
-      // (spec §7 gap 11). Legacy edited this inline; we cannot.
       header: "ТРАНСПОРТ",
       accessorFn: (r) => r.registration.transportationType,
-      cell: ({ row }) => {
-        const { transportationType } = row.original.registration;
-        return transportationType ? TRANSPORT_LABELS[transportationType] : "—";
-      },
+      size: 168,
+      cell: ({ row }) => (
+        <TransportTypeSelect
+          eventId={eventId}
+          registrationId={row.original.registration.id}
+          value={row.original.registration.transportationType}
+          scopeDisabled={!mayEditRegistration}
+        />
+      ),
     },
     {
       header: "ПЛАЩАНЕ - ТРАНСПОРТ",
@@ -278,7 +287,20 @@ export function ParticipantsPage() {
 
   return (
     <div>
-      <PageTitle>Участници</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>Участници</PageTitle>
+        {canAddParticipant(me.data) ? (
+          <Button size="sm" asChild>
+            <Link
+              to="/accommodation/$eventSlug/add-participant"
+              params={{ eventSlug }}
+            >
+              <UserPlus className="mr-1.5 size-4" />
+              Добави участник
+            </Link>
+          </Button>
+        ) : null}
+      </div>
 
       {t ? (
         <div className="mt-3">

@@ -10,6 +10,7 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
+import type { TransportationType } from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
@@ -361,6 +362,36 @@ export function useSetArrivalStatus(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The inline transport-type select (Участници): `PATCH /registrations/:id`
+ * with just `transportationType`. Switching to personal takes the participant
+ * off their coach on the server, so the cached row drops its bus too.
+ */
+export function useSetTransportationType(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      transportationType: TransportationType | null;
+    }) =>
+      gateways.registrations.adminUpdate(vars.registrationId, {
+        transportationType: vars.transportationType,
+      }),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: {
+          ...row.registration,
+          transportationType: registration.transportationType,
+        },
+        bus: registration.transportationType === "personal" ? null : row.bus,
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
     onError: reportMutationError,
   });
 }
