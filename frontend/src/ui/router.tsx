@@ -57,8 +57,6 @@ import { AssignmentPage } from "./pages/logistics/AssignmentPage";
 import { BoardingPage } from "./pages/logistics/BoardingPage";
 import { BusesPage } from "./pages/logistics/BusesPage";
 import { InBusPage } from "./pages/logistics/InBusPage";
-import { AllDataPage } from "./pages/accommodation/AllDataPage";
-import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
@@ -572,16 +570,30 @@ const accommodationRegistryRoute = createRoute({
   component: RegistryPage,
 });
 
+// All data is an export preset and statistics live in /events; old links land
+// on the module home.
 const accommodationAllDataRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "all-data",
-  component: AllDataPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationStatisticsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "statistics",
-  component: StatisticsPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 // Logistics: the shared picker, then the module's pages under the event.

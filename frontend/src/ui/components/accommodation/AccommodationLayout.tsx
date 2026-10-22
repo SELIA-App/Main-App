@@ -321,22 +321,6 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
-    ...(canManageAccommodation(p)
-      ? ([
-          {
-            kind: "link",
-            label: "Всички данни",
-            to: "/accommodation/$eventSlug/all-data",
-            params: { eventSlug },
-          },
-          {
-            kind: "link",
-            label: "Статистики",
-            to: "/accommodation/$eventSlug/statistics",
-            params: { eventSlug },
-          },
-        ] satisfies NavEntry[])
-      : []),
   ];
 
   return (
