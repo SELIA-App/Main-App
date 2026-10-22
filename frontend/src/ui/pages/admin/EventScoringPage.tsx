@@ -405,7 +405,7 @@ function CriteriaSummaryCard({
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Критериите се редактират за всяка категория в{" "}
-          <Link to="/admin/catalog" className="text-primary hover:underline">
+          <Link to="/system/event-types" className="text-primary hover:underline">
             Типове събития
           </Link>
           .

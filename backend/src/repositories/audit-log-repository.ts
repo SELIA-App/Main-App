@@ -17,6 +17,7 @@ export function getAuditLogRepository(
     },
     list({
       eventId,
+      noEvent,
       registrationId,
       actorSubject,
       actions,
@@ -28,6 +29,9 @@ export function getAuditLogRepository(
       const constraints: QueryConstraint[] = [];
       if (eventId) {
         constraints.push({ field: "eventId", operator: "eq", value: eventId });
+      }
+      if (noEvent) {
+        constraints.push({ field: "eventId", operator: "eq", value: null });
       }
       if (registrationId) {
         constraints.push({

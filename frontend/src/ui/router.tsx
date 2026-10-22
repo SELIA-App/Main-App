@@ -17,10 +17,12 @@ import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
 import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/admin/EventsPage";
-import { CatalogPage } from "./pages/admin/CatalogPage";
-import { EmptyAccountsPage } from "./pages/admin/EmptyAccountsPage";
-import { SchoolsPage } from "./pages/admin/SchoolsPage";
-import { HotelsPage } from "./pages/admin/HotelsPage";
+import { SystemLayout } from "./components/SystemLayout";
+import { EventTypesPage } from "./pages/system/EventTypesPage";
+import { EmptyAccountsPage } from "./pages/system/EmptyAccountsPage";
+import { SchoolsPage } from "./pages/system/SchoolsPage";
+import { HotelsPage } from "./pages/system/HotelsPage";
+import { HistoryPage } from "./pages/system/HistoryPage";
 import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
 import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
 import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
@@ -91,6 +93,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
         ...GLOBAL_PATHS,
         /^\/$/,
         /^\/admin(\/|$)/,
+        /^\/system(\/|$)/,
         /^\/accommodation(\/|$)/,
         /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
@@ -180,29 +183,78 @@ const adminIndexRoute = createRoute({
   component: EventsPage,
 });
 
-// Global defaults/templates shared across events.
-const adminCatalogRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "catalog",
-  component: CatalogPage,
+// The pages that moved to /system keep answering on their old URLs.
+const redirectToSystem = (
+  path: string,
+  to:
+    | "/system/schools"
+    | "/system/event-types"
+    | "/system/hotels"
+    | "/system/empty-accounts"
+    | "/system/history",
+) =>
+  createRoute({
+    getParentRoute: () => adminRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to, replace: true });
+    },
+  });
+
+const adminCatalogRoute = redirectToSystem("catalog", "/system/event-types");
+const adminEmptyAccountsRoute = redirectToSystem(
+  "empty-accounts",
+  "/system/empty-accounts",
+);
+const adminSchoolsRoute = redirectToSystem("schools", "/system/schools");
+const adminHotelsRoute = redirectToSystem("hotels", "/system/hotels");
+const adminAuditLogRoute = redirectToSystem("audit-log", "/system/history");
+
+// System module: setup that belongs to no event (`system:admin`).
+const systemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/system",
+  component: SystemLayout,
 });
 
-const adminEmptyAccountsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "empty-accounts",
-  component: EmptyAccountsPage,
+const systemIndexRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/system/schools", replace: true });
+  },
 });
 
-const adminSchoolsRoute = createRoute({
-  getParentRoute: () => adminRoute,
+const systemSchoolsRoute = createRoute({
+  getParentRoute: () => systemRoute,
   path: "schools",
   component: SchoolsPage,
 });
 
-const adminHotelsRoute = createRoute({
-  getParentRoute: () => adminRoute,
+// Event types and their template categories (global defaults for new events).
+const systemEventTypesRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "event-types",
+  component: EventTypesPage,
+});
+
+const systemHotelsRoute = createRoute({
+  getParentRoute: () => systemRoute,
   path: "hotels",
   component: HotelsPage,
+});
+
+const systemEmptyAccountsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "empty-accounts",
+  component: EmptyAccountsPage,
+});
+
+// The audit trail across every event (and the writes that belong to none).
+const systemHistoryRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "history",
+  component: HistoryPage,
 });
 
 // Event scope: everything below is bound to one event.
@@ -563,12 +615,21 @@ const routeTree = rootRoute.addChildren([
       logisticsInBusRoute,
     ]),
   ]),
+  systemRoute.addChildren([
+    systemIndexRoute,
+    systemSchoolsRoute,
+    systemEventTypesRoute,
+    systemHotelsRoute,
+    systemEmptyAccountsRoute,
+    systemHistoryRoute,
+  ]),
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,
     adminEmptyAccountsRoute,
     adminSchoolsRoute,
     adminHotelsRoute,
+    adminAuditLogRoute,
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,

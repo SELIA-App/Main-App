@@ -46,11 +46,9 @@ export type BackofficeModule = {
 const under = (prefix: string) => (pathname: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-const SYSTEM_PAGES = ["catalog", "empty-accounts", "schools", "hotels"];
-
-// ponytail: Events and System still share the /admin screens, and Logistics
-// the accommodation bus pages, until their own build tasks move the pages;
-// only `entry`/`matches` change then.
+// ponytail: Events still lives under /admin, and Logistics on the accommodation
+// bus pages, until their own build tasks move the pages; only `entry`/`matches`
+// change then.
 export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
   {
     id: "events",
@@ -107,9 +105,8 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     icon: Settings2,
     eventBound: false,
     canAccess: canAdministerSystem,
-    entry: () => "/admin/schools",
-    matches: (pathname) =>
-      SYSTEM_PAGES.some((page) => under(`/admin/${page}`)(pathname)),
+    entry: () => "/system/schools",
+    matches: under("/system"),
   },
 ];
 

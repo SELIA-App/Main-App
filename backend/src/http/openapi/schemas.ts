@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   auditActorKindSchema,
   auditEntrySchema,
+  auditModuleSchema,
   callStatusSchema,
   isBirthdateInRange,
   singlePersonNameSchema,
@@ -417,7 +418,12 @@ export const operationalViewSchema = z.object({
 /** `AuditLogPage` — src/app/audit/listAuditLogFn.ts */
 export const auditLogPageSchema = z.object({
   entries: z.array(
-    auditEntrySchema.extend({ actorName: z.string().nullable() }),
+    auditEntrySchema.extend({
+      actorName: z.string().nullable(),
+      eventName: z.string().nullable(),
+      module: auditModuleSchema.nullable(),
+      objectName: z.string().nullable(),
+    }),
   ),
   nextBefore: z.number().int().nullable(),
 });

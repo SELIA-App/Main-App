@@ -3,6 +3,15 @@
  * the backend's `AuditEntry` plus the directory-resolved `actorName`.
  * Timestamps are ISO strings, as JSON delivers them.
  */
+/** The backoffice area an entry's write belongs to (derived by the server from the action). */
+export type AuditModule =
+  | "events"
+  | "system"
+  | "accommodation"
+  | "logistics"
+  | "scoring"
+  | "self_service";
+
 export interface AuditEntryDto {
   id: string;
   /** Monotonic insertion order — the paging cursor (see `AuditLogPage`). */
@@ -13,6 +22,16 @@ export interface AuditEntryDto {
   actorKind: "user" | "service";
   /** Logto display name, when the directory lookup resolved one. */
   actorName: string | null;
+  /** Name of the entry's event; null when it belongs to no event. */
+  eventName: string | null;
+  /** Null for a route that is no longer audited. */
+  module: AuditModule | null;
+  /**
+   * Server-resolved display name of whatever the entry changed (a
+   * participant's code and name, a school, a hotel, a room, ...); null when it
+   * had no single object or the row has since been deleted.
+   */
+  objectName: string | null;
   method: string;
   /** The route PATTERN, e.g. `/events/:eventId/participants/:registrationId/payment`. */
   route: string;
@@ -31,6 +50,9 @@ export interface AuditLogPage {
 
 export interface AuditLogFilter {
   eventId?: string;
+  /** Only entries that belong to no event (schools, event types, the hotel catalog, accounts). */
+  noEvent?: boolean;
+  module?: AuditModule;
   registrationId?: string;
   actorSubject?: string;
   /** `METHOD route` keys (e.g. `PATCH /registrations/:id`); any of them matches. */

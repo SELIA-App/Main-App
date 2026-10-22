@@ -1062,6 +1062,20 @@ declare const auditActorKindSchema: z.ZodEnum<{
     service: "service";
 }>;
 type AuditActorKind = z.infer<typeof auditActorKindSchema>;
+/**
+ * The backoffice area an audited write belongs to (derived from the action,
+ * see `app/audit/auditActions.ts`); `self_service` is a participant's own
+ * changes.
+ */
+declare const auditModuleSchema: z.ZodEnum<{
+    accommodation: "accommodation";
+    events: "events";
+    system: "system";
+    logistics: "logistics";
+    scoring: "scoring";
+    self_service: "self_service";
+}>;
+type AuditModule = z.infer<typeof auditModuleSchema>;
 declare const auditEntrySchema: z.ZodObject<{
     id: z.ZodString;
     seq: z.ZodNumber;
@@ -1646,6 +1660,8 @@ interface AuditLogRepository {
     record(entry: CreateAuditEntryInput): Promise<AuditEntry>;
     list(filter: {
         eventId?: string;
+        /** Only entries that belong to no event. */
+        noEvent?: boolean;
         registrationId?: string;
         actorSubject?: string;
         /** `METHOD route` keys; an entry matches if it is any of them. */
@@ -7364,6 +7380,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 query: {
                     eventId?: string | undefined;
+                    noEvent?: "true" | "false" | undefined;
+                    module?: "accommodation" | "events" | "system" | "logistics" | "scoring" | "self_service" | undefined;
                     registrationId?: string | undefined;
                     actorSubject?: string | undefined;
                     action?: string | string[] | undefined;
@@ -7376,6 +7394,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: {
                 entries: {
                     actorName: string | null;
+                    eventName: string | null;
+                    module: AuditModule | null;
+                    objectName: string | null;
                     id: string;
                     seq: number;
                     eventId: string | null;
