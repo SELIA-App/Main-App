@@ -408,6 +408,12 @@ export function ParticipantsPage() {
             params: { eventSlug },
           })
         }
+        onAddParticipant={() =>
+          navigate({
+            to: "/admin/events/$eventSlug/add-participant",
+            params: { eventSlug },
+          })
+        }
       />
 
       {showScore && (

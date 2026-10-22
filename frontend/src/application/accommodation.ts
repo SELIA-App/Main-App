@@ -15,7 +15,10 @@ import type {
   EventHotelInput,
   HotelInput,
 } from "@/core/entities/accommodation";
-import type { OperationalParticipantLogistics } from "@/core/ports";
+import type {
+  DeskParticipantInput,
+  OperationalParticipantLogistics,
+} from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
@@ -358,6 +361,32 @@ export function useSetArrivalStatus(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
+  });
+}
+
+/** Read-only lookup of the sign-in account behind an exact e-mail or phone. */
+export function useLookupAccount(eventId: string) {
+  return useMutation({
+    mutationFn: (identifier: { email?: string; phone?: string }) =>
+      gateways.accommodation.lookupAccount(eventId, identifier),
+    onError: reportMutationError,
+  });
+}
+
+/** Staff register a participant on the spot, then refresh every list that shows them. */
+export function useCreateParticipant(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DeskParticipantInput) =>
+      gateways.accommodation.createParticipant(eventId, input),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) }),
+      ]),
     onError: reportMutationError,
   });
 }

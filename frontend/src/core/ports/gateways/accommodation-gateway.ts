@@ -1,3 +1,5 @@
+import type { ParticipationRole, RegistrationDto } from "@/core/entities";
+import type { RegistrationUpdate } from "./registration-gateway";
 import type {
   BusDto,
   BusInput,
@@ -17,6 +19,42 @@ import type {
   EscortCandidateDto,
   PaymentField,
 } from "@/core/entities/accommodation";
+
+/** What the desk form shows of a sign-in account found by exact e-mail or phone. */
+export type AccountLookupDto =
+  | { found: false }
+  | {
+      found: true;
+      subject: string;
+      profile: {
+        givenName: string | null;
+        middleName: string | null;
+        familyName: string | null;
+        birthdate: string | null;
+        gender: string | null;
+        email: string | null;
+        phone: string | null;
+      };
+    };
+
+/** Body of `POST /events/:eventId/participants` (staff register a participant). */
+export interface DeskParticipantInput {
+  identifier: { email?: string; phone?: string };
+  profile: {
+    givenName: string;
+    middleName: string;
+    familyName: string;
+    birthdate: string;
+    gender: "male" | "female";
+  };
+  form: RegistrationUpdate & { participationRole: ParticipationRole };
+  note?: string;
+  /** Needs `accommodation:arrivals` or `accommodation:admin`. */
+  markArrived?: boolean;
+  payment?: Partial<
+    Record<"accommodationStatus" | "transportAdvanceStatus", PaymentStatus | null>
+  >;
+}
 
 export interface AccommodationGateway {
   /** Регистратура, both bus screens, Участници and Всички данни: the one participant list (`GET /events/:eventId/participants`) in the former projection shape. */
@@ -107,6 +145,17 @@ export interface AccommodationGateway {
     registrationId: string,
     input: Partial<Record<PaymentField, PaymentStatus | null>>,
   ): Promise<Record<PaymentField, PaymentStatus | null>>;
+
+  /** Read-only: the account an exact e-mail or phone belongs to, if any. */
+  lookupAccount(
+    eventId: string,
+    identifier: { email?: string; phone?: string },
+  ): Promise<AccountLookupDto>;
+  /** Staff register a participant: finds or creates the account, confirmed registration. */
+  createParticipant(
+    eventId: string,
+    input: DeskParticipantInput,
+  ): Promise<{ registration: RegistrationDto; accountCreated: boolean }>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(

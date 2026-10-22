@@ -1,4 +1,5 @@
-import type { AccommodationGateway } from "@/core/ports";
+import type { AccommodationGateway, AccountLookupDto } from "@/core/ports";
+import type { RegistrationDto } from "@/core/entities";
 import type { HotelBoardDto, HotelDto } from "@/core/entities/accommodation";
 import { type ApiClient, unwrap } from "../apiClient";
 import { fetchParticipantList, toOperationalView } from "./participant-list";
@@ -311,6 +312,22 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           }),
         )
       ).payment;
+    },
+    async lookupAccount(eventId, identifier) {
+      return (await unwrap(
+        api.events[":eventId"].participants.lookup.$post({
+          param: { eventId },
+          json: identifier,
+        }),
+      )) as AccountLookupDto;
+    },
+    async createParticipant(eventId, input) {
+      return (await unwrap(
+        api.events[":eventId"].participants.$post({
+          param: { eventId },
+          json: input,
+        }),
+      )) as { registration: RegistrationDto; accountCreated: boolean };
     },
     async movePlacement(eventId, travelGroupId, input) {
       await unwrap(

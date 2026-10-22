@@ -52,6 +52,7 @@ import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePag
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
+import { AddParticipantPage } from "./pages/accommodation/AddParticipantPage";
 import { LogisticsLayout } from "./components/logistics/LogisticsLayout";
 import { AssignmentPage } from "./pages/logistics/AssignmentPage";
 import { BoardingPage } from "./pages/logistics/BoardingPage";
@@ -267,6 +268,13 @@ const eventOverviewRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "/",
   component: EventOverviewPage,
+});
+
+// Staff add a participant from the events participant list too.
+const eventAddParticipantRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="events" />,
 });
 
 const eventParticipantsRoute = createRoute({
@@ -564,6 +572,12 @@ const accommodationInBusRoute = createRoute({
   },
 });
 
+const accommodationAddParticipantRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="accommodation" />,
+});
+
 const accommodationRegistryRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "registry",
@@ -693,6 +707,7 @@ const routeTree = rootRoute.addChildren([
     eventScopeRoute.addChildren([
       eventOverviewRoute,
       eventParticipantsRoute,
+      eventAddParticipantRoute,
       eventAdmissionRoute,
       eventCategoriesRoute,
       eventScoringRoute,
@@ -717,6 +732,7 @@ const routeTree = rootRoute.addChildren([
       accommodationBusBoardingRoute,
       accommodationInBusRoute,
       accommodationRegistryRoute,
+      accommodationAddParticipantRoute,
       accommodationAllDataRoute,
       accommodationStatisticsRoute,
     ]),
