@@ -11,6 +11,7 @@ import {
   createPhaseFn,
   deletePhaseFn,
   listPhasesFn,
+  setCurrentPhaseFn,
   updatePhaseFn,
 } from "../../app/scoring/phaseFns";
 import {
@@ -41,7 +42,9 @@ import {
   eventScoringConfigSchema,
   juryAssignmentSchema,
   participantGroupSchema,
+  eventSchema,
   phaseSchema,
+  setCurrentPhaseBodySchema,
   registrationSchema,
   updateCriterionBodySchema,
   updatePhaseBodySchema,
@@ -211,6 +214,41 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             },
           );
           return c.body(null, 204);
+        },
+      )
+
+      .put(
+        "/events/:eventId/current-phase",
+        describeRoute({
+          tags: [T],
+          summary: "Set the event's current scoring phase",
+          description: `\`phaseId: null\` clears it ("no phase"). The phase must belong to the event. ${adminScope}`,
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("The event", "event", eventSchema),
+            400: errors[400](),
+            ...authErrors,
+            404: errors[404]("Event"),
+          },
+        }),
+        admin,
+        validateJson(setCurrentPhaseBodySchema, "Невалидна заявка"),
+        async (c) => {
+          const event = await setCurrentPhaseFn(
+            {
+              eventId: c.req.param("eventId"),
+              phaseId: c.req.valid("json").phaseId,
+            },
+            {
+              eventRepository: dependencies.eventRepository,
+              phaseRepository: dependencies.phaseRepository,
+            },
+          );
+          if (!event) {
+            return c.json({ message: "Състезанието не е намерено" }, 404);
+          }
+          return c.json({ event });
         },
       )
 

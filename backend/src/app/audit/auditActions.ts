@@ -259,6 +259,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   },
   "PATCH /criteria/:id": { module: "scoring", object: param("criterion", "id") },
   "DELETE /criteria/:id": { module: "scoring", object: param("criterion", "id") },
+  "PUT /events/:eventId/current-phase": {
+    module: "scoring",
+    object: param("event", "eventId"),
+  },
   "PUT /events/:eventId/scoring-config": {
     module: "scoring",
     object: bodyId("category", "categoryId"),

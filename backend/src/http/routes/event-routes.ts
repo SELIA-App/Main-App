@@ -236,10 +236,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           const { id } = c.req.valid("param");
           const event = await updateEventFn(
             { id, input: c.req.valid("json") },
-            {
-              eventRepository: dependencies.eventRepository,
-              phaseRepository: dependencies.phaseRepository,
-            },
+            { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
             return c.json({ message: "Състезанието не е намерено" }, 404);
