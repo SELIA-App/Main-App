@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useRememberRouteEvent } from "@/application/selectedEvent";
 import { useAuth } from "../hooks/useAuth";
@@ -32,6 +33,16 @@ export function ModuleShell() {
     links.some((link) => link.active) &&
     !isAccommodation;
 
+  // On the root element so portals (dialogs, menus) take the colour too.
+  const accent = links.find((link) => link.active)?.module.accent;
+  useEffect(() => {
+    if (!isBackoffice || !accent) return;
+    document.documentElement.dataset.accent = accent;
+    return () => {
+      delete document.documentElement.dataset.accent;
+    };
+  }, [isBackoffice, accent]);
+
   return (
     <div
       className={cn(
@@ -64,11 +75,12 @@ export function ModuleShell() {
                 key={module.id}
                 to={to}
                 aria-current={active ? "page" : undefined}
+                data-accent={module.accent}
                 className="group flex w-full flex-col items-center gap-1 px-1 text-[11px] font-medium text-sidebar-foreground"
               >
                 <span
                   className={cn(
-                    "flex size-10 items-center justify-center rounded-xl transition-colors group-hover:bg-sidebar-accent",
+                    "flex size-10 items-center justify-center rounded-xl text-primary/70 transition-colors group-hover:bg-sidebar-accent group-hover:text-primary",
                     active &&
                       "bg-sidebar-accent text-primary ring-1 ring-sidebar-border",
                   )}

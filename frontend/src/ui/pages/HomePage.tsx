@@ -2,7 +2,10 @@ import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ArrowRight, LogOut } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { getAccessibleBackofficeModules } from "@/ui/lib/backofficeModules";
+import {
+  getAccessibleBackofficeModules,
+  type BackofficeModule,
+} from "@/ui/lib/backofficeModules";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useMe } from "@/application/me";
 import { useSelectedEvent } from "@/application/selectedEvent";
@@ -70,6 +73,7 @@ export function HomePage() {
             title={module.label}
             description={module.description}
             icon={module.icon}
+            accent={module.accent}
           />
         ))}
       </div>
@@ -147,15 +151,18 @@ function ModuleCard({
   title,
   description,
   icon: Icon,
+  accent,
 }: {
   to: string;
   title: string;
   description: string;
   icon: LucideIcon;
+  accent: BackofficeModule["accent"];
 }) {
   return (
     <Link
       to={to}
+      data-accent={accent}
       className="group relative flex min-h-56 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-7 text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />

@@ -29,6 +29,8 @@ export type BackofficeModule = {
   shortLabel: string;
   description: string;
   icon: LucideIcon;
+  /** The module's colour: a `data-accent` value from `index.css`. */
+  accent: "blue" | "purple" | "green" | "amber" | "teal";
   /** Event-bound modules live under `/<module>/:eventSlug/…`. */
   eventBound: boolean;
   /** Holds any permission in the module (the dashboard card, the rail). */
@@ -53,6 +55,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     shortLabel: "Събития",
     description: "Настройка на събитието, участници, статистика и експорт.",
     icon: Trophy,
+    accent: "blue",
     eventBound: true,
     canAccess: canAccessEvents,
     entry: (eventSlug) => (eventSlug ? `/events/${eventSlug}` : "/events"),
@@ -64,6 +67,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     shortLabel: "Настаняване",
     description: "Хотели, групи, стаи и регистратура.",
     icon: BedDouble,
+    accent: "purple",
     eventBound: true,
     canAccess: canUseAccommodationDesks,
     entry: (eventSlug) =>
@@ -76,6 +80,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     shortLabel: "Логистика",
     description: "Автобуси, качване и кой е в автобуса.",
     icon: Bus,
+    accent: "green",
     eventBound: true,
     canAccess: canManageBoarding,
     entry: (eventSlug) => (eventSlug ? `/logistics/${eventSlug}` : "/logistics"),
@@ -87,6 +92,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     shortLabel: "Оценяване",
     description: "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
     icon: Gavel,
+    accent: "amber",
     eventBound: true,
     canAccess: canAccessScoring,
     entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}` : "/scoring"),
@@ -98,6 +104,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     shortLabel: "Система",
     description: "Училища, типове събития, хотели и празни акаунти.",
     icon: Settings2,
+    accent: "teal",
     eventBound: false,
     canAccess: canAdministerSystem,
     entry: () => "/system/schools",
