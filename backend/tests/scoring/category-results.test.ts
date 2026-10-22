@@ -4,6 +4,7 @@ import {
   getSubcategoryResultsFn,
   SubcategoryNotFoundError,
 } from "../../src/app/scoring/getCategoryResultsFn";
+import { ScoringAccessError } from "../../src/app/scoring/juryScoringFns";
 import type {
   CategoryRepository,
   Criterion,
@@ -12,6 +13,8 @@ import type {
   EventScoringConfigRepository,
   Event,
   EventRepository,
+  JuryAssignment,
+  JuryAssignmentRepository,
   Phase,
   PhaseRepository,
   Registration,
@@ -77,8 +80,13 @@ function makeDeps(opts: {
   currentPhaseId?: string | null;
   phases?: Phase[];
   topN?: number | null;
+  assignments?: Pick<JuryAssignment, "categoryId" | "subcategoryId" | "jurySubject">[];
 }) {
   return {
+    juryAssignmentRepository: {
+      listByJury: async (_eventId: string, jurySubject: string) =>
+        (opts.assignments ?? []).filter((a) => a.jurySubject === jurySubject),
+    } as unknown as JuryAssignmentRepository,
     registrationRepository: {
       listByEvent: async () => opts.registrations,
     } as unknown as RegistrationRepository,
@@ -235,5 +243,42 @@ describe("category results", () => {
         (participant) => participant.registrationId === "r3",
       )?.rank,
     ).toBeNull();
+  });
+
+  test("a juror reads only categories they have an assignment in", async () => {
+    const deps = makeDeps({
+      registrations: [reg("r1", "cat", null)],
+      criteria: [crit("cc1", null)],
+      scores: [],
+      subcategories: {
+        sub: { id: "sub", categoryId: "cat" } as unknown as Subcategory,
+      },
+      assignments: [
+        { jurySubject: "j1", categoryId: "cat", subcategoryId: "sub" },
+        { jurySubject: "j2", categoryId: "other", subcategoryId: null },
+      ],
+    });
+
+    // Assigned to a subcategory: that subcategory and the category's table.
+    await getSubcategoryResultsFn(
+      { eventId: "e1", subcategoryId: "sub", jurySubject: "j1" },
+      deps,
+    );
+    await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat", jurySubject: "j1" },
+      deps,
+    );
+    // Assigned elsewhere or nowhere: refused.
+    for (const jurySubject of ["j2", "nobody"]) {
+      await expect(
+        getCategoryResultsFn({ eventId: "e1", categoryId: "cat", jurySubject }, deps),
+      ).rejects.toBeInstanceOf(ScoringAccessError);
+      await expect(
+        getSubcategoryResultsFn(
+          { eventId: "e1", subcategoryId: "sub", jurySubject },
+          deps,
+        ),
+      ).rejects.toBeInstanceOf(ScoringAccessError);
+    }
   });
 });

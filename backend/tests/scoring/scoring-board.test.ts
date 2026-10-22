@@ -4,7 +4,6 @@ import {
   getScoringBoardFn,
   getScoringOverviewFn,
   markTurnedInByJuryFn,
-  pickScoringEvent,
 } from "../../src/app/scoring/scoringBoardFns";
 import {
   ScoreValidationError,
@@ -183,30 +182,12 @@ function makeDeps(opts: {
 }
 
 const juror = { subject: "j1", isAdmin: false, now: NOW };
-const admin = { subject: "boss", isAdmin: true, now: NOW };
-
-describe("pickScoringEvent", () => {
-  test("prefers the running event, earliest start first", () => {
-    const picked = pickScoringEvent(
-      [event("late", -1, 5), event("early", -3, 5), event("next", 2, 9)],
-      NOW,
-    );
-    expect(picked?.event.id).toBe("early");
-    expect(picked?.window).toBe("active");
-  });
-
-  test("falls back to the next event, then to the last one that ended", () => {
-    expect(
-      pickScoringEvent([event("old", -48, -40), event("next", 2, 9)], NOW),
-    ).toMatchObject({ event: { id: "next" }, window: "not_started" });
-    expect(
-      pickScoringEvent([event("older", -96, -90), event("old", -48, -40)], NOW),
-    ).toMatchObject({ event: { id: "old" }, window: "ended" });
-    expect(pickScoringEvent([], NOW)).toBeNull();
-  });
-});
+const admin = { subject: "boss", isAdmin: true, seesAll: true, now: NOW };
+const coordinator = { subject: "co", isAdmin: false, seesAll: true, now: NOW };
 
 describe("getScoringOverviewFn", () => {
+  const selected = { eventId: "e1" };
+
   test("a juror gets their assignments as tabs while the event runs", async () => {
     const { deps } = makeDeps({
       assignments: [
@@ -215,9 +196,9 @@ describe("getScoringOverviewFn", () => {
         assignment("j1", { id: "a3", subcategoryId: "s5" }),
       ],
     });
-    const overview = await getScoringOverviewFn(juror, deps);
+    const overview = await getScoringOverviewFn(selected, juror, deps);
     expect(overview.window).toBe("active");
-    expect(overview.event?.shortName).toBe("E1");
+    expect(overview.event.shortName).toBe("E1");
     expect(overview.scopes).toEqual([
       {
         categoryId: "cat",
@@ -234,18 +215,31 @@ describe("getScoringOverviewFn", () => {
     ]);
   });
 
-  test("a juror outside the event's run gets the reason and no tabs", async () => {
+  test("a juror may open an assigned event outside its run, with the window", async () => {
     const { deps } = makeDeps({
       events: [event("e1", 20, 30)],
       assignments: [assignment("j1")],
     });
-    const overview = await getScoringOverviewFn(juror, deps);
+    const overview = await getScoringOverviewFn(selected, juror, deps);
     expect(overview.window).toBe("not_started");
-    expect(overview.event?.id).toBe("e1");
-    expect(overview.scopes).toEqual([]);
+    expect(overview.event.id).toBe("e1");
+    expect(overview.scopes).toHaveLength(1);
   });
 
-  test("an organizer sees every category with criteria, even after the end", async () => {
+  test("a juror cannot open an event they are not assigned to", async () => {
+    const { deps } = makeDeps({
+      events: [event("e1", -1, 8), event("e2", -1, 8)],
+      assignments: [assignment("j1", { eventId: "e2" })],
+    });
+    await expect(
+      getScoringOverviewFn(selected, juror, deps),
+    ).rejects.toBeInstanceOf(ScoringAccessError);
+    await expect(
+      getScoringOverviewFn({ eventId: "nope" }, juror, deps),
+    ).rejects.toBeInstanceOf(ScoringAccessError);
+  });
+
+  test("an admin or coordinator sees every category with criteria, even after the end", async () => {
     const { deps } = makeDeps({
       events: [event("e1", -30, -20)],
       categories: [
@@ -253,14 +247,11 @@ describe("getScoringOverviewFn", () => {
         { id: "empty", name: "No criteria", eventId: "e1" },
       ] as Category[],
     });
-    const overview = await getScoringOverviewFn(admin, deps);
-    expect(overview.window).toBe("ended");
-    expect(overview.scopes.map((s) => s.categoryId)).toEqual(["cat"]);
-  });
-
-  test("no assignment means nothing to show", async () => {
-    const { deps } = makeDeps({});
-    expect((await getScoringOverviewFn(juror, deps)).window).toBe("none");
+    for (const viewer of [admin, coordinator]) {
+      const overview = await getScoringOverviewFn(selected, viewer, deps);
+      expect(overview.window).toBe("ended");
+      expect(overview.scopes.map((s) => s.categoryId)).toEqual(["cat"]);
+    }
   });
 });
 
@@ -333,14 +324,31 @@ describe("getScoringBoardFn", () => {
     expect(board.criteria.map((c) => c.id)).toEqual(["c2"]);
   });
 
-  test("a juror cannot open the board outside the event's run", async () => {
+  test("a juror opens the board outside the event's run but cannot score", async () => {
     const { deps } = makeDeps({
       events: [event("e1", -30, -20)],
+      registrations: [registration("r1")],
       assignments: [assignment("j1")],
+      scores: [score("j1", "r1", "c1", 7)],
     });
-    await expect(getScoringBoardFn(scope, juror, deps)).rejects.toBeInstanceOf(
-      ScoringWindowClosedError,
-    );
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.window).toBe("ended");
+    expect(board.canScore).toBe(false);
+    expect(board.participants[0].myScores).toEqual({ c1: 7 });
+  });
+
+  test("a coordinator sees every juror's scores but never scores", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1")],
+      assignments: [assignment("j1")],
+      scores: [score("j1", "r1", "c1", 6), score("j1", "r1", "c2", 8)],
+    });
+    const board = await getScoringBoardFn(scope, coordinator, deps);
+    expect(board.isAdmin).toBe(false);
+    expect(board.canScore).toBe(false);
+    expect(board.participants[0].myScores).toBeNull();
+    expect(board.participants[0].criteriaAverages).toEqual({ c1: 6, c2: 8 });
+    expect(board.participants[0].jurors).toHaveLength(1);
   });
 
   test("an organizer sees averages and every assigned juror, any time", async () => {

@@ -5,6 +5,7 @@ import {
   getSubcategoryResultsFn,
 } from "../../app/scoring/getCategoryResultsFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
+import { principalHasScopes, type Principal } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
@@ -18,7 +19,20 @@ import type { AppEnv } from "../types";
 
 /** Read scope for the results endpoints. */
 const readScope =
-  "Requires `scoring:admin`, `scoring:coordinator`, `scoring:jury` or `service:read-scores`.";
+  "Requires `scoring:admin`, `scoring:coordinator`, `service:read-scores`, or " +
+  "`scoring:jury` with a jury assignment in the category (403 otherwise).";
+
+/**
+ * The subject whose assignments gate the read: set only for a juror who holds
+ * none of the permissions that read every category.
+ */
+const restrictedJuror = (principal: Principal): string | undefined =>
+  principalHasScopes(principal, ["scoring:jury"]) &&
+  !principalHasScopes(principal, ["scoring:admin"]) &&
+  !principalHasScopes(principal, ["scoring:coordinator"]) &&
+  !principalHasScopes(principal, ["service:read-scores"])
+    ? principal.subject
+    : undefined;
 
 /**
  * Read-only scoring results: per-criterion averages, jury/external/total,
@@ -41,6 +55,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
     subcategoryRepository: dependencies.subcategoryRepository,
     eventRepository: dependencies.eventRepository,
     phaseRepository: dependencies.phaseRepository,
+    juryAssignmentRepository: dependencies.juryAssignmentRepository,
   };
 
   return new Hono<AppEnv>()
@@ -67,6 +82,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
           {
             eventId: c.req.param("eventId"),
             categoryId: c.req.param("categoryId"),
+            jurySubject: restrictedJuror(c.get("principal")),
           },
           resultsDeps,
         );
@@ -98,6 +114,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
           {
             eventId: c.req.param("eventId"),
             subcategoryId: c.req.param("subcategoryId"),
+            jurySubject: restrictedJuror(c.get("principal")),
           },
           resultsDeps,
         );

@@ -2,7 +2,6 @@ import type {
   CategoryRepository,
   Criterion,
   CriterionRepository,
-  Event,
   EventRepository,
   EventScoringConfigRepository,
   JuryAssignment,
@@ -27,7 +26,6 @@ import {
 } from "./juryScoringFns";
 import {
   assertScoringWindowOpen,
-  ScoringWindowClosedError,
   scoringWindowState,
   type ScoringWindowState,
 } from "./scoringWindow";
@@ -52,8 +50,13 @@ export type ScoringState = "todo" | "draft" | "finished";
 /** Who is looking: a jury member (by subject) and/or an organizer. */
 export interface ScoringViewer {
   subject: string;
-  /** `scoring:admin` — sees every category, every juror, and may correct scores. */
+  /** `scoring:admin` — may correct scores. */
   isAdmin: boolean;
+  /**
+   * `scoring:admin` or `scoring:coordinator` — sees every category and every
+   * juror's scores, at any time. Defaults to `isAdmin`.
+   */
+  seesAll?: boolean;
   now: Date;
 }
 
@@ -76,67 +79,34 @@ export interface ScoringBoardScope {
 }
 
 export interface ScoringOverview {
-  /** `none`: the viewer has no event to score at all. */
-  window: ScoringWindowState | "none";
-  event: ScoringEventSummary | null;
+  /** Where "now" falls in the event's run; jurors score only while `active`. */
+  window: ScoringWindowState;
+  event: ScoringEventSummary;
   isAdmin: boolean;
-  /** The tabs: the viewer's assignments, or every scored category for an admin. */
+  /** The tabs: the viewer's assignments, or every scored category for an admin or coordinator. */
   scopes: ScoringBoardScope[];
 }
 
+const seesAll = (viewer: ScoringViewer) => viewer.seesAll ?? viewer.isAdmin;
+
 /**
- * The event the module shows: the one running now (earliest start wins if
- * several overlap), else the next one to start, else the last one that ended.
- * Events without both dates are ignored.
+ * What the scoring module shows for the selected event. A juror may open any
+ * event they are assigned to, at any time; an admin or coordinator any event.
  */
-export function pickScoringEvent(
-  events: Event[],
-  now: Date,
-): { event: Event; window: ScoringWindowState } | null {
-  const dated = events.filter((e) => e.startsAt && e.endsAt);
-  const byStart = (a: Event, b: Event) =>
-    a.startsAt!.getTime() - b.startsAt!.getTime();
-
-  const active = dated
-    .filter((e) => scoringWindowState(e, now) === "active")
-    .sort(byStart);
-  if (active.length > 0) return { event: active[0], window: "active" };
-
-  const upcoming = dated
-    .filter((e) => scoringWindowState(e, now) === "not_started")
-    .sort(byStart);
-  if (upcoming.length > 0) return { event: upcoming[0], window: "not_started" };
-
-  const ended = dated
-    .filter((e) => scoringWindowState(e, now) === "ended")
-    .sort((a, b) => b.endsAt!.getTime() - a.endsAt!.getTime());
-  if (ended.length > 0) return { event: ended[0], window: "ended" };
-
-  return null;
-}
-
 export async function getScoringOverviewFn(
+  payload: { eventId: string },
   viewer: ScoringViewer,
   deps: Deps,
 ): Promise<ScoringOverview> {
-  const assignments = await deps.juryAssignmentRepository.listBySubject(
-    viewer.subject,
-  );
-  const events = viewer.isAdmin
-    ? await deps.eventRepository.getAll()
-    : (
-        await Promise.all(
-          [...new Set(assignments.map((a) => a.eventId))].map((id) =>
-            deps.eventRepository.get(id),
-          ),
-        )
-      ).filter((e): e is Event => e !== null);
-
-  const picked = pickScoringEvent(events, viewer.now);
-  if (!picked) {
-    return { window: "none", event: null, isAdmin: viewer.isAdmin, scopes: [] };
+  const event = await deps.eventRepository.get(payload.eventId);
+  if (!event) throw new ScoringAccessError();
+  const assignments = (
+    await deps.juryAssignmentRepository.listBySubject(viewer.subject)
+  ).filter((a) => a.eventId === event.id);
+  if (!seesAll(viewer) && assignments.length === 0) {
+    throw new ScoringAccessError();
   }
-  const { event, window } = picked;
+  const window = scoringWindowState(event, viewer.now);
   const currentPhase = event.currentPhaseId
     ? await deps.phaseRepository.get(event.currentPhaseId)
     : null;
@@ -150,7 +120,7 @@ export async function getScoringOverviewFn(
   };
 
   let scopes: ScoringBoardScope[] = [];
-  if (viewer.isAdmin) {
+  if (seesAll(viewer)) {
     const categories = await deps.categoryRepository.listByEvent(event.id);
     for (const category of categories) {
       const criteria = await deps.criterionRepository.listByEventCategory(
@@ -165,9 +135,9 @@ export async function getScoringOverviewFn(
         subcategoryName: null,
       });
     }
-  } else if (window === "active") {
+  } else {
     const seen = new Set<string>();
-    for (const a of assignments.filter((a) => a.eventId === event.id)) {
+    for (const a of assignments) {
       const key = `${a.categoryId}:${a.subcategoryId ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -237,7 +207,9 @@ export interface ScoringBoardParticipant {
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
   isAdmin: boolean;
-  /** The viewer has an assignment here, so may score (and mark work turned in). */
+  /** Where "now" falls in the event's run. */
+  window: ScoringWindowState;
+  /** The viewer has an assignment here and the event runs, so may score (and mark work turned in). */
   canScore: boolean;
   /** Column order: every jury criterion any listed participant uses. */
   criteria: ScoringBoardCriterion[];
@@ -311,8 +283,9 @@ const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
 /**
  * The scoring table for one scope (a category, or one of its subcategories):
  * every registered participant with code and first name, the viewer's own
- * scores, the jury averages and totals. Jurors see it only while the event
- * runs and only for a scope they are assigned to; organizers always, with
+ * scores, the jury averages and totals. Jurors
+ * open only a scope they are assigned to, at any time, but score only while
+ * the event runs; admins and coordinators see everything, always, with
  * per-criterion averages and every juror's scores.
  */
 export async function getScoringBoardFn(
@@ -331,15 +304,13 @@ export async function getScoringBoardFn(
   const myAssignments = (
     await deps.juryAssignmentRepository.listByJury(eventId, viewer.subject)
   ).filter((a) => a.categoryId === categoryId);
-  const canScore = myAssignments.some(
+  const assigned = myAssignments.some(
     (a) => a.subcategoryId === null || a.subcategoryId === subcategoryId,
   );
-  if (!viewer.isAdmin) {
-    if (!canScore) throw new ScoringAccessError();
-    if (scoringWindowState(event, viewer.now) !== "active") {
-      throw new ScoringWindowClosedError();
-    }
-  }
+  if (!seesAll(viewer) && !assigned) throw new ScoringAccessError();
+  const window = scoringWindowState(event, viewer.now);
+  // A juror may open the board any time but scores only while the event runs.
+  const canScore = assigned && window === "active";
 
   const category = await deps.categoryRepository.get(categoryId);
   const subcategory = subcategoryId
@@ -349,7 +320,7 @@ export async function getScoringBoardFn(
     eventId,
     categoryId,
   );
-  const eventAssignments = viewer.isAdmin
+  const eventAssignments = seesAll(viewer)
     ? await deps.juryAssignmentRepository.listByEvent(eventId)
     : [];
 
@@ -361,7 +332,7 @@ export async function getScoringBoardFn(
       r.categoryId === categoryId &&
       (subcategoryId === null || r.subcategoryId === subcategoryId) &&
       // A juror assigned to one subcategory sees only that subcategory.
-      (viewer.isAdmin ||
+      (seesAll(viewer) ||
         myAssignments.some((a) => covers(a, categoryId, r.subcategoryId))),
   );
 
@@ -435,7 +406,7 @@ export async function getScoringBoardFn(
       results.participants.map((p) => [p.registrationId, p]),
     );
 
-    const myCriteria = canScore
+    const myCriteria = assigned
       ? forAssignmentPhases(
           juryCriteria,
           myAssignments.filter((a) =>
@@ -444,7 +415,7 @@ export async function getScoringBoardFn(
         )
       : [];
     const myCriterionIds = myCriteria.map((c) => c.id);
-    const shownCriteria = viewer.isAdmin ? juryCriteria : myCriteria;
+    const shownCriteria = seesAll(viewer) ? juryCriteria : myCriteria;
     const allJuryIds = juryCriteria.map((c) => c.id);
     for (const c of shownCriteria) usedCriterionIds.add(c.id);
 
@@ -457,7 +428,7 @@ export async function getScoringBoardFn(
       let myScores: Record<string, number> | null = null;
       let myState: ScoringState | null = null;
       let myTotal: number | null = null;
-      if (canScore) {
+      if (assigned) {
         const mine = regScores.filter(
           (s) =>
             s.jurySubject === viewer.subject &&
@@ -469,7 +440,7 @@ export async function getScoringBoardFn(
       }
 
       let jurors: ScoringBoardJuror[] | null = null;
-      if (viewer.isAdmin) {
+      if (seesAll(viewer)) {
         const subjects = new Set<string>([
           ...eventAssignments
             .filter((a) => covers(a, categoryId, registration.subcategoryId))
@@ -490,7 +461,7 @@ export async function getScoringBoardFn(
         });
       }
 
-      const capacityIds = canScore && !viewer.isAdmin ? myCriterionIds : allJuryIds;
+      const capacityIds = assigned && !seesAll(viewer) ? myCriterionIds : allJuryIds;
       const finishedJurors = finishedJurorCount(regScores, capacityIds);
       shown.push({
         registration,
@@ -502,7 +473,7 @@ export async function getScoringBoardFn(
           myScores,
           myTotal,
           myState,
-          criteriaAverages: viewer.isAdmin ? result.criteriaAverages : null,
+          criteriaAverages: seesAll(viewer) ? result.criteriaAverages : null,
           juryTotal: result.juryTotal,
           externalTotal: result.externalTotal,
           total: result.total,
@@ -548,6 +519,7 @@ export async function getScoringBoardFn(
       subcategoryName: subcategory?.name ?? null,
     },
     isAdmin: viewer.isAdmin,
+    window,
     canScore,
     criteria: allCriteria
       .filter((c) => usedCriterionIds.has(c.id))

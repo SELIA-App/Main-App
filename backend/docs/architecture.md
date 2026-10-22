@@ -82,20 +82,23 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
-The scoring module (`/scoring` in the SPA) is driven by two reads.
-`GET /scoring/overview` picks the event: the one running now
-(`startsAt ≤ now ≤ endsAt`, earliest start if several overlap), else the next
-one, else the last that ended — with that window state, the event's short name
-and the tabs (a juror's assignments; every category with criteria for an
-scoring admin with `scoring:admin`). `GET /events/:eventId/scoring-board?categoryId=
+The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
+shared picker) is driven by two reads. `GET /scoring/overview?eventId=` takes
+the selected event — a juror may open any event they have a jury assignment in
+(403 otherwise), an admin or coordinator any event — and returns its window
+state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the
+tabs (a juror's assignments; every category with criteria for `scoring:admin` /
+`scoring:coordinator`). `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
 code and first name (Logto `givenName`), whether their work is turned in, the
 caller's own scores, the jury average total and the overall total; in a
-Top-N-only phase only the qualifiers. Organizers additionally get per-criterion
-averages and every assigned or scoring juror's values. Jurors may only read the
-board, write scores (`…/scores`, `…/scores/finish`) and mark work turned in
-(`POST /registrations/:registrationId/scoring/turn-in`) while the event runs
-(`ScoringWindowClosedError`, 409); a juror's finished scores are locked
+Top-N-only phase only the qualifiers. Admins and coordinators additionally get
+per-criterion averages and every assigned or scoring juror's values; a
+coordinator's board is read-only. A juror reads the board of their assigned
+scopes at any time (`window` and `canScore` tell the SPA whether it is
+read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
+turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
+event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
 (`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
 keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
@@ -103,7 +106,7 @@ keeping their draft/finished state, with `PUT
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
 authenticates the same Logto API-resource token and requires `scoring:jury`
-(a juror) or `scoring:admin` (who watches every participant).
+(a juror) or `scoring:admin` / `scoring:coordinator` (who watch every participant).
 The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
 signals among judges whose assignments overlap the participant's event,
 category/subcategory, and current phase — organizers get them all, with the
@@ -273,6 +276,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    write. Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
+   The category and subcategory results are open to `scoring:admin`,
+   `scoring:coordinator` and `service:read-scores` for every category, and to
+   `scoring:jury` only for categories they have a jury assignment in (403
+   `ScoringAccessError` otherwise).
    Results and CSV still include every turned-in participant, ordered with the
    frozen Top-N block first and all remaining eligible participants afterward.
    An event may also select a nullable `currentPhaseId`; this is an
@@ -312,12 +319,15 @@ participant projection includes both current and cancelled attempts.
 
 ### Certificates
 
-Two staff flags on the registration back the admin console's Сертификати screen
-(`/admin/events/:slug/certificates`): `certificateWritten` (the certificate has
-been written) and `handwrittenCertificate` (it must be written by hand). Both are
-set through the staff edit `PATCH /registrations/:id` (`events:admin`),
-like `attended`. The screen's rank column is read from the category results
-endpoint, so it also needs a results permission (`scoring:admin`, `scoring:coordinator`, `scoring:jury`).
+Two staff flags on the registration back the Сертификати page of the scoring
+module (`/scoring/:eventSlug/certificates`): `certificateWritten` (the
+certificate has been written) and `handwrittenCertificate` (it must be written
+by hand). Both are set through their own endpoint,
+`PATCH /registrations/:id/certificate` (`scoring:certificates` or
+`scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
+reads the flags, rank and laureate from the Certificates group of the
+participant list, where the server computes rank and laureate from the category
+results.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 

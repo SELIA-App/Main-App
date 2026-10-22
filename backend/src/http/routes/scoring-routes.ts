@@ -15,7 +15,13 @@ import {
   type ScoringViewer,
 } from "../../app/scoring/scoringBoardFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema, scoreSchema, scoreSubmitSchema } from "../../core";
+import {
+  type Principal,
+  principalHasScopes,
+  registrationSchema,
+  scoreSchema,
+  scoreSubmitSchema,
+} from "../../core";
 import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
@@ -43,9 +49,15 @@ const boardQuerySchema = z.object({
 const boardScope =
   "Requires `scoring:jury`, `scoring:coordinator` or `scoring:admin`.";
 
-const viewerOf = (principal: { subject: string; scopes: string[] }): ScoringViewer => ({
+const overviewQuerySchema = z.object({ eventId: z.uuid() });
+
+const viewerOf = (principal: Principal): ScoringViewer => ({
   subject: principal.subject,
-  isAdmin: principal.scopes.includes("scoring:admin"),
+  isAdmin: principalHasScopes(principal, ["scoring:admin"]),
+  // Coordinators watch every category and juror, read-only.
+  seesAll:
+    principalHasScopes(principal, ["scoring:admin"]) ||
+    principalHasScopes(principal, ["scoring:coordinator"]),
   now: new Date(),
 });
 
@@ -84,21 +96,25 @@ export function scoringRoutes(dependencies: ServerDependencies) {
       "/scoring/overview",
       describeRoute({
         tags: [Tags.scoring],
-        summary: "The scoring module's event and tabs",
+        summary: "The scoring module's tabs for the selected event",
         description:
-          "The event the scoring module is about (the one running now, else the " +
-          "next or the last one) with its window state, and the scopes the caller " +
-          `may open: their assignments, or every scored category for an organizer. ${boardScope}`,
+          "The selected event with its window state (jurors score only while it " +
+          "runs, but may open any event they are assigned to), and the scopes the " +
+          "caller may open: their assignments, or every scored category for an " +
+          `admin or coordinator. ${boardScope}`,
         security: bearer,
         responses: {
           200: jsonResponse("Scoring overview", scoringOverviewSchema),
+          400: errors[400]("Invalid query"),
           401: errors[401](),
-          403: errors[403](),
+          403: errors[403]("Not assigned to this event"),
         },
       }),
       requireAnyScope("scoring:jury", "scoring:coordinator", "scoring:admin"),
+      validateQuery(overviewQuerySchema, "Невалидни параметри"),
       async (c) => {
         const overview = await getScoringOverviewFn(
+          c.req.valid("query"),
           viewerOf(c.get("principal")),
           boardDeps,
         );
@@ -114,9 +130,10 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         description:
           "Code, first name, the caller's own scores, jury averages and totals for " +
           "every registered participant in the scope (Top-N qualifiers only in a " +
-          "Top-N-only phase). Jurors need an assignment to the scope and the event " +
-          "to be running; organizers also get per-criterion averages and every " +
-          `juror's scores. ${boardScope}`,
+          "Top-N-only phase). Jurors need an assignment to the scope; they may " +
+          "open it any time but `canScore` is true only while the event runs. " +
+          "Admins and coordinators (read-only) also get per-criterion averages " +
+          `and every juror's scores. ${boardScope}`,
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -124,7 +141,6 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           400: errors[400]("Invalid query"),
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
-          409: errors[409]("The event is not running"),
         },
       }),
       requireAnyScope("scoring:jury", "scoring:coordinator", "scoring:admin"),
