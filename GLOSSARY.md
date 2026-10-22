@@ -39,6 +39,10 @@ _Avoid_: Accommodation and logistics (as one module)
 The module for buses: which coaches run, who sits in which, and who has boarded.
 _Avoid_: Transport (as a module name)
 
+**Escort**:
+A staff member who rides one coach of an event, marks who boarded it and records its passengers' transport payment. A coach may have several escorts.
+_Avoid_: Driver, conductor, bus staff
+
 **Travel group**:
 Participants who travel and are housed together; the unit that placement puts into rooms.
 
