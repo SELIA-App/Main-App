@@ -79,5 +79,5 @@ _Avoid_: Team, observer
 ## Payment
 
 **Payment status**:
-Whether a participant has paid a part of their fees; accommodation and transport are separate parts and can be paid independently.
+Whether a participant has paid a part of their fees. The parts are accommodation, transport paid in advance and transport paid on the bus; each is recorded independently.
 _Avoid_: Payment info (that is who pays and how, not whether they paid)
