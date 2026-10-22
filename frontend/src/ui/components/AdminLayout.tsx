@@ -86,7 +86,7 @@ export function AdminLayout() {
     me.data ? (
       <BackofficeAccessScreen
         state="module-denied"
-        moduleId="admin"
+        moduleId="events"
         principal={me.data}
       />
     ) : (
