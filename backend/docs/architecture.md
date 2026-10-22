@@ -209,11 +209,27 @@ value, so a field's previous value is the previous entry for the same target.
   transactional.
 
 Read it via `GET /audit-log` (`system:admin`, or `events:admin` with an `eventId` filter), newest first, filterable by
-`eventId`, `registrationId`, `actorSubject`, `action` (`METHOD route`,
-repeatable — any of them matches) and a `from` (inclusive) / `to` (exclusive)
-period, paged with `before`. `GET /audit-log/actors` (same scope) lists the
-distinct actors (optionally of one `eventId`) for the actor filter. Actor
-names are resolved from Logto at read time, never stored.
+`eventId`, `noEvent=true` (entries that belong to no event: schools, event
+types, the hotel catalog), `module` (`events`, `system`, `accommodation`,
+`logistics`, `scoring`, `self_service`), `registrationId`, `actorSubject`,
+`action` (`METHOD route`, repeatable — any of them matches) and a `from`
+(inclusive) / `to` (exclusive) period, paged with `before`. `GET
+/audit-log/actors` (same scope) lists the distinct actors (optionally of one
+`eventId`) for the actor filter. The global view (no `eventId`) is
+`system:admin` only and is the SPA's `/system/history`; the per-event one
+shares its component.
+
+Everything a viewer needs to read an entry is resolved by the server at read
+time, never stored, and in batches per page (one query per kind of row, not per
+entry): the actor's name (from Logto), `eventName`, `module` and `objectName`.
+The catalog `app/audit/auditActions.ts` is the one place that maps every
+audited `METHOD route` to its module and to what it changed: a path parameter
+(`/schools/:id` → the school), an id in the body (`POST /events/:eventId/hotels`
+→ the catalog hotel), or a name typed into a create's body (`POST /schools` →
+`fullName`). A participant is shown as `code · name`, a room as `hotel · label`.
+A row deleted since (or a write with no single object, like an export or an
+import) has no `objectName`. A test fails when a mutating route is missing
+from the catalog, so a new route has to choose its module.
 
 ### Deletion Guards & Relational Integrity (409 Conflict)
 
