@@ -86,7 +86,9 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   ([ADR 0001](../../docs/adr/0001-permissions-per-module-function.md)); the
   full list lives in `src/core/permissions.ts`, and `requireScopes(...)` /
   `requireAnyScope(...)` only accept names from it. The shared event picker
-  (`GET /admin/events`) accepts any staff permission.
+  (`GET /admin/events`) accepts any staff permission; a caller whose only staff
+  permission is `scoring:jury` gets just the events they have a jury assignment
+  in.
 
 ### Accommodation & logistics: capability scoping, not row scoping
 

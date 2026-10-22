@@ -226,6 +226,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.
+   The shared staff event picker (`GET /admin/events`, any staff permission)
+   lists every event, except for a caller whose only staff permission is
+   `scoring:jury`: that juror gets just the events with a jury assignment for
+   them (`listEventsFn`).
    Deleting an unused phase also removes its phase-specific jury assignments so
    their scope cannot accidentally broaden to all phases.
    When the selected current phase is flagged `topNOnly`, only the tie-inclusive

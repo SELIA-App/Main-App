@@ -49,7 +49,7 @@ const deleteScope = "Requires `events:delete`.";
  *   - GET  /events/:eventId/categories    List categories for an event
  *
  * Staff event picker (any backoffice permission):
- *   - GET   /admin/events                 List all events (every status)
+ *   - GET   /admin/events                 List all events (every status); jury-only callers: assigned events
  *
  * Admin (events:admin):
  *   - POST  /events                       Create event (+ seed categories/subcategories/hotels/rooms)
@@ -147,7 +147,9 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "List all events",
           description:
-            "Admin catalog (every status), the shared event picker. Requires any backoffice permission.",
+            "Staff catalog (every status), the shared event picker. Requires any " +
+            "backoffice permission. A caller whose only staff permission is " +
+            "`scoring:jury` gets just the events with a jury assignment for them.",
           security: bearer,
           responses: {
             200: envelope("All events", "events", z.array(eventSchema)),
@@ -157,9 +159,13 @@ export function eventRoutes(dependencies: ServerDependencies) {
         }),
         requireAnyScope(...STAFF_PERMISSIONS),
         async (c) => {
-          const events = await listEventsFn({
-            eventRepository: dependencies.eventRepository,
-          });
+          const events = await listEventsFn(
+            {
+              eventRepository: dependencies.eventRepository,
+              juryAssignmentRepository: dependencies.juryAssignmentRepository,
+            },
+            c.get("principal"),
+          );
           return c.json({ events });
         },
       )
