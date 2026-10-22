@@ -179,6 +179,20 @@ accommodation projection (`GET /events/:eventId/accommodation/participants`)
 and the turn-in roster (`GET /events/:eventId/turn-ins`); the SPA's gateways
 adapt its rows to the shapes those screens read.
 
+Staff register a participant on the spot with `POST /events/:eventId/participants`
+(`createParticipantByStaffFn`; `events:admin` or any accommodation desk). The
+account is found by exact e-mail or phone (`POST …/participants/lookup`),
+otherwise created in Logto; an existing complete profile is never overwritten.
+The confirmed registration, the optional arrival and the two desk payment fields
+commit in one serializable transaction; arrival needs
+`accommodation:arrivals|admin` and each payment field its own permission, both
+checked before Logto is touched. A registration's status has its own route,
+`PATCH /registrations/:id/status` (`events:admin` or `accommodation:admin`); the
+form-field edit `PATCH /registrations/:id` is open to the three desks too
+(`attended` stays `events:admin`) and runs in a transaction because switching
+`transportationType` to `personal` deletes the coach assignment. No staff route
+changes phone or e-mail.
+
 Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto

@@ -15,7 +15,11 @@ import {
   getMyRegistrationFn,
   updateMyRegistrationFn,
 } from "../../app/registration/myRegistrationFns";
-import { updateRegistrationFn } from "../../app/registration/updateRegistrationFn";
+import {
+  assertMayEditFields,
+  setRegistrationStatusFn,
+  updateRegistrationFn,
+} from "../../app/registration/updateRegistrationFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   registrationFormSchema,
@@ -24,6 +28,7 @@ import {
   teacherSubjectSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
+  setRegistrationStatusSchema,
   adminCancelRegistrationSchema,
   cancelMyRegistrationSchema,
   isAtLeastAge,
@@ -62,6 +67,12 @@ import {
   requireUser,
 } from "../middleware/auth-middleware";
 import type { AppEnv } from "../types";
+
+const ACCOMMODATION_DESKS = [
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+] as const;
 
 async function registrationProfileError(
   dependencies: ServerDependencies,
@@ -416,9 +427,51 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         "/registrations/:id",
         describeRoute({
           tags: [Tags.registrations],
-          summary: "Admin-edit a registration",
+          summary: "Staff-edit a registration's form fields",
           description:
-            "Requires `events:admin`. Enrollment fields plus status and attendance. Work submission and the certificate flags have their own endpoints (`scoring:turn-in`, `scoring:certificates`).",
+            "Requires `events:admin` or an accommodation desk (`accommodation:admin`, " +
+            "`accommodation:rooms`, `accommodation:arrivals`). Enrollment fields; " +
+            "`attended` stays `events:admin` only (403); the certificate flags have their own write. " +
+            "Setting `transportationType` to `personal` also takes the participant off " +
+            "their coach. The status has its own route; phone and e-mail are never " +
+            "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
+          security: bearer,
+          parameters: [pathParam("id", "Registration id.")],
+          responses: {
+            200: envelope(
+              "Updated registration",
+              "registration",
+              registrationSchema,
+            ),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403]("Missing permission, or an `events:admin`-only field"),
+            404: errors[404]("Registration"),
+            409: errors[409]("Cancelled registrations cannot be edited"),
+          },
+        }),
+        requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),
+        validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
+        async (c) => {
+          const input = c.req.valid("json");
+          assertMayEditFields(input, c.get("principal").scopes);
+          const registration = await dependencies.unitOfWork.run((scope) =>
+            updateRegistrationFn({ id: c.req.param("id"), input }, scope),
+          );
+          if (!registration) {
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
+          }
+          return c.json({ registration });
+        },
+      )
+
+      .patch(
+        "/registrations/:id/status",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Confirm or waitlist a registration",
+          description:
+            "Requires `events:admin` or `accommodation:admin`. Cancellation has its own route.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -431,19 +484,15 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Registration"),
-            409: errors[409]("Cancelled registrations cannot be edited"),
+            409: errors[409]("Cancelled registrations cannot be changed"),
           },
         }),
-        requireScopes("events:admin"),
-        validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
+        requireAnyScope("events:admin", "accommodation:admin"),
+        validateJson(setRegistrationStatusSchema, "Невалиден статус"),
         async (c) => {
-          const registration = await updateRegistrationFn(
+          const registration = await setRegistrationStatusFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              transportOptionGroupRepository:
-                dependencies.transportOptionGroupRepository,
-            },
+            { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
@@ -469,12 +518,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration or participant"),
           },
         }),
-        requireAnyScope(
-          "events:admin",
-          "accommodation:admin",
-          "accommodation:rooms",
-          "accommodation:arrivals",
-        ),
+        requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),
         validateJson(
           patchProfileFieldsSchema.refine(
             (fields) => Object.keys(fields).length > 0,

@@ -231,6 +231,23 @@ export class PaymentFieldAccessError extends DomainError {
   }
 }
 
+/** Refuses the request when it sends a payment field outside the caller's permissions. */
+export function assertPaymentFieldsAllowed(
+  input: SetParticipantPaymentBody,
+  scopes: readonly string[],
+): void {
+  for (const field of Object.keys(PAYMENT_FIELD_PERMISSIONS) as (keyof SetParticipantPaymentBody)[]) {
+    if (
+      input[field] !== undefined &&
+      !PAYMENT_FIELD_PERMISSIONS[field].some((permission) =>
+        scopes.includes(permission),
+      )
+    ) {
+      throw new PaymentFieldAccessError();
+    }
+  }
+}
+
 /**
  * Records how a fee was settled. Fields are independent so the escort can set
  * transport paid on the bus without touching what the desks recorded, and each
@@ -251,16 +268,7 @@ export async function setParticipantPaymentFn(
     participantPaymentRepository: ParticipantPaymentRepository;
   },
 ): Promise<ParticipantPayment> {
-  for (const field of Object.keys(PAYMENT_FIELD_PERMISSIONS) as (keyof SetParticipantPaymentBody)[]) {
-    if (
-      payload.input[field] !== undefined &&
-      !PAYMENT_FIELD_PERMISSIONS[field].some((permission) =>
-        payload.scopes.includes(permission),
-      )
-    ) {
-      throw new PaymentFieldAccessError();
-    }
-  }
+  assertPaymentFieldsAllowed(payload.input, payload.scopes);
   await assertRegistrationInEvent(
     payload.eventId,
     payload.registrationId,

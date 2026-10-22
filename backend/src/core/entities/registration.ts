@@ -560,17 +560,24 @@ export const updateMyRegistrationSchema = registrationFormBaseSchema
   .superRefine(requireGrantSources);
 export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 
-/** Admin editing a registration: enrollment fields plus status/attendance (certificate flags have their own write). */
+/** Staff editing a registration: enrollment fields plus attendance (status and the certificate flags have their own writes). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
   .extend({
-    // Cancellation must go through its dedicated action so actor/reason/time
-    // are always captured and cancelled rows cannot be reactivated by editing.
-    status: z.enum(["confirmed", "waitlisted"]).optional(),
     attended: z.boolean().optional(),
   })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
+
+/**
+ * Confirm or waitlist a registration (`PATCH /registrations/:id/status`).
+ * Cancellation goes through its dedicated action so actor/reason/time are
+ * always captured and cancelled rows cannot be reactivated by editing.
+ */
+export const setRegistrationStatusSchema = z.object({
+  status: z.enum(["confirmed", "waitlisted"]),
+});
+export type SetRegistrationStatus = z.infer<typeof setRegistrationStatusSchema>;
 
 /** Dedicated work-submission toggle; guarded by the `scoring:turn-in` desk. */
 export const setTurnedInSchema = z.object({

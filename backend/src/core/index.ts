@@ -13,6 +13,7 @@ export * from "./entities/category";
 export * from "./entities/subcategory";
 export * from "./entities/school";
 export * from "./entities/registration";
+export * from "./entities/desk-participant";
 export * from "./entities/score";
 export * from "./entities/scoring/criterion";
 export * from "./entities/scoring/phase";
@@ -25,6 +26,7 @@ export * from "./entities/accommodation/index";
 export * from "./entities/audit";
 export * from "./entities/participant-list";
 export * from "./entities/birthdate";
+export * from "./entities/logto-phone";
 
 // Service Ports
 export * from "./ports/services/database-service";

@@ -19,6 +19,7 @@ import type {
   ParticipantRepository,
   Registration,
   RegistrationForm,
+  BusAssignmentRepository,
   RegistrationRepository,
   TransportOptionGroupRepository,
 } from "../../src/core";
@@ -376,6 +377,7 @@ describe("registration staff edits", () => {
       updateRegistrationFn(
         { id: "reg-1", input: { attended: true } },
         {
+          busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -392,8 +394,9 @@ describe("registration staff edits", () => {
 
     await expect(
       updateRegistrationFn(
-        { id: "reg-1", input: { status: "confirmed" } },
+        { id: "reg-1", input: { attended: true } },
         {
+          busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
