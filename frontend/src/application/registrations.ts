@@ -9,6 +9,7 @@ import type {
   AdminParticipantProfileUpdate,
   AdminRegistrationUpdate,
   CertificateUpdate,
+  RegistrationStatusUpdate,
   ExportParticipantsInput,
   RegistrationUpdate,
 } from "@/core/ports";
@@ -147,6 +148,18 @@ export function useParticipantRows(
     queryKey: qk.participantRows(eventId ?? ""),
     queryFn: () => gateways.registrations.listParticipantRows(eventId!),
     enabled: Boolean(eventId) && enabled,
+  });
+}
+
+/** Staff: confirm or waitlist a registration, then refresh the list. */
+export function useAdminSetRegistrationStatus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; status: RegistrationStatusUpdate }) =>
+      gateways.registrations.adminSetStatus(vars.id, vars.status),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
   });
 }
 

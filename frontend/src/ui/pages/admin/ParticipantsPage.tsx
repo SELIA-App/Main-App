@@ -20,6 +20,7 @@ import { unwrap } from "@/infrastructure/http/apiClient";
 import { canScore, useMe } from "@/application/me";
 import {
   useAdminCancelRegistration,
+  useAdminSetRegistrationStatus,
   useAdminUpdateRegistration,
   useAdminUpdateParticipantProfile,
   useEventParticipants,
@@ -153,6 +154,7 @@ export function ParticipantsPage() {
   });
   const jury = useJuryAssignments(eventId || undefined);
   const update = useAdminUpdateRegistration(eventId);
+  const setStatus = useAdminSetRegistrationStatus(eventId);
   const updateProfile = useAdminUpdateParticipantProfile(eventId);
   const cancel = useAdminCancelRegistration(eventId);
   const me = useMe();
@@ -369,7 +371,7 @@ export function ParticipantsPage() {
         }
         onClearFilter={() => updateSearch({ filter: undefined })}
         showScore={showScore}
-        updating={update.isPending}
+        updating={update.isPending || setStatus.isPending}
         onStatusChange={(id, status: RegistrationStatus) => {
           if (status === "cancelled_by_admin") {
             setCancellationId(id);
@@ -377,8 +379,8 @@ export function ParticipantsPage() {
           } else if (status === "cancelled_by_participant") {
             return;
           } else {
-            update.mutate(
-              { id, input: { status } },
+            setStatus.mutate(
+              { id, status },
               { onError, onSuccess: refreshParticipants },
             );
           }

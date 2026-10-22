@@ -103,6 +103,16 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
+    async adminSetStatus(id, status) {
+      return (
+        await unwrap(
+          api.registrations[":id"].status.$patch({
+            param: { id },
+            json: { status },
+          }),
+        )
+      ).registration;
+    },
     async adminUpdateProfile(id, input) {
       await unwrap(api.registrations[":id"].profile.$patch({ param: { id }, json: input }));
     },
