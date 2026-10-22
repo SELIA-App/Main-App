@@ -249,16 +249,14 @@ An escort with no coach for the selected event sees "Не сте разпред�
 
 ## 8. Implementation order (one branch, shipped together)
 
-1. Backend: new names, split `PATCH /registrations/:id`, the one participant
-   list with field groups (§4a, incl. server-side rank), jury-scoped results, `/ws/scoring`, `listJudgesFn`.
-2. Arrival merge migration.
-3. Frontend: scope predicates (`application/me.ts`,
-   `ui/components/accommodation/scopes.ts`), module picker, screen moves.
-4. Export field groups.
-5. Docs in the same change: `logto-setup.md` (scope table, roles, access
-   tiers), `architecture.md`, the `requireScopes("manage:events")` example in
-   `CLAUDE.md`, and mark this plan as done.
+The work is sliced into ten build tasks, by module and end to end, in
+[`docs/tasks/permissions-redesign/`](../../docs/tasks/permissions-redesign/README.md):
+the base (permission names, the one participant list, the backoffice shell),
+then Events, System, payments, Accommodation, Logistics and Scoring, then the
+docs sweep and rollout. Everything lands on one branch and ships together
+(§7). From `feat/mobile-bus-boarding` only desk registration, the legacy look
+of `/accommodation` and the parent-details dialog are carried over.
 
 ## 9. Not decided here
 
-- The remaining open questions live on the wayfinder map (`docs/wayfinder/permissions-redesign/`).
+- Nothing: every question on the wayfinder map (`docs/wayfinder/permissions-redesign/`) is decided or ruled out of scope (substitutions, Git Gate, subcategory labels).
