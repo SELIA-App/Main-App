@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
  * Selecting a column narrows the next; each column owns its own create/edit/
  * delete. The ownership hierarchy made spatial.
  */
-export function CatalogPage() {
+export function EventTypesPage() {
   const [typeId, setTypeId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
 

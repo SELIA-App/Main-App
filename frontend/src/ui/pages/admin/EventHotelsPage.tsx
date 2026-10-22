@@ -112,7 +112,7 @@ export function EventHotelsPage() {
           Хотелите за това състезание и капацитетът на всеки. Капацитетът е
           ограничение само за автоматичното разпределение — не спира
           регистрациите. Нови хотели се добавят в{" "}
-          <Link to="/admin/hotels" className="underline underline-offset-2">
+          <Link to="/system/hotels" className="underline underline-offset-2">
             справочника с хотели
           </Link>
           .
@@ -397,7 +397,7 @@ function EventHotelDialog({
               {catalog.isSuccess && available.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   Всички хотели от справочника вече са добавени.{" "}
-                  <Link to="/admin/hotels" className="underline underline-offset-2">
+                  <Link to="/system/hotels" className="underline underline-offset-2">
                     Добавете нов хотел
                   </Link>
                   .

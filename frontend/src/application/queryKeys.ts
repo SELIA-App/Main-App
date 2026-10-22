@@ -74,6 +74,8 @@ export const qk = {
     ["events", eventId, "export", "participants", "schema"] as const,
   auditLog: (filter: {
     eventId?: string;
+    noEvent?: boolean;
+    module?: string;
     registrationId?: string;
     actorSubject?: string;
     actions?: string[];
@@ -83,6 +85,8 @@ export const qk = {
     [
       "audit-log",
       filter.eventId ?? "all",
+      filter.noEvent ? "no-event" : "any",
+      filter.module ?? "all",
       filter.registrationId ?? "all",
       filter.actorSubject ?? "all",
       filter.actions?.join("|") ?? "all",
