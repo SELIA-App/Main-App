@@ -225,7 +225,9 @@ personal accounts give better audit trails, since every write is recorded in
 the audit log with the acting subject (see "Audit trail" in
 [architecture.md](./architecture.md)).
 
-Assign the roles in the Logto console. The mapping lives in Logto, not in code;
+`bun run logto:permissions` (`scripts/setup-logto-permissions.ts`) creates
+the permissions and these roles. Assign the roles in the Logto console. The
+mapping lives in Logto, not in code;
 the service checks permissions only, never role names.
 
 ### Permanent event deletion
@@ -272,7 +274,9 @@ backend and the SPA only know the new names, so the switch happens at once,
 between events:
 
 1. **API resource:** create every permission in §2.
-2. **Roles:** create the roles in §3.
+2. **Roles:** create the roles in §3. `bun run logto:permissions` does steps 1
+   and 2 and the M2M roles of step 4 (it only adds; it never moves users or
+   deletes anything).
 3. **Staff:** move every user from the old role to the new one — Organizer /
    Admin → Организатор; the event-deletion role → Организатор (изтриване);
    Hotel reception → Рецепция; Admissioner → Регистратура; Bus staff →
@@ -296,8 +300,14 @@ between events:
 ## 4. Applications
 
 - **Frontend SPA** (Phase 5): a Single-Page App application running the
-  Authorization Code + PKCE flow via the Logto SDK. Configure redirect URIs and
-  grant it access to the API resource + scopes. The backend never sees
+  Authorization Code + PKCE flow via the Logto SDK. It serves two apps on two
+  domains, the portal (`portal.…`) and the backoffice (`backoffice.…`) — see
+  `frontend/README.md` — so every origin gets its own `${origin}/callback`
+  and `${origin}/account/link-callback` redirect URI, post sign-out URI and
+  CORS origin: locally `http://portal.localhost:5180` and
+  `http://backoffice.localhost:5180` (plus `:3000` for the co-shipped image),
+  in production `https://portal.example.org` and `https://backoffice.example.org`.
+  Grant it access to the API resource + scopes. The backend never sees
   credentials.
 - **Machine-to-machine app** (this service): create a M2M application; put its id
   and secret in `LOGTO_M2M_CLIENT_ID`/`LOGTO_M2M_CLIENT_SECRET`. Grant it access

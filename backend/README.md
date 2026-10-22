@@ -94,6 +94,8 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 | `bun run db:generate` | Generate a Drizzle migration from the schema |
 | `bun run db:migrate` | Apply migrations (needs only `DATABASE_URL`); includes the school- and hotel-catalog seeds |
 | `bun run db:studio` | Open Drizzle Studio |
+| `bun run logto:setup` | Make Logto sign-up require a verified e-mail (sign-in experience) |
+| `bun run logto:permissions` | Create the permissions and roles of `docs/logto-setup.md` §2–§3 on the API resource (additive, idempotent) |
 | `bun test` | Run the test suite (uses `bun:test`) |
 
 ## Configuration
