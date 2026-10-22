@@ -4,7 +4,7 @@ import { setParticipantPaymentBodySchema } from "../../src/core";
 describe("setParticipantPaymentBodySchema", () => {
   test("one-way fares are transport-only", () => {
     expect(
-      setParticipantPaymentBodySchema.safeParse({ transportStatus: "paid_outbound" })
+      setParticipantPaymentBodySchema.safeParse({ transportOnBusStatus: "paid_outbound" })
         .success,
     ).toBe(true);
     const result = setParticipantPaymentBodySchema.safeParse({

@@ -39,6 +39,8 @@ const MAX_BODY_BYTES = 16_384;
 const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
   { method: "*", path: /^\/events\/:eventId\/registrations\/me$/ },
   { method: "*", path: /^\/me(\/|$)/ },
+  // A desk creating a participant: names, birthdate, e-mail and phone go to Logto.
+  { method: "POST", path: /^\/events\/:eventId\/participants$/ },
 ];
 
 /**
@@ -49,6 +51,11 @@ const NOT_AUDITED: { method: string; path: RegExp }[] = [
   {
     method: "POST",
     path: /^\/events\/:eventId\/accommodation\/placement-preview$/,
+  },
+  // A read-only account lookup by e-mail or phone.
+  {
+    method: "POST",
+    path: /^\/events\/:eventId\/participants\/lookup$/,
   },
 ];
 

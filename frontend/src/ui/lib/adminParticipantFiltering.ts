@@ -1,4 +1,4 @@
-import type { AdminParticipant } from "@/ui/pages/admin/views/AdminParticipantsView";
+import type { AdminParticipant } from "@/ui/pages/events/views/AdminParticipantsView";
 import { normalizeSearchText } from "./searchText.ts";
 
 export interface AdminParticipantFilters {

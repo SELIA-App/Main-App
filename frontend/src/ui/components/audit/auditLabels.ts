@@ -1,4 +1,4 @@
-import type { AuditEntryDto } from "@/core/entities";
+import type { AuditEntryDto, AuditModule } from "@/core/entities";
 
 /**
  * Human-readable Bulgarian action labels for audit trail entries.
@@ -47,6 +47,12 @@ export const ACTION_LABELS: Record<string, string> = {
     "Отказване на настаняване",
   "PATCH /events/:eventId/accommodation/placements/:travelGroupId":
     "Преместване на група в друг хотел",
+  "DELETE /events/:eventId/accommodation/placements/:travelGroupId":
+    "Премахване на настаняването на група",
+  "POST /events/:eventId/travel-groups/:travelGroupId/split":
+    "Разделяне на група за пътуване",
+  "POST /events/:eventId/hotels/copy-from/:sourceEventId":
+    "Копиране на хотели от друго събитие",
   "POST /events/:eventId/hotels": "Добавяне на хотел към събитие",
   "PATCH /events/:eventId/hotels/:eventHotelId":
     "Редактиране на хотел за събитие",
@@ -57,6 +63,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events/:eventId/buses": "Създаване на автобус",
   "PATCH /events/:eventId/buses/:busId": "Редактиране на автобус",
   "DELETE /events/:eventId/buses/:busId": "Изтриване на автобус",
+  "PUT /events/:eventId/buses/:busId/escorts":
+    "Промяна на придружителите на автобус",
   "POST /events/:eventId/transport-options": "Създаване на въпрос за транспорт",
   "PATCH /events/:eventId/transport-options/:groupId":
     "Редактиране на въпрос за транспорт",
@@ -91,11 +99,16 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events/:eventId/scoring/copy-from/:sourceEventId":
     "Копиране на конфигурация за оценяване",
   "PATCH /registrations/:id/turn-in": "Промяна на предадена работа",
+  "PATCH /registrations/:id/certificate": "Промяна на сертификат",
   "POST /events/:eventId/categories/:categoryId/participant-groups":
     "Създаване на отбор",
   "DELETE /participant-groups/:id": "Изтриване на отбор",
   "PATCH /registrations/:registrationId/participant-group":
     "Разпределяне на участник в отбор",
+
+  // --- Училища (Schools) ---
+  "POST /schools": "Създаване на училище",
+  "PATCH /schools/:id": "Редактиране на училище",
 
   // --- Събития, шаблони и категории (Events, Types, Categories) ---
   "POST /events": "Създаване на събитие",
@@ -115,6 +128,16 @@ export const ACTION_LABELS: Record<string, string> = {
   // --- Потребителски профил (User Profile) ---
   "PATCH /me/profile": "Попълване на личните данни",
   "PUT /me/teacher-subject": "Промяна на учебния предмет",
+};
+
+/** The module filter's options and the History's Модул column. */
+export const MODULE_LABELS: Record<AuditModule, string> = {
+  events: "Събития",
+  system: "Система",
+  accommodation: "Настаняване",
+  logistics: "Логистика",
+  scoring: "Оценяване",
+  self_service: "Участници (самообслужване)",
 };
 
 /**

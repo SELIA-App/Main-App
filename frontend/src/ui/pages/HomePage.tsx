@@ -1,10 +1,14 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ArrowRight, BedDouble, LogOut, Scale, ShieldCheck } from "lucide-react";
+import { ArrowRight, LogOut } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { getAccessibleBackofficeModules } from "@/ui/lib/backofficeModules";
+import {
+  getAccessibleBackofficeModules,
+  type BackofficeModule,
+} from "@/ui/lib/backofficeModules";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
 import { useMe } from "@/application/me";
+import { useSelectedEvent } from "@/application/selectedEvent";
 import { Logo } from "../components/Logo";
 import { Eyebrow, Lead } from "../components/ui/typography";
 import { useAuth } from "../hooks/useAuth";
@@ -14,7 +18,7 @@ export function HomePage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const me = useMe(isAuthenticated);
   const accessibleModules = getAccessibleBackofficeModules(me.data);
-  const accessibleModuleIds = new Set(accessibleModules.map(({ id }) => id));
+  const selected = useSelectedEvent(isAuthenticated && accessibleModules.length > 0);
 
   if (isAuthLoading) {
     return <AccessHomeFrame><BackofficeAccessScreen state="loading" contained /></AccessHomeFrame>;
@@ -47,40 +51,31 @@ export function HomePage() {
     return <AccessHomeFrame><BackofficeAccessScreen state="no-access" contained /></AccessHomeFrame>;
   }
 
+  // One module only: skip the dashboard and open it. An event-bound module
+  // shows the shared picker, which selects the only allowed event itself.
+  if (accessibleModules.length === 1) {
+    const [module] = accessibleModules;
+    return (
+      <Navigate
+        to={module.entry(module.eventBound ? selected.slug : undefined)}
+        replace
+      />
+    );
+  }
+
   return (
     <HomeFrame>
-      <div className={`grid gap-5 ${accessibleModules.length === 1 ? "mx-auto w-full max-w-2xl" : "md:grid-cols-2"}`}>
-        {accessibleModuleIds.has("scoring") ? (
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {accessibleModules.map((module) => (
           <ModuleCard
-            to="/scoring"
-            title="Оценяване"
-            description="Оперативната конзола за оценяване на участниците."
-            icon={Scale}
-            tone="blue"
-            action="Отвори модула"
+            key={module.id}
+            to={module.entry(module.eventBound ? selected.slug : undefined)}
+            title={module.label}
+            description={module.description}
+            icon={module.icon}
+            accent={module.accent}
           />
-        ) : null}
-        {accessibleModuleIds.has("admin") ? (
-          <ModuleCard
-            to="/admin"
-            title="Административен панел"
-            description="Събития, категории, участници и настройки за организаторите."
-            icon={ShieldCheck}
-            tone="dark"
-            action="Отвори конзолата"
-          />
-        ) : null}
-        {accessibleModuleIds.has("accommodation") ? (
-          <ModuleCard
-            to="/accommodation"
-            title="Настаняване и логистика"
-            description="Регистратура, автобуси, хотели, групи и стаи за оперативния екип."
-            icon={BedDouble}
-            tone="green"
-            action="Отвори модула"
-            wide={accessibleModules.length === 3}
-          />
-        ) : null}
+        ))}
       </div>
     </HomeFrame>
   );
@@ -156,63 +151,34 @@ function ModuleCard({
   title,
   description,
   icon: Icon,
-  tone,
-  action,
-  wide = false,
+  accent,
 }: {
-  to: "/scoring" | "/admin" | "/accommodation";
+  to: string;
   title: string;
   description: string;
   icon: LucideIcon;
-  tone: "blue" | "dark" | "green";
-  action: string;
-  wide?: boolean;
+  accent: BackofficeModule["accent"];
 }) {
-  const dark = tone === "dark";
   return (
     <Link
       to={to}
-      data-accent={tone === "green" ? "green" : undefined}
-      className={`group relative flex min-h-64 flex-col overflow-hidden rounded-2xl border p-7 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-        dark
-          ? "border-transparent bg-[#12100e] text-white/70"
-          : "border-border/80 bg-card text-card-foreground"
-      } ${wide ? "md:col-span-2 sm:flex-row sm:items-center sm:gap-8" : ""}`}
+      data-accent={accent}
+      className="group relative flex min-h-56 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-7 text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <span
-        className={`absolute inset-x-0 top-0 h-1.5 ${
-          dark ? "bg-destructive" : "bg-primary"
-        }`}
-      />
-      <span
-        className={`flex size-14 shrink-0 items-center justify-center rounded-2xl ${
-          dark ? "bg-white/10 text-white" : "bg-accent text-primary"
-        }`}
-      >
+      <span className="absolute inset-x-0 top-0 h-1.5 bg-primary" />
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-primary">
         <Icon className="size-7" aria-hidden="true" />
       </span>
-      <div className="mt-5 flex flex-1 flex-col sm:mt-0">
-        <h2
-          className={`text-2xl font-bold tracking-tight ${
-            dark ? "text-white" : "text-foreground"
-          }`}
-        >
+      <div className="mt-5 flex flex-1 flex-col">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">
           {title}
         </h2>
-        <p
-          className={`mt-2 flex-1 text-sm leading-relaxed ${
-            dark ? "text-white/60" : "text-muted-foreground"
-          }`}
-        >
+        <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
           {description}
         </p>
       </div>
-      <span
-        className={`mt-6 inline-flex shrink-0 items-center gap-2 font-semibold ${
-          dark ? "text-white" : "text-primary"
-        } ${wide ? "sm:mt-0" : ""}`}
-      >
-        {action}
+      <span className="mt-6 inline-flex shrink-0 items-center gap-2 font-semibold text-primary">
+        Отвори модула
         <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
       </span>
     </Link>

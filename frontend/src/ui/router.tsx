@@ -1,4 +1,3 @@
-import { CertificatesPage } from './pages/admin/CertificatesPage';
 import {
   createRootRoute,
   createRoute,
@@ -6,9 +5,9 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
-import { AdminLayout } from "./components/AdminLayout";
 import { ModuleShell } from "./components/ModuleRail";
-import { EventScopeLayout } from "./components/admin/EventScopeLayout";
+import { EventScopeLayout } from "./components/events/EventScopeLayout";
+import { EventsLayout } from "./components/events/EventsLayout";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -16,41 +15,48 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
 import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
-import { EventsPage } from "./pages/admin/EventsPage";
-import { CatalogPage } from "./pages/admin/CatalogPage";
-import { EmptyAccountsPage } from "./pages/admin/EmptyAccountsPage";
-import { SchoolsPage } from "./pages/admin/SchoolsPage";
-import { HotelsPage } from "./pages/admin/HotelsPage";
-import { EventOverviewPage } from "./pages/admin/EventOverviewPage";
-import { ParticipantsPage } from "./pages/admin/ParticipantsPage";
+import { EventsPage } from "./pages/events/EventsPage";
+import { SystemLayout } from "./components/SystemLayout";
+import { EventTypesPage } from "./pages/system/EventTypesPage";
+import { EmptyAccountsPage } from "./pages/system/EmptyAccountsPage";
+import { SchoolsPage } from "./pages/system/SchoolsPage";
+import { HotelsPage } from "./pages/system/HotelsPage";
+import { HistoryPage } from "./pages/system/HistoryPage";
+import { EventOverviewPage } from "./pages/events/EventOverviewPage";
+import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
-import { AdmissionPage } from "./pages/admin/AdmissionPage";
-import { AuditLogPage } from "./pages/admin/AuditLogPage";
-import { EventCategoriesPage } from "./pages/admin/EventCategoriesPage";
-import { EventScoringPage } from "./pages/admin/EventScoringPage";
-import { TurnInPage } from "./pages/admin/TurnInPage";
-import { JuryAssignmentsPage } from "./pages/admin/JuryAssignmentsPage";
-import { ResultsPage } from "./pages/admin/ResultsPage";
-import { EventSettingsPage } from "./pages/admin/EventSettingsPage";
-import { EventTransportPage } from "./pages/admin/EventTransportPage";
-import { EventHotelsPage } from "./pages/admin/EventHotelsPage";
-import { EventExportsPage } from "./pages/admin/EventExportsPage";
-import { EventStatisticsPage } from "./pages/admin/EventStatisticsPage";
-import { JudgeScoringPage } from "./pages/JudgeScoringPage";
+import { EventHistoryPage } from "./pages/events/EventHistoryPage";
+import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
+import { CertificatesPage } from "./pages/scoring/CertificatesPage";
+import { GroupsPage } from "./pages/scoring/GroupsPage";
+import { JuryPage } from "./pages/scoring/JuryPage";
+import { RankingPage } from "./pages/scoring/RankingPage";
+import { SetupPage } from "./pages/scoring/SetupPage";
+import { TurnInPage } from "./pages/scoring/TurnInPage";
+import { EventSettingsPage } from "./pages/events/EventSettingsPage";
+import { EventTransportPage } from "./pages/events/EventTransportPage";
+import { EventExportsPage } from "./pages/events/EventExportsPage";
+import { EventStatisticsPage } from "./pages/events/EventStatisticsPage";
+import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
-import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
+import { EventPickerScreen } from "./components/EventPickerScreen";
+import { ModuleEventPickerPage } from "./pages/ModuleEventPickerPage";
+import { canSeeAccommodation } from "./components/accommodation/scopes";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
 import { RegistryPage } from "./pages/accommodation/RegistryPage";
-import { BusBoardingPage } from "./pages/accommodation/BusBoardingPage";
-import { InBusPage } from "./pages/accommodation/InBusPage";
-import { AllDataPage } from "./pages/accommodation/AllDataPage";
-import { StatisticsPage } from "./pages/accommodation/StatisticsPage";
+import { AddParticipantPage } from "./pages/accommodation/AddParticipantPage";
+import { EventHotelsPage } from "./pages/accommodation/EventHotelsPage";
+import { LogisticsLayout } from "./components/logistics/LogisticsLayout";
+import { AssignmentPage } from "./pages/logistics/AssignmentPage";
+import { BoardingPage } from "./pages/logistics/BoardingPage";
+import { BusesPage } from "./pages/logistics/BusesPage";
+import { InBusPage } from "./pages/logistics/InBusPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
@@ -85,8 +91,11 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
       allowedPaths: [
         ...GLOBAL_PATHS,
         /^\/$/,
+        /^\/events(\/|$)/,
         /^\/admin(\/|$)/,
+        /^\/system(\/|$)/,
         /^\/accommodation(\/|$)/,
+        /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
       ],
       forbiddenPathFallback: "/",
@@ -97,7 +106,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Each flow renders its own shell (RegistrationLayout / AdminLayout / launcher);
+// Each flow renders its own shell (RegistrationLayout / a module layout / launcher);
 // the root only adds the staff module rail, mounted once so it never remounts.
 const rootRoute = createRootRoute({
   component: ModuleShell,
@@ -158,51 +167,212 @@ const registrationDetailRoute = createRoute({
   component: RegistrationDetailPage,
 });
 
-// Admin console: a layout route (sidebar + gate) with child pages. The console
-// is scope-based — the landing is the event picker, and per-event work lives
-// under /admin/events/$eventSlug/*.
+// `/admin` was the admin console; its pages moved to the Events module
+// (`/events`), the System module and the accommodation Registry. The old URLs
+// only redirect.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
-  component: AdminLayout,
+  component: Outlet,
 });
 
-// Landing: pick (or create) an event to work in.
 const adminIndexRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/",
-  component: EventsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/events", replace: true });
+  },
 });
 
-// Global defaults/templates shared across events.
-const adminCatalogRoute = createRoute({
+// The pages that moved to /system keep answering on their old URLs.
+const redirectToSystem = (
+  path: string,
+  to:
+    | "/system/schools"
+    | "/system/event-types"
+    | "/system/hotels"
+    | "/system/empty-accounts"
+    | "/system/history",
+) =>
+  createRoute({
+    getParentRoute: () => adminRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to, replace: true });
+    },
+  });
+
+const adminCatalogRoute = redirectToSystem("catalog", "/system/event-types");
+const adminEmptyAccountsRoute = redirectToSystem(
+  "empty-accounts",
+  "/system/empty-accounts",
+);
+const adminSchoolsRoute = redirectToSystem("schools", "/system/schools");
+const adminHotelsRoute = redirectToSystem("hotels", "/system/hotels");
+const adminAuditLogRoute = redirectToSystem("audit-log", "/system/history");
+
+// The old per-event URLs (`/admin/events/:slug/*`) forward to the module that
+// now owns the page.
+const adminEventRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "catalog",
-  component: CatalogPage,
+  path: "events/$eventSlug",
+  component: Outlet,
 });
 
-const adminEmptyAccountsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "empty-accounts",
-  component: EmptyAccountsPage,
+const legacyEventRedirect = (
+  path: string,
+  to:
+    | "/events/$eventSlug"
+    | "/events/$eventSlug/participants"
+    | "/events/$eventSlug/add-participant"
+    | "/events/$eventSlug/categories"
+    | "/events/$eventSlug/transport"
+    | "/events/$eventSlug/statistics"
+    | "/events/$eventSlug/export"
+    | "/events/$eventSlug/history"
+    | "/events/$eventSlug/settings"
+    | "/accommodation/$eventSlug/registry"
+    | "/accommodation/$eventSlug/hotels"
+    | "/scoring/$eventSlug/setup"
+    | "/scoring/$eventSlug/jury"
+    | "/scoring/$eventSlug/ranking"
+    | "/scoring/$eventSlug/certificates",
+) =>
+  createRoute({
+    getParentRoute: () => adminEventRoute,
+    path,
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to,
+        params: { eventSlug: params.eventSlug },
+        replace: true,
+      });
+    },
+  });
+
+const adminEventIndexRoute = legacyEventRedirect("/", "/events/$eventSlug");
+const adminEventParticipantsRoute = legacyEventRedirect(
+  "participants",
+  "/events/$eventSlug/participants",
+);
+const adminEventAddParticipantRoute = legacyEventRedirect(
+  "add-participant",
+  "/events/$eventSlug/add-participant",
+);
+const adminEventAdmissionRoute = legacyEventRedirect(
+  "admission",
+  "/accommodation/$eventSlug/registry",
+);
+const adminEventCategoriesRoute = legacyEventRedirect(
+  "categories",
+  "/events/$eventSlug/categories",
+);
+const adminEventTransportRoute = legacyEventRedirect(
+  "transport",
+  "/events/$eventSlug/transport",
+);
+const adminEventHotelsRoute = legacyEventRedirect(
+  "hotels",
+  "/accommodation/$eventSlug/hotels",
+);
+const adminEventStatisticsRoute = legacyEventRedirect(
+  "statistics",
+  "/events/$eventSlug/statistics",
+);
+const adminEventExportsRoute = legacyEventRedirect(
+  "exports",
+  "/events/$eventSlug/export",
+);
+const adminEventAuditLogRoute = legacyEventRedirect(
+  "audit-log",
+  "/events/$eventSlug/history",
+);
+const adminEventSettingsRoute = legacyEventRedirect(
+  "settings",
+  "/events/$eventSlug/settings",
+);
+// The scoring tabs moved into the Scoring module.
+const adminEventScoringRoute = legacyEventRedirect(
+  "scoring",
+  "/scoring/$eventSlug/setup",
+);
+const adminEventJuryRoute = legacyEventRedirect(
+  "jury",
+  "/scoring/$eventSlug/jury",
+);
+const adminEventResultsRoute = legacyEventRedirect(
+  "results",
+  "/scoring/$eventSlug/ranking",
+);
+const adminEventCertificatesRoute = legacyEventRedirect(
+  "certificates",
+  "/scoring/$eventSlug/certificates",
+);
+
+// System module: setup that belongs to no event (`system:admin`).
+const systemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/system",
+  component: SystemLayout,
 });
 
-const adminSchoolsRoute = createRoute({
-  getParentRoute: () => adminRoute,
+const systemIndexRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/system/schools", replace: true });
+  },
+});
+
+const systemSchoolsRoute = createRoute({
+  getParentRoute: () => systemRoute,
   path: "schools",
   component: SchoolsPage,
 });
 
-const adminHotelsRoute = createRoute({
-  getParentRoute: () => adminRoute,
+// Event types and their template categories (global defaults for new events).
+const systemEventTypesRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "event-types",
+  component: EventTypesPage,
+});
+
+const systemHotelsRoute = createRoute({
+  getParentRoute: () => systemRoute,
   path: "hotels",
   component: HotelsPage,
 });
 
-// Event scope: everything below is bound to one event.
+const systemEmptyAccountsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "empty-accounts",
+  component: EmptyAccountsPage,
+});
+
+// The audit trail across every event (and the writes that belong to none).
+const systemHistoryRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "history",
+  component: HistoryPage,
+});
+
+// Events module (`events:admin`; `events:delete` for the danger zone): the
+// events list, and everything bound to one event below it.
+const eventsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events",
+  component: EventsLayout,
+});
+
+const eventsIndexRoute = createRoute({
+  getParentRoute: () => eventsRoute,
+  path: "/",
+  component: EventsPage,
+});
+
 const eventScopeRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "events/$eventSlug",
+  getParentRoute: () => eventsRoute,
+  path: "$eventSlug",
   component: EventScopeLayout,
 });
 
@@ -210,6 +380,13 @@ const eventOverviewRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "/",
   component: EventOverviewPage,
+});
+
+// Staff add a participant from the events participant list too.
+const eventAddParticipantRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="events" />,
 });
 
 const eventParticipantsRoute = createRoute({
@@ -233,52 +410,16 @@ const eventParticipantsRoute = createRoute({
   }),
 });
 
-const eventAdmissionRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "admission",
-  component: AdmissionPage,
-});
-
 const eventCategoriesRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "categories",
   component: EventCategoriesPage,
 });
 
-const eventScoringRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "scoring",
-  component: EventScoringPage,
-});
-
-const eventJuryRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "jury",
-  component: JuryAssignmentsPage,
-});
-
-const eventResultsRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "results",
-  component: ResultsPage,
-});
-
-const eventCertificatesRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: 'certificates',
-  component: CertificatesPage
-});
-
 const eventTransportRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "transport",
   component: EventTransportPage,
-});
-
-const eventHotelsRoute = createRoute({
-  getParentRoute: () => eventScopeRoute,
-  path: "hotels",
-  component: EventHotelsPage,
 });
 
 const eventStatisticsRoute = createRoute({
@@ -289,15 +430,14 @@ const eventStatisticsRoute = createRoute({
 
 const eventExportsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "exports",
+  path: "export",
   component: EventExportsPage,
 });
 
-// Audit trail of write requests; gated on read:audit inside the page.
-const eventAuditLogRoute = createRoute({
+const eventHistoryRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
-  path: "audit-log",
-  component: AuditLogPage,
+  path: "history",
+  component: EventHistoryPage,
 });
 
 const eventSettingsRoute = createRoute({
@@ -313,17 +453,60 @@ const scoringRoute = createRoute({
   component: ScoringLayout,
 });
 
-const judgeScoringRoute = createRoute({
+// `/scoring` is the shared event picker; the pages live under the event.
+const scoringIndexRoute = createRoute({
   getParentRoute: () => scoringRoute,
   path: "/",
-  component: JudgeScoringPage,
+  component: () => <EventPickerScreen moduleId="scoring" />,
+});
+
+const scoringEventRoute = createRoute({
+  getParentRoute: () => scoringRoute,
+  path: "$eventSlug",
+  component: Outlet,
+});
+
+const scoringBoardRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "/",
+  component: ScoringBoardPage,
   validateSearch: validateScoringSearch,
 });
 
+const scoringRankingRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "ranking",
+  component: RankingPage,
+});
+
 const turnInRoute = createRoute({
-  getParentRoute: () => scoringRoute,
+  getParentRoute: () => scoringEventRoute,
   path: "turn-in",
   component: TurnInPage,
+});
+
+const scoringGroupsRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "groups",
+  component: GroupsPage,
+});
+
+const scoringCertificatesRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "certificates",
+  component: CertificatesPage,
+});
+
+const scoringSetupRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "setup",
+  component: SetupPage,
+});
+
+const scoringJuryRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "jury",
+  component: JuryPage,
 });
 
 // Self-service account management (linked social accounts). Top-level; the page
@@ -369,10 +552,24 @@ const accommodationRoute = createRoute({
   component: Outlet,
 });
 
+// The shared event picker; `?pick` lists the events even with one remembered
+// (the top bar's "change event").
 const accommodationIndexRoute = createRoute({
   getParentRoute: () => accommodationRoute,
   path: "/",
-  component: EventPickerPage,
+  component: function AccommodationEventPicker() {
+    const { pick } = accommodationIndexRoute.useSearch();
+    return (
+      <ModuleEventPickerPage
+        moduleId="accommodation"
+        canEnter={canSeeAccommodation}
+        forcePick={pick}
+      />
+    );
+  },
+  validateSearch: (search: Record<string, unknown>): { pick?: boolean } => ({
+    pick: search.pick === true || search.pick === "true" ? true : undefined,
+  }),
 });
 
 const accommodationEventRoute = createRoute({
@@ -418,13 +615,38 @@ const accommodationRoomsRoute = createRoute({
 const accommodationBusBoardingRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "bus-boarding",
-  component: BusBoardingPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/logistics/$eventSlug/boarding",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationInBusRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "in-bus",
-  component: InBusPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/logistics/$eventSlug/in-bus",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
+});
+
+const accommodationAddParticipantRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "add-participant",
+  component: () => <AddParticipantPage context="accommodation" />,
+});
+
+// The event's hotel inventory (`accommodation:admin`); a link in the nav.
+const accommodationEventHotelsRoute = createRoute({
+  getParentRoute: () => accommodationEventRoute,
+  path: "hotels",
+  component: EventHotelsPage,
 });
 
 const accommodationRegistryRoute = createRoute({
@@ -433,16 +655,80 @@ const accommodationRegistryRoute = createRoute({
   component: RegistryPage,
 });
 
+// All data is an export preset and statistics live in /events; old links land
+// on the module home.
 const accommodationAllDataRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "all-data",
-  component: AllDataPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const accommodationStatisticsRoute = createRoute({
   getParentRoute: () => accommodationEventRoute,
   path: "statistics",
-  component: StatisticsPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
+});
+
+// Logistics: the shared picker, then the module's pages under the event.
+const logisticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/logistics",
+  component: Outlet,
+});
+
+const logisticsIndexRoute = createRoute({
+  getParentRoute: () => logisticsRoute,
+  path: "/",
+  component: () => <ModuleEventPickerPage moduleId="logistics" />,
+});
+
+const logisticsEventRoute = createRoute({
+  getParentRoute: () => logisticsRoute,
+  path: "$eventSlug",
+  component: LogisticsLayout,
+});
+
+// The layout forwards the bare `/logistics/:slug` to the caller's first page.
+const logisticsEventIndexRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "/",
+  component: () => null,
+});
+
+const logisticsBusesRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "buses",
+  component: BusesPage,
+});
+
+const logisticsAssignmentRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "assignment",
+  component: AssignmentPage,
+});
+
+const logisticsBoardingRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "boarding",
+  component: BoardingPage,
+});
+
+const logisticsInBusRoute = createRoute({
+  getParentRoute: () => logisticsEventRoute,
+  path: "in-bus",
+  component: InBusPage,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -452,28 +738,73 @@ const routeTree = rootRoute.addChildren([
   registrationDetailRoute,
   accountRoute,
   linkCallbackRoute,
-  scoringRoute.addChildren([judgeScoringRoute, turnInRoute]),
+  scoringRoute.addChildren([
+    scoringIndexRoute,
+    scoringEventRoute.addChildren([
+      scoringBoardRoute,
+      scoringRankingRoute,
+      turnInRoute,
+      scoringGroupsRoute,
+      scoringCertificatesRoute,
+      scoringSetupRoute,
+      scoringJuryRoute,
+    ]),
+  ]),
+  logisticsRoute.addChildren([
+    logisticsIndexRoute,
+    logisticsEventRoute.addChildren([
+      logisticsEventIndexRoute,
+      logisticsBusesRoute,
+      logisticsAssignmentRoute,
+      logisticsBoardingRoute,
+      logisticsInBusRoute,
+    ]),
+  ]),
+  systemRoute.addChildren([
+    systemIndexRoute,
+    systemSchoolsRoute,
+    systemEventTypesRoute,
+    systemHotelsRoute,
+    systemEmptyAccountsRoute,
+    systemHistoryRoute,
+  ]),
+  eventsRoute.addChildren([
+    eventsIndexRoute,
+    eventScopeRoute.addChildren([
+      eventOverviewRoute,
+      eventParticipantsRoute,
+      eventAddParticipantRoute,
+      eventCategoriesRoute,
+      eventTransportRoute,
+      eventStatisticsRoute,
+      eventExportsRoute,
+      eventHistoryRoute,
+      eventSettingsRoute,
+    ]),
+  ]),
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,
     adminEmptyAccountsRoute,
     adminSchoolsRoute,
     adminHotelsRoute,
-    eventScopeRoute.addChildren([
-      eventOverviewRoute,
-      eventParticipantsRoute,
-      eventAdmissionRoute,
-      eventCategoriesRoute,
-      eventScoringRoute,
-      eventJuryRoute,
-      eventResultsRoute,
-      eventCertificatesRoute,
-      eventTransportRoute,
-      eventHotelsRoute,
-      eventStatisticsRoute,
-      eventExportsRoute,
-      eventAuditLogRoute,
-      eventSettingsRoute,
+    adminAuditLogRoute,
+    adminEventRoute.addChildren([
+      adminEventIndexRoute,
+      adminEventParticipantsRoute,
+      adminEventAddParticipantRoute,
+      adminEventAdmissionRoute,
+      adminEventCategoriesRoute,
+      adminEventTransportRoute,
+      adminEventHotelsRoute,
+      adminEventStatisticsRoute,
+      adminEventExportsRoute,
+      adminEventAuditLogRoute,
+      adminEventSettingsRoute,
+      adminEventScoringRoute,
+      adminEventJuryRoute,
+      adminEventResultsRoute,
+      adminEventCertificatesRoute,
     ]),
   ]),
   accommodationRoute.addChildren([
@@ -485,7 +816,9 @@ const routeTree = rootRoute.addChildren([
       accommodationRoomsRoute,
       accommodationBusBoardingRoute,
       accommodationInBusRoute,
+      accommodationEventHotelsRoute,
       accommodationRegistryRoute,
+      accommodationAddParticipantRoute,
       accommodationAllDataRoute,
       accommodationStatisticsRoute,
     ]),

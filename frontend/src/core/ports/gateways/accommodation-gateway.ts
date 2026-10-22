@@ -1,3 +1,5 @@
+import type { ParticipationRole, RegistrationDto } from "@/core/entities";
+import type { RegistrationUpdate } from "./registration-gateway";
 import type {
   BusDto,
   BusInput,
@@ -14,10 +16,48 @@ import type {
   TravelGroupDto,
   ArrivalStatus,
   CallStatus,
+  EscortCandidateDto,
+  PaymentField,
 } from "@/core/entities/accommodation";
 
+/** What the desk form shows of a sign-in account found by exact e-mail or phone. */
+export type AccountLookupDto =
+  | { found: false }
+  | {
+      found: true;
+      subject: string;
+      profile: {
+        givenName: string | null;
+        middleName: string | null;
+        familyName: string | null;
+        birthdate: string | null;
+        gender: string | null;
+        email: string | null;
+        phone: string | null;
+      };
+    };
+
+/** Body of `POST /events/:eventId/participants` (staff register a participant). */
+export interface DeskParticipantInput {
+  identifier: { email?: string; phone?: string };
+  profile: {
+    givenName: string;
+    middleName: string;
+    familyName: string;
+    birthdate: string;
+    gender: "male" | "female";
+  };
+  form: RegistrationUpdate & { participationRole: ParticipationRole };
+  note?: string;
+  /** Needs `accommodation:arrivals` or `accommodation:admin`. */
+  markArrived?: boolean;
+  payment?: Partial<
+    Record<"accommodationStatus" | "transportAdvanceStatus", PaymentStatus | null>
+  >;
+}
+
 export interface AccommodationGateway {
-  /** The shared projection backing Регистратура, both bus screens, Участници and Всички данни. */
+  /** Регистратура, both bus screens, Участници and Всички данни: the one participant list (`GET /events/:eventId/participants`) in the former projection shape. */
   listParticipants(eventId: string): Promise<OperationalViewDto>;
 
   /** The global hotel catalog — the only place a hotel's display name lives. */
@@ -46,6 +86,12 @@ export interface AccommodationGateway {
   updateBus(eventId: string, busId: string, input: Partial<BusInput>): Promise<BusDto>;
   /** 409 while passengers are still assigned to the coach. */
   deleteBus(eventId: string, busId: string): Promise<void>;
+  /** Replace a coach's escorts; 409 when one already escorts another coach. */
+  setBusEscorts(eventId: string, busId: string, subjects: string[]): Promise<BusDto>;
+  /** Accounts holding `logistics:boarding`. */
+  listEscortCandidates(): Promise<EscortCandidateDto[]>;
+  /** Put a participant on a coach by hand (pinned), or take them off (`null`). */
+  assignBus(eventId: string, registrationId: string, busId: string | null): Promise<void>;
   listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
 
   /** All hotels' board in one call (admin scope). */
@@ -97,8 +143,19 @@ export interface AccommodationGateway {
   setPayment(
     eventId: string,
     registrationId: string,
-    input: { accommodationStatus?: PaymentStatus | null; transportStatus?: PaymentStatus | null },
-  ): Promise<{ accommodationStatus: PaymentStatus | null; transportStatus: PaymentStatus | null }>;
+    input: Partial<Record<PaymentField, PaymentStatus | null>>,
+  ): Promise<Record<PaymentField, PaymentStatus | null>>;
+
+  /** Read-only: the account an exact e-mail or phone belongs to, if any. */
+  lookupAccount(
+    eventId: string,
+    identifier: { email?: string; phone?: string },
+  ): Promise<AccountLookupDto>;
+  /** Staff register a participant: finds or creates the account, confirmed registration. */
+  createParticipant(
+    eventId: string,
+    input: DeskParticipantInput,
+  ): Promise<{ registration: RegistrationDto; accountCreated: boolean }>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(

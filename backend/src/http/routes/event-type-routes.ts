@@ -29,12 +29,12 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-/** All operations here need the `manage:events` admin scope. */
-const adminScope = "Requires scope `manage:events`.";
+/** All operations here need `system:admin`. */
+const adminScope = "Requires `system:admin`.";
 
 /**
  * Event types + their categories.
- * Administrative template data: all operations require `manage:events`.
+ * Administrative template data: all operations require `system:admin`.
  */
 export function eventTypeRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
@@ -51,7 +51,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       async (c) => {
         const eventTypes = await listEventTypesFn({
           eventTypeRepository: dependencies.eventTypeRepository,
@@ -74,7 +74,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       validateJson(createEventTypeInputSchema, "Невалидни данни за вид състезание"),
       async (c) => {
         const eventType = await createEventTypeFn(c.req.valid("json"), {
@@ -100,7 +100,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           404: errors[404]("Event type"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       validateJson(updateEventTypeInputSchema, "Невалидни данни за вид състезание"),
       async (c) => {
         const eventType = await updateEventTypeFn(
@@ -128,7 +128,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       async (c) => {
         await deleteEventTypeFn(
           { id: c.req.param("id") },
@@ -152,7 +152,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       async (c) => {
         const categories = await listCategoriesByEventTypeFn(
           { eventTypeId: c.req.param("typeId") },
@@ -177,7 +177,7 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
       async (c) => {
         const category = await createCategoryFn(

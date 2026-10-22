@@ -28,7 +28,6 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   canManageAccommodation,
   canManageArrivals,
-  canManageBoarding,
   canManageRooms,
   canSeeAccommodation,
 } from "./scopes";
@@ -100,6 +99,7 @@ function MobileNav({
           {eventName ? (
             <Link
               to="/accommodation"
+              search={{ pick: true }}
               // Tappable, so it carries the same 44px floor as the nav rows
               // below it — a 20px link is a target you miss.
               className="-mx-2 flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground"
@@ -209,14 +209,14 @@ function MobileNavLink({
  * Reproduces the legacy top-nav IA (Начало · Участници ▾ · Хотели и групи ·
  * Настаняване ▾ · Автобуси ▾ · Регистратура · Всички данни · Статистики) so
  * existing staff navigate exactly as they do today. Kept separate from the
- * sidebar AdminLayout on purpose — this is its own module.
+ * sidebar module layouts on purpose — this is its own module.
  *
  * Every item is scope-gated: an affordance the principal cannot use is not
  * rendered, because a 403 here would be a bug in the UI, not a server decision.
  *
  * The whole nav + `Outlet` is additionally gated behind `authorized`
  * (authenticated AND holding at least one operational scope, `canSeeAccommodation`)
- * — mirrors `AdminLayout`'s `authorized = isAuthenticated && isAdmin(me.data)`
+ * — mirrors the other modules' `authorized = isAuthenticated && can…(me.data)`
  * pattern. Without this, `GET /events` (public) lets the picker forward into
  * this shell for anyone, signed in or not, and they'd see an empty nav with no
  * way to sign in — this module has no other auth gate anywhere.
@@ -256,7 +256,7 @@ export function AccommodationLayout() {
       params: { eventSlug },
       exact: true,
     },
-    // Hotel desk's screen, but an admin holds manage:accommodation without the
+    // Hotel desk's screen, but an admin holds accommodation:admin without the
     // rooms scope and must still reach it (spec §6: admin sees everything).
     // The backing projection accepts any operational scope, so gating on rooms
     // alone denied admins a screen the API would have served.
@@ -281,8 +281,8 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
-    // GET /events/:eventId/accommodation/board is `manage:accommodation` only —
-    // admin, not `manage:accommodation:rooms` (accommodation-routes.ts). Gating
+    // GET /events/:eventId/accommodation/board is `accommodation:admin` only —
+    // admin, not `accommodation:rooms` (accommodation-routes.ts). Gating
     // on `canManageRooms` here would hide the link from the admin account that
     // can actually use it and show it to the hotel desk account that would 403.
     ...(canManageAccommodation(p)
@@ -295,10 +295,21 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
+    // The event's hotel inventory (`accommodation:admin`), moved here from the
+    // old admin console.
+    ...(canManageAccommodation(p)
+      ? ([
+          {
+            kind: "link",
+            label: "Хотели на събитието",
+            to: "/accommodation/$eventSlug/hotels",
+            params: { eventSlug },
+          },
+        ] satisfies NavEntry[])
+      : []),
     // Same reasoning: the per-hotel board and rooms GETs are
-    // requireAnyScope("manage:accommodation:rooms", "manage:accommodation"), so
-    // an admin may view the room manager. Only the room writes are rooms-only,
-    // and those gate themselves.
+    // requireAnyScope("accommodation:rooms", "accommodation:admin"), so
+    // an admin may use the room manager too.
     ...(canManageRooms(p) || canManageAccommodation(p)
       ? ([
           {
@@ -312,48 +323,12 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
-    ...(canManageBoarding(p)
-      ? ([
-          {
-            kind: "group",
-            label: "Автобуси",
-            items: [
-              {
-                label: "Качване в автобуса",
-                to: "/accommodation/$eventSlug/bus-boarding",
-                params: { eventSlug },
-              },
-              {
-                label: "В автобуса",
-                to: "/accommodation/$eventSlug/in-bus",
-                params: { eventSlug },
-              },
-            ],
-          },
-        ] satisfies NavEntry[])
-      : []),
     ...(canManageArrivals(p)
       ? ([
           {
             kind: "link",
             label: "Регистратура",
             to: "/accommodation/$eventSlug/registry",
-            params: { eventSlug },
-          },
-        ] satisfies NavEntry[])
-      : []),
-    ...(canManageAccommodation(p)
-      ? ([
-          {
-            kind: "link",
-            label: "Всички данни",
-            to: "/accommodation/$eventSlug/all-data",
-            params: { eventSlug },
-          },
-          {
-            kind: "link",
-            label: "Статистики",
-            to: "/accommodation/$eventSlug/statistics",
             params: { eventSlug },
           },
         ] satisfies NavEntry[])
@@ -423,6 +398,7 @@ export function AccommodationLayout() {
               ) : (
                 <Link
                   to="/accommodation"
+                  search={{ pick: true }}
                   className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground lg:block"
                   title={event ? `${event.name} — смени събитие` : "Смени събитие"}
                 >
@@ -616,7 +592,7 @@ function AccountMenu({
               <span className="block text-sm whitespace-normal">{eventName}</span>
             </DropdownMenuLabel>
             <DropdownMenuItem asChild>
-              <Link to="/accommodation">
+              <Link to="/accommodation" search={{ pick: true }}>
                 <ArrowLeftRight />
                 Смени състезанието
               </Link>

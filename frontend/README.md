@@ -59,8 +59,27 @@ Prereqs: the backend running (`cd ../backend && bun run dev`) and Logto up
 ```bash
 bun install
 cp .env.example .env      # fill VITE_LOGTO_APP_ID (see below)
-bun run dev               # http://localhost:5180
+bun run dev               # http://portal.localhost:5180 and http://backoffice.localhost:5180
 ```
+
+### Two apps on two domains
+
+The SPA is two apps told apart by the host name's first label: the **portal**
+(`portal.…`: `/register`, `/me`) for participants and the **backoffice**
+(`backoffice.…`: `/`, `/events`, `/system`, `/accommodation`, `/logistics`,
+`/scoring`) for staff. `/account`, `/callback`, `/styleguide` and `/preview`
+work on both. Production is `portal.example.org` / `backoffice.example.org`;
+locally open `http://portal.localhost:5180` or
+`http://backoffice.localhost:5180` (Chrome and Firefox resolve `*.localhost`
+on their own; for curl or another browser add both names to `/etc/hosts`).
+Plain `localhost:5180` redirects to the portal, and a path of the other app
+redirects to this app's start page (`SUBDOMAIN_CONFIGS` in
+`src/ui/router.tsx`). `subdomainHref` (`src/ui/hooks/useSubdomain.ts`) links
+across to the other app on the same deployment.
+
+Each domain is its own browser origin, so the SPA keeps a token store per
+domain; the Logto session itself is shared, so signing in on the second app
+does not ask for the password again.
 
 The dev server proxies `/api` → `http://localhost:3000` (the backend), so it's
 same-origin in the browser (no CORS).
@@ -70,13 +89,18 @@ same-origin in the browser (no CORS).
 In the Logto Admin Console (`http://localhost:3002`):
 
 1. **Applications → Create → Single Page App**, name e.g. `registration-web`.
-2. **Redirect URI:** `http://localhost:5180/callback`
-3. **Post sign-out redirect URI:** `http://localhost:5180`
-4. **CORS allowed origins:** `http://localhost:5180` (usually derived from the
-   redirect URI automatically).
+2. **Redirect URIs**, for **both** domains: `http://portal.localhost:5180/callback`,
+   `http://portal.localhost:5180/account/link-callback`,
+   `http://backoffice.localhost:5180/callback`,
+   `http://backoffice.localhost:5180/account/link-callback` (the same four for
+   the co-shipped image on `:3000`, and for the production domains).
+3. **Post sign-out redirect URIs:** `http://portal.localhost:5180`,
+   `http://backoffice.localhost:5180`.
+4. **CORS allowed origins:** both origins (usually derived from the redirect
+   URIs automatically).
 5. Grant it access to the registration **API resource** and its scopes. The SPA
-   requests `delete:events` too, but only users assigned the separate
-   event-deletion administrator role receive it; see
+   requests `events:delete` too, but only users assigned the separate
+   event-deletion role receive it; see
    [the backend Logto setup guide](../backend/docs/logto-setup.md).
 6. Copy the **App ID** into `VITE_LOGTO_APP_ID` in `.env`.
 
@@ -102,7 +126,7 @@ user `sub`. Like `VITE_*`, the `SELIA_POSTHOG_*` vars are inlined at build time.
 
 | Script | Purpose |
 |---|---|
-| `bun run dev` | Dev server on :5180 |
+| `bun run dev` | Dev server on :5180 (`portal.localhost` / `backoffice.localhost`) |
 | `bun run build` | Typecheck + production build |
 | `bun run preview` | Preview the production build |
 | `bun run lint` | Lint with oxlint |

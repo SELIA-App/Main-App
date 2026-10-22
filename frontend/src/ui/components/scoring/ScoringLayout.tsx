@@ -1,14 +1,32 @@
 import type { ComponentType } from "react";
-import { Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
-import { Gavel, PackageCheck } from "lucide-react";
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useParams,
+  useRouterState,
+} from "@tanstack/react-router";
+import {
+  Award,
+  Gavel,
+  ListOrdered,
+  PackageCheck,
+  SlidersHorizontal,
+  Trophy,
+  Users,
+} from "lucide-react";
 import {
   canAccessScoring,
+  canManageCertificates,
+  canManageGroups,
   canManageTurnIn,
   canViewScoringBoard,
+  isScoringAdmin,
   useMe,
 } from "@/application/me";
 import type { Principal } from "@/core/entities";
 import { BackofficeAccessScreen } from "@/ui/components/BackofficeAccessScreen";
+import { EventSwitcher } from "@/ui/components/EventSwitcher";
 import { ModuleSidebarShell } from "@/ui/components/ModuleSidebarShell";
 import {
   SidebarGroup,
@@ -16,25 +34,66 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/ui/components/ui/sidebar";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/ui/components/ui/card";
 import { useAuth } from "@/ui/hooks/useAuth";
 
+type ScoringPath =
+  | "/scoring/$eventSlug"
+  | "/scoring/$eventSlug/ranking"
+  | "/scoring/$eventSlug/turn-in"
+  | "/scoring/$eventSlug/groups"
+  | "/scoring/$eventSlug/certificates"
+  | "/scoring/$eventSlug/setup"
+  | "/scoring/$eventSlug/jury";
+
+/** The module's pages, each hidden (and refused) without its permission. */
 const NAV: {
-  to: "/scoring" | "/scoring/turn-in";
+  to: ScoringPath;
   label: string;
   icon: ComponentType<{ className?: string }>;
   visible: (principal: Principal | undefined) => boolean;
 }[] = [
   {
-    to: "/scoring",
-    label: "Оценяване",
+    to: "/scoring/$eventSlug",
+    label: "Табло",
     icon: Gavel,
     visible: canViewScoringBoard,
   },
   {
-    to: "/scoring/turn-in",
+    to: "/scoring/$eventSlug/ranking",
+    label: "Класиране",
+    icon: Trophy,
+    visible: canViewScoringBoard,
+  },
+  {
+    to: "/scoring/$eventSlug/turn-in",
     label: "Предадени работи",
     icon: PackageCheck,
     visible: canManageTurnIn,
+  },
+  {
+    to: "/scoring/$eventSlug/groups",
+    label: "Групи участници",
+    icon: Users,
+    visible: canManageGroups,
+  },
+  {
+    to: "/scoring/$eventSlug/certificates",
+    label: "Сертификати",
+    icon: Award,
+    visible: canManageCertificates,
+  },
+  {
+    to: "/scoring/$eventSlug/setup",
+    label: "Настройка",
+    icon: SlidersHorizontal,
+    visible: isScoringAdmin,
+  },
+  {
+    to: "/scoring/$eventSlug/jury",
+    label: "Жури",
+    icon: ListOrdered,
+    visible: isScoringAdmin,
   },
 ];
 
@@ -44,6 +103,7 @@ export function ScoringLayout() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
   const authorized = isAuthenticated && canAccessScoring(me.data);
 
   const accessScreen = isAuthLoading ? (
@@ -79,26 +139,34 @@ export function ScoringLayout() {
     return <main className="mx-auto max-w-3xl px-4 py-10">{accessScreen}</main>;
   }
 
-  if (
-    pathname === "/scoring" &&
-    !canViewScoringBoard(me.data) &&
-    canManageTurnIn(me.data)
-  ) {
-    return <Navigate to="/scoring/turn-in" replace />;
+  const pathOf = (to: ScoringPath) => to.replace("$eventSlug", eventSlug ?? "");
+  const current = NAV.find((item) => pathname === pathOf(item.to));
+  const denied = Boolean(eventSlug && current && !current.visible(me.data));
+
+  // The module opens on the board; whoever lacks it lands on their first page.
+  const first = NAV.find((item) => item.visible(me.data));
+  if (eventSlug && pathname === `/scoring/${eventSlug}` && denied && first) {
+    return <Navigate to={first.to} params={{ eventSlug }} replace />;
   }
 
   return (
     <ModuleSidebarShell
       title="Оценяване"
+      subtitle={<EventSwitcher moduleId="scoring" />}
       nav={
         <SidebarGroup>
           <SidebarMenu>
-            {NAV.filter((item) => item.visible(me.data)).map((item) => {
+            {NAV.filter(
+              (item) => eventSlug && item.visible(me.data),
+            ).map((item) => {
               const Icon = item.icon;
               return (
                 <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={pathname === item.to}>
-                    <Link to={item.to}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === pathOf(item.to)}
+                  >
+                    <Link to={item.to} params={{ eventSlug: eventSlug! }}>
                       <Icon className="size-4" />
                       <span>{item.label}</span>
                     </Link>
@@ -112,7 +180,18 @@ export function ScoringLayout() {
     >
       <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
         <div className="mx-auto w-full max-w-6xl min-w-0">
-          <Outlet />
+          {denied ? (
+            <Card className="max-w-md">
+              <CardHeader>
+                <CardTitle>Нямате достъп</CardTitle>
+                <CardDescription>
+                  Нямате право да виждате тази страница.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : (
+            <Outlet />
+          )}
         </div>
       </main>
     </ModuleSidebarShell>

@@ -1,5 +1,5 @@
 import { useSetPayment } from "@/application/accommodation";
-import type { PaymentStatus } from "@/core/entities/accommodation";
+import type { PaymentField, PaymentStatus } from "@/core/entities/accommodation";
 import {
   PAYMENT_STATUS_LABELS,
   PAYMENT_UNSET_LABEL,
@@ -12,7 +12,8 @@ import {
  * that each re-derived the same behaviour, not just the same markup:
  *
  * - **Field isolation**: sends ONLY the field named by `field`
- *   (`accommodationStatus` XOR `transportStatus`) — never both — so writing
+ *   (one of `accommodationStatus`, `transportAdvanceStatus`,
+ *   `transportOnBusStatus`) — never two — so writing
  *   this control can never clobber the sibling payment field on the same row
  *   (the hotel desk and the coach conductor own different fields and must
  *   not race each other; see `useSetPayment`'s doc in
@@ -32,7 +33,8 @@ import {
  * never silently replaced.
  *
  * `scopeDisabled` renders the control disabled (not hidden) when the
- * principal's scope doesn't cover `PATCH …/payment` — see `canWritePayment`
+ * principal's permissions don't cover this field of `PATCH …/payment` — see
+ * `canWritePayment`
  * in `scopes.ts` — so a bookmarked URL held by a principal without that scope
  * shows a disabled control instead of a live one that 403s.
  */
@@ -45,7 +47,7 @@ export function PaymentSelect({
 }: {
   eventId: string;
   registrationId: string;
-  field: "accommodationStatus" | "transportStatus";
+  field: PaymentField;
   value: PaymentStatus | null;
   scopeDisabled?: boolean;
 }) {

@@ -302,7 +302,6 @@ export function registration(
     benefactorEik: null,
     benefactorCompanyName: null,
     guardianSubject: overrides.guardianSubject ?? null,
-    attended: false,
     status: overrides.status ?? "confirmed",
     createdAt: new Date(0),
     updatedAt: new Date(0),

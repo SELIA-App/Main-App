@@ -27,7 +27,7 @@ const adminTokenVerifier: TokenVerifier = {
   verify: async () => ({
     type: "user",
     subject: "admin-user",
-    scopes: ["manage:events"],
+    scopes: ["system:admin"],
   }),
 };
 
@@ -282,7 +282,7 @@ describe("School HTTP routes", () => {
     expect(res.status).toBe(401);
   });
 
-  test("POST /schools requires manage:events scope and creates school", async () => {
+  test("POST /schools requires system:admin and creates school", async () => {
     const schoolRepo = createMockSchoolRepo(initialSchools);
     const app = createTestApp(adminTokenVerifier, schoolRepo);
 

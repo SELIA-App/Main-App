@@ -8,6 +8,8 @@ export interface AuditLogRepository {
   record(entry: CreateAuditEntryInput): Promise<AuditEntry>;
   list(filter: {
     eventId?: string;
+    /** Only entries that belong to no event. */
+    noEvent?: boolean;
     registrationId?: string;
     actorSubject?: string;
     /** `METHOD route` keys; an entry matches if it is any of them. */

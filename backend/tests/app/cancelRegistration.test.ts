@@ -19,6 +19,7 @@ import type {
   ParticipantRepository,
   Registration,
   RegistrationForm,
+  BusAssignmentRepository,
   RegistrationRepository,
   TransportOptionGroupRepository,
 } from "../../src/core";
@@ -68,7 +69,6 @@ const mockRegistration = (
     transportationOptions: null,
     accommodationType: null,
     payment: null,
-    attended: false,
     status: "confirmed",
     cancellationReason: null,
     cancelledAt: null,
@@ -374,8 +374,9 @@ describe("registration staff edits", () => {
 
     await expect(
       updateRegistrationFn(
-        { id: "reg-1", input: { attended: true } },
+        { id: "reg-1", input: { diet: "vegetarian" } },
         {
+          busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -392,8 +393,9 @@ describe("registration staff edits", () => {
 
     await expect(
       updateRegistrationFn(
-        { id: "reg-1", input: { status: "confirmed" } },
+        { id: "reg-1", input: { diet: "vegetarian" } },
         {
+          busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,

@@ -43,11 +43,20 @@ function createMockRegistrationRepo(
   };
 }
 
-function createTestApp(registrations: Registration[] = []) {
+function createTestApp(
+  registrations: Registration[] = [],
+  arrivedRegistrationIds: string[] = [],
+) {
   const dependencies = {
     loggerService: noopLogger,
     tokenVerifier: userTokenVerifier,
     registrationRepository: createMockRegistrationRepo(registrations),
+    participantLogisticsRepository: {
+      findByRegistration: async (registrationId: string) =>
+        arrivedRegistrationIds.includes(registrationId)
+          ? { registrationId, arrivedAt: new Date("2026-09-20T08:00:00Z") }
+          : null,
+    },
     serviceHost: {
       getParticipantDirectory: () => ({}),
       getAccountCenterDirectory: () => ({}),
@@ -96,7 +105,6 @@ const mockRegistration: Registration = {
   transportationOptions: null,
   accommodationType: "personal",
   payment: null,
-  attended: false,
   certificateWritten: false,
   handwrittenCertificate: false,
   turnedInAt: null,
@@ -141,6 +149,24 @@ describe("GET /me/registrations", () => {
     expect(body.registrations.length).toBe(1);
     expect(body.registrations[0].id).toBe(mockRegistration.id);
     expect(body.registrations[0].eventId).toBe(mockRegistration.eventId);
+  });
+
+  test("derives attended from the arrival the Registry recorded", async () => {
+    const arrivedReg: Registration = {
+      ...mockRegistration,
+      id: "fa49bf04-d533-4ef1-b582-71c1bfa7dd44",
+    };
+    const app = createTestApp([mockRegistration, arrivedReg], [arrivedReg.id]);
+    const res = await app.request("/me/registrations", {
+      headers: { Authorization: "Bearer valid-user" },
+    });
+    const body = (await res.json()) as {
+      registrations: Array<{ id: string; attended: boolean }>;
+    };
+    expect(body.registrations.map((r) => [r.id, r.attended])).toEqual([
+      [mockRegistration.id, false],
+      [arrivedReg.id, true],
+    ]);
   });
 
   test("excludes registrations cancelled by participant and includes registrations cancelled by admin", async () => {

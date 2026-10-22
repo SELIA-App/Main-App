@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { listEmptyAccountsFn } from "../../app/participant/listEmptyAccountsFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { requireAnyScope } from "../middleware/auth-middleware";
+import { requireScopes } from "../middleware/auth-middleware";
 import { envelope, errors, bearer, Tags } from "../openapi/helpers";
 import { emptyAccountSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
@@ -15,8 +15,7 @@ export function accountRoutes(dependencies: ServerDependencies) {
       summary: "List empty accounts",
       description:
         "Lists Logto accounts with no registration for any event, excluding " +
-        "staff accounts. Requires either the manage:events or " +
-        "manage:registrations scope.",
+        "staff accounts. Requires `system:admin`.",
       security: bearer,
       responses: {
         200: envelope(
@@ -29,7 +28,7 @@ export function accountRoutes(dependencies: ServerDependencies) {
         500: errors[500](),
       },
     }),
-    requireAnyScope("manage:events", "manage:registrations"),
+    requireScopes("system:admin"),
     async (c) => {
       const accounts = await listEmptyAccountsFn({
         participantDirectory: dependencies.participantDirectory,

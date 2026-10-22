@@ -34,7 +34,7 @@ const adminTokenVerifier: TokenVerifier = {
   verify: async () => ({
     type: "user",
     subject: "admin-user",
-    scopes: ["manage:events", "delete:events"],
+    scopes: ["events:admin", "events:delete"],
   }),
 };
 
@@ -262,9 +262,9 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(copyRes.status).toBe(404);
   });
 
-  test("POST /api/events refuses to copy hotels without manage:accommodation", async () => {
+  test("POST /api/events refuses to copy hotels without accommodation:admin", async () => {
     const { deps, events } = setupInMemoryEnv();
-    // adminTokenVerifier holds manage:events but not manage:accommodation.
+    // adminTokenVerifier holds events:admin but not accommodation:admin.
     const app = createTestApp(deps);
 
     const res = await app.request("/api/events", {

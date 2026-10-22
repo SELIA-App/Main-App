@@ -23,19 +23,19 @@ const fakeVerifier: TokenVerifier = {
       return { type: "user", subject: "u1", scopes: [] };
     }
     if (token === "reader") {
-      return { type: "user", subject: "u2", scopes: ["read:registrations"] };
+      return { type: "user", subject: "u2", scopes: ["service:read-registrations"] };
     }
     if (token === "event-admin") {
-      return { type: "user", subject: "u3", scopes: ["manage:events"] };
+      return { type: "user", subject: "u3", scopes: ["events:admin"] };
     }
     if (token === "event-deleter") {
-      return { type: "user", subject: "u4", scopes: ["delete:events"] };
+      return { type: "user", subject: "u4", scopes: ["events:delete"] };
     }
     if (token === "service") {
       return {
         type: "service",
         subject: "svc",
-        scopes: ["read:registrations"],
+        scopes: ["service:read-registrations"],
         clientId: "svc",
       };
     }
@@ -60,13 +60,13 @@ function buildApp() {
   app.get("/events", (c) => c.text("ok")); // protected by the gate only
   app.get("/events/:id", (c) => c.text("ok")); // protected by the gate only
   app.get("/me", (c) => c.text("ok")); // protected by the gate only
-  app.get("/registrations/:id", requireScopes("read:registrations"), (c) =>
+  app.get("/registrations/:id", requireScopes("service:read-registrations"), (c) =>
     c.text("ok"),
   );
   app.post("/events/:eventId/registrations", requireUser(), (c) =>
     c.text("ok"),
   );
-  app.delete("/events/:id", requireScopes("delete:events"), (c) =>
+  app.delete("/events/:id", requireScopes("events:delete"), (c) =>
     c.body(null, 204),
   );
   return app;

@@ -102,6 +102,79 @@ export function useDeletePhase(eventId: string) {
   });
 }
 
+/** The scoring Setup page's current-phase select (`scoring:admin`). */
+export function useSetCurrentPhase(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (phaseId: string | null) =>
+      gateways.scoringAdmin.setCurrentPhase(eventId, phaseId),
+    // The Setup page resolves its event from the admin event-list cache.
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+  });
+}
+
+/** Copy another event's scoring setup into this one. */
+export function useCopyScoringSetup(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sourceEventId: string) =>
+      gateways.scoringAdmin.copyFrom(eventId, sourceEventId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.phases(eventId) });
+      qc.invalidateQueries({ queryKey: qk.scoringConfigs(eventId) });
+      qc.invalidateQueries({ queryKey: qk.categories(eventId) });
+    },
+  });
+}
+
+// ---- Participant groups ----
+
+export function useParticipantGroups(
+  eventId: string | undefined,
+  categoryId: string | undefined,
+) {
+  return useQuery({
+    queryKey: qk.participantGroups(eventId ?? "", categoryId ?? ""),
+    queryFn: () => gateways.scoringAdmin.listGroups(eventId!, categoryId!),
+    enabled: Boolean(eventId) && Boolean(categoryId),
+  });
+}
+
+export function useCreateParticipantGroup(eventId: string, categoryId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      gateways.scoringAdmin.createGroup(eventId, categoryId, name),
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: qk.participantGroups(eventId, categoryId),
+      }),
+  });
+}
+
+export function useDeleteParticipantGroup(eventId: string, categoryId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => gateways.scoringAdmin.deleteGroup(id),
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: qk.participantGroups(eventId, categoryId),
+      }),
+  });
+}
+
+export function useAssignParticipantGroup(eventId: string, categoryId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; groupId: string | null }) =>
+      gateways.scoringAdmin.assignGroup(vars.registrationId, vars.groupId),
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: qk.participantGroups(eventId, categoryId),
+      }),
+  });
+}
+
 export function useImportAutomaticScores(eventId: string) {
   const qc = useQueryClient();
   return useMutation({

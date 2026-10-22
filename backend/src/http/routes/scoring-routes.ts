@@ -15,7 +15,13 @@ import {
   type ScoringViewer,
 } from "../../app/scoring/scoringBoardFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema, scoreSchema, scoreSubmitSchema } from "../../core";
+import {
+  type Principal,
+  principalHasScopes,
+  registrationSchema,
+  scoreSchema,
+  scoreSubmitSchema,
+} from "../../core";
 import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
@@ -39,22 +45,29 @@ const boardQuerySchema = z.object({
   subcategoryId: z.uuid().optional(),
 });
 
-/** Jurors and organizers (`manage:events`) both use the scoring board. */
-const boardScope = "Requires scope `manage:scores` or `manage:events`.";
+/** Jurors, coordinators and scoring admins use the scoring board. */
+const boardScope =
+  "Requires `scoring:jury`, `scoring:coordinator` or `scoring:admin`.";
 
-const viewerOf = (principal: { subject: string; scopes: string[] }): ScoringViewer => ({
+const overviewQuerySchema = z.object({ eventId: z.uuid() });
+
+const viewerOf = (principal: Principal): ScoringViewer => ({
   subject: principal.subject,
-  isAdmin: principal.scopes.includes("manage:events"),
+  isAdmin: principalHasScopes(principal, ["scoring:admin"]),
+  // Coordinators watch every category and juror, read-only.
+  seesAll:
+    principalHasScopes(principal, ["scoring:admin"]) ||
+    principalHasScopes(principal, ["scoring:coordinator"]),
   now: new Date(),
 });
 
-/** All jury endpoints need `manage:scores` plus an assignment to the scope. */
+/** All jury endpoints need `scoring:jury` plus an assignment to the scope. */
 const juryScope =
-  "Requires scope `manage:scores` and a jury assignment covering the participant's scope.";
+  "Requires `scoring:jury` and a jury assignment covering the participant's scope.";
 
 /**
  * Jury scoring of a registration (one score per criterion per jury member).
- * `manage:scores` + being assigned to the participant's scope are both required;
+ * `scoring:jury` + being assigned to the participant's scope are both required;
  * the assignment check lives in the use case. Domain errors thrown by the use
  * cases are mapped to HTTP by the app-wide error handler.
  */
@@ -83,21 +96,25 @@ export function scoringRoutes(dependencies: ServerDependencies) {
       "/scoring/overview",
       describeRoute({
         tags: [Tags.scoring],
-        summary: "The scoring module's event and tabs",
+        summary: "The scoring module's tabs for the selected event",
         description:
-          "The event the scoring module is about (the one running now, else the " +
-          "next or the last one) with its window state, and the scopes the caller " +
-          `may open: their assignments, or every scored category for an organizer. ${boardScope}`,
+          "The selected event with its window state (jurors score only while it " +
+          "runs, but may open any event they are assigned to), and the scopes the " +
+          "caller may open: their assignments, or every scored category for an " +
+          `admin or coordinator. ${boardScope}`,
         security: bearer,
         responses: {
           200: jsonResponse("Scoring overview", scoringOverviewSchema),
+          400: errors[400]("Invalid query"),
           401: errors[401](),
-          403: errors[403](),
+          403: errors[403]("Not assigned to this event"),
         },
       }),
-      requireAnyScope("manage:scores", "manage:events"),
+      requireAnyScope("scoring:jury", "scoring:coordinator", "scoring:admin"),
+      validateQuery(overviewQuerySchema, "Невалидни параметри"),
       async (c) => {
         const overview = await getScoringOverviewFn(
+          c.req.valid("query"),
           viewerOf(c.get("principal")),
           boardDeps,
         );
@@ -113,9 +130,10 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         description:
           "Code, first name, the caller's own scores, jury averages and totals for " +
           "every registered participant in the scope (Top-N qualifiers only in a " +
-          "Top-N-only phase). Jurors need an assignment to the scope and the event " +
-          "to be running; organizers also get per-criterion averages and every " +
-          `juror's scores. ${boardScope}`,
+          "Top-N-only phase). Jurors need an assignment to the scope; they may " +
+          "open it any time but `canScore` is true only while the event runs. " +
+          "Admins and coordinators (read-only) also get per-criterion averages " +
+          `and every juror's scores. ${boardScope}`,
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -123,10 +141,9 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           400: errors[400]("Invalid query"),
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
-          409: errors[409]("The event is not running"),
         },
       }),
-      requireAnyScope("manage:scores", "manage:events"),
+      requireAnyScope("scoring:jury", "scoring:coordinator", "scoring:admin"),
       validateQuery(boardQuerySchema, "Невалидни параметри"),
       async (c) => {
         const query = c.req.valid("query");
@@ -150,7 +167,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         summary: "Mark a participant's work turned in (juror)",
         description:
           "Lets a juror record a submission the desk missed, so the participant " +
-          "can be scored. Only sets it (clearing stays with `manage:turn-in`) and " +
+          "can be scored. Only sets it (clearing stays with `scoring:turn-in`) and " +
           `only while the event runs. ${juryScope}`,
         security: bearer,
         parameters: [pathParam("registrationId", "Registration id.")],
@@ -164,7 +181,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:jury"),
       async (c) => {
         const { registration, changed } = await markTurnedInByJuryFn(
           { registrationId: c.req.param("registrationId") },
@@ -192,7 +209,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         description:
           "Changes values a juror already entered, keeping their draft/finished " +
           "state; an organizer cannot score on a juror's behalf. Not bound to the " +
-          "event's run. Requires scope `manage:events`.",
+          "event's run. Requires `scoring:admin`.",
         security: bearer,
         parameters: [
           pathParam("registrationId", "Registration id."),
@@ -207,7 +224,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Registration is not scorable"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("scoring:admin"),
       validateJson(scoreSubmitSchema, "Невалидни оценки"),
       async (c) => {
         const { scores, changed } = await dependencies.unitOfWork.run((scope) =>
@@ -252,7 +269,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:jury"),
       async (c) => {
         const context = await getScoringContextFn(
           {
@@ -283,7 +300,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:jury"),
       async (c) => {
         const scores = await getMyScoresFn(
           {
@@ -315,7 +332,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:jury"),
       validateJson(scoreSubmitSchema, "Невалидни оценки"),
       async (c) => {
         // The whole batch is validated then written atomically. A save that
@@ -361,7 +378,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Scores cannot be finished yet"),
         },
       }),
-      requireScopes("manage:scores"),
+      requireScopes("scoring:jury"),
       async (c) => {
         // Serializable: the examiner cap is a read-count-then-write invariant, so
         // concurrent finishes for the same scope must not both slip past it.

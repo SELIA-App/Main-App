@@ -46,6 +46,18 @@ export interface PatchParticipantProfileFields {
   gender?: "male" | "female" | undefined;
 }
 
+/** An exact e-mail and/or phone, as typed at a desk. */
+export interface ExactParticipantIdentifier {
+  email?: string | undefined;
+  phone?: string | undefined;
+}
+
+export interface CreateParticipantAccountInput {
+  email: string;
+  phone: string;
+  profile: Required<PatchParticipantProfileFields>;
+}
+
 /**
  * Reads participant identity/profile data from the source of truth (Logto),
  * keeping the ownership an implementation detail behind this interface.
@@ -56,12 +68,27 @@ export interface ParticipantDirectory {
   /** Bypasses any cached profile so registration checks see the latest data. */
   findByIdFresh?(subject: string): Promise<ParticipantProfile | null>;
   /**
-   * All users whose roles grant the given API scope (e.g. `manage:scores` to
+   * All users whose roles grant the given API scope (e.g. `scoring:jury` to
    * list judges). Resolved via the Management API's roles → scopes → users.
    */
   listByScope(scopeName: string): Promise<ParticipantProfile[]>;
   /** Every Logto user account, with creation time and whether it holds any user role. */
   listAccounts(): Promise<DirectoryAccount[]>;
+  /**
+   * The one account whose e-mail or phone equals the given value exactly, or
+   * null. Throws when the e-mail and the phone belong to different accounts.
+   */
+  lookupByExactIdentifier(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile | null>;
+  /**
+   * Creates a sign-in account for a participant registered at a desk (staff
+   * never change the e-mail or phone afterwards). When Logto already has the
+   * e-mail or phone, that account is reused and `created` is false.
+   */
+  createUser(
+    input: CreateParticipantAccountInput,
+  ): Promise<{ profile: ParticipantProfile; created: boolean }>;
   patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
   /**
    * Merges the given top-level keys into the user's `customData` (other keys

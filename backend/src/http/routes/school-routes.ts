@@ -24,7 +24,7 @@ import {
 import { schoolCitySchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
-const adminScope = "Requires scope `manage:events`.";
+const adminScope = "Requires `system:admin`.";
 
 /**
  * School reference data, used across registration and admin catalog.
@@ -69,7 +69,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       async (c) => {
         const types = await dependencies.schoolRepository.listTypes();
         return c.json({ types });
@@ -134,7 +134,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Institution code (instid) already in use"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       validateJson(createSchoolInputSchema, "Невалидни данни за училище"),
       async (c) => {
         // Read-then-write (instid uniqueness check) → serializable.
@@ -164,7 +164,7 @@ export function schoolRoutes(dependencies: ServerDependencies) {
           409: errors[409]("Institution code (instid) already in use"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("system:admin"),
       validateJson(updateSchoolInputSchema, "Невалидни данни за училище"),
       async (c) => {
         // Read-then-write (instid uniqueness check) → serializable.

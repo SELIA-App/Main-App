@@ -2,6 +2,8 @@ import {
   DomainError,
   type CreatePhaseInput,
   type CriterionRepository,
+  type Event,
+  type EventRepository,
   type Phase,
   type PhaseRepository,
   type ScoreRepository,
@@ -13,6 +15,14 @@ export class PhaseHasScoresError extends DomainError {
 
   constructor(message = "Фазата съдържа въведени оценки и не може да бъде изтрита") {
     super(message);
+  }
+}
+
+export class CurrentScoringPhaseInvalidError extends DomainError {
+  readonly status = 400 as const;
+
+  constructor() {
+    super("Избраният етап не принадлежи на това състезание");
   }
 }
 
@@ -66,4 +76,23 @@ export async function deletePhaseFn(
     }
   }
   await phaseRepository.delete(payload.id);
+}
+
+/**
+ * Sets the event's current scoring phase (`null`: no phase). The phase must
+ * belong to the event. Null when the event does not exist.
+ */
+export async function setCurrentPhaseFn(
+  payload: { eventId: string; phaseId: string | null },
+  dependencies: Deps & { eventRepository: EventRepository },
+): Promise<Event | null> {
+  if (payload.phaseId) {
+    const phase = await dependencies.phaseRepository.get(payload.phaseId);
+    if (!phase || phase.eventId !== payload.eventId) {
+      throw new CurrentScoringPhaseInvalidError();
+    }
+  }
+  return dependencies.eventRepository.update(payload.eventId, {
+    currentPhaseId: payload.phaseId,
+  });
 }

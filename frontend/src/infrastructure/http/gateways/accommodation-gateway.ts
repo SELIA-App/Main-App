@@ -1,6 +1,8 @@
-import type { AccommodationGateway } from "@/core/ports";
+import type { AccommodationGateway, AccountLookupDto } from "@/core/ports";
+import type { RegistrationDto } from "@/core/entities";
 import type { HotelBoardDto, HotelDto } from "@/core/entities/accommodation";
 import { type ApiClient, unwrap } from "../apiClient";
+import { fetchParticipantList, toOperationalView } from "./participant-list";
 
 /**
  * Reshapes one raw `{ group, members, placement }[] + { room, occupants }[]`
@@ -78,13 +80,8 @@ function toHotelDto(hotel: {
 export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
   return {
     async listParticipants(eventId) {
-      return (
-        await unwrap(
-          api.events[":eventId"].accommodation.participants.$get({
-            param: { eventId },
-          }),
-        )
-      ).view;
+      const { participants } = await fetchParticipantList(api, eventId);
+      return toOperationalView(participants, eventId);
     },
     async listHotels() {
       const { hotels } = await unwrap(api.hotels.$get());
@@ -165,6 +162,27 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
     async deleteBus(eventId, busId) {
       await unwrap(
         api.events[":eventId"].buses[":busId"].$delete({ param: { eventId, busId } }),
+      );
+    },
+    async setBusEscorts(eventId, busId, subjects) {
+      return (
+        await unwrap(
+          api.events[":eventId"].buses[":busId"].escorts.$put({
+            param: { eventId, busId },
+            json: { subjects },
+          }),
+        )
+      ).bus;
+    },
+    async listEscortCandidates() {
+      return (await unwrap(api["escort-candidates"].$get())).candidates;
+    },
+    async assignBus(eventId, registrationId, busId) {
+      await unwrap(
+        api.events[":eventId"].participants[":registrationId"].bus.$patch({
+          param: { eventId, registrationId },
+          json: { busId, pinned: true },
+        }),
       );
     },
     async listTravelGroups(eventId) {
@@ -294,6 +312,22 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           }),
         )
       ).payment;
+    },
+    async lookupAccount(eventId, identifier) {
+      return (await unwrap(
+        api.events[":eventId"].participants.lookup.$post({
+          param: { eventId },
+          json: identifier,
+        }),
+      )) as AccountLookupDto;
+    },
+    async createParticipant(eventId, input) {
+      return (await unwrap(
+        api.events[":eventId"].participants.$post({
+          param: { eventId },
+          json: input,
+        }),
+      )) as { registration: RegistrationDto; accountCreated: boolean };
     },
     async movePlacement(eventId, travelGroupId, input) {
       await unwrap(

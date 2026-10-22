@@ -30,43 +30,82 @@ export function useMyParticipantCode(enabled = true) {
   });
 }
 
-export function isAdmin(principal: Principal | undefined): boolean {
-  if (!principal) return false;
+const has = (principal: Principal | undefined, permission: string): boolean =>
+  principal?.scopes.includes(permission) ?? false;
+
+/** The Events module: `events:admin`, or `events:delete` on its own. */
+export function canAccessEvents(principal: Principal | undefined): boolean {
+  return isOrganizer(principal) || canDeleteEvents(principal);
+}
+
+/** `events:admin`: creates and runs every event. */
+export function isOrganizer(principal: Principal | undefined): boolean {
+  return has(principal, "events:admin");
+}
+
+/** `system:admin`: schools, event types, the hotel catalog, empty accounts. */
+export function canAdministerSystem(principal: Principal | undefined): boolean {
+  return has(principal, "system:admin");
+}
+
+/** `scoring:admin`: configures scoring and corrects jurors' scores. */
+export function isScoringAdmin(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:admin");
+}
+
+/** `scoring:coordinator`: every category read-only, groups, turned-in work. */
+export function isScoringCoordinator(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:coordinator");
+}
+
+/** Admins and coordinators watch every category and juror live. */
+export function canWatchAllScoring(principal: Principal | undefined): boolean {
+  return isScoringAdmin(principal) || isScoringCoordinator(principal);
+}
+
+/** Participant groups: coordinators and scoring admins. */
+export function canManageGroups(principal: Principal | undefined): boolean {
+  return canWatchAllScoring(principal);
+}
+
+/** The certificates page: its own permission, or a scoring admin. */
+export function canManageCertificates(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:certificates") || isScoringAdmin(principal);
+}
+
+/** Jury members score participants of their assigned categories. */
+export function canScore(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:jury");
+}
+
+/** The turn-in desk, coordinators and scoring admins mark work as handed in. */
+export function canManageTurnIn(principal: Principal | undefined): boolean {
   return (
-    principal.scopes.includes("manage:events") ||
-    principal.scopes.includes("manage:registrations")
+    has(principal, "scoring:turn-in") ||
+    has(principal, "scoring:coordinator") ||
+    isScoringAdmin(principal)
   );
 }
 
-/**
- * Organizer/Admin role only. Narrower than {@link isAdmin}: desk staff also
- * hold `manage:registrations`, but only organizers hold `manage:events`.
- */
-export function isOrganizer(principal: Principal | undefined): boolean {
-  return principal?.scopes.includes("manage:events") ?? false;
-}
-
-/** Jury members (and admins granted the scope) may score participants. */
-export function canScore(principal: Principal | undefined): boolean {
-  return principal?.scopes.includes("manage:scores") ?? false;
-}
-
-/** Submission-desk staff may mark work as handed in without scoring access. */
-export function canManageTurnIn(principal: Principal | undefined): boolean {
-  return principal?.scopes.includes("manage:turn-in") ?? false;
-}
-
-/** Jurors score on the board; organizers review it and correct scores. */
+/** Jurors score on the board; coordinators and scoring admins review it. */
 export function canViewScoringBoard(principal: Principal | undefined): boolean {
-  return canScore(principal) || isOrganizer(principal);
+  return (
+    canScore(principal) ||
+    has(principal, "scoring:coordinator") ||
+    isScoringAdmin(principal)
+  );
 }
 
-/** Access to either operational surface inside the scoring module. */
+/** Access to any page inside the scoring module. */
 export function canAccessScoring(principal: Principal | undefined): boolean {
-  return canViewScoringBoard(principal) || canManageTurnIn(principal);
+  return (
+    canViewScoringBoard(principal) ||
+    canManageTurnIn(principal) ||
+    canManageCertificates(principal)
+  );
 }
 
 /** Permanent event deletion is intentionally separate from normal admin work. */
 export function canDeleteEvents(principal: Principal | undefined): boolean {
-  return principal?.scopes.includes("delete:events") ?? false;
+  return has(principal, "events:delete");
 }

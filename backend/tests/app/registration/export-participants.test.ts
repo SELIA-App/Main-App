@@ -1,3 +1,4 @@
+import { makeAccommodationDeps } from "../../accommodation/fakes";
 import { describe, expect, it } from "bun:test";
 import ExcelJS from "exceljs";
 import {
@@ -47,7 +48,6 @@ const mockRegistrations: Registration[] = [
     transportationOptions: null,
     accommodationType: "personal",
     payment: null,
-    attended: true,
     certificateWritten: false,
     handwrittenCertificate: false,
     turnedInAt: new Date("2026-09-03T09:00:00Z"),
@@ -84,7 +84,6 @@ const mockRegistrations: Registration[] = [
     transportationOptions: null,
     accommodationType: "organized",
     payment: null,
-    attended: false,
     certificateWritten: false,
     handwrittenCertificate: false,
     turnedInAt: null,
@@ -162,8 +161,14 @@ const mockProfiles = new Map([
 
 function createMockDeps(
   registrations: Registration[] = mockRegistrations,
+  logistics: { id: string; [key: string]: unknown }[] = [],
 ): ExportParticipantsDependencies {
   return {
+    ...(makeAccommodationDeps({ registrations, logistics })
+      .dependencies as ExportParticipantsDependencies),
+    transportOptionGroupRepository: {
+      listByEvent: async () => [{ id: "stop", label: "Спирка" }],
+    } as any,
     eventRepository: {
       get: async (id: string) =>
         id === mockEvent.id ? (mockEvent as any) : null,
@@ -258,6 +263,33 @@ describe("exportParticipantsFn", () => {
     );
     expect(confirmedResult.rowCount).toBe(1);
     expect(confirmedResult.rowCount).toBe(1);
+  });
+
+  it("derives the attended column and filter from the recorded arrival", async () => {
+    const deps = createMockDeps(mockRegistrations, [
+      {
+        id: "log-1",
+        eventId: mockEvent.id,
+        registrationId: mockRegistrations[0].id,
+        arrivedAt: new Date("2026-09-20T08:00:00Z"),
+      },
+    ]);
+
+    const arrived = await exportParticipantsFn(
+      { eventId: mockEvent.id, columns: ["code", "attended"], filters: { attended: true } },
+      deps,
+    );
+    expect(arrived.rowCount).toBe(1);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(arrived.buffer as any);
+    expect(wb.worksheets[0].getRow(2).getCell(1).value).toBe("10001");
+    expect(wb.worksheets[0].getRow(2).getCell(2).value).toBe("Да");
+
+    const absent = await exportParticipantsFn(
+      { eventId: mockEvent.id, filters: { attended: false } },
+      deps,
+    );
+    expect(absent.rowCount).toBe(1);
   });
 
   it("filters participants by grade group", async () => {
@@ -448,5 +480,24 @@ describe("exportParticipantsFn", () => {
     expect(ws.getRow(2).getCell(2).value).toBe('МГ "Баба Тонка"');
     expect(ws.getRow(2).getCell(3).value).toBe("Вегетарианско");
     expect(ws.getRow(2).getCell(4).value).toBe("M");
+  });
+  it("exports both transport payments, the coach and the transport answers", async () => {
+    const regs = mockRegistrations.map((r, i) =>
+      i === 0 ? { ...r, transportationOptions: { stop: "Пловдив" } } : r,
+    );
+    const deps = createMockDeps(regs as Registration[]);
+    const result = await exportParticipantsFn(
+      {
+        eventId: mockEvent.id,
+        columns: ["code", "transportAnswers", "transportAdvancePayment", "transportOnBusPayment", "bus"],
+      },
+      deps,
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(result.buffer as any);
+    const header = wb.worksheets[0].getRow(1).values as unknown[];
+    expect(header).toContain("Транспорт — платен предварително");
+    expect(header).toContain("Транспорт — платен в автобуса");
+    expect(wb.worksheets[0].getRow(2).getCell(2).value).toBe("Спирка: Пловдив");
   });
 });

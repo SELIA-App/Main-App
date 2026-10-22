@@ -10,16 +10,24 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
+import type { TransportationType } from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
   HotelInput,
 } from "@/core/entities/accommodation";
-import type { OperationalParticipantLogistics } from "@/core/ports";
+import type {
+  RegistrationUpdate,
+  DeskParticipantInput,
+  OperationalParticipantLogistics,
+} from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { useMe } from "./me";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import {
+  canManageAccommodation,
+  canManageBoarding,
+} from "@/ui/components/accommodation/scopes";
 import { qk } from "./queryKeys";
 
 /**
@@ -28,8 +36,7 @@ import { qk } from "./queryKeys";
  * response, so a failure that goes unreported leaves the row showing its old
  * value while the operator believes the write went through — on an arrivals
  * desk that means staff think someone is checked in when they are not.
- * Mirrors the toast convention already used in
- * `frontend/src/ui/pages/admin/AdmissionPage.tsx`.
+ * Mirrors the toast convention used across the console.
  */
 function reportMutationError(error: unknown): void {
   toast.error(
@@ -69,12 +76,12 @@ export interface EventHotelSummary {
  * Scope-aware because there is no operational-scoped endpoint that lists an
  * event's hotels: both `GET /hotels` and `GET /events/:eventId/hotels`
  * (backend/src/http/routes/accommodation-routes.ts) require
- * `manage:accommodation` — admin only. A hotel-desk/bus/registry principal
+ * `accommodation:admin` (the catalog also `system:admin`). A hotel-desk/bus/registry principal
  * (holding one of the other three operational scopes) would get a 403 from
  * both and see an empty hotel menu, even though their own per-hotel
  * board/room endpoints work fine.
  *
- * - Admin (`manage:accommodation`): unchanged — join the two admin endpoints
+ * - Admin (`accommodation:admin`): unchanged — join the two admin endpoints
  *   for names. This is the authoritative source and the only one that
  *   includes hotels with zero participants.
  * - Everyone else: reconstruct the hotel list from the shared participants
@@ -198,11 +205,12 @@ export interface BusSummary {
  * The event's coaches, scope-aware for the same reason {@link useEventHotels}
  * is: `GET /events/:eventId/buses`
  * (backend/src/http/routes/accommodation-routes.ts) requires
- * `manage:accommodation` — admin only. The admissioner (`manage:arrivals`,
+ * `logistics:admin` (every coach) or `logistics:boarding` (their own coach).
+ * The Registry (`accommodation:arrivals`,
  * the scope the registry desk is actually built for) would get a 403 and see
  * an empty coach menu, even though the legacy screen always had this filter.
  *
- * - Admin (`manage:accommodation`): keep the authoritative endpoint — it's
+ * - Logistics (`logistics:admin|boarding`): keep the authoritative endpoint — it's
  *   the only source that includes a coach with nobody assigned to it yet.
  * - Everyone else: derive the distinct `{ id, name }` pairs from the shared
  *   participants projection they already load for their own screens
@@ -220,7 +228,8 @@ export function useBuses(eventId: string): {
   error: unknown;
 } {
   const me = useMe();
-  const isAdmin = canManageAccommodation(me.data);
+  // An escort reads it too, and gets only the coach they escort.
+  const isAdmin = canManageBoarding(me.data);
   const knowsRole = me.isSuccess;
 
   const adminBuses = useQuery({
@@ -357,6 +366,92 @@ export function useSetArrivalStatus(eventId: string) {
   });
 }
 
+/**
+ * The inline transport-type select (Участници): `PATCH /registrations/:id`
+ * with just `transportationType`. Switching to personal takes the participant
+ * off their coach on the server, so the cached row drops its bus too.
+ */
+export function useSetTransportationType(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      transportationType: TransportationType | null;
+    }) =>
+      gateways.registrations.adminUpdate(vars.registrationId, {
+        transportationType: vars.transportationType,
+      }),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: {
+          ...row.registration,
+          transportationType: registration.transportationType,
+        },
+        bus: registration.transportationType === "personal" ? null : row.bus,
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The parent-details dialog: parent and companion fields through
+ * `PATCH /registrations/:id` (no separate guardian route). The response is the
+ * whole registration, so the cached row takes it as is.
+ */
+export function useCompleteParentDetails(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      input: Pick<
+        RegistrationUpdate,
+        | "parentName"
+        | "parentPhoneNumber"
+        | "guardianType"
+        | "guardianName"
+        | "guardianPhoneNumber"
+      >;
+    }) => gateways.registrations.adminUpdate(vars.registrationId, vars.input),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: { ...row.registration, ...registration },
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/** Read-only lookup of the sign-in account behind an exact e-mail or phone. */
+export function useLookupAccount(eventId: string) {
+  return useMutation({
+    mutationFn: (identifier: { email?: string; phone?: string }) =>
+      gateways.accommodation.lookupAccount(eventId, identifier),
+    onError: reportMutationError,
+  });
+}
+
+/** Staff register a participant on the spot, then refresh every list that shows them. */
+export function useCreateParticipant(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DeskParticipantInput) =>
+      gateways.accommodation.createParticipant(eventId, input),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.accommodationBoard(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) }),
+      ]),
+    onError: reportMutationError,
+  });
+}
+
 export function useSetBoarding(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -434,7 +529,8 @@ export function useSetStaffNote(eventId: string) {
 
 /**
  * Set payment. Callers pass ONLY the field their screen owns — the bus screen
- * sends `transportStatus`, the hotel screen `accommodationStatus`. Omitting the
+ * sends `transportOnBusStatus`, the desks `accommodationStatus` or
+ * `transportAdvanceStatus`. Omitting the
  * other leaves it untouched server-side; sending `null` clears it.
  *
  * `onSuccess` applies ONLY the field(s) THIS call actually sent, taking their
@@ -457,7 +553,8 @@ export function useSetPayment(eventId: string) {
     mutationFn: (vars: {
       registrationId: string;
       accommodationStatus?: PaymentStatus | null;
-      transportStatus?: PaymentStatus | null;
+      transportAdvanceStatus?: PaymentStatus | null;
+      transportOnBusStatus?: PaymentStatus | null;
     }) => {
       const { registrationId, ...input } = vars;
       return gateways.accommodation.setPayment(eventId, registrationId, input);
@@ -470,8 +567,11 @@ export function useSetPayment(eventId: string) {
           ...(vars.accommodationStatus !== undefined
             ? { accommodationStatus: payment.accommodationStatus }
             : {}),
-          ...(vars.transportStatus !== undefined
-            ? { transportStatus: payment.transportStatus }
+          ...(vars.transportAdvanceStatus !== undefined
+            ? { transportAdvanceStatus: payment.transportAdvanceStatus }
+            : {}),
+          ...(vars.transportOnBusStatus !== undefined
+            ? { transportOnBusStatus: payment.transportOnBusStatus }
             : {}),
         },
       })),
@@ -479,7 +579,7 @@ export function useSetPayment(eventId: string) {
   });
 }
 
-/** All hotels' board for `Хотели и групи` (admin scope: manage:accommodation). */
+/** All hotels' board for `Хотели и групи` (admin scope: accommodation:admin). */
 export function useBoard(eventId: string) {
   return useQuery({
     queryKey: qk.accommodationBoard(eventId),
@@ -751,7 +851,7 @@ export function useCopyEventHotels(eventId: string) {
 // --- Coaches (admin inventory) ------------------------------------------------
 
 /**
- * The full coach rows for the admin Transport tab (`manage:accommodation`).
+ * The full coach rows for the admin Transport tab (`logistics:admin`).
  * Shares {@link useBuses}'s cache key — same endpoint, same data.
  */
 export function useEventBuses(eventId: string, enabled = true) {
@@ -786,6 +886,46 @@ export function useDeleteBus(eventId: string) {
   return useMutation({
     mutationFn: (busId: string) => gateways.accommodation.deleteBus(eventId, busId),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+/** Replace a coach's escorts (`logistics:admin`). */
+export function useSetBusEscorts(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { busId: string; subjects: string[] }) =>
+      gateways.accommodation.setBusEscorts(eventId, vars.busId, vars.subjects),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    onError: reportMutationError,
+  });
+}
+
+/** Accounts that can escort a coach (`logistics:admin`). */
+export function useEscortCandidates(enabled = true) {
+  return useQuery({
+    queryKey: qk.escortCandidates,
+    queryFn: () => gateways.accommodation.listEscortCandidates(),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/**
+ * Put participants on a coach by hand (pinned), or take them off with `null`.
+ * Several at once for the "move the selection" action; the list is refetched
+ * once when all are written.
+ */
+export function useAssignBus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { registrationIds: string[]; busId: string | null }) => {
+      for (const registrationId of vars.registrationIds) {
+        await gateways.accommodation.assignBus(eventId, registrationId, vars.busId);
+      }
+    },
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
     onError: reportMutationError,
   });
 }

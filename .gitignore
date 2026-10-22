@@ -17,6 +17,7 @@ build/
 *.pem
 *.key
 credentials.env
+docker-compose.local.yaml
 
 # Logs
 *.log

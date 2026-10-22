@@ -40,6 +40,7 @@ import { transportOptionRoutes } from "./routes/transport-option-routes";
 import type { AppEnv } from "./types";
 import { invoiceRoutes } from "./routes/invoice-routes";
 import { turnInRoutes } from "./routes/turn-in-routes";
+import { certificateRoutes } from "./routes/certificate-routes";
 
 // Users read API errors as-is, so Zod's built-in validation messages (the ones
 // a schema doesn't override) are reported in Bulgarian like our own.
@@ -156,6 +157,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", scoringResultsRoutes(dependencies))
       .route("/", scoringIngestRoutes(dependencies))
       .route("/", turnInRoutes(dependencies))
+      .route("/", certificateRoutes(dependencies))
       .route("/", accommodationRoutes(dependencies))
       .route("/", accommodationHotelRoutes(dependencies))
       .route("/", accommodationOpsRoutes(dependencies))

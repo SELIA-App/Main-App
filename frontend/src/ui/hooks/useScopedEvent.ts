@@ -3,7 +3,7 @@ import { useAdminEvents } from "@/application/events";
 import type { EventDto } from "@/core/entities";
 
 /**
- * The event the admin is currently scoped into (`/admin/events/$eventSlug/...`).
+ * The event the admin is currently scoped into (`/events/$eventSlug/...`).
  * The URL carries the human-readable slug; we resolve it against the cached
  * admin events list to the event's `id`, which the API hooks use. `eventSlug`
  * is always present under the scope routes; `eventId` is empty until the list

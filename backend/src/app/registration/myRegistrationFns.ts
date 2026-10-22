@@ -1,4 +1,6 @@
 import type {
+  ParticipantLogisticsRepository,
+  ParticipantRegistration,
   Registration,
   RegistrationRepository,
   TransportOptionGroupRepository,
@@ -70,6 +72,23 @@ export async function withCheckedTransportOptions<
     ...normalizedInput,
     transportationOptions: transportationOptions ?? null,
   };
+}
+
+/**
+ * A registration with `attended`, derived from the arrival the Registry
+ * recorded: the participant's status track shows it.
+ */
+export async function withAttendedFn(
+  registration: Registration,
+  dependencies: {
+    participantLogisticsRepository: ParticipantLogisticsRepository;
+  },
+): Promise<ParticipantRegistration> {
+  const logistics =
+    await dependencies.participantLogisticsRepository.findByRegistration(
+      registration.id,
+    );
+  return { ...registration, attended: logistics?.arrivedAt != null };
 }
 
 /** The caller's own registrations across all events (active or cancelled by admin). */

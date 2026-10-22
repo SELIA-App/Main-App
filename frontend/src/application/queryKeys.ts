@@ -23,13 +23,19 @@ export const qk = {
   schoolCities: ["schools", "cities"] as const,
   participants: (eventId: string) =>
     ["events", eventId, "participants"] as const,
+  /** The raw participant list rows (field groups), as the scoring pages read it. */
+  participantRows: (eventId: string) =>
+    ["events", eventId, "participant-rows"] as const,
+  participantGroups: (eventId: string, categoryId: string) =>
+    ["events", eventId, "participant-groups", categoryId] as const,
   turnIns: (eventId: string) => ["events", eventId, "turn-ins"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
   myRegistrations: ["me", "registrations"] as const,
   scoringContext: (registrationId: string) =>
     ["registrations", registrationId, "scoring"] as const,
-  scoringOverview: ["scoring", "overview"] as const,
+  scoringOverview: (eventId: string) =>
+    ["scoring", "overview", eventId] as const,
   /** Prefix of every board, to refresh them all after a score/turn-in change. */
   scoringBoards: ["scoring", "board"] as const,
   scoringBoard: (
@@ -64,6 +70,7 @@ export const qk = {
     ["events", eventId, "hotels", eventHotelId, "rooms"] as const,
   eventHotels: (eventId: string) => ["events", eventId, "hotels"] as const,
   buses: (eventId: string) => ["events", eventId, "buses"] as const,
+  escortCandidates: ["escort-candidates"] as const,
   transportOptions: (eventId: string) =>
     ["events", eventId, "transport-options"] as const,
   travelGroups: (eventId: string) =>
@@ -74,6 +81,8 @@ export const qk = {
     ["events", eventId, "export", "participants", "schema"] as const,
   auditLog: (filter: {
     eventId?: string;
+    noEvent?: boolean;
+    module?: string;
     registrationId?: string;
     actorSubject?: string;
     actions?: string[];
@@ -83,6 +92,8 @@ export const qk = {
     [
       "audit-log",
       filter.eventId ?? "all",
+      filter.noEvent ? "no-event" : "any",
+      filter.module ?? "all",
       filter.registrationId ?? "all",
       filter.actorSubject ?? "all",
       filter.actions?.join("|") ?? "all",

@@ -18,6 +18,16 @@ The service is already a well-layered monolith: a Hono/Bun API that co-ships the
 SPA, one Postgres database it owns, and Logto as the identity provider (source of
 truth for participant profiles, read on demand — never stored here).
 
+The one SPA serves **two apps on two domains**, told apart by the first label
+of the host name: the **portal** (`portal.…`: registration, `/me`) for
+participants and the **backoffice** (`backoffice.…`: the staff modules) — in
+production `portal.example.org` and `backoffice.example.org`, locally
+`portal.localhost:5180` and `backoffice.localhost:5180`. A host without either
+label is redirected to the portal, and a path that belongs to the other app is
+redirected to that app's start page (`SUBDOMAIN_CONFIGS` in
+`frontend/src/ui/router.tsx`). The API is the same for both, under `/api` on
+each domain.
+
 ## Decision
 
 1. **Stay a modular monolith for the shared core.** Registration, events,
@@ -82,28 +92,48 @@ document) and `GET /api/docs` (Scalar UI). The annotation helpers and the few
 doc-only response schemas live in `http/openapi/`. Treat the satellite-facing read
 routes documented there as a published, additively-versioned contract (see below).
 
-The scoring module (`/scoring` in the SPA) is driven by two reads.
-`GET /scoring/overview` picks the event: the one running now
-(`startsAt ≤ now ≤ endsAt`, earliest start if several overlap), else the next
-one, else the last that ended — with that window state, the event's short name
-and the tabs (a juror's assignments; every category with criteria for an
-organizer with `manage:events`). `GET /events/:eventId/scoring-board?categoryId=
+The Events module of the SPA (`events:admin`; `events:delete` also enters it, for the
+danger zone on the settings page) is `/events` (the events list, create event)
+and `/events/:eventSlug/…`: overview, `participants` (with `add-participant`),
+`categories`, `transport` (the registration-form questions only; coaches live in
+Logistics), `statistics`, `export`, `history` and `settings`, with the shared
+event picker atop its side menu. The old `/admin` and `/admin/events/:slug/*`
+URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/hotels`
+(the event's hotel inventory, `accommodation:admin`) and `/accommodation/:slug/registry`
+(the former admission page, removed).
+
+The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
+shared picker, side navigation with one page per permission: `/` board, `ranking`, `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
+the selected event — a juror may open any event they have a jury assignment in
+(403 otherwise), an admin or coordinator any event — and returns its window
+state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the
+tabs (a juror's assignments; every category with criteria for `scoring:admin` /
+`scoring:coordinator`). `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
 code and first name (Logto `givenName`), whether their work is turned in, the
 caller's own scores, the jury average total and the overall total; in a
-Top-N-only phase only the qualifiers. Organizers additionally get per-criterion
-averages and every assigned or scoring juror's values. Jurors may only read the
-board, write scores (`…/scores`, `…/scores/finish`) and mark work turned in
-(`POST /registrations/:registrationId/scoring/turn-in`) while the event runs
-(`ScoringWindowClosedError`, 409); a juror's finished scores are locked
+Top-N-only phase only the qualifiers. Admins and coordinators additionally get
+per-criterion averages and every assigned or scoring juror's values; a
+coordinator's board is read-only. A juror reads the board of their assigned
+scopes at any time (`window` and `canScore` tell the SPA whether it is
+read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
+turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
+event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
 (`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
 keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
+Participant groups (teams) are managed per category through
+`GET|POST /events/:eventId/categories/:categoryId/participant-groups`,
+`DELETE /participant-groups/:id` and `PATCH /registrations/:registrationId/participant-group`
+(`scoring:admin` or `scoring:coordinator`). The list returns each group with its
+members' registration ids, because membership is otherwise visible only in the
+participant list's Admin group (`events:admin`).
+
 Judge collaboration uses a deliberately separate WebSocket endpoint at
 `/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
-authenticates the same Logto API-resource token and requires `manage:scores`
-(a juror) or `manage:events` (an organizer, who watches every participant).
+authenticates the same Logto API-resource token and requires `scoring:jury`
+(a juror) or `scoring:admin` / `scoring:coordinator` (who watch every participant).
 The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
 signals among judges whose assignments overlap the participant's event,
 category/subcategory, and current phase — organizers get them all, with the
@@ -117,7 +147,7 @@ client keepalives, and expires after 30 seconds. It never validates scoring
 capacity, blocks a judge, or writes scores; REST remains authoritative for all
 scoring state, and `scored` merely tells clients to refresh that state.
 
-An event's **slug** (the `/admin/events/<slug>` segment, and the `idOrSlug`
+An event's **slug** (the `/events/<slug>` segment of the SPA's Events module, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
 from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
@@ -133,8 +163,8 @@ blank it. Migration `0018` gave existing events the first 10 characters of
 their name.
 
 Destructive event deletion is an explicit authorization exception: normal event
-administration uses `manage:events`, while `DELETE /events/:id` requires the
-separate `delete:events` scope. Its request body is validated by the same core
+administration uses `events:admin`, while `DELETE /events/:id` requires the
+separate `events:delete` permission. Its request body is validated by the same core
 Zod schema that documents the OpenAPI operation, requiring the exact event name
 and a 10–500 character deletion reason. The use case re-checks the confirmation
 against the stored event inside a serializable transaction before deleting.
@@ -155,16 +185,47 @@ A subject is considered registered if it appears as either the participant or
 guardian subject on any registration, including cancelled registrations. Accounts
 holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
-client-side in the admin SPA and access requires `manage:events` or
-`manage:registrations`.
+client-side in the admin SPA and access requires `system:admin`.
 
-Organisers with `manage:registrations` may correct a registered participant's
+Every screen that lists an event's participants reads one endpoint,
+`GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
+plus the field groups the caller's permissions unlock — Travel, Accommodation,
+Personal, Certificates (with rank and laureate computed server-side from the
+category results), Turn-in, Admin — as defined in
+`core/entities/participant-list.ts` and
+[ADR 0002](../../docs/adr/0002-one-participant-list-with-field-groups.md); the
+access table is in [logto-setup.md](./logto-setup.md). It replaced the
+accommodation projection (`GET /events/:eventId/accommodation/participants`)
+and the turn-in roster (`GET /events/:eventId/turn-ins`); the SPA's gateways
+adapt its rows to the shapes those screens read.
+
+Staff register a participant on the spot with `POST /events/:eventId/participants`
+(`createParticipantByStaffFn`; `events:admin` or any accommodation desk). The
+account is found by exact e-mail or phone (`POST …/participants/lookup`),
+otherwise created in Logto; an existing complete profile is never overwritten.
+The confirmed registration, the optional arrival and the two desk payment fields
+commit in one serializable transaction; arrival needs
+`accommodation:arrivals|admin` and each payment field its own permission, both
+checked before Logto is touched. A registration's status has its own route,
+`PATCH /registrations/:id/status` (`events:admin` or `accommodation:admin`); the
+form-field edit `PATCH /registrations/:id` is open to the three desks too
+and runs in a transaction because switching
+`transportationType` to `personal` deletes the coach assignment. No staff route
+changes phone or e-mail or sets `attended`: arrival is recorded once, at the
+Registry (`participant_logistics.arrived_at`), and `attended` is derived from it
+wherever it is read (the participant's status track on `/me/registrations` and
+`GET /events/:eventId/registrations/me`, the participant list's admin group, the
+export column and `attended` filter). Migration `0025` backfills `arrived_at` for
+every registration that had `attended = true` and no arrival (idempotent, never
+overwrites an arrival), then `0026` drops `registrations.attended`.
+
+Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto
 subject; the profile remains in Logto and no local profile copy is written.
 
 The admin scoring page imports CSV scores through
-`POST /events/:eventId/scores/import` (`manage:scores`). The browser parses the
+`POST /events/:eventId/scores/import` (`scoring:admin`). The browser parses the
 file and sends only a selected participant-code column and score column for one
 automatic criterion. The backend synchronizes that category's template-backed
 criteria, resolves codes strictly among eligible registrations in the requested
@@ -186,6 +247,10 @@ value, so a field's previous value is the previous entry for the same target.
 - **Self-service bodies are not retained** (`/events/:eventId/registrations/me`, `/me/*`): the fact and the actor are
   recorded, while the profile or enrollment payload is not. Staff profile corrections
   (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
+- **A participant registered at a desk** (`POST /events/:eventId/participants`)
+  is recorded without its body — names, birthdate, e-mail and phone go to Logto,
+  not into the audit table. The account lookup (`…/participants/lookup`) is
+  read-only and not recorded.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
 - A write whose handler sets `auditSkip` on the context because it changed
@@ -197,12 +262,28 @@ value, so a field's previous value is the previous entry for the same target.
   (the change is already committed), so the trail is best-effort, not
   transactional.
 
-Read it via `GET /audit-log` (scope `read:audit`), newest first, filterable by
-`eventId`, `registrationId`, `actorSubject`, `action` (`METHOD route`,
-repeatable — any of them matches) and a `from` (inclusive) / `to` (exclusive)
-period, paged with `before`. `GET /audit-log/actors` (same scope) lists the
-distinct actors (optionally of one `eventId`) for the actor filter. Actor
-names are resolved from Logto at read time, never stored.
+Read it via `GET /audit-log` (`system:admin`, or `events:admin` with an `eventId` filter), newest first, filterable by
+`eventId`, `noEvent=true` (entries that belong to no event: schools, event
+types, the hotel catalog), `module` (`events`, `system`, `accommodation`,
+`logistics`, `scoring`, `self_service`), `registrationId`, `actorSubject`,
+`action` (`METHOD route`, repeatable — any of them matches) and a `from`
+(inclusive) / `to` (exclusive) period, paged with `before`. `GET
+/audit-log/actors` (same scope) lists the distinct actors (optionally of one
+`eventId`) for the actor filter. The global view (no `eventId`) is
+`system:admin` only and is the SPA's `/system/history`; the per-event one
+shares its component.
+
+Everything a viewer needs to read an entry is resolved by the server at read
+time, never stored, and in batches per page (one query per kind of row, not per
+entry): the actor's name (from Logto), `eventName`, `module` and `objectName`.
+The catalog `app/audit/auditActions.ts` is the one place that maps every
+audited `METHOD route` to its module and to what it changed: a path parameter
+(`/schools/:id` → the school), an id in the body (`POST /events/:eventId/hotels`
+→ the catalog hotel), or a name typed into a create's body (`POST /schools` →
+`fullName`). A participant is shown as `code · name`, a room as `hotel · label`.
+A row deleted since (or a write with no single object, like an export or an
+import) has no `objectName`. A test fails when a mutating route is missing
+from the catalog, so a new route has to choose its module.
 
 ### Deletion Guards & Relational Integrity (409 Conflict)
 
@@ -212,7 +293,7 @@ throw domain errors mapped to HTTP `409 Conflict`:
 
 1. **Events (`deleteEventFn`)**: Cannot be deleted if any registrations exist
    (`EventHasRegistrationsError`). Only empty events (0 participants) can be
-   deleted, requiring `delete:events` scope, exact name matching, and a 10–500
+   deleted, requiring the `events:delete` permission, exact name matching, and a 10–500
    character justification reason.
 2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if registrations
    exist (`CategoryHasRegistrationsError`).
@@ -227,6 +308,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.
+   The shared staff event picker (`GET /admin/events`, any staff permission)
+   lists every event, except for a caller whose only staff permission is
+   `scoring:jury`: that juror gets just the events with a jury assignment for
+   them (`listEventsFn`).
    Deleting an unused phase also removes its phase-specific jury assignments so
    their scope cannot accidentally broaden to all phases.
    When the selected current phase is flagged `topNOnly`, only the tie-inclusive
@@ -235,17 +320,23 @@ throw domain errors mapped to HTTP `409 Conflict`:
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
    Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
-   independent `manage:turn-in` scope read the minimal named roster at
-   `GET /events/:eventId/turn-ins` and set or clear the marker through
+   `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
+   (`GET /events/:eventId/participants`) and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
-   it is enabled. Neither `manage:registrations` nor `manage:scores` grants this
+   it is enabled. Neither `events:admin` nor `scoring:jury` grants this
    write. Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
+   The category and subcategory results are open to `scoring:admin`,
+   `scoring:coordinator` and `service:read-scores` for every category, and to
+   `scoring:jury` only for categories they have a jury assignment in (403
+   `ScoringAccessError` otherwise).
    Results and CSV still include every turned-in participant, ordered with the
    frozen Top-N block first and all remaining eligible participants afterward.
    An event may also select a nullable `currentPhaseId`; this is an
-   administrator-set configuration value and does not yet gate scoring.
+   administrator-set configuration value and does not yet gate scoring. It is
+   switched with `PUT /events/:eventId/current-phase` (`scoring:admin`, the
+   scoring Setup page); `PATCH /events/:id` (`events:admin`) no longer accepts it.
 6. **Accommodations & Rooms (`removeEventHotelFn`, `deleteRoomFn`)**: Cannot be
    deleted if occupants are assigned or travel groups are placed
    (`InventoryInUseError`).
@@ -281,12 +372,15 @@ participant projection includes both current and cancelled attempts.
 
 ### Certificates
 
-Two staff flags on the registration back the admin console's Сертификати screen
-(`/admin/events/:slug/certificates`): `certificateWritten` (the certificate has
-been written) and `handwrittenCertificate` (it must be written by hand). Both are
-set through the staff edit `PATCH /registrations/:id` (`manage:registrations`),
-like `attended`. The screen's rank column is read from the category results
-endpoint, so it also needs `read:scores`.
+Two staff flags on the registration back the Сертификати page of the scoring
+module (`/scoring/:eventSlug/certificates`): `certificateWritten` (the
+certificate has been written) and `handwrittenCertificate` (it must be written
+by hand). Both are set through their own endpoint,
+`PATCH /registrations/:id/certificate` (`scoring:certificates` or
+`scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
+reads the flags, rank and laureate from the Certificates group of the
+participant list, where the server computes rank and laureate from the category
+results.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -358,7 +452,7 @@ field per group; the participant's answers are stored on the registration as
 `transportation_options` (`{ groupId: choice }`) and validated on every
 registration write by `checkTransportOptions` (missing required answer, choice
 not offered, answer for another route → 400 with per-group `issues`). Admins
-manage the groups under `manage:events` (`POST/PATCH/DELETE
+manage the groups under `events:admin` (`POST/PATCH/DELETE
 /events/:eventId/transport-options[/:groupId]`). Deleting a group leaves
 existing answers in place as orphans — staff still want to see what people
 said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
@@ -371,7 +465,8 @@ whole group (cancel the registration instead — `status = "cancelled"` removes
 them from every operational view and keeps the record); a server-side
 "advance to next state" toggle; the separate three-value
 Банка/Брой/Проформа payment vocabulary alongside the seven-value payment status
-(one vocabulary here); an all-participants data API that checked no role; free
+(one vocabulary here, used by all three payment fields: accommodation,
+transport paid in advance and transport paid on the bus); an all-participants data API that checked no role; free
 text hotel/bus names; user administration inside the app (Logto owns users and
 roles); and live geocoding of participant cities through a third-party service.
 
@@ -383,18 +478,20 @@ appears.
 Its HTTP surface is three route files, split by the role that uses them rather
 than by aggregate — `accommodation-routes.ts` (admin: inventory, travel groups,
 the run lifecycle), `accommodation-hotel-routes.ts` (rooms and occupancy), and
-`accommodation-ops-routes.ts` (the shared participant projection plus the day-of
-writes). Scopes separate **capability, not rows**: no role is restricted to one
-hotel or coach. The shared read uses `requireAnyScope(...)` (one-of) instead of
-`requireScopes(...)` (all-of), because all four views render the same population
-with different columns. See `docs/logto-setup.md` for the scope table.
+`accommodation-ops-routes.ts` (the day-of writes). Permissions separate
+**capability, not rows**, with one exception: an escort (`logistics:boarding`
+without `logistics:admin`) works only on the coach they escort. A coach's
+escorts are Logto subjects stored on the coach (`buses.escort_subjects`, at most
+one coach per escort per event, `escortFns.ts`); the coach list, the participant
+list, boarding and transport paid on the bus all check it. See
+`docs/logto-setup.md` for the permission table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global
 catalog, while `event_hotels` (capacity/order) and `rooms` (label/capacity) are
 per-event configuration. Nothing is copied implicitly: a new event starts with
 no event hotels unless the creator names a source event
 (`POST /events` `copyHotelsFromEventId`, which additionally needs
-`manage:accommodation`), or an accommodation admin later runs
+`accommodation:admin`), or an accommodation admin later runs
 `POST /events/:eventId/hotels/copy-from/:sourceEventId` (`copyEventHotelsFn`).
 Either path clones the source's hotels (capacity, position) and their rooms,
 remapping the new event-hotel ids — and only onto an event with no hotels yet
@@ -437,8 +534,8 @@ guards the read endpoints (see `docs/logto-setup.md`).
 
 - **Transport:** REST/JSON over HTTPS, `Bearer` token.
 - **Token:** OAuth2 client-credentials from the shared Logto tenant; audience =
-  the core API resource; scopes = least-privilege reads (`read:registrations`,
-  `read:scores`). Each satellite gets its **own** M2M app.
+  the core API resource; permissions = least-privilege reads (`service:read-registrations`,
+  `service:read-scores`). Each satellite gets its **own** M2M app.
 - **Direction:** satellites call the core (**pull**). The core never calls
   satellites — it stays ignorant of them, which is what keeps extensibility
   clean. If a satellite must _react_ to core changes, start by polling; add a

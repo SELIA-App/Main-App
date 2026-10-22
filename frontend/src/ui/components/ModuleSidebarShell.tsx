@@ -11,6 +11,7 @@ import { useMyProfile } from "@/application/me";
 import { useHealth } from "@/application/system";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import { useAuth } from "../hooks/useAuth";
+import { useModuleLinks } from "../hooks/useModuleLinks";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import {
   DropdownMenu,
@@ -26,6 +27,8 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -38,8 +41,8 @@ import {
 } from "./ui/sidebar";
 
 /**
- * The one sidebar shell every organizer module uses (admin console,
- * accommodation), so they share a single header, collapse behaviour and
+ * The one sidebar shell the sidebar-based modules use (admin console,
+ * scoring), so they share a single header, collapse behaviour and
  * account menu. The brand lives only on ModuleShell's rail; the sidebar
  * header just names the module.
  *
@@ -74,7 +77,10 @@ export function ModuleSidebarShell({
           <span className="truncate font-semibold">{title}</span>
           {subtitle}
         </SidebarHeader>
-        <SidebarContent>{nav}</SidebarContent>
+        <SidebarContent>
+          <MobileModules />
+          {nav}
+        </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
@@ -114,6 +120,38 @@ export function ModuleSidebarShell({
         {children}
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+/**
+ * On phones the module rail is hidden, so the other modules sit at the top of
+ * the drawer menu instead. Nothing for someone with a single module.
+ */
+function MobileModules() {
+  const links = useModuleLinks();
+  if (links.length < 2) return null;
+
+  return (
+    <SidebarGroup className="md:hidden">
+      <SidebarGroupLabel>Модули</SidebarGroupLabel>
+      <SidebarMenu>
+        {links
+          .filter((link) => !link.active)
+          .map(({ module, to }) => {
+            const Icon = module.icon;
+            return (
+              <SidebarMenuItem key={module.id}>
+                <SidebarMenuButton asChild>
+                  <Link to={to}>
+                    <Icon className="size-4" />
+                    <span>{module.shortLabel}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+      </SidebarMenu>
+    </SidebarGroup>
   );
 }
 

@@ -2,6 +2,7 @@ import { createMiddleware } from "hono/factory";
 import {
   principalHasScopes,
   type LoggerService,
+  type Permission,
   type TokenVerifier,
 } from "../../core";
 import type { AppEnv } from "../types";
@@ -97,7 +98,7 @@ export function createAuthGate() {
  * Scope enforcement: ALL listed scopes must be held by the principal. Must be
  * used on an authenticated route (the auth gate already denied anonymous calls).
  */
-export function requireScopes(...requiredScopes: string[]) {
+export function requireScopes(...requiredScopes: Permission[]) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
@@ -113,10 +114,9 @@ export function requireScopes(...requiredScopes: string[]) {
 /**
  * Disjunctive scope enforcement: the principal must hold AT LEAST ONE of the
  * listed scopes. Use when multiple distinct roles may perform an action (e.g.
- * both `manage:events` and `manage:registrations` reading participant data,
- * or three desk roles operating on the shared arrivals board).
+ * the three accommodation desks operating on the shared arrivals board).
  */
-export function requireAnyScope(...scopes: string[]) {
+export function requireAnyScope(...scopes: Permission[]) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {

@@ -62,31 +62,8 @@ function createTestApp(scopes: string[]) {
 }
 
 describe("work-submission routes", () => {
-  test("manage:turn-in can read the named active roster without manage:scores", async () => {
-    const { app } = createTestApp(["manage:turn-in"]);
-    const response = await app.request(`/events/${EVENT_ID}/turn-ins`);
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      participants: [
-        {
-          registrationId: REGISTRATION_ID,
-          code: "00123",
-          fullName: "Мария Иванова Петрова",
-          turnedInAt: null,
-        },
-      ],
-    });
-  });
-
-  test("manage:scores alone cannot read the turn-in roster", async () => {
-    const { app } = createTestApp(["manage:scores"]);
-    const response = await app.request(`/events/${EVENT_ID}/turn-ins`);
-    expect(response.status).toBe(403);
-  });
-
-  test("manage:turn-in can set the server timestamp", async () => {
-    const { app, updates, changes } = createTestApp(["manage:turn-in"]);
+  test("scoring:turn-in can set the server timestamp", async () => {
+    const { app, updates, changes } = createTestApp(["scoring:turn-in"]);
     const response = await app.request(
       `/registrations/${REGISTRATION_ID}/turn-in`,
       {
@@ -109,8 +86,8 @@ describe("work-submission routes", () => {
     ]);
   });
 
-  test("manage:registrations alone cannot change turn-in state", async () => {
-    const { app, updates } = createTestApp(["manage:registrations"]);
+  test("events:admin alone cannot change turn-in state", async () => {
+    const { app, updates } = createTestApp(["events:admin"]);
     const response = await app.request(
       `/registrations/${REGISTRATION_ID}/turn-in`,
       {

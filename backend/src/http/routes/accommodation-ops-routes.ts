@@ -1,3 +1,6 @@
+import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
+import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
+import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import {
@@ -9,10 +12,12 @@ import {
   setParticipantPaymentFn,
   setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
-import { listOperationalParticipantsFn } from "../../app/accommodation/viewFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  deskParticipantBodySchema,
   issueBadgeBodySchema,
+  lookupAccountBodySchema,
+  registrationSchema,
   participantLogisticsSchema,
   participantPaymentSchema,
   setArrivalStatusBodySchema,
@@ -22,16 +27,17 @@ import {
   setParticipantPaymentBodySchema,
   setStaffNoteBodySchema,
 } from "../../core";
-import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope } from "../middleware/auth-middleware";
+import { z } from "zod";
 import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
 } from "../openapi/helpers";
-import { operationalViewSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 /**
@@ -44,53 +50,16 @@ import type { AppEnv } from "../types";
  * conductor cannot mark people arrived and an admissioner cannot rewrite rooms.
  */
 export function accommodationOpsRoutes(dependencies: ServerDependencies) {
-  const ALL_OPERATIONAL = [
-    "manage:accommodation",
-    "manage:accommodation:rooms",
-    "manage:boarding",
-    "manage:arrivals",
-    "read:accommodation",
-  ];
   // The desks that work the participant list itself (legacy admin / hotel /
   // registrar): attendance intent, call status and the staff note.
   const STAFF_DESKS = [
-    "manage:accommodation",
-    "manage:accommodation:rooms",
-    "manage:arrivals",
-  ];
+    "accommodation:admin",
+    "accommodation:rooms",
+    "accommodation:arrivals",
+  ] as const;
 
   return (
     new Hono<AppEnv>()
-      .get(
-        "/events/:eventId/accommodation/participants",
-        describeRoute({
-          tags: [Tags.accommodationOps],
-          summary: "The operational participant list (all four views read this)",
-          description:
-            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
-            "`manage:boarding`, `manage:arrivals`, `read:accommodation`. Each row " +
-            "carries the participant's Logto profile, travel group, hotel, room, " +
-            "coach, presence state and payment state. Filtering and search are " +
-            "client-side — the population is a few hundred rows and every view " +
-            "filters differently.",
-          security: bearer,
-          parameters: [pathParam("eventId", "Event id.")],
-          responses: {
-            200: envelope("Participants", "view", operationalViewSchema),
-            401: errors[401](),
-            403: errors[403](),
-          },
-        }),
-        requireAnyScope(...ALL_OPERATIONAL),
-        async (c) =>
-          c.json({
-            view: await listOperationalParticipantsFn(
-              { eventId: c.req.param("eventId") },
-              dependencies,
-            ),
-          }),
-      )
-
       // --- Admissioner -----------------------------------------------------
       .post(
         "/events/:eventId/participants/:registrationId/arrival",
@@ -98,7 +67,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Set a participant's arrival status",
           description:
-            "Requires scope `manage:arrivals`. Projects the desk's single dropdown " +
+            "Requires `accommodation:arrivals` or `accommodation:admin`. Projects the desk's single dropdown " +
             "(`not_boarded` / `boarded` / `arrived` / `not_coming`) onto the stored " +
             "facts. `not_coming` is a logistics flag — it does NOT cancel the " +
             "registration.",
@@ -115,7 +84,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        requireScopes("manage:arrivals"),
+        requireAnyScope("accommodation:arrivals", "accommodation:admin"),
         validateJson(setArrivalStatusBodySchema, "Невалиден статус на пристигане"),
         async (c) => {
           const logistics = await setArrivalStatusFn(
@@ -138,7 +107,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Record a badge handover",
           description:
-            "Requires scope `manage:arrivals`. Issuing a badge also marks the " +
+            "Requires `accommodation:arrivals` or `accommodation:admin`. Issuing a badge also marks the " +
             "participant arrived — they cannot collect one without being present. " +
             "Send `issued: false` to undo.",
           security: bearer,
@@ -154,7 +123,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        requireScopes("manage:arrivals"),
+        requireAnyScope("accommodation:arrivals", "accommodation:admin"),
         validateJson(issueBadgeBodySchema, "Невалидна промяна на бадж"),
         async (c) => {
           const logistics = await issueBadgeFn(
@@ -178,7 +147,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Mark a participant aboard (or correct a mis-scan)",
           description:
-            "Requires scope `manage:boarding`. Only touches the boarding stamp, so " +
+            "Requires `logistics:admin`, or `logistics:boarding` for a passenger of the coach the caller escorts (403 otherwise). Only touches the boarding stamp, so " +
             "it can't clobber an arrival recorded at the desk.",
           security: bearer,
           parameters: [
@@ -193,9 +162,17 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        requireScopes("manage:boarding"),
+        requireAnyScope("logistics:boarding", "logistics:admin"),
         validateJson(setBoardingBodySchema, "Невалидна промяна на качване"),
         async (c) => {
+          await assertEscortsPassengerFn(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+              principal: c.get("principal"),
+            },
+            dependencies,
+          );
           const logistics = await setBoardingFn(
             {
               eventId: c.req.param("eventId"),
@@ -217,8 +194,8 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Set whether a participant is still expected",
           description:
-            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
-            "`manage:arrivals` — the hotel table's 'ЩЕ ДОЙДЕ?' toggle and the desk " +
+            "Requires `accommodation:admin`, `accommodation:rooms` or " +
+            "`accommodation:arrivals` — the hotel table's 'ЩЕ ДОЙДЕ?' toggle and the desk " +
             "both set it. Never a registration cancellation.",
           security: bearer,
           parameters: [
@@ -254,8 +231,8 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Record whether staff have reached a participant by phone",
           description:
-            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
-            "`manage:arrivals`. Send the target state (`not_called` / " +
+            "Requires `accommodation:admin`, `accommodation:rooms` or " +
+            "`accommodation:arrivals`. Send the target state (`not_called` / " +
             "`call_again` / `called`); the server never cycles it.",
           security: bearer,
           parameters: [
@@ -291,8 +268,8 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Set the staff-only note on a participant",
           description:
-            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
-            "`manage:arrivals`. Free text up to 2000 characters (e.g. rooming " +
+            "Requires `accommodation:admin`, `accommodation:rooms` or " +
+            "`accommodation:arrivals`. Free text up to 2000 characters (e.g. rooming " +
             "requests); `null` or blank clears it. Never shown to the participant.",
           security: bearer,
           parameters: [
@@ -328,10 +305,14 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Record how a fee was settled",
           description:
-            "Requires any of `manage:accommodation`, `manage:accommodation:rooms`, " +
-            "`manage:boarding` — the coach conductor records transport, the hotel " +
-            "desk records accommodation. Omit a field to leave it alone; send null " +
-            "to clear it.",
+            "Three independent fields, each with its own permissions: " +
+            "`accommodationStatus` and `transportAdvanceStatus` (paid in " +
+            "advance) need `accommodation:admin|rooms|arrivals`; " +
+            "`transportOnBusStatus` (paid on the bus) needs `logistics:admin` " +
+            "or `logistics:boarding` (an escort only for their coach's " +
+            "passengers). Sending a field outside the caller's set " +
+            "refuses the whole request (403). Omit a field to leave it alone; " +
+            "send null to clear it.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -341,28 +322,152 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             200: envelope("Payment", "payment", participantPaymentSchema),
             400: errors[400](),
             401: errors[401](),
-            403: errors[403](),
+            403: errors[403]("Missing permission, or a payment field outside it"),
             404: errors[404]("Registration"),
           },
         }),
         requireAnyScope(
-          "manage:accommodation",
-          "manage:accommodation:rooms",
-          "manage:boarding",
+          "accommodation:admin",
+          "accommodation:rooms",
+          "accommodation:arrivals",
+          "logistics:admin",
+          "logistics:boarding",
         ),
         validateJson(setParticipantPaymentBodySchema, "Невалидни данни за плащане"),
         async (c) => {
+          if (c.req.valid("json").transportOnBusStatus !== undefined) {
+            await assertEscortsPassengerFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationId: c.req.param("registrationId"),
+                principal: c.get("principal"),
+              },
+              dependencies,
+            );
+          }
           const payment = await setParticipantPaymentFn(
             {
               eventId: c.req.param("eventId"),
               registrationId: c.req.param("registrationId"),
               input: c.req.valid("json"),
               actor: c.get("principal").subject,
+              scopes: c.get("principal").scopes,
             },
             dependencies,
           );
           return c.json({ payment });
         },
       )
+
+      // --- Desk registration -------------------------------------------------
+      .post(
+        "/events/:eventId/participants/lookup",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Look up a sign-in account by exact e-mail or phone",
+          description:
+            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. Read-only: " +
+            "finds the account a participant created at a desk would reuse, so the form " +
+            "can show their profile. Not written to the change history.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Lookup result", accountLookupSchema),
+            400: errors[400]("Invalid e-mail or phone"),
+            401: errors[401](),
+            403: errors[403](),
+            409: errors[409]("E-mail and phone belong to different accounts"),
+          },
+        }),
+        requireAnyScope("events:admin", ...STAFF_DESKS),
+        validateJson(lookupAccountBodySchema, "Невалидни данни за търсене"),
+        async (c) => {
+          const body = c.req.valid("json");
+          const match =
+            await dependencies.participantDirectory.lookupByExactIdentifier({
+              email: body.email,
+              phone: body.phone,
+            });
+          if (!match) return c.json({ found: false as const });
+          return c.json({
+            found: true as const,
+            subject: match.id,
+            profile: {
+              givenName: match.givenName,
+              middleName: match.middleName,
+              familyName: match.familyName,
+              birthdate: match.birthdate,
+              gender: match.gender,
+              email: match.email,
+              phone: match.phone,
+            },
+          });
+        },
+      )
+
+      .post(
+        "/events/:eventId/participants",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Register a participant at a desk (Добави участник)",
+          description:
+            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. An existing " +
+            "account is found by exact e-mail or phone, otherwise one is created in Logto; " +
+            "the registration starts confirmed. `markArrived` needs " +
+            "`accommodation:arrivals` or `accommodation:admin`, and each payment field its " +
+            "own permission (403 otherwise). Staff can't change phone or e-mail afterwards.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            201: jsonResponse("Created registration", staffCreatedParticipantSchema),
+            400: errors[400]("Invalid data or a role rule is broken"),
+            401: errors[401](),
+            403: errors[403]("Missing permission, arrival or a payment field outside it"),
+            404: errors[404]("Event"),
+            409: errors[409]("Already registered, or cancelled by the organizers"),
+          },
+        }),
+        requireAnyScope("events:admin", ...STAFF_DESKS),
+        validateJson(deskParticipantBodySchema, "Невалидни данни за участник"),
+        async (c) => {
+          const result = await createParticipantByStaffFn(
+            {
+              eventId: c.req.param("eventId"),
+              actor: c.get("principal").subject,
+              scopes: c.get("principal").scopes,
+              body: c.req.valid("json"),
+            },
+            dependencies,
+          );
+          await syncParticipantCodeFn(
+            { subject: result.registration.logtoSubject, code: result.registration.code },
+            dependencies,
+          );
+          return c.json(result, 201);
+        },
+      )
   );
 }
+
+/** What the desk form needs from a looked-up account. */
+const accountLookupSchema = z.union([
+  z.object({ found: z.literal(false) }),
+  z.object({
+    found: z.literal(true),
+    subject: z.string(),
+    profile: z.object({
+      givenName: z.string().nullable(),
+      middleName: z.string().nullable(),
+      familyName: z.string().nullable(),
+      birthdate: z.string().nullable(),
+      gender: z.string().nullable(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+    }),
+  }),
+]);
+
+const staffCreatedParticipantSchema = z.object({
+  registration: registrationSchema,
+  accountCreated: z.boolean(),
+});

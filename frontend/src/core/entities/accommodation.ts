@@ -12,7 +12,7 @@
  * fields the wire genuinely doesn't carry).
  */
 
-import type { RegistrationDto } from "./registration";
+import type { RegistrationWithAttendanceDto } from "./registration";
 import type { ParticipantProfileDto } from "./participant";
 
 /** The single status the admissioner's dropdown works in. */
@@ -50,7 +50,7 @@ export type TransportationType =
 
 export interface OperationalParticipantDto {
   /** The endpoint carries the full registration, including enrollment fields. */
-  registration: RegistrationDto & { participantGroupId: string | null };
+  registration: RegistrationWithAttendanceDto & { participantGroupId: string | null };
   /** Logto profile. Null when the directory lookup fails. */
   participant: ParticipantProfileDto | null;
   guardian: { subject: string; name: string | null; phone: string | null } | null;
@@ -75,9 +75,18 @@ export interface OperationalParticipantDto {
   };
   payment: {
     accommodationStatus: PaymentStatus | null;
-    transportStatus: PaymentStatus | null;
+    /** Transport paid in advance (the accommodation desks record it). */
+    transportAdvanceStatus: PaymentStatus | null;
+    /** Transport paid on the bus (the coach's escort records it). */
+    transportOnBusStatus: PaymentStatus | null;
   };
 }
+
+/** The three independently written payment fields of `PATCH …/payment`. */
+export type PaymentField =
+  | "accommodationStatus"
+  | "transportAdvanceStatus"
+  | "transportOnBusStatus";
 
 export interface OperationalTotalsDto {
   total: number;
@@ -130,6 +139,16 @@ export interface BusDto {
   transportationType: "personal" | "organized_sofia" | "organized_plovdiv";
   departurePoint: string | null;
   departsAt: string | null;
+  /** Logto subjects of the coach's escorts (`logistics:boarding`). */
+  escortSubjects: string[];
+}
+
+/** An account that can escort a coach (holds `logistics:boarding`). */
+export interface EscortCandidateDto {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  username: string | null;
 }
 
 export interface BusInput {

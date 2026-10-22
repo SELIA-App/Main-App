@@ -14,6 +14,7 @@
     "db:migrate": "bun run ./src/infrastructure/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "logto:setup": "bun run ./scripts/setup-logto.ts",
+    "logto:permissions": "bun run ./scripts/setup-logto-permissions.ts",
     "test": "bun test",
     "test:watch": "bun test --watch",
     "format": "prettier --write \"./src/**/*.{ts,tsx,js,json}\""

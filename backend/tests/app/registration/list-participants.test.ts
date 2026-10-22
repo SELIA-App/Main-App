@@ -1,0 +1,179 @@
+import { describe, expect, test } from "bun:test";
+import {
+  CancelledParticipantsAccessError,
+  listParticipantsFn,
+} from "../../../src/app/registration/listParticipantsFn";
+import {
+  fieldGroupsFor,
+  isBoardingOnly,
+  type FieldGroup,
+  type ParticipantProfile,
+  type Permission,
+} from "../../../src/core";
+import { makeAccommodationDeps, registration } from "../../accommodation/fakes";
+
+const EVENT = "event-1";
+
+const profile = (id: string, name: string): ParticipantProfile => ({
+  id,
+  username: null,
+  email: `${id}@example.com`,
+  phone: "0888123456",
+  name,
+  givenName: name,
+  middleName: null,
+  familyName: null,
+  birthdate: "2010-01-01",
+  gender: "female",
+  githubUsername: null,
+  discordId: null,
+  avatar: null,
+  customData: {},
+});
+
+function setup() {
+  const { dependencies } = makeAccommodationDeps({
+    schools: [
+      { id: "s1", fullName: "School One", shortName: "S1", settlement: "Sofia" },
+    ],
+    registrations: [
+      registration({
+        id: "r1",
+        schoolId: "s1",
+        categoryId: "cat",
+        turnedInAt: new Date("2026-01-01T00:00:00Z"),
+      }),
+      registration({
+        id: "r2",
+        schoolId: "s1",
+        categoryId: "cat",
+        turnedInAt: new Date("2026-01-01T00:00:00Z"),
+      }),
+      registration({ id: "r3", status: "cancelled_by_participant" }),
+    ],
+  });
+  const profiles = new Map([
+    ["sub-r1", profile("sub-r1", "Мария")],
+    ["sub-r2", profile("sub-r2", "Иван")],
+  ]);
+  const score = (registrationId: string, value: number) => ({
+    registrationId,
+    criterionId: "c1",
+    jurySubject: "j1",
+    value,
+    isFinished: true,
+    source: "jury",
+  });
+  return {
+    ...(dependencies as object),
+    participantDirectory: {
+      findById: async (id: string) => profiles.get(id) ?? null,
+      listByScope: async () => [],
+      ensureAllIds: async () => {},
+    },
+    categoryRepository: { get: async () => null },
+    criterionRepository: {
+      listByEventCategory: async () => [
+        { id: "c1", categoryId: "cat", subcategoryId: null, phaseId: null, isAutomatic: false },
+      ],
+    },
+    scoreRepository: {
+      listByRegistrationIds: async () => [score("r1", 9), score("r2", 7)],
+    },
+    eventScoringConfigRepository: {
+      findScope: async () => ({ maxExaminers: 1, topN: 1 }),
+    },
+    subcategoryRepository: { get: async () => null },
+    eventRepository: { get: async () => ({ currentPhaseId: null }) },
+    phaseRepository: { get: async () => null, listByEvent: async () => [] },
+  } as never;
+}
+
+const list = (scopes: Permission[], includeCancelled = false) =>
+  listParticipantsFn(
+    { eventId: EVENT, scopes, subject: "staff", includeCancelled },
+    setup(),
+  );
+
+describe("fieldGroupsFor", () => {
+  const cases: [Permission, FieldGroup[]][] = [
+    ["events:admin", ["basics", "travel", "accommodation", "personal", "certificates", "admin"]],
+    ["accommodation:admin", ["basics", "travel", "accommodation", "personal"]],
+    ["accommodation:rooms", ["basics", "travel", "accommodation", "personal"]],
+    ["accommodation:arrivals", ["basics", "travel", "accommodation", "personal"]],
+    ["logistics:admin", ["basics", "travel"]],
+    ["logistics:boarding", ["basics", "travel"]],
+    ["scoring:admin", ["basics", "certificates", "turnIn"]],
+    ["scoring:coordinator", ["basics", "turnIn"]],
+    ["scoring:turn-in", ["basics", "turnIn"]],
+    ["scoring:certificates", ["basics", "certificates"]],
+    ["service:read-accommodation", ["basics", "travel", "accommodation"]],
+    ["scoring:jury", []],
+    ["system:admin", []],
+    ["service:read-registrations", []],
+  ];
+  for (const [permission, groups] of cases) {
+    test(`${permission} → ${groups.join(", ") || "no access"}`, () => {
+      expect(fieldGroupsFor([permission])).toEqual(groups);
+    });
+  }
+
+  test("several permissions get the union of their groups", () => {
+    expect(fieldGroupsFor(["logistics:boarding", "scoring:turn-in"])).toEqual([
+      "basics",
+      "travel",
+      "turnIn",
+    ]);
+  });
+
+  test("boarding is the only way in only without another list permission", () => {
+    expect(isBoardingOnly(["logistics:boarding"])).toBe(true);
+    expect(isBoardingOnly(["logistics:boarding", "scoring:jury"])).toBe(true);
+    expect(isBoardingOnly(["logistics:boarding", "accommodation:rooms"])).toBe(false);
+  });
+});
+
+describe("listParticipantsFn", () => {
+  test("rows carry exactly the caller's groups", async () => {
+    const { groups, participants } = await list(["logistics:admin"]);
+    expect(groups).toEqual(["basics", "travel"]);
+    expect(Object.keys(participants[0]!).sort()).toEqual(["basics", "id", "travel"]);
+    expect(participants[0]!.basics).toMatchObject({
+      code: "r1",
+      name: "Мария",
+      school: { id: "s1", name: "S1", settlement: "Sofia" },
+    });
+    expect(participants[0]!.travel?.phone).toBe("0888123456");
+  });
+
+  test("Basics never carry personal data", async () => {
+    const { participants } = await list(["scoring:turn-in"]);
+    const json = JSON.stringify(participants);
+    expect(json).not.toContain("@example.com");
+    expect(json).not.toContain("0888123456");
+    expect(participants[0]!.turnIn?.turnedInAt).toEqual(new Date("2026-01-01T00:00:00Z"));
+  });
+
+  test("certificates carry the server-side rank and laureate", async () => {
+    const { participants } = await list(["scoring:certificates"]);
+    const byId = new Map(participants.map((row) => [row.id, row.certificates]));
+    expect(byId.get("r1")).toMatchObject({ rank: 1, laureate: true });
+    expect(byId.get("r2")).toMatchObject({ rank: 2, laureate: false });
+  });
+
+  test("active registrations only by default", async () => {
+    const { participants } = await list(["events:admin"]);
+    expect(participants.map((row) => row.id)).toEqual(["r1", "r2"]);
+  });
+
+  test("cancelled rows on request for events:admin", async () => {
+    const { participants } = await list(["events:admin"], true);
+    expect(participants.map((row) => row.id)).toEqual(["r1", "r2", "r3"]);
+  });
+
+  test("cancelled rows are refused to everyone else", async () => {
+    await expect(list(["accommodation:admin"], true)).rejects.toThrow(
+      CancelledParticipantsAccessError,
+    );
+  });
+});

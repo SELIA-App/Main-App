@@ -1,6 +1,6 @@
 import type { ScopeResultsDto } from "../../entities";
 
-/** Read-only scoring results/ranking — under `read:scores`. */
+/** Read-only scoring results/ranking — for scoring admins, coordinators, jurors and `service:read-scores`. */
 export interface ScoringResultsGateway {
   categoryResults(
     eventId: string,

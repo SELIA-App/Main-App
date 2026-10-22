@@ -44,12 +44,12 @@ export function useFinishScores(registrationId: string) {
  * when the realtime channel is unavailable (organizers have none). */
 const BOARD_POLL_MS = 30_000;
 
-/** The event the scoring module is about, its window state and tabs. */
-export function useScoringOverview(enabled = true) {
+/** The selected event's window state and the caller's tabs. */
+export function useScoringOverview(eventId: string | undefined, enabled = true) {
   return useQuery({
-    queryKey: qk.scoringOverview,
-    queryFn: () => gateways.scoring.getOverview(),
-    enabled,
+    queryKey: qk.scoringOverview(eventId ?? ""),
+    queryFn: () => gateways.scoring.getOverview(eventId!),
+    enabled: Boolean(eventId) && enabled,
     // The window opens/closes on its own; re-check now and then.
     refetchInterval: 60_000,
   });

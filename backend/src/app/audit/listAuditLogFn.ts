@@ -1,14 +1,30 @@
 import type {
   AuditEntry,
   AuditLogRepository,
+  AuditModule,
   ListAuditLogQuery,
-  ParticipantDirectory,
 } from "../../core";
+import { auditActionsOfModule, auditModuleOf } from "./auditActions";
 import { resolveActorNames } from "./resolveActorNames";
+import {
+  resolveAuditNames,
+  type AuditNameDependencies,
+} from "./resolveAuditNames";
 
 export interface AuditLogEntryView extends AuditEntry {
   /** Display name of a user actor, resolved from Logto; null for services. */
   actorName: string | null;
+  /** Name of the entry's event; null when it belongs to no event. */
+  /** The event's short name. */
+  eventName: string | null;
+  /** Derived from the action; null for a route that is no longer audited. */
+  module: AuditModule | null;
+  /**
+   * Display name of whatever the entry changed (a participant's code and
+   * name, a school, a hotel, a room, …); null when the write had no single
+   * object, or the row has since been deleted.
+   */
+  objectName: string | null;
 }
 
 export interface AuditLogPage {
@@ -18,21 +34,30 @@ export interface AuditLogPage {
 }
 
 /**
- * Newest-first page of the audit trail. Actor names are resolved from Logto
- * at read time (never stored), one lookup per distinct actor.
+ * Newest-first page of the audit trail. Actor, event and object names are
+ * resolved at read time (never stored), in batches per page.
  */
 export async function listAuditLogFn(
   query: ListAuditLogQuery,
-  dependencies: {
+  dependencies: AuditNameDependencies & {
     auditLogRepository: AuditLogRepository;
-    participantDirectory: ParticipantDirectory;
   },
 ): Promise<AuditLogPage> {
+  // The module filter is a set of actions; combined with an `action` filter
+  // an entry must satisfy both.
+  const moduleActions = query.module && auditActionsOfModule(query.module);
+  const actions =
+    moduleActions && query.action
+      ? query.action.filter((action) => moduleActions.includes(action))
+      : (query.action ?? moduleActions);
+  if (actions?.length === 0) return { entries: [], nextBefore: null };
+
   const entries = await dependencies.auditLogRepository.list({
     eventId: query.eventId,
+    noEvent: query.noEvent,
     registrationId: query.registrationId,
     actorSubject: query.actorSubject,
-    actions: query.action,
+    actions,
     from: query.from ? new Date(query.from) : undefined,
     to: query.to ? new Date(query.to) : undefined,
     before: query.before,
@@ -46,11 +71,19 @@ export async function listAuditLogFn(
     dependencies.participantDirectory,
   );
 
+  const { eventNames, objectNames } = await resolveAuditNames(
+    entries,
+    dependencies,
+  );
+
   const last = entries.at(-1);
   return {
     entries: entries.map((entry) => ({
       ...entry,
       actorName: names.get(entry.actorSubject) ?? null,
+      eventName: (entry.eventId && eventNames.get(entry.eventId)) || null,
+      module: auditModuleOf(entry.method, entry.route),
+      objectName: objectNames.get(entry.id) ?? null,
     })),
     nextBefore: last && entries.length === query.limit ? last.seq : null,
   };

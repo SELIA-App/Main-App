@@ -22,9 +22,10 @@ import {
   CardTitle,
 } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { subdomainHref } from "@/ui/hooks/useSubdomain";
 import {
-  BACKOFFICE_MODULES,
   getAccessibleBackofficeModules,
+  getBackofficeModule,
   type BackofficeModuleId,
 } from "@/ui/lib/backofficeModules";
 import { Eyebrow } from "@/ui/components/ui/typography";
@@ -141,7 +142,7 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
           </Button>
           <Button asChild className="h-auto justify-between py-3">
             <a
-              href="https://portal.example.org/me"
+              href={subdomainHref("portal", "/me")}
               target="_blank"
               rel="noreferrer"
             >
@@ -154,9 +155,7 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
     );
   }
 
-  const deniedModule = BACKOFFICE_MODULES.find(
-    (module) => module.id === props.moduleId,
-  );
+  const deniedModule = getBackofficeModule(props.moduleId);
   const availableModules = getAccessibleBackofficeModules(props.principal);
 
   // A module-specific state only makes sense when the caller has somewhere
@@ -171,14 +170,14 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
       danger
       icon={LockKeyhole}
       eyebrow="ОГРАНИЧЕН ДОСТЪП"
-      title={`Нямате достъп до модул „${deniedModule?.shortLabel ?? ""}“.`}
+      title={`Нямате достъп до модул „${deniedModule.shortLabel}“.`}
       description="Този модул не е включен в правата на профила ви. Имате достъп до следните модули:"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {availableModules.map(({ id, label, to, icon: Icon }) => (
+        {availableModules.map(({ id, label, entry, icon: Icon }) => (
           <Link
             key={id}
-            to={to}
+            to={entry()}
             className="group flex min-h-16 items-center gap-3 rounded-xl border bg-background px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

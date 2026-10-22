@@ -61,7 +61,7 @@ When you add or change a route, keep all of this in one change:
        .post(
          "/things",
          describeRoute({ /* see step 2 */ }),
-         requireScopes("manage:events"),      // or requireUser(); NO per-route authenticate
+         requireScopes("events:admin"),       // or requireUser(); NO per-route authenticate
          validateJson(createThingBodySchema, "Invalid thing"),  // 400 → { message, issues }
          async (c) => {
            const body = c.req.valid("json");   // typed, already-validated

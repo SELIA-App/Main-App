@@ -155,6 +155,41 @@
       "when": 1792512726062,
       "tag": "0021_materialize-scoring-template",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1792681658368,
+      "tag": "0022_split_transport_payment",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1792681663014,
+      "tag": "0023_drop_transport_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792681854544,
+      "tag": "0024_bus_escorts",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792684119531,
+      "tag": "0025_backfill_arrived_from_attended",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792684261628,
+      "tag": "0026_drop_registrations_attended",
+      "breakpoints": true
     }
   ]
 }

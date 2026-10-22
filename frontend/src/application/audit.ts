@@ -6,7 +6,7 @@ import { qk } from "./queryKeys";
 const PAGE_SIZE = 50;
 
 /**
- * The audit trail (`GET /audit-log`, scope `read:audit`), newest first. Each
+ * The audit trail (`GET /audit-log`, `system:admin`, or `events:admin` for one event), newest first. Each
  * page's `nextBefore` (a `seq` cursor) becomes the next page's `before`; a
  * null cursor means there is nothing older. Gate `enabled` on `canReadAudit`
  * so a principal without the scope never fires the request.

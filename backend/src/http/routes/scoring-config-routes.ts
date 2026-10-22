@@ -11,6 +11,7 @@ import {
   createPhaseFn,
   deletePhaseFn,
   listPhasesFn,
+  setCurrentPhaseFn,
   updatePhaseFn,
 } from "../../app/scoring/phaseFns";
 import {
@@ -41,13 +42,15 @@ import {
   eventScoringConfigSchema,
   juryAssignmentSchema,
   participantGroupSchema,
+  eventSchema,
   phaseSchema,
+  setCurrentPhaseBodySchema,
   registrationSchema,
   updateCriterionBodySchema,
   updatePhaseBodySchema,
   upsertEventScoringConfigBodySchema,
 } from "../../core";
-import { requireScopes } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -60,26 +63,29 @@ import {
 } from "../openapi/helpers";
 import {
   copyScoringConfigResultSchema,
+  participantGroupWithMembersSchema,
   participantProfileSchema,
 } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
-/** Everything here is admin-only under `manage:events`. */
-const adminScope = "Requires scope `manage:events`.";
+/** Everything here is `scoring:admin`, except participant groups. */
+const adminScope = "Requires `scoring:admin`.";
+const groupsScope = "Requires `scoring:admin` or `scoring:coordinator`.";
 const T = Tags.scoringConfig;
 /** Common auth error responses for the admin routes here. */
 const authErrors = { 401: errors[401](), 403: errors[403]() };
 
 /**
  * Scoring configuration admin — phases, criteria, per-scope config, jury
- * assignment, and the copy-from-previous-event helper. All under `manage:events`
- * (organizers configure an event's scoring alongside the event itself).
+ * assignment, the copy-from-previous-event helper (all `scoring:admin`) and
+ * participant groups (`scoring:admin` or `scoring:coordinator`).
  */
 export function scoringConfigRoutes(dependencies: ServerDependencies) {
-  const admin = requireScopes("manage:events");
+  const admin = requireScopes("scoring:admin");
+  const groups = requireAnyScope("scoring:admin", "scoring:coordinator");
 
   // --- Judge directory ------------------------------------------------------
-  // Users eligible to be assigned as jury (Logto role grants manage:scores).
+  // Users eligible to be assigned as jury (Logto role grants scoring:jury).
   return (
     new Hono<AppEnv>()
       .get(
@@ -87,7 +93,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "List assignable judges",
-          description: `Users whose Logto role grants \`manage:scores\`. ${adminScope}`,
+          description: `Users whose Logto role grants \`scoring:jury\`. ${adminScope}`,
           security: bearer,
           responses: {
             200: envelope(
@@ -208,6 +214,41 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             },
           );
           return c.body(null, 204);
+        },
+      )
+
+      .put(
+        "/events/:eventId/current-phase",
+        describeRoute({
+          tags: [T],
+          summary: "Set the event's current scoring phase",
+          description: `\`phaseId: null\` clears it ("no phase"). The phase must belong to the event. ${adminScope}`,
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("The event", "event", eventSchema),
+            400: errors[400](),
+            ...authErrors,
+            404: errors[404]("Event"),
+          },
+        }),
+        admin,
+        validateJson(setCurrentPhaseBodySchema, "Невалидна заявка"),
+        async (c) => {
+          const event = await setCurrentPhaseFn(
+            {
+              eventId: c.req.param("eventId"),
+              phaseId: c.req.valid("json").phaseId,
+            },
+            {
+              eventRepository: dependencies.eventRepository,
+              phaseRepository: dependencies.phaseRepository,
+            },
+          );
+          if (!event) {
+            return c.json({ message: "Състезанието не е намерено" }, 404);
+          }
+          return c.json({ event });
         },
       )
 
@@ -508,11 +549,15 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             pathParam("categoryId", "Category id."),
           ],
           responses: {
-            200: envelope("Groups", "groups", z.array(participantGroupSchema)),
+            200: envelope(
+              "Groups",
+              "groups",
+              z.array(participantGroupWithMembersSchema),
+            ),
             ...authErrors,
           },
         }),
-        admin,
+        groups,
         async (c) => {
           const groups = await listParticipantGroupsFn(
             {
@@ -522,6 +567,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
+              registrationRepository: dependencies.registrationRepository,
             },
           );
           return c.json({ groups });
@@ -545,7 +591,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             ...authErrors,
           },
         }),
-        admin,
+        groups,
         validateJson(createParticipantGroupBodySchema, "Невалидна заявка"),
         async (c) => {
           const group = await createParticipantGroupFn(
@@ -577,7 +623,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Групата има регистрирани участници"),
           },
         }),
-        admin,
+        groups,
         async (c) => {
           await deleteParticipantGroupFn(
             { id: c.req.param("id") },
@@ -597,7 +643,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Set a registration's group membership",
-          description: `Assign (or clear with null) a registration's team. ${adminScope}`,
+          description: `Assign (or clear with null) a registration's team. ${groupsScope}`,
           security: bearer,
           parameters: [pathParam("registrationId", "Registration id.")],
           responses: {
@@ -611,7 +657,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        admin,
+        groups,
         validateJson(assignParticipantGroupBodySchema, "Невалидна заявка"),
         async (c) => {
           const registration = await assignRegistrationToGroupFn(

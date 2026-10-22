@@ -18,7 +18,7 @@ export interface CreateEventInput {
   endsAt: string;
   registrationOpensAt?: string | null;
   registrationClosesAt?: string | null;
-  /** Clone hotels, capacities and rooms from this event (needs manage:accommodation). */
+  /** Clone hotels, capacities and rooms from this event (needs accommodation:admin). */
   copyHotelsFromEventId?: string | null;
   /** Clone phases, criteria and scoring config from this event. */
   copyScoringFromEventId?: string | null;
@@ -35,8 +35,6 @@ export interface UpdateEventInput {
   endsAt?: string;
   registrationOpensAt?: string | null;
   registrationClosesAt?: string | null;
-  /** Null clears the selected scoring phase. */
-  currentPhaseId?: string | null;
 }
 
 /** Confirmation data required before an event can be permanently deleted. */
@@ -48,7 +46,7 @@ export interface DeleteEventInput {
 export interface EventGateway {
   /** Public catalog: open events. */
   list(): Promise<EventDto[]>;
-  /** Admin: all events regardless of status (requires manage:events). */
+  /** Admin: all events regardless of status (any backoffice permission). */
   listAll(): Promise<EventDto[]>;
   get(id: string): Promise<EventDto>;
   create(input: CreateEventInput): Promise<EventDto>;

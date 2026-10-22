@@ -7,6 +7,8 @@ export function createAuditGateway(api: ApiClient): AuditGateway {
       // Query params travel as strings; omit unset ones rather than sending "".
       const query: Record<string, string | string[]> = {};
       if (filter.eventId) query.eventId = filter.eventId;
+      if (filter.noEvent) query.noEvent = "true";
+      if (filter.module) query.module = filter.module;
       if (filter.registrationId) query.registrationId = filter.registrationId;
       if (filter.actorSubject) query.actorSubject = filter.actorSubject;
       if (filter.actions?.length) query.action = filter.actions;

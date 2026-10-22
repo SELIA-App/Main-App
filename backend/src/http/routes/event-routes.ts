@@ -17,6 +17,7 @@ import {
   deleteEventBodySchema,
   eventSchema,
   principalHasScopes,
+  STAFF_PERMISSIONS,
   updateEventInputSchema,
 } from "../../core";
 import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
@@ -34,10 +35,10 @@ import {
 import type { AppEnv } from "../types";
 
 /** Normal event administration, excluding permanent event deletion. */
-const adminScope = "Requires scope `manage:events`.";
+const adminScope = "Requires `events:admin`.";
 
 /** Permanent event deletion requires the distinct high-privilege scope. */
-const deleteScope = "Requires scope `delete:events`.";
+const deleteScope = "Requires `events:delete`.";
 
 /**
  * Event catalog and lifecycle routes.
@@ -47,15 +48,15 @@ const deleteScope = "Requires scope `delete:events`.";
  *   - GET  /events/:id                    Get one event
  *   - GET  /events/:eventId/categories    List categories for an event
  *
- * Staff event picker (manage:events or manage:turn-in):
- *   - GET   /admin/events                 List all events (every status)
+ * Staff event picker (any backoffice permission):
+ *   - GET   /admin/events                 List all events (every status); jury-only callers: assigned events
  *
- * Admin (manage:events):
+ * Admin (events:admin):
  *   - POST  /events                       Create event (+ seed categories/subcategories/hotels/rooms)
  *   - PATCH /events/:id                   Update event
  *   - POST  /events/:eventId/categories   Create event-owned category
  *
- * Admin (delete:events):
+ * Admin (events:delete):
  *   - DELETE /events/:id                  Permanent deletion (requires confirmation)
  */
 export function eventRoutes(dependencies: ServerDependencies) {
@@ -146,7 +147,9 @@ export function eventRoutes(dependencies: ServerDependencies) {
           tags: [Tags.events],
           summary: "List all events",
           description:
-            "Admin catalog (every status). Requires either `manage:events` or `manage:turn-in`.",
+            "Staff catalog (every status), the shared event picker. Requires any " +
+            "backoffice permission. A caller whose only staff permission is " +
+            "`scoring:jury` gets just the events with a jury assignment for them.",
           security: bearer,
           responses: {
             200: envelope("All events", "events", z.array(eventSchema)),
@@ -154,11 +157,15 @@ export function eventRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireAnyScope("manage:events", "manage:turn-in"),
+        requireAnyScope(...STAFF_PERMISSIONS),
         async (c) => {
-          const events = await listEventsFn({
-            eventRepository: dependencies.eventRepository,
-          });
+          const events = await listEventsFn(
+            {
+              eventRepository: dependencies.eventRepository,
+              juryAssignmentRepository: dependencies.juryAssignmentRepository,
+            },
+            c.get("principal"),
+          );
           return c.json({ events });
         },
       )
@@ -174,7 +181,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             "capacities, rooms) from `copyHotelsFromEventId` and the scoring " +
             "setup from `copyScoringFromEventId` — independent choices, in the " +
             "same transaction. Copying hotels additionally requires " +
-            `\`manage:accommodation\`. ${adminScope}`,
+            `\`accommodation:admin\`. ${adminScope}`,
           security: bearer,
           responses: {
             201: envelope("Created event", "event", eventSchema),
@@ -186,7 +193,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:events"),
+        requireScopes("events:admin"),
         validateJson(createEventBodySchema, "Невалидни данни за състезание"),
         async (c) => {
           const body = c.req.valid("json");
@@ -194,7 +201,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
           // without that scope may create the event but not seed its hotels.
           if (
             body.copyHotelsFromEventId &&
-            !principalHasScopes(c.get("principal"), ["manage:accommodation"])
+            !principalHasScopes(c.get("principal"), ["accommodation:admin"])
           ) {
             return c.json({ message: "Нямате права за това действие" }, 403);
           }
@@ -222,17 +229,14 @@ export function eventRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Slug already used by another event"),
           },
         }),
-        requireScopes("manage:events"),
+        requireScopes("events:admin"),
         validateParam(z.object({ id: z.string().uuid() })),
         validateJson(updateEventInputSchema, "Невалидни данни за състезание"),
         async (c) => {
           const { id } = c.req.valid("param");
           const event = await updateEventFn(
             { id, input: c.req.valid("json") },
-            {
-              eventRepository: dependencies.eventRepository,
-              phaseRepository: dependencies.phaseRepository,
-            },
+            { eventRepository: dependencies.eventRepository },
           );
           if (!event) {
             return c.json({ message: "Състезанието не е намерено" }, 404);
@@ -260,7 +264,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Състезанието има регистрирани участници"),
           },
         }),
-        requireScopes("delete:events"),
+        requireScopes("events:delete"),
         validateParam(z.object({ id: z.string().uuid() })),
         validateJson(
           deleteEventBodySchema,
@@ -308,7 +312,7 @@ export function eventRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:events"),
+        requireScopes("events:admin"),
         validateParam(z.object({ eventId: z.string().uuid() })),
         validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
         async (c) => {

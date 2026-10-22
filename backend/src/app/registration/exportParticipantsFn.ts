@@ -8,7 +8,9 @@ import {
   type RegistrationStatus,
   type SchoolRepository,
   type SubcategoryRepository,
+  type TransportOptionGroupRepository,
 } from "../../core";
+import { listOperationalParticipantsFn } from "../accommodation/viewFns";
 import { generateExcelWorkbook } from "../export/excel-generator";
 import {
   participantExportDefinition,
@@ -37,14 +39,15 @@ export interface ExportParticipantsPayload {
   filters?: ExportParticipantsFilters;
 }
 
-export interface ExportParticipantsDependencies {
+export type ExportParticipantsDependencies = {
   registrationRepository: RegistrationRepository;
   participantDirectory: ParticipantDirectory;
   schoolRepository: SchoolRepository;
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
   eventRepository: EventRepository;
-}
+  transportOptionGroupRepository: TransportOptionGroupRepository;
+} & Parameters<typeof listOperationalParticipantsFn>[1];
 
 export interface ExportParticipantsResult {
   buffer: Uint8Array;
@@ -80,6 +83,17 @@ export async function exportParticipantsFn(
     payload.eventId,
   );
 
+  // Accommodation and logistics (hotel, room, coach, arrival, payments); the
+  // `attended` filter and column derive from the arrival recorded there.
+  const operationalById = new Map(
+    (
+      await listOperationalParticipantsFn(
+        { eventId: payload.eventId },
+        dependencies,
+      )
+    ).participants.map((row) => [row.registration.id, row]),
+  );
+
   // 2. Apply filters
   const filters = payload.filters;
   const filteredRegistrations = allRegistrations.filter((reg) => {
@@ -90,7 +104,8 @@ export async function exportParticipantsFn(
       if (!filters.status.includes(reg.status)) return false;
     }
     if (filters?.attended !== undefined && filters.attended !== null) {
-      if (reg.attended !== filters.attended) return false;
+      const arrived = operationalById.get(reg.id)?.logistics.arrivedAt != null;
+      if (arrived !== filters.attended) return false;
     }
     if (filters?.categoryId) {
       if (reg.categoryId !== filters.categoryId) return false;
@@ -145,6 +160,21 @@ export async function exportParticipantsFn(
   );
   const profileBySubject = new Map(profiles);
 
+  // 3e. The transport questions' labels.
+  const optionLabelById = new Map(
+    (
+      await dependencies.transportOptionGroupRepository.listByEvent(
+        payload.eventId,
+      )
+    ).map((group) => [group.id, group.label]),
+  );
+  const transportAnswersOf = (
+    answers: Record<string, string> | null,
+  ): string =>
+    Object.entries(answers ?? {})
+      .map(([groupId, choice]) => `${optionLabelById.get(groupId) ?? groupId}: ${choice}`)
+      .join("; ");
+
   // 4. Build export data rows
   const rows: ParticipantExportRow[] = filteredRegistrations.map((registration) => ({
     registration,
@@ -156,6 +186,8 @@ export async function exportParticipantsFn(
     subcategoryName: registration.subcategoryId
       ? subcategoryById.get(registration.subcategoryId)?.name ?? null
       : null,
+    operational: operationalById.get(registration.id) ?? null,
+    transportAnswers: transportAnswersOf(registration.transportationOptions),
   }));
 
   // 5. Generate Excel workbook

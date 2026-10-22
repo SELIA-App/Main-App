@@ -9,24 +9,33 @@ import {
   cancelRegistrationFn,
 } from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
-import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
+import { listParticipantsFn } from "../../app/registration/listParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
 import {
   getMyRegistrationFn,
   updateMyRegistrationFn,
+  withAttendedFn,
 } from "../../app/registration/myRegistrationFns";
-import { updateRegistrationFn } from "../../app/registration/updateRegistrationFn";
+import {
+  setRegistrationStatusFn,
+  updateRegistrationFn,
+} from "../../app/registration/updateRegistrationFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  participantRegistrationSchema,
   registrationFormSchema,
   participantRegistrationProfileSchema,
   registrationSchema,
   teacherSubjectSchema,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
+  setRegistrationStatusSchema,
   adminCancelRegistrationSchema,
   cancelMyRegistrationSchema,
   isAtLeastAge,
+  listParticipantsQuerySchema,
+  PARTICIPANT_LIST_PERMISSIONS,
+  participantListSchema,
   type GuardianType,
   type ParticipationRole,
 } from "../../core";
@@ -39,7 +48,6 @@ import {
 import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
-  eventParticipantSchema,
   patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
@@ -47,13 +55,25 @@ import {
   binaryResponse,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 
-import { requireScopes, requireUser } from "../middleware/auth-middleware";
+import {
+  requireAnyScope,
+  requireScopes,
+  requireUser,
+} from "../middleware/auth-middleware";
 import type { AppEnv } from "../types";
+
+const ACCOMMODATION_DESKS = [
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+] as const;
 
 async function registrationProfileError(
   dependencies: ServerDependencies,
@@ -114,7 +134,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             201: envelope(
               "Created registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -158,7 +178,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               loggerService: dependencies.loggerService,
             },
           );
-          return c.json({ registration }, 201);
+          // A new registration has not arrived.
+          return c.json({ registration: { ...registration, attended: false } }, 201);
         },
       )
 
@@ -176,7 +197,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Your registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             401: errors[401](),
             403: errors[403](),
@@ -198,7 +219,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -215,7 +238,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Updated registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -269,7 +292,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -286,7 +311,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Cancelled registration",
               "registration",
-              registrationSchema,
+              participantRegistrationSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -319,7 +344,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               404,
             );
           }
-          return c.json({ registration });
+          return c.json({
+            registration: await withAttendedFn(registration, dependencies),
+          });
         },
       )
 
@@ -330,7 +357,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "Get a registration by id",
-          description: "Requires scope `read:registrations`.",
+          description: "Requires `service:read-registrations`.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -344,7 +371,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration"),
           },
         }),
-        requireScopes("read:registrations"),
+        requireScopes("service:read-registrations"),
         async (c) => {
           const registration = await getRegistrationFn(
             { id: c.req.param("id") },
@@ -363,7 +390,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Cancel a registration as an administrator",
           description:
-            "Requires scope `manage:registrations`. The reason is optional; the actor and timestamp are recorded.",
+            "Requires `events:admin` or `accommodation:admin`. The reason is optional; the actor and timestamp are recorded.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -379,7 +406,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Registration is already cancelled"),
           },
         }),
-        requireScopes("manage:registrations"),
+        requireAnyScope("events:admin", "accommodation:admin"),
         validateJson(
           adminCancelRegistrationSchema,
           "Невалидни данни за отказване",
@@ -408,9 +435,50 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         "/registrations/:id",
         describeRoute({
           tags: [Tags.registrations],
-          summary: "Admin-edit a registration",
+          summary: "Staff-edit a registration's form fields",
           description:
-            "Requires scope `manage:registrations`. Enrollment fields plus status and attendance. Work submission is managed separately under `manage:turn-in`.",
+            "Requires `events:admin` or an accommodation desk (`accommodation:admin`, " +
+            "`accommodation:rooms`, `accommodation:arrivals`). Enrollment fields; " +
+            "Arrival is recorded at the Registry and the certificate flags have their own write. " +
+            "Setting `transportationType` to `personal` also takes the participant off " +
+            "their coach. The status has its own route; phone and e-mail are never " +
+            "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
+          security: bearer,
+          parameters: [pathParam("id", "Registration id.")],
+          responses: {
+            200: envelope(
+              "Updated registration",
+              "registration",
+              registrationSchema,
+            ),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403]("Missing permission"),
+            404: errors[404]("Registration"),
+            409: errors[409]("Cancelled registrations cannot be edited"),
+          },
+        }),
+        requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),
+        validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
+        async (c) => {
+          const input = c.req.valid("json");
+          const registration = await dependencies.unitOfWork.run((scope) =>
+            updateRegistrationFn({ id: c.req.param("id"), input }, scope),
+          );
+          if (!registration) {
+            return c.json({ message: "Регистрацията не е намерена" }, 404);
+          }
+          return c.json({ registration });
+        },
+      )
+
+      .patch(
+        "/registrations/:id/status",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Confirm or waitlist a registration",
+          description:
+            "Requires `events:admin` or `accommodation:admin`. Cancellation has its own route.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -423,19 +491,15 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Registration"),
-            409: errors[409]("Cancelled registrations cannot be edited"),
+            409: errors[409]("Cancelled registrations cannot be changed"),
           },
         }),
-        requireScopes("manage:registrations"),
-        validateJson(updateRegistrationSchema, "Невалидни данни за промяна"),
+        requireAnyScope("events:admin", "accommodation:admin"),
+        validateJson(setRegistrationStatusSchema, "Невалиден статус"),
         async (c) => {
-          const registration = await updateRegistrationFn(
+          const registration = await setRegistrationStatusFn(
             { id: c.req.param("id"), input: c.req.valid("json") },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              transportOptionGroupRepository:
-                dependencies.transportOptionGroupRepository,
-            },
+            { registrationRepository: dependencies.registrationRepository },
           );
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
@@ -450,7 +514,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.registrations],
           summary: "Correct a participant's personal details",
           description:
-            "Requires `manage:registrations`. Updates only given, middle and family name, birthdate and gender in the participant's Logto profile.",
+            "Requires `events:admin` or an accommodation desk (`accommodation:admin`, `accommodation:rooms`, `accommodation:arrivals`). Updates only given, middle and family name, birthdate and gender in the participant's Logto profile.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -461,7 +525,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration or participant"),
           },
         }),
-        requireScopes("manage:registrations"),
+        requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),
         validateJson(
           patchProfileFieldsSchema.refine(
             (fields) => Object.keys(fields).length > 0,
@@ -490,7 +554,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.registrations],
           summary: "List an event's registrations",
-          description: "Requires scope `read:registrations`.",
+          description: "Requires `service:read-registrations`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -503,7 +567,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("read:registrations"),
+        requireScopes("service:read-registrations"),
         async (c) => {
           const registrations = await listRegistrationsByEventFn(
             { eventId: c.req.param("eventId") },
@@ -513,38 +577,46 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      // Admin: registrations enriched with participant profiles (from Logto).
+      // The one participant list: field groups follow the caller's permissions.
       .get(
         "/events/:eventId/participants",
         describeRoute({
           tags: [Tags.registrations],
-          summary: "List an event's participants (enriched)",
+          summary: "List an event's participants (field groups per permission)",
           description:
-            "Registrations enriched with each participant's Logto profile. " +
-            "Requires scope `manage:registrations`.",
+            "The one participant list (plan §4a, ADR 0002). Each row carries " +
+            "Basics plus the field groups unlocked by the caller's permissions " +
+            "(`groups` names them; absent groups are omitted). A caller whose " +
+            "only list permission is `logistics:boarding` gets just the " +
+            "passengers of the coach they escort. Active " +
+            "registrations only, unless `includeCancelled=true` (`events:admin` " +
+            "only). Requires any permission that unlocks a group: " +
+            "`events:admin`, `accommodation:*`, `logistics:*`, " +
+            "`scoring:admin|coordinator|turn-in|certificates`, " +
+            "`service:read-accommodation`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope(
-              "Participants",
-              "participants",
-              z.array(eventParticipantSchema),
-            ),
+            200: jsonResponse("Participants", participantListSchema),
+            400: errors[400]("Invalid query parameters"),
             401: errors[401](),
-            403: errors[403](),
+            403: errors[403]("Missing permission, or cancelled rows without `events:admin`"),
           },
         }),
-        requireScopes("manage:registrations"),
-        async (c) => {
-          const participants = await listEventParticipantsFn(
-            { eventId: c.req.param("eventId") },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              participantDirectory: dependencies.participantDirectory,
-            },
-          );
-          return c.json({ participants });
-        },
+        requireAnyScope(...PARTICIPANT_LIST_PERMISSIONS),
+        validateQuery(listParticipantsQuerySchema, "Невалидни параметри"),
+        async (c) =>
+          c.json(
+            await listParticipantsFn(
+              {
+                eventId: c.req.param("eventId"),
+                scopes: c.get("principal").scopes,
+                subject: c.get("principal").subject,
+                includeCancelled: c.req.valid("query").includeCancelled,
+              },
+              dependencies,
+            ),
+          ),
       )
 
       // Admin: participant export schema & presets metadata
@@ -555,7 +627,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           summary: "Get participant export columns and presets",
           description:
             "Returns available columns with groups and built-in presets. " +
-            "Requires scope `manage:registrations`.",
+            "Requires `events:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -568,7 +640,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("manage:registrations"),
+        requireScopes("events:admin"),
         async (c) => {
           const columns = participantExportColumns.map((col) => ({
             id: col.id,
@@ -595,7 +667,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           summary: "Export event participants to Excel (.xlsx)",
           description:
             "Generates an Excel workbook of event participants with custom columns and filters. " +
-            "Requires scope `manage:registrations`.",
+            "Requires `events:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -609,7 +681,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Event"),
           },
         }),
-        requireScopes("manage:registrations"),
+        requireScopes("events:admin"),
         validateJson(
           exportParticipantsBodySchema,
           "Невалидни настройки за експорт",
@@ -622,14 +694,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               columns: body.columns,
               filters: body.filters,
             },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              participantDirectory: dependencies.participantDirectory,
-              schoolRepository: dependencies.schoolRepository,
-              categoryRepository: dependencies.categoryRepository,
-              subcategoryRepository: dependencies.subcategoryRepository,
-              eventRepository: dependencies.eventRepository,
-            },
+            dependencies,
           );
 
           c.header(

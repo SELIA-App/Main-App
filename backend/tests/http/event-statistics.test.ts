@@ -98,7 +98,6 @@ function dependencies(
         grade: null,
         schoolId: null,
         settlement: "София",
-        attended: false,
         status: statuses[index % statuses.length]!,
       }) as Registration,
   );
@@ -232,7 +231,6 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         grade: null,
         schoolId: null,
         settlement: "София",
-        attended: false,
         status: "confirmed",
       },
       {
@@ -246,7 +244,6 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         grade: null,
         schoolId: null,
         settlement: "Варна",
-        attended: false,
         status: "confirmed",
       },
     ];

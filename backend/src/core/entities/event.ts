@@ -94,7 +94,6 @@ export const updateEventInputSchema = z.object({
   endsAt: z.coerce.date().optional(),
   registrationOpensAt: z.coerce.date().nullish(),
   registrationClosesAt: z.coerce.date().nullish(),
-  currentPhaseId: z.uuid().nullish(),
 });
 
 export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;

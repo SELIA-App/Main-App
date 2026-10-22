@@ -336,7 +336,6 @@ export const registrations = pgTable(
       jsonb("payment").$type<
         Partial<Record<"all" | "transport" | "accommodation", PaymentInfo>>
       >(),
-    attended: boolean("attended").notNull().default(false),
     /** Staff marked the participant's certificate as written. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
     /** The certificate must be written by hand (not printed). */
@@ -943,6 +942,14 @@ export const buses = pgTable(
     transportationType: transportationType("transportation_type").notNull(),
     departurePoint: text("departure_point"),
     departsAt: timestamp("departs_at", { withTimezone: true }),
+    /**
+     * Logto subjects of the coach's escorts (`logistics:boarding`). An account
+     * escorts at most one coach per event; the use case enforces it.
+     */
+    escortSubjects: jsonb("escort_subjects")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1034,7 +1041,8 @@ export const busAssignments = pgTable(
  * neither. `willAttend = false` is a **staff-set logistics flag** and is
  * deliberately NOT either cancellation status on `registrations`: the participant did
  * not cancel, and they keep their group/room slot until that's confirmed.
- * `registrations.attended` stays the event-level "checked in" boolean.
+ * `arrivedAt` is the single source of arrival: the event-level "attended"
+ * flag the participant sees is derived from it.
  */
 export const participantLogistics = pgTable(
   "participant_logistics",
@@ -1090,7 +1098,10 @@ export const participantPayments = pgTable(
       .notNull()
       .references(() => registrations.id, { onDelete: "cascade" }),
     accommodationStatus: paymentStatus("accommodation_status"),
-    transportStatus: paymentStatus("transport_status"),
+    /** Transport paid in advance (recorded by the accommodation desks). */
+    transportAdvanceStatus: paymentStatus("transport_advance_status"),
+    /** Transport paid on the bus (recorded by the coach's escort). */
+    transportOnBusStatus: paymentStatus("transport_on_bus_status"),
     /** Logto subject of the staff member who last recorded a payment. */
     recordedBy: text("recorded_by"),
     createdAt: timestamp("created_at", { withTimezone: true })

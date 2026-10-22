@@ -6,8 +6,8 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
  * НЯМА ДА ДОЙДЕ tint, and — like legacy's pencil link — buttons that open the
  * shared Детайли / Редактирай sheets (`useParticipantSheets`). The buttons are
  * left out when there's no projection row to open, or `actions` is omitted
- * because the principal lacks `manage:registrations`. `onMove` (gated on
- * `manage:accommodation` by the caller) adds a button to move just this
+ * because the principal lacks `events:admin`. `onMove` (gated on
+ * `accommodation:admin` by the caller) adds a button to move just this
  * person to another group.
  */
 export function ParticipantChip({

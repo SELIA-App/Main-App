@@ -18,6 +18,8 @@ export const busDataSchema = z.object({
   transportationType: transportationTypeSchema,
   departurePoint: z.string().nullable(),
   departsAt: z.date().nullable(),
+  /** Logto subjects of the coach's escorts; one coach per escort per event. */
+  escortSubjects: z.array(z.string()),
 });
 export type BusData = z.infer<typeof busDataSchema>;
 
@@ -32,15 +34,25 @@ export const createBusInputSchema = z.object({
   transportationType: transportationTypeSchema,
   departurePoint: z.string().nullish(),
   departsAt: z.coerce.date().nullish(),
+  escortSubjects: z.array(z.string()).default([]),
 });
 export type CreateBusInput = z.infer<typeof createBusInputSchema>;
 
 /** Create-bus body: `eventId` comes from the path. */
-export const createBusBodySchema = createBusInputSchema.omit({ eventId: true });
+export const createBusBodySchema = createBusInputSchema.omit({
+  eventId: true,
+  escortSubjects: true,
+});
 export type CreateBusBody = z.infer<typeof createBusBodySchema>;
 
 export const updateBusSchema = createBusBodySchema.partial();
 export type UpdateBus = z.infer<typeof updateBusSchema>;
+
+/** `PUT …/buses/:busId/escorts`: the coach's escorts, replacing the old set. */
+export const setBusEscortsBodySchema = z.object({
+  subjects: z.array(z.string().min(1)).max(20),
+});
+export type SetBusEscortsBody = z.infer<typeof setBusEscortsBodySchema>;
 
 /**
  * Which coach a participant travels on. Per-participant (a group can legitimately

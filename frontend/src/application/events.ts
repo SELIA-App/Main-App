@@ -22,7 +22,7 @@ export function useEvents(enabled = true) {
   });
 }
 
-/** Staff: all events (requires manage:events or manage:turn-in). */
+/** Staff: all events (requires any backoffice permission). */
 export function useAdminEvents(enabled = true) {
   return useQuery({
     queryKey: [...qk.events, "all"],

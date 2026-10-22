@@ -1,0 +1,308 @@
+import { describe, expect, test } from "bun:test";
+import { Hono } from "hono";
+import type { ServerDependencies } from "../../src/bootstrap/create-server-dependencies";
+import { isDomainError, type ParticipantProfile } from "../../src/core";
+import { accommodationOpsRoutes } from "../../src/http/routes/accommodation-ops-routes";
+import { registrationRoutes } from "../../src/http/routes/registration-routes";
+import type { AppEnv } from "../../src/http/types";
+
+const EVENT_ID = "11111111-1111-4111-8111-111111111111";
+const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
+const SCHOOL_ID = "33333333-3333-4333-8333-333333333333";
+
+const profile = {
+  givenName: "Мария",
+  middleName: "Иванова",
+  familyName: "Петрова",
+  birthdate: "1985-03-02",
+  gender: "female" as const,
+};
+
+const teacherBody = {
+  identifier: { email: "Maria@Example.com", phone: "0888123456" },
+  profile,
+  form: { participationRole: "teacher", schoolId: SCHOOL_ID },
+};
+
+function setup(scopes: string[], existingAccount: ParticipantProfile | null = null) {
+  const calls = {
+    created: [] as unknown[],
+    createdAccounts: [] as unknown[],
+    arrivals: [] as unknown[],
+    payments: [] as unknown[],
+    deletedAssignments: [] as string[][],
+    updates: [] as unknown[],
+  };
+  const scope = {
+    registrationRepository: {
+      findBySubjectAndEvent: async () => null,
+      findAdminCancelledBySubjectAndEvent: async () => null,
+      create: async (input: Record<string, unknown>) => {
+        calls.created.push(input);
+        return { id: REGISTRATION_ID, status: "confirmed", ...input };
+      },
+      get: async () => ({
+        id: REGISTRATION_ID,
+        eventId: EVENT_ID,
+        status: "confirmed",
+        transportationType: "organized_sofia",
+      }),
+      update: async (_id: string, input: Record<string, unknown>) => {
+        calls.updates.push(input);
+        return { id: REGISTRATION_ID, ...input };
+      },
+    },
+    participantRepository: {
+      ensure: async () => {},
+      ensureCode: async () => "12345",
+    },
+    schoolRepository: {
+      get: async () => ({ region: "София-град", settlement: "София" }),
+    },
+    transportOptionGroupRepository: { listByEvent: async () => [] },
+    busAssignmentRepository: {
+      deleteByRegistrations: async (ids: string[]) => {
+        calls.deletedAssignments.push(ids);
+      },
+    },
+    participantLogisticsRepository: {
+      upsertState: async (input: unknown) => {
+        calls.arrivals.push(input);
+        return input;
+      },
+    },
+    participantPaymentRepository: {
+      upsertState: async (input: unknown) => {
+        calls.payments.push(input);
+        return input;
+      },
+    },
+  };
+  const dependencies = {
+    ...scope,
+    eventRepository: { get: async () => ({ id: EVENT_ID }) },
+    categoryRepository: { get: async () => null },
+    subcategoryRepository: { listByCategory: async () => [] },
+    participantDirectory: {
+      lookupByExactIdentifier: async () => existingAccount,
+      createUser: async (input: unknown) => {
+        calls.createdAccounts.push(input);
+        return { profile: { id: "new-user", ...profile }, created: true };
+      },
+      patchById: async () => true,
+      findById: async () => null,
+      mergeCustomData: async () => true,
+    },
+    loggerService: { debug() {}, info() {}, warn() {}, error() {} },
+    unitOfWork: {
+      run: async (work: (s: typeof scope) => Promise<unknown>) => work(scope),
+    },
+  } as unknown as ServerDependencies;
+  const app = new Hono<AppEnv>()
+    .use("*", async (c, next) => {
+      c.set("principal", { type: "user", subject: "desk", scopes });
+      return next();
+    })
+    .onError((error, c) =>
+      isDomainError(error)
+        ? c.json({ message: error.message }, error.status)
+        : c.json({ message: String(error) }, 500),
+    )
+    .route("", accommodationOpsRoutes(dependencies))
+    .route("", registrationRoutes(dependencies));
+  return { app, calls };
+}
+
+const post = (app: Hono<AppEnv>, body: unknown) =>
+  app.request(`/events/${EVENT_ID}/participants`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+const patch = (app: Hono<AppEnv>, path: string, body: unknown) =>
+  app.request(`/registrations/${REGISTRATION_ID}${path}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+describe("POST /events/:eventId/participants", () => {
+  test("creates the account and a confirmed registration for each desk", async () => {
+    for (const scope of [
+      "events:admin",
+      "accommodation:admin",
+      "accommodation:rooms",
+      "accommodation:arrivals",
+    ]) {
+      const { app, calls } = setup([scope]);
+      const response = await post(app, teacherBody);
+      expect(response.status).toBe(201);
+      expect(calls.createdAccounts).toEqual([
+        { email: "maria@example.com", phone: "359888123456", profile },
+      ]);
+      expect(calls.created).toHaveLength(1);
+      expect(calls.arrivals).toEqual([]);
+    }
+  });
+
+  test("refuses anyone without a desk permission", async () => {
+    const { app, calls } = setup(["logistics:admin", "scoring:admin"]);
+    expect((await post(app, teacherBody)).status).toBe(403);
+    expect(calls.created).toEqual([]);
+  });
+
+  test("marking arrived is for the arrivals desk and the accommodation admin only", async () => {
+    for (const scope of ["events:admin", "accommodation:rooms"]) {
+      const { app, calls } = setup([scope]);
+      const response = await post(app, { ...teacherBody, markArrived: true });
+      expect(response.status).toBe(403);
+      expect(calls.createdAccounts).toEqual([]);
+      expect(calls.created).toEqual([]);
+    }
+    for (const scope of ["accommodation:arrivals", "accommodation:admin"]) {
+      const { app, calls } = setup([scope]);
+      const response = await post(app, { ...teacherBody, markArrived: true });
+      expect(response.status).toBe(201);
+      expect(calls.arrivals).toHaveLength(1);
+      expect(calls.arrivals[0]).toMatchObject({
+        registrationId: REGISTRATION_ID,
+        willAttend: true,
+      });
+    }
+  });
+
+  test("a payment field outside the caller's permissions refuses the whole request", async () => {
+    const { app, calls } = setup(["events:admin"]);
+    const response = await post(app, {
+      ...teacherBody,
+      payment: { accommodationStatus: "cash" },
+    });
+    expect(response.status).toBe(403);
+    expect(calls.created).toEqual([]);
+    const desk = setup(["accommodation:rooms"]);
+    expect(
+      (
+        await post(desk.app, {
+          ...teacherBody,
+          payment: { accommodationStatus: "cash" },
+        })
+      ).status,
+    ).toBe(201);
+    expect(desk.calls.payments).toHaveLength(1);
+  });
+
+  test("an existing complete account is reused and not recreated", async () => {
+    const { app, calls } = setup(["accommodation:rooms"], {
+      id: "existing-user",
+      ...profile,
+    } as unknown as ParticipantProfile);
+    const response = await post(app, teacherBody);
+    expect(response.status).toBe(201);
+    expect(calls.createdAccounts).toEqual([]);
+    expect(calls.created[0]).toMatchObject({ logtoSubject: "existing-user" });
+  });
+
+  test("a teacher must be an adult", async () => {
+    const { app, calls } = setup(["accommodation:rooms"]);
+    const response = await post(app, {
+      ...teacherBody,
+      profile: { ...profile, birthdate: "2015-01-01" },
+    });
+    expect(response.status).toBe(400);
+    expect(calls.created).toEqual([]);
+  });
+
+  test("the body has no way to set the sign-in e-mail or phone of an existing account", async () => {
+    const { app, calls } = setup(["accommodation:rooms"], {
+      id: "existing-user",
+      email: "old@example.com",
+      phone: "359888000000",
+      ...profile,
+    } as unknown as ParticipantProfile);
+    await post(app, teacherBody);
+    expect(calls.createdAccounts).toEqual([]);
+  });
+});
+
+describe("PATCH /registrations/:id", () => {
+  test("the three desks and events:admin may edit form fields", async () => {
+    for (const scope of [
+      "events:admin",
+      "accommodation:admin",
+      "accommodation:rooms",
+      "accommodation:arrivals",
+    ]) {
+      const { app } = setup([scope]);
+      expect((await patch(app, "", { diet: "vegetarian" })).status).toBe(200);
+    }
+    expect((await patch(setup(["logistics:admin"]).app, "", { diet: "vegetarian" })).status).toBe(403);
+  });
+
+  test("attended is not part of the body (arrival is recorded at the Registry)", async () => {
+    const { app, calls } = setup(["events:admin"]);
+    await patch(app, "", { attended: true, diet: "no_pork" });
+    expect(calls.updates).toEqual([{ diet: "no_pork" }]);
+  });
+
+  test("status and phone/e-mail are not part of the body", async () => {
+    const { app, calls } = setup(["events:admin"]);
+    await patch(app, "", { status: "waitlisted", phone: "0888", email: "a@b.bg", diet: "no_pork" });
+    expect(calls.updates).toEqual([{ diet: "no_pork" }]);
+  });
+
+  test("switching to personal transport takes the participant off their coach", async () => {
+    const { app, calls } = setup(["accommodation:rooms"]);
+    expect((await patch(app, "", { transportationType: "personal" })).status).toBe(200);
+    expect(calls.deletedAssignments).toEqual([[REGISTRATION_ID]]);
+    const other = setup(["accommodation:rooms"]);
+    await patch(other.app, "", { transportationType: "organized_sofia" });
+    expect(other.calls.deletedAssignments).toEqual([]);
+  });
+});
+
+describe("PATCH /registrations/:id/status", () => {
+  test("is events:admin or accommodation:admin", async () => {
+    for (const scope of ["events:admin", "accommodation:admin"]) {
+      const { app, calls } = setup([scope]);
+      expect((await patch(app, "/status", { status: "waitlisted" })).status).toBe(200);
+      expect(calls.updates).toEqual([{ status: "waitlisted" }]);
+    }
+    for (const scope of ["accommodation:rooms", "accommodation:arrivals"]) {
+      expect((await patch(setup([scope]).app, "/status", { status: "waitlisted" })).status).toBe(403);
+    }
+  });
+
+  test("cancellation is not a status you can set", async () => {
+    const { app } = setup(["events:admin"]);
+    expect((await patch(app, "/status", { status: "cancelled_by_admin" })).status).toBe(400);
+  });
+});
+
+describe("POST /events/:eventId/participants/lookup", () => {
+  test("is open to the desks and returns the profile only", async () => {
+    const { app } = setup(["accommodation:arrivals"], {
+      id: "u1",
+      email: "a@b.bg",
+      phone: "359888",
+      ...profile,
+    } as unknown as ParticipantProfile);
+    const response = await app.request(`/events/${EVENT_ID}/participants/lookup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "a@b.bg" }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ found: true, subject: "u1" });
+    const denied = setup(["scoring:jury"]);
+    expect(
+      (
+        await denied.app.request(`/events/${EVENT_ID}/participants/lookup`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: "a@b.bg" }),
+        })
+      ).status,
+    ).toBe(403);
+  });
+});

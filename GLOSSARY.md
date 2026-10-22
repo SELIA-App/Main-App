@@ -1,0 +1,91 @@
+# SELIA registration service
+
+Registration, scoring and on-site logistics for SELIA contests: participants
+register for an event, staff run it from the backoffice.
+
+## Access
+
+**Permission**:
+A single named right on the registration API resource in Logto, checked by the service on every request. Named `<module>:<function>`: `<module>:admin` is everything in the module, any other function is one job within it (e.g. `scoring:jury`).
+_Avoid_: Scope (except when talking about the raw token claim), access, right
+
+**Role**:
+A named bundle of permissions assigned to a person in the Logto console. The service never checks roles, only the permissions they carry.
+_Avoid_: Group, profile
+
+**Field group**:
+A named set of participant fields (e.g. Personal, Travel) that a permission unlocks in the participant list. Holding several permissions shows the union of their groups.
+_Avoid_: Projection, view, column set
+
+**Portal**:
+The participants' app, on its own domain (`portal.…`): registering for an event, one's own registrations and profile.
+_Avoid_: Site, frontend
+
+**Backoffice**:
+The staff app, on its own domain (`backoffice.…`): every module together. The same login works on both apps; what one sees in the backoffice depends on one's permissions.
+_Avoid_: Admin, admin panel
+
+**Module**:
+A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
+_Avoid_: Section, app, tab
+
+## Modules
+
+**Events**:
+The module for creating and running every event: its configuration, categories, the participant list, statistics, the event's change history and the export.
+_Avoid_: Admin (as a module name), backoffice (that is all modules together)
+
+**System**:
+The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts and the change history across all events.
+_Avoid_: Settings, catalog (as a module name)
+
+**Accommodation**:
+The module for hotels, rooms, travel groups and their placement, plus the on-site desks that work the participant list.
+_Avoid_: Accommodation and logistics (as one module)
+
+**Logistics**:
+The module for buses: which coaches run, who sits in which, and who has boarded.
+_Avoid_: Transport (as a module name)
+
+**Escort**:
+A staff member who rides one coach of an event, marks who boarded it and records its passengers' transport payment. A coach may have several escorts.
+_Avoid_: Driver, conductor, bus staff
+
+**Travel group**:
+Participants who travel and are housed together; the unit that placement puts into rooms.
+
+## Event structure
+
+**Selected event**:
+The one event the backoffice is working on, chosen once and shared by every event-bound module until changed.
+_Avoid_: Current event, running event (that is the one happening now)
+
+**Subcategory**:
+An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
+_Avoid_: Age group (as a separate concept)
+
+## On-site
+
+**Registry**:
+The on-site desk where arriving participants are recorded and handed their badge.
+_Avoid_: Admission, arrivals desk, registrar
+
+**Arrival**:
+The fact that a participant has shown up at the event, recorded once at the Registry.
+_Avoid_: Attended, check-in (as a separate fact)
+
+## Scoring
+
+**Juror**:
+A person who scores participants, only in the categories they are assigned to.
+_Avoid_: Judge (in UI copy), evaluator
+
+**Coordinator**:
+A scoring staff member who oversees every category's scores and ranking, arranges subcategories and participant groups and records turned-in work, but never scores.
+_Avoid_: Team, observer
+
+## Payment
+
+**Payment status**:
+Whether a participant has paid a part of their fees. The parts are accommodation, transport paid in advance and transport paid on the bus; each is recorded independently.
+_Avoid_: Payment info (that is who pays and how, not whether they paid)

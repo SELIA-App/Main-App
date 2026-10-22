@@ -11,6 +11,21 @@ import { z } from "zod";
 export const auditActorKindSchema = z.enum(["user", "service"]);
 export type AuditActorKind = z.infer<typeof auditActorKindSchema>;
 
+/**
+ * The backoffice area an audited write belongs to (derived from the action,
+ * see `app/audit/auditActions.ts`); `self_service` is a participant's own
+ * changes.
+ */
+export const auditModuleSchema = z.enum([
+  "events",
+  "system",
+  "accommodation",
+  "logistics",
+  "scoring",
+  "self_service",
+]);
+export type AuditModule = z.infer<typeof auditModuleSchema>;
+
 export const auditEntrySchema = z.object({
   id: z.string(),
   /** Monotonic insertion order; the paging cursor. */
@@ -47,6 +62,16 @@ export const auditActionSchema = z
 /** `GET /audit-log` filters. Newest first; `before` is the paging cursor. */
 export const listAuditLogQuerySchema = z.object({
   eventId: z.uuid().optional(),
+  /**
+   * Only entries that belong to no event (schools, event types, the hotel
+   * catalog, accounts). Excludes `eventId`.
+   */
+  noEvent: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  /** Only entries of this module's actions. */
+  module: auditModuleSchema.optional(),
   registrationId: z.uuid().optional(),
   actorSubject: z.string().min(1).optional(),
   /**
@@ -64,6 +89,9 @@ export const listAuditLogQuerySchema = z.object({
   /** A previous page's `nextBefore`; returns entries strictly older than it. */
   before: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
+}).refine((query) => !(query.noEvent && query.eventId), {
+  message: "noEvent и eventId не могат да се ползват заедно",
+  path: ["noEvent"],
 });
 export type ListAuditLogQuery = z.infer<typeof listAuditLogQuerySchema>;
 

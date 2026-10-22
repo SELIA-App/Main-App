@@ -6,6 +6,8 @@ export type ColumnGroup =
   | "preferences"
   | "guardian"
   | "billing"
+  | "accommodation"
+  | "logistics"
   | "status";
 
 export const COLUMN_GROUP_LABELS: Record<ColumnGroup, string> = {
@@ -16,6 +18,8 @@ export const COLUMN_GROUP_LABELS: Record<ColumnGroup, string> = {
   preferences: "Предпочитания и логистика",
   guardian: "Настойник / Родител",
   billing: "Фирмени данни",
+  accommodation: "Настаняване",
+  logistics: "Логистика",
   status: "Статус и администрация",
 };
 

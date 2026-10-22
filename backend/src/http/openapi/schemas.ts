@@ -2,9 +2,11 @@ import { z } from "zod";
 import {
   auditActorKindSchema,
   auditEntrySchema,
+  auditModuleSchema,
   callStatusSchema,
   isBirthdateInRange,
   singlePersonNameSchema,
+  participantGroupSchema,
   participationRoleSchema,
   registrationSchema,
   registrationStatusSchema,
@@ -119,21 +121,6 @@ export const accountLinkingOptionsSchema = z.object({
   connectors: z.array(socialConnectorSummarySchema),
 });
 
-/** `EventParticipant` — src/app/registration/listEventParticipantsFn.ts */
-export const eventParticipantSchema = z.object({
-  registration: registrationSchema,
-  participant: participantProfileSchema.nullable(),
-  cancellationActor: participantProfileSchema.nullable(),
-});
-
-/** `TurnInParticipant` — src/app/registration/turnInFns.ts */
-export const turnInParticipantSchema = z.object({
-  registrationId: z.string().uuid(),
-  code: z.string(),
-  fullName: z.string(),
-  turnedInAt: z.date().nullable(),
-});
-
 /** `EventStatistics` — src/app/registration/getEventStatisticsFn.ts */
 export const eventStatisticsSchema = z.object({
   event: z.object({
@@ -194,19 +181,22 @@ const scoringBoardScopeSchema = z.object({
   subcategoryName: z.string().nullable(),
 });
 
+/** `ParticipantGroupWithMembers` — src/app/scoring/participantGroupFns.ts */
+export const participantGroupWithMembersSchema = participantGroupSchema.extend({
+  registrationIds: z.array(z.string()),
+});
+
 /** `ScoringOverview` — src/app/scoring/scoringBoardFns.ts */
 export const scoringOverviewSchema = z.object({
-  window: z.enum(["active", "not_started", "ended", "none"]),
-  event: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      shortName: z.string(),
-      startsAt: z.iso.datetime().nullable(),
-      endsAt: z.iso.datetime().nullable(),
-      currentPhaseName: z.string().nullable(),
-    })
-    .nullable(),
+  window: z.enum(["active", "not_started", "ended"]),
+  event: z.object({
+    id: z.string(),
+    name: z.string(),
+    shortName: z.string(),
+    startsAt: z.iso.datetime().nullable(),
+    endsAt: z.iso.datetime().nullable(),
+    currentPhaseName: z.string().nullable(),
+  }),
   isAdmin: z.boolean(),
   scopes: z.array(scoringBoardScopeSchema),
 });
@@ -215,6 +205,8 @@ export const scoringOverviewSchema = z.object({
 export const scoringBoardSchema = z.object({
   scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
   isAdmin: z.boolean(),
+  seesAll: z.boolean(),
+  window: z.enum(["active", "not_started", "ended"]),
   canScore: z.boolean(),
   criteria: z.array(
     z.object({ id: z.string(), name: z.string(), maxPoints: z.number() }),
@@ -409,7 +401,8 @@ export const operationalParticipantSchema = z.object({
   }),
   payment: z.object({
     accommodationStatus: z.string().nullable(),
-    transportStatus: z.string().nullable(),
+    transportAdvanceStatus: z.string().nullable(),
+    transportOnBusStatus: z.string().nullable(),
   }),
 });
 
@@ -431,7 +424,12 @@ export const operationalViewSchema = z.object({
 /** `AuditLogPage` — src/app/audit/listAuditLogFn.ts */
 export const auditLogPageSchema = z.object({
   entries: z.array(
-    auditEntrySchema.extend({ actorName: z.string().nullable() }),
+    auditEntrySchema.extend({
+      actorName: z.string().nullable(),
+      eventName: z.string().nullable(),
+      module: auditModuleSchema.nullable(),
+      objectName: z.string().nullable(),
+    }),
   ),
   nextBefore: z.number().int().nullable(),
 });
@@ -506,4 +504,12 @@ export const exportParticipantsBodySchema = z.object({
       subcategoryId: z.uuid().optional(),
     })
     .optional(),
+});
+
+/** `EscortCandidate` — src/app/accommodation/escortFns.ts */
+export const escortCandidateSchema = z.object({
+  subject: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  username: z.string().nullable(),
 });

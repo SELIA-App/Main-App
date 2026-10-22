@@ -1,3 +1,4 @@
+import type { ParticipantRowDto } from "./participant-list";
 import type { ParticipantProfileDto } from "./participant";
 
 export type ParticipationRole =
@@ -94,7 +95,6 @@ export interface RegistrationDto {
   transportationType: TransportationType | null;
   transportationOptions: TransportationOptions | null;
   accommodationType: AccommodationType | null;
-  attended: boolean;
   certificateWritten: boolean;
   handwrittenCertificate: boolean;
   turnedInAt: string | null;
@@ -104,6 +104,15 @@ export interface RegistrationDto {
   cancelledBySubject: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A registration plus whether the participant has arrived. Derived from the
+ * arrival the Registry recorded: the owner's status track and the events
+ * roster show it.
+ */
+export interface RegistrationWithAttendanceDto extends RegistrationDto {
+  attended: boolean;
 }
 
 export interface RegistrationForm {
@@ -131,7 +140,13 @@ export interface RegistrationForm {
 
 /** Admin projection: a registration enriched with the participant's profile. */
 export interface EventParticipant {
-  registration: RegistrationDto;
+  registration: RegistrationWithAttendanceDto;
+  /**
+   * The list row the projection came from (absent when built from the
+   * operational view); its travel and accommodation groups
+   * carry the hotel, room, coach and payments (the export preview reads them).
+   */
+  row?: ParticipantRowDto;
   participant: ParticipantProfileDto | null;
   cancellationActor: ParticipantProfileDto | null;
 }
@@ -246,7 +261,7 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled_by_admin: "var(--brand-red)",
 };
 
-/** Minimal roster row returned to users with `manage:turn-in`. */
+/** Minimal roster row returned to users with `scoring:turn-in`. */
 export interface TurnInParticipantDto {
   registrationId: string;
   code: string;

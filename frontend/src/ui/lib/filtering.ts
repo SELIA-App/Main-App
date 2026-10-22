@@ -97,7 +97,7 @@ export function applyFilters(
       return false;
 
     if (filters.transportPayment) {
-      const v = row.payment.transportStatus;
+      const v = row.payment.transportOnBusStatus;
       if (filters.transportPayment === "unset" ? v !== null : v !== filters.transportPayment)
         return false;
     }

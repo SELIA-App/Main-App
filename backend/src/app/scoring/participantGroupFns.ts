@@ -17,14 +17,39 @@ export class GroupHasMembersError extends DomainError {
   }
 }
 
-export function listParticipantGroupsFn(
+/** A group with the registrations that belong to it. */
+export type ParticipantGroupWithMembers = ParticipantGroup & {
+  registrationIds: string[];
+};
+
+/**
+ * The category's groups, each with its members' registration ids — the
+ * participant list's Admin group (the only other place membership shows) is
+ * `events:admin` only, so the coordinator reads membership from here.
+ */
+export async function listParticipantGroupsFn(
   payload: { eventId: string; categoryId: string },
-  { participantGroupRepository }: { participantGroupRepository: ParticipantGroupRepository },
-): Promise<ParticipantGroup[]> {
-  return participantGroupRepository.listByEventCategory(
+  {
+    participantGroupRepository,
+    registrationRepository,
+  }: {
+    participantGroupRepository: ParticipantGroupRepository;
+    registrationRepository: RegistrationRepository;
+  },
+): Promise<ParticipantGroupWithMembers[]> {
+  const groups = await participantGroupRepository.listByEventCategory(
     payload.eventId,
     payload.categoryId,
   );
+  const registrations = await registrationRepository.listByEvent(
+    payload.eventId,
+  );
+  return groups.map((group) => ({
+    ...group,
+    registrationIds: registrations
+      .filter((r) => r.participantGroupId === group.id)
+      .map((r) => r.id),
+  }));
 }
 
 export function createParticipantGroupFn(

@@ -37,9 +37,10 @@ Open `http://localhost:3002` and create the initial admin account. Then:
 
 1. **API resource** — *API resources → Create*. Set the **indicator** to match
    `LOGTO_API_RESOURCE` (e.g. `https://api.selia.local/registration`). Add
-   **permissions/scopes**: `read:registrations`, `read:scores`,
-   `manage:events`, `manage:registrations`, `manage:turn-in`, `manage:scores`, `delete:events` (the authoritative
-   set enforced in code — see [logto-setup.md](./logto-setup.md)).
+   **permissions**: every name in the permission table of
+   [logto-setup.md](./logto-setup.md) §2 (`events:admin`, `system:admin`,
+   `scoring:jury`, `service:read-registrations`, …) — the authoritative set
+   enforced in code (`src/core/permissions.ts`).
 
 2. **This service's M2M app** — *Applications → Create → Machine-to-machine*,
    name it e.g. `registration-service`. Copy its **App ID / App Secret** into
@@ -48,7 +49,7 @@ Open `http://localhost:3002` and create the initial admin account. Then:
    Management API `all` scope). This lets the ParticipantDirectory read users.
 
 3. **A test consumer M2M app** — create another Machine-to-machine app, e.g.
-   `test-consumer`. Create a **role** granting `read:registrations` + `read:scores`
+   `test-consumer`. Create a **role** granting `service:read-registrations` + `service:read-scores`
    on the registration API resource and assign it to this app. You'll use its
    id/secret to call the read endpoints below.
 
@@ -83,9 +84,12 @@ so it is always present after `db:migrate` — no separate seed step. Migration
 `0015_schools_registry_fields` moves each school's type into the `schools.type`
 column and drops the old `school_types` table. Migration `0017_seed_hotels`
 seeds the hotel catalog (Алфа, Бета, Гама); a hotel's capacity and rooms
-are per event and are set — or copied from another event — in the admin
-console. To load the past editions' rooms into one event, edit the slug in
-`dev-resources/hotels/rooms.sql` and run it with `psql`. Event types, categories, events, and participants are created through
+are per event and are set — or copied from another event — in the
+accommodation module (`/accommodation/:slug/hotels`). To load the past editions' rooms into one event, edit the slug in
+`dev-resources/hotels/rooms.sql` and run it with `psql`. Migration `0025_backfill_arrived_from_attended` gives every registration that was
+marked `attended` an `arrived_at` on its logistics row (idempotent), and
+`0026_drop_registrations_attended` then drops the column: arrival is the single
+source. Event types, categories, events, and participants are created through
 the app.
 
 ## 5. Test
@@ -119,12 +123,12 @@ curl -i http://localhost:3000/api/events
 cd backend
 export M2M_CLIENT_ID=<test-consumer app id>
 export M2M_CLIENT_SECRET=<test-consumer app secret>
-export M2M_SCOPE="read:registrations read:scores"
+export M2M_SCOPE="service:read-registrations service:read-scores"
 TOKEN=$(bun run scripts/get-m2m-token.ts)
 
 # The event/category catalog is public — no token needed:
 curl -s http://localhost:3000/api/events
-# Registration reads require read:registrations:
+# Registration reads require service:read-registrations:
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/registrations/<id>
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/events/<eventId>/registrations
 ```
@@ -146,7 +150,8 @@ profile so the deps-only dev workflow above is unaffected.
 ```bash
 # root .env (see .env.example): VITE_LOGTO_APP_ID, LOGTO_M2M_CLIENT_ID, LOGTO_M2M_CLIENT_SECRET
 docker compose --profile app up -d --build
-# → http://localhost:3000  (SPA)   http://localhost:3000/api/health
+# → http://portal.localhost:3000 and http://backoffice.localhost:3000  (SPA)
+#   http://localhost:3000/api/health
 ```
 
 The `app` service reaches Logto in-network (`LOGTO_ENDPOINT=http://logto:3001`)

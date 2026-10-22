@@ -25,13 +25,13 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-const adminScope = "Requires scope `manage:events`.";
+const adminScope = "Requires `events:admin`.";
 
 /**
  * Per-event transport option groups — the admin-configured questions (stops,
  * departure times, directions …) asked of participants who pick an organised
  * route. Reading requires an authenticated principal (used in register flow);
- * writing is event administration (`manage:events`).
+ * writing is event administration (`events:admin`).
  */
 export function transportOptionRoutes(dependencies: ServerDependencies) {
   const deps = {
@@ -85,7 +85,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
           403: errors[403](),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       validateJson(
         createTransportOptionGroupBodySchema,
         "Невалидни данни за група с опции за транспорт",
@@ -122,7 +122,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
           404: errors[404]("Transport option group"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       validateJson(updateTransportOptionGroupSchema, "Невалидни данни за промяна"),
       async (c) => {
         const transportOption = await updateTransportOptionGroupFn(
@@ -157,7 +157,7 @@ export function transportOptionRoutes(dependencies: ServerDependencies) {
           404: errors[404]("Transport option group"),
         },
       }),
-      requireScopes("manage:events"),
+      requireScopes("events:admin"),
       async (c) => {
         await deleteTransportOptionGroupFn(
           {
