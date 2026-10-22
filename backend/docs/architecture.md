@@ -157,6 +157,18 @@ holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `system:admin`.
 
+Every screen that lists an event's participants reads one endpoint,
+`GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
+plus the field groups the caller's permissions unlock — Travel, Accommodation,
+Personal, Certificates (with rank and laureate computed server-side from the
+category results), Turn-in, Admin — as defined in
+`core/entities/participant-list.ts` and
+[ADR 0002](../../docs/adr/0002-one-participant-list-with-field-groups.md); the
+access table is in [logto-setup.md](./logto-setup.md). It replaced the
+accommodation projection (`GET /events/:eventId/accommodation/participants`)
+and the turn-in roster (`GET /events/:eventId/turn-ins`); the SPA's gateways
+adapt its rows to the shapes those screens read.
+
 Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto
@@ -234,8 +246,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
    Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
-   `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the minimal named roster at
-   `GET /events/:eventId/turn-ins` and set or clear the marker through
+   `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
+   (`GET /events/:eventId/participants`) and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
    it is enabled. Neither `events:admin` nor `scoring:jury` grants this
    write. Until it is set, a

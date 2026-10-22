@@ -119,21 +119,6 @@ export const accountLinkingOptionsSchema = z.object({
   connectors: z.array(socialConnectorSummarySchema),
 });
 
-/** `EventParticipant` — src/app/registration/listEventParticipantsFn.ts */
-export const eventParticipantSchema = z.object({
-  registration: registrationSchema,
-  participant: participantProfileSchema.nullable(),
-  cancellationActor: participantProfileSchema.nullable(),
-});
-
-/** `TurnInParticipant` — src/app/registration/turnInFns.ts */
-export const turnInParticipantSchema = z.object({
-  registrationId: z.string().uuid(),
-  code: z.string(),
-  fullName: z.string(),
-  turnedInAt: z.date().nullable(),
-});
-
 /** `EventStatistics` — src/app/registration/getEventStatisticsFn.ts */
 export const eventStatisticsSchema = z.object({
   event: z.object({

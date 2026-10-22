@@ -62,29 +62,6 @@ function createTestApp(scopes: string[]) {
 }
 
 describe("work-submission routes", () => {
-  test("scoring:turn-in can read the named active roster without scoring:jury", async () => {
-    const { app } = createTestApp(["scoring:turn-in"]);
-    const response = await app.request(`/events/${EVENT_ID}/turn-ins`);
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      participants: [
-        {
-          registrationId: REGISTRATION_ID,
-          code: "00123",
-          fullName: "Мария Иванова Петрова",
-          turnedInAt: null,
-        },
-      ],
-    });
-  });
-
-  test("scoring:jury alone cannot read the turn-in roster", async () => {
-    const { app } = createTestApp(["scoring:jury"]);
-    const response = await app.request(`/events/${EVENT_ID}/turn-ins`);
-    expect(response.status).toBe(403);
-  });
-
   test("scoring:turn-in can set the server timestamp", async () => {
     const { app, updates, changes } = createTestApp(["scoring:turn-in"]);
     const response = await app.request(

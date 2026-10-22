@@ -2,6 +2,7 @@ import type {
   EventParticipant,
   RegistrationDto,
   RegistrationForm,
+  ParticipantListDto,
   TurnInParticipantDto,
 } from "../../entities";
 
@@ -83,7 +84,14 @@ export interface ExportParticipantsInput {
 
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationDto>;
+  /** The one participant list, with the caller's field groups. */
+  listParticipantRows(
+    eventId: string,
+    options?: { includeCancelled?: boolean },
+  ): Promise<ParticipantListDto>;
+  /** The list in the former admin shape, cancelled rows included (`events:admin`). */
   listParticipants(eventId: string): Promise<EventParticipant[]>;
+  /** The list in the former turn-in roster shape. */
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
   setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
   getMine(eventId: string): Promise<RegistrationDto | null>;

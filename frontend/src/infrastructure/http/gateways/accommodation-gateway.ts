@@ -1,6 +1,7 @@
 import type { AccommodationGateway } from "@/core/ports";
 import type { HotelBoardDto, HotelDto } from "@/core/entities/accommodation";
 import { type ApiClient, unwrap } from "../apiClient";
+import { fetchParticipantList, toOperationalView } from "./participant-list";
 
 /**
  * Reshapes one raw `{ group, members, placement }[] + { room, occupants }[]`
@@ -78,13 +79,8 @@ function toHotelDto(hotel: {
 export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
   return {
     async listParticipants(eventId) {
-      return (
-        await unwrap(
-          api.events[":eventId"].accommodation.participants.$get({
-            param: { eventId },
-          }),
-        )
-      ).view;
+      const { participants } = await fetchParticipantList(api, eventId);
+      return toOperationalView(participants, eventId);
     },
     async listHotels() {
       const { hotels } = await unwrap(api.hotels.$get());

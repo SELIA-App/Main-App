@@ -1,0 +1,110 @@
+import type { ArrivalStatus, CallStatus, PaymentStatus } from "./accommodation";
+import type {
+  AccommodationType,
+  Diet,
+  GuardianType,
+  ParticipationRole,
+  Payment,
+  RegistrationStatus,
+  TransportationOptions,
+  TransportationType,
+  TshirtGender,
+  TshirtSize,
+} from "./registration";
+
+/**
+ * The one participant list (`GET /events/:eventId/participants`, ADR 0002).
+ * Mirrors `participantRowSchema` in backend/src/core/entities/participant-list.ts:
+ * every row has Basics; the other groups are present only when the caller's
+ * permissions unlock them (plan §4a).
+ */
+export type FieldGroup =
+  | "basics"
+  | "travel"
+  | "accommodation"
+  | "personal"
+  | "certificates"
+  | "turnIn"
+  | "admin";
+
+export interface ParticipantRowDto {
+  /** The registration id. */
+  id: string;
+  basics: {
+    code: string;
+    name: string | null;
+    givenName: string | null;
+    middleName: string | null;
+    familyName: string | null;
+    participationRole: ParticipationRole;
+    school: { id: string; name: string; settlement: string } | null;
+    settlement: string | null;
+    grade: number | null;
+    categoryId: string | null;
+    subcategoryId: string | null;
+    status: RegistrationStatus;
+  };
+  travel?: {
+    phone: string | null;
+    guardian: { subject: string; name: string | null } | null;
+    transportationType: TransportationType | null;
+    transportationOptions: TransportationOptions | null;
+    hotel: { eventHotelId: string; hotelId: string; name: string } | null;
+    bus: { id: string; name: string } | null;
+    boardedAt: string | null;
+    transportStatus: PaymentStatus | null;
+  };
+  accommodation?: {
+    accommodationType: AccommodationType | null;
+    travelGroup: { id: string; name: string; manual: boolean } | null;
+    room: { id: string; label: string } | null;
+    accommodationStatus: PaymentStatus | null;
+    willAttend: boolean;
+    callStatus: CallStatus;
+    note: string | null;
+    arrivedAt: string | null;
+    badgeIssuedAt: string | null;
+    arrivalStatus: ArrivalStatus;
+  };
+  personal?: {
+    email: string | null;
+    username: string | null;
+    birthdate: string | null;
+    gender: string | null;
+    diet: Diet | null;
+    tshirtSize: TshirtSize | null;
+    tshirtGender: TshirtGender | null;
+    guardianType: GuardianType | null;
+    guardianName: string | null;
+    guardianPhoneNumber: string | null;
+    guardianPhone: string | null;
+    payment: Payment | null;
+    teacherSubject: string | null;
+  };
+  certificates?: {
+    certificateWritten: boolean;
+    handwrittenCertificate: boolean;
+    rank: number | null;
+    laureate: boolean;
+  };
+  turnIn?: { turnedInAt: string | null };
+  admin?: {
+    logtoSubject: string;
+    region: string | null;
+    parentName: string | null;
+    parentPhoneNumber: string | null;
+    attended: boolean;
+    participantGroupId: string | null;
+    cancellationReason: string | null;
+    cancelledAt: string | null;
+    cancelledBySubject: string | null;
+    cancelledByName: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
+export interface ParticipantListDto {
+  groups: FieldGroup[];
+  participants: ParticipantRowDto[];
+}

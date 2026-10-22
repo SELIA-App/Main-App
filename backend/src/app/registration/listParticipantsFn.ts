@@ -1,0 +1,309 @@
+import {
+  DomainError,
+  fieldGroupsFor,
+  isBoardingOnly,
+  type FieldGroup,
+  type ParticipantList,
+  type ParticipantProfile,
+  type ParticipantRow,
+  type Registration,
+  type RegistrationStatus,
+} from "../../core";
+import {
+  listOperationalParticipantsFn,
+  type OperationalParticipant,
+} from "../accommodation/viewFns";
+import { getCategoryResultsFn } from "../scoring/getCategoryResultsFn";
+import { mapConcurrent } from "../shared/mapConcurrent";
+
+/** Only `events:admin` may list cancelled registrations. */
+export class CancelledParticipantsAccessError extends DomainError {
+  readonly status = 403 as const;
+  constructor(message = "Отказалите се участници са видими само за администратор на събитията") {
+    super(message);
+  }
+}
+
+type Dependencies = Parameters<typeof listOperationalParticipantsFn>[1] &
+  Parameters<typeof getCategoryResultsFn>[1];
+
+interface Payload {
+  eventId: string;
+  /** The caller's permissions; they decide the field groups. */
+  scopes: readonly string[];
+  includeCancelled: boolean;
+}
+
+const STATUS_ORDER: Record<RegistrationStatus, number> = {
+  confirmed: 0,
+  waitlisted: 1,
+  cancelled_by_participant: 2,
+  cancelled_by_admin: 3,
+};
+
+const isActive = (registration: Registration) =>
+  registration.status === "confirmed" || registration.status === "waitlisted";
+
+/**
+ * The one participant list (ADR 0002, plan §4a): an event's registrations,
+ * each carrying only the field groups the caller's permissions unlock.
+ * Active registrations by default; cancelled ones on request, `events:admin`
+ * only. Data behind a group is loaded only when some group needs it.
+ */
+export async function listParticipantsFn(
+  payload: Payload,
+  dependencies: Dependencies,
+): Promise<ParticipantList> {
+  const groups = fieldGroupsFor(payload.scopes);
+  const has = (group: FieldGroup) => groups.includes(group);
+  if (payload.includeCancelled && !has("admin")) {
+    throw new CancelledParticipantsAccessError();
+  }
+
+  const registrations = (
+    await dependencies.registrationRepository.listByEvent(payload.eventId)
+  )
+    .filter((registration) => payload.includeCancelled || isActive(registration))
+    .sort(
+      (a, b) =>
+        (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99) ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
+
+  const operational =
+    has("travel") || has("accommodation")
+      ? new Map(
+          (
+            await listOperationalParticipantsFn(
+              { eventId: payload.eventId },
+              dependencies,
+            )
+          ).participants.map((row) => [row.registration.id, row]),
+        )
+      : new Map<string, OperationalParticipant>();
+
+  const profiles = await loadProfiles(registrations, dependencies);
+  const schools = await loadSchools(registrations, dependencies);
+  const ranks = has("certificates")
+    ? await loadRanks(payload.eventId, registrations, dependencies)
+    : new Map<string, { rank: number | null; laureate: boolean }>();
+
+  let rows = registrations.map((registration): ParticipantRow => {
+    const profile = profiles.get(registration.logtoSubject) ?? null;
+    const view = operational.get(registration.id);
+    const guardianProfile = registration.guardianSubject
+      ? (profiles.get(registration.guardianSubject) ?? null)
+      : null;
+    const school = registration.schoolId
+      ? schools.get(registration.schoolId)
+      : undefined;
+
+    const row: ParticipantRow = {
+      id: registration.id,
+      basics: {
+        code: registration.code,
+        name: profile?.name ?? null,
+        givenName: profile?.givenName ?? null,
+        middleName: profile?.middleName ?? null,
+        familyName: profile?.familyName ?? null,
+        participationRole: registration.participationRole,
+        school: school ?? null,
+        settlement: registration.settlement,
+        grade: registration.grade,
+        categoryId: registration.categoryId,
+        subcategoryId: registration.subcategoryId,
+        status: registration.status,
+      },
+    };
+    if (has("travel")) {
+      row.travel = {
+        phone: profile?.phone ?? null,
+        guardian: registration.guardianSubject
+          ? {
+              subject: registration.guardianSubject,
+              name: guardianProfile?.name ?? null,
+            }
+          : null,
+        transportationType: registration.transportationType,
+        transportationOptions: registration.transportationOptions,
+        hotel: view?.hotel ?? null,
+        bus: view?.bus ?? null,
+        boardedAt: view?.logistics.boardedAt ?? null,
+        transportStatus: view?.payment.transportStatus ?? null,
+      };
+    }
+    if (has("accommodation")) {
+      const logistics = view?.logistics;
+      row.accommodation = {
+        accommodationType: registration.accommodationType,
+        travelGroup: view?.travelGroup ?? null,
+        room: view?.room ?? null,
+        accommodationStatus: view?.payment.accommodationStatus ?? null,
+        willAttend: logistics?.willAttend ?? true,
+        callStatus: logistics?.callStatus ?? "not_called",
+        note: logistics?.note ?? null,
+        arrivedAt: logistics?.arrivedAt ?? null,
+        badgeIssuedAt: logistics?.badgeIssuedAt ?? null,
+        arrivalStatus: logistics?.status ?? "not_boarded",
+      };
+    }
+    if (has("personal")) {
+      row.personal = {
+        email: profile?.email ?? null,
+        username: profile?.username ?? null,
+        birthdate: profile?.birthdate ?? null,
+        gender: profile?.gender ?? null,
+        diet: registration.diet,
+        tshirtSize: registration.tshirtSize,
+        tshirtGender: registration.tshirtGender,
+        guardianType: registration.guardianType,
+        guardianName: registration.guardianName,
+        guardianPhoneNumber: registration.guardianPhoneNumber,
+        guardianPhone: guardianProfile?.phone ?? null,
+        payment: registration.payment,
+        teacherSubject:
+          typeof profile?.customData.teacherSubject === "string"
+            ? profile.customData.teacherSubject
+            : null,
+      };
+    }
+    if (has("certificates")) {
+      const rank = ranks.get(registration.id);
+      row.certificates = {
+        certificateWritten: registration.certificateWritten,
+        handwrittenCertificate: registration.handwrittenCertificate,
+        rank: rank?.rank ?? null,
+        laureate: rank?.laureate ?? false,
+      };
+    }
+    if (has("turnIn")) {
+      row.turnIn = { turnedInAt: registration.turnedInAt };
+    }
+    if (has("admin")) {
+      const canceller =
+        registration.status === "cancelled_by_admin" &&
+        registration.cancelledBySubject
+          ? profiles.get(registration.cancelledBySubject)
+          : undefined;
+      row.admin = {
+        logtoSubject: registration.logtoSubject,
+        region: registration.region,
+        parentName: registration.parentName,
+        parentPhoneNumber: registration.parentPhoneNumber,
+        attended: registration.attended,
+        participantGroupId: registration.participantGroupId,
+        cancellationReason: registration.cancellationReason,
+        cancelledAt: registration.cancelledAt,
+        cancelledBySubject: registration.cancelledBySubject,
+        cancelledByName: canceller?.name ?? null,
+        createdAt: registration.createdAt,
+        updatedAt: registration.updatedAt,
+      };
+    }
+    return row;
+  });
+
+  if (isBoardingOnly(payload.scopes)) {
+    // An escort sees only the passengers of the coach they escort. Escorts are
+    // assigned to coaches in build task 08, which narrows the rows here.
+    rows = restrictToEscortedCoach(rows);
+  }
+
+  return { groups, participants: rows };
+}
+
+/** Placeholder until escorts exist (build task 08): every row passes. */
+function restrictToEscortedCoach(rows: ParticipantRow[]): ParticipantRow[] {
+  return rows;
+}
+
+/** Profiles of participants, guardians and cancelling admins, one per subject. */
+async function loadProfiles(
+  registrations: Registration[],
+  dependencies: Dependencies,
+): Promise<Map<string, ParticipantProfile | null>> {
+  const subjects = [
+    ...new Set(
+      registrations.flatMap((registration) => [
+        registration.logtoSubject,
+        ...(registration.guardianSubject ? [registration.guardianSubject] : []),
+        ...(registration.status === "cancelled_by_admin" &&
+        registration.cancelledBySubject
+          ? [registration.cancelledBySubject]
+          : []),
+      ]),
+    ),
+  ];
+  await dependencies.participantDirectory.ensureAllIds(subjects);
+  return new Map(
+    await mapConcurrent(
+      subjects,
+      10,
+      async (subject) =>
+        [
+          subject,
+          await dependencies.participantDirectory
+            .findById(subject)
+            .catch(() => null),
+        ] as const,
+    ),
+  );
+}
+
+async function loadSchools(
+  registrations: Registration[],
+  dependencies: Dependencies,
+): Promise<Map<string, { id: string; name: string; settlement: string }>> {
+  const ids = [
+    ...new Set(
+      registrations
+        .map((registration) => registration.schoolId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const schools = await Promise.all(
+    ids.map((id) => dependencies.schoolRepository.get(id)),
+  );
+  return new Map(
+    schools
+      .filter((school) => school !== null)
+      .map((school) => [
+        school.id,
+        {
+          id: school.id,
+          name: school.shortName?.trim() || school.fullName,
+          settlement: school.settlement,
+        },
+      ]),
+  );
+}
+
+/** Rank and laureate per registration, from each category's results. */
+async function loadRanks(
+  eventId: string,
+  registrations: Registration[],
+  dependencies: Dependencies,
+): Promise<Map<string, { rank: number | null; laureate: boolean }>> {
+  const categoryIds = [
+    ...new Set(
+      registrations
+        .map((registration) => registration.categoryId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const ranks = new Map<string, { rank: number | null; laureate: boolean }>();
+  for (const categoryId of categoryIds) {
+    const { results } = await getCategoryResultsFn(
+      { eventId, categoryId },
+      dependencies,
+    );
+    const laureates = new Set(results.topNRegistrationIds);
+    for (const participant of results.participants) {
+      ranks.set(participant.registrationId, {
+        rank: participant.rank,
+        laureate: laureates.has(participant.registrationId),
+      });
+    }
+  }
+  return ranks;
+}

@@ -17,7 +17,7 @@ import type {
 } from "@/core/entities/accommodation";
 
 export interface AccommodationGateway {
-  /** The shared projection backing Регистратура, both bus screens, Участници and Всички данни. */
+  /** Регистратура, both bus screens, Участници and Всички данни: the one participant list (`GET /events/:eventId/participants`) in the former projection shape. */
   listParticipants(eventId: string): Promise<OperationalViewDto>;
 
   /** The global hotel catalog — the only place a hotel's display name lives. */

@@ -99,11 +99,32 @@ the event; the hotel selector in the UI is a filter, not a permission boundary.
 
 What the permissions do separate is *capability*: an escort cannot mark people
 arrived, the Registry cannot rewrite rooms, and neither can run the placement
-algorithm. The one shared read is
-`GET /events/:eventId/accommodation/participants`, which every `accommodation:*`
-and `logistics:*` permission (and `service:read-accommodation`) reaches via
-`requireAnyScope(...)` (one-of) rather than `requireScopes(...)` (all-of) — the
-views render the same population with different columns.
+algorithm. The one shared read is the participant list
+`GET /events/:eventId/participants` (see below), which every desk reaches via
+`requireAnyScope(...)` (one-of) rather than `requireScopes(...)` (all-of); what
+each caller receives is decided by field groups, not by separate endpoints.
+
+### The one participant list: field groups
+
+`GET /events/:eventId/participants` serves every screen that lists
+participants ([ADR 0002](../../docs/adr/0002-one-participant-list-with-field-groups.md)).
+Each row carries **Basics** (code, names, school, city, grade, category,
+status) plus the union of the groups the caller's permissions unlock
+(`groups` in the response names them; a missing group is omitted):
+
+| Group | Unlocked by |
+|---|---|
+| Travel (phone, guardian, transport, hotel, coach, boarding, transport payment) | `events:admin`, `accommodation:*`, `logistics:*`, `service:read-accommodation` |
+| Accommodation (travel group, room, accommodation payment, attendance intent, call status, note, arrival, badge) | `events:admin`, `accommodation:*`, `service:read-accommodation` |
+| Personal (e-mail, birthdate, gender, diet, t-shirt, guardian phone, who pays + invoice, teacher subject) | `events:admin`, `accommodation:*` |
+| Certificates (both flags, server-side rank and laureate) | `events:admin`, `scoring:admin`, `scoring:certificates` |
+| Turn-in (turned in at) | `scoring:admin`, `scoring:coordinator`, `scoring:turn-in` |
+| Admin (cancellation, parent from the form, timestamps) | `events:admin` |
+
+Holding none of these permissions → 403 (e.g. `scoring:jury`, `system:admin`).
+Rows are active registrations; `?includeCancelled=true` adds cancelled ones and
+is allowed to `events:admin` only (403 otherwise). The groups are defined in
+`src/core/entities/participant-list.ts`.
 
 Some writes are intentionally shared, because more than one desk legitimately
 performs them: `…/attendance-intent`, `…/call-status` and `…/note` (any of
@@ -122,7 +143,7 @@ Create exactly these permissions on the API resource. This table equals
 
 | Permission | Grants |
 |---|---|
-| `events:admin` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `accommodation:admin`); categories and subcategories (`POST /events/:eventId/categories`, `PATCH/DELETE /categories/:id`, subcategory writes); per-event transport option groups; browse event participants (`GET /events/:eventId/participants`) and export them (`GET/POST /events/:eventId/export/participants[/schema]`); edit registrations (`PATCH /registrations/:id`); cancel registrations (`POST /registrations/:id/cancel`, one-of with `accommodation:admin`); correct a participant's Logto personal details (`PATCH /registrations/:id/profile`, one-of with the accommodation desks); read one event's audit trail (`GET /audit-log[/actors]` with an `eventId` filter). Does **not** allow permanent event deletion. |
+| `events:admin` | Create and update events (copying hotels at creation via `copyHotelsFromEventId` additionally needs `accommodation:admin`); categories and subcategories (`POST /events/:eventId/categories`, `PATCH/DELETE /categories/:id`, subcategory writes); per-event transport option groups; browse event participants (`GET /events/:eventId/participants`, every field group and cancelled rows) and export them (`GET/POST /events/:eventId/export/participants[/schema]`); edit registrations (`PATCH /registrations/:id`); cancel registrations (`POST /registrations/:id/cancel`, one-of with `accommodation:admin`); correct a participant's Logto personal details (`PATCH /registrations/:id/profile`, one-of with the accommodation desks); read one event's audit trail (`GET /audit-log[/actors]` with an `eventId` filter). Does **not** allow permanent event deletion. |
 | `events:delete` | Delete an empty event (0 participants) with name confirmation (`DELETE /events/:id`). |
 | `system:admin` | Event types and their template categories (`/event-types/**`); schools (`GET /schools/types`, `POST /schools`, `PATCH /schools/:id`); the global hotel catalog (`GET/POST /hotels`, `PATCH /hotels/:hotelId`); empty accounts (`GET /accounts/empty`); the whole audit trail (`GET /audit-log`, `GET /audit-log/actors`, any filter). |
 | `accommodation:admin` | Read the hotel catalog (`GET /hotels`); an event's hotels (`/events/:eventId/hotels/**`, incl. `copy-from`); travel groups; the accommodation board and placement runs (preview, run, commit, discard, `DELETE …/accommodation/placements/:travelGroupId`); everything the three desks can do; cancel registrations. |
@@ -133,11 +154,11 @@ Create exactly these permissions on the API resource. This table equals
 | `scoring:admin` | Phases, criteria, scoring config, jury assignments (incl. `GET /judges`), copying scoring setup, participant groups; correct a juror's scores (`PUT /registrations/:registrationId/scores/jurors/:jurySubject`); open every category's scoring board (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`) and watch `/ws/scoring`; CSV import (`POST /events/:eventId/scores/import`); results; turn-in. |
 | `scoring:jury` | Create/update scores while the event runs (auto-saved drafts and finishing); open the scoring board of an assigned category; mark an assigned participant's work turned in while the event runs (`POST /registrations/:registrationId/scoring/turn-in`; clearing it stays with the turn-in desk); results; connect to `/ws/scoring`. Listed by `GET /judges`. |
 | `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); the scoring board; results; turn-in roster and marker. |
-| `scoring:turn-in` | The minimal participant-code/name submission roster (`GET /events/:eventId/turn-ins`) and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
-| `scoring:certificates` | Reserved for the certificates page (not yet enforced by any route). |
+| `scoring:turn-in` | The participant list with the Turn-in group, and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
+| `scoring:certificates` | The participant list with the Certificates group (the certificate write comes with the Scoring module). |
 | `service:read-registrations` | M2M: read registrations (`GET /registrations/:id`, `GET /events/:eventId/registrations`). |
 | `service:read-scores` | M2M: read results (`…/categories/:id/results`, `…/subcategories/:id/results`, also open to `scoring:admin|coordinator|jury`). |
-| `service:read-accommodation` | M2M: read the accommodation projection (`GET /events/:eventId/accommodation/participants`). |
+| `service:read-accommodation` | M2M: read the participant list with the Basics, Travel and Accommodation groups. |
 | `service:ingest-scores` | M2M: ingest automatic scores (Git Gate) (`POST /events/:eventId/scores/ingest`). |
 
 (Reading events requires an authenticated principal — no special administrative permission is needed.)

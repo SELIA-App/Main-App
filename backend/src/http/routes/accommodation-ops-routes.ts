@@ -9,7 +9,6 @@ import {
   setParticipantPaymentFn,
   setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
-import { listOperationalParticipantsFn } from "../../app/accommodation/viewFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   issueBadgeBodySchema,
@@ -31,7 +30,6 @@ import {
   Tags,
   validateJson,
 } from "../openapi/helpers";
-import { operationalViewSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 /**
@@ -44,14 +42,6 @@ import type { AppEnv } from "../types";
  * conductor cannot mark people arrived and an admissioner cannot rewrite rooms.
  */
 export function accommodationOpsRoutes(dependencies: ServerDependencies) {
-  const ALL_OPERATIONAL = [
-    "accommodation:admin",
-    "accommodation:rooms",
-    "accommodation:arrivals",
-    "logistics:admin",
-    "logistics:boarding",
-    "service:read-accommodation",
-  ] as const;
   // The desks that work the participant list itself (legacy admin / hotel /
   // registrar): attendance intent, call status and the staff note.
   const STAFF_DESKS = [
@@ -62,36 +52,6 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
 
   return (
     new Hono<AppEnv>()
-      .get(
-        "/events/:eventId/accommodation/participants",
-        describeRoute({
-          tags: [Tags.accommodationOps],
-          summary: "The operational participant list (all four views read this)",
-          description:
-            "Requires any `accommodation:*` or `logistics:*` permission, or " +
-            "`service:read-accommodation`. Each row " +
-            "carries the participant's Logto profile, travel group, hotel, room, " +
-            "coach, presence state and payment state. Filtering and search are " +
-            "client-side — the population is a few hundred rows and every view " +
-            "filters differently.",
-          security: bearer,
-          parameters: [pathParam("eventId", "Event id.")],
-          responses: {
-            200: envelope("Participants", "view", operationalViewSchema),
-            401: errors[401](),
-            403: errors[403](),
-          },
-        }),
-        requireAnyScope(...ALL_OPERATIONAL),
-        async (c) =>
-          c.json({
-            view: await listOperationalParticipantsFn(
-              { eventId: c.req.param("eventId") },
-              dependencies,
-            ),
-          }),
-      )
-
       // --- Admissioner -----------------------------------------------------
       .post(
         "/events/:eventId/participants/:registrationId/arrival",

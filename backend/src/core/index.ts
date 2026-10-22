@@ -23,6 +23,7 @@ export * from "./entities/scoring/results";
 export * from "./entities/scoring/ingest";
 export * from "./entities/accommodation/index";
 export * from "./entities/audit";
+export * from "./entities/participant-list";
 export * from "./entities/birthdate";
 
 // Service Ports

@@ -1,5 +1,10 @@
 import type { RegistrationGateway } from "@/core/ports";
 import { ApiError, type ApiClient, unwrap } from "../apiClient";
+import {
+  fetchParticipantList,
+  toEventParticipant,
+  toTurnInParticipant,
+} from "./participant-list";
 
 export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
   return {
@@ -13,19 +18,16 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
+    async listParticipantRows(eventId, options) {
+      return fetchParticipantList(api, eventId, options?.includeCancelled);
+    },
     async listParticipants(eventId) {
-      return (
-        await unwrap(
-          api.events[":eventId"].participants.$get({ param: { eventId } }),
-        )
-      ).participants;
+      const { participants } = await fetchParticipantList(api, eventId, true);
+      return participants.map((row) => toEventParticipant(row, eventId));
     },
     async listTurnIns(eventId) {
-      return (
-        await unwrap(
-          api.events[":eventId"]["turn-ins"].$get({ param: { eventId } }),
-        )
-      ).participants;
+      const { participants } = await fetchParticipantList(api, eventId);
+      return participants.map(toTurnInParticipant);
     },
     async setTurnedIn(id, turnedIn) {
       return (

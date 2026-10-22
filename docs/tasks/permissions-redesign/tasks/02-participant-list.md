@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 blocked-by: [01]
 ---
 

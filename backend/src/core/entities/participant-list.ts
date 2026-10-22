@@ -1,0 +1,219 @@
+import { z } from "zod";
+import { arrivalStatusSchema, callStatusSchema } from "./accommodation/logistics";
+import { paymentStatusSchema } from "./accommodation/payment";
+import {
+  accommodationTypeSchema,
+  dietSchema,
+  guardianTypeSchema,
+  participationRoleSchema,
+  paymentSchema,
+  registrationStatusSchema,
+  transportationOptionsSchema,
+  transportationTypeSchema,
+  tshirtGenderSchema,
+  tshirtSizeSchema,
+} from "./registration";
+import type { Permission } from "../permissions";
+
+/**
+ * The one participant list (`GET /events/:eventId/participants`, ADR 0002).
+ * Each permission unlocks named field groups; a row carries the union of the
+ * groups of every permission the caller holds, and a group the caller lacks is
+ * absent. The table is `backend/docs/permissions-plan.md` §4a — adding a field
+ * means choosing its group here.
+ */
+export const FIELD_GROUPS = [
+  "basics",
+  "travel",
+  "accommodation",
+  "personal",
+  "certificates",
+  "turnIn",
+  "admin",
+] as const;
+
+export const fieldGroupSchema = z.enum(FIELD_GROUPS);
+export type FieldGroup = z.infer<typeof fieldGroupSchema>;
+
+const ACCOMMODATION_DESKS: Permission[] = [
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+];
+const LOGISTICS: Permission[] = ["logistics:admin", "logistics:boarding"];
+
+/** Which permissions unlock each group beyond Basics (plan §4a). */
+const GROUP_PERMISSIONS: Record<Exclude<FieldGroup, "basics">, Permission[]> = {
+  travel: [
+    ...LOGISTICS,
+    ...ACCOMMODATION_DESKS,
+    "events:admin",
+    "service:read-accommodation",
+  ],
+  accommodation: [
+    ...ACCOMMODATION_DESKS,
+    "events:admin",
+    "service:read-accommodation",
+  ],
+  personal: [...ACCOMMODATION_DESKS, "events:admin"],
+  certificates: ["scoring:certificates", "scoring:admin", "events:admin"],
+  turnIn: ["scoring:turn-in", "scoring:coordinator", "scoring:admin"],
+  admin: ["events:admin"],
+};
+
+/** Every permission that may read the list at all (Basics comes with any). */
+export const PARTICIPANT_LIST_PERMISSIONS: Permission[] = [
+  ...new Set(Object.values(GROUP_PERMISSIONS).flat()),
+];
+
+/** The groups a caller holding `scopes` receives (Basics whenever any). */
+export function fieldGroupsFor(scopes: readonly string[]): FieldGroup[] {
+  const held = (permissions: Permission[]) =>
+    permissions.some((permission) => scopes.includes(permission));
+  if (!held(PARTICIPANT_LIST_PERMISSIONS)) return [];
+  return FIELD_GROUPS.filter(
+    (group) => group === "basics" || held(GROUP_PERMISSIONS[group]),
+  );
+}
+
+/**
+ * True when `logistics:boarding` is the caller's only way into the list: they
+ * then see just the passengers of the coach they escort (plan §4a).
+ */
+export function isBoardingOnly(scopes: readonly string[]): boolean {
+  return (
+    scopes.includes("logistics:boarding") &&
+    PARTICIPANT_LIST_PERMISSIONS.every(
+      (permission) =>
+        permission === "logistics:boarding" || !scopes.includes(permission),
+    )
+  );
+}
+
+const named = z.object({ id: z.string(), name: z.string() });
+
+export const participantBasicsSchema = z.object({
+  code: z.string(),
+  /** Display name from Logto; null when the lookup fails. */
+  name: z.string().nullable(),
+  givenName: z.string().nullable(),
+  middleName: z.string().nullable(),
+  familyName: z.string().nullable(),
+  participationRole: participationRoleSchema,
+  school: named.extend({ settlement: z.string() }).nullable(),
+  /** The city given on the form. */
+  settlement: z.string().nullable(),
+  grade: z.number().int().nullable(),
+  categoryId: z.uuid().nullable(),
+  subcategoryId: z.uuid().nullable(),
+  status: registrationStatusSchema,
+});
+
+export const participantTravelSchema = z.object({
+  phone: z.string().nullable(),
+  /** The accompanying adult's account, with their Logto display name. */
+  guardian: z
+    .object({ subject: z.string(), name: z.string().nullable() })
+    .nullable(),
+  transportationType: transportationTypeSchema.nullable(),
+  transportationOptions: transportationOptionsSchema.nullable(),
+  hotel: z
+    .object({ eventHotelId: z.string(), hotelId: z.string(), name: z.string() })
+    .nullable(),
+  bus: named.nullable(),
+  boardedAt: z.date().nullable(),
+  transportStatus: paymentStatusSchema.nullable(),
+});
+
+export const participantAccommodationSchema = z.object({
+  accommodationType: accommodationTypeSchema.nullable(),
+  /** `manual`: moved here by hand (an override), so it can be undone. */
+  travelGroup: named.extend({ manual: z.boolean() }).nullable(),
+  room: z.object({ id: z.string(), label: z.string() }).nullable(),
+  accommodationStatus: paymentStatusSchema.nullable(),
+  willAttend: z.boolean(),
+  callStatus: callStatusSchema,
+  /** Staff-only note (rooming requests etc.). */
+  note: z.string().nullable(),
+  arrivedAt: z.date().nullable(),
+  badgeIssuedAt: z.date().nullable(),
+  arrivalStatus: arrivalStatusSchema,
+});
+
+export const participantPersonalSchema = z.object({
+  email: z.string().nullable(),
+  username: z.string().nullable(),
+  birthdate: z.string().nullable(),
+  gender: z.string().nullable(),
+  diet: dietSchema.nullable(),
+  tshirtSize: tshirtSizeSchema.nullable(),
+  tshirtGender: tshirtGenderSchema.nullable(),
+  guardianType: guardianTypeSchema.nullable(),
+  /** From the form. */
+  guardianName: z.string().nullable(),
+  guardianPhoneNumber: z.string().nullable(),
+  /** The guardian account's phone in Logto. */
+  guardianPhone: z.string().nullable(),
+  /** Who pays and the invoice details. */
+  payment: paymentSchema.nullable(),
+  /** A teacher's subject, from their Logto profile. */
+  teacherSubject: z.string().nullable(),
+});
+
+export const participantCertificatesSchema = z.object({
+  certificateWritten: z.boolean(),
+  handwrittenCertificate: z.boolean(),
+  /** Dense rank in the category; null when unranked. */
+  rank: z.number().int().nullable(),
+  /** Inside the category's tie-inclusive top-N. */
+  laureate: z.boolean(),
+});
+
+export const participantTurnInSchema = z.object({
+  turnedInAt: z.date().nullable(),
+});
+
+export const participantAdminSchema = z.object({
+  logtoSubject: z.string(),
+  region: z.string().nullable(),
+  /** The parent named on the form. */
+  parentName: z.string().nullable(),
+  parentPhoneNumber: z.string().nullable(),
+  attended: z.boolean(),
+  participantGroupId: z.uuid().nullable(),
+  cancellationReason: z.string().nullable(),
+  cancelledAt: z.date().nullable(),
+  cancelledBySubject: z.string().nullable(),
+  /** Display name of the admin who cancelled, when one did. */
+  cancelledByName: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+
+export const participantRowSchema = z.object({
+  /** The registration id. */
+  id: z.uuid(),
+  basics: participantBasicsSchema,
+  travel: participantTravelSchema.optional(),
+  accommodation: participantAccommodationSchema.optional(),
+  personal: participantPersonalSchema.optional(),
+  certificates: participantCertificatesSchema.optional(),
+  turnIn: participantTurnInSchema.optional(),
+  admin: participantAdminSchema.optional(),
+});
+export type ParticipantRow = z.infer<typeof participantRowSchema>;
+
+export const participantListSchema = z.object({
+  /** The groups every row carries for this caller. */
+  groups: z.array(fieldGroupSchema),
+  participants: z.array(participantRowSchema),
+});
+export type ParticipantList = z.infer<typeof participantListSchema>;
+
+export const listParticipantsQuerySchema = z.object({
+  /** Also return cancelled registrations (`events:admin` only). */
+  includeCancelled: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
+});

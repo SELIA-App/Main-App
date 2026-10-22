@@ -1,10 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { z } from "zod";
-import {
-  listTurnInParticipantsFn,
-  setRegistrationTurnedInFn,
-} from "../../app/registration/turnInFns";
+import { setRegistrationTurnedInFn } from "../../app/registration/turnInFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { registrationSchema, setTurnedInSchema } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -16,42 +12,10 @@ import {
   Tags,
   validateJson,
 } from "../openapi/helpers";
-import { turnInParticipantSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 export function turnInRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
-    .get(
-      "/events/:eventId/turn-ins",
-      describeRoute({
-        tags: [Tags.turnIn],
-        summary: "List participants and their work-submission state",
-        description:
-          "Minimal active-participant roster for the submission desk. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
-        security: bearer,
-        parameters: [pathParam("eventId", "Event id.")],
-        responses: {
-          200: envelope(
-            "Work-submission roster",
-            "participants",
-            z.array(turnInParticipantSchema),
-          ),
-          401: errors[401](),
-          403: errors[403](),
-        },
-      }),
-      requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
-      async (c) => {
-        const participants = await listTurnInParticipantsFn(
-          c.req.param("eventId"),
-          {
-            registrationRepository: dependencies.registrationRepository,
-            participantDirectory: dependencies.participantDirectory,
-          },
-        );
-        return c.json({ participants });
-      },
-    )
     .patch(
       "/registrations/:id/turn-in",
       describeRoute({

@@ -9,7 +9,7 @@ import {
   cancelRegistrationFn,
 } from "../../app/registration/cancelRegistrationFns";
 import { getRegistrationFn } from "../../app/registration/getRegistrationFn";
-import { listEventParticipantsFn } from "../../app/registration/listEventParticipantsFn";
+import { listParticipantsFn } from "../../app/registration/listParticipantsFn";
 import { listRegistrationsByEventFn } from "../../app/registration/listRegistrationsByEventFn";
 import {
   getMyRegistrationFn,
@@ -27,6 +27,9 @@ import {
   adminCancelRegistrationSchema,
   cancelMyRegistrationSchema,
   isAtLeastAge,
+  listParticipantsQuerySchema,
+  PARTICIPANT_LIST_PERMISSIONS,
+  participantListSchema,
   type GuardianType,
   type ParticipationRole,
 } from "../../core";
@@ -39,7 +42,6 @@ import {
 import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
-  eventParticipantSchema,
   patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
@@ -47,9 +49,11 @@ import {
   binaryResponse,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 
 import {
@@ -522,38 +526,43 @@ export function registrationRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      // Admin: registrations enriched with participant profiles (from Logto).
+      // The one participant list: field groups follow the caller's permissions.
       .get(
         "/events/:eventId/participants",
         describeRoute({
           tags: [Tags.registrations],
-          summary: "List an event's participants (enriched)",
+          summary: "List an event's participants (field groups per permission)",
           description:
-            "Registrations enriched with each participant's Logto profile. " +
-            "Requires `events:admin`.",
+            "The one participant list (plan §4a, ADR 0002). Each row carries " +
+            "Basics plus the field groups unlocked by the caller's permissions " +
+            "(`groups` names them; absent groups are omitted). Active " +
+            "registrations only, unless `includeCancelled=true` (`events:admin` " +
+            "only). Requires any permission that unlocks a group: " +
+            "`events:admin`, `accommodation:*`, `logistics:*`, " +
+            "`scoring:admin|coordinator|turn-in|certificates`, " +
+            "`service:read-accommodation`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope(
-              "Participants",
-              "participants",
-              z.array(eventParticipantSchema),
-            ),
+            200: jsonResponse("Participants", participantListSchema),
+            400: errors[400]("Invalid query parameters"),
             401: errors[401](),
-            403: errors[403](),
+            403: errors[403]("Missing permission, or cancelled rows without `events:admin`"),
           },
         }),
-        requireScopes("events:admin"),
-        async (c) => {
-          const participants = await listEventParticipantsFn(
-            { eventId: c.req.param("eventId") },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              participantDirectory: dependencies.participantDirectory,
-            },
-          );
-          return c.json({ participants });
-        },
+        requireAnyScope(...PARTICIPANT_LIST_PERMISSIONS),
+        validateQuery(listParticipantsQuerySchema, "Невалидни параметри"),
+        async (c) =>
+          c.json(
+            await listParticipantsFn(
+              {
+                eventId: c.req.param("eventId"),
+                scopes: c.get("principal").scopes,
+                includeCancelled: c.req.valid("query").includeCancelled,
+              },
+              dependencies,
+            ),
+          ),
       )
 
       // Admin: participant export schema & presets metadata
