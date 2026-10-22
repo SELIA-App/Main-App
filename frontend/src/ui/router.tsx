@@ -42,7 +42,9 @@ import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
-import { EventPickerPage } from "./pages/accommodation/EventPickerPage";
+import { EventPickerScreen } from "./components/EventPickerScreen";
+import { ModuleEventPickerPage } from "./pages/ModuleEventPickerPage";
+import { canSeeAccommodation } from "./components/accommodation/scopes";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
@@ -87,6 +89,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
         /^\/$/,
         /^\/admin(\/|$)/,
         /^\/accommodation(\/|$)/,
+        /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
       ],
       forbiddenPathFallback: "/",
@@ -313,15 +316,30 @@ const scoringRoute = createRoute({
   component: ScoringLayout,
 });
 
-const judgeScoringRoute = createRoute({
+// `/scoring` is the shared event picker; the pages live under the event.
+// ponytail: the board still shows the running event until the scoring pages
+// are rebuilt around the selected event.
+const scoringIndexRoute = createRoute({
   getParentRoute: () => scoringRoute,
+  path: "/",
+  component: () => <EventPickerScreen moduleId="scoring" />,
+});
+
+const scoringEventRoute = createRoute({
+  getParentRoute: () => scoringRoute,
+  path: "$eventSlug",
+  component: Outlet,
+});
+
+const judgeScoringRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
   path: "/",
   component: JudgeScoringPage,
   validateSearch: validateScoringSearch,
 });
 
 const turnInRoute = createRoute({
-  getParentRoute: () => scoringRoute,
+  getParentRoute: () => scoringEventRoute,
   path: "turn-in",
   component: TurnInPage,
 });
@@ -369,10 +387,24 @@ const accommodationRoute = createRoute({
   component: Outlet,
 });
 
+// The shared event picker; `?pick` lists the events even with one remembered
+// (the top bar's "change event").
 const accommodationIndexRoute = createRoute({
   getParentRoute: () => accommodationRoute,
   path: "/",
-  component: EventPickerPage,
+  component: function AccommodationEventPicker() {
+    const { pick } = accommodationIndexRoute.useSearch();
+    return (
+      <ModuleEventPickerPage
+        moduleId="accommodation"
+        canEnter={canSeeAccommodation}
+        forcePick={pick}
+      />
+    );
+  },
+  validateSearch: (search: Record<string, unknown>): { pick?: boolean } => ({
+    pick: search.pick === true || search.pick === "true" ? true : undefined,
+  }),
 });
 
 const accommodationEventRoute = createRoute({
@@ -445,6 +477,32 @@ const accommodationStatisticsRoute = createRoute({
   component: StatisticsPage,
 });
 
+// Logistics: the shared picker, then — until the module gets its own pages —
+// the accommodation console's bus screens.
+const logisticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/logistics",
+  component: Outlet,
+});
+
+const logisticsIndexRoute = createRoute({
+  getParentRoute: () => logisticsRoute,
+  path: "/",
+  component: () => <ModuleEventPickerPage moduleId="logistics" />,
+});
+
+const logisticsEventRoute = createRoute({
+  getParentRoute: () => logisticsRoute,
+  path: "$eventSlug",
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/accommodation/$eventSlug/bus-boarding",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   registerRoute,
@@ -452,7 +510,11 @@ const routeTree = rootRoute.addChildren([
   registrationDetailRoute,
   accountRoute,
   linkCallbackRoute,
-  scoringRoute.addChildren([judgeScoringRoute, turnInRoute]),
+  scoringRoute.addChildren([
+    scoringIndexRoute,
+    scoringEventRoute.addChildren([judgeScoringRoute, turnInRoute]),
+  ]),
+  logisticsRoute.addChildren([logisticsIndexRoute, logisticsEventRoute]),
   adminRoute.addChildren([
     adminIndexRoute,
     adminCatalogRoute,

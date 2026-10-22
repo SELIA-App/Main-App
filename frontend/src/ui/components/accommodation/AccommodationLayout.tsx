@@ -100,6 +100,7 @@ function MobileNav({
           {eventName ? (
             <Link
               to="/accommodation"
+              search={{ pick: true }}
               // Tappable, so it carries the same 44px floor as the nav rows
               // below it — a 20px link is a target you miss.
               className="-mx-2 flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground"
@@ -422,6 +423,7 @@ export function AccommodationLayout() {
               ) : (
                 <Link
                   to="/accommodation"
+                  search={{ pick: true }}
                   className="hidden whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground lg:block"
                   title={event ? `${event.name} — смени събитие` : "Смени събитие"}
                 >
@@ -615,7 +617,7 @@ function AccountMenu({
               <span className="block text-sm whitespace-normal">{eventName}</span>
             </DropdownMenuLabel>
             <DropdownMenuItem asChild>
-              <Link to="/accommodation">
+              <Link to="/accommodation" search={{ pick: true }}>
                 <ArrowLeftRight />
                 Смени състезанието
               </Link>
