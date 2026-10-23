@@ -12,6 +12,7 @@ code is a bug.
 | If you change… | Also update… |
 |---|---|
 | Logto scopes, roles, or what a route requires (`requireScopes` / `requireUser` / public) | `backend/docs/logto-setup.md` — its scope table must match the scopes actually enforced in `backend/src/http/middleware/auth-middleware.ts` + the route files. Auth is **default-deny**: a new route is protected unless its method+path is added to the `PUBLIC_ROUTES` allowlist in `auth-middleware.ts` (see "Authentication & authorization" below) |
+| Logto roles (`backend/scripts/setup-logto-permissions.ts`) or which permission shows a backoffice screen (the `visible`/`canAccess` predicates in the module layouts and `frontend/src/ui/lib/backofficeModules.ts`) | `backend/docs/roles-and-screens.md` (the handout for whoever assigns roles) and, for new roles, the `ACCOUNTS` list in `backend/scripts/create-test-users.ts` |
 | Env vars or their meaning (`backend/src/config/env.ts`, logger `LOG_*`, etc.) | `.env.example`, `backend/.env.example`, `frontend/.env.example`, and any doc referencing them |
 | Run/deploy commands, ports, Docker/compose behavior | `backend/README.md`, `backend/docs/running-locally.md`, `docker-compose.yml` comments |
 | npm scripts (add/remove/rename) | the script table in `backend/README.md` |
