@@ -39,7 +39,7 @@ export function filterAdminParticipants(
     const ops = row.operational;
     if (words.length) {
       const haystack = normalizeSearchText([
-        row.code, row.name, row.email, row.phone, row.category, row.schoolName,
+        row.code, row.name, row.email, row.phone, row.category, row.schoolName, row.schoolShortName,
         ops?.school?.name, ops?.school?.settlement, ops?.bus?.name,
         registration?.settlement,
       ].filter(Boolean).join(" "));

@@ -75,3 +75,15 @@ test('cancelled registration without operational data stays in the unfiltered ro
   assert.deepEqual(filterAdminParticipants([cancelled], { ...emptyAdminParticipantFilters, arrival: 'no' }), []);
   assert.deepEqual(filterAdminParticipants([cancelled], { ...emptyAdminParticipantFilters, submitted: 'no' }), []);
 });
+
+test('search matches the school by its full and its short name', () => {
+  const row = participant('A', {
+    schoolName: 'Природоматематическа гимназия "Акад. Иван Ценов"',
+    schoolShortName: 'ПМГ Враца',
+    operational: null,
+  });
+  const search = (text) => filterAdminParticipants([row], { ...emptyAdminParticipantFilters, search: text }).length;
+  assert.equal(search('пмг враца'), 1);
+  assert.equal(search('иван ценов'), 1);
+  assert.equal(search('спмг'), 0);
+});

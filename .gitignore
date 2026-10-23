@@ -17,6 +17,8 @@ build/
 *.pem
 *.key
 credentials.env
+# Test-user credentials written by `bun run logto:test-users`
+.test-users/
 docker-compose.local.yaml
 
 # Logs

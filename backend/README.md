@@ -96,6 +96,7 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 | `bun run db:studio` | Open Drizzle Studio |
 | `bun run logto:setup` | Make Logto sign-up require a verified e-mail (sign-in experience) |
 | `bun run logto:permissions` | Create the permissions and roles of `docs/logto-setup.md` §2–§3 on the API resource (additive, idempotent) |
+| `bun run logto:test-users --env <name>` | Create staff test accounts per role (`jury01.<name>.test@example.org`, …), optionally in a Logto organization (`--org-id`); writes the credentials to the gitignored `.test-users/` and, with `--vaultwarden`, a Vaultwarden import — see `docs/logto-setup.md` §3 |
 | `bun test` | Run the test suite (uses `bun:test`) |
 
 ## Configuration

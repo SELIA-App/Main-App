@@ -104,7 +104,7 @@ export interface AdminParticipant {
   category: string;
   subcategoryName: string | null;
   schoolName: string | null;
-  /** The school's short name, when it has one; shown as a chip. */
+  /** The school's short name, when it has one; the roster shows it instead of the full name. */
   schoolShortName: string | null;
   role: string;
   teacherSubject: string | null;
@@ -214,7 +214,7 @@ export function AdminParticipantsView({
       switch (sortBy) {
         case "name": return participant.name;
         case "category": return participant.category;
-        case "school": return participant.schoolName ?? "";
+        case "school": return participant.schoolShortName ?? participant.schoolName ?? "";
         default: return participant.code;
       }
     };
@@ -391,12 +391,7 @@ export function AdminParticipantsView({
                       </div>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
-                      <span className="min-w-0 text-sm leading-snug" title={p.schoolName ?? undefined}>
-                        <span className="break-words">{p.schoolName ?? "—"}</span>
-                        {p.schoolShortName && p.schoolShortName !== p.schoolName ? (
-                          <Badge variant="outline" className="ml-1.5 align-middle">{p.schoolShortName}</Badge>
-                        ) : null}
-                      </span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined}>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined}>{city ?? "—"}</span>
                       <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
                       <RosterFact value={boarding} />

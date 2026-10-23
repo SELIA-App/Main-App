@@ -230,6 +230,31 @@ the permissions and these roles. Assign the roles in the Logto console. The
 mapping lives in Logto, not in code;
 the service checks permissions only, never role names.
 
+Which backoffice screens each role opens is summarised for the people who
+hand out the roles in [roles-and-screens.md](./roles-and-screens.md).
+
+### Test accounts per role
+
+`bun run logto:test-users --env <name>` (`scripts/create-test-users.ts`)
+creates staff test accounts with these roles (run `logto:permissions` first;
+`LOGTO_ROLE_PREFIX` is honoured). E-mails follow
+`<key><NN>.<env>.test@example.org` — e.g. `jury01.staging.test@example.org` —
+with keys `organizer`, `deleter` (Организатор (изтриване), 0 by default),
+`accommodation`, `reception`, `registry`, `logistics`, `escort`, `scoring`,
+`jury`, `coordinator`, `turnin`, `certificates`. Each account is named
+after its role and number in Roman numerals: profile `givenName` „Жури“,
+`familyName` „I“, display name „Жури I“. Options:
+
+- `--org-id <id>` — also add every account to that Logto organization.
+- `--count jury=10` (repeatable) — accounts per role; `--only jury,escort` —
+  only these roles.
+- `--vaultwarden` (plus optional `--url <login url>`) — also write a
+  Bitwarden-JSON file to import into Vaultwarden.
+
+Passwords are random. The credentials land in `backend/.test-users/<env>-users.csv`
+(and `<env>-vaultwarden.json`), which is gitignored. Rerunning reuses existing
+accounts (setting the name again) but **resets their passwords**, so the newest file is always the valid one.
+
 ### Permanent event deletion
 
 `DELETE /events/:id` is deliberately **not** part of normal event management.
