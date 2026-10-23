@@ -4,10 +4,11 @@
  *
  *   jury01.<env>.test@example.org, jury02.<env>.test@example.org, …
  *
- * Each account gets its role (honouring LOGTO_ROLE_PREFIX, like
+ * Each account is named after its role and number — profile givenName "Жури",
+ * familyName "I" (Roman numerals), name "Жури I" — and gets its role (honouring LOGTO_ROLE_PREFIX, like
  * `logto:permissions`) and, with `--org-id`, membership in that Logto
  * organization. An account that already exists is reused: its password is
- * reset and a missing role or membership is added, so the credentials file
+ * reset, its name is set again and a missing role or membership is added, so the credentials file
  * is always complete. Nothing is removed.
  *
  * Writes the credentials to `.test-users/<env>-users.csv` (gitignored) and,
@@ -121,6 +122,19 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** 1 → "I", 4 → "IV", 12 → "XII". */
+function toRoman(n: number): string {
+  const numerals: [number, string][] = [
+    [1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"],
+    [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"],
+  ];
+  let result = "";
+  for (const [value, numeral] of numerals) {
+    for (; n >= value; n -= value) result += numeral;
+  }
+  return result;
+}
+
 /** 20 characters, at least one of each class, no look-alikes (0/O, 1/l/I). */
 function generatePassword(): string {
   const classes = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!#$%*+-=?@_"];
@@ -178,7 +192,8 @@ for (const account of selected) {
     const email = `${account.key}${number}.${envName}.test@${EMAIL_DOMAIN}`;
     // Logto usernames allow only letters, digits and _.
     const username = `${account.key}${number}_${envName.replaceAll("-", "_")}`;
-    const name = `${account.label} ${number} (${envName})`;
+    const profile = { givenName: account.label, familyName: toRoman(n) };
+    const name = `${profile.givenName} ${profile.familyName}`;
     const password = generatePassword();
 
     const params = new URLSearchParams({
@@ -192,9 +207,12 @@ for (const account of selected) {
     if (existing) {
       userId = existing.id;
       await api("PATCH", `/users/${userId}/password`, { password });
-      console.info(`~ ${email}: password reset`);
+      await api("PATCH", `/users/${userId}`, { name });
+      // The profile endpoint merges; PATCH /users/:id would replace the whole profile.
+      await api("PATCH", `/users/${userId}/profile`, { profile });
+      console.info(`~ ${email}: password reset, name set`);
     } else {
-      userId = (await api<User>("POST", "/users", { primaryEmail: email, username, name, password })).id;
+      userId = (await api<User>("POST", "/users", { primaryEmail: email, username, name, profile, password })).id;
       console.info(`+ ${email}`);
     }
 

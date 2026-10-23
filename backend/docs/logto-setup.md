@@ -241,7 +241,9 @@ creates staff test accounts with these roles (run `logto:permissions` first;
 `<key><NN>.<env>.test@example.org` — e.g. `jury01.staging.test@example.org` —
 with keys `organizer`, `deleter` (Организатор (изтриване), 0 by default),
 `accommodation`, `reception`, `registry`, `logistics`, `escort`, `scoring`,
-`jury`, `coordinator`, `turnin`, `certificates`. Options:
+`jury`, `coordinator`, `turnin`, `certificates`. Each account is named
+after its role and number in Roman numerals: profile `givenName` „Жури“,
+`familyName` „I“, display name „Жури I“. Options:
 
 - `--org-id <id>` — also add every account to that Logto organization.
 - `--count jury=10` (repeatable) — accounts per role; `--only jury,escort` —
@@ -251,7 +253,7 @@ with keys `organizer`, `deleter` (Организатор (изтриване), 0
 
 Passwords are random. The credentials land in `backend/.test-users/<env>-users.csv`
 (and `<env>-vaultwarden.json`), which is gitignored. Rerunning reuses existing
-accounts but **resets their passwords**, so the newest file is always the valid one.
+accounts (setting the name again) but **resets their passwords**, so the newest file is always the valid one.
 
 ### Permanent event deletion
 
