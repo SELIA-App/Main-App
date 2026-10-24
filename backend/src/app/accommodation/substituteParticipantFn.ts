@@ -235,8 +235,8 @@ export async function substituteParticipantFn(
       );
     }
     const created = await dependencies.participantDirectory.createUser({
-      primaryEmail: normalizedEmail,
-      primaryPhone: normalizedPhone,
+      email: normalizedEmail,
+      phone: normalizedPhone,
       profile,
     });
     user = created.profile;
@@ -245,7 +245,9 @@ export async function substituteParticipantFn(
 
   if (creationOutcome === "reused") {
     await dependencies.participantDirectory.patchById(user.id, profile);
-    const fresh = await dependencies.participantDirectory.findByIdFresh(user.id);
+    const fresh = dependencies.participantDirectory.findByIdFresh
+      ? await dependencies.participantDirectory.findByIdFresh(user.id)
+      : await dependencies.participantDirectory.findById(user.id);
     if (fresh) user = fresh;
   }
 
@@ -467,7 +469,8 @@ export async function substituteParticipantFn(
             eventId,
             registrationId: replacement.id,
             accommodationStatus: sourcePayment.accommodationStatus,
-            transportStatus: sourcePayment.transportStatus,
+            transportAdvanceStatus: sourcePayment.transportAdvanceStatus,
+            transportOnBusStatus: sourcePayment.transportOnBusStatus,
             recordedBy: sourcePayment.recordedBy,
           });
         }
@@ -539,10 +542,7 @@ export async function substituteParticipantFn(
   } catch (error) {
     // Phase 4 Failure: record explicit failure event in audit log outside the transaction (F7)
     try {
-      const recordFailure =
-        dependencies.auditLogRepository.create ??
-        dependencies.auditLogRepository.record;
-      await recordFailure.call(dependencies.auditLogRepository, {
+      await dependencies.auditLogRepository.record({
         eventId,
         registrationId: sourceRegistrationId,
         actorSubject,

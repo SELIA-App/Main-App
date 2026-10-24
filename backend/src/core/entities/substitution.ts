@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { InvalidDirectoryInputError } from "../errors";
 import { participantRegistrationProfileSchema } from "./person-name";
 
 /** Stage 1 requires the complete participant profile; only parent details wait. */

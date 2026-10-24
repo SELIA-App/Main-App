@@ -418,25 +418,30 @@ export function makeAccommodationDeps(
       findById: async () => null,
       findByIdFresh: async () => null,
       lookupByExactIdentifier: async () => null,
-      createUser: async () => ({
-        profile: {
-          id: "new-user",
-          username: null,
-          email: "test@example.com",
-          phone: "359888123456",
-          name: "Иван Иванов",
-          givenName: "Иван",
-          middleName: "Петров",
-          familyName: "Иванов",
-          birthdate: "2010-01-01",
-          gender: "male",
-          githubUsername: null,
-          discordId: null,
-          avatar: null,
-          customData: {},
-        },
-        created: true,
-      }),
+      createUser: async (input: { email: string; phone: string }) => {
+        if (!input.email || !input.phone) {
+          throw new Error("Fake createUser requires email and phone");
+        }
+        return {
+          profile: {
+            id: "new-user",
+            username: null,
+            email: input.email,
+            phone: input.phone,
+            name: "Иван Иванов",
+            givenName: "Иван",
+            middleName: "Петров",
+            familyName: "Иванов",
+            birthdate: "2010-01-01",
+            gender: "male",
+            githubUsername: null,
+            discordId: null,
+            avatar: null,
+            customData: {},
+          },
+          created: true,
+        };
+      },
       patchById: async () => true,
       mergeCustomData: async () => true,
       listByScope: async () => [],

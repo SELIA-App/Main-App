@@ -73,13 +73,14 @@ test("serialization failure retries admin status check against newly cancelled s
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,
+    busAssignmentRepository: {} as never,
   };
   const db = createDatabaseService(driver as never);
   await expect(
     db.transaction(
       () =>
         updateRegistrationFn(
-          { id: "source", input: { status: "confirmed", attended: true } },
+          { id: "source", input: { tshirtSize: "xl" } },
           deps,
         ),
       { isolationLevel: "serializable" },
@@ -87,5 +88,5 @@ test("serialization failure retries admin status check against newly cancelled s
   ).rejects.toMatchObject({ status: 409 });
   expect(attempts).toBe(2);
   expect(committed).toBe(false);
-  expect(live).toMatchObject({ status: "cancelled_by_admin", attended: false });
+  expect(live).toMatchObject({ status: "cancelled_by_admin" });
 });
