@@ -140,6 +140,7 @@ export function RoomManagerPage() {
   const [dragOverLeft, setDragOverLeft] = useState(false);
   const [roomFilter, setRoomFilter] = useState<"all" | "available">("all");
   const [roomSearch, setRoomSearch] = useState("");
+  const [groupSearch, setGroupSearch] = useState("");
   // Where inside the card the pointer grabbed it, so the drag image follows
   // the cursor from the same spot instead of snapping to the corner.
   const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -261,16 +262,55 @@ export function RoomManagerPage() {
       list = list.filter(
         (r) =>
           r.label.toLowerCase().includes(q) ||
-          (r.occupants ?? []).some((o) =>
-            participantByRegistrationId
-              .get(o.registrationId)
-              ?.participant?.name?.toLowerCase()
-              .includes(q),
-          ),
+          (r.occupants ?? []).some((o) => {
+            const p = participantByRegistrationId.get(o.registrationId);
+            return (
+              p?.participant?.name?.toLowerCase().includes(q) ||
+              p?.travelGroup?.name?.toLowerCase().includes(q) ||
+              p?.school?.name?.toLowerCase().includes(q) ||
+              p?.registration.code?.toLowerCase().includes(q)
+            );
+          }),
       );
     }
     return list;
   }, [board.data?.rooms, roomFilter, roomSearch, participantByRegistrationId]);
+
+  const filteredGroups = useMemo(() => {
+    const allGroups = board.data?.groups ?? [];
+    const q = groupSearch.trim().toLowerCase();
+    if (!q) return allGroups;
+
+    return allGroups
+      .map(({ group, members: rawMembers }) => {
+        const groupMatches = group.name.toLowerCase().includes(q);
+        if (groupMatches) {
+          return { group, members: rawMembers };
+        }
+        const matchingMembers = rawMembers.filter((m) => {
+          const row = participantByRegistrationId.get(m.registrationId);
+          return (
+            row?.participant?.name?.toLowerCase().includes(q) ||
+            row?.school?.name?.toLowerCase().includes(q) ||
+            row?.registration.code?.toLowerCase().includes(q)
+          );
+        });
+        if (matchingMembers.length > 0) {
+          const schoolMatches = rawMembers.some((m) =>
+            participantByRegistrationId
+              .get(m.registrationId)
+              ?.school?.name?.toLowerCase()
+              .includes(q),
+          );
+          return {
+            group,
+            members: schoolMatches ? rawMembers : matchingMembers,
+          };
+        }
+        return null;
+      })
+      .filter((g): g is NonNullable<typeof g> => g !== null);
+  }, [board.data?.groups, groupSearch, participantByRegistrationId]);
 
   function markParticipantPending(registrationId: string): void {
     setPendingParticipantIds((prev) => new Set(prev).add(registrationId));
@@ -521,8 +561,15 @@ export function RoomManagerPage() {
             ) : null}
           </div>
         </div>
-        {school ? (
-          <div className="mt-1 truncate text-xs text-muted-foreground">{school}</div>
+        {school || (onRemove && row?.travelGroup?.name) ? (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {school ? <span className="truncate">{school}</span> : null}
+            {onRemove && row?.travelGroup?.name ? (
+              <span className="truncate font-medium text-foreground/80">
+                {school ? "· " : ""}Група: {row.travelGroup.name}
+              </span>
+            ) : null}
+          </div>
         ) : null}
         {row?.logistics.note ? (
           <div className="mt-0.5 break-words text-xs italic text-muted-foreground/80">
@@ -641,14 +688,23 @@ export function RoomManagerPage() {
               : "border-border"
           }`}
         >
-          <header className="mb-3">
-            <h2 className="text-base font-bold text-foreground">Участници</h2>
-            <span className="mt-1 inline-block rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-              {participantCount} участници
-              {unassignedCount < participantCount
-                ? ` (${unassignedCount} чакащи настаняване)`
-                : ""}
-            </span>
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-foreground">Участници</h2>
+              <span className="mt-1 inline-block rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                {participantCount} участници
+                {unassignedCount < participantCount
+                  ? ` (${unassignedCount} чакащи настаняване)`
+                  : ""}
+              </span>
+            </div>
+            <Input
+              type="text"
+              placeholder="Търси група или участник..."
+              value={groupSearch}
+              onChange={(e) => setGroupSearch(e.target.value)}
+              className="h-8 max-w-[220px] text-xs"
+            />
           </header>
 
           {/* Capped and independently scrollable only from `lg`, where the two
@@ -656,7 +712,7 @@ export function RoomManagerPage() {
               the page, and a capped box inside a scrolling page would be two
               competing scroll surfaces. */}
           <div className="space-y-3 pr-1 lg:max-h-[75vh] lg:overflow-auto">
-            {(board.data?.groups ?? []).map(({ group, members: rawMembers }) => {
+            {filteredGroups.map(({ group, members: rawMembers }) => {
               const members: GroupMember[] = rawMembers.map((m) => ({
                 registrationId: m.registrationId,
                 participationRole: m.participationRole,
@@ -711,13 +767,21 @@ export function RoomManagerPage() {
                         ),
                       )}
                     </div>
-                  ) : null}
+                  ) : (
+                    <p className="mt-2 text-xs italic text-muted-foreground">
+                      Всички участници от групата са настанени.
+                    </p>
+                  )}
                 </article>
               );
             })}
 
-            {(board.data?.groups ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">Няма групи.</p>
+            {filteredGroups.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {(board.data?.groups ?? []).length === 0
+                  ? "Няма групи."
+                  : "Няма намерени групи, отговарящи на търсенето."}
+              </p>
             ) : null}
           </div>
         </section>
@@ -776,7 +840,7 @@ export function RoomManagerPage() {
               </div>
               <Input
                 type="text"
-                placeholder="Търси стая или участник..."
+                placeholder="Търси стая, участник или група..."
                 value={roomSearch}
                 onChange={(e) => setRoomSearch(e.target.value)}
                 className="h-8 max-w-[220px] text-xs"
