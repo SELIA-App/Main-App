@@ -1,5 +1,7 @@
 import {
   deriveArrivalStatus,
+  parseSubstitutionSnapshot,
+  type LoggerService,
   type ArrivalStatus,
   type BusAssignmentRepository,
   type CallStatus,
@@ -80,6 +82,7 @@ export interface OperationalTotals {
 
 export interface OperationalView {
   participants: OperationalParticipant[];
+  historicalSubstitutions: OperationalParticipant[];
   totals: OperationalTotals;
 }
 
@@ -98,6 +101,7 @@ type ViewDeps = {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   participantDirectory: ParticipantDirectory;
+  loggerService?: LoggerService;
 };
 
 const EMPTY_LOGISTICS = {
@@ -125,7 +129,27 @@ export async function listOperationalParticipantsFn(
   const { eventId } = payload;
 
   const groups = await listTravelGroupsFn({ eventId }, dependencies);
-  const registrations = groups.flatMap((entry) => entry.members);
+  const activeRegistrations = groups
+    .flatMap((entry) => entry.members)
+    .filter(isActive);
+  const historicalRegistrations = dependencies.registrationRepository.getAll
+    ? await dependencies.registrationRepository.getAll({
+        constraints: [
+          { field: "eventId", operator: "eq", value: eventId },
+          {
+            field: "status",
+            operator: "in",
+            value: ["cancelled_by_admin", "cancelled_by_participant"],
+          },
+          {
+            field: "cancellationReason",
+            operator: "like",
+            value: "Заменен от %",
+          },
+        ],
+      })
+    : [];
+  const registrations = [...activeRegistrations, ...historicalRegistrations];
   const registrationIds = registrations.map((row) => row.id);
 
   const overridden = new Set(
@@ -244,7 +268,7 @@ export async function listOperationalParticipantsFn(
   );
   const profileBySubject = new Map(profiles);
 
-  const participants: OperationalParticipant[] = registrations.map(
+  const projected: OperationalParticipant[] = registrations.map(
     (registration) => {
       const group = groupByRegistration.get(registration.id) ?? null;
       const placement = group ? placementByGroup.get(group.id) : undefined;
@@ -311,7 +335,82 @@ export async function listOperationalParticipantsFn(
     },
   );
 
-  return { participants, totals: totalsOf(participants) };
+  const participants = projected.filter((row) => isActive(row.registration));
+  const activeById = new Map(
+    participants.map((row) => [row.registration.id, row]),
+  );
+  const registrationById = new Map(registrations.map((row) => [row.id, row]));
+  const groupById = new Map(
+    groups.map((entry) => [entry.group.id, entry.group]),
+  );
+  const historicalSubstitutions = projected.filter(
+    (row) => !isActive(row.registration),
+  );
+  for (const historical of historicalSubstitutions) {
+    const snapshot = parseSubstitutionSnapshot(
+      historical.registration.cancellationReason,
+    );
+    // Catalogs are scoped to this event. Snapshots are display-only and never
+    // feed assignment, attendance totals, rooming or payment mutations.
+    const snapshotBus = snapshot?.bus;
+    const snapshotGroup = snapshot?.travelGroup;
+    const catalogBus = snapshotBus ? busById.get(snapshotBus.id) : undefined;
+    const catalogGroup = snapshotGroup
+      ? groupById.get(snapshotGroup.id)
+      : undefined;
+    historical.bus = catalogBus
+      ? { id: catalogBus.id, name: catalogBus.name }
+      : (snapshotBus ?? null);
+    historical.travelGroup = catalogGroup
+      ? { id: catalogGroup.id, name: catalogGroup.name, manual: false }
+      : snapshotGroup
+        ? { ...snapshotGroup, manual: false }
+        : null;
+    let cursor = historical.registration;
+    const visited = new Set([cursor.id]);
+    let resolved = false;
+    for (let depth = 0; depth < 10; depth += 1) {
+      const link = parseSubstitutionSnapshot(cursor.cancellationReason);
+      if (
+        !link?.valid ||
+        !link.replacementRegistrationId ||
+        visited.has(link.replacementRegistrationId)
+      )
+        break;
+      visited.add(link.replacementRegistrationId);
+      const target =
+        registrationById.get(link.replacementRegistrationId) ??
+        (await dependencies.registrationRepository.get(
+          link.replacementRegistrationId,
+        ));
+      if (!target || target.eventId !== eventId) break;
+      registrationById.set(target.id, target);
+      if (isActive(target)) {
+        const terminal = activeById.get(target.id);
+        if (terminal) {
+          historical.bus = terminal.bus ?? historical.bus;
+          historical.travelGroup =
+            terminal.travelGroup ?? historical.travelGroup;
+          resolved = true;
+        }
+        break;
+      }
+      cursor = target;
+    }
+    if (!resolved)
+      dependencies.loggerService?.warn(
+        "Substitution history uses display snapshot",
+        {
+          eventId,
+          registrationId: historical.registration.id,
+        },
+      );
+  }
+  return {
+    participants,
+    historicalSubstitutions,
+    totals: totalsOf(participants),
+  };
 }
 
 function totalsOf(participants: OperationalParticipant[]): OperationalTotals {
@@ -332,4 +431,11 @@ function totalsOf(participants: OperationalParticipant[]): OperationalTotals {
         p.registration.transportationType !== "personal",
     ).length,
   };
+}
+
+function isActive(registration: Registration): boolean {
+  return (
+    registration.status !== "cancelled_by_admin" &&
+    registration.status !== "cancelled_by_participant"
+  );
 }

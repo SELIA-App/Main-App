@@ -27,6 +27,7 @@ export * from "./entities/audit";
 export * from "./entities/participant-list";
 export * from "./entities/birthdate";
 export * from "./entities/logto-phone";
+export * from "./entities/substitution";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -37,6 +38,7 @@ export * from "./ports/services/participant-directory";
 export * from "./ports/services/scoring-change-notifier";
 export * from "./ports/services/account-center-directory";
 export * from "./ports/services/outbound-service-directory";
+export * from "./ports/services/substitution-strategy";
 
 // Service Host
 export * from "./ports/services/service-host";

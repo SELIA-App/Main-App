@@ -15,7 +15,8 @@ export type FilterOperator =
   | "lte"
   | "gt"
   | "gte"
-  | "in";
+  | "in"
+  | "like";
 
 export interface QueryConstraint {
   field: string;

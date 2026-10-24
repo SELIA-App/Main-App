@@ -7,6 +7,7 @@ import {
   gt,
   gte,
   inArray,
+  like,
   isNull,
   isNotNull,
   lt,
@@ -150,6 +151,8 @@ function toCondition(table: PgTable, constraint: QueryConstraint): SQL {
       return gte(column, value);
     case "in":
       return inArray(column, value as unknown[]);
+    case "like":
+      return like(column, value as string);
   }
 }
 

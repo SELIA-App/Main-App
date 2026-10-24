@@ -60,3 +60,7 @@ export class UniqueConstraintError extends DomainError {
     super(message);
   }
 }
+
+export class InvalidSubstitutionError extends DomainError {
+  readonly status = 400 as const;
+}
