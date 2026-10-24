@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Eye, MessageSquare, Pencil, Phone, UserPlus, Users } from "lucide-react";
+import { ArrowLeftRight, Eye, MessageSquare, Pencil, Phone, UserPlus, Users } from "lucide-react";
 import {
   useBuses,
   useEventHotels,
@@ -16,6 +16,9 @@ import type {
 } from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
 import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
+import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
+import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
+import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
@@ -36,6 +39,7 @@ import {
   countActiveFilters,
   type OpsFilters,
 } from "@/ui/lib/filtering";
+import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
 interface RegistryGroupSection {
   id: string;
@@ -121,6 +125,12 @@ export function RegistryPage() {
   const [parentOf, setParentOf] = useState<OperationalParticipantDto | null>(
     null,
   );
+  const [substitutingParticipant, setSubstitutingParticipant] =
+    useState<OperationalParticipantDto | null>(null);
+  const [pendingBoardedParticipant, setPendingBoardedParticipant] =
+    useState<OperationalParticipantDto | null>(null);
+  const [initialConfirmBoarded, setInitialConfirmBoarded] = useState(false);
+
   const {
     sheets: participantActionSheets,
     openCard,
@@ -133,6 +143,20 @@ export function RegistryPage() {
     for (const c of categories.data ?? []) map.set(c.id, c.name);
     return map;
   }, [categories.data]);
+
+  const substitutionByReplacementId = useMemo(() => {
+    const map = new Map<string, { originalName: string; originalCode: string }>();
+    for (const h of view.data?.historicalSubstitutions ?? []) {
+      const match = /\[ref:([a-f0-9-]+)/i.exec(h.registration.cancellationReason ?? "");
+      if (match?.[1]) {
+        map.set(match[1], {
+          originalName: h.participant?.name ?? h.registration.code,
+          originalCode: h.registration.code,
+        });
+      }
+    }
+    return map;
+  }, [view.data?.historicalSubstitutions]);
 
   // Travel group, then leaders (every role but student), then name.
   const sorted = useMemo(
@@ -154,12 +178,21 @@ export function RegistryPage() {
     [view.data],
   );
 
+  const substitutedCount = useMemo(() => {
+    return (view.data?.participants ?? []).filter((p) => {
+      const regId = p.registration.id;
+      const replacement = parseReplacementFromNote(p.logistics.note);
+      const substitutionMeta = substitutionByReplacementId.get(regId);
+      return Boolean(substitutionMeta || replacement);
+    }).length;
+  }, [view.data?.participants, substitutionByReplacementId]);
+
   const rows = useMemo(
     () =>
-      applyFilters(sorted, filters).filter(
+      applyFilters(sorted, filters, { substitutionByReplacementId }).filter(
         (r) => !arrivalStatus || r.logistics.status === arrivalStatus,
       ),
-    [sorted, filters, arrivalStatus],
+    [sorted, filters, arrivalStatus, substitutionByReplacementId],
   );
 
   const sections = useMemo(() => {
@@ -197,6 +230,15 @@ export function RegistryPage() {
     );
   }
 
+  const handleStartSubstitute = (p: OperationalParticipantDto) => {
+    if (p.logistics.boardedAt !== null || p.logistics.status === "boarded") {
+      setPendingBoardedParticipant(p);
+    } else {
+      setInitialConfirmBoarded(false);
+      setSubstitutingParticipant(p);
+    }
+  };
+
   // Gate on categories too: otherwise every КАТЕГОРИЯ cell would flash "—"
   // before the names land.
   if (view.isLoading || categories.isLoading) {
@@ -214,17 +256,63 @@ export function RegistryPage() {
             Регистрация на участниците при пристигане
           </p>
         </div>
-        {canAddParticipant(me.data) ? (
-          <Button size="sm" asChild>
-            <Link
-              to="/accommodation/$eventSlug/add-participant"
-              params={{ eventSlug }}
-            >
-              <UserPlus className="mr-1.5 size-4" />
-              Добави участник
-            </Link>
+        <div className="flex items-center gap-2">
+          {canAddParticipant(me.data) ? (
+            <Button size="sm" asChild>
+              <Link
+                to="/accommodation/$eventSlug/add-participant"
+                params={{ eventSlug }}
+              >
+                <UserPlus className="mr-1.5 size-4" />
+                Добави участник
+              </Link>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              downloadCsv(
+                "registry.csv",
+                toCsv(
+                  [
+                    "ID",
+                    "ИМЕНА",
+                    "РОЛЯ",
+                    "ГРУПА",
+                    "УЧИЛИЩЕ",
+                    "КЛАС",
+                    "ГРАД",
+                    "ТЕЛЕФОН",
+                    "КАТЕГОРИЯ",
+                    "ХОТЕЛ",
+                    "АВТОБУС",
+                    "СТАТУС",
+                  ],
+                  rows.map((r) => [
+                    r.registration.code,
+                    r.participant?.name ?? "",
+                    PARTICIPATION_ROLE_LABELS[r.registration.participationRole] ?? "",
+                    r.travelGroup?.name ?? "",
+                    r.school?.name ?? "",
+                    r.registration.grade ? String(r.registration.grade) : "",
+                    r.school?.settlement ?? "",
+                    r.participant?.phone ?? "",
+                    r.registration.categoryId
+                      ? (categoryName.get(r.registration.categoryId) ?? "")
+                      : "",
+                    r.hotel?.name ?? "",
+                    r.bus?.name ?? "",
+                    ARRIVAL_STATUS_LABELS[r.logistics.status] ?? r.logistics.status,
+                  ]),
+                ),
+              )
+            }
+          >
+            Експорт на регистратура
           </Button>
-        ) : null}
+        </div>
       </div>
 
       {t ? (
@@ -247,12 +335,19 @@ export function RegistryPage() {
               label: "регистрирани",
               tone: "bg-success/15 text-success",
             },
+            {
+              count: substitutedCount,
+              label: "заменени",
+              tone: "bg-amber-100/90 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800",
+            },
           ]}
         />
       ) : null}
 
       <FilterBar
-        activeFilterCount={countActiveFilters(filters) + (arrivalStatus ? 1 : 0)}
+        activeFilterCount={
+          countActiveFilters(filters) + (arrivalStatus ? 1 : 0)
+        }
         search={filters.search ?? ""}
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
         onClear={() => {
@@ -302,6 +397,26 @@ export function RegistryPage() {
               {ARRIVAL_STATUS_LABELS[s]}
             </option>
           ))}
+        </select>
+
+        <select
+          className={`rounded-md border border-input bg-background px-2 py-2 text-sm ${
+            filters.onlySubstituted
+              ? "border-amber-500 bg-amber-500/10 font-bold text-amber-950 dark:text-amber-200 ring-1 ring-amber-500/30"
+              : ""
+          }`}
+          value={filters.onlySubstituted ? "substituted" : ""}
+          onChange={(e) =>
+            setFilters((f) => ({
+              ...f,
+              onlySubstituted: e.target.value === "substituted" ? true : undefined,
+            }))
+          }
+        >
+          <option value="">Всички участници</option>
+          <option value="substituted">
+            Само заменени {substitutedCount > 0 ? `(${substitutedCount})` : ""}
+          </option>
         </select>
       </FilterBar>
 
@@ -354,6 +469,17 @@ export function RegistryPage() {
                     const role = p.registration.participationRole;
                     const status = p.logistics.status;
                     const isLeader = role !== "student";
+                    const substitutionMeta = substitutionByReplacementId.get(registrationId);
+                    const replacement = parseReplacementFromNote(p.logistics.note);
+                    const isSubstituted = Boolean(substitutionMeta || replacement);
+                    const oldName = substitutionMeta
+                      ? substitutionMeta.originalName
+                      : (p.participant?.name ?? "—");
+                    const newName = substitutionMeta
+                      ? (p.participant?.name ?? "—")
+                      : (replacement ? replacement.replacementName : (p.participant?.name ?? "—"));
+                    const displayNote = replacement ? replacement.extraNote : p.logistics.note;
+
                     const isIncomplete =
                       role === "student" &&
                       p.registration.guardianType !== "standalone" &&
@@ -370,6 +496,11 @@ export function RegistryPage() {
                         ? p.registration.guardianPhoneNumber ||
                           p.registration.parentPhoneNumber
                         : null);
+
+                    const rowBg = isSubstituted
+                      ? "bg-amber-100/60 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border-l-4 border-l-amber-500"
+                      : ROW_TONE[status];
+
                     return (
                       <tr
                         key={registrationId}
@@ -377,7 +508,7 @@ export function RegistryPage() {
                           contentVisibility: "auto",
                           containIntrinsicSize: "0 44px",
                         }}
-                        className={`transition-colors ${ROW_TONE[status]} ${
+                        className={`transition-colors ${rowBg} ${
                           isLeader ? "font-medium" : ""
                         }`}
                       >
@@ -404,32 +535,39 @@ export function RegistryPage() {
                           {p.registration.code}
                         </td>
                         <td className="px-2.5 py-1.5">
-                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="whitespace-nowrap text-sm font-semibold text-foreground">
-                              {p.participant?.name ?? "—"}
-                            </span>
-                            {isLeader ? (
-                              <span className="rounded border border-amber-500/40 bg-amber-500/20 px-1.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
-                                {PARTICIPATION_ROLE_LABELS[role] ?? "Ръководител"}
+                          <div className="flex flex-col min-w-0 max-w-full">
+                            {isSubstituted && (
+                              <span className="text-muted-foreground line-through text-xs font-normal whitespace-nowrap">
+                                {oldName}
+                              </span>
+                            )}
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              <span className="whitespace-nowrap text-sm font-semibold text-foreground">
+                                {newName}
+                              </span>
+                              {isLeader ? (
+                                <span className="rounded border border-amber-500/40 bg-amber-500/20 px-1.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
+                                  {PARTICIPATION_ROLE_LABELS[role] ?? "Ръководител"}
+                                </span>
+                              ) : null}
+                            </div>
+                            {isIncomplete ? (
+                              <button
+                                type="button"
+                                disabled={!mayEdit}
+                                onClick={() => setParentOf(p)}
+                                className="mt-1 inline-flex w-fit cursor-pointer items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-left text-[10px] font-bold text-amber-900 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-200 dark:hover:bg-amber-900/80"
+                                title="Липсват данни за родител. Натиснете за въвеждане."
+                              >
+                                Недовършена регистрация
+                              </button>
+                            ) : null}
+                            {displayNote ? (
+                              <span className="mt-0.5 line-clamp-2 block text-[11px] font-normal italic text-muted-foreground">
+                                {displayNote}
                               </span>
                             ) : null}
                           </div>
-                          {isIncomplete ? (
-                            <button
-                              type="button"
-                              disabled={!mayEdit}
-                              onClick={() => setParentOf(p)}
-                              className="mt-1 inline-flex w-fit cursor-pointer items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-left text-[10px] font-bold text-amber-900 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-200 dark:hover:bg-amber-900/80"
-                              title="Липсват данни за родител. Натиснете за въвеждане."
-                            >
-                              Недовършена регистрация
-                            </button>
-                          ) : null}
-                          {p.logistics.note ? (
-                            <span className="mt-0.5 line-clamp-2 block text-[11px] font-normal italic text-muted-foreground">
-                              {p.logistics.note}
-                            </span>
-                          ) : null}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           {p.travelGroup?.name ?? "—"}
@@ -444,11 +582,22 @@ export function RegistryPage() {
                           {p.school?.settlement ?? "—"}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5">
-                          {p.participant?.phone ? (
-                            <span className="inline-flex items-center gap-1">
+                          {replacement?.replacementPhone || p.participant?.phone ? (
+                            <a
+                              href={`tel:${
+                                replacement?.replacementPhone ??
+                                p.participant?.phone
+                              }`}
+                              className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
+                            >
                               <Phone className="size-3 shrink-0" />
-                              <PhoneCell phone={p.participant.phone} />
-                            </span>
+                              <PhoneCell
+                                phone={
+                                  replacement?.replacementPhone ??
+                                  p.participant?.phone
+                                }
+                              />
+                            </a>
                           ) : (
                             "—"
                           )}
@@ -489,6 +638,16 @@ export function RegistryPage() {
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           <div className="flex items-center gap-1">
+                            {(mayWrite || mayEdit) && role === "student" && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartSubstitute(p)}
+                                className="inline-flex items-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                                title="Замени участник на терен (⇄)"
+                              >
+                                <ArrowLeftRight className="size-3.5 text-amber-600 dark:text-amber-400" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={!mayNote}
@@ -534,6 +693,37 @@ export function RegistryPage() {
         </table>
       </div>
 
+      {/* Confirm Boarded Substitution Dialog */}
+      <ConfirmBoardedSubstituteDialog
+        participant={pendingBoardedParticipant}
+        open={pendingBoardedParticipant !== null}
+        onCancel={() => setPendingBoardedParticipant(null)}
+        onConfirm={() => {
+          const p = pendingBoardedParticipant;
+          setPendingBoardedParticipant(null);
+          if (p) {
+            setInitialConfirmBoarded(true);
+            setSubstitutingParticipant(p);
+          }
+        }}
+      />
+
+      {/* Substitute Participant Dialog (Stage 1) */}
+      <SubstituteParticipantDialog
+        open={substitutingParticipant !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSubstitutingParticipant(null);
+            setInitialConfirmBoarded(false);
+          }
+        }}
+        participant={substitutingParticipant}
+        expectedBusId={substitutingParticipant?.bus?.id ?? ""}
+        eventId={eventId}
+        initialConfirmBoarded={initialConfirmBoarded}
+      />
+
+      {/* Complete Parent Details Dialog (Stage 2) */}
       <CompleteParentDetailsDialog
         open={parentOf !== null}
         onOpenChange={(open) => {

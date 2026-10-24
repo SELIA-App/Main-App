@@ -163,6 +163,7 @@ export function toOperationalView(
   });
   return {
     participants,
+    historicalSubstitutions: [],
     totals: {
       total: participants.length,
       willAttend: participants.filter((p) => p.logistics.willAttend).length,

@@ -15,6 +15,7 @@ import type {
   BusInput,
   EventHotelInput,
   HotelInput,
+  SubstituteParticipantInput,
 } from "@/core/entities/accommodation";
 import type {
   RegistrationUpdate,
@@ -299,7 +300,11 @@ function patchRow(
       const participants = prev.participants.map((row) =>
         row.registration.id === registrationId ? update(row) : row,
       );
-      return { participants, totals: recomputeTotals(participants, prev.totals) };
+      return {
+        ...prev,
+        participants,
+        totals: recomputeTotals(participants, prev.totals),
+      };
     },
   );
 }
@@ -980,3 +985,48 @@ export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
     onError: reportMutationError,
   });
 }
+
+/** Lookup Logto account alias using canonical lookupAccount */
+export const useLookupLogtoUser = useLookupAccount;
+
+export function useSubstituteParticipant(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      sourceRegistrationId: string;
+      input: SubstituteParticipantInput;
+    }) =>
+      gateways.accommodation.substituteParticipant(
+        eventId,
+        vars.sourceRegistrationId,
+        vars.input,
+      ),
+    onSuccess: async (data) => {
+      const hotelInvalidations = (data?.affectedEventHotelIds ?? []).map((hotelId) =>
+        qc.invalidateQueries({
+          queryKey: qk.accommodationRooms(eventId, hotelId),
+        }),
+      );
+      await Promise.all([
+        qc.invalidateQueries({
+          queryKey: qk.accommodationParticipants(eventId),
+        }),
+        qc.invalidateQueries({
+          queryKey: qk.participants(eventId),
+        }),
+        qc.invalidateQueries({
+          queryKey: qk.accommodationBoard(eventId),
+        }),
+        qc.invalidateQueries({
+          queryKey: qk.travelGroups(eventId),
+        }),
+        qc.invalidateQueries({
+          queryKey: ["audit-log"],
+        }),
+        ...hotelInvalidations,
+      ]);
+    },
+    onError: reportMutationError,
+  });
+}
+

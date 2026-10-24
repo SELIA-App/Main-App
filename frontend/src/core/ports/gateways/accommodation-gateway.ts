@@ -18,6 +18,8 @@ import type {
   CallStatus,
   EscortCandidateDto,
   PaymentField,
+  SubstituteParticipantInput,
+  SubstituteParticipantResultDto,
 } from "@/core/entities/accommodation";
 
 /** What the desk form shows of a sign-in account found by exact e-mail or phone. */
@@ -156,6 +158,12 @@ export interface AccommodationGateway {
     eventId: string,
     input: DeskParticipantInput,
   ): Promise<{ registration: RegistrationDto; accountCreated: boolean }>;
+
+  substituteParticipant(
+    eventId: string,
+    sourceRegistrationId: string,
+    input: SubstituteParticipantInput,
+  ): Promise<SubstituteParticipantResultDto>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(

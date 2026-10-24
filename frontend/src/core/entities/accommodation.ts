@@ -101,6 +101,7 @@ export interface OperationalTotalsDto {
 
 export interface OperationalViewDto {
   participants: OperationalParticipantDto[];
+  historicalSubstitutions?: OperationalParticipantDto[];
   totals: OperationalTotalsDto;
 }
 
@@ -306,4 +307,43 @@ export function deriveArrivalStatus(facts: {
   if (facts.arrivedAt) return "arrived";
   if (facts.boardedAt) return "boarded";
   return "not_boarded";
+}
+
+export interface LookupLogtoUserResultDto {
+  found: boolean;
+  subject?: string;
+  profile?: {
+    givenName?: string | null;
+    middleName?: string | null;
+    familyName?: string | null;
+    birthdate?: string | null;
+    gender?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+}
+
+export interface SubstituteParticipantInput {
+  expectedBusId: string;
+  identifier: {
+    email?: string;
+    phone?: string;
+  };
+  profile: {
+    givenName: string;
+    middleName: string;
+    familyName: string;
+    birthdate: string;
+    gender: "male" | "female";
+  };
+  categoryId: string;
+  grade: number;
+  confirmBoarded?: boolean;
+}
+
+export interface SubstituteParticipantResultDto {
+  replacementRegistrationId: string;
+  affectedEventHotelIds: string[];
+  participantCode: string;
+  boardedAt: string;
 }

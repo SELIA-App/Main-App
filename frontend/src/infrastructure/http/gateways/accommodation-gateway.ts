@@ -329,6 +329,14 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         }),
       )) as { registration: RegistrationDto; accountCreated: boolean };
     },
+    async substituteParticipant(eventId, sourceRegistrationId, input) {
+      return (await unwrap(
+        (api.events[":eventId"].participants[":registrationId"] as any).substitute.$post({
+          param: { eventId, registrationId: sourceRegistrationId },
+          json: input,
+        }),
+      )) as any;
+    },
     async movePlacement(eventId, travelGroupId, input) {
       await unwrap(
         api.events[":eventId"].accommodation.placements[":travelGroupId"].$patch({

@@ -1,5 +1,11 @@
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import { Fragment, useMemo, useState } from "react";
+import {
+  ArrowLeftRight,
+  Eye,
+  Pencil,
+  Phone,
+  Users,
+} from "lucide-react";
 import {
   useOperationalParticipants,
   useSetBoarding,
@@ -8,25 +14,47 @@ import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
-import { canManageBoarding } from "@/ui/components/accommodation/scopes";
+import {
+  canManageBoarding,
+  canEditRegistrations,
+} from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
+import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
+import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
+import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
+import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
+interface BusGroupSection {
+  id: string;
+  name: string;
+  isUnassigned: boolean;
+  activeParticipants: OperationalParticipantDto[];
+  boardedCount: number;
+  totalCount: number;
+}
+
+const bgCollator = new Intl.Collator("bg");
+
 /**
  * `Качване в автобус` — marking who boarded (`logistics:boarding` for their
  * coach, `logistics:admin` for every coach).
  *
- * Resolution of spec Q14: this screen and `В автобуса` (InBusPage.tsx) run on
- * the same coach-assigned population but exist for different jobs — this one
- * is the boarding stamp, the other settles transport payment. Kept genuinely
- * distinct rather than collapsed into one screen.
+ * Implements mobile-friendly bus table layout:
+ * - A genuine responsive table (overflow-x-auto) on both desktop and mobile.
+ * - Grouped sections per travel group with boarded / total count banner.
+ * - Leader-first sorting inside each section.
+ * - Quick boarding toggle button.
+ * - On-the-spot substitutions (⇄) with pre-boarded confirmation dialog.
+ * - Scoped via useCoachScope to respect escort vs logistics admin permissions.
  */
 export function BoardingPage() {
   const { eventId } = useOperationalEvent();
@@ -34,100 +62,127 @@ export function BoardingPage() {
   const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();
-  // `POST …/boarding` requires `logistics:boarding` exactly
-  // (accommodation-ops-routes.ts) — gate the toggle on it directly (Task 11
-  // finding #2) rather than on however the operator reached this page, so a
-  // bookmarked URL renders it disabled instead of live-and-403ing.
+
   const mayWrite = canManageBoarding(me.data);
+  const mayManageRegs = canEditRegistrations(me.data);
+
   const [filters, setFilters] = useState<OpsFilters>({});
-  // Per-row in-flight tracking, same reasoning as RegistryPage's СТАТУС
-  // dropdown: `setBoarding` is one `useMutation()` shared by every row's
-  // toggle button, so `setBoarding.isPending` alone would disable every row
-  // while any single write is in flight. Only the row actually being written
-  // should disable.
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+
+  const [substitutingParticipant, setSubstitutingParticipant] =
+    useState<OperationalParticipantDto | null>(null);
+  const [pendingBoardedParticipant, setPendingBoardedParticipant] =
+    useState<OperationalParticipantDto | null>(null);
+  const [initialConfirmBoarded, setInitialConfirmBoarded] = useState(false);
+  const [completingParentParticipant, setCompletingParentParticipant] =
+    useState<OperationalParticipantDto | null>(null);
+
+  const {
+    sheets: participantActionSheets,
+    openCard,
+    openEdit,
+  } = useParticipantActionsColumn(eventId);
+
+  const substitutionByReplacementId = useMemo(() => {
+    const map = new Map<string, { originalName: string; originalCode: string }>();
+    for (const h of view.data?.historicalSubstitutions ?? []) {
+      const match = /\[ref:([a-f0-9-]+)/i.exec(h.registration.cancellationReason ?? "");
+      if (match?.[1]) {
+        map.set(match[1], {
+          originalName: h.participant?.name ?? h.registration.code,
+          originalCode: h.registration.code,
+        });
+      }
+    }
+    return map;
+  }, [view.data?.historicalSubstitutions]);
 
   // Only participants actually on a coach appear on this screen.
   const onCoach = useMemo(
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
     [view.data],
   );
-  const rows = useMemo(() => applyFilters(onCoach, filters), [onCoach, filters]);
+  const activeRows = useMemo(() => applyFilters(onCoach, filters), [onCoach, filters]);
 
-  const boardedCount = onCoach.filter((p) => p.logistics.boardedAt !== null).length;
+  // Grouped structure for table sections constructed from active rows
+  const groupedSections = useMemo<BusGroupSection[]>(() => {
+    const map = new Map<string, BusGroupSection>();
 
-  const columns: ColumnDef<OperationalParticipantDto>[] = [
-    {
-      header: "СТАТУС",
-      accessorFn: (r) => r.logistics.boardedAt !== null,
-      size: 144,
-      cell: ({ row }) => {
-        const r = row.original;
-        const registrationId = r.registration.id;
-        const boarded = r.logistics.boardedAt !== null;
-        return (
-          <button
-            type="button"
-            disabled={!mayWrite || pendingRowIds.has(registrationId)}
-            onClick={() => {
-              setPendingRowIds((prev) => new Set(prev).add(registrationId));
-              setBoarding.mutate(
-                { registrationId, boarded: !boarded },
-                {
-                  onSettled: () =>
-                    setPendingRowIds((prev) => {
-                      const next = new Set(prev);
-                      next.delete(registrationId);
-                      return next;
-                    }),
-                },
-              );
-            }}
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
-              boarded
-                ? "bg-success/15 text-success"
-                : "bg-destructive/15 text-destructive"
-            }`}
-          >
-            {boarded ? "Качил се" : "Не се е качил"}
-          </button>
-        );
+    for (const p of activeRows) {
+      const groupId = p.travelGroup?.id ?? "unassigned";
+      const groupName = p.travelGroup?.name ?? "Без група (Индивидуални)";
+      const isUnassigned = p.travelGroup === null;
+
+      let section = map.get(groupId);
+      if (!section) {
+        section = {
+          id: groupId,
+          name: groupName,
+          isUnassigned,
+          activeParticipants: [],
+          boardedCount: 0,
+          totalCount: 0,
+        };
+        map.set(groupId, section);
+      }
+
+      section.activeParticipants.push(p);
+      section.totalCount += 1;
+      if (p.logistics.boardedAt !== null) {
+        section.boardedCount += 1;
+      }
+    }
+
+    const sections = [...map.values()].sort((a, b) => {
+      const nameA = a.isUnassigned ? "яяя_Без група" : a.name;
+      const nameB = b.isUnassigned ? "яяя_Без група" : b.name;
+      return bgCollator.compare(nameA, nameB);
+    });
+
+    for (const sec of sections) {
+      sec.activeParticipants.sort((a, b) => {
+        const isLeaderA = a.registration.participationRole !== "student";
+        const isLeaderB = b.registration.participationRole !== "student";
+        if (isLeaderA !== isLeaderB) {
+          return isLeaderA ? -1 : 1;
+        }
+        const nameA = a.participant?.name ?? a.registration.code;
+        const nameB = b.participant?.name ?? b.registration.code;
+        return bgCollator.compare(nameA, nameB);
+      });
+    }
+
+    return sections;
+  }, [activeRows]);
+
+  const boardedCount = activeRows.filter((p) => p.logistics.boardedAt !== null).length;
+  const notBoardedCount = activeRows.length - boardedCount;
+
+  const handleToggleBoarding = (registrationId: string, boarded: boolean) => {
+    setPendingRowIds((prev) => new Set(prev).add(registrationId));
+    setBoarding.mutate(
+      { registrationId, boarded },
+      {
+        onSettled: () =>
+          setPendingRowIds((prev) => {
+            const next = new Set(prev);
+            next.delete(registrationId);
+            return next;
+          }),
       },
-    },
-    {
-      header: "ID",
-      accessorFn: (r) => r.registration.code,
-      size: 80,
-      cell: ({ row }) => row.original.registration.code,
-    },
-    {
-      header: "ИМЕНА",
-      accessorFn: (r) => r.participant?.name ?? null,
-      cell: ({ row }) => row.original.participant?.name ?? "—",
-    },
-    {
-      header: "УЧИЛИЩЕ",
-      accessorFn: (r) => r.school?.name ?? null,
-      cell: ({ row }) => row.original.school?.name ?? "—",
-    },
-    {
-      header: "ГРАД",
-      accessorFn: (r) => r.school?.settlement ?? null,
-      cell: ({ row }) => row.original.school?.settlement ?? "—",
-    },
-    {
-      header: "ТЕЛЕФОН",
-      accessorFn: (r) => r.participant?.phone ?? null,
-      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
-    },
-    {
-      header: "ПРИДРУЖИТЕЛ",
-      accessorFn: (r) => r.guardian?.name ?? null,
-      cell: ({ row }) => row.original.guardian?.name ?? "—",
-    },
-  ];
+    );
+  };
+
+  const handleStartSubstitute = (p: OperationalParticipantDto) => {
+    if (p.logistics.boardedAt !== null) {
+      setPendingBoardedParticipant(p);
+    } else {
+      setInitialConfirmBoarded(false);
+      setSubstitutingParticipant(p);
+    }
+  };
 
   if (view.isLoading || buses.isLoading) return <Skeleton className="h-96 w-full" />;
   if (notAssigned) {
@@ -140,25 +195,47 @@ export function BoardingPage() {
   }
 
   return (
-    <div>
-      {/* `flex-wrap`: below ~340px the title and the export button no
-          longer fit on one line, and without wrapping the row pushed the
-          whole page into horizontal scroll — the table has its own
-          scroller and must be the only thing that scrolls sideways. */}
+    <div className="space-y-3 pb-8">
+      {/* Title & CSV Export */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>Качване в автобус</PageTitle>
+        <div>
+          <PageTitle>Качване в автобус</PageTitle>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Автобус:{" "}
+            <strong className="text-foreground">
+              {filters.busId
+                ? (buses.data?.find((b) => b.id === filters.busId)?.name ?? "Избран")
+                : "Всички"}
+            </strong>
+          </p>
+        </div>
         <Button
           type="button"
           variant="secondary"
+          size="sm"
           onClick={() =>
             downloadCsv(
               "transport.csv",
               toCsv(
-                ["ID", "ИМЕНА", "УЧИЛИЩЕ", "ГРАД", "ТЕЛЕФОН", "АВТОБУС", "КАЧИЛ СЕ"],
-                rows.map((r) => [
+                [
+                  "ID",
+                  "ИМЕНА",
+                  "РОЛЯ",
+                  "ГРУПА",
+                  "УЧИЛИЩЕ",
+                  "КЛАС",
+                  "ГРАД",
+                  "ТЕЛЕФОН",
+                  "АВТОБУС",
+                  "КАЧИЛ СЕ",
+                ],
+                activeRows.map((r) => [
                   r.registration.code,
                   r.participant?.name ?? "",
+                  PARTICIPATION_ROLE_LABELS[r.registration.participationRole] ?? "",
+                  r.travelGroup?.name ?? "",
                   r.school?.name ?? "",
+                  r.registration.grade ? String(r.registration.grade) : "",
                   r.school?.settlement ?? "",
                   r.participant?.phone ?? "",
                   r.bus?.name ?? "",
@@ -172,12 +249,17 @@ export function BoardingPage() {
         </Button>
       </div>
 
-      <div className="mt-3">
+      {/* KPI Chips */}
+      <div>
         <KpiChips
           chips={[
-            { count: boardedCount, label: "качили се", tone: "bg-success/15 text-success" },
             {
-              count: onCoach.length - boardedCount,
+              count: boardedCount,
+              label: "качили се",
+              tone: "bg-success/15 text-success",
+            },
+            {
+              count: notBoardedCount,
               label: "не са се качили",
               tone: "bg-destructive/15 text-destructive",
             },
@@ -185,6 +267,7 @@ export function BoardingPage() {
         />
       </div>
 
+      {/* Filter Bar with Bus and Boarding Status Selectors */}
       <FilterBar
         activeFilterCount={countActiveFilters(filters)}
         search={filters.search ?? ""}
@@ -222,14 +305,343 @@ export function BoardingPage() {
         </select>
       </FilterBar>
 
-      <OpsTable
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.registration.id}
-        rowTint={(r) =>
-          r.logistics.boardedAt !== null ? "bg-success/10" : "bg-destructive/10"
-        }
+      {/* Responsive Table */}
+      <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
+        <table className="min-w-full divide-y divide-border text-xs sm:text-sm">
+          <colgroup>
+            <col className="w-28 min-w-[105px]" />
+            <col className="w-16 min-w-[60px]" />
+            <col className="min-w-[180px]" />
+            <col className="w-28 min-w-[105px]" />
+            <col className="min-w-[140px]" />
+            <col className="w-20 min-w-[65px]" />
+            <col className="w-24 min-w-[80px]" />
+            <col className="w-28 min-w-[105px]" />
+            <col className="min-w-[130px]" />
+            <col className="w-24 min-w-[90px]" />
+          </colgroup>
+          <thead className="bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
+            <tr>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Статус
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                ID
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Имена
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Група
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Училище
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Клас
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Град
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Телефон
+              </th>
+              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                Придружител
+              </th>
+              <th
+                scope="col"
+                className="px-2.5 py-2.5 text-center whitespace-nowrap"
+              >
+                Действия
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60 bg-background">
+            {groupedSections.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">
+                  Няма намерени пътници.
+                </td>
+              </tr>
+            ) : (
+              groupedSections.map((section, sectionIdx) => (
+                <Fragment key={`section-${section.id}`}>
+                  {/* Group header banner row */}
+                  <tr
+                    className={`bg-muted/70 text-foreground font-semibold text-xs border-y border-border ${
+                      sectionIdx > 0 ? "border-t-4 border-t-border" : ""
+                    }`}
+                  >
+                    <td colSpan={10} className="px-3 py-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 min-w-0 truncate">
+                          <Users className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <span className="truncate">{section.name}</span>
+                          <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-muted-foreground border shrink-0">
+                            {section.boardedCount}/{section.totalCount} качени
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {/* Active participant rows */}
+                  {section.activeParticipants.map((p) => {
+                    const regId = p.registration.id;
+                    const role = p.registration.participationRole;
+                    const isLeader = role !== "student";
+                    const isBoarded = p.logistics.boardedAt !== null;
+                    const isPending = pendingRowIds.has(regId);
+                    const substitutionMeta = substitutionByReplacementId.get(regId);
+                    const replacement = parseReplacementFromNote(p.logistics.note);
+                    const isSubstituted = Boolean(substitutionMeta || replacement);
+                    const oldName = substitutionMeta
+                      ? substitutionMeta.originalName
+                      : (p.participant?.name ?? "—");
+                    const newName = substitutionMeta
+                      ? (p.participant?.name ?? "—")
+                      : (replacement ? replacement.replacementName : (p.participant?.name ?? "—"));
+                    const displayNote = replacement ? replacement.extraNote : p.logistics.note;
+
+                    const isIncomplete =
+                      role === "student" &&
+                      p.registration.guardianType !== "standalone" &&
+                      !p.registration.parentPhoneNumber;
+
+                    const rowBg = isSubstituted
+                      ? "bg-amber-100/60 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border-l-4 border-l-amber-500"
+                      : isBoarded
+                        ? "bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30"
+                        : "bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/30";
+
+                    return (
+                      <tr
+                        key={regId}
+                        style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
+                        className={`group transition-colors ${rowBg} ${isLeader ? "font-medium" : ""}`}
+                      >
+                        {/* 1. СТАТУС */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            disabled={!mayWrite || isPending}
+                            onClick={() => handleToggleBoarding(regId, !isBoarded)}
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
+                              isBoarded
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200"
+                            }`}
+                          >
+                            {isPending
+                              ? "..."
+                              : isBoarded
+                                ? "✓ Качил се"
+                                : "Не се е качил"}
+                          </button>
+                        </td>
+
+                        {/* 2. ID */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
+                          {p.registration.code}
+                        </td>
+
+                        {/* 3. ИМЕНА */}
+                        <td className="px-2.5 py-1.5 whitespace-normal">
+                          <div className="flex flex-col min-w-0 max-w-full">
+                            {isSubstituted && (
+                              <span className="text-muted-foreground line-through text-xs font-normal whitespace-nowrap">
+                                {oldName}
+                              </span>
+                            )}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-foreground text-sm whitespace-nowrap">
+                                {newName}
+                              </span>
+                              {isLeader && (
+                                <span className="rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-500/40">
+                                  {PARTICIPATION_ROLE_LABELS[role] ?? "Ръководител"}
+                                </span>
+                              )}
+                            </div>
+                            {isIncomplete && (
+                              <button
+                                type="button"
+                                onClick={() => setCompletingParentParticipant(p)}
+                                className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 dark:hover:bg-amber-900/80 transition-colors cursor-pointer text-left w-fit"
+                                title="Липсват данни за родител. Натиснете за въвеждане."
+                              >
+                                <span>Недовършена регистрация</span>
+                              </button>
+                            )}
+                            {displayNote && (
+                              <span className="text-[11px] text-muted-foreground italic line-clamp-2 mt-0.5">
+                                {displayNote}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 4. ГРУПА */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                          <div>{p.travelGroup?.name ?? "—"}</div>
+                          {!filters.busId && p.bus?.name && (
+                            <div className="text-[11px] text-muted-foreground font-normal">
+                              🚌 {p.bus.name}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 5. УЧИЛИЩЕ */}
+                        <td className="px-2.5 py-1.5 whitespace-normal text-muted-foreground max-w-[200px]">
+                          {p.school?.name ?? "—"}
+                        </td>
+
+                        {/* 6. КЛАС */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                          {p.registration.grade ?? "—"}
+                        </td>
+
+                        {/* 7. ГРАД */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                          {p.school?.settlement ?? "—"}
+                        </td>
+
+                        {/* 8. ТЕЛЕФОН */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          {replacement?.replacementPhone || p.participant?.phone ? (
+                            <a
+                              href={`tel:${replacement?.replacementPhone ?? p.participant?.phone}`}
+                              className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
+                            >
+                              <Phone className="h-3 w-3 shrink-0" />
+                              {replacement?.replacementPhone ?? p.participant?.phone}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+
+                        {/* 9. ПРИДРУЖИТЕЛ */}
+                        <td className="px-2.5 py-1.5 whitespace-normal text-muted-foreground">
+                          {(() => {
+                            const isStandalone =
+                              p.registration.guardianType === "standalone";
+                            const guardianName =
+                              p.guardian?.name ||
+                              (!isStandalone
+                                ? p.registration.guardianName ||
+                                  p.registration.parentName
+                                : null);
+                            const guardianPhone =
+                              p.guardian?.phone ||
+                              (!isStandalone
+                                ? p.registration.guardianPhoneNumber ||
+                                  p.registration.parentPhoneNumber
+                                : null);
+                            return guardianName ? (
+                              <div>
+                                <span>{guardianName}</span>
+                                {guardianPhone && (
+                                  <span className="block text-xs">
+                                    <PhoneCell phone={guardianPhone} />
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              "—"
+                            );
+                          })()}
+                        </td>
+
+                        {/* 10. ДЕЙСТВИЯ */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {mayWrite && role === "student" && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartSubstitute(p)}
+                                className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                title="Замени участник на терен (⇄)"
+                              >
+                                <ArrowLeftRight className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                              </button>
+                            )}
+                            {mayManageRegs && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openCard(p)}
+                                  className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                  title="Преглед на картон"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(p)}
+                                  className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                  title="Редактирай"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Confirm Boarded Substitution Dialog */}
+      <ConfirmBoardedSubstituteDialog
+        participant={pendingBoardedParticipant}
+        open={pendingBoardedParticipant !== null}
+        onCancel={() => setPendingBoardedParticipant(null)}
+        onConfirm={() => {
+          const p = pendingBoardedParticipant;
+          setPendingBoardedParticipant(null);
+          if (p) {
+            setInitialConfirmBoarded(true);
+            setSubstitutingParticipant(p);
+          }
+        }}
       />
+
+      {/* Stage 1 Substitution Modal */}
+      <SubstituteParticipantDialog
+        open={substitutingParticipant !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSubstitutingParticipant(null);
+            setInitialConfirmBoarded(false);
+          }
+        }}
+        participant={substitutingParticipant}
+        expectedBusId={
+          filters.busId ?? substitutingParticipant?.bus?.id ?? ""
+        }
+        eventId={eventId}
+        initialConfirmBoarded={initialConfirmBoarded}
+      />
+
+      {/* Stage 2 Complete Parent Details Dialog */}
+      <CompleteParentDetailsDialog
+        open={completingParentParticipant !== null}
+        onOpenChange={(open) => {
+          if (!open) setCompletingParentParticipant(null);
+        }}
+        participant={completingParentParticipant}
+        eventId={eventId}
+      />
+
+      {participantActionSheets}
     </div>
   );
 }
