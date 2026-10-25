@@ -18,8 +18,9 @@ import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
-import { Combobox } from "@/ui/components/ui/combobox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { ScoringTabsList, ScoringTabsTrigger } from "@/ui/components/scoring/ScoringTabs";
+import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 interface Row {
@@ -27,7 +28,6 @@ interface Row {
   name: string;
   grade: number | null;
   city: string;
-  schoolId: string | null;
   school: string;
   categoryId: string;
   category: string;
@@ -45,8 +45,6 @@ interface Filters {
   categoryId?: string;
   subcategoryId?: string;
   grade?: string;
-  city?: string;
-  schoolId?: string;
   /** `top` | `ranked` | `unranked` */
   ranking?: string;
   /** `yes` | `no` */
@@ -82,8 +80,6 @@ function matches(r: Row, f: Filters): boolean {
   if (f.categoryId && r.categoryId !== f.categoryId) return false;
   if (f.subcategoryId && r.subcategoryId !== f.subcategoryId) return false;
   if (f.grade && String(r.grade) !== f.grade) return false;
-  if (f.city && r.city !== f.city) return false;
-  if (f.schoolId && r.schoolId !== f.schoolId) return false;
   if (f.ranking === "top" && !r.top) return false;
   if (f.ranking === "ranked" && r.rank === null) return false;
   if (f.ranking === "unranked" && r.rank !== null) return false;
@@ -96,6 +92,9 @@ function matches(r: Row, f: Filters): boolean {
   const h = haystack(r);
   return t.split(/\s+/).every((token) => h.includes(token));
 }
+
+/** The category tab that shows every category. */
+const ALL = "__all__";
 
 const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 
@@ -144,7 +143,6 @@ export function CertificatesPage() {
         name: fullName(basics),
         grade: basics.grade,
         city: basics.settlement ?? basics.school?.settlement ?? "",
-        schoolId: basics.school?.id ?? null,
         school: basics.school?.name ?? "",
         categoryId: basics.categoryId!,
         category: categoryName.get(basics.categoryId!) ?? "",
@@ -166,26 +164,26 @@ export function CertificatesPage() {
     );
 
   const rows = all.filter((r) => matches(r, filters));
-  const writtenCount = all.filter(
+  const tab = filters.categoryId ?? ALL;
+  // Counts follow the category tab.
+  const inTab = filters.categoryId
+    ? all.filter((r) => r.categoryId === filters.categoryId)
+    : all;
+  const writtenCount = inTab.filter(
     (r) => r.p.certificates?.certificateWritten,
   ).length;
-  const handwrittenCount = all.filter(
+  const handwrittenCount = inTab.filter(
     (r) => r.p.certificates?.handwrittenCertificate,
   ).length;
-  const hasFilters = Object.values(filters).some(Boolean);
+  // The category tab is not a filter to clear.
+  const hasFilters = Object.entries(filters).some(
+    ([key, value]) => key !== "categoryId" && Boolean(value),
+  );
 
   // Filter options come from the people actually on the list, not catalogs.
-  const cities = [...new Set(all.map((r) => r.city).filter(Boolean))].sort(
-    byBg,
-  );
   const grades = [
     ...new Set(all.map((r) => r.grade).filter((g) => g !== null)),
   ].sort((a, b) => a - b);
-  const schoolOptions = [
-    ...new Map(
-      all.filter((r) => r.schoolId).map((r) => [r.schoolId!, r.school]),
-    ),
-  ].sort((a, b) => byBg(a[1], b[1]));
   const subcategoryOptions = filters.categoryId
     ? subcategories.filter((s) => s.categoryId === filters.categoryId)
     : [];
@@ -345,10 +343,26 @@ export function CertificatesPage() {
         description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат."
         actions={
           <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {writtenCount} / {all.length} написани
+            {writtenCount} / {inTab.length} написани
           </span>
         }
       />
+
+      <Tabs
+        value={tab}
+        onValueChange={(id) =>
+          set({ categoryId: id === ALL ? undefined : id, subcategoryId: undefined })
+        }
+      >
+        <ScoringTabsList>
+          <ScoringTabsTrigger value={ALL}>Всички</ScoringTabsTrigger>
+          {(categories.data ?? []).map((c) => (
+            <ScoringTabsTrigger key={c.id} value={c.id}>
+              {c.name}
+            </ScoringTabsTrigger>
+          ))}
+        </ScoringTabsList>
+      </Tabs>
 
       <FilterBar
         search={{
@@ -357,16 +371,6 @@ export function CertificatesPage() {
           placeholder: "Търсене по ИД, име, град, училище, категория…",
         }}
       >
-        <FilterSelect
-          label="Категория"
-          allLabel="Всички категории"
-          value={filters.categoryId}
-          onChange={(categoryId) => set({ categoryId, subcategoryId: undefined })}
-          options={(categories.data ?? []).map((c) => ({
-            value: c.id,
-            label: c.name,
-          }))}
-        />
         {/* Subcategories only make sense within the chosen category. */}
         {subcategoryOptions.length > 0 ? (
           <FilterSelect
@@ -408,28 +412,6 @@ export function CertificatesPage() {
             { value: "no", label: "Недошли" },
           ]}
         />
-        <Combobox
-          className="bg-card"
-          value={filters.city ?? ""}
-          onChange={(city) => set({ city: city || undefined })}
-          placeholder="Всички градове"
-          searchPlaceholder="Търсене на град…"
-          options={[
-            { value: "", label: "Всички градове" },
-            ...cities.map((c) => ({ value: c, label: c })),
-          ]}
-        />
-        <Combobox
-          className="bg-card"
-          value={filters.schoolId ?? ""}
-          onChange={(schoolId) => set({ schoolId: schoolId || undefined })}
-          placeholder="Всички училища"
-          searchPlaceholder="Търсене на училище…"
-          options={[
-            { value: "", label: "Всички училища" },
-            ...schoolOptions.map(([id, name]) => ({ value: id, label: name })),
-          ]}
-        />
       </FilterBar>
 
       {participants.isLoading ? (
@@ -443,14 +425,14 @@ export function CertificatesPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <FilterChip
               active={!filters.written}
-              count={all.length}
+              count={inTab.length}
               onClick={() => set({ written: undefined })}
             >
               Всички
             </FilterChip>
             <FilterChip
               active={filters.written === "no"}
-              count={all.length - writtenCount}
+              count={inTab.length - writtenCount}
               onClick={() =>
                 set({ written: filters.written === "no" ? undefined : "no" })
               }
@@ -479,12 +461,12 @@ export function CertificatesPage() {
               Ръкописни
             </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
-              Показани {rows.length} от {all.length}
+              Показани {rows.length} от {inTab.length}
               {hasFilters ? (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setFilters({})}
+                  onClick={() => setFilters({ categoryId: filters.categoryId })}
                 >
                   <X /> Изчисти
                 </Button>
