@@ -220,6 +220,8 @@ export function toTurnInParticipant(row: ParticipantRowDto): TurnInParticipantDt
     fullName: [row.basics.givenName, row.basics.middleName, row.basics.familyName]
       .filter((part): part is string => Boolean(part))
       .join(" "),
+    categoryId: row.basics.categoryId,
+    subcategoryId: row.basics.subcategoryId,
     turnedInAt: row.turnIn?.turnedInAt ?? null,
   };
 }

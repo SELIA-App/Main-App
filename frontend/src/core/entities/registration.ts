@@ -266,5 +266,7 @@ export interface TurnInParticipantDto {
   registrationId: string;
   code: string;
   fullName: string;
+  categoryId: string | null;
+  subcategoryId: string | null;
   turnedInAt: string | null;
 }
