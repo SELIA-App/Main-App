@@ -80,8 +80,12 @@ function toHotelDto(hotel: {
 export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
   return {
     async listParticipants(eventId) {
-      const { participants } = await fetchParticipantList(api, eventId);
-      return toOperationalView(participants, eventId);
+      const res = await fetchParticipantList(api, eventId);
+      return toOperationalView(
+        res.participants,
+        eventId,
+        res.historicalSubstitutions ?? [],
+      );
     },
     async listHotels() {
       const { hotels } = await unwrap(api.hotels.$get());

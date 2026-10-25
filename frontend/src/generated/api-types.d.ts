@@ -4494,6 +4494,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         boardedAt: string | null;
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        cancellationReason?: string | null | undefined;
                     } | undefined;
                     accommodation?: {
                         accommodationType: "personal" | "organized" | null;
@@ -4513,6 +4514,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         arrivedAt: string | null;
                         badgeIssuedAt: string | null;
                         arrivalStatus: "not_boarded" | "boarded" | "arrived" | "not_coming";
+                        cancellationReason?: string | null | undefined;
                     } | undefined;
                     personal?: {
                         email: string | null;
@@ -4590,6 +4592,146 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         updatedAt: string;
                     } | undefined;
                 }[];
+                historicalSubstitutions?: {
+                    id: string;
+                    basics: {
+                        code: string;
+                        name: string | null;
+                        givenName: string | null;
+                        middleName: string | null;
+                        familyName: string | null;
+                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                        school: {
+                            id: string;
+                            name: string;
+                            settlement: string;
+                        } | null;
+                        settlement: string | null;
+                        grade: number | null;
+                        categoryId: string | null;
+                        subcategoryId: string | null;
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    };
+                    travel?: {
+                        phone: string | null;
+                        guardian: {
+                            subject: string;
+                            name: string | null;
+                        } | null;
+                        transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                        transportationOptions: {
+                            [x: string]: string;
+                        } | null;
+                        hotel: {
+                            eventHotelId: string;
+                            hotelId: string;
+                            name: string;
+                        } | null;
+                        bus: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        boardedAt: string | null;
+                        transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        cancellationReason?: string | null | undefined;
+                    } | undefined;
+                    accommodation?: {
+                        accommodationType: "personal" | "organized" | null;
+                        travelGroup: {
+                            id: string;
+                            name: string;
+                            manual: boolean;
+                        } | null;
+                        room: {
+                            id: string;
+                            label: string;
+                        } | null;
+                        accommodationStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        willAttend: boolean;
+                        callStatus: "not_called" | "call_again" | "called";
+                        note: string | null;
+                        arrivedAt: string | null;
+                        badgeIssuedAt: string | null;
+                        arrivalStatus: "not_boarded" | "boarded" | "arrived" | "not_coming";
+                        cancellationReason?: string | null | undefined;
+                    } | undefined;
+                    personal?: {
+                        email: string | null;
+                        username: string | null;
+                        birthdate: string | null;
+                        gender: string | null;
+                        diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                        tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                        tshirtGender: "male" | "female" | null;
+                        guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                        guardianName: string | null;
+                        guardianPhoneNumber: string | null;
+                        guardianPhone: string | null;
+                        payment: {
+                            all?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                            accommodation?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                            transport?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                        } | null;
+                        region: string | null;
+                        parentName: string | null;
+                        parentPhoneNumber: string | null;
+                        teacherSubject: string | null;
+                    } | undefined;
+                    certificates?: {
+                        certificateWritten: boolean;
+                        handwrittenCertificate: boolean;
+                        rank: number | null;
+                        laureate: boolean;
+                    } | undefined;
+                    turnIn?: {
+                        turnedInAt: string | null;
+                    } | undefined;
+                    admin?: {
+                        logtoSubject: string;
+                        attended: boolean;
+                        participantGroupId: string | null;
+                        cancellationReason: string | null;
+                        cancelledAt: string | null;
+                        cancelledBySubject: string | null;
+                        cancelledByName: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    } | undefined;
+                }[] | undefined;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

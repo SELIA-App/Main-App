@@ -208,16 +208,24 @@ export function RoomManagerPage() {
 
   const substitutionMetaBySourceId = useMemo(() => {
     const map = new Map<string, { replacementId: string | null }>();
-    for (const h of participants.data?.historicalSubstitutions ?? []) {
-      const match = /\[ref:([a-f0-9-]+)/i.exec(
-        h.registration.cancellationReason ?? "",
-      );
-      map.set(h.registration.id, {
-        replacementId: match?.[1] ?? null,
-      });
+    const all = [
+      ...(participants.data?.historicalSubstitutions ?? []),
+      ...(participants.data?.participants ?? []),
+    ];
+    for (const h of all) {
+      const reason = h.registration.cancellationReason ?? "";
+      if (
+        h.registration.status.startsWith("cancelled") ||
+        reason.startsWith("Заменен от ")
+      ) {
+        const match = /\[ref:([a-f0-9-]+)/i.exec(reason);
+        map.set(h.registration.id, {
+          replacementId: match?.[1] ?? null,
+        });
+      }
     }
     return map;
-  }, [participants.data?.historicalSubstitutions]);
+  }, [participants.data]);
 
   const otherHotels = (hotels.data ?? []).filter(
     (h) => h.id !== resolvedEventHotelId,
