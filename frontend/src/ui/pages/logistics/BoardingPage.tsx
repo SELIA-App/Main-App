@@ -21,6 +21,7 @@ import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
   canManageBoarding,
   canEditRegistrations,
+  canSubstituteParticipant,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
@@ -65,6 +66,7 @@ export function BoardingPage() {
 
   const mayWrite = canManageBoarding(me.data);
   const mayManageRegs = canEditRegistrations(me.data);
+  const maySubstitute = canSubstituteParticipant(me.data);
 
   const [filters, setFilters] = useState<OpsFilters>({});
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
@@ -557,7 +559,7 @@ export function BoardingPage() {
                         {/* 10. ДЕЙСТВИЯ */}
                         <td className="px-2.5 py-1.5 whitespace-nowrap text-center">
                           <div className="flex items-center justify-center gap-1">
-                            {mayWrite && role === "student" && (
+                            {maySubstitute && role === "student" && (
                               <button
                                 type="button"
                                 onClick={() => handleStartSubstitute(p)}

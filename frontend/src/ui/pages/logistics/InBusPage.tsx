@@ -22,7 +22,7 @@ import {
 } from "@/ui/components/accommodation/labels";
 import {
   canEditRegistrations,
-  canManageBoarding,
+  canSubstituteParticipant,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
@@ -60,8 +60,8 @@ export function InBusPage() {
   const me = useMe();
 
   const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
-  const mayWriteBoarding = canManageBoarding(me.data);
   const mayManageRegs = canEditRegistrations(me.data);
+  const maySubstitute = canSubstituteParticipant(me.data);
 
   const [filters, setFilters] = useState<OpsFilters>({});
   const [substitutingParticipant, setSubstitutingParticipant] =
@@ -552,7 +552,7 @@ export function InBusPage() {
                         {/* 10. ДЕЙСТВИЯ */}
                         <td className="px-2.5 py-1.5 whitespace-nowrap text-center">
                           <div className="flex items-center justify-center gap-1">
-                            {mayWriteBoarding && role === "student" && (
+                            {maySubstitute && role === "student" && (
                               <button
                                 type="button"
                                 onClick={() => handleStartSubstitute(p)}

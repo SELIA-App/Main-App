@@ -27,6 +27,7 @@ import {
   canAddParticipant,
   canEditRegistrations,
   canManageArrivals,
+  canSubstituteParticipant,
   canWriteStaffNote,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
@@ -114,6 +115,7 @@ export function RegistryPage() {
   // on it directly so a bookmarked URL renders it disabled, not live-and-403ing.
   const mayWrite = canManageArrivals(me.data);
   const mayEdit = canEditRegistrations(me.data);
+  const maySubstitute = canSubstituteParticipant(me.data);
   const mayNote = canWriteStaffNote(me.data);
   const [filters, setFilters] = useState<OpsFilters>({});
   const [arrivalStatus, setArrivalStatus] = useState<ArrivalStatus | "">("");
@@ -422,13 +424,30 @@ export function RegistryPage() {
 
       <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
         <table className="min-w-full divide-y divide-border text-xs sm:text-sm">
+          <colgroup>
+            <col className="w-44 min-w-[160px]" />
+            <col className="w-16 min-w-[60px]" />
+            <col className="min-w-[180px]" />
+            <col className="w-32 min-w-[110px]" />
+            <col className="min-w-[140px]" />
+            <col className="w-20 min-w-[65px]" />
+            <col className="w-24 min-w-[80px]" />
+            <col className="w-28 min-w-[105px]" />
+            <col className="w-36 min-w-[130px]" />
+            <col className="w-32 min-w-[110px]" />
+            <col className="w-28 min-w-[100px]" />
+            <col className="min-w-[130px]" />
+            <col className="w-32 min-w-[120px]" />
+          </colgroup>
           <thead className="bg-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <tr>
               {HEADERS.map((header) => (
                 <th
                   key={header}
                   scope="col"
-                  className="whitespace-nowrap px-2.5 py-2.5 text-left"
+                  className={`whitespace-nowrap px-2.5 py-2.5 text-left ${
+                    header === "Статус" ? "w-44 min-w-[160px]" : ""
+                  }`}
                 >
                   {header}
                 </th>
@@ -512,9 +531,9 @@ export function RegistryPage() {
                           isLeader ? "font-medium" : ""
                         }`}
                       >
-                        <td className="whitespace-nowrap px-2.5 py-1.5">
+                        <td className="whitespace-nowrap px-2.5 py-1.5 w-44 min-w-[160px]">
                           <select
-                            className={`w-full rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${SELECT_TONE[status]}`}
+                            className={`w-full min-w-[140px] rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${SELECT_TONE[status]}`}
                             value={status}
                             disabled={!mayWrite || pendingRowIds.has(registrationId)}
                             onChange={(e) =>
@@ -638,7 +657,7 @@ export function RegistryPage() {
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           <div className="flex items-center gap-1">
-                            {(mayWrite || mayEdit) && role === "student" && (
+                            {maySubstitute && role === "student" && (
                               <button
                                 type="button"
                                 onClick={() => handleStartSubstitute(p)}

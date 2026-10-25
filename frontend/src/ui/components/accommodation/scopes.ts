@@ -116,3 +116,17 @@ export const canMarkNewParticipantArrived = canManageArrivals;
  * travel group to another hotel is `accommodation:rooms|admin`.
  */
 export const canMoveTravelGroup = canManageRooms;
+
+/**
+ * `POST …/participants/:registrationId/substitute` — requireAnyScope(
+ *   "logistics:boarding",
+ *   "logistics:admin",
+ *   "accommodation:arrivals",
+ *   "accommodation:admin",
+ *   "events:admin",
+ * ).
+ * Escorts (on their coach), logistics admin, registry arrivals desk, accommodation admin,
+ * and events admin. Reception (`accommodation:rooms`) cannot substitute.
+ */
+export const canSubstituteParticipant = (p: Principal | undefined): boolean =>
+  canManageBoarding(p) || canManageArrivals(p) || canManageRegistrations(p);
