@@ -4576,6 +4576,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         handwrittenCertificate: boolean;
                         rank: number | null;
                         laureate: boolean;
+                        attended: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
@@ -4716,6 +4717,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         handwrittenCertificate: boolean;
                         rank: number | null;
                         laureate: boolean;
+                        attended: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;

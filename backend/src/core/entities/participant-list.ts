@@ -176,6 +176,8 @@ export const participantCertificatesSchema = z.object({
   rank: z.number().int().nullable(),
   /** Inside the category's tie-inclusive top-N. */
   laureate: z.boolean(),
+  /** Came to the competition: the Registry recorded the arrival. */
+  attended: z.boolean(),
 });
 
 export const participantTurnInSchema = z.object({

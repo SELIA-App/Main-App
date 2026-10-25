@@ -191,7 +191,7 @@ Every screen that lists an event's participants reads one endpoint,
 `GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
 plus the field groups the caller's permissions unlock — Travel, Accommodation,
 Personal, Certificates (with rank and laureate computed server-side from the
-category results), Turn-in, Admin — as defined in
+category results, and attendance from the Registry's arrival), Turn-in, Admin — as defined in
 `core/entities/participant-list.ts` and
 [ADR 0002](../../docs/adr/0002-one-participant-list-with-field-groups.md); the
 access table is in [logto-setup.md](./logto-setup.md). It replaced the
@@ -378,9 +378,9 @@ certificate has been written) and `handwrittenCertificate` (it must be written
 by hand). Both are set through their own endpoint,
 `PATCH /registrations/:id/certificate` (`scoring:certificates` or
 `scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
-reads the flags, rank and laureate from the Certificates group of the
-participant list, where the server computes rank and laureate from the category
-results.
+reads the flags, rank, laureate and attendance from the Certificates group of
+the participant list, where the server computes rank and laureate from the
+category results and derives attendance from the Registry's arrival.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 

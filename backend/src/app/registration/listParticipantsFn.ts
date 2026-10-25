@@ -51,8 +51,9 @@ const isActive = (registration: Registration) =>
  * The one participant list (ADR 0002, plan §4a): an event's registrations,
  * each carrying only the field groups the caller's permissions unlock.
  * Active registrations by default; cancelled ones on request, `events:admin`
- * only. Data behind a group is loaded only when some group needs it. The admin
- * group's `attended` is derived from the Registry's arrival.
+ * only. Data behind a group is loaded only when some group needs it. The
+ * `attended` of the Certificates and admin groups is derived from the
+ * Registry's arrival.
  */
 export async function listParticipantsFn(
   payload: Payload,
@@ -77,12 +78,14 @@ export async function listParticipantsFn(
   const hasOperational =
     has("travel") || has("accommodation") || has("admin");
 
-  const operationalView = hasOperational
-    ? await listOperationalParticipantsFn(
-        { eventId: payload.eventId },
-        dependencies,
-      )
-    : null;
+  // Certificates need only the arrival, not the historical substitutions.
+  const operationalView =
+    hasOperational || has("certificates")
+      ? await listOperationalParticipantsFn(
+          { eventId: payload.eventId },
+          dependencies,
+        )
+      : null;
 
   const operational = new Map<string, OperationalParticipant>();
   if (operationalView) {
@@ -94,8 +97,9 @@ export async function listParticipantsFn(
     }
   }
 
-  const historicalRegistrations =
-    operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [];
+  const historicalRegistrations = hasOperational
+    ? (operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [])
+    : [];
 
   const registrationsToLoad = [...registrations, ...historicalRegistrations];
   const profiles = await loadProfiles(registrationsToLoad, dependencies);
@@ -196,6 +200,7 @@ export async function listParticipantsFn(
         handwrittenCertificate: registration.handwrittenCertificate,
         rank: rank?.rank ?? null,
         laureate: rank?.laureate ?? false,
+        attended: view?.logistics.arrivedAt != null,
       };
     }
     if (has("turnIn")) {
@@ -237,7 +242,7 @@ export async function listParticipantsFn(
   return {
     groups,
     participants: rows,
-    ...(operationalView ? { historicalSubstitutions } : {}),
+    ...(hasOperational ? { historicalSubstitutions } : {}),
   };
 }
 

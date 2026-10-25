@@ -92,6 +92,8 @@ export interface ParticipantRowDto {
     handwrittenCertificate: boolean;
     rank: number | null;
     laureate: boolean;
+    /** Came to the competition (the Registry recorded the arrival). */
+    attended: boolean;
   };
   turnIn?: { turnedInAt: string | null };
   admin?: {

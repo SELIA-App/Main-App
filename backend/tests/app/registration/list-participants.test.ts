@@ -57,6 +57,14 @@ function setup() {
           "Заменен от Нов Ученик (CODE1) [ref:r1;bus:b1|Bus;group:g1|Group]",
       }),
     ],
+    logistics: [
+      {
+        id: "log-r1",
+        eventId: EVENT,
+        registrationId: "r1",
+        arrivedAt: new Date("2026-01-01T08:00:00Z"),
+      },
+    ],
   });
   const profiles = new Map([
     ["sub-r1", profile("sub-r1", "Мария")],
@@ -166,6 +174,14 @@ describe("listParticipantsFn", () => {
     const byId = new Map(participants.map((row) => [row.id, row.certificates]));
     expect(byId.get("r1")).toMatchObject({ rank: 1, laureate: true });
     expect(byId.get("r2")).toMatchObject({ rank: 2, laureate: false });
+  });
+
+  test("certificates carry attendance from the Registry's arrival, without the historical substitutions", async () => {
+    const { participants, historicalSubstitutions } = await list(["scoring:certificates"]);
+    const byId = new Map(participants.map((row) => [row.id, row.certificates]));
+    expect(byId.get("r1")?.attended).toBe(true);
+    expect(byId.get("r2")?.attended).toBe(false);
+    expect(historicalSubstitutions).toBeUndefined();
   });
 
   test("active registrations only by default", async () => {

@@ -123,7 +123,7 @@ status) plus the union of the groups the caller's permissions unlock
 | Travel (phone, guardian, transport, hotel, coach, boarding, transport payment) | `events:admin`, `accommodation:*`, `logistics:*`, `service:read-accommodation` |
 | Accommodation (travel group, room, accommodation payment, attendance intent, call status, note, arrival, badge) | `events:admin`, `accommodation:*`, `service:read-accommodation` |
 | Personal (e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice, teacher subject) | `events:admin`, `accommodation:*` |
-| Certificates (both flags, server-side rank and laureate) | `events:admin`, `scoring:admin`, `scoring:certificates` |
+| Certificates (both flags, server-side rank and laureate, attendance) | `events:admin`, `scoring:admin`, `scoring:certificates` |
 | Turn-in (turned in at) | `scoring:admin`, `scoring:coordinator`, `scoring:turn-in` |
 | Admin (cancellation, timestamps) | `events:admin` |
 
