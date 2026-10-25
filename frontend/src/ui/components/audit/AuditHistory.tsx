@@ -1,17 +1,19 @@
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { useAuditActors, useAuditLog } from "@/application/audit";
 import { useAdminEvents } from "@/application/events";
 import { canAdministerSystem, useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { AuditEntryDto, AuditModule } from "@/core/entities";
 import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
-import { cn } from "@/lib/utils";
 import {
   canManageRegistrations,
   canReadAudit,
 } from "@/ui/components/accommodation/scopes";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar, FilterField } from "@/ui/components/filters/FilterBar";
+import { FilterSelect } from "@/ui/components/filters/ListFilters";
+import { Combobox } from "@/ui/components/ui/combobox";
 import {
   ACTION_FILTER_OPTIONS,
   actionLabel,
@@ -30,9 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/ui/components/ui/table";
-
-const SELECT_CLASS =
-  "h-9 w-full min-w-0 truncate rounded-md border border-input bg-background px-2.5 text-sm shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Maximum number of sequential pages to auto-fetch per search query burst */
 const MAX_AUTO_FETCH_PAGES = 10;
@@ -296,142 +295,107 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
         }
       />
 
-      {/* Filters: free-text search and period on top, the server-side filters below */}
-      <div className="mb-4 space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="relative min-w-64 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-9 pr-8"
-              placeholder="Търсене във всички колони..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                title="Изчистване на търсенето"
-              >
-                <X className="size-4" />
-                <span className="sr-only">Изчистване на търсенето</span>
-              </button>
-            ) : null}
-          </div>
-          {/* Sofia calendar days, both ends inclusive */}
-          <FilterField label="Период" className="w-full sm:w-80">
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label="От дата"
-                className="min-w-0 flex-1 px-2"
-                value={fromDay}
-                max={toDay || undefined}
-                onChange={(e) => setFilter(setFromDay)(e.target.value)}
-              />
-              <span className="text-muted-foreground">–</span>
-              <Input
-                type="date"
-                aria-label="До дата"
-                className="min-w-0 flex-1 px-2"
-                value={toDay}
-                min={fromDay || undefined}
-                onChange={(e) => setFilter(setToDay)(e.target.value)}
-              />
-            </div>
-          </FilterField>
-          {hasFilters ? (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X className="size-4" />
-              Изчисти филтрите
-            </Button>
-          ) : null}
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+      <div className="mb-4">
+        <FilterBar
+          search={{
+            value: searchQuery,
+            onChange: setSearchQuery,
+            placeholder: "Търсене във всички колони...",
+          }}
+          aside={
+            /* Sofia calendar days, both ends inclusive */
+            <FilterField label="Период" className="w-full sm:w-80">
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  aria-label="От дата"
+                  className="min-w-0 flex-1 px-2"
+                  value={fromDay}
+                  max={toDay || undefined}
+                  onChange={(e) => setFilter(setFromDay)(e.target.value)}
+                />
+                <span className="text-muted-foreground">–</span>
+                <Input
+                  type="date"
+                  aria-label="До дата"
+                  className="min-w-0 flex-1 px-2"
+                  value={toDay}
+                  min={fromDay || undefined}
+                  onChange={(e) => setFilter(setToDay)(e.target.value)}
+                />
+              </div>
+            </FilterField>
+          }
+          onClear={hasFilters ? clearFilters : undefined}
+        >
           {isGlobal ? (
-            <FilterField label="Събитие">
-              <select
-                className={SELECT_CLASS}
-                value={eventFilter}
-                onChange={(e) => setFilter(setEventFilter)(e.target.value)}
-              >
-                <option value="">Всички събития</option>
-                <option value={NO_EVENT}>Без събитие</option>
-                {(events.data ?? []).map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.shortName}
-                  </option>
-                ))}
-              </select>
-            </FilterField>
+            <FilterSelect
+              label="Събитие"
+              allLabel="Всички събития"
+              value={eventFilter || undefined}
+              onChange={(value) => setFilter(setEventFilter)(value ?? "")}
+              options={[
+                { value: NO_EVENT, label: "Без събитие" },
+                ...(events.data ?? []).map((event) => ({
+                  value: event.id,
+                  label: event.shortName,
+                })),
+              ]}
+            />
           ) : null}
-          <FilterField label="Модул">
-            <select
-              className={SELECT_CLASS}
-              value={moduleFilter}
-              onChange={(e) =>
-                setFilter((value) => setModuleFilter(value as AuditModule | ""))(
-                  e.target.value,
-                )
-              }
-            >
-              <option value="">Всички модули</option>
-              {(Object.keys(MODULE_LABELS) as AuditModule[]).map((module) => (
-                <option key={module} value={module}>
-                  {MODULE_LABELS[module]}
-                </option>
-              ))}
-            </select>
-          </FilterField>
+          <FilterSelect
+            label="Модул"
+            allLabel="Всички модули"
+            value={moduleFilter || undefined}
+            onChange={(value) =>
+              setFilter((v) => setModuleFilter(v as AuditModule | ""))(value ?? "")
+            }
+            options={(Object.keys(MODULE_LABELS) as AuditModule[]).map((module) => ({
+              value: module,
+              label: MODULE_LABELS[module],
+            }))}
+          />
           {mayResolveNames ? (
-            <FilterField label="Участник">
-              <select
-                className={SELECT_CLASS}
-                value={registrationId}
-                onChange={(e) => setFilter(setRegistrationId)(e.target.value)}
-              >
-                <option value="">Всички участници</option>
-                {participantOptions.map(([id, { code, name }]) => (
-                  <option key={id} value={id}>
-                    {`${code} · ${name}`}
-                  </option>
-                ))}
-              </select>
-            </FilterField>
+            <Combobox
+              className="bg-card"
+              ariaLabel="Участник"
+              value={registrationId}
+              onChange={setFilter(setRegistrationId)}
+              placeholder="Всички участници"
+              searchPlaceholder="Търсене на участник…"
+              options={[
+                { value: "", label: "Всички участници" },
+                ...participantOptions.map(([id, { code, name }]) => ({
+                  value: id,
+                  label: `${code} · ${name}`,
+                })),
+              ]}
+            />
           ) : null}
-          <FilterField label="Извършил">
-            <select
-              className={SELECT_CLASS}
-              value={actorSubject}
-              onChange={(e) => setFilter(setActorSubject)(e.target.value)}
-            >
-              <option value="">Всички</option>
-              {(actors.data ?? []).map((actor) => (
-                <option key={actor.subject} value={actor.subject}>
-                  {actor.kind === "service"
-                    ? `${actor.subject} (услуга)`
-                    : (actor.name ?? actor.subject)}
-                </option>
-              ))}
-            </select>
-          </FilterField>
-          <FilterField label="Действие">
-            <select
-              className={SELECT_CLASS}
-              value={actionFilter}
-              onChange={(e) => setFilter(setActionFilter)(e.target.value)}
-            >
-              <option value="">Всички действия</option>
-              {ACTION_FILTER_OPTIONS.map((option) => (
-                <option key={option.label} value={option.label}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </FilterField>
-        </div>
+          <FilterSelect
+            label="Извършил"
+            allLabel="Всички извършили"
+            value={actorSubject || undefined}
+            onChange={(value) => setFilter(setActorSubject)(value ?? "")}
+            options={(actors.data ?? []).map((actor) => ({
+              value: actor.subject,
+              label:
+                actor.kind === "service"
+                  ? `${actor.subject} (услуга)`
+                  : (actor.name ?? actor.subject),
+            }))}
+          />
+          <FilterSelect
+            label="Действие"
+            allLabel="Всички действия"
+            value={actionFilter || undefined}
+            onChange={(value) => setFilter(setActionFilter)(value ?? "")}
+            options={ACTION_FILTER_OPTIONS.map((option) => ({
+              value: option.label,
+              label: option.label,
+            }))}
+          />
+        </FilterBar>
       </div>
 
       {/* Search feedback & auto-fetch indicators */}
@@ -623,23 +587,5 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
         </>
       )}
     </div>
-  );
-}
-
-/** A labelled control in the filter panel; the label names the control. */
-function FilterField({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <label className={cn("grid min-w-0 gap-1.5", className)}>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-    </label>
   );
 }

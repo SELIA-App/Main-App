@@ -10,7 +10,7 @@ import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { FilterChip, FilterSelect } from "@/ui/components/scoring/ListFilters";
+import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import {
   Card,

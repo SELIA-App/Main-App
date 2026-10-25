@@ -14,7 +14,7 @@ import type { CertificateUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { FilterChip, FilterSelect } from "@/ui/components/scoring/ListFilters";
+import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Combobox } from "@/ui/components/ui/combobox";
