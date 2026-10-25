@@ -6,6 +6,7 @@ import { useSubcategories } from "@/application/categories";
 import { useSubcategoryNames } from "@/application/events";
 import { useMe, canManageTurnIn } from "@/application/me";
 import { useAccessibleCategories } from "@/application/scoring";
+import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
 import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
@@ -158,7 +159,8 @@ export function TurnInPage() {
       size: 180,
       accessorFn: (r) => r.p.turnedInAt !== null,
       cell: ({ row }) => {
-        const checked = row.original.p.turnedInAt !== null;
+        const { turnedInAt } = row.original.p;
+        const checked = turnedInAt !== null;
         return (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -171,9 +173,17 @@ export function TurnInPage() {
                 toggle(row.original, value);
               }}
             />
-            <span className="text-sm text-muted-foreground">
-              {checked ? "Предадена" : "Не е предадена"}
-            </span>
+            <div className="text-sm leading-tight text-muted-foreground">
+              <div>{checked ? "Предадена" : "Не е предадена"}</div>
+              {turnedInAt ? (
+                <div
+                  className="text-xs tabular-nums"
+                  title={formatSofiaDateTime(turnedInAt)}
+                >
+                  {formatSofiaRelativeDateTime(turnedInAt)}
+                </div>
+              ) : null}
+            </div>
           </div>
         );
       },

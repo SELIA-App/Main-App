@@ -5030,6 +5030,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryId: string | null;
                     subcategoryName: string | null;
                     turnedIn: boolean;
+                    turnedInAt: string | null;
                     pointStep: number;
                     criterionIds: string[];
                     myScores: {

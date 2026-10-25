@@ -142,7 +142,11 @@ export function ScoringBoardPage() {
       onSuccess: () => {
         toast.success(`${participantLabel(participant)} е отбелязан като предал`);
         setConfirmTurnIn(null);
-        openScoring({ ...participant, turnedIn: true });
+        openScoring({
+          ...participant,
+          turnedIn: true,
+          turnedInAt: new Date().toISOString(),
+        });
       },
       onError: (e) =>
         toast.error(e instanceof Error ? e.message : "Възникна грешка"),

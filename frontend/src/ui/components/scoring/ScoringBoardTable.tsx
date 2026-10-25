@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/ui/components/ui/table";
+import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import {
   type BoardSort,
@@ -364,6 +365,14 @@ export function ScoringBoardTable({
                           </>
                         )}
                       </div>
+                      {p.turnedInAt && (
+                        <div
+                          className="mt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                          title={formatSofiaDateTime(p.turnedInAt)}
+                        >
+                          Предал {formatSofiaRelativeDateTime(p.turnedInAt)}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       {canScore && !p.turnedIn && (

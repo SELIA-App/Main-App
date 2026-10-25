@@ -59,6 +59,24 @@ export function formatSofiaDateTime(iso: string | null | undefined): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
 }
 
+/**
+ * `HH:mm` in Europe/Sofia, with the day only when it is not today:
+ * „14:32“, „вчера 14:32“, „03.05.2026 14:32“; `—` when absent.
+ */
+export function formatSofiaRelativeDateTime(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!iso) return '—';
+  const p = partsInSofia(iso);
+  const time = `${p.hour}:${p.minute}`;
+  const day = sofiaDayKey(iso);
+  const today = sofiaDayKey(now.toISOString());
+  if (day === today) return time;
+  if (day === sofiaDayKey(sofiaDayStart(today, -1))) return `вчера ${time}`;
+  return `${p.day}.${p.month}.${p.year} ${time}`;
+}
+
 /** Unit labels by count: [one, many]. Only „ден“ is spelled out in full. */
 const RELATIVE_UNITS: [labels: [string, string], seconds: number][] = [
   [['г', 'г'], 365 * 24 * 3600],

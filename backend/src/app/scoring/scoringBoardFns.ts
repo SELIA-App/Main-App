@@ -185,6 +185,7 @@ export interface ScoringBoardParticipant {
   subcategoryId: string | null;
   subcategoryName: string | null;
   turnedIn: boolean;
+  turnedInAt: Date | null;
   pointStep: number;
   /** The jury criteria that apply to this participant for the viewer. */
   criterionIds: string[];
@@ -471,6 +472,7 @@ export async function getScoringBoardFn(
         row: {
           subcategoryId: registration.subcategoryId ?? null,
           turnedIn: registration.turnedInAt !== null,
+          turnedInAt: registration.turnedInAt,
           pointStep,
           criterionIds: shownCriteria.map((c) => c.id),
           myScores,

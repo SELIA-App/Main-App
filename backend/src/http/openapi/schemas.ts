@@ -221,6 +221,7 @@ export const scoringBoardSchema = z.object({
       subcategoryId: z.string().nullable(),
       subcategoryName: z.string().nullable(),
       turnedIn: z.boolean(),
+      turnedInAt: z.iso.datetime().nullable(),
       pointStep: z.number(),
       criterionIds: z.array(z.string()),
       myScores: z.record(z.string(), z.number()).nullable(),

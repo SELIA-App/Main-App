@@ -40,6 +40,7 @@ export interface ScoringBoardParticipant {
   subcategoryId: string | null;
   subcategoryName: string | null;
   turnedIn: boolean;
+  turnedInAt: string | null;
   pointStep: number;
   criterionIds: string[];
   myScores: Record<string, number> | null;
