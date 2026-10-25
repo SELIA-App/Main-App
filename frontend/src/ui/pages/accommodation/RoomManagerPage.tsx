@@ -200,8 +200,24 @@ export function RoomManagerPage() {
     for (const row of participants.data?.participants ?? []) {
       map.set(row.registration.id, row);
     }
+    for (const row of participants.data?.historicalSubstitutions ?? []) {
+      map.set(row.registration.id, row);
+    }
     return map;
   }, [participants.data]);
+
+  const substitutionMetaBySourceId = useMemo(() => {
+    const map = new Map<string, { replacementId: string | null }>();
+    for (const h of participants.data?.historicalSubstitutions ?? []) {
+      const match = /\[ref:([a-f0-9-]+)/i.exec(
+        h.registration.cancellationReason ?? "",
+      );
+      map.set(h.registration.id, {
+        replacementId: match?.[1] ?? null,
+      });
+    }
+    return map;
+  }, [participants.data?.historicalSubstitutions]);
 
   const otherHotels = (hotels.data ?? []).filter(
     (h) => h.id !== resolvedEventHotelId,
@@ -216,13 +232,17 @@ export function RoomManagerPage() {
   const assignedRegistrationIds = useMemo(() => {
     const set = new Set<string>();
     for (const r of board.data?.rooms ?? []) {
-      for (const o of r.occupants ?? []) set.add(o.registrationId);
+      for (const o of r.occupants ?? []) {
+        if (!substitutionMetaBySourceId.has(o.registrationId)) {
+          set.add(o.registrationId);
+        }
+      }
     }
     for (const [id, p] of participantByRegistrationId) {
-      if (p.room?.id) set.add(id);
+      if (p.room?.id && !substitutionMetaBySourceId.has(id)) set.add(id);
     }
     return set;
-  }, [board.data?.rooms, participantByRegistrationId]);
+  }, [board.data?.rooms, participantByRegistrationId, substitutionMetaBySourceId]);
 
   const unassignedCount = useMemo(
     () =>
@@ -241,21 +261,27 @@ export function RoomManagerPage() {
     let freeBeds = 0;
     let roomsWithFreeBeds = 0;
     for (const r of all) {
-      const taken = (r.occupants ?? []).length;
-      if (r.capacity !== null && taken < r.capacity) {
-        freeBeds += r.capacity - taken;
+      const activeCount = (r.occupants ?? []).filter(
+        (o) => !substitutionMetaBySourceId.has(o.registrationId),
+      ).length;
+      if (r.capacity !== null && activeCount < r.capacity) {
+        freeBeds += r.capacity - activeCount;
         roomsWithFreeBeds += 1;
       }
     }
     return { totalRooms: all.length, freeBeds, roomsWithFreeBeds };
-  }, [board.data?.rooms]);
+  }, [board.data?.rooms, substitutionMetaBySourceId]);
 
   const filteredRooms = useMemo(() => {
     let list = board.data?.rooms ?? [];
     if (roomFilter === "available") {
-      list = list.filter(
-        (r) => r.capacity !== null && (r.occupants ?? []).length < r.capacity,
-      );
+      list = list.filter((r) => {
+        if (r.capacity === null) return false;
+        const activeCount = (r.occupants ?? []).filter(
+          (o) => !substitutionMetaBySourceId.has(o.registrationId),
+        ).length;
+        return activeCount < r.capacity;
+      });
     }
     const q = roomSearch.trim().toLowerCase();
     if (q) {
@@ -274,7 +300,13 @@ export function RoomManagerPage() {
       );
     }
     return list;
-  }, [board.data?.rooms, roomFilter, roomSearch, participantByRegistrationId]);
+  }, [
+    board.data?.rooms,
+    roomFilter,
+    roomSearch,
+    participantByRegistrationId,
+    substitutionMetaBySourceId,
+  ]);
 
   const filteredGroups = useMemo(() => {
     const allGroups = board.data?.groups ?? [];
@@ -374,12 +406,27 @@ export function RoomManagerPage() {
     // Already in this room: no membership change, so no request should fire.
     if (occupants.some((o) => o.registrationId === registrationId)) return;
 
-    const next = [...occupants.map((o) => o.registrationId), registrationId];
-    if (room.capacity !== null && next.length >= room.capacity) {
-      // Capacity is advisory — warn, never block.
-      toast.warning(
-        `Стая ${room.label}: ${next.length} от ${room.capacity} места.`,
-      );
+    // Check if the dropped participant is the replacement of a substituted occupant in this room
+    const replacedOccupant = occupants.find((o) => {
+      const meta = substitutionMetaBySourceId.get(o.registrationId);
+      return meta?.replacementId === registrationId;
+    });
+
+    let next: string[];
+    if (replacedOccupant) {
+      next = occupants
+        .filter((o) => o.registrationId !== replacedOccupant.registrationId)
+        .map((o) => o.registrationId)
+        .concat(registrationId);
+      toast.success(`Заместникът зае освободеното легло в стая ${room.label}.`);
+    } else {
+      next = [...occupants.map((o) => o.registrationId), registrationId];
+      if (room.capacity !== null && next.length >= room.capacity) {
+        // Capacity is advisory — warn, never block.
+        toast.warning(
+          `Стая ${room.label}: ${next.length} от ${room.capacity} места.`,
+        );
+      }
     }
     markParticipantPending(registrationId);
     markRoomWritePending(room.id);
@@ -456,13 +503,19 @@ export function RoomManagerPage() {
     const isPending = pendingParticipantIds.has(registrationId);
     const willAttend = row?.logistics.willAttend ?? true;
     const isSelected = selectedParticipantId === registrationId;
+    const isSubstituted = substitutionMetaBySourceId.has(registrationId);
+    const replacementId = substitutionMetaBySourceId.get(registrationId)?.replacementId;
+    const replacementRow = replacementId
+      ? participantByRegistrationId.get(replacementId)
+      : undefined;
     const gender = genderText(row);
     const school = row?.school?.name ?? "";
     return (
       <div
         key={registrationId}
-        draggable={mayWrite && !isPending}
+        draggable={mayWrite && !isPending && !isSubstituted}
         onPointerDown={(e) => {
+          if (isSubstituted) return;
           if (e.clientX > 0 && e.clientY > 0) {
             const rect = e.currentTarget.getBoundingClientRect();
             dragOffsetRef.current = {
@@ -472,6 +525,7 @@ export function RoomManagerPage() {
           }
         }}
         onDragStart={(e) => {
+          if (isSubstituted) return;
           e.dataTransfer.setData(DRAG_TYPE, registrationId);
           e.dataTransfer.effectAllowed = "move";
           const rect = e.currentTarget.getBoundingClientRect();
@@ -482,29 +536,41 @@ export function RoomManagerPage() {
           );
         }}
         onClick={() => {
-          if (mayWrite && !isPending && !onRemove) {
+          if (mayWrite && !isPending && !onRemove && !isSubstituted) {
             setSelectedParticipantId((prev) =>
               prev === registrationId ? null : registrationId,
             );
           }
         }}
-        aria-pressed={onRemove ? undefined : isSelected}
+        aria-pressed={onRemove || isSubstituted ? undefined : isSelected}
         className={`relative select-none rounded-md border p-2.5 transition-all ${
-          isSelected
-            ? "border-primary bg-primary/15 ring-2 ring-primary"
-            : willAttend
-              ? "border-blue-300 bg-blue-100/80 shadow-xs hover:border-blue-400 hover:bg-blue-200/70 dark:border-blue-600 dark:bg-blue-900/40 dark:hover:bg-blue-900/60"
-              : "border-rose-300 bg-rose-100/80 dark:border-rose-800 dark:bg-rose-950/40"
-        } ${mayWrite && !isPending ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
+          isSubstituted
+            ? "border-amber-300/80 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/20 border-dashed opacity-85 hover:opacity-100"
+            : isSelected
+              ? "border-primary bg-primary/15 ring-2 ring-primary"
+              : willAttend
+                ? "border-blue-300 bg-blue-100/80 shadow-xs hover:border-blue-400 hover:bg-blue-200/70 dark:border-blue-600 dark:bg-blue-900/40 dark:hover:bg-blue-900/60"
+                : "border-rose-300 bg-rose-100/80 dark:border-rose-800 dark:bg-rose-950/40"
+        } ${mayWrite && !isPending && !isSubstituted ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
           isPending ? "pointer-events-none opacity-50" : ""
         }`}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-foreground">
+            <span
+              className={`truncate text-sm font-semibold ${
+                isSubstituted
+                  ? "line-through text-muted-foreground"
+                  : "text-foreground"
+              }`}
+            >
               {row?.participant?.name ?? row?.registration.code ?? "—"}
             </span>
-            {!willAttend ? (
+            {isSubstituted ? (
+              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700">
+                ЗАМЕНЕН (ОСВОБОДЕНО)
+              </span>
+            ) : !willAttend ? (
               <span className="shrink-0 text-xs font-bold text-rose-600 dark:text-rose-400">
                 НЯМА ДА ДОЙДЕ
               </span>
@@ -519,7 +585,7 @@ export function RoomManagerPage() {
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {participantSheets.mayManage && row ? (
+            {participantSheets.mayManage && row && !isSubstituted ? (
               <>
                 <button
                   type="button"
@@ -548,19 +614,28 @@ export function RoomManagerPage() {
             {mayWrite && onRemove ? (
               <button
                 type="button"
-                title="Премахни от стаята"
+                title={isSubstituted ? "Освободи леглото окончателно" : "Премахни от стаята"}
                 disabled={isPending}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove();
                 }}
-                className="rounded p-1 text-blue-600 transition-colors hover:bg-background/80 hover:text-destructive disabled:opacity-50 dark:text-blue-400"
+                className={`rounded p-1 transition-colors hover:bg-background/80 ${
+                  isSubstituted
+                    ? "text-amber-700 hover:text-destructive dark:text-amber-400"
+                    : "text-blue-600 hover:text-destructive dark:text-blue-400"
+                } disabled:opacity-50`}
               >
                 <X className="size-3.5" />
               </button>
             ) : null}
           </div>
         </div>
+        {isSubstituted && replacementRow ? (
+          <div className="mt-1 text-xs text-amber-900/90 dark:text-amber-300/90 font-medium truncate">
+            Заменен от: {replacementRow.participant?.name ?? replacementRow.registration.code}
+          </div>
+        ) : null}
         {school || (onRemove && row?.travelGroup?.name) ? (
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {school ? <span className="truncate">{school}</span> : null}
@@ -858,9 +933,12 @@ export function RoomManagerPage() {
               // the room neither accepts a drop nor allows a remove/delete —
               // shown as a visible "Записва…" state, not a silent no-op.
               const isRoomLocked = pendingRoomWriteIds.has(room.id);
+              const activeOccupants = occupants.filter(
+                (o) => !substitutionMetaBySourceId.has(o.registrationId),
+              );
               const freeBeds =
                 room.capacity !== null
-                  ? Math.max(0, room.capacity - occupants.length)
+                  ? Math.max(0, room.capacity - activeOccupants.length)
                   : 0;
               // A selected participant makes every room a candidate — except
               // the one they already occupy.
@@ -908,7 +986,7 @@ export function RoomManagerPage() {
                               : "border-border bg-muted text-muted-foreground"
                           }`}
                         >
-                          {occupants.length} / {room.capacity} места
+                          {activeOccupants.length} / {room.capacity} места
                           {freeBeds > 0 ? ` (${freeBeds} свободни)` : ""}
                         </span>
                       ) : null}
