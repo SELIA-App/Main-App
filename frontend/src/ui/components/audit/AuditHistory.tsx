@@ -11,7 +11,7 @@ import {
   canReadAudit,
 } from "@/ui/components/accommodation/scopes";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { FilterBar, FilterField } from "@/ui/components/filters/FilterBar";
+import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
@@ -22,7 +22,6 @@ import {
 import { ModuleBadge } from "./ModuleBadge";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -303,28 +302,13 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
             placeholder: "Търсене във всички колони...",
           }}
           aside={
-            /* Sofia calendar days, both ends inclusive */
-            <FilterField label="Период" className="w-full sm:w-80">
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="date"
-                  aria-label="От дата"
-                  className="min-w-0 flex-1 px-2"
-                  value={fromDay}
-                  max={toDay || undefined}
-                  onChange={(e) => setFilter(setFromDay)(e.target.value)}
-                />
-                <span className="text-muted-foreground">–</span>
-                <Input
-                  type="date"
-                  aria-label="До дата"
-                  className="min-w-0 flex-1 px-2"
-                  value={toDay}
-                  min={fromDay || undefined}
-                  onChange={(e) => setFilter(setToDay)(e.target.value)}
-                />
-              </div>
-            </FilterField>
+            /* Sofia calendar days */
+            <PeriodFilter
+              from={fromDay}
+              to={toDay}
+              onFromChange={setFilter(setFromDay)}
+              onToChange={setFilter(setToDay)}
+            />
           }
           onClear={hasFilters ? clearFilters : undefined}
         >

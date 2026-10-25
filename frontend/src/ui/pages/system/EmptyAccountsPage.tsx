@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import type { EmptyAccountDto } from "@/core/entities";
 import { useEmptyAccounts } from "@/application/accounts";
 import { canAdministerSystem, useMe } from "@/application/me";
-import { formatSofiaDateTime } from "@/lib/datetime";
+import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { Input } from "@/ui/components/ui/input";
+import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -21,12 +21,19 @@ export function EmptyAccountsPage() {
   const me = useMe();
   const accountsQuery = useEmptyAccounts(canAdministerSystem(me.data));
   const [search, setSearch] = useState("");
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
   const accounts = accountsQuery.data ?? EMPTY_ACCOUNTS;
   const filteredAccounts = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return accounts;
+    // Sofia calendar days, both ends inclusive
+    const from = fromDay ? Date.parse(sofiaDayStart(fromDay)) : -Infinity;
+    const to = toDay ? Date.parse(sofiaDayStart(toDay, 1)) : Infinity;
 
     return accounts.filter((account) => {
+      const createdAt = Date.parse(account.createdAt);
+      if (createdAt < from || createdAt >= to) return false;
+      if (!term) return true;
       const fullName = [
         account.givenName,
         account.middleName,
@@ -37,7 +44,8 @@ export function EmptyAccountsPage() {
       return [fullName, account.name, account.email, account.phone, account.id]
         .some((value) => value?.toLowerCase().includes(term));
     });
-  }, [accounts, search]);
+  }, [accounts, search, fromDay, toDay]);
+  const hasFilters = Boolean(search || fromDay || toDay);
 
   return (
     <div>
@@ -54,19 +62,33 @@ export function EmptyAccountsPage() {
         </p>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Input
-              type="search"
-              aria-label="Търсене на акаунти без регистрации"
-              placeholder="Търсене по име, имейл, телефон или Logto ID"
-              className="max-w-sm"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <p className="text-sm text-muted-foreground">
-              {filteredAccounts.length} от {accounts.length} акаунта
-            </p>
-          </div>
+          <FilterBar
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: "Търсене по име, имейл, телефон или Logto ID",
+            }}
+            aside={
+              <PeriodFilter
+                from={fromDay}
+                to={toDay}
+                onFromChange={setFromDay}
+                onToChange={setToDay}
+              />
+            }
+            onClear={
+              hasFilters
+                ? () => {
+                    setSearch("");
+                    setFromDay("");
+                    setToDay("");
+                  }
+                : undefined
+            }
+          />
+          <p className="mb-3 mt-4 text-sm text-muted-foreground">
+            {filteredAccounts.length} от {accounts.length} акаунта
+          </p>
 
           {accounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -74,7 +96,7 @@ export function EmptyAccountsPage() {
             </p>
           ) : filteredAccounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Няма акаунти, отговарящи на търсенето.
+              Няма акаунти, отговарящи на филтрите.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border bg-card">

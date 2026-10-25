@@ -104,3 +104,40 @@ export function FilterField({
     </label>
   );
 }
+
+/** A from–to pair of calendar days (`yyyy-MM-dd`, "" for open), both ends inclusive. */
+export function PeriodFilter({
+  from,
+  to,
+  onFromChange,
+  onToChange,
+}: {
+  from: string;
+  to: string;
+  onFromChange: (day: string) => void;
+  onToChange: (day: string) => void;
+}) {
+  return (
+    <FilterField label="Период" className="w-full sm:w-80">
+      <div className="flex items-center gap-1.5">
+        <Input
+          type="date"
+          aria-label="От дата"
+          className="min-w-0 flex-1 px-2"
+          value={from}
+          max={to || undefined}
+          onChange={(e) => onFromChange(e.target.value)}
+        />
+        <span className="text-muted-foreground">–</span>
+        <Input
+          type="date"
+          aria-label="До дата"
+          className="min-w-0 flex-1 px-2"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => onToChange(e.target.value)}
+        />
+      </div>
+    </FilterField>
+  );
+}
