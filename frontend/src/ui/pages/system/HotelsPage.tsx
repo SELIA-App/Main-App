@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Edit2, Hotel, Plus, Search } from "lucide-react";
+import { Edit2, Hotel, Plus } from "lucide-react";
 import {
   useCreateHotel,
   useHotelCatalog,
@@ -7,9 +7,9 @@ import {
 } from "@/application/accommodation";
 import type { HotelDto, HotelInput } from "@/core/entities/accommodation";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -72,23 +72,21 @@ export function HotelsPage() {
         eyebrow="Платформа"
         title="Хотели"
         description="Глобален справочник на хотелите за всички състезания. Капацитетът се задава отделно за всяко състезание."
+        actions={
+          <Button onClick={handleOpenCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Нов хотел
+          </Button>
+        }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative sm:w-80">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Търсене по име или адрес..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <Button onClick={handleOpenCreate} className="shrink-0">
-          <Plus className="mr-2 h-4 w-4" />
-          Нов хотел
-        </Button>
-      </div>
+      <FilterBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Търсене във всички колони...",
+        }}
+      />
 
       <div className="rounded-md border bg-card">
         <Table>
