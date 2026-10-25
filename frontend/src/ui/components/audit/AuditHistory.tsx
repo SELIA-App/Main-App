@@ -6,6 +6,7 @@ import { canAdministerSystem, useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { AuditEntryDto, AuditModule } from "@/core/entities";
 import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
+import { cn } from "@/lib/utils";
 import {
   canManageRegistrations,
   canReadAudit,
@@ -295,10 +296,10 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
         }
       />
 
-      {/* Filters: free-text search on top, the server-side filters below */}
+      {/* Filters: free-text search and period on top, the server-side filters below */}
       <div className="mb-4 space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="relative min-w-64 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-9 pr-8"
@@ -318,6 +319,28 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
               </button>
             ) : null}
           </div>
+          {/* Sofia calendar days, both ends inclusive */}
+          <FilterField label="Период" className="w-full sm:w-80">
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label="От дата"
+                className="min-w-0 flex-1 px-2"
+                value={fromDay}
+                max={toDay || undefined}
+                onChange={(e) => setFilter(setFromDay)(e.target.value)}
+              />
+              <span className="text-muted-foreground">–</span>
+              <Input
+                type="date"
+                aria-label="До дата"
+                className="min-w-0 flex-1 px-2"
+                value={toDay}
+                min={fromDay || undefined}
+                onChange={(e) => setFilter(setToDay)(e.target.value)}
+              />
+            </div>
+          </FilterField>
           {hasFilters ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
               <X className="size-4" />
@@ -407,28 +430,6 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                 </option>
               ))}
             </select>
-          </FilterField>
-          {/* Sofia calendar days, both ends inclusive */}
-          <FilterField label="Период">
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label="От дата"
-                className="min-w-0 flex-1 px-2"
-                value={fromDay}
-                max={toDay || undefined}
-                onChange={(e) => setFilter(setFromDay)(e.target.value)}
-              />
-              <span className="text-muted-foreground">–</span>
-              <Input
-                type="date"
-                aria-label="До дата"
-                className="min-w-0 flex-1 px-2"
-                value={toDay}
-                min={fromDay || undefined}
-                onChange={(e) => setFilter(setToDay)(e.target.value)}
-              />
-            </div>
           </FilterField>
         </div>
       </div>
@@ -628,13 +629,15 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
 /** A labelled control in the filter panel; the label names the control. */
 function FilterField({
   label,
+  className,
   children,
 }: {
   label: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <label className="grid min-w-0 gap-1.5">
+    <label className={cn("grid min-w-0 gap-1.5", className)}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
