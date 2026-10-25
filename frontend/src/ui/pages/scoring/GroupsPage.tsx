@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Trash2 } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useCategories } from "@/application/events";
 import { useParticipantRows } from "@/application/registrations";
+import { useAccessibleCategories } from "@/application/scoring";
 import {
   useAssignParticipantGroup,
   useCreateParticipantGroup,
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const errMessage = (e: unknown) =>
@@ -34,15 +35,20 @@ const errMessage = (e: unknown) =>
 const NO_GROUP = "__none__";
 
 /**
- * Participant groups (teams) of one category: create and delete them and put
- * participants in them. Membership comes with the groups list, because the
- * participant list shows it only to `events:admin`.
+ * Participant groups (teams) per category, one tab each for the categories
+ * the viewer works in: create and delete them and put participants in them.
+ * Membership comes with the groups list, because the participant list shows
+ * it only to `events:admin`.
  */
 export function GroupsPage() {
   const { eventId } = useScopedEvent();
-  const categories = useCategories(eventId || undefined);
-  const [categoryId, setCategoryId] = useState("");
+  const categories = useAccessibleCategories(eventId || undefined);
+  const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
+  const tabs = categories.data ?? [];
+  const categoryId =
+    tabs.find((c) => c.id === selectedId)?.id ?? tabs[0]?.id ?? "";
 
   const groups = useParticipantGroups(eventId || undefined, categoryId || undefined);
   const participants = useParticipantRows(eventId || undefined);
@@ -60,6 +66,15 @@ export function GroupsPage() {
     .sort((a, b) =>
       a.basics.code.localeCompare(b.basics.code, "bg", { numeric: true }),
     );
+  const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // Every token must appear, so "иван 12" narrows.
+  const shown = members.filter((p) => {
+    const haystack = [p.basics.code, p.basics.name]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
 
   const onCreate = (e: FormEvent) => {
     e.preventDefault();
@@ -79,22 +94,33 @@ export function GroupsPage() {
         description="Отбори по категории: създайте групи и разпределете участниците в тях."
       />
 
-      <Select
-        value={categoryId || undefined}
-        onValueChange={setCategoryId}
-        disabled={categories.isLoading}
-      >
-        <SelectTrigger className="w-full max-w-xs">
-          <SelectValue placeholder="Изберете категория" />
-        </SelectTrigger>
-        <SelectContent>
-          {(categories.data ?? []).map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {categories.isLoading ? (
+        <Skeleton className="h-9 w-full max-w-md" />
+      ) : tabs.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Няма категории в това състезание.
+          </CardContent>
+        </Card>
+      ) : tabs.length > 1 ? (
+        <Tabs
+          value={categoryId}
+          onValueChange={(id) => {
+            setSelectedId(id);
+            setName("");
+          }}
+        >
+          <TabsList className="h-auto flex-wrap justify-start">
+            {tabs.map((c) => (
+              <TabsTrigger key={c.id} value={c.id}>
+                {c.name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : (
+        <h2 className="text-base font-semibold">{tabs[0]!.name}</h2>
+      )}
 
       {!categoryId ? null : groups.isLoading || participants.isLoading ? (
         <Skeleton className="h-48 w-full" />
@@ -156,17 +182,32 @@ export function GroupsPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-wrap items-center gap-3">
               <CardTitle className="text-base">Участници</CardTitle>
+              <div className="relative ml-auto w-full sm:w-72">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Търсене по код или име…"
+                  aria-label="Търсене на участник"
+                  className="pl-8"
+                />
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               {members.length === 0 ? (
                 <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                   Няма участници в тази категория.
                 </p>
+              ) : shown.length === 0 ? (
+                <p className="px-6 py-8 text-center text-sm text-muted-foreground">
+                  Няма участници по това търсене.
+                </p>
               ) : (
                 <ul className="divide-y">
-                  {members.map((p) => (
+                  {shown.map((p) => (
                     <li
                       key={p.id}
                       className="flex flex-wrap items-center gap-3 px-6 py-2 text-sm"

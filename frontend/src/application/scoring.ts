@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScoreInput } from "@/core/entities";
 import { getApiAccessToken } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
+import { useCategories } from "./events";
+import { canScore, canWatchAllScoring, useMe } from "./me";
 import { qk } from "./queryKeys";
 
 /** The jury member's scoring context for one registration (criteria + own values). */
@@ -53,6 +55,27 @@ export function useScoringOverview(eventId: string | undefined, enabled = true) 
     // The window opens/closes on its own; re-check now and then.
     refetchInterval: 60_000,
   });
+}
+
+/**
+ * The event's categories the viewer works in: a juror without a see-all right
+ * only the ones they are assigned to (the board's tabs), everyone else all.
+ */
+export function useAccessibleCategories(eventId: string | undefined) {
+  const me = useMe();
+  const categories = useCategories(eventId);
+  const assignedOnly = canScore(me.data) && !canWatchAllScoring(me.data);
+  const overview = useScoringOverview(eventId, assignedOnly);
+  const assigned = new Set(
+    (overview.data?.scopes ?? []).map((scope) => scope.categoryId),
+  );
+  return {
+    data: assignedOnly
+      ? categories.data?.filter((c) => assigned.has(c.id))
+      : categories.data,
+    isLoading:
+      me.isLoading || categories.isLoading || (assignedOnly && overview.isLoading),
+  };
 }
 
 /** Every participant of one category/subcategory with scores. */
