@@ -11,12 +11,7 @@ import type { ParticipantResultDto, ScopeResultsDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/ui/components/ui/card";
+import { Card, CardContent } from "@/ui/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -25,13 +20,16 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { ScoringTabsList, ScoringTabsTrigger } from "@/ui/components/scoring/ScoringTabs";
+import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const ALL = "__all__";
 
 /**
  * Ranking of the selected event, with the public CSV export. A juror sees only
- * the categories they are assigned to (the server refuses the rest).
+ * the categories they are assigned to (the server refuses the rest). The
+ * "Всички" tab stacks every category's ranking.
  */
 export function RankingPage() {
   const { eventId } = useScopedEvent();
@@ -41,24 +39,8 @@ export function RankingPage() {
   const scored = (categories.data ?? []).filter(
     (c) => c.criteria?.length && allowed.has(c.id),
   );
-
-  const [categoryId, setCategoryId] = useState("");
-  const [subcategoryId, setSubcategoryId] = useState(ALL);
-  const subcategories = useSubcategories(categoryId || undefined);
-
-  const useSub = subcategoryId !== ALL;
-  const catResults = useCategoryResults(
-    eventId || undefined,
-    useSub ? undefined : categoryId || undefined,
-  );
-  const subResults = useSubcategoryResults(
-    eventId || undefined,
-    useSub ? subcategoryId : undefined,
-  );
-  const active = useSub ? subResults : catResults;
-
-  const categoryName =
-    scored.find((c) => c.id === categoryId)?.name ?? "results";
+  const [tab, setTab] = useState(ALL);
+  const selected = scored.find((c) => c.id === tab);
 
   return (
     <div className="space-y-6">
@@ -68,40 +50,96 @@ export function RankingPage() {
         description="Класиране по категории с разбивка по критерии."
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Обхват</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-3">
-          <Select
-            value={categoryId}
-            onValueChange={(v) => {
-              setCategoryId(v);
-              setSubcategoryId(ALL);
-            }}
-          >
-            <SelectTrigger className="w-56">
-              <SelectValue
-                placeholder={
-                  categories.isLoading ? "Зареждане…" : "Избери категория"
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
+      {categories.isLoading || overview.isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : scored.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Няма категории с критерии за оценяване.
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Tabs value={selected ? selected.id : ALL} onValueChange={setTab}>
+            <ScoringTabsList>
+              <ScoringTabsTrigger value={ALL}>Всички</ScoringTabsTrigger>
               {scored.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <ScoringTabsTrigger key={c.id} value={c.id}>
                   {c.name}
-                </SelectItem>
+                </ScoringTabsTrigger>
               ))}
-            </SelectContent>
-          </Select>
+            </ScoringTabsList>
+          </Tabs>
 
+          {selected ? (
+            <CategoryRanking
+              key={selected.id}
+              eventId={eventId}
+              category={selected}
+            />
+          ) : (
+            scored.map((c) => (
+              <CategoryRanking key={c.id} eventId={eventId} category={c} stacked />
+            ))
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One category's ranking. On its own tab it can narrow to a grade group;
+ * stacked under "Всички" it shows the whole category under its name.
+ */
+function CategoryRanking({
+  eventId,
+  category,
+  stacked = false,
+}: {
+  eventId: string;
+  category: { id: string; name: string };
+  stacked?: boolean;
+}) {
+  const [subcategoryId, setSubcategoryId] = useState(ALL);
+  const subcategories = useSubcategories(stacked ? undefined : category.id);
+
+  const useSub = subcategoryId !== ALL;
+  const catResults = useCategoryResults(
+    eventId || undefined,
+    useSub ? undefined : category.id,
+  );
+  const subResults = useSubcategoryResults(
+    eventId || undefined,
+    useSub ? subcategoryId : undefined,
+  );
+  const active = useSub ? subResults : catResults;
+
+  const exportButton = active.data ? (
+    <Button
+      variant="outline"
+      className="ml-auto"
+      onClick={() => exportCsv(active.data!, category.name)}
+    >
+      <Download /> Експорт на CSV
+    </Button>
+  ) : null;
+
+  return (
+    <section className="space-y-3">
+      {stacked ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-base font-semibold">{category.name}</h2>
+          {exportButton}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
           <Select
             value={subcategoryId}
             onValueChange={setSubcategoryId}
-            disabled={!categoryId || (subcategories.data ?? []).length === 0}
+            disabled={(subcategories.data ?? []).length === 0}
           >
-            <SelectTrigger className="w-56">
+            <SelectTrigger className="w-56 bg-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -113,26 +151,11 @@ export function RankingPage() {
               ))}
             </SelectContent>
           </Select>
+          {exportButton}
+        </div>
+      )}
 
-          {active.data && (
-            <Button
-              variant="outline"
-              className="ml-auto"
-              onClick={() => exportCsv(active.data!, categoryName)}
-            >
-              <Download /> Експорт на CSV
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-
-      {!categoryId ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Изберете категория, за да видите класирането.
-          </CardContent>
-        </Card>
-      ) : active.isLoading ? (
+      {active.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : active.isError ? (
         <Card>
@@ -145,7 +168,7 @@ export function RankingPage() {
       ) : active.data ? (
         <ResultsTable data={active.data} />
       ) : null}
-    </div>
+    </section>
   );
 }
 
