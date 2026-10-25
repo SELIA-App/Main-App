@@ -50,11 +50,18 @@ function setup() {
         turnedInAt: new Date("2026-01-01T00:00:00Z"),
       }),
       registration({ id: "r3", status: "cancelled_by_participant" }),
+      registration({
+        id: "r4",
+        status: "cancelled_by_admin",
+        cancellationReason:
+          "Заменен от Нов Ученик (CODE1) [ref:r1;bus:b1|Bus;group:g1|Group]",
+      }),
     ],
   });
   const profiles = new Map([
     ["sub-r1", profile("sub-r1", "Мария")],
     ["sub-r2", profile("sub-r2", "Иван")],
+    ["sub-r4", profile("sub-r4", "Стар Ученик")],
   ]);
   const score = (registrationId: string, value: number) => ({
     registrationId,
@@ -168,12 +175,25 @@ describe("listParticipantsFn", () => {
 
   test("cancelled rows on request for events:admin", async () => {
     const { participants } = await list(["events:admin"], true);
-    expect(participants.map((row) => row.id)).toEqual(["r1", "r2", "r3"]);
+    expect(participants.map((row) => row.id)).toEqual(["r1", "r2", "r3", "r4"]);
   });
 
   test("cancelled rows are refused to everyone else", async () => {
     await expect(list(["accommodation:admin"], true)).rejects.toThrow(
       CancelledParticipantsAccessError,
+    );
+  });
+
+  test("operational view includes historical substitutions with cancellationReason", async () => {
+    const { participants, historicalSubstitutions } = await list(["accommodation:rooms"]);
+    expect(participants.map((row) => row.id)).toEqual(["r1", "r2"]);
+    expect(historicalSubstitutions?.map((row) => row.id)).toEqual(["r4"]);
+    expect(historicalSubstitutions?.[0]!.basics.name).toBe("Стар Ученик");
+    expect(historicalSubstitutions?.[0]!.accommodation?.cancellationReason).toContain(
+      "[ref:r1;bus:b1|Bus;group:g1|Group]",
+    );
+    expect(historicalSubstitutions?.[0]!.travel?.cancellationReason).toContain(
+      "[ref:r1;bus:b1|Bus;group:g1|Group]",
     );
   });
 });

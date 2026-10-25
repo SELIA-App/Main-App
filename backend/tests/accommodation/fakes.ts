@@ -3,6 +3,7 @@ import type {
   QueryOptions,
   Registration,
 } from "../../src/core";
+import { StudentToStudentSubstitutionStrategy } from "../../src/services/substitution/student-to-student-strategy";
 
 /**
  * In-memory stand-ins for the accommodation repositories.
@@ -23,6 +24,11 @@ function matches(row: Row, constraints: QueryConstraint[] = []): boolean {
   return constraints.every((constraint) => {
     const value = row[constraint.field];
     if (constraint.operator === "eq") return value === constraint.value;
+    if (constraint.operator === "like")
+      return (
+        typeof value === "string" &&
+        value.startsWith(String(constraint.value).replace(/%$/, ""))
+      );
     if (constraint.operator === "in") {
       return (constraint.value as unknown[]).includes(value);
     }
@@ -61,7 +67,9 @@ export function memRepo<T extends Row>(
       return rows.get(id) ?? null;
     },
     async findOne(constraints) {
-      return [...rows.values()].find((row) => matches(row, constraints)) ?? null;
+      return (
+        [...rows.values()].find((row) => matches(row, constraints)) ?? null
+      );
     },
     async getAll(options) {
       return [...rows.values()].filter((row) =>
@@ -105,20 +113,26 @@ export function memRepo<T extends Row>(
  * them. Returned alongside the raw stores so a test can seed and inspect rows
  * directly.
  */
-export function makeAccommodationDeps(seed: {
-  registrations?: Row[];
-  schools?: Row[];
-  hotels?: Row[];
-  eventHotels?: Row[];
-  rooms?: Row[];
-  buses?: Row[];
-  travelGroups?: Row[];
-  placements?: Row[];
-  busAssignments?: Row[];
-  roomAssignments?: Row[];
-  logistics?: Row[];
-  payments?: Row[];
-} = {}) {
+export function makeAccommodationDeps(
+  seed: {
+    registrations?: Row[];
+    schools?: Row[];
+    hotels?: Row[];
+    eventHotels?: Row[];
+    rooms?: Row[];
+    buses?: Row[];
+    travelGroups?: Row[];
+    placements?: Row[];
+    busAssignments?: Row[];
+    roomAssignments?: Row[];
+    logistics?: Row[];
+    payments?: Row[];
+    categories?: Row[];
+    subcategories?: Row[];
+    participants?: Row[];
+    auditLogs?: Row[];
+  } = {},
+) {
   const registrations = memRepo(seed.registrations ?? [], "reg");
   const schools = memRepo(seed.schools ?? [], "school");
   const hotels = memRepo(seed.hotels ?? [], "hotel");
@@ -133,19 +147,29 @@ export function makeAccommodationDeps(seed: {
   const runs = memRepo<Row>([], "run");
   const logistics = memRepo(seed.logistics ?? [], "log");
   const payments = memRepo(seed.payments ?? [], "pay");
+  const categories = memRepo(seed.categories ?? [], "cat");
+  const subcategories = memRepo(seed.subcategories ?? [], "subcat");
+  const participants = memRepo(seed.participants ?? [], "part");
+  const auditLogs = memRepo(seed.auditLogs ?? [], "audit");
 
-  const byField = <T extends Row>(repo: MemRepo<T>, field: string) =>
+  const byField =
+    <T extends Row>(repo: MemRepo<T>, field: string) =>
     async (value: string) =>
       repo.findOne([{ field, operator: "eq", value }]);
-  const listBy = <T extends Row>(repo: MemRepo<T>, field: string) =>
+  const listBy =
+    <T extends Row>(repo: MemRepo<T>, field: string) =>
     async (value: string) =>
       repo.getAll({ constraints: [{ field, operator: "eq", value }] });
-  const listIn = <T extends Row>(repo: MemRepo<T>, field: string) =>
+  const listIn =
+    <T extends Row>(repo: MemRepo<T>, field: string) =>
     async (values: string[]) =>
       values.length === 0
         ? []
-        : repo.getAll({ constraints: [{ field, operator: "in", value: values }] });
-  const deleteIn = <T extends Row>(repo: MemRepo<T>, field: string) =>
+        : repo.getAll({
+            constraints: [{ field, operator: "in", value: values }],
+          });
+  const deleteIn =
+    <T extends Row>(repo: MemRepo<T>, field: string) =>
     async (values: string[]) => {
       for (const row of await listIn(repo, field)(values)) {
         await repo.delete(row.id);
@@ -167,12 +191,52 @@ export function makeAccommodationDeps(seed: {
     runs,
     logistics,
     payments,
+    participants,
+    auditLogs,
   };
 
   const dependencies = {
     registrationRepository: {
       ...registrations,
       listByEvent: listBy(registrations, "eventId"),
+      findBySubjectAndEvent: async (logtoSubject: string, eventId: string) =>
+        registrations.findOne([
+          { field: "eventId", operator: "eq", value: eventId },
+          { field: "logtoSubject", operator: "eq", value: logtoSubject },
+          {
+            field: "status",
+            operator: "in",
+            value: ["confirmed", "waitlisted"],
+          },
+        ]),
+      findAdminCancelledBySubjectAndEvent: async (
+        logtoSubject: string,
+        eventId: string,
+      ) =>
+        registrations.findOne([
+          { field: "eventId", operator: "eq", value: eventId },
+          { field: "logtoSubject", operator: "eq", value: logtoSubject },
+          {
+            field: "status",
+            operator: "eq",
+            value: "cancelled_by_admin",
+          },
+        ]),
+      cancelWithSubstitutionMetadata: async (
+        id: string,
+        data: {
+          cancellationReason: string;
+          cancelledAt: Date;
+          cancelledBySubject: string;
+        },
+      ) => {
+        return registrations.update(id, {
+          status: "cancelled_by_admin",
+          cancellationReason: data.cancellationReason,
+          cancelledAt: data.cancelledAt,
+          cancelledBySubject: data.cancelledBySubject,
+        });
+      },
     },
     schoolRepository: schools,
     hotelRepository: { ...hotels, listAll: () => hotels.getAll() },
@@ -265,15 +329,136 @@ export function makeAccommodationDeps(seed: {
       upsertState: (input: Record<string, unknown>) =>
         payments.upsertOn("registrationId", input),
     },
+    categoryRepository: {
+      ...categories,
+      listByEvent: listBy(categories, "eventId"),
+    },
+    subcategoryRepository: {
+      ...subcategories,
+      listByCategory: listBy(subcategories, "categoryId"),
+    },
+    participantRepository: {
+      ...participants,
+      ensure: async (logtoSubject: string) => {
+        const existing = [...participants.rows.values()].find(
+          (p) => p.logtoSubject === logtoSubject,
+        );
+        if (!existing) {
+          await participants.create({
+            id: logtoSubject,
+            logtoSubject,
+            code: null,
+          });
+        }
+      },
+      ensureCode: async (logtoSubject: string) => {
+        let existing = [...participants.rows.values()].find(
+          (p) => p.logtoSubject === logtoSubject,
+        );
+        if (!existing) {
+          existing = await participants.create({
+            id: logtoSubject,
+            logtoSubject,
+            code: null,
+          });
+        }
+        if (existing.code) return String(existing.code);
+        const newCode = String(10000 + participants.rows.size);
+        existing.code = newCode;
+        return newCode;
+      },
+      findBySubject: async (logtoSubject: string) => {
+        return (
+          [...participants.rows.values()].find(
+            (p) => p.logtoSubject === logtoSubject,
+          ) ?? null
+        );
+      },
+    },
+    auditLogRepository: {
+      ...auditLogs,
+      record: async (entry: Record<string, unknown>) => {
+        return auditLogs.create({
+          ...entry,
+          seq: auditLogs.rows.size + 1,
+          createdAt: new Date(),
+        });
+      },
+      create: async (entry: Record<string, unknown>) => {
+        return auditLogs.create({
+          ...entry,
+          seq: auditLogs.rows.size + 1,
+          createdAt: new Date(),
+        });
+      },
+      list: async (filter: {
+        eventId?: string;
+        actions?: string[];
+        before?: number;
+        limit?: number;
+      }) => {
+        let rows = [...auditLogs.rows.values()];
+        if (filter.eventId) rows = rows.filter((r) => r.eventId === filter.eventId);
+        if (filter.actions)
+          rows = rows.filter((r) =>
+            filter.actions!.includes(`${r.method} ${r.route}`),
+          );
+        if (filter.before)
+          rows = rows.filter((r) => (r.seq as number) < filter.before!);
+        rows.sort((a, b) => (b.seq as number) - (a.seq as number));
+        if (filter.limit) rows = rows.slice(0, filter.limit);
+        return rows;
+      },
+      listActors: async () => [],
+    },
+    unitOfWork: {
+      run: async <T>(work: (scope: unknown) => Promise<T>) => work(dependencies),
+    },
     participantDirectory: {
       findById: async () => null,
+      findByIdFresh: async () => null,
+      lookupByExactIdentifier: async () => null,
+      createUser: async (input: { email: string; phone: string }) => {
+        if (!input.email || !input.phone) {
+          throw new Error("Fake createUser requires email and phone");
+        }
+        return {
+          profile: {
+            id: "new-user",
+            username: null,
+            email: input.email,
+            phone: input.phone,
+            name: "Иван Иванов",
+            givenName: "Иван",
+            middleName: "Петров",
+            familyName: "Иванов",
+            birthdate: "2010-01-01",
+            gender: "male",
+            githubUsername: null,
+            discordId: null,
+            avatar: null,
+            customData: {},
+          },
+          created: true,
+        };
+      },
+      patchById: async () => true,
+      mergeCustomData: async () => true,
       listByScope: async () => [],
-      ensureAllIds: async () => {}
+      listAccounts: async () => [],
+      ensureAllIds: async () => {},
     },
+    loggerService: {
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+      debug: () => {},
+    },
+    substitutionStrategy: new StudentToStudentSubstitutionStrategy(),
   };
 
   // The use-cases are structurally typed; the fakes satisfy the parts they call.
-  return { stores, dependencies: dependencies as never };
+  return { stores, dependencies: dependencies as any };
 }
 
 /** A registration with only the fields the accommodation module reads. */
@@ -302,6 +487,7 @@ export function registration(
     benefactorEik: null,
     benefactorCompanyName: null,
     guardianSubject: overrides.guardianSubject ?? null,
+    attended: false,
     status: overrides.status ?? "confirmed",
     createdAt: new Date(0),
     updatedAt: new Date(0),

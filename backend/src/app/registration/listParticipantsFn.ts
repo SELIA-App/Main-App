@@ -74,25 +74,37 @@ export async function listParticipantsFn(
         new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     );
 
-  const operational =
-    has("travel") || has("accommodation") || has("admin")
-      ? new Map(
-          (
-            await listOperationalParticipantsFn(
-              { eventId: payload.eventId },
-              dependencies,
-            )
-          ).participants.map((row) => [row.registration.id, row]),
-        )
-      : new Map<string, OperationalParticipant>();
+  const hasOperational =
+    has("travel") || has("accommodation") || has("admin");
 
-  const profiles = await loadProfiles(registrations, dependencies);
-  const schools = await loadSchools(registrations, dependencies);
+  const operationalView = hasOperational
+    ? await listOperationalParticipantsFn(
+        { eventId: payload.eventId },
+        dependencies,
+      )
+    : null;
+
+  const operational = new Map<string, OperationalParticipant>();
+  if (operationalView) {
+    for (const row of operationalView.participants) {
+      operational.set(row.registration.id, row);
+    }
+    for (const row of operationalView.historicalSubstitutions) {
+      operational.set(row.registration.id, row);
+    }
+  }
+
+  const historicalRegistrations =
+    operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [];
+
+  const registrationsToLoad = [...registrations, ...historicalRegistrations];
+  const profiles = await loadProfiles(registrationsToLoad, dependencies);
+  const schools = await loadSchools(registrationsToLoad, dependencies);
   const ranks = has("certificates")
     ? await loadRanks(payload.eventId, registrations, dependencies)
     : new Map<string, { rank: number | null; laureate: boolean }>();
 
-  let rows = registrations.map((registration): ParticipantRow => {
+  const buildParticipantRow = (registration: Registration): ParticipantRow => {
     const profile = profiles.get(registration.logtoSubject) ?? null;
     const view = operational.get(registration.id);
     const guardianProfile = registration.guardianSubject
@@ -135,6 +147,7 @@ export async function listParticipantsFn(
         boardedAt: view?.logistics.boardedAt ?? null,
         transportAdvanceStatus: view?.payment.transportAdvanceStatus ?? null,
         transportOnBusStatus: view?.payment.transportOnBusStatus ?? null,
+        cancellationReason: registration.cancellationReason,
       };
     }
     if (has("accommodation")) {
@@ -150,6 +163,7 @@ export async function listParticipantsFn(
         arrivedAt: logistics?.arrivedAt ?? null,
         badgeIssuedAt: logistics?.badgeIssuedAt ?? null,
         arrivalStatus: logistics?.status ?? "not_boarded",
+        cancellationReason: registration.cancellationReason,
       };
     }
     if (has("personal")) {
@@ -206,13 +220,25 @@ export async function listParticipantsFn(
       };
     }
     return row;
-  });
+  };
+
+  let rows = registrations.map(buildParticipantRow);
+  let historicalSubstitutions = historicalRegistrations.map(buildParticipantRow);
 
   if (isBoardingOnly(payload.scopes)) {
     rows = await restrictToEscortedCoach(rows, payload, dependencies);
+    historicalSubstitutions = await restrictToEscortedCoach(
+      historicalSubstitutions,
+      payload,
+      dependencies,
+    );
   }
 
-  return { groups, participants: rows };
+  return {
+    groups,
+    participants: rows,
+    ...(operationalView ? { historicalSubstitutions } : {}),
+  };
 }
 
 /** An escort sees only the passengers of the coach they escort (none without). */

@@ -82,5 +82,13 @@ export function getRegistrationRepository(
       }
       return [...subjects];
     },
+    cancelWithSubstitutionMetadata(id, data) {
+      return base.update(id, {
+        status: "cancelled_by_admin",
+        cancellationReason: data.cancellationReason,
+        cancelledAt: data.cancelledAt,
+        cancelledBySubject: data.cancelledBySubject,
+      });
+    },
   };
 }

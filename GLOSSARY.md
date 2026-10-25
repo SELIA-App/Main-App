@@ -74,6 +74,10 @@ _Avoid_: Admission, arrivals desk, registrar
 The fact that a participant has shown up at the event, recorded once at the Registry.
 _Avoid_: Attended, check-in (as a separate fact)
 
+**Substitution**:
+One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry.
+_Avoid_: Replacement, swap
+
 ## Scoring
 
 **Juror**:

@@ -38,6 +38,31 @@ async function assertRegistrationInEvent(
   }
 }
 
+export class CancelledOperationalRegistrationError extends DomainError {
+  readonly status = 409 as const;
+  constructor() {
+    super("Участникът е анулиран и не може да бъде променян");
+  }
+}
+
+/** Read and subsequent write must share a serializable unit of work. */
+export async function assertActiveRegistrationInEvent(
+  eventId: string,
+  registrationId: string,
+  dependencies: { registrationRepository: RegistrationRepository },
+): Promise<void> {
+  const registration =
+    await dependencies.registrationRepository.get(registrationId);
+  if (!registration || registration.eventId !== eventId)
+    throw new LogisticsRegistrationNotFoundError();
+  if (
+    registration.status === "cancelled_by_admin" ||
+    registration.status === "cancelled_by_participant"
+  ) {
+    throw new CancelledOperationalRegistrationError();
+  }
+}
+
 /**
  * Writes only the fields it is given. Every operational view shares one
  * `participant_logistics` row, so a partial upsert is what keeps the bus staff's

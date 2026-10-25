@@ -80,8 +80,12 @@ function toHotelDto(hotel: {
 export function createAccommodationGateway(api: ApiClient): AccommodationGateway {
   return {
     async listParticipants(eventId) {
-      const { participants } = await fetchParticipantList(api, eventId);
-      return toOperationalView(participants, eventId);
+      const res = await fetchParticipantList(api, eventId);
+      return toOperationalView(
+        res.participants,
+        eventId,
+        res.historicalSubstitutions ?? [],
+      );
     },
     async listHotels() {
       const { hotels } = await unwrap(api.hotels.$get());
@@ -328,6 +332,14 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           json: input,
         }),
       )) as { registration: RegistrationDto; accountCreated: boolean };
+    },
+    async substituteParticipant(eventId, sourceRegistrationId, input) {
+      return (await unwrap(
+        (api.events[":eventId"].participants[":registrationId"] as any).substitute.$post({
+          param: { eventId, registrationId: sourceRegistrationId },
+          json: input,
+        }),
+      )) as any;
     },
     async movePlacement(eventId, travelGroupId, input) {
       await unwrap(

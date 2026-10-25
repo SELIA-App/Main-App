@@ -22,4 +22,13 @@ export interface RegistrationRepository
   listBySubject(logtoSubject: string): Promise<Registration[]>;
   /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
   listSubjectsWithRegistrations(): Promise<string[]>;
+  /** Cancel a registration as part of a substitution, embedding snapshot metadata. */
+  cancelWithSubstitutionMetadata(
+    id: string,
+    data: {
+      cancellationReason: string;
+      cancelledAt: Date;
+      cancelledBySubject: string;
+    },
+  ): Promise<Registration | null>;
 }

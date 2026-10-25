@@ -1,4 +1,5 @@
 import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
+import { substituteParticipantFn } from "../../app/accommodation/substituteParticipantFn";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
 import { Hono } from "hono";
@@ -13,6 +14,10 @@ import {
   setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
+import {
+  substituteParticipantBodySchema,
+  substituteParticipantResponseSchema,
+} from "../openapi/schemas";
 import {
   deskParticipantBodySchema,
   issueBadgeBodySchema,
@@ -184,6 +189,84 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             dependencies,
           );
           return c.json({ logistics });
+        },
+      )
+
+      .post(
+        "/events/:eventId/participants/:registrationId/substitute",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Substitute a participant on the spot at the coach door or registry",
+          description:
+            "Requires any of `logistics:boarding`, `logistics:admin`, `accommodation:arrivals`, `accommodation:admin`, or `events:admin`. " +
+            "Performs an on-the-spot student-to-student substitution: creates or updates a Logto user, cancels source with metadata, " +
+            "and registers replacement with inherited transport/delegation and pinned coach.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Source registration id."),
+          ],
+          responses: {
+            200: jsonResponse(
+              "Substitution result",
+              substituteParticipantResponseSchema,
+            ),
+            400: errors[400]("Invalid profile, age limit or grade bracket"),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+            409: errors[409](
+              "Source already boarded, cancelled, or coach changed",
+            ),
+          },
+        }),
+        requireAnyScope(
+          "logistics:boarding",
+          "logistics:admin",
+          "accommodation:arrivals",
+          "accommodation:admin",
+          "events:admin",
+        ),
+        validateJson(
+          substituteParticipantBodySchema,
+          "Невалидни данни за замяна на участник",
+        ),
+        async (c) => {
+          const body = c.req.valid("json");
+          const principal = c.get("principal");
+          const isLogisticsOnly =
+            principal.scopes.includes("logistics:boarding") &&
+            !principal.scopes.some(
+              (s) =>
+                s === "logistics:admin" ||
+                s.startsWith("accommodation:") ||
+                s.startsWith("events:"),
+            );
+          if (isLogisticsOnly) {
+            await assertEscortsPassengerFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationId: c.req.param("registrationId"),
+                principal,
+              },
+              dependencies,
+            );
+          }
+          const result = await substituteParticipantFn(
+            {
+              eventId: c.req.param("eventId"),
+              sourceRegistrationId: c.req.param("registrationId"),
+              actorSubject: principal.subject,
+              expectedBusId: body.expectedBusId,
+              identifier: body.identifier,
+              profile: body.profile,
+              categoryId: body.categoryId,
+              grade: body.grade,
+              confirmBoarded: body.confirmBoarded,
+            },
+            dependencies,
+          );
+          return c.json(result);
         },
       )
 

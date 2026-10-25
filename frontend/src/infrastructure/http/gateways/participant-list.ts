@@ -88,7 +88,11 @@ function toRegistration(
     handwrittenCertificate: certificates?.handwrittenCertificate ?? false,
     turnedInAt: turnIn?.turnedInAt ?? null,
     status: basics.status,
-    cancellationReason: admin?.cancellationReason ?? null,
+    cancellationReason:
+      admin?.cancellationReason ??
+      accommodation?.cancellationReason ??
+      travel?.cancellationReason ??
+      null,
     cancelledAt: admin?.cancelledAt ?? null,
     cancelledBySubject: admin?.cancelledBySubject ?? null,
     createdAt: admin?.createdAt ?? "",
@@ -121,48 +125,72 @@ export function toEventParticipant(
   };
 }
 
+export function toOperationalParticipant(
+  row: ParticipantRowDto,
+  eventId: string,
+): OperationalParticipantDto {
+  const { travel, accommodation, personal } = row;
+  return {
+    registration: toRegistration(row, eventId),
+    participant: toProfile(row),
+    guardian: travel?.guardian
+      ? {
+          subject: travel.guardian.subject,
+          name: travel.guardian.name,
+          phone: personal?.guardianPhone ?? null,
+        }
+      : null,
+    school: row.basics.school,
+    travelGroup: accommodation?.travelGroup ?? null,
+    hotel: travel?.hotel ?? null,
+    room: accommodation?.room ?? null,
+    bus: travel?.bus ?? null,
+    logistics: {
+      willAttend: accommodation?.willAttend ?? true,
+      boardedAt: travel?.boardedAt ?? null,
+      arrivedAt: accommodation?.arrivedAt ?? null,
+      badgeIssuedAt: accommodation?.badgeIssuedAt ?? null,
+      status:
+        accommodation?.arrivalStatus ??
+        (travel?.boardedAt ? "boarded" : "not_boarded"),
+      callStatus: accommodation?.callStatus ?? "not_called",
+      note: accommodation?.note ?? null,
+    },
+    payment: {
+      accommodationStatus: accommodation?.accommodationStatus ?? null,
+      transportAdvanceStatus: travel?.transportAdvanceStatus ?? null,
+      transportOnBusStatus: travel?.transportOnBusStatus ?? null,
+    },
+  };
+}
+
 /** The shape of the former accommodation projection. */
 export function toOperationalView(
   rows: ParticipantRowDto[],
   eventId: string,
+  historicalRows: ParticipantRowDto[] = [],
 ): OperationalViewDto {
-  const participants = rows.map((row): OperationalParticipantDto => {
-    const { travel, accommodation, personal } = row;
-    return {
-      registration: toRegistration(row, eventId),
-      participant: toProfile(row),
-      guardian: travel?.guardian
-        ? {
-            subject: travel.guardian.subject,
-            name: travel.guardian.name,
-            phone: personal?.guardianPhone ?? null,
-          }
-        : null,
-      school: row.basics.school,
-      travelGroup: accommodation?.travelGroup ?? null,
-      hotel: travel?.hotel ?? null,
-      room: accommodation?.room ?? null,
-      bus: travel?.bus ?? null,
-      logistics: {
-        willAttend: accommodation?.willAttend ?? true,
-        boardedAt: travel?.boardedAt ?? null,
-        arrivedAt: accommodation?.arrivedAt ?? null,
-        badgeIssuedAt: accommodation?.badgeIssuedAt ?? null,
-        status:
-          accommodation?.arrivalStatus ??
-          (travel?.boardedAt ? "boarded" : "not_boarded"),
-        callStatus: accommodation?.callStatus ?? "not_called",
-        note: accommodation?.note ?? null,
-      },
-      payment: {
-        accommodationStatus: accommodation?.accommodationStatus ?? null,
-        transportAdvanceStatus: travel?.transportAdvanceStatus ?? null,
-        transportOnBusStatus: travel?.transportOnBusStatus ?? null,
-      },
-    };
-  });
+  const activeRows: ParticipantRowDto[] = [];
+  const substitutedRows: ParticipantRowDto[] = [...historicalRows];
+
+  for (const row of rows) {
+    if (row.basics.status.startsWith("cancelled")) {
+      substitutedRows.push(row);
+    } else {
+      activeRows.push(row);
+    }
+  }
+
+  const participants = activeRows.map((row) =>
+    toOperationalParticipant(row, eventId),
+  );
+  const historicalSubstitutions = substitutedRows.map((row) =>
+    toOperationalParticipant(row, eventId),
+  );
+
   return {
     participants,
+    historicalSubstitutions,
     totals: {
       total: participants.length,
       willAttend: participants.filter((p) => p.logistics.willAttend).length,

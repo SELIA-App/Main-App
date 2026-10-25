@@ -409,6 +409,7 @@ export const operationalParticipantSchema = z.object({
 /** `OperationalView` — src/app/accommodation/viewFns.ts */
 export const operationalViewSchema = z.object({
   participants: z.array(operationalParticipantSchema),
+  historicalSubstitutions: z.array(operationalParticipantSchema),
   totals: z.object({
     total: z.number().int(),
     willAttend: z.number().int(),
@@ -513,3 +514,46 @@ export const escortCandidateSchema = z.object({
   email: z.string().nullable(),
   username: z.string().nullable(),
 });
+
+/** Substitute participant body schema */
+export const substituteParticipantBodySchema = z.object({
+  expectedBusId: z.uuid(),
+  identifier: z
+    .object({
+      email: z.string().optional(),
+      phone: z.string().optional(),
+    })
+    .refine(
+      (data) => Boolean(data.email?.trim() || data.phone?.trim()),
+      "Въведете поне един идентификатор (имейл или телефон)",
+    ),
+  profile: z.object({
+    givenName: singlePersonNameSchema,
+    middleName: singlePersonNameSchema,
+    familyName: singlePersonNameSchema,
+    birthdate: z.iso
+      .date()
+      .refine(
+        (v) => isBirthdateInRange(v),
+        "Birthdate must be within the last 100 years and not in the future",
+      ),
+    gender: z.enum(["male", "female"]),
+  }),
+  categoryId: z.uuid(),
+  grade: z.number().int().min(1).max(12),
+  confirmBoarded: z.boolean().optional(),
+});
+export type SubstituteParticipantBody = z.infer<
+  typeof substituteParticipantBodySchema
+>;
+
+/** Substitute participant response schema */
+export const substituteParticipantResponseSchema = z.object({
+  replacementRegistrationId: z.string().uuid(),
+  affectedEventHotelIds: z.array(z.string().uuid()),
+  participantCode: z.string(),
+  boardedAt: z.coerce.date(),
+});
+export type SubstituteParticipantResponse = z.infer<
+  typeof substituteParticipantResponseSchema
+>;

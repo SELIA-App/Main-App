@@ -175,6 +175,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "accommodation",
     object: participant,
   },
+  "POST /events/:eventId/participants/:registrationId/substitute": {
+    module: "accommodation",
+    object: participant,
+  },
   "POST /events/:eventId/participants/:registrationId/badge": {
     module: "accommodation",
     object: participant,

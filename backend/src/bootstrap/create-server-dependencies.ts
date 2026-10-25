@@ -33,12 +33,14 @@ import type {
   ScoringChangeNotifier,
   ServiceHost,
   SubcategoryRepository,
+  SubstitutionStrategy,
   TokenVerifier,
   UnitOfWork,
 } from "../core";
 import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
+import { StudentToStudentSubstitutionStrategy } from "../services/substitution/student-to-student-strategy";
 import { createUnitOfWork } from "./create-unit-of-work";
 
 export interface ServerDependencies {
@@ -77,6 +79,7 @@ export interface ServerDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   auditLogRepository: AuditLogRepository;
+  substitutionStrategy: SubstitutionStrategy;
   /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
   scoringRealtime: ScoringChangeNotifier;
 }
@@ -176,6 +179,7 @@ export function createServerDependencies(): ServerDependencies & {
     participantLogisticsRepository,
     participantPaymentRepository,
     auditLogRepository,
+    substitutionStrategy: new StudentToStudentSubstitutionStrategy(),
     scoringRealtime: new ScoringRealtimeHub({
       juryAssignmentRepository,
       registrationRepository,

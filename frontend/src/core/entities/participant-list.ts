@@ -54,6 +54,7 @@ export interface ParticipantRowDto {
     boardedAt: string | null;
     transportAdvanceStatus: PaymentStatus | null;
     transportOnBusStatus: PaymentStatus | null;
+    cancellationReason?: string | null;
   };
   accommodation?: {
     accommodationType: AccommodationType | null;
@@ -66,6 +67,7 @@ export interface ParticipantRowDto {
     arrivedAt: string | null;
     badgeIssuedAt: string | null;
     arrivalStatus: ArrivalStatus;
+    cancellationReason?: string | null;
   };
   personal?: {
     email: string | null;
@@ -108,4 +110,5 @@ export interface ParticipantRowDto {
 export interface ParticipantListDto {
   groups: FieldGroup[];
   participants: ParticipantRowDto[];
+  historicalSubstitutions?: ParticipantRowDto[];
 }

@@ -160,6 +160,139 @@ declare const participationRoleSchema: z.ZodEnum<{
     driver: "driver";
 }>;
 type ParticipationRole = z.infer<typeof participationRoleSchema>;
+declare const registrationDataSchema: z.ZodObject<{
+    code: z.ZodString;
+    logtoSubject: z.ZodString;
+    eventId: z.ZodUUID;
+    participationRole: z.ZodEnum<{
+        student: "student";
+        teacher: "teacher";
+        director: "director";
+        parent: "parent";
+        chaperone: "chaperone";
+        driver: "driver";
+    }>;
+    categoryId: z.ZodNullable<z.ZodUUID>;
+    subcategoryId: z.ZodNullable<z.ZodUUID>;
+    grade: z.ZodNullable<z.ZodNumber>;
+    schoolId: z.ZodNullable<z.ZodUUID>;
+    participantGroupId: z.ZodNullable<z.ZodUUID>;
+    region: z.ZodNullable<z.ZodString>;
+    settlement: z.ZodNullable<z.ZodString>;
+    diet: z.ZodNullable<z.ZodEnum<{
+        omnivore: "omnivore";
+        no_pork: "no_pork";
+        vegetarian: "vegetarian";
+    }>>;
+    tshirtSize: z.ZodNullable<z.ZodEnum<{
+        xs: "xs";
+        s: "s";
+        m: "m";
+        l: "l";
+        xl: "xl";
+        xxl: "xxl";
+    }>>;
+    tshirtGender: z.ZodNullable<z.ZodEnum<{
+        male: "male";
+        female: "female";
+    }>>;
+    guardianType: z.ZodNullable<z.ZodEnum<{
+        teacher: "teacher";
+        parent: "parent";
+        standalone: "standalone";
+        other: "other";
+    }>>;
+    parentName: z.ZodNullable<z.ZodString>;
+    parentPhoneNumber: z.ZodNullable<z.ZodString>;
+    guardianName: z.ZodNullable<z.ZodString>;
+    guardianPhoneNumber: z.ZodNullable<z.ZodString>;
+    guardianSubject: z.ZodNullable<z.ZodString>;
+    transportationType: z.ZodNullable<z.ZodEnum<{
+        personal: "personal";
+        organized_sofia: "organized_sofia";
+        organized_plovdiv: "organized_plovdiv";
+    }>>;
+    transportationOptions: z.ZodNullable<z.ZodRecord<z.ZodUUID, z.ZodString>>;
+    accommodationType: z.ZodNullable<z.ZodEnum<{
+        personal: "personal";
+        organized: "organized";
+    }>>;
+    payment: z.ZodNullable<z.ZodObject<{
+        all: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            payerType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                school: "school";
+                self: "self";
+                company: "company";
+                grant: "grant";
+            }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                "bank-transfer": "bank-transfer";
+                cash: "cash";
+            }>>>;
+            invoiceDetails: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                eik: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                name: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                address: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                vat: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                mol: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>>>;
+        accommodation: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            payerType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                school: "school";
+                self: "self";
+                company: "company";
+                grant: "grant";
+            }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                "bank-transfer": "bank-transfer";
+                cash: "cash";
+            }>>>;
+            invoiceDetails: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                eik: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                name: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                address: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                vat: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                mol: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>>>;
+        transport: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            payerType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                school: "school";
+                self: "self";
+                company: "company";
+                grant: "grant";
+            }>>>;
+            grantSource: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            transactionType: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+                "bank-transfer": "bank-transfer";
+                cash: "cash";
+            }>>>;
+            invoiceDetails: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                eik: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                name: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                address: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                vat: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                mol: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>>>;
+    }, z.core.$strip>>;
+    certificateWritten: z.ZodBoolean;
+    handwrittenCertificate: z.ZodBoolean;
+    turnedInAt: z.ZodNullable<z.ZodDate>;
+    status: z.ZodEnum<{
+        confirmed: "confirmed";
+        waitlisted: "waitlisted";
+        cancelled_by_participant: "cancelled_by_participant";
+        cancelled_by_admin: "cancelled_by_admin";
+    }>;
+    cancellationReason: z.ZodNullable<z.ZodString>;
+    cancelledAt: z.ZodNullable<z.ZodDate>;
+    cancelledBySubject: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type RegistrationData = z.infer<typeof registrationDataSchema>;
 declare const registrationSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -1109,6 +1242,24 @@ declare const createAuditEntryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateAuditEntryInput = z.infer<typeof createAuditEntryInputSchema>;
 
+/** Stage 1 requires the complete participant profile; only parent details wait. */
+declare const substitutionProfileSchema: z.ZodObject<{
+    givenName: z.ZodString;
+    middleName: z.ZodString;
+    familyName: z.ZodString;
+    birthdate: z.ZodISODate;
+    gender: z.ZodEnum<{
+        male: "male";
+        female: "female";
+    }>;
+}, z.core.$strip>;
+type SubstitutionProfile = z.infer<typeof substitutionProfileSchema>;
+declare const substitutionSelectionSchema: z.ZodObject<{
+    categoryId: z.ZodUUID;
+    grade: z.ZodNumber;
+}, z.core.$strip>;
+type SubstitutionSelection = z.infer<typeof substitutionSelectionSchema>;
+
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
@@ -1118,7 +1269,7 @@ type CreateAuditEntryInput = z.infer<typeof createAuditEntryInputSchema>;
  * Field names in constraints/order refer to the ENTITY field names (the same
  * names used on domain entities); the adapter maps them to physical columns.
  */
-type FilterOperator = "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in";
+type FilterOperator = "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "like";
 interface QueryConstraint {
     field: string;
     operator: FilterOperator;
@@ -1386,6 +1537,25 @@ interface AccountCenterDirectory {
     getLinkingOptions(): Promise<AccountLinkingOptions>;
 }
 
+interface SubstitutionInput {
+    source: Registration;
+    replacementSubject: string;
+    participantCode: string;
+    profile: SubstitutionProfile;
+    selection: SubstitutionSelection;
+    category: Category;
+    subcategories: Subcategory[];
+    today?: Date;
+}
+/** Pure policy: no directory calls or database writes. */
+interface SubstitutionStrategy {
+    createRegistration(input: SubstitutionInput): RegistrationData;
+    resolveRoom(sourceGender: string | null, replacementGender: SubstitutionProfile["gender"], sourceRoomId: string | null): {
+        removeSourceAssignment: boolean;
+        replacementRoomId: string | null;
+    };
+}
+
 interface ServiceHost {
     getDatabaseService: () => DatabaseService;
     getLoggerService: () => LoggerService;
@@ -1497,6 +1667,12 @@ interface RegistrationRepository extends GenericRepository<Registration, CreateR
     listBySubject(logtoSubject: string): Promise<Registration[]>;
     /** Distinct Logto subjects referenced by participant or guardian registrations, regardless of status. */
     listSubjectsWithRegistrations(): Promise<string[]>;
+    /** Cancel a registration as part of a substitution, embedding snapshot metadata. */
+    cancelWithSubstitutionMetadata(id: string, data: {
+        cancellationReason: string;
+        cancelledAt: Date;
+        cancelledBySubject: string;
+    }): Promise<Registration | null>;
 }
 
 interface SchoolCity {
@@ -1781,6 +1957,7 @@ interface ServerDependencies {
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
     auditLogRepository: AuditLogRepository;
+    substitutionStrategy: SubstitutionStrategy;
     /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
     scoringRealtime: ScoringChangeNotifier;
 }
@@ -4317,6 +4494,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         boardedAt: string | null;
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        cancellationReason?: string | null | undefined;
                     } | undefined;
                     accommodation?: {
                         accommodationType: "personal" | "organized" | null;
@@ -4336,6 +4514,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         arrivedAt: string | null;
                         badgeIssuedAt: string | null;
                         arrivalStatus: "not_boarded" | "boarded" | "arrived" | "not_coming";
+                        cancellationReason?: string | null | undefined;
                     } | undefined;
                     personal?: {
                         email: string | null;
@@ -4413,6 +4592,146 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         updatedAt: string;
                     } | undefined;
                 }[];
+                historicalSubstitutions?: {
+                    id: string;
+                    basics: {
+                        code: string;
+                        name: string | null;
+                        givenName: string | null;
+                        middleName: string | null;
+                        familyName: string | null;
+                        participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
+                        school: {
+                            id: string;
+                            name: string;
+                            settlement: string;
+                        } | null;
+                        settlement: string | null;
+                        grade: number | null;
+                        categoryId: string | null;
+                        subcategoryId: string | null;
+                        status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
+                    };
+                    travel?: {
+                        phone: string | null;
+                        guardian: {
+                            subject: string;
+                            name: string | null;
+                        } | null;
+                        transportationType: "personal" | "organized_sofia" | "organized_plovdiv" | null;
+                        transportationOptions: {
+                            [x: string]: string;
+                        } | null;
+                        hotel: {
+                            eventHotelId: string;
+                            hotelId: string;
+                            name: string;
+                        } | null;
+                        bus: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        boardedAt: string | null;
+                        transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        cancellationReason?: string | null | undefined;
+                    } | undefined;
+                    accommodation?: {
+                        accommodationType: "personal" | "organized" | null;
+                        travelGroup: {
+                            id: string;
+                            name: string;
+                            manual: boolean;
+                        } | null;
+                        room: {
+                            id: string;
+                            label: string;
+                        } | null;
+                        accommodationStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        willAttend: boolean;
+                        callStatus: "not_called" | "call_again" | "called";
+                        note: string | null;
+                        arrivedAt: string | null;
+                        badgeIssuedAt: string | null;
+                        arrivalStatus: "not_boarded" | "boarded" | "arrived" | "not_coming";
+                        cancellationReason?: string | null | undefined;
+                    } | undefined;
+                    personal?: {
+                        email: string | null;
+                        username: string | null;
+                        birthdate: string | null;
+                        gender: string | null;
+                        diet: "omnivore" | "no_pork" | "vegetarian" | null;
+                        tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
+                        tshirtGender: "male" | "female" | null;
+                        guardianType: "teacher" | "parent" | "standalone" | "other" | null;
+                        guardianName: string | null;
+                        guardianPhoneNumber: string | null;
+                        guardianPhone: string | null;
+                        payment: {
+                            all?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                            accommodation?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                            transport?: {
+                                payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                                grantSource?: string | null | undefined;
+                                transactionType?: "bank-transfer" | "cash" | null | undefined;
+                                invoiceDetails?: {
+                                    eik?: string | null | undefined;
+                                    name?: string | null | undefined;
+                                    address?: string | null | undefined;
+                                    vat?: string | null | undefined;
+                                    mol?: string | null | undefined;
+                                } | null | undefined;
+                            } | null | undefined;
+                        } | null;
+                        region: string | null;
+                        parentName: string | null;
+                        parentPhoneNumber: string | null;
+                        teacherSubject: string | null;
+                    } | undefined;
+                    certificates?: {
+                        certificateWritten: boolean;
+                        handwrittenCertificate: boolean;
+                        rank: number | null;
+                        laureate: boolean;
+                    } | undefined;
+                    turnIn?: {
+                        turnedInAt: string | null;
+                    } | undefined;
+                    admin?: {
+                        logtoSubject: string;
+                        attended: boolean;
+                        participantGroupId: string | null;
+                        cancellationReason: string | null;
+                        cancelledAt: string | null;
+                        cancelledBySubject: string | null;
+                        cancelledByName: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    } | undefined;
+                }[] | undefined;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -7504,6 +7823,44 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     callStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/substitute": {
+        $post: {
+            input: {
+                json: {
+                    expectedBusId: string;
+                    identifier: {
+                        email?: string | undefined;
+                        phone?: string | undefined;
+                    };
+                    profile: {
+                        givenName: string;
+                        middleName: string;
+                        familyName: string;
+                        birthdate: string;
+                        gender: "male" | "female";
+                    };
+                    categoryId: string;
+                    grade: number;
+                    confirmBoarded?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                replacementRegistrationId: string;
+                affectedEventHotelIds: string[];
+                participantCode: string;
+                boardedAt: string;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

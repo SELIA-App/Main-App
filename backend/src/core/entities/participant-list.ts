@@ -126,6 +126,7 @@ export const participantTravelSchema = z.object({
   transportAdvanceStatus: paymentStatusSchema.nullable(),
   /** Transport paid on the bus. */
   transportOnBusStatus: paymentStatusSchema.nullable(),
+  cancellationReason: z.string().nullable().optional(),
 });
 
 export const participantAccommodationSchema = z.object({
@@ -141,6 +142,7 @@ export const participantAccommodationSchema = z.object({
   arrivedAt: z.date().nullable(),
   badgeIssuedAt: z.date().nullable(),
   arrivalStatus: arrivalStatusSchema,
+  cancellationReason: z.string().nullable().optional(),
 });
 
 export const participantPersonalSchema = z.object({
@@ -210,6 +212,7 @@ export const participantListSchema = z.object({
   /** The groups every row carries for this caller. */
   groups: z.array(fieldGroupSchema),
   participants: z.array(participantRowSchema),
+  historicalSubstitutions: z.array(participantRowSchema).optional(),
 });
 export type ParticipantList = z.infer<typeof participantListSchema>;
 
