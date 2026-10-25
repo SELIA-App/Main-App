@@ -329,10 +329,18 @@ export function OpsTable<T>({
   });
 
   const tableRows = table.getRowModel().rows;
+  /**
+   * Measured heights are cached per row, not per position. Rows vary in
+   * height (two-line cells), and keyed by index a sort kept each position's
+   * old height: a reused row element doesn't resize, so it was never
+   * re-measured, and taller rows overlapped the next one's border.
+   */
+  const getItemKey = (index: number) => tableRows[index]?.id ?? index;
 
   const virtualizer = useVirtualizer({
     count: tableRows.length,
     getScrollElement: () => scrollElement.current,
+    getItemKey,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
   });
@@ -350,6 +358,7 @@ export function OpsTable<T>({
    */
   const cardVirtualizer = useWindowVirtualizer({
     count: tableRows.length,
+    getItemKey,
     estimateSize: () =>
       CARD_CHROME + Math.max(0, columns.length - 1) * CARD_FIELD_HEIGHT,
     overscan: 4,
