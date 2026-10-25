@@ -10,6 +10,7 @@ import {
   type EventTypeRepository,
   type PhaseRepository,
   type RoomRepository,
+  type ScoreRepository,
   type SubcategoryRepository,
 } from "../../core";
 import { copyEventHotelsFn } from "../accommodation/copyEventHotelsFn";
@@ -48,6 +49,7 @@ interface Dependencies {
   phaseRepository: PhaseRepository;
   criterionRepository: CriterionRepository;
   eventScoringConfigRepository: EventScoringConfigRepository;
+  scoreRepository: ScoreRepository;
 }
 
 /**

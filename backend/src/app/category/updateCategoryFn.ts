@@ -29,13 +29,16 @@ export async function updateCategoryFn(
   const current = await categoryRepository.get(payload.id);
   if (!current) return null;
 
-  const criteria = await syncCriteriaFn({
-    eventId: current.eventId,
-    categoryId: current.id,
-    criteria: payload.input.criteria
-  }, dependencies);
+  const { criteria: criteriaInput, ...fields } = payload.input;
+  const criteria = criteriaInput
+    ? await syncCriteriaFn({
+        eventId: current.eventId,
+        categoryId: current.id,
+        criteria: criteriaInput,
+      }, dependencies)
+    : await dependencies.criterionRepository.listByEventCategory(current.eventId, current.id);
 
-  const patch: Partial<Category> = { ...payload.input };
+  const patch: Partial<Category> = { ...fields };
 
   // Slugs aren't user-editable: regenerate from the name when it changes,
   // unique within the same owner (type or event), excluding this category.

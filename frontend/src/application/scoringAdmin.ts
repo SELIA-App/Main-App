@@ -3,6 +3,7 @@ import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
   ImportAutomaticScoresInput,
+  ScoreCriterion,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
 } from "@/core/entities";
@@ -63,6 +64,22 @@ export function useUpsertScoringConfig(eventId: string) {
       gateways.scoringAdmin.upsertConfig(eventId, input),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.scoringConfigs(eventId) }),
+  });
+}
+
+// ---- Criteria ----
+
+export function useSetCategoryCriteria(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      categoryId,
+      criteria,
+    }: {
+      categoryId: string;
+      criteria: ScoreCriterion[];
+    }) => gateways.scoringAdmin.setCriteria(eventId, categoryId, criteria),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.categories(eventId) }),
   });
 }
 

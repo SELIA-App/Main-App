@@ -76,6 +76,17 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
       );
     },
 
+    async setCriteria(eventId, categoryId, criteria) {
+      return (
+        await unwrap(
+          api.events[":eventId"].categories[":categoryId"].criteria.$put({
+            param: { eventId, categoryId },
+            json: { criteria },
+          }),
+        )
+      ).criteria;
+    },
+
     async copyFrom(eventId, sourceEventId) {
       return (
         await unwrap(

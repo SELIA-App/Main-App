@@ -1,9 +1,10 @@
-import type {
-  CategoryRepository,
-  Criterion,
-  CriterionRepository,
-  ScoreCriterion,
-  ScoreRepository,
+import {
+  DomainError,
+  type CategoryRepository,
+  type Criterion,
+  type CriterionRepository,
+  type ScoreCriterion,
+  type ScoreRepository,
 } from "../../core";
 import { CriterionHasScoresError } from "./criteriaFns";
 
@@ -87,4 +88,37 @@ export async function syncCriteriaFn(
   }
 
   return criterionRepository.listByEventCategory(eventId, categoryId);
+}
+
+export class EventCategoryNotFoundError extends DomainError {
+  readonly status = 404 as const;
+
+  constructor() {
+    super("Категорията не е намерена в това събитие");
+  }
+}
+
+/**
+ * Replaces an event category's criteria with `criteria` (in order). Rows are
+ * kept by label, so scores survive a reorder or an auto/jury flip; see
+ * {@link syncCriteriaFn}.
+ */
+export async function setEventCategoryCriteriaFn(
+  payload: { eventId: string; categoryId: string; criteria: ScoreCriterion[] },
+  dependencies: {
+    categoryRepository: CategoryRepository;
+    criterionRepository: CriterionRepository;
+    scoreRepository: ScoreRepository;
+  },
+): Promise<ScoreCriterion[]> {
+  const category = await dependencies.categoryRepository.get(payload.categoryId);
+  if (!category || category.eventId !== payload.eventId) {
+    throw new EventCategoryNotFoundError();
+  }
+  const criteria = await syncCriteriaFn(payload, dependencies);
+  return criteria.map((c) => ({
+    label: c.name,
+    maxPoints: c.maxPoints,
+    computed: c.isAutomatic,
+  }));
 }

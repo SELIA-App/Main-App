@@ -498,7 +498,20 @@ remapping the new event-hotel ids — and only onto an event with no hotels yet
 (otherwise 409), so a copy never merges into an existing setup. It
 copies configuration only: group placements, room occupants, payments and other
 operational state start empty. The scoring setup can likewise be cloned at
-creation (`copyScoringFromEventId`) — from a different event than the hotels.
+creation (`copyScoringFromEventId`) — from a different event than the hotels —
+or later by a scoring admin with
+`POST /events/:eventId/scoring/copy-from/:sourceEventId` (`copyScoringConfigFn`).
+Each event owns its categories and grade groups, so the copy matches them by
+slug (then name) and grade groups by name; phases are matched by slug and
+updated, the matched categories' criteria are replaced and their settings
+upserted. Source categories with no match are reported back as skipped. The
+copy is refused with 409 once the target event has any score, since replacing
+criteria would drop them.
+
+An event category's criteria are edited only from the scoring setup
+(`PUT /events/:eventId/categories/:categoryId/criteria`, `scoring:admin`); the
+events module's `PATCH /categories/:id` leaves them unchanged unless `criteria`
+is sent (the event-type templates still send them).
 
 The placement engine itself (`app/accommodation/computePlacement.ts`) and the
 group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no

@@ -21,6 +21,7 @@ import type {
   PhaseRepository,
   Room,
   RoomRepository,
+  ScoreRepository,
   Subcategory,
   SubcategoryRepository,
 } from "../../src/core";
@@ -34,6 +35,7 @@ const noScoringCopy = {
     listByEventCategory: async () => [] as any
   } as any as CriterionRepository,
   eventScoringConfigRepository: {} as EventScoringConfigRepository,
+  scoreRepository: {} as ScoreRepository,
 };
 
 const configuredEvent = {
@@ -618,13 +620,20 @@ describe("createEventFn — copying from chosen events", () => {
       },
       {
         ...noCategories,
+        categoryRepository: {
+          listByEventType: async () => [],
+          listByEvent: async () => [],
+        } as unknown as CategoryRepository,
         eventRepository: eventRepositoryWith(configuredEvent, scoringSource),
         eventHotelRepository: {} as EventHotelRepository,
         roomRepository: {} as RoomRepository,
+        scoreRepository: {} as ScoreRepository,
         phaseRepository: {
           listByEvent: async (eventId: string) => {
             listedPhasesFor.push(eventId);
-            return [{ id: "phase-1", slug: "final", name: "Финал", order: 1 }] as Phase[];
+            return eventId === scoringSource.id
+              ? ([{ id: "phase-1", slug: "final", name: "Финал", order: 1 }] as Phase[])
+              : [];
           },
           create: async (input: Record<string, unknown>) => {
             createdPhases.push(input);
@@ -640,7 +649,7 @@ describe("createEventFn — copying from chosen events", () => {
       },
     );
 
-    expect(listedPhasesFor).toEqual([scoringSource.id]);
+    expect(listedPhasesFor).toEqual([scoringSource.id, "new-event"]);
     expect(createdPhases).toEqual([
       { eventId: "new-event", slug: "final", name: "Финал", order: 1 },
     ]);

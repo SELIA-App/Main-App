@@ -2874,12 +2874,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    criteria: {
+                    name?: string | undefined;
+                    criteria?: {
                         label: string;
                         maxPoints: number;
                         computed: boolean;
-                    }[];
-                    name?: string | undefined;
+                    }[] | undefined;
                 };
             } & {
                 param: {
@@ -2894,12 +2894,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
-                    criteria: {
+                    name?: string | undefined;
+                    criteria?: {
                         label: string;
                         maxPoints: number;
                         computed: boolean;
-                    }[];
-                    name?: string | undefined;
+                    }[] | undefined;
                 };
             } & {
                 param: {
@@ -5608,6 +5608,35 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/categories/:categoryId/criteria": {
+        $put: {
+            input: {
+                json: {
+                    criteria: {
+                        label: string;
+                        maxPoints: number;
+                        computed: boolean;
+                    }[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    categoryId: string;
+                };
+            };
+            output: {
+                criteria: {
+                    label: string;
+                    maxPoints: number;
+                    computed: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/scoring-config": {
         $get: {
             input: {
@@ -5748,6 +5777,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     phases: number;
                     criteria: number;
                     configs: number;
+                    skippedCategories: string[];
                 };
             };
             outputFormat: "json";

@@ -56,6 +56,11 @@ export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 /** Update-category request body (partial). Slug is regenerated from the name. */
 export const updateCategoryBodySchema = z.object({
   name: z.string().min(1).optional(),
-  criteria: criteriaSchema
+  /** Omitted = criteria unchanged. */
+  criteria: criteriaSchema.optional(),
 });
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBodySchema>;
+
+/** Body of `PUT /events/:eventId/categories/:categoryId/criteria`. */
+export const setCategoryCriteriaBodySchema = z.object({ criteria: criteriaSchema });
+export type SetCategoryCriteriaBody = z.infer<typeof setCategoryCriteriaBodySchema>;

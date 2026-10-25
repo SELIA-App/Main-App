@@ -24,6 +24,7 @@ import {
   removeJuryAssignmentFn,
 } from "../../app/scoring/juryFns";
 import { copyScoringConfigFn } from "../../app/scoring/copyScoringConfigFn";
+import { setEventCategoryCriteriaFn } from "../../app/scoring/syncCriteria";
 import { listJudgesFn } from "../../app/scoring/listJudgesFn";
 import {
   assignRegistrationToGroupFn,
@@ -38,6 +39,7 @@ import {
   createJuryAssignmentBodySchema,
   createParticipantGroupBodySchema,
   createPhaseBodySchema,
+  criteriaSchema,
   criterionSchema,
   eventScoringConfigSchema,
   juryAssignmentSchema,
@@ -46,6 +48,7 @@ import {
   phaseSchema,
   setCurrentPhaseBodySchema,
   registrationSchema,
+  setCategoryCriteriaBodySchema,
   updateCriterionBodySchema,
   updatePhaseBodySchema,
   upsertEventScoringConfigBodySchema,
@@ -366,6 +369,42 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         },
       )
 
+      .put(
+        "/events/:eventId/categories/:categoryId/criteria",
+        describeRoute({
+          tags: [T],
+          summary: "Replace a category's criteria",
+          description: `Sets the category's criteria in the given order. Criteria are kept by label, so their scores survive a reorder; changing the points of, or removing, a scored criterion is rejected. ${adminScope}`,
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("categoryId", "Category id (owned by the event)."),
+          ],
+          responses: {
+            200: envelope("Saved criteria", "criteria", criteriaSchema),
+            400: errors[400](),
+            ...authErrors,
+            404: errors[404]("Category"),
+            409: errors[409]("Критерият има въведени оценки"),
+          },
+        }),
+        admin,
+        validateJson(setCategoryCriteriaBodySchema, "Невалидни критерии"),
+        async (c) => {
+          const criteria = await dependencies.unitOfWork.run((scope) =>
+            setEventCategoryCriteriaFn(
+              {
+                eventId: c.req.param("eventId"),
+                categoryId: c.req.param("categoryId"),
+                criteria: c.req.valid("json").criteria,
+              },
+              scope,
+            ),
+          );
+          return c.json({ criteria });
+        },
+      )
+
       // --- Scoring config (per scope) ------------------------------------------
       .get(
         "/events/:eventId/scoring-config",
@@ -504,7 +543,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Copy scoring config from another event",
-          description: `Clones phases, criteria, and per-scope config onto this event. ${adminScope}`,
+          description: `Copies phases, criteria and per-scope config onto this event, matching categories by slug or name. Allowed only while the event has no scores. ${adminScope}`,
           security: bearer,
           parameters: [
             pathParam("eventId", "Target event id."),
@@ -517,6 +556,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
               copyScoringConfigResultSchema,
             ),
             ...authErrors,
+            409: errors[409]("В събитието вече има оценки"),
           },
         }),
         admin,

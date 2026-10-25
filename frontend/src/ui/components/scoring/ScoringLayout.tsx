@@ -84,15 +84,15 @@ const NAV: {
     visible: canManageCertificates,
   },
   {
-    to: "/scoring/$eventSlug/setup",
-    label: "Настройка",
-    icon: SlidersHorizontal,
-    visible: isScoringAdmin,
-  },
-  {
     to: "/scoring/$eventSlug/jury",
     label: "Жури",
     icon: ListOrdered,
+    visible: isScoringAdmin,
+  },
+  {
+    to: "/scoring/$eventSlug/setup",
+    label: "Настройка",
+    icon: SlidersHorizontal,
     visible: isScoringAdmin,
   },
 ];

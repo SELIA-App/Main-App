@@ -463,6 +463,7 @@ export const copyScoringConfigResultSchema = z.object({
   phases: z.number().int().nonnegative(),
   criteria: z.number().int().nonnegative(),
   configs: z.number().int().nonnegative(),
+  skippedCategories: z.array(z.string()),
 });
 
 /** `CopyEventHotelsResult` — src/app/accommodation/copyEventHotelsFn.ts */

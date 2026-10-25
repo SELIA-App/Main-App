@@ -8,6 +8,7 @@ import type {
   JuryAssignmentDto,
   ParticipantGroupDto,
   PhaseDto,
+  ScoreCriterion,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
 } from "../../entities";
@@ -37,11 +38,27 @@ export interface ScoringAdminGateway {
   /** The event's current scoring phase (`null`: no phase). */
   setCurrentPhase(eventId: string, phaseId: string | null): Promise<void>;
 
-  /** Clone another event's phases, criteria and per-scope config into this one. */
+  /** Replace an event category's criteria (in order); returns the saved list. */
+  setCriteria(
+    eventId: string,
+    categoryId: string,
+    criteria: ScoreCriterion[],
+  ): Promise<ScoreCriterion[]>;
+
+  /**
+   * Copy another event's phases, criteria and per-scope config onto this one,
+   * matching categories by slug or name. Refused once this event has scores.
+   */
   copyFrom(
     eventId: string,
     sourceEventId: string,
-  ): Promise<{ phases: number; criteria: number; configs: number }>;
+  ): Promise<{
+    phases: number;
+    criteria: number;
+    configs: number;
+    /** Source categories this event has no match for. */
+    skippedCategories: string[];
+  }>;
 
   listGroups(eventId: string, categoryId: string): Promise<ParticipantGroupDto[]>;
   createGroup(

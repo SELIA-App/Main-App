@@ -93,6 +93,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "DELETE /phases/:id": "Изтриване на етап",
   "POST /events/:eventId/criteria": "Създаване на критерий за оценяване",
   "PATCH /criteria/:id": "Редактиране на критерий за оценяване",
+  "PUT /events/:eventId/categories/:categoryId/criteria": "Промяна на критериите за оценяване на категория",
   "DELETE /criteria/:id": "Изтриване на критерий за оценяване",
   "PUT /events/:eventId/scoring-config": "Настройка на правила за оценяване",
   "POST /events/:eventId/jury": "Разпределяне на член на журито",
