@@ -27,7 +27,8 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
+import { ScoringTabsList, ScoringTabsTrigger } from "@/ui/components/scoring/ScoringTabs";
+import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 const errMessage = (e: unknown) =>
@@ -110,13 +111,13 @@ export function GroupsPage() {
             setName("");
           }}
         >
-          <TabsList className="h-auto flex-wrap justify-start">
+          <ScoringTabsList>
             {tabs.map((c) => (
-              <TabsTrigger key={c.id} value={c.id}>
+              <ScoringTabsTrigger key={c.id} value={c.id}>
                 {c.name}
-              </TabsTrigger>
+              </ScoringTabsTrigger>
             ))}
-          </TabsList>
+          </ScoringTabsList>
         </Tabs>
       ) : (
         <h2 className="text-base font-semibold">{tabs[0]!.name}</h2>
