@@ -162,7 +162,7 @@ export function ScoringBoardTable({
             ref={searchRef}
             type="search"
             placeholder="Търсене по код или име (Ctrl/⌘+F)"
-            className="pl-8"
+            className="bg-card pl-8"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -190,7 +190,7 @@ export function ScoringBoardTable({
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-md border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
