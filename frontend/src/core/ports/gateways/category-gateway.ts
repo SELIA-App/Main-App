@@ -2,11 +2,12 @@ import type { CategoryDto, ScoreCriterion, SubcategoryDto } from "../../entities
 
 export interface CreateCategoryInput {
   name: string;
-  criteria: ScoreCriterion[];
+  criteria?: ScoreCriterion[];
 }
 export interface UpdateCategoryInput {
   name?: string;
-  criteria: ScoreCriterion[];
+  /** Omitted = criteria unchanged. */
+  criteria?: ScoreCriterion[];
 }
 
 export interface CreateSubcategoryInput {

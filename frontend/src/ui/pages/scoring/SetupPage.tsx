@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { Trash2, Upload } from "lucide-react";
+import { ChevronRight, Plus, Save, Trash2, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   useAdminEvents,
@@ -12,11 +11,18 @@ import {
   useDeletePhase,
   usePhases,
   useScoringConfigs,
+  useSetCategoryCriteria,
   useSetCurrentPhase,
   useUpdatePhase,
   useUpsertScoringConfig,
 } from "@/application/scoringAdmin";
-import type { CategoryDto, EventScoringConfigDto } from "@/core/entities";
+import type {
+  CategoryDto,
+  EventScoringConfigDto,
+  ScoreCriterion,
+} from "@/core/entities";
+import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { ImportScoresDialog } from "@/ui/components/admin/ImportScoresDialog";
 import { Badge } from "@/ui/components/ui/badge";
@@ -47,7 +53,6 @@ const ALL_PHASES = "__all_phases__";
 export function SetupPage() {
   const { eventId, event, isLoading: eventLoading } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
-  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
   const [importOpen, setImportOpen] = useState(false);
 
   return (
@@ -77,7 +82,7 @@ export function SetupPage() {
 
       <ConfigCard
         eventId={eventId}
-        scored={scored}
+        categories={categories.data ?? []}
         loading={categories.isLoading}
       />
       <CurrentPhaseCard
@@ -87,7 +92,6 @@ export function SetupPage() {
       />
       <PhasesCard eventId={eventId} />
       <CopyCard eventId={eventId} />
-      <CriteriaSummaryCard scored={scored} loading={categories.isLoading} />
     </div>
   );
 }
@@ -98,15 +102,27 @@ function CopyCard({ eventId }: { eventId: string }) {
   const events = useAdminEvents();
   const copy = useCopyScoringSetup(eventId);
   const [sourceId, setSourceId] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const others = (events.data ?? []).filter((e) => e.id !== eventId);
+  const sourceName = others.find((e) => e.id === sourceId)?.name;
 
   const onCopy = () =>
     copy.mutate(sourceId, {
-      onSuccess: (copied) =>
+      onSuccess: (copied) => {
+        setConfirming(false);
         toast.success(
           `Копирани: ${copied.phases} етапа, ${copied.criteria} критерия, ${copied.configs} настройки`,
-        ),
-      onError: (e) => toast.error(errMessage(e)),
+          copied.skippedCategories.length
+            ? {
+                description: `Пропуснати категории без съвпадение: ${copied.skippedCategories.join(", ")}`,
+              }
+            : undefined,
+        );
+      },
+      onError: (e) => {
+        setConfirming(false);
+        toast.error(errMessage(e));
+      },
     });
 
   return (
@@ -114,8 +130,9 @@ function CopyCard({ eventId }: { eventId: string }) {
       <CardHeader>
         <CardTitle className="text-base">Копиране от друго събитие</CardTitle>
         <CardDescription>
-          Копира етапите, критериите и настройките на категориите на избраното
-          събитие в това.
+          Копира етапите, критериите и настройките на категориите от избраното
+          събитие. Категориите се свързват по име, а критериите им тук се
+          заменят. Възможно е, докато в това събитие няма въведени оценки.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-3">
@@ -135,11 +152,20 @@ function CopyCard({ eventId }: { eventId: string }) {
           type="button"
           variant="outline"
           disabled={!sourceId || !eventId || copy.isPending}
-          onClick={onCopy}
+          onClick={() => setConfirming(true)}
         >
           Копирай
         </Button>
       </CardContent>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Копиране от „${sourceName ?? ""}“?`}
+        description="Критериите и настройките на съвпадащите категории ще бъдат заменени с тези от избраното събитие."
+        confirmLabel="Копирай"
+        loading={copy.isPending}
+        onConfirm={onCopy}
+      />
     </Card>
   );
 }
@@ -201,15 +227,18 @@ function CurrentPhaseCard({
   );
 }
 
-// ---- Per-category settings (pointStep / maxExaminers / topN) ----
+// ---- Per-category settings and criteria ----
+
+const ROW_GRID =
+  "grid grid-cols-[1.75rem_minmax(0,1fr)_7rem_8rem_7rem_4.5rem] items-center gap-3";
 
 function ConfigCard({
   eventId,
-  scored,
+  categories,
   loading,
 }: {
   eventId: string;
-  scored: CategoryDto[];
+  categories: CategoryDto[];
   loading: boolean;
 }) {
   const configs = useScoringConfigs(eventId || undefined);
@@ -221,26 +250,33 @@ function ConfigCard({
         <CardDescription>
           „Оценители на участник“ е колко членове на журито оценяват всеки
           участник. След като толкова приключат оценяването му, участникът се
-          заключва за останалите. 0 означава без ограничение.
+          заключва за останалите. 0 означава без ограничение. Разгънете
+          категорията, за да редактирате критериите ѝ.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {loading || configs.isLoading ? (
           <Skeleton className="m-6 h-24" />
-        ) : scored.length === 0 ? (
+        ) : categories.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-            Все още няма категории с оценяване в това събитие.
+            Все още няма категории в това събитие.
           </p>
         ) : (
           <div className="divide-y">
-            <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-2 text-xs font-medium text-muted-foreground">
+            <div
+              className={cn(
+                ROW_GRID,
+                "px-6 py-2 text-xs font-medium text-muted-foreground",
+              )}
+            >
+              <span />
               <span>Категория</span>
               <span className="text-right">Стъпка на оценката</span>
               <span className="text-right">Оценители на участник</span>
               <span className="text-right">Топ класирани</span>
               <span />
             </div>
-            {scored.map((c) => (
+            {categories.map((c) => (
               <CategoryConfigRow
                 key={c.id}
                 eventId={eventId}
@@ -258,6 +294,71 @@ function ConfigCard({
   );
 }
 
+interface ConfigDraft {
+  pointStep: string;
+  maxExaminers: string;
+  topN: string;
+}
+
+interface CriterionDraft {
+  /** Stable React key; criteria have no id on the wire. */
+  key: number;
+  label: string;
+  maxPoints: string;
+  computed: boolean;
+}
+
+let criterionKey = 0;
+
+function toConfigDraft(config: EventScoringConfigDto | undefined): ConfigDraft {
+  return {
+    pointStep: String(config?.pointStep ?? 0.5),
+    maxExaminers: String(config?.maxExaminers ?? 2),
+    topN: config?.topN != null ? String(config.topN) : "",
+  };
+}
+
+function toCriteriaDraft(criteria: ScoreCriterion[]): CriterionDraft[] {
+  return criteria.map((c) => ({
+    key: ++criterionKey,
+    label: c.label,
+    maxPoints: String(c.maxPoints),
+    computed: c.computed,
+  }));
+}
+
+function parseConfig(draft: ConfigDraft) {
+  return {
+    pointStep: Number(draft.pointStep),
+    maxExaminers: Number(draft.maxExaminers),
+    topN: draft.topN.trim() === "" ? null : Number(draft.topN),
+  };
+}
+
+function parseCriteria(draft: CriterionDraft[]): ScoreCriterion[] {
+  return draft.map((c) => ({
+    label: c.label.trim(),
+    maxPoints: Number(c.maxPoints),
+    computed: c.computed,
+  }));
+}
+
+function sameJson(a: unknown, b: unknown) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Why the criteria can't be saved, or null. */
+function criteriaProblem(criteria: ScoreCriterion[]): string | null {
+  if (criteria.some((c) => !c.label)) return "Всеки критерий трябва да има име.";
+  if (new Set(criteria.map((c) => c.label)).size !== criteria.length) {
+    return "Имената на критериите трябва да са различни.";
+  }
+  if (criteria.some((c) => !Number.isFinite(c.maxPoints) || c.maxPoints < 0)) {
+    return "Максималните точки трябва да са число ≥ 0.";
+  }
+  return null;
+}
+
 function CategoryConfigRow({
   eventId,
   category,
@@ -268,59 +369,244 @@ function CategoryConfigRow({
   config: EventScoringConfigDto | undefined;
 }) {
   const upsert = useUpsertScoringConfig(eventId);
-  const [pointStep, setPointStep] = useState(String(config?.pointStep ?? 0.5));
-  const [maxExaminers, setMaxExaminers] = useState(
-    String(config?.maxExaminers ?? 2),
-  );
-  const [topN, setTopN] = useState(
-    config?.topN != null ? String(config.topN) : "",
+  const setCriteria = useSetCategoryCriteria(eventId);
+  const [open, setOpen] = useState(false);
+  const [configDraft, setConfigDraft] = useState(() => toConfigDraft(config));
+  const [criteriaDraft, setCriteriaDraft] = useState(() =>
+    toCriteriaDraft(category.criteria ?? []),
   );
 
-  const onSave = () => {
-    upsert.mutate(
-      {
-        categoryId: category.id,
-        subcategoryId: null,
-        pointStep: Number(pointStep),
-        maxExaminers: Number(maxExaminers),
-        topN: topN.trim() === "" ? null : Number(topN),
-      },
-      {
-        onSuccess: () => toast.success(`Настройките за „${category.name}“ са запазени`),
-        onError: (e) => toast.error(errMessage(e)),
-      },
+  const savedConfig = parseConfig(toConfigDraft(config));
+  const draftConfig = parseConfig(configDraft);
+  const savedCriteria = category.criteria ?? [];
+  const draftCriteria = parseCriteria(criteriaDraft);
+  const configDirty = !sameJson(savedConfig, draftConfig);
+  const criteriaDirty = !sameJson(
+    parseCriteria(toCriteriaDraft(savedCriteria)),
+    draftCriteria,
+  );
+  const dirty = configDirty || criteriaDirty;
+  const problem = criteriaProblem(draftCriteria);
+  const pending = upsert.isPending || setCriteria.isPending;
+  const totalPoints = draftCriteria.reduce(
+    (sum, c) => sum + (Number.isFinite(c.maxPoints) ? c.maxPoints : 0),
+    0,
+  );
+
+  const patchConfig = (patch: Partial<ConfigDraft>) =>
+    setConfigDraft((d) => ({ ...d, ...patch }));
+  const patchCriterion = (key: number, patch: Partial<CriterionDraft>) =>
+    setCriteriaDraft((list) =>
+      list.map((c) => (c.key === key ? { ...c, ...patch } : c)),
     );
+
+  const onReset = () => {
+    setConfigDraft(toConfigDraft(config));
+    setCriteriaDraft(toCriteriaDraft(savedCriteria));
+  };
+
+  const onSave = async () => {
+    if (problem) {
+      setOpen(true);
+      return;
+    }
+    try {
+      if (configDirty) {
+        await upsert.mutateAsync({
+          categoryId: category.id,
+          subcategoryId: null,
+          ...draftConfig,
+        });
+      }
+      if (criteriaDirty) {
+        const saved = await setCriteria.mutateAsync({
+          categoryId: category.id,
+          criteria: draftCriteria,
+        });
+        setCriteriaDraft(toCriteriaDraft(saved));
+      }
+      toast.success(`Настройките за „${category.name}“ са запазени`);
+    } catch (e) {
+      toast.error(errMessage(e));
+    }
   };
 
   return (
-    <div className="grid grid-cols-[1fr_8rem_9rem_8rem_4rem] items-center gap-4 px-6 py-3">
-      <span className="font-medium">{category.name}</span>
-      <Input
-        type="number"
-        step="0.1"
-        min="0"
-        className="text-right tabular-nums"
-        value={pointStep}
-        onChange={(e) => setPointStep(e.target.value)}
-      />
-      <Input
-        type="number"
-        min="0"
-        className="text-right tabular-nums"
-        value={maxExaminers}
-        onChange={(e) => setMaxExaminers(e.target.value)}
-      />
-      <Input
-        type="number"
-        min="1"
-        placeholder="—"
-        className="text-right tabular-nums"
-        value={topN}
-        onChange={(e) => setTopN(e.target.value)}
-      />
-      <Button size="sm" onClick={onSave} disabled={upsert.isPending}>
-        Запази
-      </Button>
+    <div className={cn(dirty && "bg-[color-mix(in_oklab,var(--warning)_8%,transparent)]")}>
+      <div className={cn(ROW_GRID, "px-6 py-3")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-expanded={open}
+          aria-label={open ? "Скрий критериите" : "Покажи критериите"}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <ChevronRight
+            className={cn("size-4 transition-transform", open && "rotate-90")}
+          />
+        </Button>
+        <button
+          type="button"
+          className="flex min-w-0 flex-wrap items-center gap-2 text-left"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className="truncate font-medium">{category.name}</span>
+          <Badge
+            className={
+              draftCriteria.length
+                ? "bg-secondary tabular-nums text-secondary-foreground"
+                : "bg-muted text-muted-foreground"
+            }
+          >
+            {draftCriteria.length
+              ? `${draftCriteria.length} ${draftCriteria.length === 1 ? "критерий" : "критерия"} · ${totalPoints} т.`
+              : "без критерии"}
+          </Badge>
+        </button>
+        <Input
+          type="number"
+          step="0.1"
+          min="0"
+          aria-label="Стъпка на оценката"
+          className="text-right tabular-nums"
+          value={configDraft.pointStep}
+          onChange={(e) => patchConfig({ pointStep: e.target.value })}
+        />
+        <Input
+          type="number"
+          min="0"
+          aria-label="Оценители на участник"
+          className="text-right tabular-nums"
+          value={configDraft.maxExaminers}
+          onChange={(e) => patchConfig({ maxExaminers: e.target.value })}
+        />
+        <Input
+          type="number"
+          min="1"
+          placeholder="—"
+          aria-label="Топ класирани"
+          className="text-right tabular-nums"
+          value={configDraft.topN}
+          onChange={(e) => patchConfig({ topN: e.target.value })}
+        />
+        <div className="flex justify-end gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            title="Отмени незапазените промени"
+            aria-label="Отмени незапазените промени"
+            disabled={!dirty || pending}
+            onClick={onReset}
+          >
+            <Undo2 className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            className="size-8"
+            title={problem ?? "Запази"}
+            aria-label="Запази"
+            disabled={!dirty || pending}
+            onClick={() => void onSave()}
+          >
+            <Save className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {open ? (
+        <div className="space-y-2 px-6 pb-4 pl-[4.25rem]">
+          {criteriaDraft.length === 0 ? (
+            <p className="rounded-md border border-dashed py-4 text-center text-sm text-muted-foreground">
+              Категорията не се оценява. Добавете критерии, за да я оценявате.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-[minmax(0,1fr)_7rem_6rem_2rem] items-center gap-2 text-xs font-medium text-muted-foreground">
+                <span>Критерий</span>
+                <span className="text-right">Макс. точки</span>
+                <span>Автоматично</span>
+                <span />
+              </div>
+              {criteriaDraft.map((c) => (
+                <div
+                  key={c.key}
+                  className="grid grid-cols-[minmax(0,1fr)_7rem_6rem_2rem] items-center gap-2"
+                >
+                  <Input
+                    placeholder="Коректност"
+                    aria-label="Име на критерия"
+                    value={c.label}
+                    onChange={(e) => patchCriterion(c.key, { label: e.target.value })}
+                  />
+                  <Input
+                    type="number"
+                    min="0"
+                    aria-label="Макс. точки"
+                    title="Най-високата допустима оценка за този критерий"
+                    className="text-right tabular-nums"
+                    value={c.maxPoints}
+                    onChange={(e) =>
+                      patchCriterion(c.key, { maxPoints: e.target.value })
+                    }
+                  />
+                  <label
+                    className="flex justify-start"
+                    title="Автоматично оценяване (без оценка от журито)"
+                  >
+                    <Checkbox
+                      checked={c.computed}
+                      onCheckedChange={(checked) =>
+                        patchCriterion(c.key, { computed: checked === true })
+                      }
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Премахни „${c.label || "критерия"}“`}
+                    onClick={() =>
+                      setCriteriaDraft((list) => list.filter((x) => x.key !== c.key))
+                    }
+                  >
+                    <Trash2 className="size-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setCriteriaDraft((list) => [
+                  ...list,
+                  { key: ++criterionKey, label: "", maxPoints: "0", computed: false },
+                ])
+              }
+            >
+              <Plus className="size-4" /> Добави критерий
+            </Button>
+            {problem ? (
+              <p className="text-sm text-destructive">{problem}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Автоматичните критерии се оценяват от системата, а останалите — от
+                журито. Точките на критерий с въведени оценки не могат да се
+                променят.
+              </p>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -430,72 +716,6 @@ function PhasesCard({ eventId }: { eventId: string }) {
               </li>
             ))}
           </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---- Read-only criteria summary (edited via the category) ----
-
-function CriteriaSummaryCard({
-  scored,
-  loading,
-}: {
-  scored: CategoryDto[];
-  loading: boolean;
-}) {
-  if (loading) return <Skeleton className="h-40 w-full" />;
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Критерии</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Критериите се редактират за всяка категория в{" "}
-          <Link to="/system/event-types" className="text-primary hover:underline">
-            Типове събития
-          </Link>
-          .
-        </p>
-        {scored.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Все още няма категории с оценяване в това събитие.
-          </p>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {scored.map((c) => (
-              <div key={c.id} className="rounded-md border p-4">
-                <div className="mb-2 font-medium">{c.name}</div>
-                <ul className="divide-y text-sm">
-                  {(c.criteria ?? []).map((crit, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center justify-between py-2"
-                    >
-                      <span className="flex items-center gap-2">
-                        {crit.label}
-                        <Badge
-                          className={
-                            crit.computed
-                              ? "bg-brand-blue"
-                              : "bg-secondary text-secondary-foreground"
-                          }
-                        >
-                          {crit.computed ? "автоматично" : "жури"}
-                        </Badge>
-                      </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        до {crit.maxPoints} т.
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
         )}
       </CardContent>
     </Card>

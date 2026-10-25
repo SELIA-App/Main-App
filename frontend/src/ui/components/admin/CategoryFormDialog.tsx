@@ -91,6 +91,8 @@ export function CategoryFormDialog({
 
   function onSubmit(values: FormValues) {
     const parsed = schema.parse(values);
+    // An event's criteria belong to the scoring setup; only templates carry them here.
+    const input = isEvent ? { name: parsed.name } : parsed;
     const onDone = () => {
       toast.success(editing ? "Категорията е обновена" : "Категорията е създадена");
       onOpenChange(false);
@@ -98,9 +100,9 @@ export function CategoryFormDialog({
     const onError = (e: unknown) =>
       toast.error(e instanceof Error ? e.message : "Възникна неочаквана грешка");
     if (category) {
-      update.mutate({ id: category.id, input: parsed }, { onSuccess: onDone, onError });
+      update.mutate({ id: category.id, input }, { onSuccess: onDone, onError });
     } else {
-      create.mutate(parsed, { onSuccess: onDone, onError });
+      create.mutate(input, { onSuccess: onDone, onError });
     }
   }
 
@@ -113,7 +115,7 @@ export function CategoryFormDialog({
           <DialogTitle>{editing ? "Редактиране на категория" : "Нова категория"}</DialogTitle>
           <DialogDescription>
             {isEvent
-              ? "Тази категория е специфична за настоящото събитие."
+              ? "Тази категория е специфична за настоящото събитие. Критериите за оценяване се настройват в Оценяване → Настройка."
               : "Категориите принадлежат към този тип събитие и се прилагат за всички негови издания."}
           </DialogDescription>
         </DialogHeader>
@@ -133,6 +135,7 @@ export function CategoryFormDialog({
               )}
             />
 
+            {isEvent ? null : (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <FormLabel>Критерии за оценяване</FormLabel>
@@ -206,12 +209,16 @@ export function CategoryFormDialog({
                 </div>
               )}
             </div>
+            )}
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Отказ
               </Button>
-              <Button type="submit" disabled={pending}>
+              <Button
+                type="submit"
+                disabled={pending || (editing && !form.formState.isDirty)}
+              >
                 {pending ? "Запазване…" : editing ? "Запази промените" : "Създай категория"}
               </Button>
             </DialogFooter>
