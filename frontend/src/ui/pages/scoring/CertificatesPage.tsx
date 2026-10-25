@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Search, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -14,11 +14,11 @@ import type { CertificateUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Combobox } from "@/ui/components/ui/combobox";
-import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -350,95 +350,87 @@ export function CertificatesPage() {
         }
       />
 
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={filters.search ?? ""}
-            onChange={(e) => set({ search: e.target.value })}
-            placeholder="Търсене по ИД, име, град, училище, категория…"
-            aria-label="Търсене"
-            className="pl-9"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+      <FilterBar
+        search={{
+          value: filters.search ?? "",
+          onChange: (search) => set({ search }),
+          placeholder: "Търсене по ИД, име, град, училище, категория…",
+        }}
+      >
+        <FilterSelect
+          label="Категория"
+          allLabel="Всички категории"
+          value={filters.categoryId}
+          onChange={(categoryId) => set({ categoryId, subcategoryId: undefined })}
+          options={(categories.data ?? []).map((c) => ({
+            value: c.id,
+            label: c.name,
+          }))}
+        />
+        {/* Subcategories only make sense within the chosen category. */}
+        {subcategoryOptions.length > 0 ? (
           <FilterSelect
-            label="Категория"
-            allLabel="Всички категории"
-            value={filters.categoryId}
-            onChange={(categoryId) => set({ categoryId, subcategoryId: undefined })}
-            options={(categories.data ?? []).map((c) => ({
-              value: c.id,
-              label: c.name,
+            label="Подкатегория"
+            allLabel="Всички подкатегории"
+            value={filters.subcategoryId}
+            onChange={(subcategoryId) => set({ subcategoryId })}
+            options={subcategoryOptions.map((s) => ({
+              value: s.id,
+              label: s.name,
             }))}
           />
-          {/* Subcategories only make sense within the chosen category. */}
-          {subcategoryOptions.length > 0 ? (
-            <FilterSelect
-              label="Подкатегория"
-              allLabel="Всички подкатегории"
-              value={filters.subcategoryId}
-              onChange={(subcategoryId) => set({ subcategoryId })}
-              options={subcategoryOptions.map((s) => ({
-                value: s.id,
-                label: s.name,
-              }))}
-            />
-          ) : null}
-          <FilterSelect
-            label="Клас"
-            allLabel="Всички класове"
-            value={filters.grade}
-            onChange={(grade) => set({ grade })}
-            options={grades.map((g) => ({ value: String(g), label: `${g} клас` }))}
-          />
-          <FilterSelect
-            label="Класиране"
-            allLabel="Всяко класиране"
-            value={filters.ranking}
-            onChange={(ranking) => set({ ranking })}
-            options={[
-              { value: "top", label: "Отличени" },
-              { value: "ranked", label: "С класиране" },
-              { value: "unranked", label: "Без класиране" },
-            ]}
-          />
-          <FilterSelect
-            label="Присъствие"
-            allLabel="Дошли и недошли"
-            value={filters.attended}
-            onChange={(attended) => set({ attended })}
-            options={[
-              { value: "yes", label: "Дошли" },
-              { value: "no", label: "Недошли" },
-            ]}
-          />
-          <Combobox
-            className="bg-card"
-            value={filters.city ?? ""}
-            onChange={(city) => set({ city: city || undefined })}
-            placeholder="Всички градове"
-            searchPlaceholder="Търсене на град…"
-            options={[
-              { value: "", label: "Всички градове" },
-              ...cities.map((c) => ({ value: c, label: c })),
-            ]}
-          />
-          <Combobox
-            className="bg-card"
-            value={filters.schoolId ?? ""}
-            onChange={(schoolId) => set({ schoolId: schoolId || undefined })}
-            placeholder="Всички училища"
-            searchPlaceholder="Търсене на училище…"
-            options={[
-              { value: "", label: "Всички училища" },
-              ...schoolOptions.map(([id, name]) => ({ value: id, label: name })),
-            ]}
-          />
-        </div>
-      </div>
+        ) : null}
+        <FilterSelect
+          label="Клас"
+          allLabel="Всички класове"
+          value={filters.grade}
+          onChange={(grade) => set({ grade })}
+          options={grades.map((g) => ({ value: String(g), label: `${g} клас` }))}
+        />
+        <FilterSelect
+          label="Класиране"
+          allLabel="Всяко класиране"
+          value={filters.ranking}
+          onChange={(ranking) => set({ ranking })}
+          options={[
+            { value: "top", label: "Отличени" },
+            { value: "ranked", label: "С класиране" },
+            { value: "unranked", label: "Без класиране" },
+          ]}
+        />
+        <FilterSelect
+          label="Присъствие"
+          allLabel="Дошли и недошли"
+          value={filters.attended}
+          onChange={(attended) => set({ attended })}
+          options={[
+            { value: "yes", label: "Дошли" },
+            { value: "no", label: "Недошли" },
+          ]}
+        />
+        <Combobox
+          className="bg-card"
+          value={filters.city ?? ""}
+          onChange={(city) => set({ city: city || undefined })}
+          placeholder="Всички градове"
+          searchPlaceholder="Търсене на град…"
+          options={[
+            { value: "", label: "Всички градове" },
+            ...cities.map((c) => ({ value: c, label: c })),
+          ]}
+        />
+        <Combobox
+          className="bg-card"
+          value={filters.schoolId ?? ""}
+          onChange={(schoolId) => set({ schoolId: schoolId || undefined })}
+          placeholder="Всички училища"
+          searchPlaceholder="Търсене на училище…"
+          options={[
+            { value: "", label: "Всички училища" },
+            ...schoolOptions.map(([id, name]) => ({ value: id, label: name })),
+          ]}
+        />
+      </FilterBar>
 
       {participants.isLoading ? (
         <Skeleton className="h-64 w-full" />

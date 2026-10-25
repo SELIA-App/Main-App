@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useSubcategoryNames } from "@/application/events";
@@ -10,6 +10,7 @@ import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -19,7 +20,6 @@ import {
   CardTitle,
 } from "@/ui/components/ui/card";
 import { Checkbox } from "@/ui/components/ui/checkbox";
-import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -206,41 +206,34 @@ export function TurnInPage() {
         }
       />
 
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={filters.search ?? ""}
-            onChange={(e) => set({ search: e.target.value })}
-            placeholder="Търсене по код, име, категория…"
-            aria-label="Търсене"
-            className="pl-9"
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <FilterBar
+        search={{
+          value: filters.search ?? "",
+          onChange: (search) => set({ search }),
+          placeholder: "Търсене по код, име, категория…",
+        }}
+      >
+        <FilterSelect
+          label="Категория"
+          allLabel="Всички категории"
+          value={categoryId}
+          onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
+          options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
+        />
+        {/* Subcategories only make sense within the chosen category. */}
+        {categoryId && (subcategories.data ?? []).length > 0 ? (
           <FilterSelect
-            label="Категория"
-            allLabel="Всички категории"
-            value={categoryId}
-            onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
-            options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
+            label="Подкатегория"
+            allLabel="Всички подкатегории"
+            value={filters.subcategoryId}
+            onChange={(subcategoryId) => set({ subcategoryId })}
+            options={(subcategories.data ?? []).map((s) => ({
+              value: s.id,
+              label: s.name,
+            }))}
           />
-          {/* Subcategories only make sense within the chosen category. */}
-          {categoryId && (subcategories.data ?? []).length > 0 ? (
-            <FilterSelect
-              label="Подкатегория"
-              allLabel="Всички подкатегории"
-              value={filters.subcategoryId}
-              onChange={(subcategoryId) => set({ subcategoryId })}
-              options={(subcategories.data ?? []).map((s) => ({
-                value: s.id,
-                label: s.name,
-              }))}
-            />
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+      </FilterBar>
 
       {me.isLoading || eventLoading || participants.isLoading || categories.isLoading ? (
         <Skeleton className="h-64 w-full" />
