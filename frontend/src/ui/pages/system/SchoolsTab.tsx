@@ -10,6 +10,7 @@ import {
   Power,
   PowerOff,
   Search,
+  X,
 } from "lucide-react";
 import {
   useCreateSchool,
@@ -22,15 +23,9 @@ import type {
   SchoolDto,
   UpdateSchoolDto,
 } from "@/core/entities";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/ui/components/ui/card";
 import { Input } from "@/ui/components/ui/input";
 import {
   Select,
@@ -63,7 +58,7 @@ const OWNERSHIP_LABELS: Record<string, string> = {
 
 const PAGE_SIZE = 50;
 
-export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
+export function SchoolsTab() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -174,120 +169,110 @@ export function SchoolsTab({ hideHeader = false }: { hideHeader?: boolean }) {
 
   return (
     <div className="space-y-6">
-      {!hideHeader ? (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <PageHeader
+        eyebrow="Платформа"
+        title="Училища"
+        description="Глобален справочник на училищата за всички състезания. Редактирайте кратката форма и управлявайте активността."
+        actions={
+          <Button onClick={handleOpenCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Ново училище
+          </Button>
+        }
+      />
+
+      {/* Filters: free-text search on top, the server-side filters below */}
+      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9 pr-8"
+            placeholder="Търсене по име, кратко име, град, код, ЕИК..."
+            aria-label="Търсене"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+          {searchInput ? (
+            <button
+              type="button"
+              onClick={() => setSearchInput("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              title="Изчистване на търсенето"
+            >
+              <X className="size-4" />
+              <span className="sr-only">Изчистване на търсенето</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <h2 className="text-xl font-bold tracking-tight">
-              Справочник училища
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Общ списък на училищата за всички състезания. Редактирайте
-              кратката форма и управлявайте активността.
-            </p>
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => {
+                setStatusFilter(val as SchoolOperationStatus | "all");
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Всички статуси" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Всички статуси</SelectItem>
+                <SelectItem value="active">Само активни</SelectItem>
+                <SelectItem value="temporarily_inactive">
+                  Временно неактивни
+                </SelectItem>
+                <SelectItem value="inactive">Само деактивирани</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <Button onClick={handleOpenCreate} className="shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            Ново училище
-          </Button>
-        </div>
-      ) : (
-        <div className="flex justify-end">
-          <Button onClick={handleOpenCreate} className="shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            Ново училище
-          </Button>
-        </div>
-      )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">
-            Филтри и търсене
-          </CardTitle>
-          <CardDescription>
-            Търсете по име, кратка форма или населено място
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Търсене по име, кратко име, град, код, ЕИК..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-
-            <div>
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  setStatusFilter(val as SchoolOperationStatus | "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Всички статуси" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Всички статуси</SelectItem>
-                  <SelectItem value="active">Само активни</SelectItem>
-                  <SelectItem value="temporarily_inactive">
-                    Временно неактивни
+          <div>
+            <Select
+              value={selectedRegion}
+              onValueChange={(val) => {
+                setSelectedRegion(val);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Всички области" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Всички области</SelectItem>
+                {availableRegions.map((reg) => (
+                  <SelectItem key={reg} value={reg}>
+                    {reg}
                   </SelectItem>
-                  <SelectItem value="inactive">Само деактивирани</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Select
-                value={selectedRegion}
-                onValueChange={(val) => {
-                  setSelectedRegion(val);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Всички области" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Всички области</SelectItem>
-                  {availableRegions.map((reg) => (
-                    <SelectItem key={reg} value={reg}>
-                      {reg}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Select
-                value={selectedType}
-                onValueChange={(val) => {
-                  setSelectedType(val);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Всички типове" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Всички типове</SelectItem>
-                  {schoolTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </CardContent>
-      </Card>
+
+          <div>
+            <Select
+              value={selectedType}
+              onValueChange={(val) => {
+                setSelectedType(val);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Всички типове" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Всички типове</SelectItem>
+                {schoolTypes.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
 
       <div className="rounded-md border bg-card">
         <Table>
