@@ -52,10 +52,9 @@ export function useSubcategoryNames(categoryIds: string[]) {
     })),
     combine: (results) => {
       const names = new Map<string, string>();
-      for (const result of results) {
-        for (const sub of result.data ?? []) names.set(sub.id, sub.name);
-      }
-      return { names, isLoading: results.some((r) => r.isLoading) };
+      const list = results.flatMap((r) => r.data ?? []);
+      for (const sub of list) names.set(sub.id, sub.name);
+      return { names, list, isLoading: results.some((r) => r.isLoading) };
     },
   });
 }

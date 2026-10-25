@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { useSubcategories } from "@/application/categories";
 import { useSubcategoryNames } from "@/application/events";
 import { useMe, canManageTurnIn } from "@/application/me";
 import { useAccessibleCategories } from "@/application/scoring";
@@ -57,9 +56,18 @@ export function TurnInPage() {
         ? categoryOptions[0]!.id
         : undefined
       : (filters.categoryId ?? undefined);
-  const subcategories = useSubcategories(categoryId);
   const categoryName = new Map(categoryOptions.map((c) => [c.id, c.name]));
   const subcategoryNames = useSubcategoryNames(categoryOptions.map((c) => c.id));
+  // Within a category its grade groups; across categories each is prefixed
+  // with its category, since the group names repeat.
+  const subcategoryOptions = subcategoryNames.list
+    .filter((s) => !categoryId || s.categoryId === categoryId)
+    .map((s) => ({
+      value: s.id,
+      label: categoryId
+        ? s.name
+        : `${categoryName.get(s.categoryId) ?? ""} · ${s.name}`,
+    }));
 
   const all: Row[] = (participants.data ?? [])
     .map((p) => ({
@@ -230,19 +238,13 @@ export function TurnInPage() {
           onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
           options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
         />
-        {/* Subcategories only make sense within the chosen category. */}
-        {categoryId && (subcategories.data ?? []).length > 0 ? (
-          <FilterSelect
-            label="Подкатегория"
-            allLabel="Всички подкатегории"
-            value={filters.subcategoryId}
-            onChange={(subcategoryId) => set({ subcategoryId })}
-            options={(subcategories.data ?? []).map((s) => ({
-              value: s.id,
-              label: s.name,
-            }))}
-          />
-        ) : null}
+        <FilterSelect
+          label="Подкатегория"
+          allLabel="Всички подкатегории"
+          value={filters.subcategoryId}
+          onChange={(subcategoryId) => set({ subcategoryId })}
+          options={subcategoryOptions}
+        />
       </FilterBar>
 
       {me.isLoading || eventLoading || participants.isLoading || categories.isLoading ? (
