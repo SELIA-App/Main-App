@@ -1,6 +1,8 @@
 import { Fragment, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
+  ChevronDown,
+  ChevronRight,
   Eye,
   Pencil,
   Phone,
@@ -69,9 +71,24 @@ export function BoardingPage() {
   const maySubstitute = canSubstituteParticipant(me.data);
 
   const [filters, setFilters] = useState<OpsFilters>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+
+  const toggleGroupCollapse = (groupId: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  };
 
   const [substitutingParticipant, setSubstitutingParticipant] =
     useState<OperationalParticipantDto | null>(null);
@@ -371,13 +388,28 @@ export function BoardingPage() {
                 <Fragment key={`section-${section.id}`}>
                   {/* Group header banner row */}
                   <tr
-                    className={`bg-muted/70 text-foreground font-semibold text-xs border-y border-border ${
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleGroupCollapse(section.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleGroupCollapse(section.id);
+                      }
+                    }}
+                    aria-expanded={!collapsedGroups.has(section.id)}
+                    className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
                       sectionIdx > 0 ? "border-t-4 border-t-border" : ""
                     }`}
                   >
                     <td colSpan={10} className="px-3 py-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 min-w-0 truncate">
+                          {collapsedGroups.has(section.id) ? (
+                            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          )}
                           <Users className="h-3.5 w-3.5 text-primary shrink-0" />
                           <span className="truncate">{section.name}</span>
                           <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-muted-foreground border shrink-0">
@@ -389,7 +421,8 @@ export function BoardingPage() {
                   </tr>
 
                   {/* Active participant rows */}
-                  {section.activeParticipants.map((p) => {
+                  {!collapsedGroups.has(section.id)
+                    ? section.activeParticipants.map((p) => {
                     const regId = p.registration.id;
                     const role = p.registration.participationRole;
                     const isLeader = role !== "student";
@@ -593,8 +626,9 @@ export function BoardingPage() {
                         </td>
                       </tr>
                     );
-                  })}
-                </Fragment>
+                  })
+                : null}
+              </Fragment>
               ))
             )}
           </tbody>
