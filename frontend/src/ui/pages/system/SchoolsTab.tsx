@@ -9,8 +9,6 @@ import {
   Plus,
   Power,
   PowerOff,
-  Search,
-  X,
 } from "lucide-react";
 import {
   useCreateSchool,
@@ -24,16 +22,10 @@ import type {
   UpdateSchoolDto,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar } from "@/ui/components/filters/FilterBar";
+import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { Input } from "@/ui/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -167,6 +159,19 @@ export function SchoolsTab() {
     }
   };
 
+  const hasFilters =
+    searchInput !== "" ||
+    statusFilter !== "all" ||
+    selectedRegion !== "all" ||
+    selectedType !== "all";
+  const clearFilters = () => {
+    setSearchInput("");
+    setStatusFilter("all");
+    setSelectedRegion("all");
+    setSelectedType("all");
+    setPage(1);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -181,98 +186,49 @@ export function SchoolsTab() {
         }
       />
 
-      {/* Filters: free-text search on top, the server-side filters below */}
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pl-9 pr-8"
-            placeholder="Търсене по име, кратко име, град, код, ЕИК..."
-            aria-label="Търсене"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-          {searchInput ? (
-            <button
-              type="button"
-              onClick={() => setSearchInput("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              title="Изчистване на търсенето"
-            >
-              <X className="size-4" />
-              <span className="sr-only">Изчистване на търсенето</span>
-            </button>
-          ) : null}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val as SchoolOperationStatus | "all");
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Всички статуси" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Всички статуси</SelectItem>
-                <SelectItem value="active">Само активни</SelectItem>
-                <SelectItem value="temporarily_inactive">
-                  Временно неактивни
-                </SelectItem>
-                <SelectItem value="inactive">Само деактивирани</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Select
-              value={selectedRegion}
-              onValueChange={(val) => {
-                setSelectedRegion(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Всички области" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Всички области</SelectItem>
-                {availableRegions.map((reg) => (
-                  <SelectItem key={reg} value={reg}>
-                    {reg}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Select
-              value={selectedType}
-              onValueChange={(val) => {
-                setSelectedType(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Всички типове" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Всички типове</SelectItem>
-                {schoolTypes.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </div>
+      <FilterBar
+        search={{
+          value: searchInput,
+          onChange: setSearchInput,
+          placeholder: "Търсене по име, кратко име, град, код, ЕИК...",
+        }}
+        onClear={hasFilters ? clearFilters : undefined}
+      >
+        <FilterSelect
+          label="Статус"
+          allLabel="Всички статуси"
+          value={statusFilter === "all" ? undefined : statusFilter}
+          onChange={(value) => {
+            setStatusFilter((value as SchoolOperationStatus | undefined) ?? "all");
+            setPage(1);
+          }}
+          options={[
+            { value: "active", label: "Само активни" },
+            { value: "temporarily_inactive", label: "Временно неактивни" },
+            { value: "inactive", label: "Само деактивирани" },
+          ]}
+        />
+        <FilterSelect
+          label="Област"
+          allLabel="Всички области"
+          value={selectedRegion === "all" ? undefined : selectedRegion}
+          onChange={(value) => {
+            setSelectedRegion(value ?? "all");
+            setPage(1);
+          }}
+          options={availableRegions.map((region) => ({ value: region, label: region }))}
+        />
+        <FilterSelect
+          label="Тип"
+          allLabel="Всички типове"
+          value={selectedType === "all" ? undefined : selectedType}
+          onChange={(value) => {
+            setSelectedType(value ?? "all");
+            setPage(1);
+          }}
+          options={schoolTypes.map((type) => ({ value: type, label: type }))}
+        />
+      </FilterBar>
 
       <div className="rounded-md border bg-card">
         <Table>
