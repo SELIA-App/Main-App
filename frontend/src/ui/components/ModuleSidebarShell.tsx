@@ -199,6 +199,7 @@ function UserMenu() {
         <SidebarMenuButton
           size="lg"
           className="data-[state=open]:bg-sidebar-accent"
+          data-ph-mask
         >
           <Avatar className="size-8 rounded-lg">
             {p?.avatar ? <AvatarImage src={p.avatar} alt={name} /> : null}
@@ -216,7 +217,7 @@ function UserMenu() {
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-56">
-        <DropdownMenuLabel className="font-normal">
+        <DropdownMenuLabel className="font-normal" data-ph-mask>
           <div className="grid leading-tight">
             <span className="truncate font-medium">{name}</span>
             {p?.email ? (

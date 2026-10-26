@@ -385,14 +385,14 @@ export function AdminParticipantsView({
                   >
                     <div className={cn("grid items-center gap-2", ROSTER_COLUMNS)}>
                       <div className="min-w-0">
-                        <span className="block break-words font-semibold leading-snug">{p.name}</span>
-                        <span className="block font-mono text-xs text-muted-foreground">{p.code}</span>
+                        <span className="block break-words font-semibold leading-snug" data-ph-mask>{p.name}</span>
+                        <span className="block font-mono text-xs text-muted-foreground" data-ph-mask>{p.code}</span>
                         <Badge variant={registrationStatusBadgeVariant(p.status)} className="mt-1 text-xs">{REGISTRATION_STATUS_LABELS[p.status]}</Badge>
                       </div>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
-                      <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined}>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
-                      <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined}>{city ?? "—"}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined} data-ph-mask>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined} data-ph-mask>{city ?? "—"}</span>
                       <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
                       <RosterFact value={boarding} />
                       <RosterFact value={arrival} />
@@ -429,7 +429,7 @@ export function AdminParticipantsView({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-mono text-base font-semibold text-muted-foreground">{selected.code}</p>
-                    <h3 className="mt-1 text-xl font-extrabold leading-tight">{selected.name}</h3>
+                    <h3 className="mt-1 text-xl font-extrabold leading-tight" data-ph-mask>{selected.name}</h3>
                   </div>
                   <Badge variant={registrationStatusBadgeVariant(selected.status)}>
                     {REGISTRATION_STATUS_LABELS[selected.status]}

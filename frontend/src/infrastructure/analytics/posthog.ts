@@ -1,6 +1,7 @@
 import posthog from "posthog-js";
 import { env } from "@/config/env";
 import { dropNoiseExceptions } from "./exceptionFilter";
+import { maskReplayAttribute, maskReplayText, maskUrlSearch } from "./privacy";
 
 let enabled = false;
 let identifiedAs: string | undefined;
@@ -20,12 +21,14 @@ export function initAnalytics() {
     defaults: "2025-05-24",
     // Session replay keeps the layout and clicks but no personal data. The
     // backoffice shows attendees' and parents' names, contacts, IDs,
-    // accommodation and invoices as plain text, so every text node is masked,
-    // not only inputs; replays show placeholders in place of words.
+    // accommodation and invoices as plain text, so every text node goes
+    // through `maskReplayText`, which leaves only interface labels readable.
     disable_session_recording: false,
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: "*",
+      maskTextFn: maskReplayText,
+      maskAttributeFn: maskReplayAttribute,
       // Set here so the project's remote settings can't turn them on.
       recordHeaders: false,
       recordBody: false,
@@ -48,7 +51,7 @@ export function initAnalytics() {
     mask_all_element_attributes: true,
     // Unhandled errors / rejections → PostHog error tracking.
     capture_exceptions: true,
-    before_send: dropNoiseExceptions,
+    before_send: [dropNoiseExceptions, maskUrlSearch],
     person_profiles: "identified_only",
   });
   enabled = true;
