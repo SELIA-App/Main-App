@@ -118,9 +118,14 @@ export function IdentifierChangeDialog({
         <DialogHeader>
           <DialogTitle>Промяна на {isEmail ? "имейл" : "телефон"}</DialogTitle>
           <DialogDescription>
-            {newVerificationId
-              ? `Въведете кода, изпратен до ${displayValue}.`
-              : `Новият ${isEmail ? "имейл" : "телефон"} ще бъде запазен след потвърждение с код.`}
+            {newVerificationId ? (
+              <>
+                Въведете кода, изпратен до{" "}
+                <span data-ph-mask>{displayValue}</span>.
+              </>
+            ) : (
+              `Новият ${isEmail ? "имейл" : "телефон"} ще бъде запазен след потвърждение с код.`
+            )}
           </DialogDescription>
         </DialogHeader>
 

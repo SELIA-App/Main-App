@@ -81,7 +81,7 @@ export function RegistrationDetailView({
               <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Референтен №
               </div>
-              <div className="mt-2 break-words font-sans text-2xl font-black tracking-wide">
+              <div className="mt-2 break-words font-sans text-2xl font-black tracking-wide" data-ph-mask>
                 {code}
               </div>
             </div>
@@ -110,7 +110,7 @@ export function RegistrationDetailView({
                         className="grid gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6"
                       >
                         <dt className="text-sm text-muted-foreground">{r.label}</dt>
-                        <dd className="min-w-0 break-words font-medium sm:text-right">{r.value}</dd>
+                        <dd className="min-w-0 break-words font-medium sm:text-right" data-ph-mask>{r.value}</dd>
                       </div>
                     ))}
                 </dl>

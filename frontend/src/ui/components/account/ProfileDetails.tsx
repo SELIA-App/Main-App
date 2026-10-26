@@ -54,7 +54,7 @@ export function ProfileDetails({
               <div key={label} className="min-w-0">
                 <dt className="text-sm text-muted-foreground">{label}</dt>
                 <dd className="mt-1 truncate font-medium" title={value ?? undefined}>
-                  {value || <span className="font-normal text-muted-foreground">Не е попълнено</span>}
+                  {value ? <span data-ph-mask>{value}</span> : <span className="font-normal text-muted-foreground">Не е попълнено</span>}
                 </dd>
               </div>
             ))}

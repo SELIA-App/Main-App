@@ -217,7 +217,7 @@ export function AccountPage() {
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{label}</div>
                     <div className="truncate text-sm text-muted-foreground">
-                      {value ?? "Не е добавен"}
+                      {value ? <span data-ph-mask>{value}</span> : "Не е добавен"}
                     </div>
                   </div>
                 </div>

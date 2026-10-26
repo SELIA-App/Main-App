@@ -128,8 +128,8 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
   return (
     <article className='dashboard-registration' data-status={reg.status} data-past={past}>
       <div className='dashboard-registration-top'>
-        <span className='dashboard-registration-reference' title={`Референтен номер: ${reg.code}`}>
-          <span>ID</span>{reg.code}
+        <span className='dashboard-registration-reference' title={`Референтен номер: ${reg.code}`} data-ph-mask>
+          <span data-ph-unmask>ID</span>{reg.code}
         </span>
         <span className='dashboard-status'><StatusIcon aria-hidden='true' size={13} />{statusLabel}</span>
       </div>

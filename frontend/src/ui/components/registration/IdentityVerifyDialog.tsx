@@ -182,7 +182,7 @@ export function IdentityVerifyDialog({
           <div className="grid gap-4">
             <p className="text-sm text-muted-foreground">
               Ще изпратим код до{" "}
-              <strong>
+              <strong data-ph-mask>
                 {method === "email"
                   ? account.primaryEmail
                   : account.primaryPhone}
