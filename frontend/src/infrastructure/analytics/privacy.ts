@@ -9,9 +9,11 @@ import type { CaptureResult } from "posthog-js";
  *
  * 1. The nearest `data-ph-mask` / `data-ph-unmask` marker.
  * 2. Pages with no participant data: everything readable.
- * 3. Places that hold participant data: masked (see `MASKED_TEXT`).
- * 4. Interface chrome: readable (see `CHROME`, narrower in accommodation).
- * 5. Anything else: masked.
+ * 3. Portal pages: readable, except the searchable pickers. They show one
+ *    person's own data, and every value of it is marked `data-ph-mask`.
+ * 4. Places that hold participant data: masked (see `MASKED_TEXT`).
+ * 5. Interface chrome: readable (see `CHROME`, narrower in accommodation).
+ * 6. Anything else: masked.
  */
 
 /** Pages that show no participant data, so nothing on them is masked. */
@@ -22,7 +24,19 @@ const READABLE_PAGES = [
   /^\/events\/[^/]+\/(statistics|categories|transport|settings)\/?$/,
   /^\/scoring\/[^/]+\/(setup|jury)\/?$/,
   /^\/system\/(schools|event-types|hotels)\/?$/,
+  // Sign-in errors (e.g. the device clock check) and the social-link return.
+  /^\/callback\/?$/,
+  /^\/account\/link-callback\/?$/,
 ];
+
+/**
+ * The participant portal: a person's own dashboard, registration form and
+ * details, and profile. Its texts stay readable; the person's data is marked.
+ */
+const PORTAL_PAGES = [/^\/me(\/|$)/, /^\/register(\/|$)/, /^\/account(\/|$)/];
+
+/** The chosen city or school in the registration form. */
+const SEARCHABLE_PICKER = "button[role=combobox]:not([data-slot=select-trigger])";
 
 /**
  * Participant data inside chrome: table cells (`td`, OpsTable's `role=cell`)
@@ -36,7 +50,7 @@ const MASKED_TEXT = [
   "[role=cell]",
   "a[href^='tel:']",
   "a[href^='mailto:']",
-  "button[role=combobox]:not([data-slot=select-trigger])",
+  SEARCHABLE_PICKER,
   "[role=dialog] label",
 ].join(",");
 
@@ -84,6 +98,9 @@ export function maskReplayText(text: string, element?: HTMLElement | null) {
 
   const path = window.location.pathname;
   if (READABLE_PAGES.some((page) => page.test(path))) return text;
+  if (PORTAL_PAGES.some((page) => page.test(path))) {
+    return element.closest(SEARCHABLE_PICKER) ? mask(text) : text;
+  }
   if (element.closest(MASKED_TEXT)) return mask(text);
   const chrome = path.startsWith("/accommodation") ? ACCOMMODATION_CHROME : CHROME;
   return element.closest(chrome) ? text : mask(text);
