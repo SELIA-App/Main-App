@@ -28,8 +28,7 @@ const ALL = "__all__";
 
 /**
  * Ranking of the selected event, with the public CSV export. A juror sees only
- * the categories they are assigned to (the server refuses the rest). The
- * "Всички" tab stacks every category's ranking.
+ * the categories they are assigned to (the server refuses the rest).
  */
 export function RankingPage() {
   const { eventId } = useScopedEvent();
@@ -39,8 +38,9 @@ export function RankingPage() {
   const scored = (categories.data ?? []).filter(
     (c) => c.criteria?.length && allowed.has(c.id),
   );
-  const [tab, setTab] = useState(ALL);
-  const selected = scored.find((c) => c.id === tab);
+  const [tab, setTab] = useState<string>();
+  // The first category until another tab is picked.
+  const selected = scored.find((c) => c.id === tab) ?? scored[0];
 
   return (
     <div className="space-y-6">
@@ -52,7 +52,7 @@ export function RankingPage() {
 
       {categories.isLoading || overview.isLoading ? (
         <Skeleton className="h-64 w-full" />
-      ) : scored.length === 0 ? (
+      ) : !selected ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
             Няма категории с критерии за оценяване.
@@ -60,9 +60,8 @@ export function RankingPage() {
         </Card>
       ) : (
         <>
-          <Tabs value={selected ? selected.id : ALL} onValueChange={setTab}>
+          <Tabs value={selected.id} onValueChange={setTab}>
             <ScoringTabsList>
-              <ScoringTabsTrigger value={ALL}>Всички</ScoringTabsTrigger>
               {scored.map((c) => (
                 <ScoringTabsTrigger key={c.id} value={c.id}>
                   {c.name}
@@ -71,38 +70,27 @@ export function RankingPage() {
             </ScoringTabsList>
           </Tabs>
 
-          {selected ? (
-            <CategoryRanking
-              key={selected.id}
-              eventId={eventId}
-              category={selected}
-            />
-          ) : (
-            scored.map((c) => (
-              <CategoryRanking key={c.id} eventId={eventId} category={c} stacked />
-            ))
-          )}
+          <CategoryRanking
+            key={selected.id}
+            eventId={eventId}
+            category={selected}
+          />
         </>
       )}
     </div>
   );
 }
 
-/**
- * One category's ranking. On its own tab it can narrow to a grade group;
- * stacked under "Всички" it shows the whole category under its name.
- */
+/** One category's ranking, optionally narrowed to a grade group. */
 function CategoryRanking({
   eventId,
   category,
-  stacked = false,
 }: {
   eventId: string;
   category: { id: string; name: string };
-  stacked?: boolean;
 }) {
   const [subcategoryId, setSubcategoryId] = useState(ALL);
-  const subcategories = useSubcategories(stacked ? undefined : category.id);
+  const subcategories = useSubcategories(category.id);
 
   const useSub = subcategoryId !== ALL;
   const catResults = useCategoryResults(
@@ -115,45 +103,36 @@ function CategoryRanking({
   );
   const active = useSub ? subResults : catResults;
 
-  const exportButton = active.data ? (
-    <Button
-      variant="outline"
-      className="ml-auto"
-      onClick={() => exportCsv(active.data!, category.name)}
-    >
-      <Download /> Експорт на CSV
-    </Button>
-  ) : null;
-
   return (
     <section className="space-y-3">
-      {stacked ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-base font-semibold">{category.name}</h2>
-          {exportButton}
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={subcategoryId}
-            onValueChange={setSubcategoryId}
-            disabled={(subcategories.data ?? []).length === 0}
+      <div className="flex flex-wrap items-center gap-3">
+        <Select
+          value={subcategoryId}
+          onValueChange={setSubcategoryId}
+          disabled={(subcategories.data ?? []).length === 0}
+        >
+          <SelectTrigger className="w-56 bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Цялата категория</SelectItem>
+            {(subcategories.data ?? []).map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {active.data ? (
+          <Button
+            variant="outline"
+            className="ml-auto"
+            onClick={() => exportCsv(active.data!, category.name)}
           >
-            <SelectTrigger className="w-56 bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Цялата категория</SelectItem>
-              {(subcategories.data ?? []).map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {exportButton}
-        </div>
-      )}
+            <Download /> Експорт на CSV
+          </Button>
+        ) : null}
+      </div>
 
       {active.isLoading ? (
         <Skeleton className="h-64 w-full" />
