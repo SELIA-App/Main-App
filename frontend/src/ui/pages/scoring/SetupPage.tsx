@@ -449,16 +449,18 @@ function CategoryConfigRow({
         </Button>
         <button
           type="button"
-          className="flex min-w-0 flex-wrap items-center gap-2 text-left"
+          className="flex min-w-0 items-center gap-2 text-left"
           onClick={() => setOpen((o) => !o)}
         >
           <span className="truncate font-medium">{category.name}</span>
+          {/* Right-aligned, next to the first settings column. */}
           <Badge
-            className={
+            className={cn(
+              "ml-auto shrink-0",
               draftCriteria.length
                 ? "bg-secondary tabular-nums text-secondary-foreground"
-                : "bg-muted text-muted-foreground"
-            }
+                : "bg-muted text-muted-foreground",
+            )}
           >
             {draftCriteria.length
               ? `${draftCriteria.length} ${draftCriteria.length === 1 ? "критерий" : "критерия"} · ${totalPoints} т.`
