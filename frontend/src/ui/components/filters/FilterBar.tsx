@@ -87,24 +87,6 @@ export function FilterBar({
   );
 }
 
-/** A filter with its name above it, for one whose value doesn't name itself (a period). */
-export function FilterField({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <label className={cn("grid min-w-0 gap-1.5", className)}>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 /** A from–to pair of calendar days (`yyyy-MM-dd`, "" for open), both ends inclusive. */
 export function PeriodFilter({
   from,
@@ -118,7 +100,9 @@ export function PeriodFilter({
   onToChange: (day: string) => void;
 }) {
   return (
-    <FilterField label="Период" className="w-full sm:w-80">
+    // No visible "Период" label: two date fields read as a period on their
+    // own, and the label took a row of its own above the search.
+    <div role="group" aria-label="Период" className="w-full sm:w-80">
       <div className="flex items-center gap-1.5">
         <Input
           type="date"
@@ -138,6 +122,6 @@ export function PeriodFilter({
           onChange={(e) => onToChange(e.target.value)}
         />
       </div>
-    </FilterField>
+    </div>
   );
 }
