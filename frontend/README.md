@@ -118,7 +118,7 @@ validates (`LOGTO_API_RESOURCE`).
 | `SELIA_POSTHOG_API_KEY` | PostHog public project key (`phc_…`); unset = PostHog off |
 | `SELIA_POSTHOG_API_HOST` | PostHog ingestion host; defaults to posthog-js's default (US cloud) |
 
-PostHog (session replay with masked inputs + exception capture) is initialised in
+PostHog (session replay with all text and inputs masked + exception capture) is initialised in
 `src/infrastructure/analytics/posthog.ts` and identifies sessions by the Logto
 user `sub`. Like `VITE_*`, the `SELIA_POSTHOG_*` vars are inlined at build time.
 
