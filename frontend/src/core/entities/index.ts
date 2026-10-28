@@ -9,5 +9,6 @@ export * from "./score";
 export * from "./scoring";
 export * from "./account";
 export * from "./audit";
+export * from "./logto-notification";
 export * from "./system";
 export * from "./participant-list";

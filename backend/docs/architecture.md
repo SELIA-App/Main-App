@@ -187,6 +187,16 @@ holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `system:admin`.
 
+`GET /logto-notifications` (`system:admin`) is the System screen „Известия от
+Logto“: a read-only proxy to the webhooks-handler service's `GET /audit-log`
+(port `LogtoNotificationLog`, adapter `infrastructure/logto/notification-log.ts`,
+configured by `LOGTO_CONNECTORS_URL` + `LOGTO_CONNECTORS_TOKEN`). Without `q` it returns the
+latest 100 entries; with `q` (3+ characters: e-mail, phone or Logto user id) up to
+1000 matches, `truncated` flagging the cap. A phone-like `q` is reduced to digits
+(the service stores phones as digits). Each entry gets the user's Logto display
+name (`userName`, null if unresolvable). Not configured → 503; service failure
+or malformed answer → 502.
+
 Every screen that lists an event's participants reads one endpoint,
 `GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
 plus the field groups the caller's permissions unlock — Travel, Accommodation,

@@ -5,6 +5,7 @@ import {
   createAccommodationGateway,
   createAccountGateway,
   createAuditGateway,
+  createLogtoNotificationGateway,
   createEmptyAccountsGateway,
   createCategoryGateway,
   createEventGateway,
@@ -42,5 +43,6 @@ export const gateways = {
   accounts: createEmptyAccountsGateway(apiClient),
   accommodation: createAccommodationGateway(apiClient),
   audit: createAuditGateway(apiClient),
+  logtoNotifications: createLogtoNotificationGateway(apiClient),
   system: createSystemGateway(apiClient),
 };

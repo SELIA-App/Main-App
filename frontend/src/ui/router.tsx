@@ -22,6 +22,7 @@ import { EmptyAccountsPage } from "./pages/system/EmptyAccountsPage";
 import { SchoolsPage } from "./pages/system/SchoolsPage";
 import { HotelsPage } from "./pages/system/HotelsPage";
 import { HistoryPage } from "./pages/system/HistoryPage";
+import { LogtoNotificationsPage } from "./pages/system/LogtoNotificationsPage";
 import { EventOverviewPage } from "./pages/events/EventOverviewPage";
 import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
@@ -354,6 +355,13 @@ const systemHistoryRoute = createRoute({
   getParentRoute: () => systemRoute,
   path: "history",
   component: HistoryPage,
+});
+
+// What Logto sent out (codes by e-mail/SMS, user webhooks), from the webhooks-handler service.
+const systemLogtoNotificationsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "logto-notifications",
+  component: LogtoNotificationsPage,
 });
 
 // Events module (`events:admin`; `events:delete` for the danger zone): the
@@ -767,6 +775,7 @@ const routeTree = rootRoute.addChildren([
     systemHotelsRoute,
     systemEmptyAccountsRoute,
     systemHistoryRoute,
+    systemLogtoNotificationsRoute,
   ]),
   eventsRoute.addChildren([
     eventsIndexRoute,

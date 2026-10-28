@@ -102,7 +102,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     id: "system",
     label: "Система",
     shortLabel: "Система",
-    description: "Училища, типове събития, хотели и празни акаунти.",
+    description: "Училища, типове събития, хотели, празни акаунти, история и известия от Logto.",
     icon: Settings2,
     accent: "teal",
     eventBound: false,

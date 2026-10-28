@@ -6,7 +6,7 @@
  */
 
 /** The HTTP statuses a domain error can carry. */
-export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 422;
+export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 502 | 503;
 
 /**
  * Base class for expected, caller-facing failures (validation, conflicts,
@@ -63,4 +63,20 @@ export class UniqueConstraintError extends DomainError {
 
 export class InvalidSubstitutionError extends DomainError {
   readonly status = 400 as const;
+}
+
+/** The Logto notification log (webhooks-handler) is not configured in this environment. */
+export class LogtoNotificationsNotConfiguredError extends DomainError {
+  readonly status = 503 as const;
+  constructor(message = "Известията от Logto не са настроени") {
+    super(message);
+  }
+}
+
+/** The Logto notification log (webhooks-handler) is unreachable or answered unexpectedly. */
+export class LogtoNotificationsUnavailableError extends DomainError {
+  readonly status = 502 as const;
+  constructor(message = "Известията от Logto не могат да бъдат заредени") {
+    super(message);
+  }
 }

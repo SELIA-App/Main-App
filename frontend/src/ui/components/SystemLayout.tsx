@@ -5,6 +5,7 @@ import {
   History,
   Hotel,
   Layers,
+  MailCheck,
   UserX,
 } from "lucide-react";
 import { canAdministerSystem, useMe } from "@/application/me";
@@ -24,7 +25,8 @@ const NAV: {
     | "/system/event-types"
     | "/system/hotels"
     | "/system/empty-accounts"
-    | "/system/history";
+    | "/system/history"
+    | "/system/logto-notifications";
   label: string;
   icon: ComponentType<{ className?: string }>;
 }[] = [
@@ -37,6 +39,11 @@ const NAV: {
     icon: UserX,
   },
   { to: "/system/history", label: "История", icon: History },
+  {
+    to: "/system/logto-notifications",
+    label: "Известия от Logto",
+    icon: MailCheck,
+  },
 ];
 
 /**

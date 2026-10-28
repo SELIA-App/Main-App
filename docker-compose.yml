@@ -107,6 +107,9 @@ services:
       # Shared with the SPA build arg above — one definition, overridable in .env.
       LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.selia.local/registration}
       LOGTO_MANAGEMENT_API_RESOURCE: ${LOGTO_MANAGEMENT_API_RESOURCE:-https://default.logto.app/api}
+      # Optional: Logto notification log (System > Известия от Logto).
+      LOGTO_CONNECTORS_URL: ${LOGTO_CONNECTORS_URL:-}
+      LOGTO_CONNECTORS_TOKEN: ${LOGTO_CONNECTORS_TOKEN:-}
     ports:
       - "3000:3000"
     healthcheck:
