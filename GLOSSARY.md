@@ -29,6 +29,10 @@ _Avoid_: Admin, admin panel
 A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
 _Avoid_: Section, app, tab
 
+**Logto notification**:
+One thing Logto sent out on someone's behalf: a code by email, a code by SMS, or a webhook about a user (e.g. registered, deleted). Read-only in the System module; the rest of what Logto does is not one.
+_Avoid_: Audit log, history (that is the change history of this service), Logto log, event (that is a contest)
+
 ## Modules
 
 **Events**:
