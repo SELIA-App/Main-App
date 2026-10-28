@@ -1,13 +1,11 @@
-import type {
-  ListLogtoNotificationsQuery,
-  LogtoNotificationLog,
-  LogtoNotificationPageView,
-  ParticipantDirectory,
+import {
+  PHONE_LIKE_QUERY,
+  type ListLogtoNotificationsQuery,
+  type LogtoNotificationLog,
+  type LogtoNotificationPageView,
+  type ParticipantDirectory,
 } from "../../core";
 import { resolveActorNames } from "../audit/resolveActorNames";
-
-/** Only digits, spaces, `+`, `-`, `(`, `)` — a typed phone number. */
-const PHONE_LIKE = /^[\d\s+\-()]+$/;
 
 /**
  * Phones are stored as bare digits ("359888123456") in the log, so a phone
@@ -16,7 +14,7 @@ const PHONE_LIKE = /^[\d\s+\-()]+$/;
  */
 export function normalizeNotificationQuery(q: string | undefined) {
   if (q === undefined) return undefined;
-  return PHONE_LIKE.test(q) ? q.replace(/\D/g, "") : q;
+  return PHONE_LIKE_QUERY.test(q) ? q.replace(/\D/g, "") : q;
 }
 
 /**

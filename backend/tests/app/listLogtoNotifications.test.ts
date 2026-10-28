@@ -3,6 +3,7 @@ import { listLogtoNotificationsFn } from "../../src/app/system/listLogtoNotifica
 import {
   LogtoNotificationsNotConfiguredError,
   LogtoNotificationsUnavailableError,
+  listLogtoNotificationsQuerySchema,
   type LogtoNotification,
   type LogtoNotificationLog,
 } from "../../src/core";
@@ -107,5 +108,14 @@ describe("listLogtoNotificationsFn", () => {
       null,
       null,
     ]);
+  });
+});
+
+describe("listLogtoNotificationsQuerySchema", () => {
+  test("a phone-like query needs at least 3 digits", () => {
+    expect(listLogtoNotificationsQuerySchema.safeParse({ q: "+1 2" }).success).toBe(false);
+    expect(listLogtoNotificationsQuerySchema.safeParse({ q: "(12)" }).success).toBe(false);
+    expect(listLogtoNotificationsQuerySchema.safeParse({ q: "+123" }).success).toBe(true);
+    expect(listLogtoNotificationsQuerySchema.safeParse({ q: "abc" }).success).toBe(true);
   });
 });

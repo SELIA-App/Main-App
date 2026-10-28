@@ -64,12 +64,22 @@ export type LogtoNotificationPageView = z.infer<
 /** Searches need at least this many characters (the upstream rejects fewer). */
 export const LOGTO_NOTIFICATION_MIN_QUERY_LENGTH = 3;
 
+/** Only digits, spaces, `+`, `-`, `(`, `)` — a typed phone number. */
+export const PHONE_LIKE_QUERY = /^[\d\s+\-()]+$/;
+
 export const listLogtoNotificationsQuerySchema = z.object({
   /** E-mail, phone or Logto user id; without it the latest 100 entries. */
   q: z
     .string()
     .trim()
     .min(LOGTO_NOTIFICATION_MIN_QUERY_LENGTH)
+    // A phone is searched by its digits, so those alone must reach the minimum.
+    .refine(
+      (q) =>
+        !PHONE_LIKE_QUERY.test(q) ||
+        q.replace(/\D/g, "").length >= LOGTO_NOTIFICATION_MIN_QUERY_LENGTH,
+      "Телефонът трябва да съдържа поне 3 цифри",
+    )
     .optional(),
 });
 export type ListLogtoNotificationsQuery = z.infer<

@@ -33,6 +33,14 @@ import {
 } from "./logtoNotificationLabels";
 
 const MIN_QUERY_LENGTH = 3;
+/** Phones are searched by their digits alone (mirrors the backend). */
+const PHONE_LIKE = /^[\d\s+\-()]+$/;
+
+/** Long enough to search: 3 characters, or 3 digits for a phone. */
+function isSearchable(value: string): boolean {
+  const searched = PHONE_LIKE.test(value) ? value.replace(/\D/g, "") : value;
+  return searched.length >= MIN_QUERY_LENGTH;
+}
 const KINDS: NotificationKind[] = ["email", "sms", "webhook"];
 const NO_ENTRIES: LogtoNotificationDto[] = [];
 
@@ -57,7 +65,7 @@ export function LogtoNotificationsPage() {
   }, [search]);
 
   const trimmed = debounced.trim();
-  const q = trimmed.length >= MIN_QUERY_LENGTH ? trimmed : undefined;
+  const q = isSearchable(trimmed) ? trimmed : undefined;
   const query = useLogtoNotifications(q, canAdministerSystem(me.data));
   const entries = query.data?.entries ?? NO_ENTRIES;
 
@@ -286,7 +294,8 @@ function PersonCell({
   const isHook = entry.surface === "hook";
   const userId = entry.logtoUserId;
   // A hook's subject is the Logto user id; a connector's is the recipient.
-  const top = entry.userName ?? (isHook ? entry.subject : null);
+  // An id that resolves to no name is shown as is, flagged "няма акаунт".
+  const top = entry.userName ?? userId ?? (isHook ? entry.subject : null);
   const bottom = isHook ? null : entry.subject;
 
   const topNode =
@@ -309,7 +318,7 @@ function PersonCell({
       {topNode && bottom ? (
         <span className="text-xs text-muted-foreground">{bottom}</span>
       ) : null}
-      {isHook && !entry.userName ? (
+      {userId && !entry.userName ? (
         <span className="text-xs text-muted-foreground">няма акаунт</span>
       ) : null}
     </div>
