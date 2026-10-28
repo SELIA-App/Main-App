@@ -4,6 +4,6 @@ import { createHttpLogtoNotificationLog } from "../infrastructure/logto/notifica
 
 export const logtoNotificationLog: LogtoNotificationLog =
   createHttpLogtoNotificationLog({
-    baseUrl: env.LOGTO_AUDIT_URL,
-    token: env.LOGTO_AUDIT_TOKEN,
+    baseUrl: env.LOGTO_CONNECTORS_URL,
+    token: env.LOGTO_CONNECTORS_TOKEN,
   });

@@ -22,7 +22,7 @@ Logto directly; the only token this service *obtains* is its own M2M token.
 | `LOGTO_M2M_CLIENT_ID` | This service's machine-to-machine application id. |
 | `LOGTO_M2M_CLIENT_SECRET` | Its M2M application secret. |
 | `LOGTO_MANAGEMENT_API_RESOURCE` | Management API indicator. **Self-hosted (default tenant): `https://default.logto.app/api`** — a reserved indicator, *not* your URL. Cloud: `${LOGTO_ENDPOINT}/api`. |
-| `LOGTO_AUDIT_URL` / `LOGTO_AUDIT_TOKEN` | *Optional.* Base URL and bearer token of the webhooks-handler service whose `GET /audit-log` backs the System screen „Известия от Logto“ (`GET /logto-notifications`). Unset → that endpoint answers 503. |
+| `LOGTO_CONNECTORS_URL` / `LOGTO_CONNECTORS_TOKEN` | *Optional.* Base URL and bearer token (that service's `AUDIT_API_TOKEN`) of the webhooks-handler service whose `GET /audit-log` backs the System screen „Известия от Logto“ (`GET /logto-notifications`). Unset → that endpoint answers 503. |
 
 ### Self-hosted specifics
 

@@ -153,7 +153,7 @@ export function LogtoNotificationsPage() {
           <EmptyState
             icon={PlugZap}
             title="Известията от Logto не са настроени"
-            description="Задайте LOGTO_AUDIT_URL и LOGTO_AUDIT_TOKEN в средата на сървъра, за да се показват тук."
+            description="Задайте LOGTO_CONNECTORS_URL и LOGTO_CONNECTORS_TOKEN в средата на сървъра, за да се показват тук."
           />
         ) : query.isError ? (
           <p className="text-sm text-destructive">

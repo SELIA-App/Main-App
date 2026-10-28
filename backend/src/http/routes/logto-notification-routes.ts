@@ -30,8 +30,8 @@ export function logtoNotificationRoutes(dependencies: ServerDependencies) {
         "entries of that user or whose recipient contains `q`, up to 1000 " +
         "(`truncated` is true when capped). A phone-like `q` is reduced to " +
         "its digits. Each entry carries the Logto display name of its user " +
-        "(`userName`), null when unknown. 503 when `LOGTO_AUDIT_URL` / " +
-        "`LOGTO_AUDIT_TOKEN` are not set; 502 when the service fails.",
+        "(`userName`), null when unknown. 503 when `LOGTO_CONNECTORS_URL` / " +
+        "`LOGTO_CONNECTORS_TOKEN` are not set; 502 when the service fails.",
       security: bearer,
       responses: {
         200: jsonResponse("The entries", logtoNotificationPageViewSchema),
