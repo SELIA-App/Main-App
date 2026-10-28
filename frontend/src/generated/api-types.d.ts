@@ -1242,6 +1242,34 @@ declare const createAuditEntryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateAuditEntryInput = z.infer<typeof createAuditEntryInputSchema>;
 
+declare const logtoNotificationPageSchema: z.ZodObject<{
+    entries: z.ZodArray<z.ZodObject<{
+        id: z.ZodNumber;
+        receivedAt: z.ZodString;
+        surface: z.ZodEnum<{
+            connector: "connector";
+            hook: "hook";
+        }>;
+        handler: z.ZodString;
+        event: z.ZodNullable<z.ZodString>;
+        subject: z.ZodNullable<z.ZodString>;
+        logtoUserId: z.ZodNullable<z.ZodString>;
+        outcome: z.ZodEnum<{
+            success: "success";
+            no_op: "no_op";
+            skipped: "skipped";
+            failed: "failed";
+            rejected: "rejected";
+        }>;
+        detail: z.ZodNullable<z.ZodString>;
+        durationMs: z.ZodNullable<z.ZodNumber>;
+        statusCode: z.ZodNumber;
+        appSha: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+    truncated: z.ZodBoolean;
+}, z.core.$strip>;
+type LogtoNotificationPage = z.infer<typeof logtoNotificationPageSchema>;
+
 /** Stage 1 requires the complete participant profile; only parent details wait. */
 declare const substitutionProfileSchema: z.ZodObject<{
     givenName: z.ZodString;
@@ -1537,6 +1565,23 @@ interface AccountCenterDirectory {
     getLinkingOptions(): Promise<AccountLinkingOptions>;
 }
 
+/**
+ * Read access to the Logto notification log kept by the webhooks-handler
+ * service (an outbound, token-secured REST dependency — see
+ * `outbound-service-directory.ts`).
+ */
+interface LogtoNotificationLog {
+    /**
+     * Without `query`: the latest 100 entries. With one (3+ characters): entries
+     * whose Logto user id equals it or whose subject contains it, up to 1000.
+     * Newest first.
+     *
+     * @throws LogtoNotificationsNotConfiguredError when the integration has no URL/token
+     * @throws LogtoNotificationsUnavailableError when the service fails or is unreachable
+     */
+    search(query?: string): Promise<LogtoNotificationPage>;
+}
+
 interface SubstitutionInput {
     source: Registration;
     replacementSubject: string;
@@ -1563,6 +1608,7 @@ interface ServiceHost {
     getTokenVerifier: () => TokenVerifier;
     getParticipantDirectory: () => ParticipantDirectory;
     getAccountCenterDirectory: () => AccountCenterDirectory;
+    getLogtoNotificationLog: () => LogtoNotificationLog;
 }
 
 /**
@@ -8333,6 +8379,36 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     familyName: string | null;
                     createdAt: string;
                 }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/logto-notifications": {
+        $get: {
+            input: {
+                query: {
+                    q?: string | undefined;
+                };
+            };
+            output: {
+                entries: {
+                    id: number;
+                    receivedAt: string;
+                    surface: "connector" | "hook";
+                    handler: string;
+                    event: string | null;
+                    subject: string | null;
+                    logtoUserId: string | null;
+                    outcome: "success" | "no_op" | "skipped" | "failed" | "rejected";
+                    detail: string | null;
+                    durationMs: number | null;
+                    statusCode: number;
+                    appSha: string | null;
+                    userName: string | null;
+                }[];
+                truncated: boolean;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

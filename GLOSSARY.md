@@ -40,7 +40,7 @@ The module for creating and running every event: its configuration, categories, 
 _Avoid_: Admin (as a module name), backoffice (that is all modules together)
 
 **System**:
-The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts and the change history across all events.
+The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts, the change history across all events and the Logto notifications.
 _Avoid_: Settings, catalog (as a module name)
 
 **Accommodation**:

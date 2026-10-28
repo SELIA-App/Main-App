@@ -30,6 +30,7 @@ export const Tags = {
   accommodationOps: "Accommodation (bus & arrivals)",
   audit: "Audit log",
   accounts: "Accounts",
+  logtoNotifications: "Logto notifications",
 } as const;
 
 /** Bearer (Logto access token) security requirement for protected routes. */
@@ -150,6 +151,8 @@ export const errors = {
   404: (what = "Resource") => jsonResponse(`${what} not found`, errorSchema),
   409: (why = "Conflict") => jsonResponse(why, errorSchema),
   500: (why = "Server error") => jsonResponse(why, errorSchema),
+  502: (why = "Upstream service failed") => jsonResponse(why, errorSchema),
+  503: (why = "Service not configured") => jsonResponse(why, errorSchema),
 };
 
 type ParamIn = "path" | "query";

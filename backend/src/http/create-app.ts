@@ -23,6 +23,7 @@ import { accommodationHotelRoutes } from "./routes/accommodation-hotel-routes";
 import { accommodationOpsRoutes } from "./routes/accommodation-ops-routes";
 import { accommodationRoutes } from "./routes/accommodation-routes";
 import { auditRoutes } from "./routes/audit-routes";
+import { logtoNotificationRoutes } from "./routes/logto-notification-routes";
 import { accountRoutes } from "./routes/account-routes";
 import { categoryRoutes } from "./routes/category-routes";
 import { eventRoutes } from "./routes/event-routes";
@@ -163,6 +164,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", accommodationOpsRoutes(dependencies))
       .route("/", auditRoutes(dependencies))
       .route("/", accountRoutes(dependencies))
+      .route("/", logtoNotificationRoutes(dependencies))
   );
 }
 
