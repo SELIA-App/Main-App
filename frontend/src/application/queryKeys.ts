@@ -100,6 +100,8 @@ export const qk = {
       filter.from ?? "all",
       filter.to ?? "all",
     ] as const,
+  logtoNotifications: (q: string | undefined) =>
+    ["logto-notifications", q ?? "latest"] as const,
   auditActors: (eventId: string | undefined) =>
     ["audit-log", "actors", eventId ?? "all"] as const,
 };
