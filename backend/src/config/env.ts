@@ -44,6 +44,16 @@ const envSchema = z.object({
   // Management API resource indicator. Logto Cloud: `${LOGTO_ENDPOINT}/api`.
   // Self-hosted default: `https://default.logto.app/api`.
   LOGTO_MANAGEMENT_API_RESOURCE: z.string().min(1),
+
+  // Logto notification log (webhooks-handler service): base URL and bearer
+  // token for `GET <url>/audit-log`. Optional — without both, the System
+  // "Известия от Logto" screen reports the integration as not configured.
+  // Empty strings (e.g. from docker-compose passthrough) count as unset.
+  LOGTO_AUDIT_URL: z.preprocess((v) => v || undefined, z.url().optional()),
+  LOGTO_AUDIT_TOKEN: z.preprocess(
+    (v) => v || undefined,
+    z.string().min(1).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
