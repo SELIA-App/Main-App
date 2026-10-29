@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
+  ScheduleCopyInput,
   ScheduleEntryInput,
   ScheduleMoveInput,
   ScheduleOwnerInput,
@@ -47,6 +48,36 @@ export function useScheduleLocations(eventId: string | undefined) {
     queryKey: qk.scheduleLocations(eventId ?? ""),
     queryFn: () => gateways.schedule.listLocations(eventId!),
     enabled: Boolean(eventId),
+  });
+}
+
+/** The other event's entries and Locations, for the copy picker (Staff with `schedule:admin`). */
+export function useCopySource(
+  eventId: string | undefined,
+  sourceEventId: string | undefined,
+) {
+  return useQuery({
+    queryKey: qk.scheduleCopySource(eventId ?? "", sourceEventId ?? ""),
+    queryFn: () => gateways.schedule.copySource(eventId!, sourceEventId!),
+    enabled: Boolean(eventId && sourceEventId),
+  });
+}
+
+/** Copies the chosen entries and Locations; refetches the whole Schedule (its prefix covers Locations). */
+export function useCopySchedule(eventId: string) {
+  const refresh = useRefresh(eventId);
+  return useMutation({
+    mutationFn: (input: ScheduleCopyInput) => gateways.schedule.copy(eventId, input),
+    onSuccess: refresh,
+    onError: reportScheduleError,
+  });
+}
+
+/** The Schedule as an Excel workbook (Staff); the page saves the returned file. */
+export function useExportSchedule(eventId: string) {
+  return useMutation({
+    mutationFn: () => gateways.schedule.exportExcel(eventId),
+    onError: reportScheduleError,
   });
 }
 

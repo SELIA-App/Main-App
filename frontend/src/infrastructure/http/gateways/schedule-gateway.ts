@@ -1,5 +1,5 @@
 import type { ScheduleGateway } from "@/core/ports";
-import { type ApiClient, unwrap } from "../apiClient";
+import { ApiError, type ApiClient, unwrap } from "../apiClient";
 
 export function createScheduleGateway(api: ApiClient): ScheduleGateway {
   const schedule = (eventId: string) => ({ param: { eventId } });
@@ -143,6 +143,36 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
           param: { eventId, locationId },
         }),
       );
+    },
+    async copySource(eventId, sourceEventId) {
+      return unwrap(
+        api.events[":eventId"].schedule["copy-source"].$get({
+          param: { eventId },
+          query: { sourceEventId },
+        }),
+      );
+    },
+    async copy(eventId, input) {
+      return unwrap(
+        api.events[":eventId"].schedule.copy.$post({
+          param: { eventId },
+          json: input,
+        }),
+      );
+    },
+    async exportExcel(eventId) {
+      const res = await api.events[":eventId"].schedule["export.xlsx"].$get({
+        param: { eventId },
+      });
+      if (!res.ok) {
+        let msg = res.statusText || "Export failed";
+        try {
+          const err = (await res.json()) as { message?: string };
+          if (err?.message) msg = err.message;
+        } catch {}
+        throw new ApiError(res.status, msg);
+      }
+      return await res.blob();
     },
   };
 }

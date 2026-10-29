@@ -691,7 +691,10 @@ resize in 5 minute steps through `POST …/move`; the drag is off, with a lock
 indicator, while `timelineLocked`, and for readers without `schedule:admin`;
 phones always get the list), `locations`
 (Staff read, `schedule:admin` writes) and `settings` (`schedule:admin`: the
-`visible` flag and the timeline lock). A 409 on an entry shows „Записът е
+`visible` flag and the timeline lock, and the copy from another event: pick
+the source event, then checkboxes for its entries grouped by day with „Избери
+всички“ per day and for its Locations, confirmed in a dialog; the Excel
+download for Staff). A 409 on an entry shows „Записът е
 променен от друг, отвори го наново“ and refetches.
 
 Owners show by name (fallback „Непознат потребител“) in the list and on the
@@ -704,8 +707,6 @@ Overlap warnings, refetched every minute; `MyTasksPage`) and `workload`
 with a bar of busy intervals on `md` and up, a list of intervals on a phone;
 empty state when nobody has a counted entry).
 
-Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-copy and Excel export buttons in `settings` (the endpoints exist).
 
 ## Adding an external satellite (M2M contract)
 

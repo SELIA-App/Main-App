@@ -174,3 +174,36 @@ export interface ScheduleWorkloadOwner {
     intervals: ScheduleBusyInterval[];
   }[];
 }
+
+/** One entry of another event's Schedule, as the copy picker lists it. */
+export interface ScheduleCopySourceEntry {
+  id: string;
+  date: string;
+  /** "Ден 0" … "Ден N" of the source event; null for other dates. */
+  dayLabel: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  title: string;
+  locationName: string | null;
+  audiences: ScheduleAudience[];
+  hidden: boolean;
+}
+
+/** `GET …/schedule/copy-source`: what can be copied from the source event. */
+export interface ScheduleCopySource {
+  entries: ScheduleCopySourceEntry[];
+  locations: ScheduleLocationRef[];
+}
+
+/** `POST …/schedule/copy` body. */
+export interface ScheduleCopyInput {
+  sourceEventId: string;
+  entryIds: string[];
+  locationIds: string[];
+}
+
+/** `POST …/schedule/copy`: the counts of what was added. */
+export interface ScheduleCopyResult {
+  entries: number;
+  locations: number;
+}

@@ -1,6 +1,6 @@
 # Schedule module: plan
 
-**Status:** in progress (steps 1–2 done, 3 under way). Branch `feat/programator-module`.
+**Status:** in progress (steps 1–4 done, 5 done: copy, Excel export, cache and ETag). Branch `feat/programator-module`.
 
 The Програматор (`../selia-programator`) is rebuilt as a module of this
 service. Staff edit it in the backoffice; participants, teachers, parents and

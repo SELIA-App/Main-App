@@ -61,6 +61,8 @@ export const qk = {
     ["events", eventId, "schedule", "workload", date] as const,
   scheduleLocations: (eventId: string) =>
     ["events", eventId, "schedule", "locations"] as const,
+  scheduleCopySource: (eventId: string, sourceEventId: string) =>
+    ["events", eventId, "schedule", "copy-source", sourceEventId] as const,
   me: ["me"] as const,
   portalSchedule: (eventId: string) =>
     ["me", "events", eventId, "schedule"] as const,

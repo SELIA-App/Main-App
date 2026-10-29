@@ -1,4 +1,7 @@
 import type {
+  ScheduleCopyInput,
+  ScheduleCopyResult,
+  ScheduleCopySource,
   ScheduleEntryInput,
   ScheduleEntryView,
   ScheduleLocationUsage,
@@ -72,4 +75,10 @@ export interface ScheduleGateway {
   createLocation(eventId: string, name: string): Promise<void>;
   renameLocation(eventId: string, locationId: string, name: string): Promise<void>;
   deleteLocation(eventId: string, locationId: string): Promise<void>;
+  /** `GET …/schedule/copy-source?sourceEventId=`: the other event's entries and Locations. */
+  copySource(eventId: string, sourceEventId: string): Promise<ScheduleCopySource>;
+  /** `POST …/schedule/copy`: adds the chosen entries (hidden, no Owners) and Locations. */
+  copy(eventId: string, input: ScheduleCopyInput): Promise<ScheduleCopyResult>;
+  /** `GET …/schedule/export.xlsx`: the Schedule as an Excel workbook. */
+  exportExcel(eventId: string): Promise<Blob>;
 }
