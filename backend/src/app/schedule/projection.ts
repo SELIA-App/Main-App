@@ -15,13 +15,14 @@ import { markOf } from "./marks";
 import { overlapsFor, placementsByOwner } from "./intervals";
 
 /**
- * Who is reading. Staff see everything; any other reader sees the entries
- * for their Audience (or for everyone), and never hidden ones or the
+ * Who is reading. Staff see everything; any other reader (a juror, or a
+ * Portal participant with one or more Audiences) sees the entries for their
+ * Audiences (or for everyone), and never hidden ones or the
  * staff-only fields.
  */
 export type ScheduleReader =
   | { kind: "staff"; canEdit: boolean }
-  | { kind: "audience"; audience: ScheduleAudience };
+  | { kind: "audience"; audiences: readonly ScheduleAudience[] };
 
 /** `HH:MM:SS` from Postgres -> `HH:MM`. */
 export const trimTime = (time: string | null): string | null =>
@@ -76,7 +77,7 @@ export function readerSees(
   // A withdrawn entry stays, struck through, until its date has passed.
   if (entry.withdrawnAt && entry.date < today) return false;
   return (
-    entry.audiences.length === 0 || entry.audiences.includes(reader.audience)
+    entry.audiences.length === 0 || entry.audiences.some((audience) => reader.audiences.includes(audience))
   );
 }
 

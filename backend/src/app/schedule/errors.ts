@@ -92,3 +92,15 @@ export class ScheduleOwnerNotStaffError extends DomainError {
     super("Отговорникът трябва да е от екипа");
   }
 }
+
+/**
+ * The Portal has no Schedule for this caller: they have no non-cancelled
+ * registration for the event, or the Schedule is not visible. One 404 for both
+ * so the route does not reveal which.
+ */
+export class ScheduleNotAvailableError extends DomainError {
+  readonly status = 404 as const;
+  constructor() {
+    super("Програмата не е налична");
+  }
+}

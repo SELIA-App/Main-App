@@ -49,7 +49,7 @@ export function readerOf(principal: Principal): ScheduleReader {
       canEdit: principalHasScopes(principal, ["schedule:admin"]),
     };
   }
-  if (isJuror(principal)) return { kind: "audience", audience: "jury" };
+  if (isJuror(principal)) return { kind: "audience", audiences: ["jury"] };
   throw new ScheduleAccessDeniedError();
 }
 

@@ -19,6 +19,7 @@ import {
   updateLocationFn,
 } from "../../app/schedule/locationFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
+import { getPortalScheduleFn } from "../../app/schedule/portalFns";
 import { listScheduleStaffFn } from "../../app/schedule/staffFns";
 import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -26,6 +27,7 @@ import {
   createScheduleEntryBodySchema,
   createScheduleLocationBodySchema,
   moveScheduleEntryBodySchema,
+  portalScheduleSchema,
   restoreScheduleEntryBodySchema,
   scheduleDateSchema,
   scheduleEntryGuardQuerySchema,
@@ -117,6 +119,34 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const { eventId } = c.req.valid("param");
         const schedule = await getScheduleFn(
           { eventId, principal: c.get("principal") },
+          dependencies,
+        );
+        return c.json({ schedule });
+      },
+    )
+
+    .get(
+      "/me/events/:eventId/schedule",
+      describeRoute({
+        tags: [T],
+        summary: "Get the Schedule as a participant reads it in the Portal",
+        description:
+          "Tabs of days: `mine` (the caller's own Audiences, from the roles of their non-cancelled registrations) and, unless the caller is a student, `students`. Only while the Schedule is visible; hidden and out-of-period entries, notes, owners and the Locations list are never included. 404 when the caller has no non-cancelled registration for the event or the Schedule is not visible.",
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: envelope("The Portal Schedule", "schedule", portalScheduleSchema),
+          400: errors[400]("Invalid route parameters"),
+          401: errors[401](),
+          404: errors[404]("Schedule"),
+        },
+      }),
+      requireUser(),
+      validateParam(eventParams),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const schedule = await getPortalScheduleFn(
+          { eventId, subject: c.get("principal").subject },
           dependencies,
         );
         return c.json({ schedule });

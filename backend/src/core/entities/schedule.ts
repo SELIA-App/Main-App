@@ -426,3 +426,20 @@ export const scheduleWorkloadSchema = z.object({
   owners: z.array(scheduleWorkloadOwnerSchema),
 });
 export type ScheduleWorkload = z.infer<typeof scheduleWorkloadSchema>;
+
+/**
+ * The Portal's Schedule (`GET /me/events/:eventId/schedule`): one tab per
+ * view. "mine" is the caller's own Audiences; "students" is what the students
+ * see, offered to everyone who is not a student.
+ */
+export const portalScheduleTabSchema = z.object({
+  key: z.enum(["mine", "students"]),
+  label: z.string(),
+  days: z.array(scheduleDayViewSchema),
+});
+export type PortalScheduleTab = z.infer<typeof portalScheduleTabSchema>;
+
+export const portalScheduleSchema = z.object({
+  tabs: z.array(portalScheduleTabSchema),
+});
+export type PortalSchedule = z.infer<typeof portalScheduleSchema>;
