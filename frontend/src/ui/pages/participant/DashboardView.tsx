@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, CalendarDays, Check, Clock3, X } from 'lucide-react';
+import { ArrowRight, CalendarClock, CalendarDays, Check, Clock3, X } from 'lucide-react';
 import { isCancelledRegistrationStatus, REGISTRATION_STATUS_LABELS, type EventDto, type RegistrationStatus } from '@/core/entities';
 import { formatSofiaDate } from '@/lib/datetime';
 import { StatusTrack } from '@/ui/pages/participant/StatusTrack';
@@ -144,6 +144,11 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
       </p>
       {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} /></div>}
       <div className='dashboard-registration-footer'>
+        {!cancelled && !past && (
+          <Link className='dashboard-schedule-link' to='/me/$eventId/schedule' params={{ eventId: reg.eventId }} aria-label={`Програма на ${reg.eventName}`}>
+            <CalendarClock aria-hidden='true' size={16} /> Програма
+          </Link>
+        )}
         <Link className='dashboard-detail-link' to='/me/$eventId' params={{ eventId: reg.eventId }} aria-label={`Виж детайли за ${reg.eventName}`}>
           Виж детайли <ArrowRight aria-hidden='true' size={16} />
         </Link>

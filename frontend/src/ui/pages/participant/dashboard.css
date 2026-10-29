@@ -124,6 +124,8 @@
 .dashboard-registrations .dashboard-detail-link, .dashboard-registrations .dashboard-text-action { color: var(--dashboard-purple); }
 .dashboard-registrations .dashboard-detail-link { border-color: var(--dashboard-purple); background: var(--dashboard-purple); color: var(--dashboard-action-ink); box-shadow: 0 3px 8px #7e5aa41a; }
 .dashboard-registrations .dashboard-detail-link:hover { background: color-mix(in srgb, var(--dashboard-purple) 88%, #000); }
+.dashboard-schedule-link { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .65rem 1rem; border: 1px solid var(--dashboard-purple); border-radius: 9px; color: var(--dashboard-purple); font-size: .9rem; font-weight: 750; transition: background-color 150ms; }
+.dashboard-schedule-link:hover { background: color-mix(in srgb, var(--dashboard-purple) 10%, transparent); }
 .dashboard-discover { scroll-margin-top: 1.5rem; min-width: 0; }
 .dashboard-event-list { display: grid; gap: 1rem; margin-top: 1rem; }
 .dashboard-event { display: block; min-width: 0; padding: 1.1rem; border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--dashboard-surface); transition: border-color 150ms, box-shadow 150ms; }
@@ -215,7 +217,7 @@
   .dashboard-section-heading h2 { font-size: 1.4rem; }
   .dashboard-registration { padding: 1.1rem; }
   .dashboard-registration-reference { max-width: 100%; min-height: 32px; padding: .35rem .55rem; font-size: .8rem; }
-  .dashboard-detail-link { width: 100%; }
+  .dashboard-detail-link, .dashboard-schedule-link { width: 100%; }
   .dashboard-registration-progress { padding: .85rem .55rem; }
   .dashboard-registration-progress ol li > div > span:last-child { font-size: .65rem; }
 
