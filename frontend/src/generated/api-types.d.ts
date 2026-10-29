@@ -1205,6 +1205,7 @@ declare const auditModuleSchema: z.ZodEnum<{
     system: "system";
     logistics: "logistics";
     scoring: "scoring";
+    schedule: "schedule";
     self_service: "self_service";
 }>;
 type AuditModule = z.infer<typeof auditModuleSchema>;
@@ -1288,6 +1289,91 @@ declare const substitutionSelectionSchema: z.ZodObject<{
 }, z.core.$strip>;
 type SubstitutionSelection = z.infer<typeof substitutionSelectionSchema>;
 
+declare const scheduleSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    eventId: z.ZodUUID;
+    visible: z.ZodBoolean;
+    timelineLocked: z.ZodBoolean;
+}, z.core.$strip>;
+type Schedule = z.infer<typeof scheduleSchema>;
+type CreateScheduleInput = Pick<Schedule, "eventId">;
+declare const scheduleLocationDataSchema: z.ZodObject<{
+    scheduleId: z.ZodUUID;
+    name: z.ZodString;
+    sortOrder: z.ZodNumber;
+}, z.core.$strip>;
+declare const scheduleLocationSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    scheduleId: z.ZodUUID;
+    name: z.ZodString;
+    sortOrder: z.ZodNumber;
+}, z.core.$strip>;
+type ScheduleLocation = z.infer<typeof scheduleLocationSchema>;
+type CreateScheduleLocationInput = z.infer<typeof scheduleLocationDataSchema>;
+declare const scheduleEntryDataSchema: z.ZodObject<{
+    scheduleId: z.ZodUUID;
+    date: z.ZodString;
+    startTime: z.ZodNullable<z.ZodString>;
+    endTime: z.ZodNullable<z.ZodString>;
+    title: z.ZodString;
+    locationId: z.ZodNullable<z.ZodUUID>;
+    audiences: z.ZodArray<z.ZodEnum<{
+        jury: "jury";
+        students: "students";
+        teachers: "teachers";
+        parents: "parents";
+        chaperones: "chaperones";
+        staff: "staff";
+    }>>;
+    description: z.ZodString;
+    notes: z.ZodString;
+    links: z.ZodArray<z.ZodString>;
+    hidden: z.ZodBoolean;
+    shownAt: z.ZodNullable<z.ZodDate>;
+    changedAt: z.ZodNullable<z.ZodDate>;
+    withdrawnAt: z.ZodNullable<z.ZodDate>;
+}, z.core.$strip>;
+declare const scheduleEntrySchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    scheduleId: z.ZodUUID;
+    date: z.ZodString;
+    startTime: z.ZodNullable<z.ZodString>;
+    endTime: z.ZodNullable<z.ZodString>;
+    title: z.ZodString;
+    locationId: z.ZodNullable<z.ZodUUID>;
+    audiences: z.ZodArray<z.ZodEnum<{
+        jury: "jury";
+        students: "students";
+        teachers: "teachers";
+        parents: "parents";
+        chaperones: "chaperones";
+        staff: "staff";
+    }>>;
+    description: z.ZodString;
+    notes: z.ZodString;
+    links: z.ZodArray<z.ZodString>;
+    hidden: z.ZodBoolean;
+    shownAt: z.ZodNullable<z.ZodDate>;
+    changedAt: z.ZodNullable<z.ZodDate>;
+    withdrawnAt: z.ZodNullable<z.ZodDate>;
+}, z.core.$strip>;
+type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;
+type CreateScheduleEntryInput = z.infer<typeof scheduleEntryDataSchema>;
+/** An Owner of an entry, with the Task they have in it. */
+declare const scheduleEntryOwnerSchema: z.ZodObject<{
+    entryId: z.ZodUUID;
+    ownerSubject: z.ZodString;
+    task: z.ZodString;
+    sortOrder: z.ZodNumber;
+}, z.core.$strip>;
+type ScheduleEntryOwner = z.infer<typeof scheduleEntryOwnerSchema>;
+
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
@@ -1357,6 +1443,8 @@ interface DatabaseService {
      * where a read-then-write would not be. Always returns the stored row.
      */
     upsertMerge<T>(table: string, data: Record<string, unknown>, conflictTarget: string[]): Promise<T>;
+    /** Delete every record matching the constraints (at least one is required). */
+    deleteMany(table: string, constraints: QueryConstraint[]): Promise<void>;
     /** Delete a record by primary key. */
     delete(table: string, id: string): Promise<void>;
     /**
@@ -1599,6 +1687,11 @@ interface SubstitutionStrategy {
         removeSourceAssignment: boolean;
         replacementRoomId: string | null;
     };
+}
+
+/** The current time, injectable so time-dependent rules (Schedule marks) are testable. */
+interface Clock {
+    now(): Date;
 }
 
 interface ServiceHost {
@@ -1851,6 +1944,28 @@ interface ParticipantPaymentRepository extends GenericRepository<ParticipantPaym
     upsertState(input: UpsertParticipantPaymentInput): Promise<ParticipantPayment>;
 }
 
+interface ScheduleRepository extends GenericRepository<Schedule, CreateScheduleInput> {
+    findByEvent(eventId: string): Promise<Schedule | null>;
+    /** The event's Schedule, created if it does not exist yet (atomic, race-free). */
+    ensureForEvent(eventId: string): Promise<Schedule>;
+}
+interface ScheduleLocationRepository extends GenericRepository<ScheduleLocation, CreateScheduleLocationInput> {
+    listBySchedule(scheduleId: string): Promise<ScheduleLocation[]>;
+}
+interface ScheduleEntryRepository extends GenericRepository<ScheduleEntry, CreateScheduleEntryInput> {
+    listBySchedule(scheduleId: string): Promise<ScheduleEntry[]>;
+    listByDate(scheduleId: string, date: string): Promise<ScheduleEntry[]>;
+    countByLocation(locationId: string): Promise<number>;
+}
+interface ScheduleEntryOwnerRepository {
+    listByEntries(entryIds: string[]): Promise<ScheduleEntryOwner[]>;
+    /** Replaces the entry's owners with `owners`, in the given order. */
+    replaceForEntry(entryId: string, owners: {
+        subject: string;
+        task: string;
+    }[]): Promise<void>;
+}
+
 /**
  * The full set of repositories, all bound to the SAME transaction. A use case
  * that must write several rows atomically receives one of these (via
@@ -1887,6 +2002,10 @@ interface TransactionScope {
     transportOptionGroupRepository: TransportOptionGroupRepository;
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
+    scheduleRepository: ScheduleRepository;
+    scheduleLocationRepository: ScheduleLocationRepository;
+    scheduleEntryRepository: ScheduleEntryRepository;
+    scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -1953,6 +2072,10 @@ interface RepositoryHost {
     getParticipantLogisticsRepository(databaseService: DatabaseService): ParticipantLogisticsRepository;
     getParticipantPaymentRepository(databaseService: DatabaseService): ParticipantPaymentRepository;
     getAuditLogRepository(databaseService: DatabaseService): AuditLogRepository;
+    getScheduleRepository(databaseService: DatabaseService): ScheduleRepository;
+    getScheduleLocationRepository(databaseService: DatabaseService): ScheduleLocationRepository;
+    getScheduleEntryRepository(databaseService: DatabaseService): ScheduleEntryRepository;
+    getScheduleEntryOwnerRepository(databaseService: DatabaseService): ScheduleEntryOwnerRepository;
 }
 
 /**
@@ -2003,6 +2126,12 @@ interface ServerDependencies {
     participantLogisticsRepository: ParticipantLogisticsRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
     auditLogRepository: AuditLogRepository;
+    scheduleRepository: ScheduleRepository;
+    scheduleLocationRepository: ScheduleLocationRepository;
+    scheduleEntryRepository: ScheduleEntryRepository;
+    scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+    /** The current time; injectable so Schedule marks are testable. */
+    clock: Clock;
     substitutionStrategy: SubstitutionStrategy;
     /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
     scoringRealtime: ScoringChangeNotifier;
@@ -8308,7 +8437,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 query: {
                     eventId?: string | undefined;
                     noEvent?: "true" | "false" | undefined;
-                    module?: "accommodation" | "events" | "system" | "logistics" | "scoring" | "self_service" | undefined;
+                    module?: "accommodation" | "events" | "system" | "logistics" | "scoring" | "schedule" | "self_service" | undefined;
                     registrationId?: string | undefined;
                     actorSubject?: string | undefined;
                     action?: string | string[] | undefined;
@@ -8412,6 +8541,525 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/schedule": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                schedule: {
+                    id: string | null;
+                    eventId: string;
+                    visible: boolean;
+                    timelineLocked: boolean;
+                    period: {
+                        from: string;
+                        to: string;
+                    } | null;
+                    staff: boolean;
+                    canEdit: boolean;
+                    locations: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
+                    }[];
+                    days: {
+                        date: string;
+                        label: string | null;
+                        outOfPeriod: boolean;
+                        entries: {
+                            id: string;
+                            date: string;
+                            startTime: string | null;
+                            endTime: string | null;
+                            title: string;
+                            locationId: string | null;
+                            locationName: string | null;
+                            audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                            description: string;
+                            links: string[];
+                            mark: "new" | "changed" | null;
+                            withdrawnAt: string | null;
+                            updatedAt: string;
+                            hidden?: boolean | undefined;
+                            notes?: string | undefined;
+                            owners?: {
+                                subject: string;
+                                task: string;
+                            }[] | undefined;
+                        }[];
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule": {
+        $patch: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    visible?: boolean | undefined;
+                    timelineLocked?: boolean | undefined;
+                };
+            };
+            output: {
+                schedule: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    visible: boolean;
+                    timelineLocked: boolean;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    date: string;
+                    title: string;
+                    startTime?: string | null | undefined;
+                    endTime?: string | null | undefined;
+                    locationId?: string | null | undefined;
+                    audiences?: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[] | undefined;
+                    description?: string | undefined;
+                    notes?: string | undefined;
+                    links?: string[] | undefined;
+                    hidden?: boolean | undefined;
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId": {
+        $patch: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                json: {
+                    expectedUpdatedAt: unknown;
+                    date?: string | undefined;
+                    startTime?: string | null | undefined;
+                    endTime?: string | null | undefined;
+                    title?: string | undefined;
+                    locationId?: string | null | undefined;
+                    audiences?: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[] | undefined;
+                    description?: string | undefined;
+                    notes?: string | undefined;
+                    links?: string[] | undefined;
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/move": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                json: {
+                    expectedUpdatedAt: unknown;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/hidden": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                json: {
+                    expectedUpdatedAt: unknown;
+                    hidden: boolean;
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/days/:date/hidden": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                    date: string;
+                };
+            } & {
+                json: {
+                    hidden: boolean;
+                };
+            };
+            output: {
+                updated: number;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                query: {
+                    expectedUpdatedAt: string | string[];
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/restore": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                json: {
+                    expectedUpdatedAt: unknown;
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/purge": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                query: {
+                    expectedUpdatedAt: string | string[];
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/owners": {
+        $put: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            } & {
+                json: {
+                    expectedUpdatedAt: unknown;
+                    owners: {
+                        subject: string;
+                        task?: string | undefined;
+                    }[];
+                };
+            };
+            output: {
+                entry: {
+                    id: string;
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationId: string | null;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    description: string;
+                    links: string[];
+                    mark: "new" | "changed" | null;
+                    withdrawnAt: string | null;
+                    updatedAt: string;
+                    hidden?: boolean | undefined;
+                    notes?: string | undefined;
+                    owners?: {
+                        subject: string;
+                        task: string;
+                    }[] | undefined;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/locations": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                locations: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    scheduleId: string;
+                    name: string;
+                    sortOrder: number;
+                    usage: number;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/locations": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    name: string;
+                    sortOrder?: number | undefined;
+                };
+            };
+            output: {
+                location: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    scheduleId: string;
+                    name: string;
+                    sortOrder: number;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/locations/:locationId": {
+        $patch: {
+            input: {
+                param: {
+                    eventId: string;
+                    locationId: string;
+                };
+            } & {
+                json: {
+                    name?: string | undefined;
+                    sortOrder?: number | undefined;
+                };
+            };
+            output: {
+                location: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    scheduleId: string;
+                    name: string;
+                    sortOrder: number;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/locations/:locationId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                    locationId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
         };
     };
 }, "/">, "/", "*">;
