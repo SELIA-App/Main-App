@@ -423,7 +423,7 @@ export function EntryFormSheet({
           <SheetFooter
             className={cn(
               "-mx-4 flex-row flex-wrap justify-end gap-2 border-t bg-background",
-              !entry && "mt-auto",
+              entry && "-mt-2",
             )}
           >
             {entry ? (
