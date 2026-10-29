@@ -23,8 +23,8 @@ export function useActiveScheduleEventId(enabled = true) {
 }
 
 /**
- * The Portal Schedule of an event: null when it is not available to the caller
- * (so no link is shown). Refetched every 30 s when `live`, so marks and changes
+ * The Portal Schedule of an event: null while it is not announced (or the
+ * caller has no registration for the event). Refetched every 30 s when `live`, so marks and changes
  * arrive while the page is open.
  */
 export function usePortalSchedule(

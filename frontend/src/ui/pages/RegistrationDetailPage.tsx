@@ -21,7 +21,7 @@ import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/ui/empty-state';
 import { Skeleton } from '@/ui/components/ui/skeleton';
 import { useAuth } from '@/ui/hooks/useAuth';
-import { useMyProfile, usePortalSchedule } from '@/application/me';
+import { useMyProfile } from '@/application/me';
 import { useTransportOptions } from '@/application/transportOptions';
 import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
@@ -36,8 +36,6 @@ export function RegistrationDetailPage() {
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
-  // The link only exists while the Schedule is available to this participant.
-  const schedule = usePortalSchedule(eventId || undefined, { enabled: isAuthenticated });
 
   if (isAuthLoading || (isAuthenticated && (reg.isLoading || events.isLoading || profile.isLoading))) {
     return (
@@ -109,7 +107,8 @@ export function RegistrationDetailPage() {
         registration={reg.data}
         profile={profile.data ?? null}
         cancellationAllowed={cancellationAllowed}
-        hasSchedule={Boolean(schedule.data)}
+        // The Schedule page says „предстои“ until the programme is announced.
+        hasSchedule={!reg.data.status.startsWith('cancelled')}
       />
     </RegistrationLayout>
   );

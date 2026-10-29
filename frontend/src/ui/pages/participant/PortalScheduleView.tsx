@@ -66,9 +66,12 @@ export function PortalScheduleView({ eventName, schedule, back }: PortalSchedule
             className="space-y-6"
           >
             {!day ? (
-              <p className="text-sm text-muted-foreground">
-                Все още няма обявени събития в програмата.
-              </p>
+              <div className="space-y-1">
+                <p className="text-xl font-extrabold tracking-tight">Програмата предстои</p>
+                <p className="text-sm text-muted-foreground">
+                  Ще я видите тук, когато организаторите я обявят.
+                </p>
+              </div>
             ) : (
               <>
                 <div role="tablist" aria-label="Дни" className="flex flex-wrap gap-2">

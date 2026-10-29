@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, CalendarX, LogIn, RefreshCw } from "lucide-react";
+import { ArrowLeft, LogIn, RefreshCw } from "lucide-react";
 import { usePortalSchedule } from "@/application/me";
 import { useEvents } from "@/application/events";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
@@ -58,28 +58,12 @@ export function PortalSchedulePage() {
     );
   }
 
-  if (!schedule.data) {
-    return (
-      <RegistrationLayout photoBackground recitalTheme>
-        <EmptyState
-          icon={CalendarX}
-          title="Програмата още не е обявена"
-          description="Ще я видите тук, когато организаторите я публикуват."
-          action={
-            <Button asChild>
-              <Link to="/me">Към таблото</Link>
-            </Button>
-          }
-        />
-      </RegistrationLayout>
-    );
-  }
-
+  // Null until the Schedule is announced: the same page, saying „предстои“.
   return (
     <RegistrationLayout photoBackground recitalTheme>
       <PortalScheduleView
         eventName={eventName}
-        schedule={schedule.data}
+        schedule={schedule.data ?? { tabs: [] }}
         back={
           <Link
             to="/me/$eventId"
