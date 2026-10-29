@@ -91,7 +91,8 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   reads the non-hidden entries for the jury or for everyone, and only while the
   Schedule is visible; anyone else gets 403. The locations list is Staff only.
   The Staff tools `GET /events/:eventId/schedule/my-tasks` and
-  `GET /events/:eventId/schedule/workload` take `requireUser()` too, and the
+  `GET /events/:eventId/schedule/workload` and the Excel export
+  `GET /events/:eventId/schedule/export.xlsx` take `requireUser()` too, and the
   use-case lets only Staff in (a juror gets 403).
   `GET /me/events/:eventId/schedule` (the Portal's Schedule) takes `requireUser()`
   and the use-case answers only a caller with a non-cancelled registration for

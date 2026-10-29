@@ -631,6 +631,7 @@ read-only until restored (409).
 | `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 | `GET …/schedule/copy-source?sourceEventId=`: the source event's live entries (withdrawn left out) with their Day labels, and its Locations | `schedule:admin` |
+| `GET …/schedule/export.xlsx`: one sheet, one row per entry by date and time (Дата, Ден, Начало, Край, Събитие, Място, Групи, Описание, Линкове, Бележки, Отговорници, Скрит, Отпада), hidden and withdrawn entries included, every cell a string; file `programa-<event-slug>.xlsx`; built with the shared `generateExcelWorkbook` (`app/schedule/exportFns.ts`) | Staff (`requireUser` + use-case check; a juror gets 403) |
 | `POST …/schedule/copy` `{ sourceEventId, entryIds, locationIds }`: adds only. Entries arrive hidden, with no Owners; dates move by the difference of the events' start dates (Day 2 stays Day 2); Locations are matched by name and added when missing; one `unitOfWork.run` (serializable). Copying into the same event, a missing start date, or an id not in the source is a 400. Returns `{ entries, locations }`, the counts added (`locations` is the Locations newly created in the target) | `schedule:admin` |
 
 **Portal reader** (`app/schedule/portalFns.ts`). A participant's Audiences come

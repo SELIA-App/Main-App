@@ -19,6 +19,7 @@ import {
   updateLocationFn,
 } from "../../app/schedule/locationFns";
 import { copyScheduleFn, getCopySourceFn } from "../../app/schedule/copyFns";
+import { exportScheduleFn } from "../../app/schedule/exportFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
 import { getPortalScheduleFn } from "../../app/schedule/portalFns";
 import { listScheduleStaffFn } from "../../app/schedule/staffFns";
@@ -55,6 +56,7 @@ import {
 import { requireScopes, requireUser } from "../middleware/auth-middleware";
 import {
   bearer,
+  binaryResponse,
   envelope,
   errors,
   jsonResponse,
@@ -730,6 +732,40 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           serializable,
         );
         return c.json(result);
+      },
+    )
+
+    // --- Excel export --------------------------------------------------------
+    .get(
+      "/events/:eventId/schedule/export.xlsx",
+      describeRoute({
+        tags: [T],
+        summary: "Export the Schedule to Excel (.xlsx)",
+        description:
+          "One sheet, one row per entry by date and time, every cell a string; hidden and withdrawn entries are included. Staff only: any other caller, a juror included, gets 403.",
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: binaryResponse("The Schedule as an Excel workbook"),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      requireUser(),
+      validateParam(eventParams),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const file = await exportScheduleFn(
+          { eventId, principal: c.get("principal") },
+          dependencies,
+        );
+        c.header(
+          "Content-Type",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+        c.header("Content-Disposition", `attachment; filename="${file.filename}"`);
+        return c.body(file.buffer as any, 200);
       },
     );
 }
