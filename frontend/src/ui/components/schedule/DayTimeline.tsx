@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Lock, TriangleAlert } from "lucide-react";
+import { Lock, MapPin, TriangleAlert } from "lucide-react";
 import { useMoveEntry } from "@/application/schedule";
 import type { ScheduleDayView, ScheduleEntryView } from "@/core/entities";
 import {
@@ -111,7 +111,7 @@ function TimelineEntry({
       onPointerUp={finish}
       onPointerCancel={() => setDrag(null)}
       className={cn(
-        "absolute select-none overflow-hidden rounded-md border bg-primary/10 text-left text-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "absolute select-none overflow-hidden rounded-md border border-l-4 border-l-primary bg-primary/10 text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
         draggable
           ? "cursor-grab touch-none active:cursor-grabbing"
           : onOpen && "cursor-pointer",
@@ -126,31 +126,34 @@ function TimelineEntry({
         width: `calc(${100 / columns}% - 2px)`,
       }}
     >
-      <div className="px-1.5 py-1">
-        <p className="font-bold tabular-nums text-primary">{range}</p>
+      <div className="space-y-0.5 px-2 py-1.5 pr-6">
+        <p className="text-xs font-bold tabular-nums text-primary">{range}</p>
         <p
           className={cn(
-            "break-words font-medium leading-tight",
+            "break-words text-sm font-semibold leading-snug",
             withdrawn && "text-muted-foreground line-through",
           )}
         >
           {entry.title}
         </p>
-        {entry.locationName && heightMinutes >= 50 ? (
-          <p className="truncate text-muted-foreground">{entry.locationName}</p>
+        {entry.locationName && heightMinutes >= 45 ? (
+          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <MapPin className="size-3 shrink-0" aria-hidden />
+            {entry.locationName}
+          </p>
         ) : null}
         {detail !== undefined ? (
           detail && heightMinutes >= 60 ? (
-            <p className="truncate text-muted-foreground">{detail}</p>
+            <p className="truncate text-xs text-muted-foreground">{detail}</p>
           ) : null
         ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
-          <p className="truncate text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             {entry.owners.map(ownerName).join(", ")}
           </p>
         ) : null}
         {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
           <TriangleAlert
-            className="absolute right-1 top-1 size-3.5 text-warning"
+            className="absolute right-1.5 top-1.5 size-4 text-warning"
             aria-label="Застъпване на отговорник"
           />
         ) : null}
@@ -274,7 +277,7 @@ export function DayTimeline({
               disabled={!onOpen}
               onClick={() => onOpen?.(entry)}
               className={cn(
-                "max-w-full break-words rounded-md border bg-card px-2 py-1 text-left text-xs font-medium",
+                "max-w-full break-words rounded-md border bg-card px-2.5 py-1.5 text-left text-sm font-medium",
                 entry.hidden && !entry.withdrawnAt && "border-dashed opacity-60",
                 entry.withdrawnAt && "text-muted-foreground line-through opacity-60",
               )}

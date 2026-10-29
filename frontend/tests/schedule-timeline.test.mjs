@@ -67,13 +67,13 @@ test("snaps to five minutes", () => {
 
 test("moving keeps the length, resizing keeps the start", () => {
   const b = block("a", "09:00", "10:00");
-  // 60 px at 1.2 px/min is 50 minutes.
-  assert.deepEqual(movedBy(b, 60), {
+  // 100 px at 2 px/min is 50 minutes.
+  assert.deepEqual(movedBy(b, 100), {
     start: toMinutes("09:50"),
     end: toMinutes("10:50"),
   });
   assert.deepEqual(movedBy(b, -100000), { start: 0, end: 60 });
-  assert.deepEqual(resizedBy(b, 60), {
+  assert.deepEqual(resizedBy(b, 100), {
     start: toMinutes("09:00"),
     end: toMinutes("10:50"),
   });
