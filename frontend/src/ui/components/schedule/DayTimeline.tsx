@@ -111,13 +111,14 @@ function TimelineEntry({
       onPointerUp={finish}
       onPointerCancel={() => setDrag(null)}
       className={cn(
-        "absolute select-none overflow-hidden rounded-md border border-l-4 border-l-primary bg-primary/10 text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        // Opaque, tinted with the module colour, so the hour lines stay behind the block.
+        "absolute z-10 select-none overflow-hidden rounded-md border border-l-4 border-l-primary bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))] text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
         draggable
           ? "cursor-grab touch-none active:cursor-grabbing"
           : onOpen && "cursor-pointer",
         drag && preview && "z-20 cursor-grabbing shadow-lg ring-2 ring-primary",
-        entry.hidden && !withdrawn && "border-dashed bg-muted/60 opacity-70",
-        withdrawn && "bg-muted/40 opacity-60",
+        entry.hidden && !withdrawn && "border-dashed bg-muted opacity-70",
+        withdrawn && "bg-muted opacity-60",
       )}
       style={{
         top: top + (shown.start - block.start) * PX_PER_MINUTE,
@@ -127,27 +128,27 @@ function TimelineEntry({
       }}
     >
       <div className="space-y-0.5 px-2 py-1.5 pr-6">
-        <p className="text-xs font-bold tabular-nums text-primary">{range}</p>
+        <p className="text-sm font-bold tabular-nums text-primary">{range}</p>
         <p
           className={cn(
-            "break-words text-sm font-semibold leading-snug",
+            "break-words text-base font-bold leading-snug",
             withdrawn && "text-muted-foreground line-through",
           )}
         >
           {entry.title}
         </p>
         {entry.locationName && heightMinutes >= 45 ? (
-          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-            <MapPin className="size-3 shrink-0" aria-hidden />
+          <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
             {entry.locationName}
           </p>
         ) : null}
         {detail !== undefined ? (
           detail && heightMinutes >= 60 ? (
-            <p className="truncate text-xs text-muted-foreground">{detail}</p>
+            <p className="truncate text-sm text-muted-foreground">{detail}</p>
           ) : null
         ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-sm text-muted-foreground">
             {entry.owners.map(ownerName).join(", ")}
           </p>
         ) : null}
