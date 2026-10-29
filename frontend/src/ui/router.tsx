@@ -42,6 +42,8 @@ import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { ScheduleLayout } from "./components/schedule/ScheduleLayout";
+import { MyTasksPage } from "./pages/schedule/MyTasksPage";
+import { WorkloadPage } from "./pages/schedule/WorkloadPage";
 import { LocationsPage } from "./pages/schedule/LocationsPage";
 import { SchedulePage } from "./pages/schedule/SchedulePage";
 import { ScheduleSettingsPage } from "./pages/schedule/ScheduleSettingsPage";
@@ -548,6 +550,18 @@ const scheduleListRoute = createRoute({
   component: SchedulePage,
 });
 
+const scheduleMyTasksRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "my-tasks",
+  component: MyTasksPage,
+});
+
+const scheduleWorkloadRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "workload",
+  component: WorkloadPage,
+});
+
 const scheduleLocationsRoute = createRoute({
   getParentRoute: () => scheduleEventRoute,
   path: "locations",
@@ -805,6 +819,8 @@ const routeTree = rootRoute.addChildren([
     scheduleIndexRoute,
     scheduleEventRoute.addChildren([
       scheduleListRoute,
+      scheduleMyTasksRoute,
+      scheduleWorkloadRoute,
       scheduleLocationsRoute,
       scheduleSettingsRoute,
     ]),

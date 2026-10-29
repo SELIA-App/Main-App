@@ -22,6 +22,25 @@ export function useSchedule(eventId: string | undefined) {
   });
 }
 
+/** „Моите задачи“: refreshed while open, the page is used during the event. */
+export function useMyTasks(eventId: string | undefined) {
+  return useQuery({
+    queryKey: qk.scheduleMyTasks(eventId ?? ""),
+    queryFn: () => gateways.schedule.myTasks(eventId!),
+    enabled: Boolean(eventId),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Busy intervals and total time per Owner for one day. */
+export function useWorkload(eventId: string | undefined, date: string | undefined) {
+  return useQuery({
+    queryKey: qk.scheduleWorkload(eventId ?? "", date ?? ""),
+    queryFn: () => gateways.schedule.workload(eventId!, date!),
+    enabled: Boolean(eventId) && Boolean(date),
+  });
+}
+
 /** The Locations with how many entries use each (Staff). */
 export function useScheduleLocations(eventId: string | undefined) {
   return useQuery({

@@ -647,9 +647,18 @@ phones always get the list), `locations`
 `visible` flag and the timeline lock). A 409 on an entry shows „Записът е
 променен от друг, отвори го наново“ and refetches.
 
-Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-My tasks and workload screens (their endpoints exist), copy from another event,
-Excel export, the cache with `ETag`, and the Portal route.
+Owners show by name (fallback „Непознат потребител“) in the list and on the
+timeline, with an amber „Застъпване с: …“ warning (`OverlapWarning`; the ids in
+`overlapsWith` are resolved against the loaded entries) in the list and in the
+Owners sheet. Two more Staff pages: `my-tasks` („Моите задачи“, phone-first
+cards by day with time, title, Location, my Task, hidden/withdrawn flags and
+Overlap warnings, refetched every minute; `MyTasksPage`) and `workload`
+(„Заетост“, `WorkloadPage`: a day selector and per Owner the day's total time
+with a bar of busy intervals on `md` and up, a list of intervals on a phone;
+empty state when nobody has a counted entry).
+
+Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): copy
+from another event, Excel export, the cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)
 

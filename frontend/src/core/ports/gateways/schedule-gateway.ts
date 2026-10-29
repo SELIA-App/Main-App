@@ -3,6 +3,8 @@ import type {
   ScheduleEntryView,
   ScheduleLocationUsage,
   ScheduleMoveInput,
+  ScheduleMyTasksDay,
+  ScheduleWorkloadOwner,
   ScheduleOwnerInput,
   ScheduleStaffMember,
   ScheduleView,
@@ -62,6 +64,10 @@ export interface ScheduleGateway {
     expectedUpdatedAt: string,
     input: ScheduleMoveInput,
   ): Promise<ScheduleEntryView>;
+  /** `GET …/schedule/my-tasks` (Staff). */
+  myTasks(eventId: string): Promise<{ days: ScheduleMyTasksDay[] }>;
+  /** `GET …/schedule/workload?date=` (Staff). */
+  workload(eventId: string, date: string): Promise<{ owners: ScheduleWorkloadOwner[] }>;
   listLocations(eventId: string): Promise<ScheduleLocationUsage[]>;
   createLocation(eventId: string, name: string): Promise<void>;
   renameLocation(eventId: string, locationId: string, name: string): Promise<void>;

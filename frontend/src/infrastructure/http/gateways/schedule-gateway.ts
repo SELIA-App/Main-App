@@ -104,6 +104,17 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
       );
       return updated;
     },
+    async myTasks(eventId) {
+      return unwrap(api.events[":eventId"].schedule["my-tasks"].$get(schedule(eventId)));
+    },
+    async workload(eventId, date) {
+      return unwrap(
+        api.events[":eventId"].schedule.workload.$get({
+          ...schedule(eventId),
+          query: { date },
+        }),
+      );
+    },
     async listLocations(eventId) {
       const { locations } = await unwrap(
         api.events[":eventId"].schedule.locations.$get(schedule(eventId)),

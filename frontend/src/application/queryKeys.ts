@@ -55,6 +55,10 @@ export const qk = {
   schedule: (eventId: string) => ["events", eventId, "schedule"] as const,
   scheduleStaff: (eventId: string) =>
     ["events", eventId, "schedule", "staff"] as const,
+  scheduleMyTasks: (eventId: string) =>
+    ["events", eventId, "schedule", "my-tasks"] as const,
+  scheduleWorkload: (eventId: string, date: string) =>
+    ["events", eventId, "schedule", "workload", date] as const,
   scheduleLocations: (eventId: string) =>
     ["events", eventId, "schedule", "locations"] as const,
   me: ["me"] as const,
