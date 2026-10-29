@@ -25,6 +25,7 @@ function setup() {
     createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: {
           date: "2026-10-10",
           title: "Откриване",
@@ -42,6 +43,7 @@ function setup() {
     updateEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: { expectedUpdatedAt: entry.updatedAt, ...input } as never,
       },
@@ -106,6 +108,7 @@ describe("schedule marks", () => {
     await setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: {
           expectedUpdatedAt: (await read(entry.id)).updatedAt,
@@ -151,6 +154,7 @@ describe("schedule marks", () => {
     await setEntryHiddenFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         hidden: false,
         expectedUpdatedAt: entry.updatedAt,
@@ -166,7 +170,7 @@ describe("schedule marks", () => {
     const b = await create({ hidden: true, title: "Обяд" });
     clock.advance(5 * HOUR);
     const result = await setDayHiddenFn(
-      { eventId: EVENT_ID, date: "2026-10-10", hidden: false },
+      { eventId: EVENT_ID, actor: "staff-1", date: "2026-10-10", hidden: false },
       dependencies,
     );
     expect(result.updated).toBe(2);
@@ -179,7 +183,7 @@ describe("schedule marks", () => {
     const entry = await create();
     clock.advance(HOUR);
     const withdrawn = await withdrawEntryFn(
-      { eventId: EVENT_ID, entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+      { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
       dependencies,
     );
     expect(withdrawn.mark).toBeNull();
@@ -187,6 +191,7 @@ describe("schedule marks", () => {
     await restoreEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         expectedUpdatedAt: withdrawn.updatedAt,
       },

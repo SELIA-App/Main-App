@@ -1,10 +1,13 @@
 import type {
+  CreateScheduleEntryChangeInput,
   CreateScheduleEntryInput,
   CreateScheduleInput,
   CreateScheduleLocationInput,
   DatabaseService,
   Schedule,
   ScheduleEntry,
+  ScheduleEntryChange,
+  ScheduleEntryChangeRepository,
   ScheduleEntryOwner,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
@@ -126,6 +129,25 @@ export function getScheduleEntryOwnerRepository(
           sortOrder,
         });
       }
+    },
+  };
+}
+
+export function getScheduleEntryChangeRepository(
+  databaseService: DatabaseService,
+): ScheduleEntryChangeRepository {
+  return {
+    async record(input: CreateScheduleEntryChangeInput) {
+      await databaseService.create(DatabaseTable.SCHEDULE_ENTRY_CHANGES, input);
+    },
+    listByEntry(entryId) {
+      return databaseService.getAll<ScheduleEntryChange>(
+        DatabaseTable.SCHEDULE_ENTRY_CHANGES,
+        {
+          constraints: [{ field: "entryId", operator: "eq", value: entryId }],
+          orderBy: { field: "createdAt", direction: "asc" },
+        },
+      );
     },
   };
 }

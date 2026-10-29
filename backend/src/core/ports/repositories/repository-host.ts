@@ -1,6 +1,7 @@
 import type { DatabaseService } from "../services/database-service";
 import type { AuditLogRepository } from "./audit-log-repository";
 import type {
+  ScheduleEntryChangeRepository,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
   ScheduleLocationRepository,
@@ -106,4 +107,7 @@ export interface RepositoryHost {
   getScheduleEntryOwnerRepository(
     databaseService: DatabaseService,
   ): ScheduleEntryOwnerRepository;
+  getScheduleEntryChangeRepository(
+    databaseService: DatabaseService,
+  ): ScheduleEntryChangeRepository;
 }

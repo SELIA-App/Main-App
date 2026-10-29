@@ -9,6 +9,7 @@ import type {
   Event,
   Schedule,
   ScheduleEntry,
+  ScheduleEntryChange,
   ScheduleLocation,
 } from "../../src/core";
 import { makeEvent } from "./fakes";
@@ -48,6 +49,7 @@ function setup(
   const schedules = new Map<string, Schedule>();
   const locations: ScheduleLocation[] = [];
   const entries: ScheduleEntry[] = [];
+  const changes: ScheduleEntryChange[] = [];
   let seq = 0;
   const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
   const stamp = () => new Date(0);
@@ -88,6 +90,11 @@ function setup(
         const row = { ...input, id: id(), createdAt: stamp(), updatedAt: stamp() };
         entries.push(row);
         return row;
+      },
+    },
+    scheduleEntryChangeRepository: {
+      record: async (input: Omit<ScheduleEntryChange, "id" | "createdAt">) => {
+        changes.push({ ...input, id: id(), createdAt: stamp() });
       },
     },
   } as unknown as CopyDependencies;
@@ -134,6 +141,7 @@ function setup(
 
   return {
     dependencies,
+    changes,
     entries,
     locations,
     seedEntry,
@@ -147,6 +155,7 @@ function setup(
       copyScheduleFn(
         {
           eventId: input.eventId ?? TARGET,
+          actor: "staff-1",
           input: {
             sourceEventId: input.sourceEventId ?? SOURCE,
             entryIds: input.entryIds ?? [],

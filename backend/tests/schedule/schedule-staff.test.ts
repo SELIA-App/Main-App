@@ -43,7 +43,7 @@ describe("Owners must be Staff", () => {
   async function entryWorld(staff = ["staff-1"]) {
     const world = createScheduleWorld({ staff });
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({}) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({}) },
       world.dependencies,
     );
     return { ...world, entry };
@@ -54,6 +54,7 @@ describe("Owners must be Staff", () => {
     const updated = await setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: {
           expectedUpdatedAt: entry.updatedAt,
@@ -72,6 +73,7 @@ describe("Owners must be Staff", () => {
     const attempt = setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: {
           expectedUpdatedAt: entry.updatedAt,
@@ -91,19 +93,22 @@ describe("Owners must be Staff", () => {
     );
   });
 
-  test("clearing the Owners needs no Staff lookup", async () => {
+  test("clearing the Owners checks no Owner against the Staff list", async () => {
     const { dependencies, entry } = await entryWorld();
     const directory = dependencies.participantDirectory as ReturnType<
       typeof fakeStaffDirectory
     >;
+    const before = directory.asked.length;
     await setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: { expectedUpdatedAt: entry.updatedAt, owners: [] },
       },
       dependencies,
     );
-    expect(directory.asked).toEqual([]);
+    // The one lookup names whoever wrote the entry last; no Owner check runs.
+    expect(directory.asked.length - before).toBe(1);
   });
 });

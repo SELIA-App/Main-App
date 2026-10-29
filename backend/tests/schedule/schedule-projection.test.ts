@@ -104,11 +104,11 @@ describe("period and Day labels", () => {
   test("an entry outside the period is kept and flagged", async () => {
     const { dependencies } = createScheduleWorld();
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ date: "2026-11-30" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ date: "2026-11-30" }) },
       dependencies,
     );
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ date: "2026-10-10" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ date: "2026-10-10" }) },
       dependencies,
     );
     const view = await getScheduleFn(
@@ -124,11 +124,11 @@ describe("period and Day labels", () => {
   test("a juror does not see entries outside the period; Staff do (flagged)", async () => {
     const { dependencies } = createScheduleWorld();
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ date: "2026-11-30" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ date: "2026-11-30" }) },
       dependencies,
     );
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ date: "2026-10-10" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ date: "2026-10-10" }) },
       dependencies,
     );
     await updateScheduleFn({ eventId: EVENT_ID, input: { visible: true } }, dependencies);
@@ -157,7 +157,7 @@ describe("projection per reader", () => {
     const world = createScheduleWorld();
     const { dependencies } = world;
     const add = (input: Record<string, unknown>) =>
-      createEntryFn({ eventId: EVENT_ID, input: body(input) }, dependencies);
+      createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body(input) }, dependencies);
     await add({ title: "За всички", notes: "бележка" });
     await add({ title: "Само жури", audiences: ["jury"] });
     await add({ title: "Само ученици", audiences: ["students"] });
@@ -264,12 +264,12 @@ describe("withdrawn entries", () => {
     const clock = fakeClock("2026-10-10T08:00:00Z");
     const { dependencies } = createScheduleWorld({ clock });
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({ date: "2026-10-10" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ date: "2026-10-10" }) },
       dependencies,
     );
     await updateScheduleFn({ eventId: EVENT_ID, input: { visible: true } }, dependencies);
     await withdrawEntryFn(
-      { eventId: EVENT_ID, entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+      { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
       dependencies,
     );
     const read = async (p = jurorPrincipal) =>
@@ -291,7 +291,7 @@ describe("withdrawn entries", () => {
   test("only a withdrawn entry can be purged", async () => {
     const { dependencies } = createScheduleWorld();
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({}) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({}) },
       dependencies,
     );
     await expect(
@@ -301,7 +301,7 @@ describe("withdrawn entries", () => {
       ),
     ).rejects.toThrow("не е отпаднал");
     const withdrawn = await withdrawEntryFn(
-      { eventId: EVENT_ID, entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+      { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
       dependencies,
     );
     await purgeEntryFn(
@@ -320,12 +320,13 @@ describe("optimistic locking", () => {
   test("a write with a stale updatedAt is refused with 409", async () => {
     const { dependencies } = createScheduleWorld();
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({}) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({}) },
       dependencies,
     );
     await updateEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: { expectedUpdatedAt: entry.updatedAt, title: "Първи" } as never,
       },
@@ -334,6 +335,7 @@ describe("optimistic locking", () => {
     const stale = updateEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: { expectedUpdatedAt: entry.updatedAt, title: "Втори" } as never,
       },
@@ -349,19 +351,19 @@ describe("optimistic locking", () => {
   test("hide, withdraw and purge are guarded too", async () => {
     const { dependencies } = createScheduleWorld();
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({}) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({}) },
       dependencies,
     );
     const stale = new Date(entry.updatedAt.getTime() - 1);
     await expect(
       setEntryHiddenFn(
-        { eventId: EVENT_ID, entryId: entry.id, hidden: true, expectedUpdatedAt: stale },
+        { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, hidden: true, expectedUpdatedAt: stale },
         dependencies,
       ),
     ).rejects.toBeInstanceOf(ScheduleEntryConflictError);
     await expect(
       withdrawEntryFn(
-        { eventId: EVENT_ID, entryId: entry.id, expectedUpdatedAt: stale },
+        { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, expectedUpdatedAt: stale },
         dependencies,
       ),
     ).rejects.toBeInstanceOf(ScheduleEntryConflictError);
@@ -370,13 +372,14 @@ describe("optimistic locking", () => {
   test("an end time needs a start and must come after it, also against stored times", async () => {
     const { dependencies } = createScheduleWorld();
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({ startTime: "10:00" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ startTime: "10:00" }) },
       dependencies,
     );
     await expect(
       updateEntryFn(
         {
           eventId: EVENT_ID,
+          actor: "staff-1",
           entryId: entry.id,
           input: { expectedUpdatedAt: entry.updatedAt, endTime: "09:00" } as never,
         },
@@ -390,7 +393,7 @@ describe("timeline lock", () => {
   test("refuses moves while locked and allows them after unlocking", async () => {
     const { dependencies } = createScheduleWorld();
     const entry = await createEntryFn(
-      { eventId: EVENT_ID, input: body({ startTime: "09:00", endTime: "10:00" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ startTime: "09:00", endTime: "10:00" }) },
       dependencies,
     );
     await updateScheduleFn({ eventId: EVENT_ID, input: { timelineLocked: true } }, dependencies);
@@ -398,6 +401,7 @@ describe("timeline lock", () => {
       moveEntryFn(
         {
           eventId: EVENT_ID,
+          actor: "staff-1",
           entryId: entry.id,
           input: {
             expectedUpdatedAt,
@@ -423,11 +427,11 @@ describe("locations", () => {
       dependencies,
     );
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ locationId: location.id }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ locationId: location.id }) },
       dependencies,
     );
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ locationId: location.id, title: "Втори" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ locationId: location.id, title: "Втори" }) },
       dependencies,
     );
     const attempt = deleteLocationFn(
@@ -442,7 +446,7 @@ describe("locations", () => {
     const { dependencies } = createScheduleWorld();
     const used = await createLocationFn({ eventId: EVENT_ID, input: { name: "Зала 1" } }, dependencies);
     const unused = await createLocationFn({ eventId: EVENT_ID, input: { name: "Фоайе" } }, dependencies);
-    await createEntryFn({ eventId: EVENT_ID, input: body({ locationId: used.id }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ locationId: used.id }) }, dependencies);
     await updateLocationFn(
       { eventId: EVENT_ID, locationId: used.id, input: { name: "Голяма зала" } },
       dependencies,
@@ -459,7 +463,7 @@ describe("locations", () => {
     const { dependencies } = createScheduleWorld();
     await expect(
       createEntryFn(
-        { eventId: EVENT_ID, input: body({ locationId: "99999999-9999-4999-8999-999999999999" }) },
+        { eventId: EVENT_ID, actor: "staff-1", input: body({ locationId: "99999999-9999-4999-8999-999999999999" }) },
         dependencies,
       ),
     ).rejects.toMatchObject({ status: 400 });

@@ -21,6 +21,7 @@ import {
 import { copyScheduleFn, getCopySourceFn } from "../../app/schedule/copyFns";
 import { exportScheduleFn } from "../../app/schedule/exportFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
+import { getEntryHistoryFn } from "../../app/schedule/historyFns";
 import { getPortalScheduleFn } from "../../app/schedule/portalFns";
 import { listScheduleStaffFn } from "../../app/schedule/staffFns";
 import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
@@ -37,6 +38,7 @@ import {
   restoreScheduleEntryBodySchema,
   scheduleDateSchema,
   scheduleEntryGuardQuerySchema,
+  scheduleEntryHistoryItemSchema,
   scheduleEntryViewSchema,
   scheduleLocationSchema,
   scheduleLocationUsageSchema,
@@ -330,7 +332,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const { eventId } = c.req.valid("param");
         const entry = await unitOfWork.run((scope) =>
           createEntryFn(
-            { eventId, input: c.req.valid("json") },
+            { eventId, actor: c.get("principal").subject, input: c.req.valid("json") },
             { ...scope, clock, participantDirectory },
           ),
         );
@@ -359,12 +361,44 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             updateEntryFn(
-              { eventId, entryId, input: c.req.valid("json") },
+              { eventId, entryId, actor: c.get("principal").subject, input: c.req.valid("json") },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
         return c.json({ entry });
+      },
+    )
+
+    .get(
+      "/events/:eventId/schedule/entries/:entryId/history",
+      describeRoute({
+        tags: [T],
+        summary: "An entry's history",
+        description:
+          "Every write to the entry, newest first: who, when, the action and the fields it changed (before and after). Staff only: any other caller gets 403. Writes from before the history existed are not listed. The body is `{ history }`.",
+        security: bearer,
+        parameters: [eventIdParam, entryIdParam],
+        responses: {
+          200: envelope(
+            "The entry's history",
+            "history",
+            z.array(scheduleEntryHistoryItemSchema),
+          ),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+          404: errors[404]("Entry"),
+        },
+      }),
+      requireUser(),
+      validateParam(entryParams),
+      async (c) => {
+        const { eventId, entryId } = c.req.valid("param");
+        const history = await getEntryHistoryFn(
+          { eventId, entryId, principal: c.get("principal") },
+          dependencies,
+        );
+        return c.json({ history });
       },
     )
 
@@ -389,7 +423,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             moveEntryFn(
-              { eventId, entryId, input: c.req.valid("json") },
+              { eventId, entryId, actor: c.get("principal").subject, input: c.req.valid("json") },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -420,7 +454,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             setEntryHiddenFn(
-              { eventId, entryId, hidden, expectedUpdatedAt },
+              { eventId, entryId, actor: c.get("principal").subject, hidden, expectedUpdatedAt },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -455,7 +489,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const result = await unitOfWork.run(
           (scope) =>
             setDayHiddenFn(
-              { eventId, date, hidden: c.req.valid("json").hidden },
+              { eventId, date, actor: c.get("principal").subject, hidden: c.req.valid("json").hidden },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -486,7 +520,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             withdrawEntryFn(
-              { eventId, entryId, expectedUpdatedAt },
+              { eventId, entryId, actor: c.get("principal").subject, expectedUpdatedAt },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -517,7 +551,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             restoreEntryFn(
-              { eventId, entryId, expectedUpdatedAt },
+              { eventId, entryId, actor: c.get("principal").subject, expectedUpdatedAt },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -579,7 +613,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run(
           (scope) =>
             setEntryOwnersFn(
-              { eventId, entryId, input: c.req.valid("json") },
+              { eventId, entryId, actor: c.get("principal").subject, input: c.req.valid("json") },
               { ...scope, clock, participantDirectory },
             ),
           serializable,
@@ -760,7 +794,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const result = await unitOfWork.run(
           (scope) =>
             copyScheduleFn(
-              { eventId, input: c.req.valid("json") },
+              { eventId, actor: c.get("principal").subject, input: c.req.valid("json") },
               scope,
             ),
           serializable,

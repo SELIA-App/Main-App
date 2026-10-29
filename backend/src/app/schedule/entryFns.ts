@@ -3,6 +3,8 @@ import type {
   MoveScheduleEntryBody,
   Schedule,
   ScheduleEntry,
+  ScheduleEntryChangeAction,
+  ScheduleEntryFieldChange,
   ScheduleEntryView,
   SetScheduleEntryOwnersBody,
   UpdateScheduleEntryBody,
@@ -48,9 +50,12 @@ type EntryPatch = Partial<
   Pick<ScheduleEntry, (typeof VISIBLE_FIELDS)[number] | "notes">
 >;
 
+/** Every field a patch can change, in the order the history lists them. */
+const PATCH_FIELDS = [...VISIBLE_FIELDS, "notes"] as const;
+
 /** Compares as the reader would see it (`HH:MM`, audiences as a set). */
 function normalized(
-  field: (typeof VISIBLE_FIELDS)[number],
+  field: (typeof PATCH_FIELDS)[number],
   value: unknown,
 ): string {
   if (field === "startTime" || field === "endTime") {
@@ -66,6 +71,58 @@ function visibleFieldChanged(entry: ScheduleEntry, patch: EntryPatch): boolean {
       field in patch &&
       normalized(field, patch[field]) !== normalized(field, entry[field]),
   );
+}
+
+/**
+ * The fields a patch really changes, before and after, for the history. The
+ * Location is recorded by name, so a later rename or delete does not lose it.
+ */
+async function fieldChanges(
+  entry: ScheduleEntry,
+  patch: EntryPatch,
+  dependencies: Dependencies,
+): Promise<ScheduleEntryFieldChange[]> {
+  const locationName = async (locationId: string | null | undefined) =>
+    locationId
+      ? ((await dependencies.scheduleLocationRepository.get(locationId))?.name ?? null)
+      : null;
+  const changes: ScheduleEntryFieldChange[] = [];
+  for (const field of PATCH_FIELDS) {
+    if (!(field in patch)) continue;
+    if (normalized(field, patch[field]) === normalized(field, entry[field])) continue;
+    if (field === "locationId") {
+      changes.push({
+        field: "location",
+        from: await locationName(entry.locationId),
+        to: await locationName(patch.locationId),
+      });
+    } else if (field === "startTime" || field === "endTime") {
+      changes.push({
+        field,
+        from: trimTime(entry[field]),
+        to: trimTime(patch[field] ?? null),
+      });
+    } else {
+      changes.push({ field, from: entry[field], to: patch[field] });
+    }
+  }
+  return changes;
+}
+
+/** Adds a write to the entry's history. */
+function recordChange(
+  entryId: string,
+  actor: string,
+  action: ScheduleEntryChangeAction,
+  dependencies: Dependencies,
+  changes: ScheduleEntryFieldChange[] = [],
+): Promise<void> {
+  return dependencies.scheduleEntryChangeRepository.record({
+    entryId,
+    actorSubject: actor,
+    action,
+    changes,
+  });
 }
 
 /** Drops keys the client left out (`undefined`); `null` clears a field. */
@@ -128,21 +185,19 @@ async function staffView(
   const owners = await dependencies.scheduleEntryOwnerRepository.listByEntries(
     entries.map((row) => row.id),
   );
-  // The Logto lookup is needed only when some entry has Owners to name.
-  const names =
-    owners.length > 0
-      ? await staffNameMap(dependencies.participantDirectory)
-      : new Map<string, string | null>();
+  // Names the Owners and whoever wrote the entry last.
+  const names = await staffNameMap(dependencies.participantDirectory);
   return toEntryView(entry, {
     now: dependencies.clock.now(),
     staff: true,
     locationNames: new Map(location ? [[location.id, location.name]] : []),
     ownersByEntry: ownerViewsByEntry({ entries, owners, names }),
+    staffNames: names,
   });
 }
 
 export async function createEntryFn(
-  payload: { eventId: string; input: CreateScheduleEntryBody },
+  payload: { eventId: string; actor: string; input: CreateScheduleEntryBody },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const schedule = await ensureSchedule(payload.eventId, dependencies);
@@ -166,7 +221,9 @@ export async function createEntryFn(
     shownAt: input.hidden ? null : now,
     changedAt: input.hidden ? null : now,
     withdrawnAt: null,
+    updatedBy: payload.actor,
   });
+  await recordChange(entry.id, payload.actor, "created", dependencies);
   return staffView(entry, dependencies);
 }
 
@@ -174,6 +231,7 @@ export async function createEntryFn(
 async function applyPatch(
   loaded: { schedule: Schedule; entry: ScheduleEntry },
   patch: EntryPatch,
+  write: { actor: string; action: "updated" | "moved" },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { schedule, entry } = loaded;
@@ -197,15 +255,25 @@ async function applyPatch(
     changed && !entry.hidden
       ? stampsOnVisibleChange(entry, dependencies.clock.now())
       : {};
+  const changes = await fieldChanges(entry, patch, dependencies);
   const updated = await dependencies.scheduleEntryRepository.update(entry.id, {
     ...patch,
     ...stamps,
+    updatedBy: write.actor,
   });
+  if (changes.length > 0) {
+    await recordChange(entry.id, write.actor, write.action, dependencies, changes);
+  }
   return staffView(updated ?? entry, dependencies);
 }
 
 export async function updateEntryFn(
-  payload: { eventId: string; entryId: string; input: UpdateScheduleEntryBody },
+  payload: {
+    eventId: string;
+    entryId: string;
+    actor: string;
+    input: UpdateScheduleEntryBody;
+  },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { expectedUpdatedAt, ...fields } = payload.input;
@@ -215,12 +283,22 @@ export async function updateEntryFn(
     expectedUpdatedAt,
     dependencies,
   );
-  return applyPatch(loaded, definedOnly(fields) as EntryPatch, dependencies);
+  return applyPatch(
+    loaded,
+    definedOnly(fields) as EntryPatch,
+    { actor: payload.actor, action: "updated" },
+    dependencies,
+  );
 }
 
 /** A drag in the timeline; refused while the timeline is locked. */
 export async function moveEntryFn(
-  payload: { eventId: string; entryId: string; input: MoveScheduleEntryBody },
+  payload: {
+    eventId: string;
+    entryId: string;
+    actor: string;
+    input: MoveScheduleEntryBody;
+  },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { expectedUpdatedAt, date, startTime, endTime } = payload.input;
@@ -231,7 +309,12 @@ export async function moveEntryFn(
     dependencies,
   );
   if (loaded.schedule.timelineLocked) throw new ScheduleTimelineLockedError();
-  return applyPatch(loaded, { date, startTime, endTime }, dependencies);
+  return applyPatch(
+    loaded,
+    { date, startTime, endTime },
+    { actor: payload.actor, action: "moved" },
+    dependencies,
+  );
 }
 
 /** Hides or shows one entry. Showing it makes it "ново" again. */
@@ -239,6 +322,7 @@ export async function setEntryHiddenFn(
   payload: {
     eventId: string;
     entryId: string;
+    actor: string;
     hidden: boolean;
     expectedUpdatedAt: Date;
   },
@@ -254,13 +338,20 @@ export async function setEntryHiddenFn(
   const updated = await dependencies.scheduleEntryRepository.update(entry.id, {
     hidden: payload.hidden,
     ...(payload.hidden ? {} : stampsOnShow(dependencies.clock.now())),
+    updatedBy: payload.actor,
   });
+  await recordChange(
+    entry.id,
+    payload.actor,
+    payload.hidden ? "hidden" : "shown",
+    dependencies,
+  );
   return staffView(updated ?? entry, dependencies);
 }
 
 /** Hides or shows every live entry of one date. Returns how many changed. */
 export async function setDayHiddenFn(
-  payload: { eventId: string; date: string; hidden: boolean },
+  payload: { eventId: string; date: string; actor: string; hidden: boolean },
   dependencies: Dependencies,
 ): Promise<{ updated: number }> {
   const schedule = await ensureSchedule(payload.eventId, dependencies);
@@ -275,7 +366,14 @@ export async function setDayHiddenFn(
     await dependencies.scheduleEntryRepository.update(entry.id, {
       hidden: payload.hidden,
       ...(payload.hidden ? {} : stampsOnShow(now)),
+      updatedBy: payload.actor,
     });
+    await recordChange(
+      entry.id,
+      payload.actor,
+      payload.hidden ? "hidden" : "shown",
+      dependencies,
+    );
     updated += 1;
   }
   return { updated };
@@ -283,7 +381,12 @@ export async function setDayHiddenFn(
 
 /** "Отпада": the entry stays, struck through, until its date has passed. */
 export async function withdrawEntryFn(
-  payload: { eventId: string; entryId: string; expectedUpdatedAt: Date },
+  payload: {
+    eventId: string;
+    entryId: string;
+    actor: string;
+    expectedUpdatedAt: Date;
+  },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { entry } = await loadEntry(
@@ -295,13 +398,20 @@ export async function withdrawEntryFn(
   if (entry.withdrawnAt) return staffView(entry, dependencies);
   const updated = await dependencies.scheduleEntryRepository.update(entry.id, {
     withdrawnAt: dependencies.clock.now(),
+    updatedBy: payload.actor,
   });
+  await recordChange(entry.id, payload.actor, "withdrawn", dependencies);
   return staffView(updated ?? entry, dependencies);
 }
 
 /** "Върни": undoes a withdrawal; people see it as a change if it is visible. */
 export async function restoreEntryFn(
-  payload: { eventId: string; entryId: string; expectedUpdatedAt: Date },
+  payload: {
+    eventId: string;
+    entryId: string;
+    actor: string;
+    expectedUpdatedAt: Date;
+  },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { entry } = await loadEntry(
@@ -316,7 +426,9 @@ export async function restoreEntryFn(
     ...(entry.hidden
       ? {}
       : stampsOnVisibleChange(entry, dependencies.clock.now())),
+    updatedBy: payload.actor,
   });
+  await recordChange(entry.id, payload.actor, "restored", dependencies);
   return staffView(updated ?? entry, dependencies);
 }
 
@@ -340,7 +452,12 @@ export async function purgeEntryFn(
  * (marks stay), but it does move `updatedAt`, so a stale editor gets a 409.
  */
 export async function setEntryOwnersFn(
-  payload: { eventId: string; entryId: string; input: SetScheduleEntryOwnersBody },
+  payload: {
+    eventId: string;
+    entryId: string;
+    actor: string;
+    input: SetScheduleEntryOwnersBody;
+  },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { entry } = await loadEntry(
@@ -359,10 +476,21 @@ export async function setEntryOwnersFn(
       throw new ScheduleOwnerNotStaffError();
     }
   }
+  const before = (
+    await dependencies.scheduleEntryOwnerRepository.listByEntries([entry.id])
+  ).map((owner) => ({ subject: owner.ownerSubject, task: owner.task }));
+  const after = payload.input.owners.map(({ subject, task }) => ({ subject, task }));
   await dependencies.scheduleEntryOwnerRepository.replaceForEntry(
     entry.id,
     payload.input.owners,
   );
-  const touched = await dependencies.scheduleEntryRepository.update(entry.id, {});
+  const touched = await dependencies.scheduleEntryRepository.update(entry.id, {
+    updatedBy: payload.actor,
+  });
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    await recordChange(entry.id, payload.actor, "owners", dependencies, [
+      { field: "owners", from: before, to: after },
+    ]);
+  }
   return staffView(touched ?? entry, dependencies);
 }

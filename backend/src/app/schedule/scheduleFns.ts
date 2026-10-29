@@ -7,6 +7,7 @@ import {
   type Principal,
   type Schedule,
   type ScheduleCache,
+  type ScheduleEntryChangeRepository,
   type ScheduleEntryOwnerRepository,
   type ScheduleEntryRepository,
   type ScheduleLocationRepository,
@@ -28,6 +29,7 @@ export interface ScheduleDependencies {
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
   /** Owner names and the Owner picker's Staff list (cached by the directory). */
   participantDirectory: StaffDirectory;
   /** The read side's cache of the stored Schedule; see `snapshot.ts`. */

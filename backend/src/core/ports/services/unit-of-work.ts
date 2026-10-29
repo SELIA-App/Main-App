@@ -27,6 +27,7 @@ import type {
   TravelGroupRepository,
 } from "../repositories/accommodation-repository";
 import type {
+  ScheduleEntryChangeRepository,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
   ScheduleLocationRepository,
@@ -76,6 +77,7 @@ export interface TransactionScope {
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
 }
 
 /**

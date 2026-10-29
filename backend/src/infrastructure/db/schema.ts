@@ -1264,6 +1264,8 @@ export const scheduleEntries = pgTable(
     /** When a visible field last changed (= shownAt right after showing). */
     changedAt: timestamp("changed_at", { withTimezone: true }),
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    /** Logto subject of whoever wrote the entry last; null before it was tracked. */
+    updatedBy: text("updated_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1294,6 +1296,43 @@ export const scheduleEntries = pgTable(
       "schedule_entries_time_order",
       sql`${table.endTime} is null or (${table.startTime} is not null and ${table.endTime} > ${table.startTime})`,
     ),
+  ],
+);
+
+/** What a write did to an entry, for its history. */
+export const scheduleEntryChangeAction = pgEnum("schedule_entry_change_action", [
+  "created",
+  "copied",
+  "updated",
+  "moved",
+  "hidden",
+  "shown",
+  "withdrawn",
+  "restored",
+  "owners",
+]);
+
+/**
+ * One write to an entry: who, when, what, and the fields it changed. Goes with
+ * the entry when it is purged.
+ */
+export const scheduleEntryChanges = pgTable(
+  "schedule_entry_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => scheduleEntries.id, { onDelete: "cascade" }),
+    actorSubject: text("actor_subject").notNull(),
+    action: scheduleEntryChangeAction("action").notNull(),
+    /** `[{ field, from, to }]` for the fields that changed; empty otherwise. */
+    changes: jsonb("changes").notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("schedule_entry_changes_entry_idx").on(table.entryId, table.createdAt),
   ],
 );
 

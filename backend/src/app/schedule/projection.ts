@@ -130,6 +130,8 @@ export function toEntryView(
     locationNames: ReadonlyMap<string, string>;
     /** Staff only: the owner views by entry id (see `ownerViewsByEntry`). */
     ownersByEntry?: ReadonlyMap<string, ScheduleOwnerView[]>;
+    /** Staff only: names by subject, for whoever wrote the entry last. */
+    staffNames?: ReadonlyMap<string, string | null>;
   },
 ): ScheduleEntryView {
   const view: ScheduleEntryView = {
@@ -153,6 +155,12 @@ export function toEntryView(
     view.hidden = entry.hidden;
     view.notes = entry.notes;
     view.owners = options.ownersByEntry?.get(entry.id) ?? [];
+    view.updatedBy = entry.updatedBy
+      ? {
+          subject: entry.updatedBy,
+          name: options.staffNames?.get(entry.updatedBy) ?? null,
+        }
+      : null;
   }
   return view;
 }
@@ -211,6 +219,7 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
       staff,
       locationNames,
       ownersByEntry,
+      staffNames: input.staffNames,
     });
     byDate.set(entry.date, [...(byDate.get(entry.date) ?? []), view]);
   }

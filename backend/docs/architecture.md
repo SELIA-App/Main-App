@@ -565,8 +565,13 @@ event; created lazily the first time Staff open it; flags `visible` and
 `schedule_entries` (date, optional `start_time`/`end_time`, title, optional
 Location, `audiences` as a `schedule_audience[]` where empty means everyone,
 description, Staff-only notes, ≤ 20 `http(s)` links, `hidden`, `shown_at`,
-`changed_at`, `withdrawn_at`) and `schedule_entry_owners` (entry, Logto subject,
-Task). The Zod limits are mirrored by CHECK constraints, and
+`changed_at`, `withdrawn_at`, `updated_by`: the Logto subject of the last
+writer), `schedule_entry_owners` (entry, Logto subject, Task) and
+`schedule_entry_changes` (the entry's history: one row per write with the actor,
+the action `created`/`copied`/`updated`/`moved`/`hidden`/`shown`/`withdrawn`/
+`restored`/`owners` and `[{ field, from, to }]` for the fields that changed; the
+Location is stored by name and Owners as subjects with Tasks; it goes with the
+entry on purge). A write that changes no field adds no row. The Zod limits are mirrored by CHECK constraints, and
 `location_id … ON DELETE RESTRICT` backs the blocked Location delete
 (`ScheduleLocationInUseError`, 409, reports the usage count).
 
@@ -642,6 +647,7 @@ answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
 | `PUT …/entries/:entryId/owners` (every Owner must be Staff, else 400 "Отговорникът трябва да е от екипа") | `schedule:admin` |
 | `GET …/schedule/staff`: the Owner picker's list, from the Logto directory (users whose roles grant a backoffice permission other than only `scoring:jury`, sorted by name; the directory's own cache applies) | `schedule:admin` |
+| `GET …/schedule/entries/:entryId/history`: the entry's writes, newest first, with the actor's name and the changed fields (Owners as „Име — задача“); body `{ history }`. Staff also get `updatedBy { subject, name }` on every entry of the Schedule | Staff (`requireUser` + use-case check; anyone else gets 403) |
 | `GET …/schedule/my-tasks`: the caller's own entries with their Task and `overlapsWith`, by date and time; withdrawn ones until their date passes; body `{ days }`, no envelope | Staff (`requireUser` + use-case check; anyone else, a juror included, gets 403) |
 | `GET …/schedule/workload` (optional `?date=`): per Owner, the merged busy intervals and minutes per date, shared time once, untimed/start-only/withdrawn entries left out, hidden ones in; sorted by name; body `{ owners }`, no envelope | Staff (same check) |
 | `GET /me/events/:eventId/schedule`: the Portal's Schedule, body `{ schedule: { tabs } }`; tab `mine` („Моята програма“, the caller's Audiences) and, unless the caller is a student, `students` („Програма на учениците“) | `requireUser` (own registration checked in the use-case: 404 `ScheduleNotAvailableError` without a non-cancelled registration for the event, or while the Schedule is not visible) |

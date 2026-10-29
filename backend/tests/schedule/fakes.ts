@@ -7,6 +7,7 @@ import type {
   Principal,
   Schedule,
   ScheduleEntry,
+  ScheduleEntryChange,
   ScheduleEntryOwner,
   ScheduleLocation,
 } from "../../src/core";
@@ -69,6 +70,7 @@ export function createScheduleWorld(
   const locations: ScheduleLocation[] = [];
   const entries: ScheduleEntry[] = [];
   let owners: ScheduleEntryOwner[] = [];
+  let changes: ScheduleEntryChange[] = [];
   let seq = 0;
   let tick = 0;
   const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
@@ -138,6 +140,7 @@ export function createScheduleWorld(
       delete: async (entryId: string) => {
         entries.splice(entries.findIndex((e) => e.id === entryId), 1);
         owners = owners.filter((o) => o.entryId !== entryId);
+        changes = changes.filter((c) => c.entryId !== entryId);
       },
     },
     scheduleEntryOwnerRepository: {
@@ -157,6 +160,13 @@ export function createScheduleWorld(
           })),
         ];
       },
+    },
+    scheduleEntryChangeRepository: {
+      record: async (input: Omit<ScheduleEntryChange, "id" | "createdAt">) => {
+        changes.push({ ...input, id: id(), createdAt: stamp() });
+      },
+      listByEntry: async (entryId: string) =>
+        changes.filter((c) => c.entryId === entryId),
     },
     participantDirectory: fakeStaffDirectory(options.staff ?? ["staff-1"]),
     scheduleCache,

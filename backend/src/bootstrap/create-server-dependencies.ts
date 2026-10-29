@@ -36,6 +36,7 @@ import type {
   SubcategoryRepository,
   SubstitutionStrategy,
   ScheduleCache,
+  ScheduleEntryChangeRepository,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
   ScheduleLocationRepository,
@@ -91,6 +92,7 @@ export interface ServerDependencies {
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
   /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
   scheduleCache: ScheduleCache;
   /** The current time; injectable so Schedule marks are testable. */
@@ -202,6 +204,8 @@ export function createServerDependencies(): ServerDependencies & {
       repositoryHost.getScheduleEntryRepository(databaseService),
     scheduleEntryOwnerRepository:
       repositoryHost.getScheduleEntryOwnerRepository(databaseService),
+    scheduleEntryChangeRepository:
+      repositoryHost.getScheduleEntryChangeRepository(databaseService),
     scheduleCache: createInMemoryScheduleCache(),
     clock: systemClock,
     substitutionStrategy: new StudentToStudentSubstitutionStrategy(),

@@ -5,6 +5,7 @@ import type {
   ScheduleCopyResult,
   ScheduleCopySource,
   ScheduleEntry,
+  ScheduleEntryChangeRepository,
   ScheduleEntryRepository,
   ScheduleLocation,
   ScheduleLocationRepository,
@@ -28,6 +29,7 @@ export interface CopyDependencies {
   scheduleRepository: ScheduleRepository;
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
 }
 
 async function eventOrThrow(
@@ -92,7 +94,7 @@ export async function getCopySourceFn(
  * transaction (the route does) so a refusal leaves nothing behind.
  */
 export async function copyScheduleFn(
-  payload: { eventId: string; input: CopyScheduleBody },
+  payload: { eventId: string; actor: string; input: CopyScheduleBody },
   dependencies: CopyDependencies,
 ): Promise<ScheduleCopyResult> {
   const { sourceEventId, entryIds, locationIds } = payload.input;
@@ -175,7 +177,7 @@ export async function copyScheduleFn(
   for (const entry of chosen.sort(
     (a, b) => a.date.localeCompare(b.date) || compareSlots(a, b),
   )) {
-    await dependencies.scheduleEntryRepository.create({
+    const copied = await dependencies.scheduleEntryRepository.create({
       scheduleId: targetSchedule.id,
       date: addDays(entry.date, shift),
       startTime: entry.startTime,
@@ -193,6 +195,13 @@ export async function copyScheduleFn(
       shownAt: null,
       changedAt: null,
       withdrawnAt: null,
+      updatedBy: payload.actor,
+    });
+    await dependencies.scheduleEntryChangeRepository.record({
+      entryId: copied.id,
+      actorSubject: payload.actor,
+      action: "copied",
+      changes: [],
     });
   }
 

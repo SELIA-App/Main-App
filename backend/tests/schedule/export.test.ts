@@ -45,7 +45,7 @@ function setup() {
 describe("Excel export of the Schedule", () => {
   test("one sheet with the agreed headers, in order", async () => {
     const { dependencies } = setup();
-    await createEntryFn({ eventId: EVENT_ID, input: body({ title: "A" }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ title: "A" }) }, dependencies);
 
     const result = await exportScheduleFn(
       { eventId: EVENT_ID, principal: staffPrincipal },
@@ -80,6 +80,7 @@ describe("Excel export of the Schedule", () => {
     const late = await createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: body({
           date: "2026-10-11",
           startTime: "09:00",
@@ -97,6 +98,7 @@ describe("Excel export of the Schedule", () => {
     const first = await createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: body({ date: "2026-10-10", title: "Откриване" }),
       },
       dependencies,
@@ -104,6 +106,7 @@ describe("Excel export of the Schedule", () => {
     await setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: first.id,
         input: {
           expectedUpdatedAt: first.updatedAt,
@@ -113,7 +116,7 @@ describe("Excel export of the Schedule", () => {
       dependencies,
     );
     await withdrawEntryFn(
-      { eventId: EVENT_ID, entryId: late.id, expectedUpdatedAt: late.updatedAt },
+      { eventId: EVENT_ID, actor: "staff-1", entryId: late.id, expectedUpdatedAt: late.updatedAt },
       dependencies,
     );
 
@@ -164,6 +167,7 @@ describe("Excel export of the Schedule", () => {
     await createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: body({ title: "=1+1", startTime: "10:00", endTime: "11:00" }),
       },
       dependencies,

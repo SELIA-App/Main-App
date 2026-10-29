@@ -33,7 +33,7 @@ function countingWorld() {
 describe("the Schedule cache", () => {
   test("a second read is served from the cache, without reading storage", async () => {
     const { dependencies, reads } = countingWorld();
-    await createEntryFn({ eventId: EVENT_ID, input: body({ title: "A" }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ title: "A" }) }, dependencies);
     const before = reads();
 
     const first = await getScheduleFn({ eventId: EVENT_ID, principal: staffPrincipal }, dependencies);
@@ -47,7 +47,7 @@ describe("the Schedule cache", () => {
 
   test("the other readers share the same snapshot", async () => {
     const { dependencies, reads } = countingWorld();
-    await createEntryFn({ eventId: EVENT_ID, input: body({ title: "A" }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ title: "A" }) }, dependencies);
     await getScheduleFn({ eventId: EVENT_ID, principal: staffPrincipal }, dependencies);
     const afterProjection = reads();
 
@@ -58,11 +58,11 @@ describe("the Schedule cache", () => {
 
   test("after invalidation the next read goes to storage and sees the write", async () => {
     const { dependencies, reads } = countingWorld();
-    await createEntryFn({ eventId: EVENT_ID, input: body({ title: "A" }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ title: "A" }) }, dependencies);
     await getScheduleFn({ eventId: EVENT_ID, principal: staffPrincipal }, dependencies);
     const cached = reads();
 
-    await createEntryFn({ eventId: EVENT_ID, input: body({ title: "B" }) }, dependencies);
+    await createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body({ title: "B" }) }, dependencies);
     const readsBeforeGet = reads();
     const view = await getScheduleFn({ eventId: EVENT_ID, principal: staffPrincipal }, dependencies);
 

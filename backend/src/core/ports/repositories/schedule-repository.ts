@@ -1,9 +1,11 @@
 import type {
+  CreateScheduleEntryChangeInput,
   CreateScheduleEntryInput,
   CreateScheduleInput,
   CreateScheduleLocationInput,
   Schedule,
   ScheduleEntry,
+  ScheduleEntryChange,
   ScheduleEntryOwner,
   ScheduleLocation,
 } from "../../entities/schedule";
@@ -35,4 +37,11 @@ export interface ScheduleEntryOwnerRepository {
     entryId: string,
     owners: { subject: string; task: string }[],
   ): Promise<void>;
+}
+
+/** The history of an entry: one row per write. */
+export interface ScheduleEntryChangeRepository {
+  record(input: CreateScheduleEntryChangeInput): Promise<void>;
+  /** Oldest first. */
+  listByEntry(entryId: string): Promise<ScheduleEntryChange[]>;
 }

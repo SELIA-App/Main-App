@@ -97,6 +97,8 @@ export const scheduleEntryDataSchema = z.object({
   shownAt: z.date().nullable(),
   changedAt: z.date().nullable(),
   withdrawnAt: z.date().nullable(),
+  /** Logto subject of whoever wrote the entry last; null before it was tracked. */
+  updatedBy: z.string().nullable(),
 });
 export const scheduleEntrySchema = baseEntitySchema.merge(
   scheduleEntryDataSchema,
@@ -112,6 +114,63 @@ export const scheduleEntryOwnerSchema = z.object({
   sortOrder: z.number().int(),
 });
 export type ScheduleEntryOwner = z.infer<typeof scheduleEntryOwnerSchema>;
+
+/** What a write did to an entry. */
+export const SCHEDULE_ENTRY_CHANGE_ACTIONS = [
+  "created",
+  "copied",
+  "updated",
+  "moved",
+  "hidden",
+  "shown",
+  "withdrawn",
+  "restored",
+  "owners",
+] as const;
+export const scheduleEntryChangeActionSchema = z.enum(SCHEDULE_ENTRY_CHANGE_ACTIONS);
+export type ScheduleEntryChangeAction = z.infer<typeof scheduleEntryChangeActionSchema>;
+
+/** The entry fields a change can name; `location` is the Location's name, `owners` its Owners. */
+export const SCHEDULE_ENTRY_CHANGE_FIELDS = [
+  "date",
+  "startTime",
+  "endTime",
+  "title",
+  "location",
+  "audiences",
+  "description",
+  "links",
+  "notes",
+  "owners",
+] as const;
+export const scheduleEntryChangeFieldSchema = z.enum(SCHEDULE_ENTRY_CHANGE_FIELDS);
+export type ScheduleEntryChangeField = z.infer<typeof scheduleEntryChangeFieldSchema>;
+
+/**
+ * One field as stored: its value before and after. Owners are stored as
+ * `{ subject, task }[]` and named when the history is read.
+ */
+export const scheduleEntryFieldChangeSchema = z.object({
+  field: scheduleEntryChangeFieldSchema,
+  from: z.unknown(),
+  to: z.unknown(),
+});
+export type ScheduleEntryFieldChange = z.infer<typeof scheduleEntryFieldChangeSchema>;
+
+/** One write to an entry (`schedule_entry_changes`). */
+export const scheduleEntryChangeSchema = z.object({
+  id: z.uuid(),
+  entryId: z.uuid(),
+  actorSubject: z.string(),
+  action: scheduleEntryChangeActionSchema,
+  changes: z.array(scheduleEntryFieldChangeSchema),
+  createdAt: z.date(),
+});
+export type ScheduleEntryChange = z.infer<typeof scheduleEntryChangeSchema>;
+export type CreateScheduleEntryChangeInput = Pick<
+  ScheduleEntryChange,
+  "entryId" | "actorSubject" | "action" | "changes"
+>;
 
 // --- Request bodies ----------------------------------------------------------
 
@@ -308,8 +367,35 @@ export const scheduleEntryViewSchema = z.object({
   hidden: z.boolean().optional(),
   notes: z.string().optional(),
   owners: z.array(scheduleOwnerViewSchema).optional(),
+  /** Who wrote the entry last (with `updatedAt`); null before it was tracked. */
+  updatedBy: z
+    .object({ subject: z.string(), name: z.string().nullable() })
+    .nullable()
+    .optional(),
 });
 export type ScheduleEntryView = z.infer<typeof scheduleEntryViewSchema>;
+
+/** A field value in the history: text, a list (audiences, links, Owners) or nothing. */
+const historyValueSchema = z.union([z.string(), z.array(z.string()), z.null()]);
+
+/** One write in an entry's history, as Staff read it. */
+export const scheduleEntryHistoryItemSchema = z.object({
+  id: z.uuid(),
+  at: z.date(),
+  actorSubject: z.string(),
+  /** From the Logto directory; null when the account is not known there. */
+  actorName: z.string().nullable(),
+  action: scheduleEntryChangeActionSchema,
+  /** Audiences are codes; Owners are "Име — задача". */
+  changes: z.array(
+    z.object({
+      field: scheduleEntryChangeFieldSchema,
+      from: historyValueSchema,
+      to: historyValueSchema,
+    }),
+  ),
+});
+export type ScheduleEntryHistoryItem = z.infer<typeof scheduleEntryHistoryItemSchema>;
 
 export const scheduleDayViewSchema = z.object({
   date: scheduleDateSchema,

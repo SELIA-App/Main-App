@@ -109,6 +109,7 @@ const TABLES: Record<string, PgTable> = {
   schedule_locations: schema.scheduleLocations,
   schedule_entries: schema.scheduleEntries,
   schedule_entry_owners: schema.scheduleEntryOwners,
+  schedule_entry_changes: schema.scheduleEntryChanges,
 };
 
 function resolveTable(table: string): PgTable {

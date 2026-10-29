@@ -1336,6 +1336,7 @@ declare const scheduleEntryDataSchema: z.ZodObject<{
     shownAt: z.ZodNullable<z.ZodDate>;
     changedAt: z.ZodNullable<z.ZodDate>;
     withdrawnAt: z.ZodNullable<z.ZodDate>;
+    updatedBy: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 declare const scheduleEntrySchema: z.ZodObject<{
     id: z.ZodString;
@@ -1362,6 +1363,7 @@ declare const scheduleEntrySchema: z.ZodObject<{
     shownAt: z.ZodNullable<z.ZodDate>;
     changedAt: z.ZodNullable<z.ZodDate>;
     withdrawnAt: z.ZodNullable<z.ZodDate>;
+    updatedBy: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;
 type CreateScheduleEntryInput = z.infer<typeof scheduleEntryDataSchema>;
@@ -1373,6 +1375,42 @@ declare const scheduleEntryOwnerSchema: z.ZodObject<{
     sortOrder: z.ZodNumber;
 }, z.core.$strip>;
 type ScheduleEntryOwner = z.infer<typeof scheduleEntryOwnerSchema>;
+/** One write to an entry (`schedule_entry_changes`). */
+declare const scheduleEntryChangeSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    entryId: z.ZodUUID;
+    actorSubject: z.ZodString;
+    action: z.ZodEnum<{
+        hidden: "hidden";
+        created: "created";
+        copied: "copied";
+        updated: "updated";
+        moved: "moved";
+        shown: "shown";
+        withdrawn: "withdrawn";
+        restored: "restored";
+        owners: "owners";
+    }>;
+    changes: z.ZodArray<z.ZodObject<{
+        field: z.ZodEnum<{
+            date: "date";
+            startTime: "startTime";
+            endTime: "endTime";
+            title: "title";
+            audiences: "audiences";
+            description: "description";
+            notes: "notes";
+            links: "links";
+            owners: "owners";
+            location: "location";
+        }>;
+        from: z.ZodUnknown;
+        to: z.ZodUnknown;
+    }, z.core.$strip>>;
+    createdAt: z.ZodDate;
+}, z.core.$strip>;
+type ScheduleEntryChange = z.infer<typeof scheduleEntryChangeSchema>;
+type CreateScheduleEntryChangeInput = Pick<ScheduleEntryChange, "entryId" | "actorSubject" | "action" | "changes">;
 
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
@@ -1994,6 +2032,12 @@ interface ScheduleEntryOwnerRepository {
         task: string;
     }[]): Promise<void>;
 }
+/** The history of an entry: one row per write. */
+interface ScheduleEntryChangeRepository {
+    record(input: CreateScheduleEntryChangeInput): Promise<void>;
+    /** Oldest first. */
+    listByEntry(entryId: string): Promise<ScheduleEntryChange[]>;
+}
 
 /**
  * The full set of repositories, all bound to the SAME transaction. A use case
@@ -2035,6 +2079,7 @@ interface TransactionScope {
     scheduleLocationRepository: ScheduleLocationRepository;
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+    scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -2105,6 +2150,7 @@ interface RepositoryHost {
     getScheduleLocationRepository(databaseService: DatabaseService): ScheduleLocationRepository;
     getScheduleEntryRepository(databaseService: DatabaseService): ScheduleEntryRepository;
     getScheduleEntryOwnerRepository(databaseService: DatabaseService): ScheduleEntryOwnerRepository;
+    getScheduleEntryChangeRepository(databaseService: DatabaseService): ScheduleEntryChangeRepository;
 }
 
 /**
@@ -2159,6 +2205,7 @@ interface ServerDependencies {
     scheduleLocationRepository: ScheduleLocationRepository;
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+    scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
     /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
     scheduleCache: ScheduleCache;
     /** The current time; injectable so Schedule marks are testable. */
@@ -8634,6 +8681,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 task: string;
                                 overlapsWith: string[];
                             }[] | undefined;
+                            updatedBy?: {
+                                subject: string;
+                                name: string | null;
+                            } | null | undefined;
                         }[];
                     }[];
                 };
@@ -8690,6 +8741,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                     task: string;
                                     overlapsWith: string[];
                                 }[] | undefined;
+                                updatedBy?: {
+                                    subject: string;
+                                    name: string | null;
+                                } | null | undefined;
                             }[];
                         }[];
                     }[];
@@ -8857,6 +8912,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";
@@ -8908,7 +8967,38 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/entries/:entryId/history": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                    entryId: string;
+                };
+            };
+            output: {
+                history: {
+                    id: string;
+                    at: string;
+                    actorSubject: string;
+                    actorName: string | null;
+                    action: "hidden" | "created" | "copied" | "updated" | "moved" | "shown" | "withdrawn" | "restored" | "owners";
+                    changes: {
+                        field: "date" | "startTime" | "endTime" | "title" | "audiences" | "description" | "notes" | "links" | "owners" | "location";
+                        from: string | string[] | null;
+                        to: string | string[] | null;
+                    }[];
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -8953,6 +9043,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";
@@ -8996,6 +9090,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";
@@ -9058,6 +9156,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";
@@ -9100,6 +9202,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";
@@ -9164,6 +9270,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         task: string;
                         overlapsWith: string[];
                     }[] | undefined;
+                    updatedBy?: {
+                        subject: string;
+                        name: string | null;
+                    } | null | undefined;
                 };
             };
             outputFormat: "json";

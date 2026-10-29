@@ -62,6 +62,7 @@ async function portal(registrations: Registration[], visible = true) {
     await createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: body({ title: audiences.join("+") || "everyone", audiences }),
       },
       dependencies,
@@ -149,6 +150,7 @@ describe("the Portal reader", () => {
     await setEntryHiddenFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: everyone.id,
         hidden: true,
         expectedUpdatedAt: everyone.updatedAt,
@@ -156,12 +158,13 @@ describe("the Portal reader", () => {
       dependencies,
     );
     await createEntryFn(
-      { eventId: EVENT_ID, input: body({ title: "late", date: "2026-12-01" }) },
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ title: "late", date: "2026-12-01" }) },
       dependencies,
     );
     const withdrawn = await createEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         input: body({ title: "withdrawn", date: "2026-10-11" }),
       },
       dependencies,
@@ -169,6 +172,7 @@ describe("the Portal reader", () => {
     await withdrawEntryFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: withdrawn.id,
         expectedUpdatedAt: withdrawn.updatedAt,
       },

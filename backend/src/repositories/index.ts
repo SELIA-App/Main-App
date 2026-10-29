@@ -29,6 +29,7 @@ import {
 } from "./accommodation-repository";
 import { getAuditLogRepository } from "./audit-log-repository";
 import {
+  getScheduleEntryChangeRepository,
   getScheduleEntryOwnerRepository,
   getScheduleEntryRepository,
   getScheduleLocationRepository,
@@ -125,6 +126,9 @@ export const repositoryHost: RepositoryHost = {
   },
   getScheduleEntryOwnerRepository(databaseService: DatabaseService) {
     return getScheduleEntryOwnerRepository(databaseService);
+  },
+  getScheduleEntryChangeRepository(databaseService: DatabaseService) {
+    return getScheduleEntryChangeRepository(databaseService);
   },
   getAuditLogRepository(databaseService: DatabaseService) {
     return getAuditLogRepository(databaseService);

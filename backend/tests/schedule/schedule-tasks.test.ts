@@ -39,7 +39,7 @@ function setup(clockStart = "2026-10-01T08:00:00Z") {
   const world = createScheduleWorld({ staff: STAFF, clock: fakeClock(clockStart) });
   const { dependencies } = world;
   const add = async (input: Record<string, unknown>) =>
-    createEntryFn({ eventId: EVENT_ID, input: body(input) }, dependencies);
+    createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body(input) }, dependencies);
   /** Sets the Owners, carrying the entry's latest `updatedAt`. */
   const own = async (
     entry: { id: string; updatedAt: Date },
@@ -48,6 +48,7 @@ function setup(clockStart = "2026-10-01T08:00:00Z") {
     setEntryOwnersFn(
       {
         eventId: EVENT_ID,
+        actor: "staff-1",
         entryId: entry.id,
         input: { expectedUpdatedAt: entry.updatedAt, owners },
       },
@@ -57,7 +58,7 @@ function setup(clockStart = "2026-10-01T08:00:00Z") {
     getScheduleFn({ eventId: EVENT_ID, principal }, dependencies);
   const withdraw = (entry: { id: string; updatedAt: Date }) =>
     withdrawEntryFn(
-      { eventId: EVENT_ID, entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+      { eventId: EVENT_ID, actor: "staff-1", entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
       dependencies,
     );
   return { ...world, dependencies, add, own, read, withdraw };
