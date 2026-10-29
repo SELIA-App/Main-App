@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Eye, EyeOff, Lock, LockOpen } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminEvents } from "@/application/events";
 import {
@@ -10,7 +11,9 @@ import {
 } from "@/application/schedule";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type { ScheduleCopySourceEntry } from "@/core/entities";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { EmptyState } from "@/ui/components/ui/empty-state";
@@ -33,34 +36,110 @@ import {
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
+/** What a setting is now (the badge) and what its button will do. */
+interface SettingState {
+  badge: ReactNode;
+  badgeVariant: "success" | "warning" | "neutral";
+  action: ReactNode;
+  actionClassName?: string;
+  actionVariant: "default" | "outline";
+}
+
 function Setting({
   label,
   description,
-  checked,
+  state,
   disabled,
-  onChange,
+  onToggle,
 }: {
   label: string;
   description: string;
-  checked: boolean;
+  state: SettingState;
   disabled: boolean;
-  onChange: (checked: boolean) => void;
+  onToggle: () => void;
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border bg-card p-4">
-      <Checkbox
-        className="mt-0.5"
-        checked={checked}
+    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold">{label}</span>
+          <Badge variant={state.badgeVariant}>{state.badge}</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      <Button
+        variant={state.actionVariant}
+        className={cn("h-11 shrink-0 sm:h-9", state.actionClassName)}
         disabled={disabled}
-        onCheckedChange={(value) => onChange(value === true)}
-      />
-      <span className="min-w-0 space-y-1">
-        <span className="block font-bold">{label}</span>
-        <span className="block text-sm text-muted-foreground">{description}</span>
-      </span>
-    </label>
+        onClick={onToggle}
+      >
+        {state.action}
+      </Button>
+    </div>
   );
 }
+
+const VISIBLE: SettingState = {
+  badge: (
+    <>
+      <Eye /> Видима
+    </>
+  ),
+  badgeVariant: "success",
+  action: (
+    <>
+      <EyeOff /> Скрий програмата
+    </>
+  ),
+  actionVariant: "outline",
+  actionClassName: "text-destructive hover:text-destructive",
+};
+
+const HIDDEN: SettingState = {
+  badge: (
+    <>
+      <EyeOff /> Скрита
+    </>
+  ),
+  badgeVariant: "neutral",
+  action: (
+    <>
+      <Eye /> Покажи програмата
+    </>
+  ),
+  actionVariant: "default",
+  actionClassName: "bg-[var(--success)] text-white hover:bg-[var(--success)]/90",
+};
+
+const LOCKED: SettingState = {
+  badge: (
+    <>
+      <Lock /> Заключена
+    </>
+  ),
+  badgeVariant: "warning",
+  action: (
+    <>
+      <LockOpen /> Отключи
+    </>
+  ),
+  actionVariant: "outline",
+};
+
+const UNLOCKED: SettingState = {
+  badge: (
+    <>
+      <LockOpen /> Отключена
+    </>
+  ),
+  badgeVariant: "neutral",
+  action: (
+    <>
+      <Lock /> Заключи
+    </>
+  ),
+  actionVariant: "default",
+};
 
 /** Entries grouped by their date, in the order the API sent them. */
 function groupByDate(entries: ScheduleCopySourceEntry[]) {
@@ -332,18 +411,18 @@ export function ScheduleSettingsPage() {
       <PageHeader title="Настройки" description="Важат за цялата програма на събитието." />
       <div className="space-y-3">
         <Setting
-          label="Програмата е видима"
-          description="Когато е изключено, Порталът и журито не виждат нищо от програмата. Екипът я вижда винаги."
-          checked={visible}
+          label="Видимост на програмата"
+          description="Скритата програма не се вижда в Портала и от журито. Екипът я вижда винаги."
+          state={visible ? VISIBLE : HIDDEN}
           disabled={disabled}
-          onChange={(value) => update.mutate({ visible: value })}
+          onToggle={() => update.mutate({ visible: !visible })}
         />
         <Setting
-          label="Заключена времева линия"
-          description="Когато е включено, записите не могат да се местят с влачене във времевата линия. Редакцията през формата остава възможна."
-          checked={timelineLocked}
+          label="Времева линия"
+          description="В заключената линия записите не се местят с влачене. Редакцията през формата остава възможна."
+          state={timelineLocked ? LOCKED : UNLOCKED}
           disabled={disabled}
-          onChange={(value) => update.mutate({ timelineLocked: value })}
+          onToggle={() => update.mutate({ timelineLocked: !timelineLocked })}
         />
         {!canEdit ? (
           <p className="text-sm text-muted-foreground">
