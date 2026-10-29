@@ -18,6 +18,7 @@ import {
   listLocationsFn,
   updateLocationFn,
 } from "../../app/schedule/locationFns";
+import { copyScheduleFn, getCopySourceFn } from "../../app/schedule/copyFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
 import { getPortalScheduleFn } from "../../app/schedule/portalFns";
 import { listScheduleStaffFn } from "../../app/schedule/staffFns";
@@ -25,9 +26,13 @@ import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   createScheduleEntryBodySchema,
+  copyScheduleBodySchema,
   createScheduleLocationBodySchema,
   moveScheduleEntryBodySchema,
   portalScheduleSchema,
+  scheduleCopyResultSchema,
+  scheduleCopySourceQuerySchema,
+  scheduleCopySourceSchema,
   restoreScheduleEntryBodySchema,
   scheduleDateSchema,
   scheduleEntryGuardQuerySchema,
@@ -663,6 +668,68 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           serializable,
         );
         return c.body(null, 204);
+      },
+    )
+
+    // --- Copy from another event --------------------------------------------
+    .get(
+      "/events/:eventId/schedule/copy-source",
+      describeRoute({
+        tags: [T],
+        summary: "What can be copied from another event",
+        description: `The source event's live entries (withdrawn ones left out) with their Day labels, and its Locations. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: jsonResponse("The source's entries and Locations", scheduleCopySourceSchema),
+          400: errors[400]("Invalid route parameters or query"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      validateQuery(scheduleCopySourceQuerySchema),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const { sourceEventId } = c.req.valid("query");
+        const source = await getCopySourceFn(
+          { eventId, sourceEventId },
+          dependencies,
+        );
+        return c.json(source);
+      },
+    )
+
+    .post(
+      "/events/:eventId/schedule/copy",
+      describeRoute({
+        tags: [T],
+        summary: "Copy entries and Locations from another event",
+        description: `Only adds: copied entries arrive hidden, with no Owners or tasks, and dates move by the difference of the events' start dates. Locations are matched by name and added when missing. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: jsonResponse("How many entries and Locations were added", scheduleCopyResultSchema),
+          400: errors[400]("Invalid body, the same event, or ids not from the source"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      validateJson(copyScheduleBodySchema, "Невалидно копиране"),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const result = await unitOfWork.run(
+          (scope) =>
+            copyScheduleFn(
+              { eventId, input: c.req.valid("json") },
+              scope,
+            ),
+          serializable,
+        );
+        return c.json(result);
       },
     );
 }

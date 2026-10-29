@@ -104,3 +104,11 @@ export class ScheduleNotAvailableError extends DomainError {
     super("Програмата не е налична");
   }
 }
+
+/** A copy that cannot be made as asked; the message says why. */
+export class ScheduleCopyRefusedError extends DomainError {
+  readonly status = 400 as const;
+  constructor(message: string) {
+    super(message);
+  }
+}

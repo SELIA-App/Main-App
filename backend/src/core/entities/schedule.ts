@@ -443,3 +443,48 @@ export const portalScheduleSchema = z.object({
   tabs: z.array(portalScheduleTabSchema),
 });
 export type PortalSchedule = z.infer<typeof portalScheduleSchema>;
+// --- Copy from another event -------------------------------------------------
+
+/** `GET …/schedule/copy-source?sourceEventId=`. */
+export const scheduleCopySourceQuerySchema = z.object({
+  sourceEventId: z.uuid(),
+});
+
+/** One entry of the source Schedule, as the copy picker lists it (withdrawn ones are left out). */
+export const scheduleCopySourceEntrySchema = z.object({
+  id: z.uuid(),
+  date: scheduleDateSchema,
+  /** "Ден 0" … "Ден N" of the source event; null for every other date. */
+  dayLabel: z.string().nullable(),
+  startTime: scheduleClockSchema.nullable(),
+  endTime: scheduleClockSchema.nullable(),
+  title: z.string(),
+  locationName: z.string().nullable(),
+  audiences: z.array(scheduleAudienceSchema),
+  hidden: z.boolean(),
+});
+export type ScheduleCopySourceEntry = z.infer<typeof scheduleCopySourceEntrySchema>;
+
+/** `GET …/schedule/copy-source`: what can be copied from the source event. */
+export const scheduleCopySourceSchema = z.object({
+  entries: z.array(scheduleCopySourceEntrySchema),
+  locations: z.array(
+    scheduleLocationSchema.pick({ id: true, name: true, sortOrder: true }),
+  ),
+});
+export type ScheduleCopySource = z.infer<typeof scheduleCopySourceSchema>;
+
+/** `POST …/schedule/copy`: only ever adds; the ids are the source event's. */
+export const copyScheduleBodySchema = z.object({
+  sourceEventId: z.uuid(),
+  entryIds: z.array(z.uuid()).max(500).default([]),
+  locationIds: z.array(z.uuid()).max(100).default([]),
+});
+export type CopyScheduleBody = z.infer<typeof copyScheduleBodySchema>;
+
+/** What a copy added: the entries, and the Locations that were new to the target. */
+export const scheduleCopyResultSchema = z.object({
+  entries: z.number().int(),
+  locations: z.number().int(),
+});
+export type ScheduleCopyResult = z.infer<typeof scheduleCopyResultSchema>;

@@ -9220,6 +9220,62 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: 204;
         };
     };
+} & {
+    "/events/:eventId/schedule/copy-source": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                query: {
+                    sourceEventId: string;
+                };
+            };
+            output: {
+                entries: {
+                    id: string;
+                    date: string;
+                    dayLabel: string | null;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                    locationName: string | null;
+                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                    hidden: boolean;
+                }[];
+                locations: {
+                    id: string;
+                    name: string;
+                    sortOrder: number;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/copy": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    sourceEventId: string;
+                    entryIds?: string[] | undefined;
+                    locationIds?: string[] | undefined;
+                };
+            };
+            output: {
+                entries: number;
+                locations: number;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
 }, "/">, "/", "*">;
 /**
  * The end-to-end type of the `/api` sub-app, consumed by the frontend Hono RPC

@@ -630,6 +630,8 @@ read-only until restored (409).
 | `GET /me/events/:eventId/schedule`: the Portal's Schedule, body `{ schedule: { tabs } }`; tab `mine` („Моята програма“, the caller's Audiences) and, unless the caller is a student, `students` („Програма на учениците“) | `requireUser` (own registration checked in the use-case: 404 `ScheduleNotAvailableError` without a non-cancelled registration for the event, or while the Schedule is not visible) |
 | `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
+| `GET …/schedule/copy-source?sourceEventId=`: the source event's live entries (withdrawn left out) with their Day labels, and its Locations | `schedule:admin` |
+| `POST …/schedule/copy` `{ sourceEventId, entryIds, locationIds }`: adds only. Entries arrive hidden, with no Owners; dates move by the difference of the events' start dates (Day 2 stays Day 2); Locations are matched by name and added when missing; one `unitOfWork.run` (serializable). Copying into the same event, a missing start date, or an id not in the source is a 400. Returns `{ entries, locations }`, the counts added (`locations` is the Locations newly created in the target) | `schedule:admin` |
 
 **Portal reader** (`app/schedule/portalFns.ts`). A participant's Audiences come
 from the `participationRole` of their non-cancelled registrations for the event
@@ -684,8 +686,9 @@ Overlap warnings, refetched every minute; `MyTasksPage`) and `workload`
 with a bar of busy intervals on `md` and up, a list of intervals on a phone;
 empty state when nobody has a counted entry).
 
-Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): copy
-from another event, Excel export and the cache with `ETag`.
+Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
+copy and Excel export buttons in `settings` (the endpoints exist), and the
+cache with `ETag`.
 
 ## Adding an external satellite (M2M contract)
 

@@ -132,6 +132,8 @@ export const ACTION_LABELS: Record<string, string> = {
     "Редактиране на място в програмата",
   "DELETE /events/:eventId/schedule/locations/:locationId":
     "Изтриване на място от програмата",
+  "POST /events/:eventId/schedule/copy":
+    "Копиране на записи и места от друго събитие",
 
   // --- Училища (Schools) ---
   "POST /schools": "Създаване на училище",

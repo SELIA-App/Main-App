@@ -351,6 +351,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "DELETE /events/:eventId/schedule/locations/:locationId": {
     module: "schedule",
   },
+  "POST /events/:eventId/schedule/copy": { module: "schedule" },
 };
 
 /** The module an entry's write belongs to; null for a route no longer in the catalog. */
