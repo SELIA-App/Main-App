@@ -620,13 +620,21 @@ read-only until restored (409).
 juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in
 `application/schedule.ts`): `/schedule` is the shared event picker; `/` the day
 list (entries with marks, hide/show, withdraw, restore, purge, per-day hide,
-and the entry form sheet; read-only without `schedule:admin`), `locations`
+and the entry form sheet; read-only without `schedule:admin`; the "Отговорници"
+sheet `OwnersSheet` picks Staff from `GET …/schedule/staff` with a Task each and
+saves with `PUT …/owners`; from `lg` up a "Списък / График" toggle switches a
+day to `DayTimeline`: a vertical time axis, overlapping entries in columns
+(`lib/scheduleTimeline.ts`, the same layout as the old app's `lanes.go`),
+untimed entries in a strip on top, drag to move and drag the bottom edge to
+resize in 5 minute steps through `POST …/move`; the drag is off, with a lock
+indicator, while `timelineLocked`, and for readers without `schedule:admin`;
+phones always get the list), `locations`
 (Staff read, `schedule:admin` writes) and `settings` (`schedule:admin`: the
 `visible` flag and the timeline lock). A 409 on an entry shows „Записът е
 променен от друг, отвори го наново“ and refetches.
 
 Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-timeline, the Owner picker UI, My tasks, workload, copy from another event,
+My tasks, workload, copy from another event,
 Excel export, the cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)
