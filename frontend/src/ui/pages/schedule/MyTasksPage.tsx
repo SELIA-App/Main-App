@@ -1,16 +1,19 @@
 import { ClipboardList, EyeOff, MapPin } from "lucide-react";
 import { useMyTasks } from "@/application/schedule";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
-import type { ScheduleMyTask } from "@/core/entities";
+import type { ScheduleDayView, ScheduleMyTask, ScheduleMyTasksDay } from "@/core/entities";
 import { dayHeadingOf, timeRangeOf } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { DayTabs } from "@/ui/components/schedule/DayTabs";
+import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
+import { ViewModeToggle } from "@/ui/components/schedule/ViewModeToggle";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useScheduleViewMode } from "@/ui/hooks/useScheduleViewMode";
 import { useDayTabs } from "@/ui/hooks/useDayTabs";
 
 function TaskCard({ entry }: { entry: ScheduleMyTask }) {
@@ -60,6 +63,31 @@ function TaskCard({ entry }: { entry: ScheduleMyTask }) {
   );
 }
 
+/** The day in the shape the timeline draws; the task stands in for the Owners line. */
+function timelineDay(day: ScheduleMyTasksDay): ScheduleDayView {
+  return {
+    date: day.date,
+    label: day.dayLabel,
+    outOfPeriod: false,
+    entries: day.entries.map((task) => ({
+      id: task.id,
+      date: task.date,
+      startTime: task.startTime,
+      endTime: task.endTime,
+      title: task.title,
+      locationId: null,
+      locationName: task.locationName,
+      audiences: [],
+      description: "",
+      links: [],
+      mark: null,
+      withdrawnAt: task.withdrawn ? task.date : null,
+      updatedAt: "",
+      hidden: task.hidden,
+    })),
+  };
+}
+
 /** „Моите задачи“: the entries I own, by day, built for a phone during the event. */
 export function MyTasksPage() {
   const { eventId, isLoading: eventLoading } = useOperationalEvent();
@@ -67,6 +95,8 @@ export function MyTasksPage() {
   const days = (tasks.data?.days ?? []).filter((d) => d.entries.length > 0);
   const dayTabs = useDayTabs(days.map((d) => d.date));
   const day = days.find((d) => d.date === dayTabs.active);
+  const view = useScheduleViewMode();
+  const tasksById = new Map((day?.entries ?? []).map((t) => [t.id, t]));
 
   if (eventLoading || tasks.isLoading) {
     return <Skeleton className="h-64 w-full" />;
@@ -94,6 +124,11 @@ export function MyTasksPage() {
       <PageHeader
         title="Моите задачи"
         description="Записите, за които сте отговорник, по дни и по час."
+        actions={
+          view.isDesktop ? (
+            <ViewModeToggle value={view.mode} onChange={view.setMode} />
+          ) : undefined
+        }
       />
       {day === undefined ? (
         <EmptyState
@@ -109,11 +144,22 @@ export function MyTasksPage() {
             onValueChange={dayTabs.setActive}
           />
           <section aria-label={dayHeadingOf(day.date, day.dayLabel)} className="space-y-3">
-            <ul className="space-y-3">
-              {day.entries.map((entry) => (
-                <TaskCard key={entry.id} entry={entry} />
-              ))}
-            </ul>
+            {view.timeline ? (
+              <DayTimeline
+                day={timelineDay(day)}
+                eventId={eventId}
+                canEdit={false}
+                locked={false}
+                detail={(entry) => tasksById.get(entry.id)?.task || null}
+                overlaps={(entry) => (tasksById.get(entry.id)?.overlapsWith.length ?? 0) > 0}
+              />
+            ) : (
+              <ul className="space-y-3">
+                {day.entries.map((entry) => (
+                  <TaskCard key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       )}

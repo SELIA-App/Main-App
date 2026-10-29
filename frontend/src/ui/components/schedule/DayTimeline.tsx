@@ -32,6 +32,8 @@ function TimelineEntry({
   top,
   canMove,
   override,
+  detail,
+  overlaps,
   onOpen,
   onCommit,
 }: {
@@ -42,7 +44,9 @@ function TimelineEntry({
   top: number;
   canMove: boolean;
   override: Span | undefined;
-  onOpen: () => void;
+  detail: string | null | undefined;
+  overlaps: boolean | undefined;
+  onOpen: (() => void) | undefined;
   onCommit: (span: Span) => void;
 }) {
   const withdrawn = Boolean(entry.withdrawnAt);
@@ -79,7 +83,7 @@ function TimelineEntry({
         : null;
     setDrag(null);
     if (!result) {
-      if (drag.mode === "move") onOpen();
+      if (drag.mode === "move") onOpen?.();
       return;
     }
     if (result.start !== block.start || result.end !== block.end) onCommit(result);
@@ -92,11 +96,11 @@ function TimelineEntry({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
       aria-label={`${entry.title}, ${range}`}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
+        if (onOpen && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           onOpen();
         }
@@ -108,7 +112,9 @@ function TimelineEntry({
       onPointerCancel={() => setDrag(null)}
       className={cn(
         "absolute select-none overflow-hidden rounded-md border bg-primary/10 text-left text-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        draggable ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer",
+        draggable
+          ? "cursor-grab touch-none active:cursor-grabbing"
+          : onOpen && "cursor-pointer",
         drag && preview && "z-20 cursor-grabbing shadow-lg ring-2 ring-primary",
         entry.hidden && !withdrawn && "border-dashed bg-muted/60 opacity-70",
         withdrawn && "bg-muted/40 opacity-60",
@@ -133,12 +139,16 @@ function TimelineEntry({
         {entry.locationName && heightMinutes >= 50 ? (
           <p className="truncate text-muted-foreground">{entry.locationName}</p>
         ) : null}
-        {entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
+        {detail !== undefined ? (
+          detail && heightMinutes >= 60 ? (
+            <p className="truncate text-muted-foreground">{detail}</p>
+          ) : null
+        ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
           <p className="truncate text-muted-foreground">
             {entry.owners.map(ownerName).join(", ")}
           </p>
         ) : null}
-        {entry.owners?.some((o) => o.overlapsWith.length > 0) ? (
+        {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
           <TriangleAlert
             className="absolute right-1 top-1 size-3.5 text-warning"
             aria-label="Застъпване на отговорник"
@@ -175,6 +185,7 @@ function TimelineEntry({
  * One day on a vertical time axis (desktop). Entries are blocks placed by time,
  * overlapping ones side by side; drag a block to move it, its bottom edge to
  * resize (5 minute steps). Entries without a time sit in a strip on top.
+ * Without `onOpen` the blocks are read-only; `detail` replaces the Owners line.
  */
 export function DayTimeline({
   day,
@@ -182,12 +193,16 @@ export function DayTimeline({
   canEdit,
   locked,
   onOpen,
+  detail,
+  overlaps,
 }: {
   day: ScheduleDayView;
   eventId: string;
   canEdit: boolean;
   locked: boolean;
-  onOpen: (entry: ScheduleEntryView) => void;
+  onOpen?: (entry: ScheduleEntryView) => void;
+  detail?: (entry: ScheduleEntryView) => string | null;
+  overlaps?: (entry: ScheduleEntryView) => boolean;
 }) {
   const move = useMoveEntry(eventId);
   const [overrides, setOverrides] = useState<Record<string, Span>>({});
@@ -256,7 +271,8 @@ export function DayTimeline({
             <button
               key={entry.id}
               type="button"
-              onClick={() => onOpen(entry)}
+              disabled={!onOpen}
+              onClick={() => onOpen?.(entry)}
               className={cn(
                 "max-w-full break-words rounded-md border bg-card px-2 py-1 text-left text-xs font-medium",
                 entry.hidden && !entry.withdrawnAt && "border-dashed opacity-60",
@@ -309,7 +325,9 @@ export function DayTimeline({
                 top={(block.start - from * 60) * PX_PER_MINUTE}
                 canMove={canMove}
                 override={overrides[entry.id]}
-                onOpen={() => onOpen(entry)}
+                detail={detail?.(entry)}
+                overlaps={overlaps?.(entry)}
+                onOpen={onOpen ? () => onOpen(entry) : undefined}
                 onCommit={(span) => commit(entry, span)}
               />
             );

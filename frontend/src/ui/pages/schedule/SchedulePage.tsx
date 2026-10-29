@@ -40,12 +40,13 @@ import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
+import { ViewModeToggle } from "@/ui/components/schedule/ViewModeToggle";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useScheduleViewMode } from "@/ui/hooks/useScheduleViewMode";
 import { useDayTabs } from "@/ui/hooks/useDayTabs";
-import { useIsDesktop } from "@/ui/hooks/useIsDesktop";
 
 function dayHeading(day: ScheduleDayView): string {
   return dayHeadingOf(day.date, day.label);
@@ -248,10 +249,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const [ownersFor, setOwnersFor] = useState<string | null>(null);
   const ownersEntry =
     schedule.days.flatMap((d) => d.entries).find((e) => e.id === ownersFor) ?? null;
-  // The timeline needs width: phones and tablets always get the list.
-  const isDesktop = useIsDesktop();
-  const [viewMode, setViewMode] = useState<"list" | "timeline">("list");
-  const timeline = isDesktop && viewMode === "timeline";
+  const view = useScheduleViewMode();
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
 
@@ -293,30 +291,8 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {isDesktop ? (
-              <div
-                role="group"
-                aria-label="Изглед"
-                className="inline-flex rounded-md border p-0.5"
-              >
-                {(
-                  [
-                    ["list", "Списък"],
-                    ["timeline", "График"],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <Button
-                    key={mode}
-                    type="button"
-                    size="sm"
-                    variant={viewMode === mode ? "secondary" : "ghost"}
-                    aria-pressed={viewMode === mode}
-                    onClick={() => setViewMode(mode)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+            {view.isDesktop ? (
+              <ViewModeToggle value={view.mode} onChange={view.setMode} />
             ) : null}
             {canEdit ? (
               <Button
@@ -389,7 +365,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                 ) : null}
               </div>
             ) : null}
-            {timeline ? (
+            {view.timeline ? (
               <DayTimeline
                 day={activeDay}
                 eventId={eventId}
