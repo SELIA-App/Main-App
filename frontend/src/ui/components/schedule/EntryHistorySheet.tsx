@@ -2,6 +2,7 @@ import { History } from "lucide-react";
 import { useEntryHistory } from "@/application/schedule";
 import type { ScheduleEntryView } from "@/core/entities";
 import { formatSofiaRelativeDateTime } from "@/lib/datetime";
+import { cn } from "@/lib/utils";
 import {
   historyValue,
   SCHEDULE_CHANGE_ACTION_LABELS,
@@ -17,15 +18,31 @@ import {
 } from "@/ui/components/ui/sheet";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { UNKNOWN_OWNER } from "@/ui/components/schedule/OwnersSheet";
+import { RelativeTime } from "@/ui/components/RelativeTime";
 
-/** Who wrote the entry last and when: „Последна промяна: Иван Иванов · 14:32“. */
-export function LastChange({ entry }: { entry: ScheduleEntryView }) {
+/**
+ * Who wrote the entry last and when: „Последна промяна: Иван Иванов · 14:32“,
+ * or with `relative` „… · преди 5 мин“ and the exact time on hover.
+ */
+export function LastChange({
+  entry,
+  relative = false,
+  className,
+}: {
+  entry: ScheduleEntryView;
+  relative?: boolean;
+  className?: string;
+}) {
   if (entry.updatedBy === undefined) return null;
   const who = entry.updatedBy ? (entry.updatedBy.name ?? UNKNOWN_OWNER) : null;
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className={cn("text-xs text-muted-foreground", className)}>
       Последна промяна: {who ? `${who} · ` : ""}
-      {formatSofiaRelativeDateTime(entry.updatedAt)}
+      {relative ? (
+        <RelativeTime value={entry.updatedAt} withPrefix />
+      ) : (
+        formatSofiaRelativeDateTime(entry.updatedAt)
+      )}
     </p>
   );
 }

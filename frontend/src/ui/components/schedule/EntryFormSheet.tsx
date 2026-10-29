@@ -17,6 +17,7 @@ import {
   type ScheduleEntryView,
   type ScheduleView,
 } from "@/core/entities";
+import { cn } from "@/lib/utils";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
@@ -252,19 +253,6 @@ export function EntryFormSheet({
           <SheetDescription>
             Промените са видими веднага за всички, които могат да виждат записа.
           </SheetDescription>
-          {entry ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <LastChange entry={entry} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowHistory(true)}
-              >
-                <History /> История
-              </Button>
-            </div>
-          ) : null}
         </SheetHeader>
 
         <form onSubmit={submit} className="flex flex-1 flex-col gap-4 px-4" noValidate>
@@ -431,7 +419,23 @@ export function EntryFormSheet({
             <FieldError message={errors.notes} />
           </div>
 
-          <SheetFooter className="-mx-4 mt-auto flex-row justify-end gap-2 border-t bg-background">
+          {entry ? <LastChange entry={entry} relative className="mt-auto" /> : null}
+          <SheetFooter
+            className={cn(
+              "-mx-4 flex-row flex-wrap justify-end gap-2 border-t bg-background",
+              !entry && "mt-auto",
+            )}
+          >
+            {entry ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 sm:h-9"
+                onClick={() => setShowHistory(true)}
+              >
+                <History /> История
+              </Button>
+            ) : null}
             {entry && !entry.withdrawnAt ? (
               <Button
                 type="button"
