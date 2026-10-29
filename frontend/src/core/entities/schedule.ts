@@ -63,6 +63,48 @@ export interface ScheduleEntryView {
   hidden?: boolean;
   notes?: string;
   owners?: ScheduleOwnerView[];
+  /** Who wrote the entry last (at `updatedAt`); null before it was tracked. */
+  updatedBy?: { subject: string; name: string | null } | null;
+}
+
+/** What a write did to an entry. Mirrors `SCHEDULE_ENTRY_CHANGE_ACTIONS` in the backend. */
+export type ScheduleEntryChangeAction =
+  | "created"
+  | "copied"
+  | "updated"
+  | "moved"
+  | "hidden"
+  | "shown"
+  | "withdrawn"
+  | "restored"
+  | "owners";
+
+/** The fields a change can name. Mirrors `SCHEDULE_ENTRY_CHANGE_FIELDS` in the backend. */
+export type ScheduleEntryChangeField =
+  | "date"
+  | "startTime"
+  | "endTime"
+  | "title"
+  | "location"
+  | "audiences"
+  | "description"
+  | "links"
+  | "notes"
+  | "owners";
+
+/** One write in an entry's history (`GET …/entries/:entryId/history`). */
+export interface ScheduleEntryHistoryItem {
+  id: string;
+  at: string;
+  actorSubject: string;
+  actorName: string | null;
+  action: ScheduleEntryChangeAction;
+  /** Audiences are codes; Owners are "Име — задача". */
+  changes: {
+    field: ScheduleEntryChangeField;
+    from: string | string[] | null;
+    to: string | string[] | null;
+  }[];
 }
 
 export interface ScheduleDayView {

@@ -703,7 +703,10 @@ download for Staff). A 409 on an entry shows „Записът е
 Owners show by name (fallback „Непознат потребител“) in the list and on the
 timeline, with an amber „Застъпване с: …“ warning (`OverlapWarning`; the ids in
 `overlapsWith` are resolved against the loaded entries) in the list and in the
-Owners sheet. Two more Staff pages: `my-tasks` („Моите задачи“, phone-first
+Owners sheet. Every entry shows Staff „Последна промяна: <име> · <час>“ and a
+„История“ button (also in the entry form) that opens `EntryHistorySheet`: the
+writes newest first, each with the fields it changed (before → after).
+Two more Staff pages: `my-tasks` („Моите задачи“, phone-first
 cards by day with time, title, Location, my Task, hidden/withdrawn flags and
 Overlap warnings, refetched every minute; `MyTasksPage`) and `workload`
 („Заетост“, `WorkloadPage`: a day selector and per Owner the day's total time

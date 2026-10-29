@@ -24,6 +24,15 @@ export function useSchedule(eventId: string | undefined) {
 }
 
 /** „Моите задачи“: refreshed while open, the page is used during the event. */
+/** An entry's history, newest first; fetched only while it is shown. */
+export function useEntryHistory(eventId: string | undefined, entryId: string | null) {
+  return useQuery({
+    queryKey: qk.scheduleEntryHistory(eventId ?? "", entryId ?? ""),
+    queryFn: () => gateways.schedule.entryHistory(eventId!, entryId!),
+    enabled: Boolean(eventId && entryId),
+  });
+}
+
 export function useMyTasks(eventId: string | undefined) {
   return useQuery({
     queryKey: qk.scheduleMyTasks(eventId ?? ""),

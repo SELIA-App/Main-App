@@ -2,6 +2,7 @@ import type {
   ScheduleCopyInput,
   ScheduleCopyResult,
   ScheduleCopySource,
+  ScheduleEntryHistoryItem,
   ScheduleEntryInput,
   ScheduleEntryView,
   ScheduleLocationUsage,
@@ -67,6 +68,8 @@ export interface ScheduleGateway {
     expectedUpdatedAt: string,
     input: ScheduleMoveInput,
   ): Promise<ScheduleEntryView>;
+  /** `GET …/schedule/entries/:entryId/history` (Staff), newest first. */
+  entryHistory(eventId: string, entryId: string): Promise<ScheduleEntryHistoryItem[]>;
   /** `GET …/schedule/my-tasks` (Staff). */
   myTasks(eventId: string): Promise<{ days: ScheduleMyTasksDay[] }>;
   /** `GET …/schedule/workload?date=` (Staff). */

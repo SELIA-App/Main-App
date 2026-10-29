@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Ban,
   CalendarClock,
+  History,
   EyeOff,
   MapPin,
   Pencil,
@@ -39,6 +40,7 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { DayTabs } from "@/ui/components/schedule/DayTabs";
 import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
+import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
 import { ViewModeToggle } from "@/ui/components/schedule/ViewModeToggle";
@@ -76,6 +78,7 @@ function EntryCard({
   onWithdraw,
   onRestore,
   onPurge,
+  onHistory,
 }: {
   entry: ScheduleEntryView;
   canEdit: boolean;
@@ -87,6 +90,7 @@ function EntryCard({
   onWithdraw: () => void;
   onRestore: () => void;
   onPurge: () => void;
+  onHistory: () => void;
 }) {
   const withdrawn = Boolean(entry.withdrawnAt);
   return (
@@ -187,9 +191,11 @@ function EntryCard({
             </ul>
           ) : null}
 
-          {canEdit ? (
+          {staff ? <LastChange entry={entry} /> : null}
+
+          {staff ? (
             <div className="flex flex-wrap gap-2 pt-1">
-              {withdrawn ? (
+              {!canEdit ? null : withdrawn ? (
                 <>
                   <Button variant="outline" className={ACTION} onClick={onRestore}>
                     <RotateCcw /> Върни
@@ -219,10 +225,13 @@ function EntryCard({
                     className={cn(ACTION, "text-destructive")}
                     onClick={onWithdraw}
                   >
-                    <Ban /> Отпадни
+                    <Ban /> Отмени
                   </Button>
                 </>
               )}
+              <Button variant="ghost" className={ACTION} onClick={onHistory}>
+                <History /> История
+              </Button>
             </div>
           ) : null}
         </div>
@@ -253,6 +262,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const view = useScheduleViewMode();
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
+  const historyEntry =
+    schedule.days.flatMap((d) => d.entries).find((e) => e.id === historyOf) ?? null;
 
   const today = todayInSofia();
   const newEntryDate =
@@ -393,6 +405,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                     onWithdraw={() => setToWithdraw(entry)}
                     onRestore={() => restore.mutate(target(entry))}
                     onPurge={() => setToPurge(entry)}
+                    onHistory={() => setHistoryOf(entry.id)}
                   />
                 ))}
               </ul>
@@ -400,6 +413,14 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
           </section>
         </div>
       )}
+
+      <EntryHistorySheet
+        eventId={eventId}
+        entry={historyEntry}
+        onOpenChange={(open) => {
+          if (!open) setHistoryOf(null);
+        }}
+      />
 
       {canEdit ? (
         <>
@@ -428,9 +449,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             onOpenChange={(open) => {
               if (!open) setToWithdraw(null);
             }}
-            title="Да отпадне ли записът?"
+            title="Да се отмени ли записът?"
             description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
-            confirmLabel="Отпадни"
+            confirmLabel="Отмени записа"
             loading={withdraw.isPending}
             onConfirm={() => {
               if (!toWithdraw) return;

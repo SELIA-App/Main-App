@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ban, RotateCcw } from "lucide-react";
+import { Ban, History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
@@ -19,6 +19,7 @@ import {
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
+import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
@@ -163,6 +164,7 @@ export function EntryFormSheet({
   const withdraw = useWithdrawEntry(eventId);
   const restore = useRestoreEntry(eventId);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
   const [errors, setErrors] = useState<Errors>({});
   const [serverMessages, setServerMessages] = useState<string[]>([]);
@@ -173,6 +175,7 @@ export function EntryFormSheet({
     setState(toState(entry, defaultDate));
     setErrors({});
     setServerMessages([]);
+    setShowHistory(false);
   }, [open, entry, defaultDate]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -249,6 +252,19 @@ export function EntryFormSheet({
           <SheetDescription>
             Промените са видими веднага за всички, които могат да виждат записа.
           </SheetDescription>
+          {entry ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <LastChange entry={entry} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowHistory(true)}
+              >
+                <History /> История
+              </Button>
+            </div>
+          ) : null}
         </SheetHeader>
 
         <form onSubmit={submit} className="flex flex-1 flex-col gap-4 px-4" noValidate>
@@ -423,7 +439,7 @@ export function EntryFormSheet({
                 className="mr-auto h-11 text-destructive hover:text-destructive sm:h-9"
                 onClick={() => setConfirmWithdraw(true)}
               >
-                <Ban /> Отпадни
+                <Ban /> Отмени записа
               </Button>
             ) : null}
             {entry?.withdrawnAt ? (
@@ -460,13 +476,18 @@ export function EntryFormSheet({
             </Button>
           </SheetFooter>
         </form>
+        <EntryHistorySheet
+          eventId={eventId}
+          entry={showHistory && entry ? entry : null}
+          onOpenChange={setShowHistory}
+        />
         {entry ? (
           <ConfirmDialog
             open={confirmWithdraw}
             onOpenChange={setConfirmWithdraw}
-            title="Да отпадне ли записът?"
+            title="Да се отмени ли записът?"
             description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
-            confirmLabel="Отпадни"
+            confirmLabel="Отмени записа"
             loading={withdraw.isPending}
             onConfirm={() =>
               withdraw.mutate(
