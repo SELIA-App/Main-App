@@ -557,7 +557,8 @@ The event programme, built as a core module rather than a satellite and edited
 live, with no versions or publishing ([ADR 0004](../../docs/adr/0004-schedule-is-a-core-module-without-versions.md);
 terms in [GLOSSARY.md](../../GLOSSARY.md)). Code: `core/entities/schedule.ts`,
 `app/schedule/*`, `repositories/schedule-repository.ts`,
-`http/routes/schedule-routes.ts`, migration `0027_schedule`.
+`http/routes/schedule-routes.ts`, migrations `0027_schedule` and
+`0028_schedule_entry_changes` (the entry history and `updated_by`).
 
 **Entities.** `schedules` (one per event, `event_id` unique, cascades with the
 event; created lazily the first time Staff open it; flags `visible` and
@@ -671,47 +672,85 @@ withdrawn ones struck through until their date passes, marks, and just
 `pages/participant/PortalScheduleView.tsx`, data hook `usePortalSchedule` in
 `application/me.ts`): built in the registration page's own frame (heading,
 bordered card panel, Portal buttons), not with backoffice components. Tabs
-„Моята програма“ / „Програма на учениците“ show only when the API returns both;
-days carry „Ден N · петък, 13 ноември“ (date only without a label), entries show
-time or „Без час“, title, location, description, links, „ново“ / „променено“
-marks and „отпада“ struck through. It refetches every 30 s. While the endpoint
-answers 404 (the Schedule is not visible) the page says „Програмата предстои“.
-A „Програма“ button leads there from every non-cancelled registration: on the
-registration page (`/me/$eventId`) and on the current registrations in `/me`.
-The Portal never redirects to the Schedule on its own.
+„Моята програма“ / „Програма на учениците“ show only when the API returns both.
+Below them one tab per day (Portal-style buttons, `useDayTabs`): the weekday
+and date („пт 23.10“) with „Ден N“ on a second line when the date has a Day
+label; today is selected when it is one of the days, otherwise the first day.
+Entries show time or „Без час“, title, location, description, links, „ново“ /
+„променено“ marks and „отпада“ struck through. It refetches every 30 s. While
+the endpoint answers 404 (the Schedule is not visible) the page says
+„Програмата предстои“. A „Програма“ button leads there from every
+non-cancelled registration: on the registration page (`/me/$eventId`) and on
+the current registrations in `/me`. The Portal never redirects to the Schedule
+on its own.
 
 **SPA** (`/schedule/:eventSlug/…`, accent `rose`, `canAccess` = Staff or
 juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in
-`application/schedule.ts`): `/schedule` is the shared event picker; `/` the day
-list (entries with marks, hide/show, withdraw, restore, purge, per-day hide,
-and the entry form sheet; read-only without `schedule:admin`; the "Отговорници"
-sheet `OwnersSheet` picks Staff from `GET …/schedule/staff` with a Task each and
-saves with `PUT …/owners`; from `lg` up a "Списък / График" toggle switches a
-day to `DayTimeline`: a vertical time axis, overlapping entries in columns
-(`lib/scheduleTimeline.ts`, the same layout as the old app's `lanes.go`),
-untimed entries in a strip on top, drag to move and drag the bottom edge to
-resize in 5 minute steps through `POST …/move`; the drag is off, with a lock
-indicator, while `timelineLocked`, and for readers without `schedule:admin`;
-phones always get the list), `locations`
-(Staff read, `schedule:admin` writes) and `settings` (`schedule:admin`: the
-`visible` flag and the timeline lock, and the copy from another event: pick
-the source event, then checkboxes for its entries grouped by day with „Избери
-всички“ per day and for its Locations, confirmed in a dialog; the Excel
-download for Staff). A 409 on an entry shows „Записът е
-променен от друг, отвори го наново“ and refetches.
+`application/schedule.ts`). `/schedule` is the shared event picker. The menu
+shows Програма and Моите задачи to Staff, and Заетост, Места and Настройки
+only with `schedule:admin` (the routes behind them require it too).
 
-Owners show by name (fallback „Непознат потребител“) in the list and on the
-timeline, with an amber „Застъпване с: …“ warning (`OverlapWarning`; the ids in
-`overlapsWith` are resolved against the loaded entries) in the list and in the
-Owners sheet. Every entry shows Staff „Последна промяна: <име> · <час>“ and a
-„История“ button (also in the entry form) that opens `EntryHistorySheet`: the
-writes newest first, each with the fields it changed (before → after).
-Two more Staff pages: `my-tasks` („Моите задачи“, phone-first
-cards by day with time, title, Location, my Task, hidden/withdrawn flags and
-Overlap warnings, refetched every minute; `MyTasksPage`) and `workload`
-(„Заетост“, `WorkloadPage`: a day selector and per Owner the day's total time
-with a bar of busy intervals on `md` and up, a list of intervals on a phone;
-empty state when nobody has a counted entry).
+- **Day tabs everywhere** (`DayTabs` + `useDayTabs`, labels from
+  `dayTabLabelOf` in `lib/scheduleFormat.ts`): Програма, Моите задачи and
+  Заетост show one day at a time, even when there is only one. A tab reads
+  „пт 23.10“ with „Ден N“ under it (dates outside the event's days have no
+  second line); today (Europe/Sofia, `todayInSofia`) is the default when it is
+  one of the days. There are no day headings. Saving an entry on another date
+  switches to that date's tab.
+- **Програма** (`/`, `SchedulePage`): the title carries a „Видима“ / „Скрита“
+  badge (Staff only) for the Schedule's `visible` flag. From `lg` up a „График / Списък“
+  toggle (`ViewModeToggle`, state in `useScheduleViewMode`, not remembered) shows the
+  day as `DayTimeline` (the default) or as cards; phones always get the cards.
+  - `DayTimeline`: a vertical time axis (2 px per minute), overlapping entries
+    in columns (`lib/scheduleTimeline.ts`, the same layout as the old app's
+    `lanes.go`), untimed entries in a strip on top. A block is opaque in the
+    module colour and shows, in large type, the time, title and mark on one
+    line, then the Location, then the Audiences as coloured chips and the
+    Owners as „Отговорник: <име>“ chips (blocks under 50 minutes show only the
+    first two lines). Drag to move and drag the bottom edge to resize in 5
+    minute steps through `POST …/move`; the drag is off, with a lock indicator,
+    while `timelineLocked`, and for readers without `schedule:admin`.
+  - The cards show time, title, marks, „скрит“, Location, Audience chips,
+    description, links, notes, Owners (chip + Task + „Застъпване с: …“) and,
+    for Staff, „Последна промяна: <име> · <час>“. Actions for
+    `schedule:admin`: Редакция, Отговорници, Скрий/Покажи, Отмени (withdraw,
+    confirmed in a dialog), and on a withdrawn entry Върни and Махни
+    окончателно; every Staff member gets История. A day can be hidden whole.
+  - The entry form sheet (`EntryFormSheet`): Location from the list, Audiences
+    as checkboxes, Owners are set in the separate „Отговорници“ sheet
+    (`OwnersSheet`: Staff from `GET …/schedule/staff`, a Task each, saved with
+    `PUT …/owners`). When editing, „Последна промяна: <име> · преди 5 мин“
+    (relative, the exact time on hover; `RelativeTime`) sits right above the
+    footer, and the footer holds История, „Отмени записа“ (or Върни), Отказ
+    and Запази.
+  - `EntryHistorySheet`: the entry's writes newest first, each with the action,
+    who and when, and the fields it changed (before → after).
+- **Моите задачи** (`my-tasks`, `MyTasksPage`, every Staff member): the
+  caller's entries with their Task, hidden/withdrawn flags and Overlap
+  warnings, refetched every minute; phone-first cards, and from `lg` up the
+  same „График / Списък“ toggle with a read-only `DayTimeline` whose blocks
+  show the Task.
+- **Заетост** (`workload`, `WorkloadPage`, `schedule:admin`): per Owner the
+  day's total time with a bar of busy intervals on `md` and up, a list of
+  intervals on a phone; an empty state when nobody has a counted entry.
+- **Места** (`locations`, `schedule:admin`): add, rename, delete (blocked while
+  in use, with the count).
+- **Настройки** (`settings`, `schedule:admin`): two cards, „Програмата е
+  видима“ and „Заключена времева линия“, each with a state badge and a button
+  coloured by the action it does („Покажи програмата“ green, „Скрий
+  програмата“ red text, „Заключи“ filled, „Отключи“ outline); the copy from
+  another event (pick the source event, then checkboxes for its entries
+  grouped by day with „Избери всички“ per day and for its Locations,
+  confirmed in a dialog); the Excel download.
+
+A 409 on an entry shows „Записът е променен от друг, отвори го наново“ and
+refetches. Owners show by name (fallback „Непознат потребител“).
+
+**Chips** (`ui/components/AudienceBadge.tsx`, shared, not Schedule-only):
+`AudienceBadge` gives each Audience its own colour (Ученици sky, Учители
+violet, Родители emerald, Придружители amber, Жури fuchsia, Екип slate, light
+and dark), `AudienceBadges` renders an entry's list or „Всички“ when it is
+empty, and `OwnerBadge` is „Отговорник: <име>“.
 
 
 ## Adding an external satellite (M2M contract)

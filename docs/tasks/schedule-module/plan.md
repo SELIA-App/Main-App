@@ -1,6 +1,9 @@
 # Schedule module: plan
 
-**Status:** built (steps 1–5) on `feat/programator-module`; not yet tried in a browser with a real login.
+**Status:** built (steps 1–5) on `feat/programator-module`, plus the changes under
+"Added after the plan" below. The current behaviour is described in
+`backend/docs/architecture.md` ("The Schedule module"); where this plan differs,
+that doc wins.
 
 The Програматор (`../selia-programator`) is rebuilt as a module of this
 service. Staff edit it in the backoffice; participants, teachers, parents and
@@ -135,10 +138,10 @@ noted otherwise. There are no public routes, and nothing goes into
 | `POST …/entries/:entryId/hidden`, `POST …/days/:date/hidden` (the whole day) | admin |
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` | admin |
 | `PUT …/entries/:entryId/owners` | admin |
-| `GET/POST/PATCH/DELETE …/schedule/locations[/:locationId]` | read: Staff; write: admin |
+| `GET/POST/PATCH/DELETE …/schedule/locations[/:locationId]` | admin (reading was Staff in the plan) |
 | `GET …/schedule/staff`: the Owner picker, from `participantDirectory` by Staff scopes, cached | admin |
 | `GET …/schedule/my-tasks` | Staff |
-| `GET …/schedule/workload`: busy intervals and total time per Owner, overlaps counted once | Staff |
+| `GET …/schedule/workload`: busy intervals and total time per Owner, overlaps counted once | admin (Staff in the plan) |
 | `GET …/schedule/copy-source?sourceEventId=`, `POST …/schedule/copy` `{ sourceEventId, entryIds[], locationIds[] }` | admin |
 | `GET …/schedule/export.xlsx` | Staff |
 | `GET /me/events/:eventId/schedule`: the Portal tabs | `requireUser`, and the user must have a non-cancelled registration |
@@ -181,8 +184,8 @@ Railway instance; a second one would need a shared cache.
 - `settings`: visible, timeline lock, "копирай от друго събитие" (pick the
   event, then checkboxes for entries and Locations), Excel export.
 
-**Portal:** `/me/$eventId/schedule`, a tab on the registration page plus the
-redirect above. It is built for the phone first, refreshes every 30 s
+**Portal:** `/me/$eventId/schedule`, reached by a „Програма“ button on the
+registration page and on the current registrations in `/me` (no redirect). It is built for the phone first, refreshes every 30 s
 (`refetchInterval`), and shows the tabs from "Who sees what".
 
 **The Portal must keep its look.** The schedule page is built only from what the
@@ -212,6 +215,26 @@ Add the `^/schedule(/|$)` pattern to the backoffice `allowedPaths` in
    `exceljs`, the in-memory cache and `ETag`.
 
 After every route change, run `bun run gen:api-types`.
+
+## Added after the plan
+
+- **Entry history.** `schedule_entries.updated_by` and a new table
+  `schedule_entry_changes` (migration `0028`): one row per write with the
+  actor, the action and the changed fields before → after. Endpoint
+  `GET …/entries/:entryId/history` (Staff). The general audit log is not used
+  for this: it keeps only the request body (no old values, no entry id on
+  create, one row for a whole day or copy). The UI shows „Последна промяна“ on
+  every entry and an „История“ sheet.
+- **Withdraw is labelled „Отмени“** („Отмени записа“ in the form, with a
+  confirm dialog); the mark readers see is still „отпада“.
+- **Day tabs instead of day headings** on every screen, the Portal included;
+  today is the default tab.
+- **Timeline first.** „График“ is the default view on a desktop, also in
+  Моите задачи (read-only there).
+- **Места and Заетост are admin-only**, in the menu and in the API.
+- **Audience and Owner chips** with a colour per Audience, shared in
+  `ui/components/AudienceBadge.tsx`.
+- **No Portal redirect** (see above).
 
 ### Docs to update along the way (per `CLAUDE.md`)
 

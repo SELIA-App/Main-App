@@ -133,8 +133,12 @@ A Schedule entry that exists but is not yet shown in the Portal or to the jury.
 _Avoid_: Draft, unpublished
 
 **Withdrawn entry**:
-A deleted Schedule entry that stays visible, struck through, until its date has passed.
-_Avoid_: Cancelled, removed, deleted
+A deleted Schedule entry that stays visible, struck through, until its date has passed. In the UI the action is „Отмени“ and readers see the mark „отпада“.
+_Avoid_: Cancelled, removed, deleted (in code and docs)
+
+**Entry history**:
+Every write to one Schedule entry: who, when, what kind of change, and each changed field before and after. Seen only by Staff. The latest one is shown on the entry as its last change.
+_Avoid_: Audit log (that is the general log of every write request), changelog
 
 **Location**:
 Where a Schedule entry happens, chosen only from the Schedule's own list of locations.
