@@ -217,6 +217,51 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     ).toEqual(["Име subject-0", "Име subject-1", "Име subject-2"]);
   });
 
+  test("keeps only each participant's latest registration", async () => {
+    const deps = dependencies();
+    const registration = (
+      id: string,
+      status: Registration["status"],
+      createdAt: string,
+    ) =>
+      ({
+        id,
+        code: `code-${id}`,
+        logtoSubject: "subject-repeat",
+        eventId: VALID_EVENT_ID,
+        participationRole: "teacher",
+        categoryId: null,
+        subcategoryId: null,
+        grade: null,
+        schoolId: null,
+        settlement: "София",
+        status,
+        createdAt: new Date(createdAt),
+      }) as Registration;
+    const registrations = [
+      registration("first", "cancelled_by_participant", "2026-01-01T10:00:00Z"),
+      registration("latest", "confirmed", "2026-01-03T10:00:00Z"),
+      registration("second", "cancelled_by_participant", "2026-01-02T10:00:00Z"),
+    ];
+    const app = createTestApp({
+      ...deps,
+      registrationRepository: {
+        ...deps.registrationRepository,
+        listByEvent: async () => registrations,
+      },
+    } as ServerDependencies);
+
+    const response = await request(
+      app,
+      `/api/events/${VALID_EVENT_ID}/statistics`,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.statistics.summary.totalParticipants).toBe(1);
+    expect(body.statistics.participants).toHaveLength(1);
+    expect(body.statistics.participants[0].isConfirmed).toBe(true);
+  });
+
   test("counts driver as chaperone and does not expose driver role in byRole", async () => {
     const deps = dependencies({ registrationCount: 2 });
     const registrations = [

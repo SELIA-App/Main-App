@@ -56,8 +56,9 @@ indicator is an identifier, not a URL that must resolve.
 
 Not everything is scope-gated. The endpoints fall into four tiers:
 
-- **Public (no token):** participant statistics — confirmed **and** waitlisted —
-  for open and closed events (`GET /events/:idOrSlug/statistics`), the
+- **Public (no token):** participant statistics — confirmed, waitlisted **and**
+  cancelled, one (latest) registration per participant — for open and closed
+  events (`GET /events/:idOrSlug/statistics`), the
   confirmed-registration counter shown on every contest page
   (`GET /events/:idOrSlug/confirmed-count`, cached 30s server-side / 60s in the
   browser),

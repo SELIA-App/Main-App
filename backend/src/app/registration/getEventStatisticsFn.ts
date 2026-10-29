@@ -4,6 +4,7 @@ import {
   type EventRepository,
   type ParticipantDirectory,
   type ParticipationRole,
+  type Registration,
   type RegistrationRepository,
   type SubcategoryRepository,
 } from "../../core";
@@ -113,8 +114,24 @@ function compareParticipantNames(
 }
 
 /**
- * Statistics for one event. Every count and participant row comes from all
- * registrations: `confirmed`, `waitlisted`, and cancelled.
+ * Someone who cancelled and registered again has several rows for the event;
+ * only their most recently created registration is kept.
+ */
+function latestPerSubject(registrations: Registration[]): Registration[] {
+  const latest = new Map<string, Registration>();
+  for (const registration of registrations) {
+    const current = latest.get(registration.logtoSubject);
+    if (!current || registration.createdAt > current.createdAt) {
+      latest.set(registration.logtoSubject, registration);
+    }
+  }
+  return [...latest.values()];
+}
+
+/**
+ * Statistics for one event. Every count and participant row comes from each
+ * participant's latest registration, whatever its status: `confirmed`,
+ * `waitlisted`, or cancelled.
  */
 export async function getEventStatisticsFn(
   payload: Payload,
@@ -136,7 +153,9 @@ export async function getEventStatisticsFn(
     throw new EventStatisticsNotFoundError();
   }
 
-  const registrations = await registrationRepository.listByEvent(event.id);
+  const registrations = latestPerSubject(
+    await registrationRepository.listByEvent(event.id),
+  );
 
   const categories = await categoryRepository.listByEvent(event.id);
   const categoryConfigurations = await Promise.all(

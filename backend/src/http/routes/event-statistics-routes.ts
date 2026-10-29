@@ -39,7 +39,9 @@ export function eventStatisticsRoutes(dependencies: ServerDependencies) {
         description:
           "Statistics and participant rows for the event's registrations, " +
           "including waitlisted and cancelled registrations (marked with " +
-          "isConfirmed: false). Bus drivers are counted and displayed as " +
+          "isConfirmed: false). A participant who registered more than once " +
+          "is counted once, by their most recent registration. Bus drivers " +
+          "are counted and displayed as " +
           "chaperones. No Logto token or scope is required.",
         parameters: [pathParam("idOrSlug", "Event UUID or slug.")],
         responses: {
