@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "scoring:coordinator",
   "scoring:turn-in",
   "scoring:certificates",
+  "schedule:admin",
   "service:read-registrations",
   "service:read-scores",
   "service:read-accommodation",

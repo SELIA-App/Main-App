@@ -51,6 +51,7 @@ const ACCOUNTS: { key: string; role: string; label: string; count: number }[] = 
   { key: "coordinator", role: "Координатор", label: "Координатор", count: 1 },
   { key: "turnin", role: "Предадени работи", label: "Предадени работи", count: 1 },
   { key: "certificates", role: "Сертификати", label: "Сертификати", count: 1 },
+  { key: "schedule", role: "Админ програма", label: "Админ програма", count: 1 },
 ];
 const EMAIL_DOMAIN = "example.org";
 const OUTPUT_DIR = join(import.meta.dir, "..", ".test-users");

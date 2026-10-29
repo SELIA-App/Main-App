@@ -179,6 +179,7 @@ Create exactly these permissions on the API resource. This table equals
 | `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); every category's scoring board, read-only and never scoring (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`), watching `/ws/scoring`; results of every category; the turn-in roster and marker. |
 | `scoring:turn-in` | The participant list with the Turn-in group, and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
 | `scoring:certificates` | The participant list with the Certificates group, and the certificate flags (`PATCH /registrations/:id/certificate`). |
+| `schedule:admin` | Edit the event's Schedule (`/events/:eventId/schedule/**` writes): entries, locations, visibility (`PATCH /events/:eventId/schedule`, `visible`) and the timeline lock (`timelineLocked`), copying entries from another event. Reading the Schedule and "Моите задачи" needs no permission beyond any staff permission. |
 | `service:read-registrations` | M2M: read registrations (`GET /registrations/:id`, `GET /events/:eventId/registrations`). |
 | `service:read-scores` | M2M: read results (`…/categories/:id/results`, `…/subcategories/:id/results`, also open to `scoring:admin|coordinator|jury`). |
 | `service:read-accommodation` | M2M: read the participant list with the Basics, Travel and Accommodation groups. |
@@ -206,7 +207,7 @@ Only these need roles (participants need none):
 
 | Role | Permissions |
 |---|---|
-| Организатор | `events:admin`, `system:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` |
+| Организатор | `events:admin`, `system:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin`, `schedule:admin` |
 | Организатор (изтриване) | Every permission of Организатор, plus `events:delete` |
 | Админ настаняване | `accommodation:admin` |
 | Рецепция | `accommodation:rooms` |
@@ -218,6 +219,7 @@ Only these need roles (participants need none):
 | Координатор | `scoring:coordinator` |
 | Предадени работи | `scoring:turn-in` |
 | Сертификати | `scoring:certificates` |
+| Админ програма | `schedule:admin` |
 | Service consumer (other microservice, M2M) | `service:read-registrations`, `service:read-scores`, `service:read-accommodation` |
 | Git Gate (M2M) | `service:ingest-scores` |
 
@@ -243,7 +245,7 @@ creates staff test accounts with these roles (run `logto:permissions` first;
 `<key><NN>.<env>.test@example.org` — e.g. `jury01.staging.test@example.org` —
 with keys `organizer`, `deleter` (Организатор (изтриване), 0 by default),
 `accommodation`, `reception`, `registry`, `logistics`, `escort`, `scoring`,
-`jury`, `coordinator`, `turnin`, `certificates`. Each account is named
+`jury`, `coordinator`, `turnin`, `certificates`, `schedule`. Each account is named
 after its role and number in Roman numerals: profile `givenName` „Жури“,
 `familyName` „I“, display name „Жури I“. Options:
 
