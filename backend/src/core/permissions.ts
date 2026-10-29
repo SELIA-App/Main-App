@@ -33,3 +33,25 @@ export const STAFF_PERMISSIONS = PERMISSIONS.filter(
   (permission): permission is Exclude<Permission, `service:${string}`> =>
     !permission.startsWith("service:"),
 );
+
+/** A principal's granted scopes — all `isStaff`/`isJuror` need. */
+interface HasScopes {
+  scopes: readonly string[];
+}
+
+/**
+ * Staff: holds at least one backoffice permission other than only
+ * `scoring:jury`. Staff read the whole Schedule, hidden entries included.
+ */
+export function isStaff(principal: HasScopes): boolean {
+  return principal.scopes.some(
+    (scope) =>
+      scope !== "scoring:jury" &&
+      (STAFF_PERMISSIONS as readonly string[]).includes(scope),
+  );
+}
+
+/** A juror: `scoring:jury` and nothing else that makes them Staff. */
+export function isJuror(principal: HasScopes): boolean {
+  return principal.scopes.includes("scoring:jury") && !isStaff(principal);
+}

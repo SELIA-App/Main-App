@@ -28,6 +28,12 @@ import {
   getTravelGroupRepository,
 } from "./accommodation-repository";
 import { getAuditLogRepository } from "./audit-log-repository";
+import {
+  getScheduleEntryOwnerRepository,
+  getScheduleEntryRepository,
+  getScheduleLocationRepository,
+  getScheduleRepository,
+} from "./schedule-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -107,6 +113,18 @@ export const repositoryHost: RepositoryHost = {
   },
   getParticipantPaymentRepository(databaseService: DatabaseService) {
     return getParticipantPaymentRepository(databaseService);
+  },
+  getScheduleRepository(databaseService: DatabaseService) {
+    return getScheduleRepository(databaseService);
+  },
+  getScheduleLocationRepository(databaseService: DatabaseService) {
+    return getScheduleLocationRepository(databaseService);
+  },
+  getScheduleEntryRepository(databaseService: DatabaseService) {
+    return getScheduleEntryRepository(databaseService);
+  },
+  getScheduleEntryOwnerRepository(databaseService: DatabaseService) {
+    return getScheduleEntryOwnerRepository(databaseService);
   },
   getAuditLogRepository(databaseService: DatabaseService) {
     return getAuditLogRepository(databaseService);

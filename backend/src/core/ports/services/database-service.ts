@@ -105,6 +105,9 @@ export interface DatabaseService {
     conflictTarget: string[],
   ): Promise<T>;
 
+  /** Delete every record matching the constraints (at least one is required). */
+  deleteMany(table: string, constraints: QueryConstraint[]): Promise<void>;
+
   /** Delete a record by primary key. */
   delete(table: string, id: string): Promise<void>;
 
