@@ -2222,6 +2222,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     scopes: string[];
                     clientId?: string | undefined;
                 };
+                activeScheduleEventId: string | null;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -8600,6 +8601,54 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 task: string;
                                 overlapsWith: string[];
                             }[] | undefined;
+                        }[];
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/me/events/:eventId/schedule": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                schedule: {
+                    tabs: {
+                        key: "students" | "mine";
+                        label: string;
+                        days: {
+                            date: string;
+                            label: string | null;
+                            outOfPeriod: boolean;
+                            entries: {
+                                id: string;
+                                date: string;
+                                startTime: string | null;
+                                endTime: string | null;
+                                title: string;
+                                locationId: string | null;
+                                locationName: string | null;
+                                audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
+                                description: string;
+                                links: string[];
+                                mark: "new" | "changed" | null;
+                                withdrawnAt: string | null;
+                                updatedAt: string;
+                                hidden?: boolean | undefined;
+                                notes?: string | undefined;
+                                owners?: {
+                                    subject: string;
+                                    name: string | null;
+                                    task: string;
+                                    overlapsWith: string[];
+                                }[] | undefined;
+                            }[];
                         }[];
                     }[];
                 };
