@@ -277,7 +277,7 @@ value, so a field's previous value is the previous entry for the same target.
 Read it via `GET /audit-log` (`system:admin`, or `events:admin` with an `eventId` filter), newest first, filterable by
 `eventId`, `noEvent=true` (entries that belong to no event: schools, event
 types, the hotel catalog), `module` (`events`, `system`, `accommodation`,
-`logistics`, `scoring`, `self_service`), `registrationId`, `actorSubject`,
+`logistics`, `scoring`, `schedule`, `self_service`), `registrationId`, `actorSubject`,
 `action` (`METHOD route`, repeatable — any of them matches) and a `from`
 (inclusive) / `to` (exclusive) period, paged with `before`. `GET
 /audit-log/actors` (same scope) lists the distinct actors (optionally of one
@@ -550,6 +550,72 @@ and is implemented in `bootstrap/create-unit-of-work.ts` +
 `infrastructure/db/database-service.ts`. For a single insert-or-update on a
 unique key, use the repository's atomic `upsertMerge`-backed method instead of a
 find-then-write.
+
+### The Schedule module
+
+The event programme, built as a core module rather than a satellite and edited
+live, with no versions or publishing ([ADR 0004](../../docs/adr/0004-schedule-is-a-core-module-without-versions.md);
+terms in [GLOSSARY.md](../../GLOSSARY.md)). Code: `core/entities/schedule.ts`,
+`app/schedule/*`, `repositories/schedule-repository.ts`,
+`http/routes/schedule-routes.ts`, migration `0027_schedule`.
+
+**Entities.** `schedules` (one per event, `event_id` unique, cascades with the
+event; created lazily the first time Staff open it; flags `visible` and
+`timeline_locked`), `schedule_locations` (name unique per Schedule),
+`schedule_entries` (date, optional `start_time`/`end_time`, title, optional
+Location, `audiences` as a `schedule_audience[]` where empty means everyone,
+description, Staff-only notes, ≤ 20 `http(s)` links, `hidden`, `shown_at`,
+`changed_at`, `withdrawn_at`) and `schedule_entry_owners` (entry, Logto subject,
+Task). The Zod limits are mirrored by CHECK constraints, and
+`location_id … ON DELETE RESTRICT` backs the blocked Location delete
+(`ScheduleLocationInUseError`, 409, reports the usage count).
+
+**Who reads what.** `isStaff(principal)` (`core/permissions.ts`) is any
+backoffice permission other than only `scoring:jury`. `getScheduleFn` projects
+the Schedule per reader (`app/schedule/projection.ts`): Staff see everything
+(hidden, withdrawn, notes, Owners and Tasks) even while the Schedule is not
+visible; a juror gets, only while it is visible, the non-hidden entries for the
+`jury` Audience or for everyone, without the Staff-only fields; anyone else gets
+403. A withdrawn entry stays (struck through) for non-Staff until its date has
+passed in Europe/Sofia; Staff always see it so it can be restored or purged. The
+response groups entries by date, with "Ден 0…N" labels from the event's
+dates and an `outOfPeriod` flag for a date outside the Schedule's period
+(`registrationOpensAt`, or `startsAt`, to `endsAt` + 7 days). Dates with no
+entries the reader can see are omitted.
+
+**Marks** (`app/schedule/marks.ts`, time from the injectable `Clock`). `shownAt`
+is set when an entry is created visible or shown; `changedAt` moves only when a
+visible field (date, times, title, Location, Audiences, description, links)
+changes while the entry is visible. Notes, Owners, Tasks and edits made while
+hidden never move it. "ново" is `changedAt = shownAt`, "променено" otherwise,
+for 2 hours after `changedAt`; a change within 10 minutes of `shownAt` resets
+both stamps (so it stays "ново"). Restoring a withdrawn visible entry counts as
+a change.
+
+**Optimistic locking.** Every write to one entry carries the `updatedAt` the
+client last saw (`expectedUpdatedAt`; a query parameter on the two `DELETE`s); a
+stale one is refused with `ScheduleEntryConflictError` (409). Entry writes run
+in `unitOfWork.run(…, { isolationLevel: "serializable" })`. A withdrawn entry is
+read-only until restored (409).
+
+**Endpoints** (all under `/api`; the Tag is "Schedule"):
+
+| Route | Who |
+|---|---|
+| `GET /events/:eventId/schedule` | Staff or juror (`requireUser` + use-case check) |
+| `PATCH /events/:eventId/schedule` (`visible`, `timelineLocked`) | `schedule:admin` |
+| `POST /events/:eventId/schedule/entries` | `schedule:admin` |
+| `PATCH …/entries/:entryId` | `schedule:admin` |
+| `POST …/entries/:entryId/move` (409 while the timeline is locked) | `schedule:admin` |
+| `POST …/entries/:entryId/hidden`, `POST …/days/:date/hidden` | `schedule:admin` |
+| `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
+| `PUT …/entries/:entryId/owners` | `schedule:admin` |
+| `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
+| `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
+
+Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
+Owner picker, My tasks, workload, copy from another event, Excel export, the
+cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)
 
