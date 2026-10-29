@@ -18,9 +18,9 @@ import {
   ScheduleTimelineLockedError,
 } from "./errors";
 import { stampsOnShow, stampsOnVisibleChange } from "./marks";
-import { toEntryView, trimTime } from "./projection";
+import { ownerViewsByEntry, toEntryView, trimTime } from "./projection";
 import { ensureSchedule, type ScheduleDependencies } from "./scheduleFns";
-import { listScheduleStaffFn, type StaffDirectory } from "./staffFns";
+import { listScheduleStaffFn, staffNameMap } from "./staffFns";
 
 /**
  * Entry writes. Every write to an existing entry carries the `updatedAt` the
@@ -105,22 +105,38 @@ async function assertLocationBelongs(
   }
 }
 
-/** The entry as Staff see it (with location name and owners). */
+/**
+ * The entry as Staff see it: location name, Owners with names, and overlaps.
+ * Overlaps need the whole Schedule, so this reads it (the entry as just written
+ * replaces its stored row).
+ */
 async function staffView(
   entry: ScheduleEntry,
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
-  const [location, owners] = await Promise.all([
+  const [location, schedule] = await Promise.all([
     entry.locationId
       ? dependencies.scheduleLocationRepository.get(entry.locationId)
       : null,
-    dependencies.scheduleEntryOwnerRepository.listByEntries([entry.id]),
+    dependencies.scheduleEntryRepository.listBySchedule(entry.scheduleId),
   ]);
+  const entries = [
+    ...schedule.filter((row) => row.id !== entry.id),
+    entry,
+  ];
+  const owners = await dependencies.scheduleEntryOwnerRepository.listByEntries(
+    entries.map((row) => row.id),
+  );
+  // The Logto lookup is needed only when some entry has Owners to name.
+  const names =
+    owners.length > 0
+      ? await staffNameMap(dependencies.participantDirectory)
+      : new Map<string, string | null>();
   return toEntryView(entry, {
     now: dependencies.clock.now(),
     staff: true,
     locationNames: new Map(location ? [[location.id, location.name]] : []),
-    owners,
+    ownersByEntry: ownerViewsByEntry({ entries, owners, names }),
   });
 }
 
@@ -324,7 +340,7 @@ export async function purgeEntryFn(
  */
 export async function setEntryOwnersFn(
   payload: { eventId: string; entryId: string; input: SetScheduleEntryOwnersBody },
-  dependencies: Dependencies & { participantDirectory: StaffDirectory },
+  dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
   const { entry } = await loadEntry(
     payload.eventId,

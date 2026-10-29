@@ -274,9 +274,17 @@ export type UpdateScheduleLocationBody = z.infer<
 export const scheduleMarkSchema = z.enum(["new", "changed"]);
 export type ScheduleMark = z.infer<typeof scheduleMarkSchema>;
 
+/** An Owner of an entry, as Staff see it. */
 export const scheduleOwnerViewSchema = z.object({
   subject: z.string(),
+  /** From the Logto directory; null when the subject is not known there. */
+  name: z.string().nullable(),
   task: z.string(),
+  /**
+   * Ids of the other entries on the same date where this Owner is also an
+   * Owner, both are timed, and their times overlap. Withdrawn entries are left out.
+   */
+  overlapsWith: z.array(z.uuid()),
 });
 export type ScheduleOwnerView = z.infer<typeof scheduleOwnerViewSchema>;
 
@@ -345,3 +353,76 @@ export const scheduleStaffSchema = z.object({
   username: z.string().nullable(),
 });
 export type ScheduleStaff = z.infer<typeof scheduleStaffSchema>;
+
+// --- Staff tools: "Моите задачи" and the workload ---------------------------
+
+/** An entry another entry of the same Owner overlaps, as listed under "Моите задачи". */
+export const scheduleOverlapRefSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  startTime: scheduleClockSchema.nullable(),
+  endTime: scheduleClockSchema.nullable(),
+});
+export type ScheduleOverlapRef = z.infer<typeof scheduleOverlapRefSchema>;
+
+/** One of the caller's own entries, as Staff see it. */
+export const scheduleTaskEntrySchema = z.object({
+  id: z.uuid(),
+  date: scheduleDateSchema,
+  startTime: scheduleClockSchema.nullable(),
+  endTime: scheduleClockSchema.nullable(),
+  title: z.string(),
+  locationName: z.string().nullable(),
+  hidden: z.boolean(),
+  /** Withdrawn ("отпада"); listed until the entry's date has passed. */
+  withdrawn: z.boolean(),
+  /** The caller's Task in the entry. */
+  task: z.string(),
+  overlapsWith: z.array(scheduleOverlapRefSchema),
+});
+export type ScheduleTaskEntry = z.infer<typeof scheduleTaskEntrySchema>;
+
+export const scheduleTaskDaySchema = z.object({
+  date: scheduleDateSchema,
+  /** "Ден 0" … "Ден N"; null for every other date. */
+  dayLabel: z.string().nullable(),
+  entries: z.array(scheduleTaskEntrySchema),
+});
+export type ScheduleTaskDay = z.infer<typeof scheduleTaskDaySchema>;
+
+/** `GET …/schedule/my-tasks`: the caller's entries, by date, untimed first. */
+export const scheduleMyTasksSchema = z.object({
+  days: z.array(scheduleTaskDaySchema),
+});
+export type ScheduleMyTasks = z.infer<typeof scheduleMyTasksSchema>;
+
+/** Optional `date` filter for the workload. */
+export const scheduleWorkloadQuerySchema = z.object({
+  date: scheduleDateSchema.optional(),
+});
+
+/** A busy block of an Owner's day: overlapping or touching entries merged. */
+export const scheduleBusyIntervalSchema = z.object({
+  start: scheduleClockSchema,
+  end: scheduleClockSchema,
+  entryIds: z.array(z.uuid()),
+});
+
+export const scheduleWorkloadDaySchema = z.object({
+  date: scheduleDateSchema,
+  totalMinutes: z.number().int(),
+  intervals: z.array(scheduleBusyIntervalSchema),
+});
+
+export const scheduleWorkloadOwnerSchema = z.object({
+  subject: z.string(),
+  name: z.string().nullable(),
+  totalMinutes: z.number().int(),
+  days: z.array(scheduleWorkloadDaySchema),
+});
+
+/** `GET …/schedule/workload`: busy time per Owner, shared time counted once. */
+export const scheduleWorkloadSchema = z.object({
+  owners: z.array(scheduleWorkloadOwnerSchema),
+});
+export type ScheduleWorkload = z.infer<typeof scheduleWorkloadSchema>;

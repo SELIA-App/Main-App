@@ -62,7 +62,9 @@ describe("Owners must be Staff", () => {
       },
       dependencies,
     );
-    expect(updated.owners).toEqual([{ subject: "staff-1", task: "Води" }]);
+    expect(updated.owners).toEqual([
+      { subject: "staff-1", name: "Име staff-1", task: "Води", overlapsWith: [] },
+    ]);
   });
 
   test("a subject that is not Staff is refused in Bulgarian, with a 400", async () => {

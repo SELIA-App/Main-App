@@ -1,6 +1,14 @@
 import { STAFF_MAKING_PERMISSIONS, type ParticipantDirectory } from "../../core";
 import type { ScheduleStaff } from "../../core";
 
+/** Owner names by subject, from the Staff list (a subject not in it has no entry). */
+export async function staffNameMap(
+  participantDirectory: StaffDirectory,
+): Promise<Map<string, string | null>> {
+  const staff = await listScheduleStaffFn({ participantDirectory });
+  return new Map(staff.map((member) => [member.subject, member.name]));
+}
+
 /** The directory lookup the Staff list and the Owner check need. */
 export type StaffDirectory = Pick<ParticipantDirectory, "listByAnyScope">;
 

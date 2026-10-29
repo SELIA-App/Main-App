@@ -585,6 +585,18 @@ date is outside the period are **Staff-only**: Staff see them, flagged; jurors
 (and, later, the Portal) never do. Dates with no entries the reader can see
 are omitted.
 
+**Owners and overlaps** (`app/schedule/intervals.ts`, used by the projection and
+by `app/schedule/taskFns.ts`). For Staff each Owner carries a `name` from the
+Staff list (the Logto directory, through its cache; `null` when the subject is
+no longer in it) and `overlapsWith`: the ids of the other entries on the same
+date where the same Owner is also an Owner, both are timed, and
+`a.start < b.end && b.start < a.end`. Back to back is not an overlap. An entry
+with a start but no end is a point at its start, so it overlaps only entries
+that strictly contain it. Withdrawn entries are left out on both sides; hidden
+ones are included. Entry writes return the same Owner view, which reads the
+Schedule to compute the overlaps, so a write that touches one entry can change
+another entry's `overlapsWith` until the next read.
+
 **Marks** (`app/schedule/marks.ts`, time from the injectable `Clock`). `shownAt`
 is set when an entry is created visible or shown; `changedAt` moves only when a
 visible field (date, times, title, Location, Audiences, description, links)

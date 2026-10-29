@@ -18,6 +18,7 @@ import {
   ScheduleEventNotFoundError,
 } from "./errors";
 import { projectSchedule, type ScheduleReader } from "./projection";
+import { staffNameMap, type StaffDirectory } from "./staffFns";
 
 export interface ScheduleDependencies {
   eventRepository: EventRepository;
@@ -25,6 +26,8 @@ export interface ScheduleDependencies {
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  /** Owner names and the Owner picker's Staff list (cached by the directory). */
+  participantDirectory: StaffDirectory;
   clock: Clock;
 }
 
@@ -73,12 +76,15 @@ export async function getScheduleFn(
         dependencies.scheduleEntryRepository.listBySchedule(schedule.id),
       ])
     : [[], []];
-  const owners =
+  const [owners, staffNames] =
     reader.kind === "staff"
-      ? await dependencies.scheduleEntryOwnerRepository.listByEntries(
-          entries.map((entry) => entry.id),
-        )
-      : [];
+      ? await Promise.all([
+          dependencies.scheduleEntryOwnerRepository.listByEntries(
+            entries.map((entry) => entry.id),
+          ),
+          staffNameMap(dependencies.participantDirectory),
+        ])
+      : [[], undefined];
 
   return projectSchedule({
     event,
@@ -86,6 +92,7 @@ export async function getScheduleFn(
     locations,
     entries,
     owners,
+    staffNames,
     reader,
     now: dependencies.clock.now(),
   });

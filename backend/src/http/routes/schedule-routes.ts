@@ -86,7 +86,7 @@ const entryWriteErrors = {
  */
 export function scheduleRoutes(dependencies: ServerDependencies) {
   const admin = requireScopes("schedule:admin");
-  const { unitOfWork, clock } = dependencies;
+  const { unitOfWork, clock, participantDirectory } = dependencies;
   /** Entry writes read-check-write, so they run serializable. */
   const serializable = { isolationLevel: "serializable" } as const;
 
@@ -195,7 +195,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const entry = await unitOfWork.run((scope) =>
           createEntryFn(
             { eventId, input: c.req.valid("json") },
-            { ...scope, clock },
+            { ...scope, clock, participantDirectory },
           ),
         );
         return c.json({ entry }, 201);
@@ -224,7 +224,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             updateEntryFn(
               { eventId, entryId, input: c.req.valid("json") },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -254,7 +254,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             moveEntryFn(
               { eventId, entryId, input: c.req.valid("json") },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -285,7 +285,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             setEntryHiddenFn(
               { eventId, entryId, hidden, expectedUpdatedAt },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -320,7 +320,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             setDayHiddenFn(
               { eventId, date, hidden: c.req.valid("json").hidden },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -351,7 +351,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             withdrawEntryFn(
               { eventId, entryId, expectedUpdatedAt },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -382,7 +382,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             restoreEntryFn(
               { eventId, entryId, expectedUpdatedAt },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -413,7 +413,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             purgeEntryFn(
               { eventId, entryId, expectedUpdatedAt },
-              { ...scope, clock },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -444,11 +444,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             setEntryOwnersFn(
               { eventId, entryId, input: c.req.valid("json") },
-              {
-                ...scope,
-                clock,
-                participantDirectory: dependencies.participantDirectory,
-              },
+              { ...scope, clock, participantDirectory },
             ),
           serializable,
         );
@@ -568,7 +564,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const { eventId, locationId } = c.req.valid("param");
         await unitOfWork.run(
           (scope) =>
-            deleteLocationFn({ eventId, locationId }, { ...scope, clock }),
+            deleteLocationFn({ eventId, locationId }, { ...scope, clock, participantDirectory }),
           serializable,
         );
         return c.body(null, 204);

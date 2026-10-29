@@ -118,7 +118,12 @@ describe("schedule marks", () => {
     const view = await read(entry.id);
     expect(view.mark).toBe("new");
     expect(view.owners).toEqual([
-      { subject: "staff-1", task: "Води откриването" },
+      {
+        subject: "staff-1",
+        name: "Име staff-1",
+        task: "Води откриването",
+        overlapsWith: [],
+      },
     ]);
   });
 

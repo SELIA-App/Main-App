@@ -8596,7 +8596,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             notes?: string | undefined;
                             owners?: {
                                 subject: string;
+                                name: string | null;
                                 task: string;
+                                overlapsWith: string[];
                             }[] | undefined;
                         }[];
                     }[];
@@ -8693,7 +8695,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8742,7 +8746,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8785,7 +8791,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8826,7 +8834,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8886,7 +8896,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8926,7 +8938,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };
@@ -8988,7 +9002,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     owners?: {
                         subject: string;
+                        name: string | null;
                         task: string;
+                        overlapsWith: string[];
                     }[] | undefined;
                 };
             };

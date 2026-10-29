@@ -7,10 +7,12 @@ import type {
   ScheduleEntryOwner,
   ScheduleEntryView,
   ScheduleLocation,
+  ScheduleOwnerView,
   ScheduleView,
 } from "../../core";
 import { addDays, daysBetween, sofiaDateOf } from "./dates";
 import { markOf } from "./marks";
+import { overlapsFor, placementsByOwner } from "./intervals";
 
 /**
  * Who is reading. Staff see everything; any other reader sees the entries
@@ -78,12 +80,45 @@ export function readerSees(
   );
 }
 
-/** Untimed entries first, then by start, end and title. */
-function compareEntries(a: ScheduleEntryView, b: ScheduleEntryView): number {
+/** Untimed entries first, then by start, end and title (within one date). */
+export function compareSlots(
+  a: { startTime: string | null; endTime: string | null; title: string },
+  b: { startTime: string | null; endTime: string | null; title: string },
+): number {
   const byStart = (a.startTime ?? "").localeCompare(b.startTime ?? "");
   if (byStart !== 0) return byStart;
   const byEnd = (a.endTime ?? "").localeCompare(b.endTime ?? "");
   return byEnd !== 0 ? byEnd : a.title.localeCompare(b.title, "bg");
+}
+
+/**
+ * Each entry's Owners as Staff see them: names from the Logto directory
+ * (`names`, null when unknown) and the entries they overlap. Overlaps look at
+ * every entry in `entries`, so pass the whole Schedule.
+ */
+export function ownerViewsByEntry(input: {
+  entries: readonly ScheduleEntry[];
+  owners: readonly ScheduleEntryOwner[];
+  names: ReadonlyMap<string, string | null>;
+}): Map<string, ScheduleOwnerView[]> {
+  const placements = placementsByOwner(input.entries, input.owners);
+  const entriesById = new Map(input.entries.map((entry) => [entry.id, entry]));
+  const byEntry = new Map<string, ScheduleOwnerView[]>();
+  const ordered = [...input.owners].sort((a, b) => a.sortOrder - b.sortOrder);
+  for (const owner of ordered) {
+    const entry = entriesById.get(owner.entryId);
+    if (!entry) continue;
+    byEntry.set(entry.id, [
+      ...(byEntry.get(entry.id) ?? []),
+      {
+        subject: owner.ownerSubject,
+        name: input.names.get(owner.ownerSubject) ?? null,
+        task: owner.task,
+        overlapsWith: overlapsFor(entry, owner.ownerSubject, placements),
+      },
+    ]);
+  }
+  return byEntry;
 }
 
 export function toEntryView(
@@ -92,7 +127,8 @@ export function toEntryView(
     now: Date;
     staff: boolean;
     locationNames: ReadonlyMap<string, string>;
-    owners?: readonly ScheduleEntryOwner[];
+    /** Staff only: the owner views by entry id (see `ownerViewsByEntry`). */
+    ownersByEntry?: ReadonlyMap<string, ScheduleOwnerView[]>;
   },
 ): ScheduleEntryView {
   const view: ScheduleEntryView = {
@@ -115,9 +151,7 @@ export function toEntryView(
   if (options.staff) {
     view.hidden = entry.hidden;
     view.notes = entry.notes;
-    view.owners = (options.owners ?? [])
-      .filter((owner) => owner.entryId === entry.id)
-      .map((owner) => ({ subject: owner.ownerSubject, task: owner.task }));
+    view.owners = options.ownersByEntry?.get(entry.id) ?? [];
   }
   return view;
 }
@@ -130,6 +164,8 @@ export interface ProjectionInput {
   entries: ScheduleEntry[];
   /** Needed for Staff only. */
   owners: ScheduleEntryOwner[];
+  /** Staff only: Owner names by subject from the Logto directory (null when unknown). */
+  staffNames?: ReadonlyMap<string, string | null>;
   reader: ScheduleReader;
   now: Date;
 }
@@ -158,13 +194,22 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
       )
     : [];
 
+  // Overlaps need the whole Schedule, not just what this reader is shown.
+  const ownersByEntry = staff
+    ? ownerViewsByEntry({
+        entries: input.entries,
+        owners: input.owners,
+        names: input.staffNames ?? new Map(),
+      })
+    : undefined;
+
   const byDate = new Map<string, ScheduleEntryView[]>();
   for (const entry of entries) {
     const view = toEntryView(entry, {
       now,
       staff,
       locationNames,
-      owners: input.owners,
+      ownersByEntry,
     });
     byDate.set(entry.date, [...(byDate.get(entry.date) ?? []), view]);
   }
@@ -173,7 +218,7 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
     date,
     label: dayLabel(event, date),
     outOfPeriod: isOutOfPeriod(date, period),
-    entries: byDate.get(date)!.sort(compareEntries),
+    entries: byDate.get(date)!.sort(compareSlots),
   }));
 
   return {
