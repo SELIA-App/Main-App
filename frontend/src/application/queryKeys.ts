@@ -52,6 +52,9 @@ export const qk = {
     ["events", eventId, "results", "category", categoryId] as const,
   subcategoryResults: (eventId: string, subcategoryId: string) =>
     ["events", eventId, "results", "subcategory", subcategoryId] as const,
+  schedule: (eventId: string) => ["events", eventId, "schedule"] as const,
+  scheduleLocations: (eventId: string) =>
+    ["events", eventId, "schedule", "locations"] as const,
   me: ["me"] as const,
   health: ["health"] as const,
   myParticipantCode: ["me", "participant-code"] as const,

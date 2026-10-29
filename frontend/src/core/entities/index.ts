@@ -12,3 +12,4 @@ export * from "./audit";
 export * from "./logto-notification";
 export * from "./system";
 export * from "./participant-list";
+export * from "./schedule";

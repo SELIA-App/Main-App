@@ -98,6 +98,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
         /^\/accommodation(\/|$)/,
         /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
+        /^\/schedule(\/|$)/,
       ],
       forbiddenPathFallback: "/",
     },

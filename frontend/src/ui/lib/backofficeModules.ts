@@ -1,6 +1,7 @@
 import {
   BedDouble,
   Bus,
+  CalendarClock,
   Gavel,
   Settings2,
   Trophy,
@@ -9,6 +10,7 @@ import {
 import type { Principal } from "@/core/entities";
 import {
   canAccessEvents,
+  canAccessSchedule,
   canAccessScoring,
   canAdministerSystem,
 } from "@/application/me";
@@ -23,14 +25,14 @@ const canUseAccommodationDesks = (p: Principal | undefined): boolean =>
   canManageRooms(p) || canManageArrivals(p);
 
 export type BackofficeModule = {
-  id: "events" | "system" | "accommodation" | "logistics" | "scoring";
+  id: "events" | "system" | "accommodation" | "logistics" | "scoring" | "schedule";
   label: string;
   /** The rail label and the drawer entry. */
   shortLabel: string;
   description: string;
   icon: LucideIcon;
   /** The module's colour: a `data-accent` value from `index.css`. */
-  accent: "blue" | "purple" | "green" | "amber" | "teal";
+  accent: "blue" | "purple" | "green" | "amber" | "teal" | "rose";
   /** Event-bound modules live under `/<module>/:eventSlug/…`. */
   eventBound: boolean;
   /** Holds any permission in the module (the dashboard card, the rail). */
@@ -97,6 +99,18 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     canAccess: canAccessScoring,
     entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}` : "/scoring"),
     matches: under("/scoring"),
+  },
+  {
+    id: "schedule",
+    label: "Програма",
+    shortLabel: "Програма",
+    description: "Програма на събитието по дни: записи, места и видимост.",
+    icon: CalendarClock,
+    accent: "rose",
+    eventBound: true,
+    canAccess: canAccessSchedule,
+    entry: (eventSlug) => (eventSlug ? `/schedule/${eventSlug}` : "/schedule"),
+    matches: under("/schedule"),
   },
   {
     id: "system",

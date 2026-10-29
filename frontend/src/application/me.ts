@@ -109,3 +109,48 @@ export function canAccessScoring(principal: Principal | undefined): boolean {
 export function canDeleteEvents(principal: Principal | undefined): boolean {
   return has(principal, "events:delete");
 }
+
+/**
+ * Permissions that make a person Staff (every backoffice permission); mirrors
+ * `STAFF_PERMISSIONS` in `backend/src/core/permissions.ts`.
+ */
+const STAFF_SCOPES = [
+  "events:admin",
+  "events:delete",
+  "system:admin",
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+  "logistics:admin",
+  "logistics:boarding",
+  "scoring:admin",
+  "scoring:jury",
+  "scoring:coordinator",
+  "scoring:turn-in",
+  "scoring:certificates",
+  "schedule:admin",
+];
+
+/** Staff: any backoffice permission other than only `scoring:jury`. */
+export function isStaff(principal: Principal | undefined): boolean {
+  return (
+    principal?.scopes.some(
+      (scope) => scope !== "scoring:jury" && STAFF_SCOPES.includes(scope),
+    ) ?? false
+  );
+}
+
+/** A juror: `scoring:jury` and nothing that makes them Staff. */
+export function isJuror(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:jury") && !isStaff(principal);
+}
+
+/** The Schedule module: Staff read it, jurors see their filtered view. */
+export function canAccessSchedule(principal: Principal | undefined): boolean {
+  return isStaff(principal) || isJuror(principal);
+}
+
+/** `schedule:admin`: edits entries, Locations and settings. */
+export function canEditSchedule(principal: Principal | undefined): boolean {
+  return has(principal, "schedule:admin");
+}
