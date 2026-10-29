@@ -704,10 +704,12 @@ only with `schedule:admin` (the routes behind them require it too).
   - `DayTimeline`: a vertical time axis (2 px per minute), overlapping entries
     in columns (`lib/scheduleTimeline.ts`, the same layout as the old app's
     `lanes.go`), untimed entries in a strip on top. A block is opaque in the
-    module colour and shows, in large type, the time, title and mark on one
+    module colour and shows, in compact type, the time, title and mark on one
     line, then the Location, then the Audiences as coloured chips and the
     Owners as „Отговорник: <име>“ chips (blocks under 50 minutes show only the
-    first two lines). Drag to move and drag the bottom edge to resize in 5
+    first two lines). Hovering a block shows the whole entry in a tooltip
+    (time, title, marks, „скрит“, Location, Audiences, Owners with their Task,
+    description, notes, links). Drag to move and drag the bottom edge to resize in 5
     minute steps through `POST …/move`; the drag is off, with a lock indicator,
     while `timelineLocked`, and for readers without `schedule:admin`.
   - The cards show time, title, marks, „скрит“, Location, Audience chips,

@@ -17,6 +17,7 @@ import { ownerName } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { AudienceBadges, OwnerBadge } from "@/ui/components/AudienceBadge";
 import { Badge } from "@/ui/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 
 /** Pointer travel below this many pixels is a click, not a drag. */
 const DRAG_THRESHOLD_PX = 4;
@@ -24,6 +25,93 @@ const DRAG_THRESHOLD_PX = 4;
 type Span = { start: number; end: number | null };
 
 type Drag = { mode: "move" | "resize"; startY: number; deltaY: number };
+
+function EntryMark({ entry, className }: { entry: ScheduleEntryView; className?: string }) {
+  if (entry.withdrawnAt) {
+    return (
+      <Badge variant="destructive-outline" className={className}>
+        отпада
+      </Badge>
+    );
+  }
+  if (entry.mark === "new") {
+    return (
+      <Badge variant="success" className={className}>
+        ново
+      </Badge>
+    );
+  }
+  if (entry.mark === "changed") {
+    return (
+      <Badge variant="warning" className={className}>
+        променено
+      </Badge>
+    );
+  }
+  return null;
+}
+
+/** Everything an entry carries, for the hover card over a (possibly cut-off) block. */
+function EntryDetails({
+  entry,
+  range,
+  detail,
+}: {
+  entry: ScheduleEntryView;
+  range: string;
+  detail: string | null | undefined;
+}) {
+  return (
+    <div className="space-y-1.5 text-left text-sm">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-semibold tabular-nums">{range}</span>
+        <span className={cn("font-semibold", entry.withdrawnAt && "line-through")}>
+          {entry.title}
+        </span>
+        <EntryMark entry={entry} className="self-center text-xs" />
+        {entry.hidden && !entry.withdrawnAt ? (
+          <Badge variant="outline" className="self-center text-xs text-background">
+            скрит
+          </Badge>
+        ) : null}
+      </p>
+      {entry.locationName ? (
+        <p className="flex items-center gap-1.5">
+          <MapPin className="size-3.5 shrink-0" aria-hidden />
+          {entry.locationName}
+        </p>
+      ) : null}
+      {entry.audiences.length > 0 || entry.owners?.length ? (
+        <div className="flex flex-wrap gap-1">
+          <AudienceBadges audiences={entry.audiences} className="text-xs" />
+          {entry.owners?.map((owner) => (
+            <OwnerBadge
+              key={owner.subject}
+              name={owner.task ? `${ownerName(owner)} — ${owner.task}` : ownerName(owner)}
+              className="text-xs"
+            />
+          ))}
+        </div>
+      ) : null}
+      {detail ? <p>{detail}</p> : null}
+      {entry.description ? (
+        <p className="whitespace-pre-line opacity-90">{entry.description}</p>
+      ) : null}
+      {entry.notes ? (
+        <p className="whitespace-pre-line opacity-75">Бележки: {entry.notes}</p>
+      ) : null}
+      {entry.links.length > 0 ? (
+        <ul className="space-y-0.5 opacity-90">
+          {entry.links.map((link) => (
+            <li key={link} className="break-all">
+              {link}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 function TimelineEntry({
   entry,
@@ -53,6 +141,7 @@ function TimelineEntry({
   const withdrawn = Boolean(entry.withdrawnAt);
   const draggable = canMove && !withdrawn;
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [hovered, setHovered] = useState(false);
 
   const preview: Span | null =
     drag && Math.abs(drag.deltaY) >= DRAG_THRESHOLD_PX
@@ -96,105 +185,100 @@ function TimelineEntry({
     : toClock(shown.start);
 
   return (
-    <div
-      role={onOpen ? "button" : undefined}
-      tabIndex={onOpen ? 0 : undefined}
-      aria-label={`${entry.title}, ${range}`}
-      onKeyDown={(event) => {
-        if (onOpen && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-      onClick={!draggable ? onOpen : undefined}
-      onPointerDown={begin("move")}
-      onPointerMove={track}
-      onPointerUp={finish}
-      onPointerCancel={() => setDrag(null)}
-      className={cn(
-        // Opaque, tinted with the module colour, so the hour lines stay behind the block.
-        "absolute z-10 select-none overflow-hidden rounded-md border border-l-4 border-l-primary bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))] text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        draggable
-          ? "cursor-grab touch-none active:cursor-grabbing"
-          : onOpen && "cursor-pointer",
-        drag && preview && "z-20 cursor-grabbing shadow-lg ring-2 ring-primary",
-        entry.hidden && !withdrawn && "border-dashed bg-muted opacity-70",
-        withdrawn && "bg-muted opacity-60",
-      )}
-      style={{
-        top: top + (shown.start - block.start) * PX_PER_MINUTE,
-        height: heightMinutes * PX_PER_MINUTE - 2,
-        left: `calc(${(lane / columns) * 100}% + 1px)`,
-        width: `calc(${100 / columns}% - 2px)`,
-      }}
-    >
-      <div className="space-y-1 px-2.5 py-1.5 pr-7">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-lg leading-snug">
-          <span className="font-bold tabular-nums text-primary">{range}</span>
-          <span
-            className={cn(
-              "min-w-0 break-words font-bold",
-              withdrawn && "text-muted-foreground line-through",
-            )}
-          >
-            {entry.title}
-          </span>
-          {withdrawn ? (
-            <Badge variant="destructive-outline" className="self-center text-sm">
-              отпада
-            </Badge>
-          ) : entry.mark === "new" ? (
-            <Badge variant="success" className="self-center text-sm">
-              ново
-            </Badge>
-          ) : entry.mark === "changed" ? (
-            <Badge variant="warning" className="self-center text-sm">
-              променено
-            </Badge>
-          ) : null}
-        </p>
-        {entry.locationName ? (
-          <p className="flex items-center gap-1.5 truncate text-base text-muted-foreground">
-            <MapPin className="size-4 shrink-0" aria-hidden />
-            {entry.locationName}
-          </p>
-        ) : null}
-        {heightMinutes >= 50 ? (
-          <div className="flex flex-wrap gap-1">
-            <AudienceBadges audiences={entry.audiences} className="text-sm" />
-            {detail === undefined
-              ? entry.owners?.map((owner) => (
-                  <OwnerBadge key={owner.subject} name={ownerName(owner)} className="text-sm" />
-                ))
-              : null}
-          </div>
-        ) : null}
-        {detail && heightMinutes >= 75 ? (
-          <p className="truncate text-base text-muted-foreground">{detail}</p>
-        ) : null}
-        {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
-          <TriangleAlert
-            className="absolute right-2 top-2 size-4 text-warning"
-            aria-label="Застъпване на отговорник"
-          />
-        ) : null}
-      </div>
-      {draggable && shown.end !== null ? (
+    <Tooltip open={hovered && !drag} onOpenChange={setHovered} delayDuration={400}>
+      <TooltipTrigger asChild>
         <div
-          aria-hidden
-          onPointerDown={begin("resize")}
-          onPointerMove={(event) => {
-            event.stopPropagation();
-            track(event);
+          role={onOpen ? "button" : undefined}
+          tabIndex={onOpen ? 0 : undefined}
+          aria-label={`${entry.title}, ${range}`}
+          onKeyDown={(event) => {
+            if (onOpen && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              onOpen();
+            }
           }}
-          onPointerUp={(event) => {
-            event.stopPropagation();
-            finish(event);
+          onClick={!draggable ? onOpen : undefined}
+          onPointerDown={begin("move")}
+          onPointerMove={track}
+          onPointerUp={finish}
+          onPointerCancel={() => setDrag(null)}
+          className={cn(
+            // Opaque, tinted with the module colour, so the hour lines stay behind the block.
+            "absolute z-10 select-none overflow-hidden rounded-md border border-l-4 border-l-primary bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))] text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            draggable
+              ? "cursor-grab touch-none active:cursor-grabbing"
+              : onOpen && "cursor-pointer",
+            drag && preview && "z-20 cursor-grabbing shadow-lg ring-2 ring-primary",
+            entry.hidden && !withdrawn && "border-dashed bg-muted opacity-70",
+            withdrawn && "bg-muted opacity-60",
+          )}
+          style={{
+            top: top + (shown.start - block.start) * PX_PER_MINUTE,
+            height: heightMinutes * PX_PER_MINUTE - 2,
+            left: `calc(${(lane / columns) * 100}% + 1px)`,
+            width: `calc(${100 / columns}% - 2px)`,
           }}
-          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize bg-primary/30"
-        />
-      ) : null}
-    </div>
+        >
+          <div className="space-y-0.5 px-2 py-1 pr-6">
+            <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm leading-snug">
+              <span className="font-bold tabular-nums text-primary">{range}</span>
+              <span
+                className={cn(
+                  "min-w-0 break-words font-bold",
+                  withdrawn && "text-muted-foreground line-through",
+                )}
+              >
+                {entry.title}
+              </span>
+              <EntryMark entry={entry} className="self-center text-xs" />
+            </p>
+            {entry.locationName ? (
+              <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                <MapPin className="size-3.5 shrink-0" aria-hidden />
+                {entry.locationName}
+              </p>
+            ) : null}
+            {heightMinutes >= 50 ? (
+              <div className="flex flex-wrap gap-1">
+                <AudienceBadges audiences={entry.audiences} className="text-xs" />
+                {detail === undefined
+                  ? entry.owners?.map((owner) => (
+                      <OwnerBadge key={owner.subject} name={ownerName(owner)} className="text-xs" />
+                    ))
+                  : null}
+              </div>
+            ) : null}
+            {detail && heightMinutes >= 75 ? (
+              <p className="truncate text-xs text-muted-foreground">{detail}</p>
+            ) : null}
+            {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
+              <TriangleAlert
+                className="absolute right-1.5 top-1.5 size-4 text-warning"
+                aria-label="Застъпване на отговорник"
+              />
+            ) : null}
+          </div>
+          {draggable && shown.end !== null ? (
+            <div
+              aria-hidden
+              onPointerDown={begin("resize")}
+              onPointerMove={(event) => {
+                event.stopPropagation();
+                track(event);
+              }}
+              onPointerUp={(event) => {
+                event.stopPropagation();
+                finish(event);
+              }}
+              className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize bg-primary/30"
+            />
+          ) : null}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="right" align="start" className="max-w-sm">
+        <EntryDetails entry={entry} range={range} detail={detail} />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
