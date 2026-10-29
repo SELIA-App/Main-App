@@ -20,6 +20,7 @@ import {
 } from "../../app/schedule/locationFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
 import { listScheduleStaffFn } from "../../app/schedule/staffFns";
+import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   createScheduleEntryBodySchema,
@@ -31,9 +32,12 @@ import {
   scheduleEntryViewSchema,
   scheduleLocationSchema,
   scheduleLocationUsageSchema,
+  scheduleMyTasksSchema,
   scheduleSchema,
   scheduleStaffSchema,
   scheduleViewSchema,
+  scheduleWorkloadQuerySchema,
+  scheduleWorkloadSchema,
   setScheduleDayHiddenBodySchema,
   setScheduleEntryHiddenBodySchema,
   setScheduleEntryOwnersBodySchema,
@@ -140,6 +144,67 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           participantDirectory: dependencies.participantDirectory,
         });
         return c.json({ staff });
+      },
+    )
+
+    .get(
+      "/events/:eventId/schedule/my-tasks",
+      describeRoute({
+        tags: [T],
+        summary: "The caller's own entries (\"Моите задачи\")",
+        description:
+          "The entries the caller is an Owner of, by date and time, with the Task, the entries they overlap, and withdrawn entries until their date has passed. Staff only: any other caller gets 403. The body is `{ days }` with no envelope.",
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: jsonResponse(
+            "The caller's entries by date",
+            scheduleMyTasksSchema,
+          ),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      requireUser(),
+      validateParam(eventParams),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const result = await getMyTasksFn(
+          { eventId, principal: c.get("principal") },
+          dependencies,
+        );
+        return c.json(result);
+      },
+    )
+
+    .get(
+      "/events/:eventId/schedule/workload",
+      describeRoute({
+        tags: [T],
+        summary: "Busy time per Owner",
+        description:
+          "Each Owner's merged busy intervals per date and their totals; overlapping or touching entries count once, untimed and withdrawn entries are left out, hidden ones are included. Owners sorted by name. Optional `date` narrows to one date. Staff only: any other caller gets 403. The body is `{ owners }` with no envelope.",
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: jsonResponse("Busy time per Owner", scheduleWorkloadSchema),
+          400: errors[400]("Invalid route parameters or query"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      requireUser(),
+      validateParam(eventParams),
+      validateQuery(scheduleWorkloadQuerySchema),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const { date } = c.req.valid("query");
+        const result = await getWorkloadFn(
+          { eventId, principal: c.get("principal"), date },
+          dependencies,
+        );
+        return c.json(result);
       },
     )
 

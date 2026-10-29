@@ -8629,6 +8629,73 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/schedule/my-tasks": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                days: {
+                    date: string;
+                    dayLabel: string | null;
+                    entries: {
+                        id: string;
+                        date: string;
+                        startTime: string | null;
+                        endTime: string | null;
+                        title: string;
+                        locationName: string | null;
+                        hidden: boolean;
+                        withdrawn: boolean;
+                        task: string;
+                        overlapsWith: {
+                            id: string;
+                            title: string;
+                            startTime: string | null;
+                            endTime: string | null;
+                        }[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/workload": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                query: {
+                    date?: string | undefined;
+                };
+            };
+            output: {
+                owners: {
+                    subject: string;
+                    name: string | null;
+                    totalMinutes: number;
+                    days: {
+                        date: string;
+                        totalMinutes: number;
+                        intervals: {
+                            start: string;
+                            end: string;
+                            entryIds: string[];
+                        }[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/schedule": {
         $patch: {
             input: {

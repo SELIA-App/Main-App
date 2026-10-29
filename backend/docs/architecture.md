@@ -625,6 +625,8 @@ read-only until restored (409).
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
 | `PUT …/entries/:entryId/owners` (every Owner must be Staff, else 400 "Отговорникът трябва да е от екипа") | `schedule:admin` |
 | `GET …/schedule/staff`: the Owner picker's list, from the Logto directory (users whose roles grant a backoffice permission other than only `scoring:jury`, sorted by name; the directory's own cache applies) | `schedule:admin` |
+| `GET …/schedule/my-tasks`: the caller's own entries with their Task and `overlapsWith`, by date and time; withdrawn ones until their date passes; body `{ days }`, no envelope | Staff (`requireUser` + use-case check; anyone else, a juror included, gets 403) |
+| `GET …/schedule/workload` (optional `?date=`): per Owner, the merged busy intervals and minutes per date, shared time once, untimed/start-only/withdrawn entries left out, hidden ones in; sorted by name; body `{ owners }`, no envelope | Staff (same check) |
 | `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 
@@ -646,7 +648,7 @@ phones always get the list), `locations`
 променен от друг, отвори го наново“ and refetches.
 
 Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-My tasks, workload, copy from another event,
+My tasks and workload screens (their endpoints exist), copy from another event,
 Excel export, the cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)

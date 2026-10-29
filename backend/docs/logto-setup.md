@@ -90,6 +90,9 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   `src/core/permissions.ts`) read everything; a **juror** (only `scoring:jury`)
   reads the non-hidden entries for the jury or for everyone, and only while the
   Schedule is visible; anyone else gets 403. The locations list is Staff only.
+  The Staff tools `GET /events/:eventId/schedule/my-tasks` and
+  `GET /events/:eventId/schedule/workload` take `requireUser()` too, and the
+  use-case lets only Staff in (a juror gets 403).
   Every Schedule write is `schedule:admin` (the scope table below). Nothing in
   the Schedule is public.
 - **Permission-gated (roles required):** staff and other services only — see
@@ -188,7 +191,7 @@ Create exactly these permissions on the API resource. This table equals
 | `scoring:coordinator` | Participant groups (`…/participant-groups/**`, `/registrations/:id/participant-group`); every category's scoring board, read-only and never scoring (`GET /scoring/overview`, `GET /events/:eventId/scoring-board`), watching `/ws/scoring`; results of every category; the turn-in roster and marker. |
 | `scoring:turn-in` | The participant list with the Turn-in group, and the server-timestamped work-submission marker (`PATCH /registrations/:id/turn-in`). |
 | `scoring:certificates` | The participant list with the Certificates group, and the certificate flags (`PATCH /registrations/:id/certificate`). |
-| `schedule:admin` | Edit the event's Schedule (`/events/:eventId/schedule/**` writes): entries, locations, visibility (`PATCH /events/:eventId/schedule`, `visible`) and the timeline lock (`timelineLocked`), copying entries from another event, and listing the Owner picker's Staff (`GET /events/:eventId/schedule/staff`). Reading the Schedule and "Моите задачи" needs no permission beyond any staff permission. |
+| `schedule:admin` | Edit the event's Schedule (`/events/:eventId/schedule/**` writes): entries, locations, visibility (`PATCH /events/:eventId/schedule`, `visible`) and the timeline lock (`timelineLocked`), copying entries from another event, and listing the Owner picker's Staff (`GET /events/:eventId/schedule/staff`). Reading the Schedule, "Моите задачи" and the workload needs no permission beyond any staff permission. |
 | `service:read-registrations` | M2M: read registrations (`GET /registrations/:id`, `GET /events/:eventId/registrations`). |
 | `service:read-scores` | M2M: read results (`…/categories/:id/results`, `…/subcategories/:id/results`, also open to `scoring:admin|coordinator|jury`). |
 | `service:read-accommodation` | M2M: read the participant list with the Basics, Travel and Accommodation groups. |
