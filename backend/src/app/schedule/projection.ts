@@ -38,6 +38,14 @@ export function schedulePeriod(
   return { from: sofiaDateOf(start), to: addDays(sofiaDateOf(end), 7) };
 }
 
+/** Whether `date` falls outside the Schedule's period (false when there is none). */
+export function isOutOfPeriod(
+  date: string,
+  period: { from: string; to: string } | null,
+): boolean {
+  return period ? date < period.from || date > period.to : false;
+}
+
 /**
  * "Ден 1…N" for the event's own dates, "Ден 0" for the day before it starts,
  * null for every other date.
@@ -129,7 +137,8 @@ export interface ProjectionInput {
 /**
  * The reader's view of the Schedule: the entries they may see, grouped by
  * date with Day labels and marks. A date with no visible entries is not shown,
- * and while the Schedule is not `visible` only Staff see anything.
+ * entries outside the period are Staff-only, and while the Schedule is not
+ * `visible` only Staff see anything.
  */
 export function projectSchedule(input: ProjectionInput): ScheduleView {
   const { event, schedule, reader, now } = input;
@@ -139,8 +148,14 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
   const locationNames = new Map(input.locations.map((l) => [l.id, l.name]));
 
   const open = staff || (schedule?.visible ?? false);
+  // Entries outside the period are kept for Staff only (flagged); jurors and
+  // the Portal never see them.
   const entries = open
-    ? input.entries.filter((entry) => readerSees(entry, reader, today))
+    ? input.entries.filter(
+        (entry) =>
+          readerSees(entry, reader, today) &&
+          (staff || !isOutOfPeriod(entry.date, period)),
+      )
     : [];
 
   const byDate = new Map<string, ScheduleEntryView[]>();
@@ -157,7 +172,7 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
   const days: ScheduleDayView[] = [...byDate.keys()].sort().map((date) => ({
     date,
     label: dayLabel(event, date),
-    outOfPeriod: period ? date < period.from || date > period.to : false,
+    outOfPeriod: isOutOfPeriod(date, period),
     entries: byDate.get(date)!.sort(compareEntries),
   }));
 

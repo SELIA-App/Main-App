@@ -18,7 +18,8 @@ No data is migrated: the old deployment holds nothing.
 - **Day labels:** a date from `startsAt` to `endsAt` is "Ден 1…N" and the day
   before `startsAt` is "Ден 0". Every other date shows only the weekday and
   the date. An entry whose date falls outside the period (the event's dates
-  moved) is kept and marked "извън периода" in the editor.
+  moved) is kept and marked "извън периода" in the editor. Only Staff see such
+  entries; jurors and the Portal never do.
 - **Visible flag:** while it is off, the Portal and the jury see nothing, and
   Staff still see everything.
 - **Timeline lock:** a shared on/off that stops drag-moves in the timeline.

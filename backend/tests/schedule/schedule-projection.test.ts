@@ -120,6 +120,36 @@ describe("period and Day labels", () => {
       ["2026-11-30", null, true],
     ]);
   });
+
+  test("a juror does not see entries outside the period; Staff do (flagged)", async () => {
+    const { dependencies } = createScheduleWorld();
+    await createEntryFn(
+      { eventId: EVENT_ID, input: body({ date: "2026-11-30" }) },
+      dependencies,
+    );
+    await createEntryFn(
+      { eventId: EVENT_ID, input: body({ date: "2026-10-10" }) },
+      dependencies,
+    );
+    await updateScheduleFn({ eventId: EVENT_ID, input: { visible: true } }, dependencies);
+
+    const juror = await getScheduleFn(
+      { eventId: EVENT_ID, principal: jurorPrincipal },
+      dependencies,
+    );
+    expect(juror.days.map((d) => [d.date, d.outOfPeriod])).toEqual([
+      ["2026-10-10", false],
+    ]);
+
+    const staff = await getScheduleFn(
+      { eventId: EVENT_ID, principal: staffPrincipal },
+      dependencies,
+    );
+    expect(staff.days.map((d) => [d.date, d.outOfPeriod])).toEqual([
+      ["2026-10-10", false],
+      ["2026-11-30", true],
+    ]);
+  });
 });
 
 describe("projection per reader", () => {
