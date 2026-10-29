@@ -228,7 +228,10 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Today in Sofia as `YYYY-MM-DD` (en-CA formats dates that way).
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Sofia",
+  }).format(new Date());
   const newEntryDate =
     schedule.period && (today < schedule.period.from || today > schedule.period.to)
       ? schedule.period.from
