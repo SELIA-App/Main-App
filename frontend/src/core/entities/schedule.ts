@@ -34,7 +34,11 @@ export const SCHEDULE_LIMITS = {
 
 export interface ScheduleOwnerView {
   subject: string;
+  /** Null when the Logto account can no longer be resolved. */
+  name: string | null;
   task: string;
+  /** Ids of the other entries this Owner is booked on at the same time. */
+  overlapsWith: string[];
 }
 
 export interface ScheduleEntryView {
@@ -123,4 +127,50 @@ export interface ScheduleMoveInput {
   date: string;
   startTime: string | null;
   endTime: string | null;
+}
+
+/** What an Overlap warning names: the entry the same Owner is also booked on. */
+export interface ScheduleOverlapRef {
+  id: string;
+  title: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+/** One entry of „Моите задачи“ (`GET …/schedule/my-tasks`). */
+export interface ScheduleMyTask {
+  id: string;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  title: string;
+  locationName: string | null;
+  hidden: boolean;
+  withdrawn: boolean;
+  task: string;
+  overlapsWith: ScheduleOverlapRef[];
+}
+
+export interface ScheduleMyTasksDay {
+  date: string;
+  dayLabel: string | null;
+  entries: ScheduleMyTask[];
+}
+
+/** One run of busy time of an Owner; overlapping entries count once. */
+export interface ScheduleBusyInterval {
+  start: string;
+  end: string;
+  entryIds: string[];
+}
+
+export interface ScheduleWorkloadOwner {
+  subject: string;
+  name: string | null;
+  totalMinutes: number;
+  days: {
+    date: string;
+    totalMinutes: number;
+    intervals: ScheduleBusyInterval[];
+  }[];
 }

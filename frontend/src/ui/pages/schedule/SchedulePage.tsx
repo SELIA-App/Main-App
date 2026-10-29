@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CalendarClock,
   EyeOff,
@@ -25,11 +25,13 @@ import {
   type ScheduleEntryView,
   type ScheduleView,
 } from "@/core/entities";
+import { dayHeadingOf, ownerName, overlapRefs, timeRangeOf } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
+import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -37,24 +39,12 @@ import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useIsDesktop } from "@/ui/hooks/useIsDesktop";
 
-/** "петък, 13 ноември" for a `YYYY-MM-DD` date (calendar date, no time zone). */
-function formatDay(date: string): string {
-  return new Intl.DateTimeFormat("bg-BG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** „Ден 1 · петък, 13 ноември“, or just the date when the day has no label. */
 function dayHeading(day: ScheduleDayView): string {
-  return day.label ? `${day.label} · ${formatDay(day.date)}` : formatDay(day.date);
+  return dayHeadingOf(day.date, day.label);
 }
 
 function timeRange(entry: ScheduleEntryView): string {
-  if (!entry.startTime) return "Без час";
-  return entry.endTime ? `${entry.startTime}–${entry.endTime}` : entry.startTime;
+  return timeRangeOf(entry.startTime, entry.endTime);
 }
 
 /** Wide enough tap targets on a phone (44px), regular buttons from `sm`. */
@@ -69,6 +59,7 @@ function EntryCard({
   entry,
   canEdit,
   staff,
+  entriesById,
   onEdit,
   onOwners,
   onToggleHidden,
@@ -79,6 +70,7 @@ function EntryCard({
   entry: ScheduleEntryView;
   canEdit: boolean;
   staff: boolean;
+  entriesById: Map<string, ScheduleEntryView>;
   onEdit: () => void;
   onOwners: () => void;
   onToggleHidden: () => void;
@@ -168,11 +160,18 @@ function EntryCard({
           ) : null}
 
           {staff && entry.owners && entry.owners.length > 0 ? (
-            <ul className="space-y-0.5 text-sm text-muted-foreground">
+            <ul className="space-y-1.5 text-sm text-muted-foreground">
               {entry.owners.map((owner) => (
-                <li key={owner.subject} className="break-words">
-                  <span className="font-medium text-foreground">{owner.subject}</span>
-                  {owner.task ? ` · ${owner.task}` : ""}
+                <li key={owner.subject} className="space-y-1 break-words">
+                  <p>
+                    <span className="font-medium text-foreground">
+                      {ownerName(owner)}
+                    </span>
+                    {owner.task ? ` · ${owner.task}` : ""}
+                  </p>
+                  <OverlapWarning
+                    overlaps={overlapRefs(owner.overlapsWith, entriesById)}
+                  />
                 </li>
               ))}
             </ul>
@@ -234,6 +233,10 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
     entry: ScheduleEntryView | null;
     date: string;
   } | null>(null);
+  const entriesById = useMemo(
+    () => new Map(schedule.days.flatMap((d) => d.entries).map((e) => [e.id, e])),
+    [schedule.days],
+  );
   const [ownersFor, setOwnersFor] = useState<string | null>(null);
   const ownersEntry =
     schedule.days.flatMap((d) => d.entries).find((e) => e.id === ownersFor) ?? null;
@@ -378,6 +381,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                     entry={entry}
                     canEdit={canEdit}
                     staff={staff}
+                    entriesById={entriesById}
                     onEdit={() => setForm({ entry, date: entry.date })}
                     onOwners={() => setOwnersFor(entry.id)}
                     onToggleHidden={() =>
@@ -414,6 +418,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             }}
             eventId={eventId}
             entry={ownersEntry}
+            entriesById={entriesById}
           />
           <ConfirmDialog
             open={toWithdraw !== null}

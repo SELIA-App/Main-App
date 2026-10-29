@@ -13,6 +13,8 @@ import {
   type ScheduleOwnerInput,
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
+import { overlapRefs } from "@/lib/scheduleFormat";
+import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import { Label } from "@/ui/components/ui/label";
@@ -34,11 +36,14 @@ export function OwnersSheet({
   onOpenChange,
   eventId,
   entry,
+  entriesById,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   eventId: string;
   entry: ScheduleEntryView | null;
+  /** To name the entries an Owner overlaps with. */
+  entriesById: Map<string, ScheduleEntryView>;
 }) {
   const staff = useScheduleStaff(eventId, open);
   const save = useSetOwners(eventId);
@@ -72,7 +77,13 @@ export function OwnersSheet({
 
   const nameOf = (subject: string) => {
     const s = staffBySubject.get(subject);
-    return s?.name ?? s?.email ?? s?.username ?? UNKNOWN_OWNER;
+    return (
+      s?.name ??
+      s?.email ??
+      s?.username ??
+      entry?.owners?.find((o) => o.subject === subject)?.name ??
+      UNKNOWN_OWNER
+    );
   };
 
   const tooLong = owners.some((o) => o.task.length > SCHEDULE_LIMITS.task);
@@ -191,6 +202,13 @@ export function OwnersSheet({
                       <Trash2 />
                     </Button>
                   </div>
+                  <OverlapWarning
+                    overlaps={overlapRefs(
+                      entry?.owners?.find((o) => o.subject === owner.subject)
+                        ?.overlapsWith ?? [],
+                      entriesById,
+                    )}
+                  />
                   <Label htmlFor={`task-${index}`} className="sr-only">
                     Задача на {nameOf(owner.subject)}
                   </Label>

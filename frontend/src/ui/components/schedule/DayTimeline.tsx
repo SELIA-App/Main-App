@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, TriangleAlert } from "lucide-react";
 import { useMoveEntry } from "@/application/schedule";
 import type { ScheduleDayView, ScheduleEntryView } from "@/core/entities";
 import {
@@ -13,6 +13,7 @@ import {
   toClock,
   toMinutes,
 } from "@/lib/scheduleTimeline";
+import { ownerName } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/components/ui/badge";
 
@@ -131,6 +132,17 @@ function TimelineEntry({
         </p>
         {entry.locationName && heightMinutes >= 50 ? (
           <p className="truncate text-muted-foreground">{entry.locationName}</p>
+        ) : null}
+        {entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
+          <p className="truncate text-muted-foreground">
+            {entry.owners.map(ownerName).join(", ")}
+          </p>
+        ) : null}
+        {entry.owners?.some((o) => o.overlapsWith.length > 0) ? (
+          <TriangleAlert
+            className="absolute right-1 top-1 size-3.5 text-warning"
+            aria-label="Застъпване на отговорник"
+          />
         ) : null}
         {withdrawn ? (
           <Badge variant="destructive-outline">отпада</Badge>
