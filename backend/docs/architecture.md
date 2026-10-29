@@ -616,9 +616,18 @@ read-only until restored (409).
 | `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 
+**SPA** (`/schedule/:eventSlug/…`, accent `rose`, `canAccess` = Staff or
+juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in
+`application/schedule.ts`): `/schedule` is the shared event picker; `/` the day
+list (entries with marks, hide/show, withdraw, restore, purge, per-day hide,
+and the entry form sheet; read-only without `schedule:admin`), `locations`
+(Staff read, `schedule:admin` writes) and `settings` (`schedule:admin`: the
+`visible` flag and the timeline lock). A 409 on an entry shows „Записът е
+променен от друг, отвори го наново“ and refetches.
+
 Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-Owner picker UI, My tasks, workload, copy from another event, Excel export, the
-cache with `ETag`, and the Portal route.
+timeline, the Owner picker UI, My tasks, workload, copy from another event,
+Excel export, the cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)
 
