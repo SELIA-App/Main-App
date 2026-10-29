@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { Lock, MapPin, TriangleAlert } from "lucide-react";
 import { useMoveEntry } from "@/application/schedule";
-import type { ScheduleDayView, ScheduleEntryView } from "@/core/entities";
+import {
+  SCHEDULE_AUDIENCE_LABELS,
+  type ScheduleDayView,
+  type ScheduleEntryView,
+} from "@/core/entities";
 import {
   PX_PER_MINUTE,
   type TimelineBlock,
@@ -127,43 +131,66 @@ function TimelineEntry({
         width: `calc(${100 / columns}% - 2px)`,
       }}
     >
-      <div className="space-y-0.5 px-2 py-1.5 pr-6">
-        <p className="text-sm font-bold tabular-nums text-primary">{range}</p>
-        <p
-          className={cn(
-            "break-words text-base font-bold leading-snug",
-            withdrawn && "text-muted-foreground line-through",
-          )}
-        >
-          {entry.title}
+      <div className="space-y-1 px-2.5 py-1.5 pr-7">
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-lg leading-snug">
+          <span className="font-bold tabular-nums text-primary">{range}</span>
+          <span
+            className={cn(
+              "min-w-0 break-words font-bold",
+              withdrawn && "text-muted-foreground line-through",
+            )}
+          >
+            {entry.title}
+          </span>
+          {withdrawn ? (
+            <Badge variant="destructive-outline" className="self-center text-sm">
+              отпада
+            </Badge>
+          ) : entry.mark === "new" ? (
+            <Badge variant="success" className="self-center text-sm">
+              ново
+            </Badge>
+          ) : entry.mark === "changed" ? (
+            <Badge variant="warning" className="self-center text-sm">
+              променено
+            </Badge>
+          ) : null}
         </p>
-        {entry.locationName && heightMinutes >= 45 ? (
-          <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
-            <MapPin className="size-3.5 shrink-0" aria-hidden />
+        {entry.locationName ? (
+          <p className="flex items-center gap-1.5 truncate text-base text-muted-foreground">
+            <MapPin className="size-4 shrink-0" aria-hidden />
             {entry.locationName}
           </p>
         ) : null}
+        {heightMinutes >= 50 ? (
+          <div className="flex flex-wrap gap-1">
+            {entry.audiences.length === 0 ? (
+              <Badge variant="outline" className="text-sm">
+                Всички
+              </Badge>
+            ) : (
+              entry.audiences.map((a) => (
+                <Badge key={a} variant="outline" className="text-sm">
+                  {SCHEDULE_AUDIENCE_LABELS[a]}
+                </Badge>
+              ))
+            )}
+          </div>
+        ) : null}
         {detail !== undefined ? (
-          detail && heightMinutes >= 60 ? (
-            <p className="truncate text-sm text-muted-foreground">{detail}</p>
+          detail && heightMinutes >= 75 ? (
+            <p className="truncate text-base text-muted-foreground">{detail}</p>
           ) : null
-        ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 60 ? (
-          <p className="truncate text-sm text-muted-foreground">
+        ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 75 ? (
+          <p className="truncate text-base text-muted-foreground">
             {entry.owners.map(ownerName).join(", ")}
           </p>
         ) : null}
         {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
           <TriangleAlert
-            className="absolute right-1.5 top-1.5 size-4 text-warning"
+            className="absolute right-2 top-2 size-4 text-warning"
             aria-label="Застъпване на отговорник"
           />
-        ) : null}
-        {withdrawn ? (
-          <Badge variant="destructive-outline">отпада</Badge>
-        ) : entry.mark === "new" ? (
-          <Badge variant="success">ново</Badge>
-        ) : entry.mark === "changed" ? (
-          <Badge variant="warning">променено</Badge>
         ) : null}
       </div>
       {draggable && shown.end !== null ? (
