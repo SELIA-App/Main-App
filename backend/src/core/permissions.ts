@@ -34,6 +34,14 @@ export const STAFF_PERMISSIONS = PERMISSIONS.filter(
     !permission.startsWith("service:"),
 );
 
+/**
+ * The permissions that make someone Staff: every staff permission except
+ * `scoring:jury`, which on its own is only a juror.
+ */
+export const STAFF_MAKING_PERMISSIONS = STAFF_PERMISSIONS.filter(
+  (permission) => permission !== "scoring:jury",
+);
+
 /** A principal's granted scopes — all `isStaff`/`isJuror` need. */
 interface HasScopes {
   scopes: readonly string[];
@@ -44,10 +52,8 @@ interface HasScopes {
  * `scoring:jury`. Staff read the whole Schedule, hidden entries included.
  */
 export function isStaff(principal: HasScopes): boolean {
-  return principal.scopes.some(
-    (scope) =>
-      scope !== "scoring:jury" &&
-      (STAFF_PERMISSIONS as readonly string[]).includes(scope),
+  return principal.scopes.some((scope) =>
+    (STAFF_MAKING_PERMISSIONS as readonly string[]).includes(scope),
   );
 }
 

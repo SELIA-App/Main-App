@@ -84,3 +84,11 @@ export class ScheduleLocationInUseError extends DomainError {
     super(`Мястото се използва от ${usage} записа и не може да бъде изтрито`);
   }
 }
+
+/** An Owner must be Staff: a user whose Logto roles grant a backoffice permission other than only `scoring:jury`. */
+export class ScheduleOwnerNotStaffError extends DomainError {
+  readonly status = 400 as const;
+  constructor() {
+    super("Отговорникът трябва да е от екипа");
+  }
+}

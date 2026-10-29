@@ -19,6 +19,7 @@ import {
   updateLocationFn,
 } from "../../app/schedule/locationFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
+import { listScheduleStaffFn } from "../../app/schedule/staffFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   createScheduleEntryBodySchema,
@@ -31,6 +32,7 @@ import {
   scheduleLocationSchema,
   scheduleLocationUsageSchema,
   scheduleSchema,
+  scheduleStaffSchema,
   scheduleViewSchema,
   setScheduleDayHiddenBodySchema,
   setScheduleEntryHiddenBodySchema,
@@ -114,6 +116,30 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           dependencies,
         );
         return c.json({ schedule });
+      },
+    )
+
+    .get(
+      "/events/:eventId/schedule/staff",
+      describeRoute({
+        tags: [T],
+        summary: "List the Staff an entry's Owner can be",
+        description: `Users whose Logto roles grant a backoffice permission other than only \`scoring:jury\`. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: envelope("Staff", "staff", z.array(scheduleStaffSchema)),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      async (c) => {
+        const staff = await listScheduleStaffFn({
+          participantDirectory: dependencies.participantDirectory,
+        });
+        return c.json({ staff });
       },
     )
 
@@ -400,12 +426,13 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Replace an entry's Owners and their Tasks",
-        description: `Not a visible change: the entry's marks do not move. ${adminScope}`,
+        description: `Not a visible change: the entry's marks do not move. Every Owner must be Staff. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, entryIdParam],
         responses: {
           200: envelope("The entry", "entry", scheduleEntryViewSchema),
           ...entryWriteErrors,
+          400: errors[400]("Invalid route parameters, or an Owner is not Staff"),
         },
       }),
       admin,
@@ -417,7 +444,11 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           (scope) =>
             setEntryOwnersFn(
               { eventId, entryId, input: c.req.valid("json") },
-              { ...scope, clock },
+              {
+                ...scope,
+                clock,
+                participantDirectory: dependencies.participantDirectory,
+              },
             ),
           serializable,
         );

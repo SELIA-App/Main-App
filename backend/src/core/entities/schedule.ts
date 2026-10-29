@@ -336,3 +336,12 @@ export const scheduleLocationUsageSchema = scheduleLocationSchema.extend({
   usage: z.number().int(),
 });
 export type ScheduleLocationUsage = z.infer<typeof scheduleLocationUsageSchema>;
+
+/** A person an entry's Owner can be (Staff, from the Logto directory; not stored here). */
+export const scheduleStaffSchema = z.object({
+  subject: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  username: z.string().nullable(),
+});
+export type ScheduleStaff = z.infer<typeof scheduleStaffSchema>;

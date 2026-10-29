@@ -580,8 +580,10 @@ visible; a juror gets, only while it is visible, the non-hidden entries for the
 passed in Europe/Sofia; Staff always see it so it can be restored or purged. The
 response groups entries by date, with "Ден 0…N" labels from the event's
 dates and an `outOfPeriod` flag for a date outside the Schedule's period
-(`registrationOpensAt`, or `startsAt`, to `endsAt` + 7 days). Dates with no
-entries the reader can see are omitted.
+(`registrationOpensAt`, or `startsAt`, to `endsAt` + 7 days). Entries whose
+date is outside the period are **Staff-only**: Staff see them, flagged; jurors
+(and, later, the Portal) never do. Dates with no entries the reader can see
+are omitted.
 
 **Marks** (`app/schedule/marks.ts`, time from the injectable `Clock`). `shownAt`
 is set when an entry is created visible or shown; `changedAt` moves only when a
@@ -609,12 +611,13 @@ read-only until restored (409).
 | `POST …/entries/:entryId/move` (409 while the timeline is locked) | `schedule:admin` |
 | `POST …/entries/:entryId/hidden`, `POST …/days/:date/hidden` | `schedule:admin` |
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
-| `PUT …/entries/:entryId/owners` | `schedule:admin` |
+| `PUT …/entries/:entryId/owners` (every Owner must be Staff, else 400 "Отговорникът трябва да е от екипа") | `schedule:admin` |
+| `GET …/schedule/staff`: the Owner picker's list, from the Logto directory (users whose roles grant a backoffice permission other than only `scoring:jury`, sorted by name; the directory's own cache applies) | `schedule:admin` |
 | `GET …/schedule/locations` (with usage) | Staff (`requireUser` + use-case check) |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 
 Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-Owner picker, My tasks, workload, copy from another event, Excel export, the
+Owner picker UI, My tasks, workload, copy from another event, Excel export, the
 cache with `ETag`, and the Portal route.
 
 ## Adding an external satellite (M2M contract)

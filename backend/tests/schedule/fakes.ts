@@ -1,6 +1,8 @@
 import type { ScheduleDependencies } from "../../src/app/schedule/scheduleFns";
+import type { StaffDirectory } from "../../src/app/schedule/staffFns";
 import type {
   Event,
+  ParticipantProfile,
   Principal,
   Schedule,
   ScheduleEntry,
@@ -52,7 +54,14 @@ export function makeEvent(overrides: Partial<Event> = {}): Event {
  * service), and a Location in use refuses nothing by itself (the use-case
  * checks usage first).
  */
-export function createScheduleWorld(options: { event?: Event; clock?: ReturnType<typeof fakeClock> } = {}) {
+export function createScheduleWorld(
+  options: {
+    event?: Event;
+    clock?: ReturnType<typeof fakeClock>;
+    /** Logto subjects the fake directory reports as Staff (default: `staff-1`). */
+    staff?: string[];
+  } = {},
+) {
   const clock = options.clock ?? fakeClock();
   const event = options.event ?? makeEvent();
   let schedule: Schedule | null = null;
@@ -147,9 +156,31 @@ export function createScheduleWorld(options: { event?: Event; clock?: ReturnType
         ];
       },
     },
-  } as unknown as ScheduleDependencies;
+    participantDirectory: fakeStaffDirectory(options.staff ?? ["staff-1"]),
+  } as unknown as ScheduleDependencies & { participantDirectory: StaffDirectory };
 
   return { dependencies, clock, event, entries, locations };
+}
+
+/** A directory whose Staff are the given subjects; records the scopes it was asked for. */
+export function fakeStaffDirectory(subjects: string[]) {
+  const asked: string[][] = [];
+  const directory: StaffDirectory & { asked: string[][] } = {
+    asked,
+    listByAnyScope: async (scopeNames: readonly string[]) => {
+      asked.push([...scopeNames]);
+      return subjects.map(
+        (id) =>
+          ({
+            id,
+            name: `Име ${id}`,
+            email: `${id}@example.test`,
+            username: id,
+          }) as unknown as ParticipantProfile,
+      );
+    },
+  };
+  return directory;
 }
 
 export const principal = (...scopes: string[]): Principal => ({

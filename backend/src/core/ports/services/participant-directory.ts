@@ -72,6 +72,12 @@ export interface ParticipantDirectory {
    * list judges). Resolved via the Management API's roles → scopes → users.
    */
   listByScope(scopeName: string): Promise<ParticipantProfile[]>;
+  /**
+   * All users whose roles grant at least one of the given scopes, resolved
+   * with one pass over the roles and their scopes (cheaper than one
+   * `listByScope` per scope).
+   */
+  listByAnyScope(scopeNames: readonly string[]): Promise<ParticipantProfile[]>;
   /** Every Logto user account, with creation time and whether it holds any user role. */
   listAccounts(): Promise<DirectoryAccount[]>;
   /**

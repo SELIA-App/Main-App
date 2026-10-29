@@ -14,11 +14,13 @@ import {
   ScheduleEntryNotFoundError,
   ScheduleEntryNotWithdrawnError,
   ScheduleEntryWithdrawnError,
+  ScheduleOwnerNotStaffError,
   ScheduleTimelineLockedError,
 } from "./errors";
 import { stampsOnShow, stampsOnVisibleChange } from "./marks";
 import { toEntryView, trimTime } from "./projection";
 import { ensureSchedule, type ScheduleDependencies } from "./scheduleFns";
+import { listScheduleStaffFn, type StaffDirectory } from "./staffFns";
 
 /**
  * Entry writes. Every write to an existing entry carries the `updatedAt` the
@@ -322,7 +324,7 @@ export async function purgeEntryFn(
  */
 export async function setEntryOwnersFn(
   payload: { eventId: string; entryId: string; input: SetScheduleEntryOwnersBody },
-  dependencies: Dependencies,
+  dependencies: Dependencies & { participantDirectory: StaffDirectory },
 ): Promise<ScheduleEntryView> {
   const { entry } = await loadEntry(
     payload.eventId,
@@ -331,6 +333,15 @@ export async function setEntryOwnersFn(
     dependencies,
   );
   if (entry.withdrawnAt) throw new ScheduleEntryWithdrawnError();
+  if (payload.input.owners.length > 0) {
+    const staff = await listScheduleStaffFn({
+      participantDirectory: dependencies.participantDirectory,
+    });
+    const staffIds = new Set(staff.map((member) => member.subject));
+    if (payload.input.owners.some((owner) => !staffIds.has(owner.subject))) {
+      throw new ScheduleOwnerNotStaffError();
+    }
+  }
   await dependencies.scheduleEntryOwnerRepository.replaceForEntry(
     entry.id,
     payload.input.owners,
