@@ -27,6 +27,8 @@ export const SCHEDULE_LIMITS = {
   description: 4000,
   notes: 4000,
   links: 20,
+  task: 500,
+  owners: 50,
   locationName: 100,
 } as const;
 
@@ -100,4 +102,25 @@ export interface ScheduleEntryInput {
   description: string;
   notes: string;
   links: string[];
+}
+
+/** A Staff member an entry's Owner can be (`GET …/schedule/staff`). */
+export interface ScheduleStaffMember {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  username: string | null;
+}
+
+/** One Owner with their Task, as sent to `PUT …/entries/:entryId/owners`. */
+export interface ScheduleOwnerInput {
+  subject: string;
+  task: string;
+}
+
+/** The new date and times of a dragged entry. */
+export interface ScheduleMoveInput {
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
 }

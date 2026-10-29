@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Trash2,
   Eye,
+  Users,
 } from "lucide-react";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import {
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
+import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
@@ -66,6 +68,7 @@ function EntryCard({
   canEdit,
   staff,
   onEdit,
+  onOwners,
   onToggleHidden,
   onWithdraw,
   onRestore,
@@ -75,6 +78,7 @@ function EntryCard({
   canEdit: boolean;
   staff: boolean;
   onEdit: () => void;
+  onOwners: () => void;
   onToggleHidden: () => void;
   onWithdraw: () => void;
   onRestore: () => void;
@@ -192,6 +196,9 @@ function EntryCard({
                   <Button variant="outline" className={ACTION} onClick={onEdit}>
                     <Pencil /> Редакция
                   </Button>
+                  <Button variant="outline" className={ACTION} onClick={onOwners}>
+                    <Users /> Отговорници
+                  </Button>
                   <Button variant="outline" className={ACTION} onClick={onToggleHidden}>
                     {entry.hidden ? <Eye /> : <EyeOff />}
                     {entry.hidden ? "Покажи" : "Скрий"}
@@ -225,6 +232,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
     entry: ScheduleEntryView | null;
     date: string;
   } | null>(null);
+  const [ownersFor, setOwnersFor] = useState<string | null>(null);
+  const ownersEntry =
+    schedule.days.flatMap((d) => d.entries).find((e) => e.id === ownersFor) ?? null;
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
 
@@ -325,6 +335,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                     canEdit={canEdit}
                     staff={staff}
                     onEdit={() => setForm({ entry, date: entry.date })}
+                    onOwners={() => setOwnersFor(entry.id)}
                     onToggleHidden={() =>
                       setHidden.mutate({ ...target(entry), hidden: !entry.hidden })
                     }
@@ -350,6 +361,14 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             schedule={schedule}
             entry={form?.entry}
             defaultDate={form?.date ?? newEntryDate}
+          />
+          <OwnersSheet
+            open={ownersEntry !== null}
+            onOpenChange={(open) => {
+              if (!open) setOwnersFor(null);
+            }}
+            eventId={eventId}
+            entry={ownersEntry}
           />
           <ConfirmDialog
             open={toWithdraw !== null}

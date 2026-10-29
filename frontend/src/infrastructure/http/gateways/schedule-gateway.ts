@@ -80,6 +80,30 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
         }),
       );
     },
+    async listStaff(eventId) {
+      const { staff } = await unwrap(
+        api.events[":eventId"].schedule.staff.$get(schedule(eventId)),
+      );
+      return staff;
+    },
+    async setOwners(eventId, entryId, expectedUpdatedAt, owners) {
+      const { entry: updated } = await unwrap(
+        api.events[":eventId"].schedule.entries[":entryId"].owners.$put({
+          ...entry(eventId, entryId),
+          json: { expectedUpdatedAt, owners },
+        }),
+      );
+      return updated;
+    },
+    async moveEntry(eventId, entryId, expectedUpdatedAt, input) {
+      const { entry: updated } = await unwrap(
+        api.events[":eventId"].schedule.entries[":entryId"].move.$post({
+          ...entry(eventId, entryId),
+          json: { ...input, expectedUpdatedAt },
+        }),
+      );
+      return updated;
+    },
     async listLocations(eventId) {
       const { locations } = await unwrap(
         api.events[":eventId"].schedule.locations.$get(schedule(eventId)),

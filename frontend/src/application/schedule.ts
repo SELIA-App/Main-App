@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ScheduleEntryInput } from "@/core/entities";
+import type {
+  ScheduleEntryInput,
+  ScheduleMoveInput,
+  ScheduleOwnerInput,
+} from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
@@ -24,6 +28,16 @@ export function useScheduleLocations(eventId: string | undefined) {
     queryKey: qk.scheduleLocations(eventId ?? ""),
     queryFn: () => gateways.schedule.listLocations(eventId!),
     enabled: Boolean(eventId),
+  });
+}
+
+/** The Staff an Owner can be; rarely changes, so it is kept for a while. */
+export function useScheduleStaff(eventId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.scheduleStaff(eventId ?? ""),
+    queryFn: () => gateways.schedule.listStaff(eventId!),
+    enabled: Boolean(eventId) && enabled,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -114,6 +128,26 @@ function useEntryAction<TArgs>(
 export function useSetEntryHidden(eventId: string) {
   return useEntryAction(eventId, (a: EntryTarget & { hidden: boolean }) =>
     gateways.schedule.setEntryHidden(eventId, a.entryId, a.expectedUpdatedAt, a.hidden),
+  );
+}
+
+/** Replace an entry's Owners; the sheet shows its own errors. */
+export function useSetOwners(eventId: string) {
+  const refresh = useRefresh(eventId);
+  return useMutation({
+    mutationFn: (a: EntryTarget & { owners: ScheduleOwnerInput[] }) =>
+      gateways.schedule.setOwners(eventId, a.entryId, a.expectedUpdatedAt, a.owners),
+    onSuccess: refresh,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) void refresh();
+    },
+  });
+}
+
+/** A timeline drag; failures toast and refetch so the block snaps back. */
+export function useMoveEntry(eventId: string) {
+  return useEntryAction(eventId, (a: EntryTarget & { to: ScheduleMoveInput }) =>
+    gateways.schedule.moveEntry(eventId, a.entryId, a.expectedUpdatedAt, a.to),
   );
 }
 

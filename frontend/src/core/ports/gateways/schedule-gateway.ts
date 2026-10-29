@@ -2,6 +2,9 @@ import type {
   ScheduleEntryInput,
   ScheduleEntryView,
   ScheduleLocationUsage,
+  ScheduleMoveInput,
+  ScheduleOwnerInput,
+  ScheduleStaffMember,
   ScheduleView,
 } from "../../entities/schedule";
 
@@ -43,6 +46,22 @@ export interface ScheduleGateway {
     entryId: string,
     expectedUpdatedAt: string,
   ): Promise<void>;
+  /** `GET …/schedule/staff`: who an Owner can be (`schedule:admin`). */
+  listStaff(eventId: string): Promise<ScheduleStaffMember[]>;
+  /** `PUT …/entries/:entryId/owners`: replaces the Owners and their Tasks. */
+  setOwners(
+    eventId: string,
+    entryId: string,
+    expectedUpdatedAt: string,
+    owners: ScheduleOwnerInput[],
+  ): Promise<ScheduleEntryView>;
+  /** `POST …/entries/:entryId/move`: a timeline drag; refused while locked. */
+  moveEntry(
+    eventId: string,
+    entryId: string,
+    expectedUpdatedAt: string,
+    input: ScheduleMoveInput,
+  ): Promise<ScheduleEntryView>;
   listLocations(eventId: string): Promise<ScheduleLocationUsage[]>;
   createLocation(eventId: string, name: string): Promise<void>;
   renameLocation(eventId: string, locationId: string, name: string): Promise<void>;
