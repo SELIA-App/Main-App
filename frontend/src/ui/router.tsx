@@ -13,6 +13,7 @@ import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
+import { PortalSchedulePage } from "./pages/PortalSchedulePage";
 import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/events/EventsPage";
@@ -173,6 +174,18 @@ const registrationDetailRoute = createRoute({
     }
   },
   component: RegistrationDetailPage,
+});
+
+// The participant's programme for one event (the Schedule's Portal reader).
+const portalScheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me/$eventId/schedule",
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: "/me" });
+    }
+  },
+  component: PortalSchedulePage,
 });
 
 // `/admin` was the admin console; its pages moved to the Events module
@@ -801,6 +814,7 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   dashboardRoute,
   registrationDetailRoute,
+  portalScheduleRoute,
   accountRoute,
   linkCallbackRoute,
   scoringRoute.addChildren([

@@ -1,4 +1,8 @@
+import { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { LogIn, RefreshCw } from "lucide-react";
+import { useActiveScheduleEventId } from "@/application/me";
+import { takePortalScheduleRedirect } from "@/ui/pages/participant/portal-schedule";
 import { useEvents } from "@/application/events";
 import { useMyRegistrations } from "@/application/registrations";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities";
@@ -20,6 +24,23 @@ export function DashboardPage() {
   const regs = useMyRegistrations(isAuthenticated);
   const events = useEvents(isAuthenticated);
   const now = useCurrentTime();
+  const activeScheduleEventId = useActiveScheduleEventId(isAuthenticated);
+  const navigate = useNavigate();
+
+  // During a contest, opening the Portal lands on its programme, once per session.
+  const redirectTo = activeScheduleEventId.data ?? null;
+  useEffect(() => {
+    if (!redirectTo) return;
+    let storage: Storage | null = null;
+    try {
+      storage = window.sessionStorage;
+    } catch {
+      storage = null;
+    }
+    if (takePortalScheduleRedirect(storage)) {
+      void navigate({ to: "/me/$eventId/schedule", params: { eventId: redirectTo }, replace: true });
+    }
+  }, [redirectTo, navigate]);
 
   if (isAuthLoading || (isAuthenticated && regs.isLoading)) {
     return (

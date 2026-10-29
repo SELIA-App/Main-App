@@ -6,6 +6,22 @@ export function createMeGateway(api: ApiClient): MeGateway {
     async getPrincipal() {
       return (await unwrap(api.me.$get())).principal;
     },
+    async getMe() {
+      return await unwrap(api.me.$get());
+    },
+    async getPortalSchedule(eventId) {
+      try {
+        return (
+          await unwrap(
+            api.me.events[":eventId"].schedule.$get({ param: { eventId } }),
+          )
+        ).schedule;
+      } catch (error) {
+        // No registration for the event, or the Schedule is not visible.
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
     async getProfile() {
       try {
         return (await unwrap(api.me.profile.$get())).profile;

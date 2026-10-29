@@ -2,11 +2,17 @@ import type {
   AccountLinkingOptions,
   ParticipantProfileDto,
   PatchParticipantProfileFields,
+  MeSummary,
+  PortalSchedule,
   Principal,
 } from "../../entities";
 
 export interface MeGateway {
   getPrincipal(): Promise<Principal>;
+  /** The principal together with the active-contest hint (`GET /me`). */
+  getMe(): Promise<MeSummary>;
+  /** The Portal Schedule of an event; null while it is not available to the caller (404). */
+  getPortalSchedule(eventId: string): Promise<PortalSchedule | null>;
   /** Logto profile of the caller; null if not resolvable. */
   getProfile(): Promise<ParticipantProfileDto | null>;
   /**

@@ -6,8 +6,37 @@ import { qk } from "./queryKeys";
 export function useMe(enabled = true) {
   return useQuery({
     queryKey: qk.me,
-    queryFn: () => gateways.me.getPrincipal(),
+    queryFn: () => gateways.me.getMe(),
+    select: (me) => me.principal,
     enabled,
+  });
+}
+
+/** The event whose Schedule the Portal opens on `/me` (`GET /me`), or null. */
+export function useActiveScheduleEventId(enabled = true) {
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: () => gateways.me.getMe(),
+    select: (me) => me.activeScheduleEventId,
+    enabled,
+  });
+}
+
+/**
+ * The Portal Schedule of an event: null when it is not available to the caller
+ * (so no link is shown). Refetched every 30 s when `live`, so marks and changes
+ * arrive while the page is open.
+ */
+export function usePortalSchedule(
+  eventId: string | undefined,
+  { enabled = true, live = false }: { enabled?: boolean; live?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: qk.portalSchedule(eventId ?? ""),
+    queryFn: () => gateways.me.getPortalSchedule(eventId!),
+    enabled: Boolean(eventId) && enabled,
+    refetchInterval: live ? 30_000 : false,
+    retry: false,
   });
 }
 

@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Inbox, LogIn, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Inbox, LogIn, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCategories, useEvents } from '@/application/events';
 import { useCancelMyRegistration, useMyRegistration } from '@/application/registrations';
@@ -21,7 +21,7 @@ import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/ui/empty-state';
 import { Skeleton } from '@/ui/components/ui/skeleton';
 import { useAuth } from '@/ui/hooks/useAuth';
-import { useMyProfile } from '@/application/me';
+import { useMyProfile, usePortalSchedule } from '@/application/me';
 import { useTransportOptions } from '@/application/transportOptions';
 import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
@@ -36,6 +36,8 @@ export function RegistrationDetailPage() {
   const event = (events.data ?? []).find(e => e.id === eventId);
   const reg = useMyRegistration(eventId || undefined, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
+  // The link only exists while the Schedule is available to this participant.
+  const schedule = usePortalSchedule(eventId || undefined, { enabled: isAuthenticated });
 
   if (isAuthLoading || (isAuthenticated && (reg.isLoading || events.isLoading || profile.isLoading))) {
     return (
@@ -107,6 +109,7 @@ export function RegistrationDetailPage() {
         registration={reg.data}
         profile={profile.data ?? null}
         cancellationAllowed={cancellationAllowed}
+        hasSchedule={Boolean(schedule.data)}
       />
     </RegistrationLayout>
   );
@@ -273,12 +276,14 @@ function DetailContent({
   registration: r,
   profile,
   cancellationAllowed,
+  hasSchedule,
 }: {
   eventId: string;
   eventName: string;
   registration: RegistrationWithAttendanceDto;
   profile: ParticipantProfileDto | null;
   cancellationAllowed: boolean;
+  hasSchedule: boolean;
 }) {
   const navigate = useNavigate();
 
@@ -315,6 +320,15 @@ function DetailContent({
       attended={r.attended}
       sections={sections}
       cancellationAllowed={cancellationAllowed}
+      scheduleLink={
+        hasSchedule ? (
+          <Button asChild className='min-h-11 w-full sm:w-auto'>
+            <Link to='/me/$eventId/schedule' params={{ eventId }}>
+              <CalendarDays className='size-4' /> Програма
+            </Link>
+          </Button>
+        ) : undefined
+      }
       cancelling={cancel.isPending}
       onCancel={(reason) => {
         if (cancel.isPending) return;
