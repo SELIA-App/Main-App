@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { Ban, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
   issueMessages,
+  useRestoreEntry,
   useSaveEntry,
+  useWithdrawEntry,
 } from "@/application/schedule";
 import {
   SCHEDULE_AUDIENCES,
@@ -15,6 +18,7 @@ import {
   type ScheduleView,
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
@@ -156,6 +160,9 @@ export function EntryFormSheet({
   onSaved?: (date: string) => void;
 }) {
   const save = useSaveEntry(eventId);
+  const withdraw = useWithdrawEntry(eventId);
+  const restore = useRestoreEntry(eventId);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
   const [errors, setErrors] = useState<Errors>({});
   const [serverMessages, setServerMessages] = useState<string[]>([]);
@@ -409,6 +416,37 @@ export function EntryFormSheet({
           </div>
 
           <SheetFooter className="-mx-4 mt-auto flex-row justify-end gap-2 border-t bg-background">
+            {entry && !entry.withdrawnAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto h-11 text-destructive hover:text-destructive sm:h-9"
+                onClick={() => setConfirmWithdraw(true)}
+              >
+                <Ban /> Отпадни
+              </Button>
+            ) : null}
+            {entry?.withdrawnAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto h-11 sm:h-9"
+                disabled={restore.isPending}
+                onClick={() =>
+                  restore.mutate(
+                    { entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+                    {
+                      onSuccess: () => {
+                        toast.success("Записът е върнат");
+                        onOpenChange(false);
+                      },
+                    },
+                  )
+                }
+              >
+                <RotateCcw /> Върни
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -422,6 +460,28 @@ export function EntryFormSheet({
             </Button>
           </SheetFooter>
         </form>
+        {entry ? (
+          <ConfirmDialog
+            open={confirmWithdraw}
+            onOpenChange={setConfirmWithdraw}
+            title="Да отпадне ли записът?"
+            description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
+            confirmLabel="Отпадни"
+            loading={withdraw.isPending}
+            onConfirm={() =>
+              withdraw.mutate(
+                { entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+                {
+                  onSuccess: () => {
+                    toast.success("Записът отпада");
+                    onOpenChange(false);
+                  },
+                  onSettled: () => setConfirmWithdraw(false),
+                },
+              )
+            }
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );

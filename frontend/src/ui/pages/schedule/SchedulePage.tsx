@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  Ban,
   CalendarClock,
   EyeOff,
   MapPin,
@@ -218,7 +219,7 @@ function EntryCard({
                     className={cn(ACTION, "text-destructive")}
                     onClick={onWithdraw}
                   >
-                    <Trash2 /> Премахни
+                    <Ban /> Отпадни
                   </Button>
                 </>
               )}
@@ -427,9 +428,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             onOpenChange={(open) => {
               if (!open) setToWithdraw(null);
             }}
-            title="Да се премахне ли записът?"
-            description="Записът остава зачертан като „отпада“, докато мине датата му. Може да се върне."
-            confirmLabel="Премахни"
+            title="Да отпадне ли записът?"
+            description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
+            confirmLabel="Отпадни"
             loading={withdraw.isPending}
             onConfirm={() => {
               if (!toWithdraw) return;
