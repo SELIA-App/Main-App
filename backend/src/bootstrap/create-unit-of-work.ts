@@ -48,6 +48,12 @@ export function createUnitOfWork(
         repositoryHost.getTransportOptionGroupRepository(tx),
       participantLogisticsRepository:
         repositoryHost.getParticipantLogisticsRepository(tx),
+      scheduleRepository: repositoryHost.getScheduleRepository(tx),
+      scheduleLocationRepository:
+        repositoryHost.getScheduleLocationRepository(tx),
+      scheduleEntryRepository: repositoryHost.getScheduleEntryRepository(tx),
+      scheduleEntryOwnerRepository:
+        repositoryHost.getScheduleEntryOwnerRepository(tx),
       participantPaymentRepository:
         repositoryHost.getParticipantPaymentRepository(tx),
     };

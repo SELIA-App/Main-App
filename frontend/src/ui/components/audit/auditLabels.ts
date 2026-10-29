@@ -139,6 +139,7 @@ export const MODULE_LABELS: Record<AuditModule, string> = {
   accommodation: "Настаняване",
   logistics: "Логистика",
   scoring: "Оценяване",
+  schedule: "Програма",
   self_service: "Участници",
 };
 

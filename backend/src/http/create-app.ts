@@ -37,6 +37,7 @@ import { scoringRoutes } from "./routes/scoring-routes";
 import { scoringConfigRoutes } from "./routes/scoring-config-routes";
 import { scoringResultsRoutes } from "./routes/scoring-results-routes";
 import { scoringIngestRoutes } from "./routes/scoring-ingest-routes";
+import { scheduleRoutes } from "./routes/schedule-routes";
 import { transportOptionRoutes } from "./routes/transport-option-routes";
 import type { AppEnv } from "./types";
 import { invoiceRoutes } from "./routes/invoice-routes";
@@ -165,6 +166,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", auditRoutes(dependencies))
       .route("/", accountRoutes(dependencies))
       .route("/", logtoNotificationRoutes(dependencies))
+      .route("/", scheduleRoutes(dependencies))
   );
 }
 

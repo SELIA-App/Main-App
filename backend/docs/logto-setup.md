@@ -83,6 +83,15 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   `GET /schools/cities`, and the caller's own data: `GET /me`,
   `GET /me/registrations`, `GET /me/profile`, `GET /me/participant-code`, and
   `GET /me/account/linking`.
+- **User principal, checked in the use-case (no scope):** the Schedule reads
+  `GET /events/:eventId/schedule` and `GET /events/:eventId/schedule/locations`
+  take `requireUser()`, then the use-case decides: **Staff** (any backoffice
+  permission other than only `scoring:jury`, see `isStaff` in
+  `src/core/permissions.ts`) read everything; a **juror** (only `scoring:jury`)
+  reads the non-hidden entries for the jury or for everyone, and only while the
+  Schedule is visible; anyone else gets 403. The locations list is Staff only.
+  Every Schedule write is `schedule:admin` (the scope table below). Nothing in
+  the Schedule is public.
 - **Permission-gated (roles required):** staff and other services only — see
   the tables below. Permissions are named `<module>:<function>`
   ([ADR 0001](../../docs/adr/0001-permissions-per-module-function.md)); the

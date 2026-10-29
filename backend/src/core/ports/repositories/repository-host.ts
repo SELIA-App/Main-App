@@ -1,5 +1,11 @@
 import type { DatabaseService } from "../services/database-service";
 import type { AuditLogRepository } from "./audit-log-repository";
+import type {
+  ScheduleEntryOwnerRepository,
+  ScheduleEntryRepository,
+  ScheduleLocationRepository,
+  ScheduleRepository,
+} from "./schedule-repository";
 import type { CategoryRepository } from "./category-repository";
 import type { EventRepository } from "./event-repository";
 import type { EventTypeRepository } from "./event-type-repository";
@@ -90,4 +96,14 @@ export interface RepositoryHost {
     databaseService: DatabaseService,
   ): ParticipantPaymentRepository;
   getAuditLogRepository(databaseService: DatabaseService): AuditLogRepository;
+  getScheduleRepository(databaseService: DatabaseService): ScheduleRepository;
+  getScheduleLocationRepository(
+    databaseService: DatabaseService,
+  ): ScheduleLocationRepository;
+  getScheduleEntryRepository(
+    databaseService: DatabaseService,
+  ): ScheduleEntryRepository;
+  getScheduleEntryOwnerRepository(
+    databaseService: DatabaseService,
+  ): ScheduleEntryOwnerRepository;
 }

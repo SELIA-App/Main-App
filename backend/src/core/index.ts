@@ -29,6 +29,7 @@ export * from "./entities/birthdate";
 export * from "./entities/logto-phone";
 export * from "./entities/logto-notification";
 export * from "./entities/substitution";
+export * from "./entities/schedule";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -41,6 +42,7 @@ export * from "./ports/services/account-center-directory";
 export * from "./ports/services/logto-notification-log";
 export * from "./ports/services/outbound-service-directory";
 export * from "./ports/services/substitution-strategy";
+export * from "./ports/services/clock";
 
 // Service Host
 export * from "./ports/services/service-host";
@@ -65,6 +67,7 @@ export * from "./ports/repositories/jury-assignment-repository";
 export * from "./ports/repositories/participant-group-repository";
 export * from "./ports/repositories/accommodation-repository";
 export * from "./ports/repositories/audit-log-repository";
+export * from "./ports/repositories/schedule-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

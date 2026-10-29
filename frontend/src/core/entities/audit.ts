@@ -10,6 +10,7 @@ export type AuditModule =
   | "accommodation"
   | "logistics"
   | "scoring"
+  | "schedule"
   | "self_service";
 
 export interface AuditEntryDto {

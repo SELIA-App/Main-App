@@ -22,6 +22,7 @@ export const auditModuleSchema = z.enum([
   "accommodation",
   "logistics",
   "scoring",
+  "schedule",
   "self_service",
 ]);
 export type AuditModule = z.infer<typeof auditModuleSchema>;
