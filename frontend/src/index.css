@@ -105,7 +105,16 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --chart-5: #7e5ea4;
 }
 
-/* Accent switch — re-scopes the accent for any subtree it is set on. */
+/* Accent switch — re-scopes the accent for any subtree it is set on. Blue is
+   the default, but needs its own rule so a blue item inside another module's
+   subtree (the module rail, the History badges) stays blue. */
+[data-accent="blue"] {
+  --primary: #1b6bb2;
+  --ring: #1b6bb2;
+  --sidebar-primary: #1b6bb2;
+  --sidebar-ring: #1b6bb2;
+  --sidebar-accent-foreground: #1b6bb2;
+}
 [data-accent="green"] {
   --primary: #2d9746;
   --ring: #2d9746;
@@ -1504,6 +1513,10 @@ html body[data-scroll-locked] {
 }
 
 /* Dark accent overrides (lifted for contrast on dark surfaces). */
+.dark[data-accent="blue"], .dark [data-accent="blue"] {
+  --primary: #4a97dd;
+  --ring: #4a97dd;
+}
 .dark[data-accent="green"], .dark [data-accent="green"] {
   --primary: #4bbf6a;
   --ring: #4bbf6a;
