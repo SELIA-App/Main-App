@@ -8651,6 +8651,15 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string;
                 };
             };
+            output: null;
+            outputFormat: "body";
+            status: 304;
+        } | {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
             output: {
                 schedule: {
                     tabs: {

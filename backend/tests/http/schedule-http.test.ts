@@ -19,6 +19,7 @@ const noopLogger: LoggerService = {
 const principals: Record<string, Principal> = {
   staff: { type: "user", subject: "user-1", scopes: ["schedule:admin"] },
   juror: { type: "user", subject: "juror-1", scopes: ["scoring:jury"] },
+  student: { type: "user", subject: "student-1", scopes: [] },
 };
 
 const verifier: TokenVerifier = {
@@ -43,6 +44,12 @@ function createTestApp() {
     ...dependencies,
     unitOfWork: { run: (work: (scope: unknown) => Promise<unknown>) => work(dependencies) },
     loggerService: noopLogger,
+    // The Portal reader: the student has one live registration for the event.
+    registrationRepository: {
+      listBySubject: async () => [
+        { eventId: EVENT_ID, status: "confirmed", participationRole: "student" },
+      ],
+    },
   } as never;
 
   const app = new Hono<AppEnv>();
@@ -152,5 +159,48 @@ describe("Schedule GET: ETag, 304 and the cache", () => {
 
     expect(juror.status).toBe(200);
     expect(juror.headers.get("ETag")).not.toBe(staff.headers.get("ETag"));
+  });
+});
+
+describe("Portal Schedule GET: ETag, 304 and the cache", () => {
+  const portal = `/me/events/${EVENT_ID}/schedule`;
+  const makeVisible = (app: Hono<AppEnv>) =>
+    app.request(path, {
+      method: "PATCH",
+      headers: { ...auth("staff"), "Content-Type": "application/json" },
+      body: JSON.stringify({ visible: true }),
+    });
+
+  it("serves the tabs with an ETag, and 304 to a matching If-None-Match", async () => {
+    const { app } = createTestApp();
+    await makeVisible(app);
+
+    const first = await app.request(portal, { headers: auth("student") });
+    expect(first.status).toBe(200);
+    const etag = first.headers.get("ETag")!;
+    expect(etag).toBeTruthy();
+
+    const second = await app.request(portal, {
+      headers: { ...auth("student"), "If-None-Match": etag },
+    });
+    expect(second.status).toBe(304);
+    expect(await second.text()).toBe("");
+  });
+
+  it("the cache serves repeated Portal reads, and a Staff write changes the ETag", async () => {
+    const { app, entryReads } = createTestApp();
+    await makeVisible(app);
+    const etag = (await app.request(portal, { headers: auth("student") })).headers.get("ETag")!;
+    const readsBefore = entryReads();
+    await app.request(portal, { headers: auth("student") });
+    expect(entryReads()).toBe(readsBefore);
+
+    expect((await addEntry(app, "Видим запис")).status).toBe(201);
+    const after = await app.request(portal, {
+      headers: { ...auth("student"), "If-None-Match": etag },
+    });
+
+    expect(after.status).toBe(200);
+    expect(after.headers.get("ETag")).not.toBe(etag);
   });
 });

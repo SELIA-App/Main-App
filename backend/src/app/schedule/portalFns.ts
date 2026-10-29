@@ -9,6 +9,7 @@ import { sofiaDateOf } from "./dates";
 import { ScheduleNotAvailableError } from "./errors";
 import { projectSchedule } from "./projection";
 import type { ScheduleDependencies } from "./scheduleFns";
+import { loadScheduleSnapshot } from "./snapshot";
 
 export interface PortalScheduleDependencies extends ScheduleDependencies {
   registrationRepository: RegistrationRepository;
@@ -57,16 +58,13 @@ export async function getPortalScheduleFn(
   const audiences = audiencesOf(registrations);
   if (audiences.length === 0) throw new ScheduleNotAvailableError();
 
-  const [event, schedule] = await Promise.all([
-    dependencies.eventRepository.get(payload.eventId),
-    dependencies.scheduleRepository.findByEvent(payload.eventId),
-  ]);
+  const event = await dependencies.eventRepository.get(payload.eventId);
+  const { schedule, locations, entries } = await loadScheduleSnapshot(
+    payload.eventId,
+    dependencies,
+  );
   if (!event || !schedule?.visible) throw new ScheduleNotAvailableError();
 
-  const [locations, entries] = await Promise.all([
-    dependencies.scheduleLocationRepository.listBySchedule(schedule.id),
-    dependencies.scheduleEntryRepository.listBySchedule(schedule.id),
-  ]);
   const daysFor = (readerAudiences: ScheduleAudience[]) =>
     projectSchedule({
       event,

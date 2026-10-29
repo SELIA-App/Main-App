@@ -170,6 +170,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         parameters: [eventIdParam],
         responses: {
           200: envelope("The Portal Schedule", "schedule", portalScheduleSchema),
+          304: { description: "Not modified: `If-None-Match` matches the ETag" },
           400: errors[400]("Invalid route parameters"),
           401: errors[401](),
           404: errors[404]("Schedule"),
@@ -183,6 +184,12 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           { eventId, subject: c.get("principal").subject },
           dependencies,
         );
+        const etag = bodyEtag(JSON.stringify({ schedule }));
+        c.header("ETag", etag);
+        c.header("Cache-Control", "private, no-cache");
+        if (ifNoneMatchHits(c.req.header("If-None-Match"), etag)) {
+          return c.body(null, 304);
+        }
         return c.json({ schedule });
       },
     )
