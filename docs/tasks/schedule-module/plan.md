@@ -1,6 +1,6 @@
 # Schedule module: plan
 
-**Status:** agreed, not started. Branch `feat/programator-module`.
+**Status:** in progress (steps 1–2 done, 3 under way). Branch `feat/programator-module`.
 
 The Програматор (`../selia-programator`) is rebuilt as a module of this
 service. Staff edit it in the backoffice; participants, teachers, parents and
