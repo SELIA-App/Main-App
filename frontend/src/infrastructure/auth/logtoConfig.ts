@@ -18,6 +18,7 @@ export const API_SCOPES = [
   "scoring:coordinator",
   "scoring:turn-in",
   "scoring:certificates",
+  "schedule:admin",
 ];
 
 export const logtoConfig: LogtoConfig = {
