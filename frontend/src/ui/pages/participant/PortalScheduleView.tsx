@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import type { PortalSchedule, ScheduleEntryView } from "@/core/entities";
+import { dayTabLabelOf } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Eyebrow, PageTitle } from "@/ui/components/ui/typography";
+import { useDayTabs } from "@/ui/hooks/useDayTabs";
 import { portalDayHeading, portalTimeRange } from "./portal-schedule";
 
 export interface PortalScheduleViewProps {
@@ -16,11 +18,15 @@ export interface PortalScheduleViewProps {
 /**
  * The participant's programme, in the registration page's own frame: the same
  * heading, bordered card panel and Portal buttons. Tabs only when the API
- * returns more than one.
+ * returns more than one, and one day at a time (today first): the day buttons
+ * name the day, there is no separate heading.
  */
 export function PortalScheduleView({ eventName, schedule, back }: PortalScheduleViewProps) {
   const [selected, setSelected] = useState(0);
   const tab = schedule.tabs[Math.min(selected, schedule.tabs.length - 1)];
+  const days = tab?.days ?? [];
+  const dayTabs = useDayTabs(days.map((d) => d.date));
+  const day = days.find((d) => d.date === dayTabs.active);
 
   return (
     <div className="registration-detail space-y-7">
@@ -57,28 +63,40 @@ export function PortalScheduleView({ eventName, schedule, back }: PortalSchedule
             id="portal-schedule-panel"
             role="tabpanel"
             aria-labelledby={tab ? `portal-schedule-tab-${tab.key}` : undefined}
-            className="space-y-8"
+            className="space-y-6"
           >
-            {!tab || tab.days.length === 0 ? (
+            {!day ? (
               <p className="text-sm text-muted-foreground">
                 Все още няма обявени събития в програмата.
               </p>
             ) : (
-              tab.days.map((day) => (
-                <section key={day.date} aria-labelledby={`portal-day-${day.date}`}>
-                  <h2
-                    id={`portal-day-${day.date}`}
-                    className="mb-4 text-xl font-extrabold tracking-tight first-letter:uppercase"
-                  >
-                    {portalDayHeading(day)}
-                  </h2>
+              <>
+                <div role="tablist" aria-label="Дни" className="flex flex-wrap gap-2">
+                  {days.map((item) => (
+                    <Button
+                      key={item.date}
+                      type="button"
+                      role="tab"
+                      aria-selected={item.date === day.date}
+                      variant={item.date === day.date ? "default" : "outline"}
+                      className="h-auto min-h-11 flex-col gap-0 py-1.5 leading-tight"
+                      onClick={() => dayTabs.setActive(item.date)}
+                    >
+                      <span>{dayTabLabelOf(item.date, item.label).date}</span>
+                      {item.label && (
+                        <span className="text-xs font-normal opacity-80">{item.label}</span>
+                      )}
+                    </Button>
+                  ))}
+                </div>
+                <section aria-label={portalDayHeading(day)}>
                   <ul className="divide-y">
                     {day.entries.map((entry) => (
                       <PortalEntry key={entry.id} entry={entry} />
                     ))}
                   </ul>
                 </section>
-              ))
+              </>
             )}
           </div>
         </div>

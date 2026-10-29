@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Gauge } from "lucide-react";
 import { useSchedule, useWorkload } from "@/application/schedule";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -7,20 +7,14 @@ import type {
   ScheduleEntryView,
   ScheduleWorkloadOwner,
 } from "@/core/entities";
-import { dayHeadingOf, formatDuration } from "@/lib/scheduleFormat";
+import { formatDuration } from "@/lib/scheduleFormat";
 import { toMinutes } from "@/lib/scheduleTimeline";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { DayTabs } from "@/ui/components/schedule/DayTabs";
 import { UNKNOWN_OWNER } from "@/ui/components/schedule/OwnersSheet";
 import { EmptyState } from "@/ui/components/ui/empty-state";
-import { Label } from "@/ui/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useDayTabs } from "@/ui/hooks/useDayTabs";
 
 /** The hours the bars show: 08–20 at least, wider when someone works outside. */
 function barRange(owners: ScheduleWorkloadOwner[], date: string) {
@@ -131,8 +125,8 @@ export function WorkloadPage() {
   const { eventId, isLoading: eventLoading } = useOperationalEvent();
   const schedule = useSchedule(eventId || undefined);
   const days = useMemo(() => schedule.data?.days ?? [], [schedule.data]);
-  const [picked, setPicked] = useState<string | null>(null);
-  const date = picked && days.some((d) => d.date === picked) ? picked : (days[0]?.date ?? "");
+  const dayTabs = useDayTabs(days.map((d) => d.date));
+  const date = dayTabs.active ?? "";
   const workload = useWorkload(eventId || undefined, date || undefined);
 
   const entries = useMemo(
@@ -169,21 +163,7 @@ export function WorkloadPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid max-w-sm gap-1.5">
-            <Label htmlFor="workload-day">Ден</Label>
-            <Select value={date} onValueChange={setPicked}>
-              <SelectTrigger id="workload-day" className="h-11 w-full sm:h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {days.map((day) => (
-                  <SelectItem key={day.date} value={day.date}>
-                    {dayHeadingOf(day.date, day.label)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <DayTabs days={days} value={date} onValueChange={dayTabs.setActive} />
 
           {workload.isLoading ? (
             <Skeleton className="h-40 w-full" />

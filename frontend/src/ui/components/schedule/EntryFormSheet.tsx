@@ -143,6 +143,7 @@ export function EntryFormSheet({
   schedule,
   entry,
   defaultDate,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -151,6 +152,8 @@ export function EntryFormSheet({
   /** Null/undefined: create. */
   entry?: ScheduleEntryView | null;
   defaultDate: string;
+  /** Called with the saved entry's date, e.g. to show that day. */
+  onSaved?: (date: string) => void;
 }) {
   const save = useSaveEntry(eventId);
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
@@ -203,6 +206,7 @@ export function EntryFormSheet({
         onSuccess: () => {
           toast.success(editing ? "Записът е запазен" : "Записът е добавен");
           onOpenChange(false);
+          onSaved?.(input.date);
         },
         onError: (error) => {
           if (error instanceof ApiError && error.status === 409) {

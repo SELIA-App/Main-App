@@ -15,6 +15,19 @@ export function dayHeadingOf(date: string, label: string | null): string {
   return label ? `${label} · ${formatDay(date)}` : formatDay(date);
 }
 
+/** A day tab: the weekday and date ("пт 23.10") and, under it, "Ден 1" if any. */
+export function dayTabLabelOf(
+  date: string,
+  label: string | null,
+): { date: string; day: string | null } {
+  const [, month, day] = date.split("-");
+  const weekday = new Intl.DateTimeFormat("bg-BG", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+  return { date: `${weekday} ${day}.${month}`, day: label };
+}
+
 /** "10:00–11:00", "10:00", or „Без час“. */
 export function timeRangeOf(start: string | null, end: string | null): string {
   if (!start) return "Без час";
@@ -45,4 +58,20 @@ export function formatDuration(totalMinutes: number): string {
   const m = totalMinutes % 60;
   if (h === 0) return `${m} мин`;
   return m === 0 ? `${h} ч` : `${h} ч ${m} мин`;
+}
+
+/** Today in Sofia as `YYYY-MM-DD` (en-CA formats dates that way). */
+export function todayInSofia(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(now);
+}
+
+/** The day tab to show: the picked one while it exists, else today, else the first. */
+export function activeDayOf(
+  dates: string[],
+  picked: string | null,
+  today: string,
+): string | undefined {
+  if (picked && dates.includes(picked)) return picked;
+  if (dates.includes(today)) return today;
+  return dates[0];
 }

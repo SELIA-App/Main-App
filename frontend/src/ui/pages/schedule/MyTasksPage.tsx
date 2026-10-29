@@ -5,11 +5,13 @@ import type { ScheduleMyTask } from "@/core/entities";
 import { dayHeadingOf, timeRangeOf } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { DayTabs } from "@/ui/components/schedule/DayTabs";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useDayTabs } from "@/ui/hooks/useDayTabs";
 
 function TaskCard({ entry }: { entry: ScheduleMyTask }) {
   return (
@@ -62,6 +64,9 @@ function TaskCard({ entry }: { entry: ScheduleMyTask }) {
 export function MyTasksPage() {
   const { eventId, isLoading: eventLoading } = useOperationalEvent();
   const tasks = useMyTasks(eventId || undefined);
+  const days = (tasks.data?.days ?? []).filter((d) => d.entries.length > 0);
+  const dayTabs = useDayTabs(days.map((d) => d.date));
+  const day = days.find((d) => d.date === dayTabs.active);
 
   if (eventLoading || tasks.isLoading) {
     return <Skeleton className="h-64 w-full" />;
@@ -84,37 +89,32 @@ export function MyTasksPage() {
     );
   }
 
-  const days = tasks.data.days.filter((d) => d.entries.length > 0);
   return (
     <>
       <PageHeader
         title="Моите задачи"
         description="Записите, за които сте отговорник, по дни и по час."
       />
-      {days.length === 0 ? (
+      {day === undefined ? (
         <EmptyState
           icon={ClipboardList}
           title="Нямате задачи"
           description="Още не сте отговорник за никакъв запис в програмата."
         />
       ) : (
-        <div className="space-y-8">
-          {days.map((day) => (
-            <section
-              key={day.date}
-              aria-label={dayHeadingOf(day.date, day.dayLabel)}
-              className="space-y-3"
-            >
-              <h2 className="text-lg font-black">
-                {dayHeadingOf(day.date, day.dayLabel)}
-              </h2>
-              <ul className="space-y-3">
-                {day.entries.map((entry) => (
-                  <TaskCard key={entry.id} entry={entry} />
-                ))}
-              </ul>
-            </section>
-          ))}
+        <div className="space-y-4">
+          <DayTabs
+            days={days.map((d) => ({ date: d.date, label: d.dayLabel }))}
+            value={day.date}
+            onValueChange={dayTabs.setActive}
+          />
+          <section aria-label={dayHeadingOf(day.date, day.dayLabel)} className="space-y-3">
+            <ul className="space-y-3">
+              {day.entries.map((entry) => (
+                <TaskCard key={entry.id} entry={entry} />
+              ))}
+            </ul>
+          </section>
         </div>
       )}
     </>

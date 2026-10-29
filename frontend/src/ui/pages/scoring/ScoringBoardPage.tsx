@@ -39,7 +39,7 @@ import {
 } from "@/ui/components/ui/alert-dialog";
 import { Card, CardContent } from "@/ui/components/ui/card";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { ScoringTabsList, ScoringTabsTrigger } from "@/ui/components/scoring/ScoringTabs";
+import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { participantLabel, type ScoringSearch } from "@/ui/lib/scoringBoard";
@@ -204,13 +204,13 @@ export function ScoringBoardPage() {
               value={scopeKey(selected)}
               onValueChange={(value) => setSearch({ scope: value })}
             >
-              <ScoringTabsList>
+              <ModuleTabsList>
                 {scopes.map((scope) => (
-                  <ScoringTabsTrigger key={scopeKey(scope)} value={scopeKey(scope)}>
+                  <ModuleTabsTrigger key={scopeKey(scope)} value={scopeKey(scope)}>
                     {scopeLabel(scope)}
-                  </ScoringTabsTrigger>
+                  </ModuleTabsTrigger>
                 ))}
-              </ScoringTabsList>
+              </ModuleTabsList>
             </Tabs>
           )}
           {scopes.length === 1 && selected && (

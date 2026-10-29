@@ -25,10 +25,17 @@ import {
   type ScheduleEntryView,
   type ScheduleView,
 } from "@/core/entities";
-import { dayHeadingOf, ownerName, overlapRefs, timeRangeOf } from "@/lib/scheduleFormat";
+import {
+  dayHeadingOf,
+  ownerName,
+  overlapRefs,
+  timeRangeOf,
+  todayInSofia,
+} from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { DayTabs } from "@/ui/components/schedule/DayTabs";
 import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
@@ -37,6 +44,7 @@ import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useDayTabs } from "@/ui/hooks/useDayTabs";
 import { useIsDesktop } from "@/ui/hooks/useIsDesktop";
 
 function dayHeading(day: ScheduleDayView): string {
@@ -247,14 +255,14 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
 
-  // Today in Sofia as `YYYY-MM-DD` (en-CA formats dates that way).
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Sofia",
-  }).format(new Date());
+  const today = todayInSofia();
   const newEntryDate =
     schedule.period && (today < schedule.period.from || today > schedule.period.to)
       ? schedule.period.from
       : today;
+
+  const dayTabs = useDayTabs(schedule.days.map((d) => d.date));
+  const activeDay = schedule.days.find((d) => d.date === dayTabs.active);
 
   const target = (e: ScheduleEntryView) => ({
     entryId: e.id,
@@ -265,6 +273,19 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
     <>
       <PageHeader
         title="Програма"
+        badge={
+          staff ? (
+            schedule.visible ? (
+              <Badge variant="success">
+                <Eye /> Видима
+              </Badge>
+            ) : (
+              <Badge variant="neutral">
+                <EyeOff /> Скрита
+              </Badge>
+            )
+          ) : undefined
+        }
         description={
           schedule.period
             ? "Записите се показват по дни; редакциите са видими веднага."
@@ -316,7 +337,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
         </div>
       ) : null}
 
-      {schedule.days.length === 0 ? (
+      {activeDay === undefined ? (
         <EmptyState
           icon={CalendarClock}
           title="Няма записи"
@@ -327,22 +348,26 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
           }
         />
       ) : (
-        <div className="space-y-8">
-          {schedule.days.map((day) => (
-            <section key={day.date} aria-label={dayHeading(day)} className="space-y-3">
+        <div className="space-y-4">
+          <DayTabs
+            days={schedule.days}
+            value={activeDay.date}
+            onValueChange={dayTabs.setActive}
+          />
+          <section key={activeDay.date} aria-label={dayHeading(activeDay)} className="space-y-3">
+            {activeDay.outOfPeriod || canEdit ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-black">{dayHeading(day)}</h2>
-                  {day.outOfPeriod ? (
-                    <Badge variant="orange">извън периода</Badge>
-                  ) : null}
-                </div>
+                {activeDay.outOfPeriod ? (
+                  <Badge variant="orange">извън периода</Badge>
+                ) : (
+                  <span />
+                )}
                 {canEdit ? (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="ghost"
                       className={ACTION}
-                      onClick={() => setForm({ entry: null, date: day.date })}
+                      onClick={() => setForm({ entry: null, date: activeDay.date })}
                     >
                       <Plus /> Запис
                     </Button>
@@ -352,30 +377,31 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                       disabled={setDayHidden.isPending}
                       onClick={() =>
                         setDayHidden.mutate({
-                          date: day.date,
-                          hidden: dayHasVisibleEntries(day),
+                          date: activeDay.date,
+                          hidden: dayHasVisibleEntries(activeDay),
                         })
                       }
                     >
-                      {dayHasVisibleEntries(day) ? <EyeOff /> : <Eye />}
-                      {dayHasVisibleEntries(day) ? "Скрий деня" : "Покажи деня"}
+                      {dayHasVisibleEntries(activeDay) ? <EyeOff /> : <Eye />}
+                      {dayHasVisibleEntries(activeDay) ? "Скрий деня" : "Покажи деня"}
                     </Button>
                   </div>
                 ) : null}
               </div>
-              {timeline ? (
-                <DayTimeline
-                  day={day}
-                  eventId={eventId}
-                  canEdit={canEdit}
-                  locked={schedule.timelineLocked}
-                  onOpen={(entry) => {
-                    if (canEdit) setForm({ entry, date: entry.date });
-                  }}
-                />
-              ) : (
+            ) : null}
+            {timeline ? (
+              <DayTimeline
+                day={activeDay}
+                eventId={eventId}
+                canEdit={canEdit}
+                locked={schedule.timelineLocked}
+                onOpen={(entry) => {
+                  if (canEdit) setForm({ entry, date: entry.date });
+                }}
+              />
+            ) : (
               <ul className="space-y-3">
-                {day.entries.map((entry) => (
+                {activeDay.entries.map((entry) => (
                   <EntryCard
                     key={entry.id}
                     entry={entry}
@@ -393,9 +419,8 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                   />
                 ))}
               </ul>
-              )}
-            </section>
-          ))}
+            )}
+          </section>
         </div>
       )}
 
@@ -410,6 +435,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             schedule={schedule}
             entry={form?.entry}
             defaultDate={form?.date ?? newEntryDate}
+            onSaved={dayTabs.setActive}
           />
           <OwnersSheet
             open={ownersEntry !== null}
