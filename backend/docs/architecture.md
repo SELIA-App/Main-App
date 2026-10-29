@@ -645,6 +645,18 @@ non-cancelled registration of the caller, is running today (Europe/Sofia,
 `startsAt`…`endsAt`) and has a visible Schedule, else `null`; the Portal uses it
 to open the Schedule once per session.
 
+**Portal SPA** (`/me/$eventId/schedule`, `pages/PortalSchedulePage.tsx` +
+`pages/participant/PortalScheduleView.tsx`, data hook `usePortalSchedule` in
+`application/me.ts`): built in the registration page's own frame (heading,
+bordered card panel, Portal buttons), not with backoffice components. Tabs
+„Моята програма“ / „Програма на учениците“ show only when the API returns both;
+days carry „Ден N · петък, 13 ноември“ (date only without a label), entries show
+time or „Без час“, title, location, description, links, „ново“ / „променено“
+marks and „отпада“ struck through. It refetches every 30 s. The registration page
+(`/me/$eventId`) shows a „Програма“ button only when that endpoint answers (a
+404 means no link); opening `/me` while `activeScheduleEventId` is set navigates
+to the Schedule once per session (`sessionStorage`, guarded).
+
 **SPA** (`/schedule/:eventSlug/…`, accent `rose`, `canAccess` = Staff or
 juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in
 `application/schedule.ts`): `/schedule` is the shared event picker; `/` the day
