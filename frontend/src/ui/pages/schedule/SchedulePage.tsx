@@ -22,7 +22,6 @@ import {
   useWithdrawEntry,
 } from "@/application/schedule";
 import {
-  SCHEDULE_AUDIENCE_LABELS,
   type ScheduleDayView,
   type ScheduleEntryView,
   type ScheduleView,
@@ -40,6 +39,7 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { DayTabs } from "@/ui/components/schedule/DayTabs";
 import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
+import { AudienceBadges, OwnerBadge } from "@/ui/components/AudienceBadge";
 import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
 import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
 import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
@@ -132,15 +132,7 @@ function EntryCard({
           ) : null}
 
           <div className="flex flex-wrap gap-1.5">
-            {entry.audiences.length === 0 ? (
-              <Badge variant="outline">Всички</Badge>
-            ) : (
-              entry.audiences.map((a) => (
-                <Badge key={a} variant="outline">
-                  {SCHEDULE_AUDIENCE_LABELS[a]}
-                </Badge>
-              ))
-            )}
+            <AudienceBadges audiences={entry.audiences} />
           </div>
 
           {entry.description ? (
@@ -177,11 +169,9 @@ function EntryCard({
             <ul className="space-y-1.5 text-sm text-muted-foreground">
               {entry.owners.map((owner) => (
                 <li key={owner.subject} className="space-y-1 break-words">
-                  <p>
-                    <span className="font-medium text-foreground">
-                      {ownerName(owner)}
-                    </span>
-                    {owner.task ? ` · ${owner.task}` : ""}
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <OwnerBadge name={ownerName(owner)} />
+                    {owner.task ? <span>{owner.task}</span> : null}
                   </p>
                   <OverlapWarning
                     overlaps={overlapRefs(owner.overlapsWith, entriesById)}

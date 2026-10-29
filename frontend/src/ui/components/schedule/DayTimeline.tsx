@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
 import { Lock, MapPin, TriangleAlert } from "lucide-react";
 import { useMoveEntry } from "@/application/schedule";
-import {
-  SCHEDULE_AUDIENCE_LABELS,
-  type ScheduleDayView,
-  type ScheduleEntryView,
-} from "@/core/entities";
+import type { ScheduleDayView, ScheduleEntryView } from "@/core/entities";
 import {
   PX_PER_MINUTE,
   type TimelineBlock,
@@ -19,6 +15,7 @@ import {
 } from "@/lib/scheduleTimeline";
 import { ownerName } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
+import { AudienceBadges, OwnerBadge } from "@/ui/components/AudienceBadge";
 import { Badge } from "@/ui/components/ui/badge";
 
 /** Pointer travel below this many pixels is a click, not a drag. */
@@ -164,27 +161,16 @@ function TimelineEntry({
         ) : null}
         {heightMinutes >= 50 ? (
           <div className="flex flex-wrap gap-1">
-            {entry.audiences.length === 0 ? (
-              <Badge variant="outline" className="text-sm">
-                Всички
-              </Badge>
-            ) : (
-              entry.audiences.map((a) => (
-                <Badge key={a} variant="outline" className="text-sm">
-                  {SCHEDULE_AUDIENCE_LABELS[a]}
-                </Badge>
-              ))
-            )}
+            <AudienceBadges audiences={entry.audiences} className="text-sm" />
+            {detail === undefined
+              ? entry.owners?.map((owner) => (
+                  <OwnerBadge key={owner.subject} name={ownerName(owner)} className="text-sm" />
+                ))
+              : null}
           </div>
         ) : null}
-        {detail !== undefined ? (
-          detail && heightMinutes >= 75 ? (
-            <p className="truncate text-base text-muted-foreground">{detail}</p>
-          ) : null
-        ) : entry.owners && entry.owners.length > 0 && heightMinutes >= 75 ? (
-          <p className="truncate text-base text-muted-foreground">
-            {entry.owners.map(ownerName).join(", ")}
-          </p>
+        {detail && heightMinutes >= 75 ? (
+          <p className="truncate text-base text-muted-foreground">{detail}</p>
         ) : null}
         {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
           <TriangleAlert
