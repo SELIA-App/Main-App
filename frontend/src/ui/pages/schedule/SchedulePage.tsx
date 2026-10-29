@@ -28,12 +28,14 @@ import {
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
 import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useIsDesktop } from "@/ui/hooks/useIsDesktop";
 
 /** "петък, 13 ноември" for a `YYYY-MM-DD` date (calendar date, no time zone). */
 function formatDay(date: string): string {
@@ -235,6 +237,10 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const [ownersFor, setOwnersFor] = useState<string | null>(null);
   const ownersEntry =
     schedule.days.flatMap((d) => d.entries).find((e) => e.id === ownersFor) ?? null;
+  // The timeline needs width: phones and tablets always get the list.
+  const isDesktop = useIsDesktop();
+  const [viewMode, setViewMode] = useState<"list" | "timeline">("list");
+  const timeline = isDesktop && viewMode === "timeline";
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
 
@@ -262,14 +268,41 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             : "Събитието още няма дати, затова програмата няма период."
         }
         actions={
-          canEdit ? (
-            <Button
-              className={ACTION}
-              onClick={() => setForm({ entry: null, date: newEntryDate })}
-            >
-              <Plus /> Нов запис
-            </Button>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {isDesktop ? (
+              <div
+                role="group"
+                aria-label="Изглед"
+                className="inline-flex rounded-md border p-0.5"
+              >
+                {(
+                  [
+                    ["list", "Списък"],
+                    ["timeline", "График"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <Button
+                    key={mode}
+                    type="button"
+                    size="sm"
+                    variant={viewMode === mode ? "secondary" : "ghost"}
+                    aria-pressed={viewMode === mode}
+                    onClick={() => setViewMode(mode)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            {canEdit ? (
+              <Button
+                className={ACTION}
+                onClick={() => setForm({ entry: null, date: newEntryDate })}
+              >
+                <Plus /> Нов запис
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -327,6 +360,17 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                   </div>
                 ) : null}
               </div>
+              {timeline ? (
+                <DayTimeline
+                  day={day}
+                  eventId={eventId}
+                  canEdit={canEdit}
+                  locked={schedule.timelineLocked}
+                  onOpen={(entry) => {
+                    if (canEdit) setForm({ entry, date: entry.date });
+                  }}
+                />
+              ) : (
               <ul className="space-y-3">
                 {day.entries.map((entry) => (
                   <EntryCard
@@ -345,6 +389,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                   />
                 ))}
               </ul>
+              )}
             </section>
           ))}
         </div>
