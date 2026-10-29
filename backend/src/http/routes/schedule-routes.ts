@@ -257,7 +257,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         tags: [T],
         summary: "Busy time per Owner",
         description:
-          "Each Owner's merged busy intervals per date and their totals; overlapping or touching entries count once, untimed and withdrawn entries are left out, hidden ones are included. Owners sorted by name. Optional `date` narrows to one date. Staff only: any other caller gets 403. The body is `{ owners }` with no envelope.",
+          `Each Owner's merged busy intervals per date and their totals; overlapping or touching entries count once, untimed and withdrawn entries are left out, hidden ones are included. Owners sorted by name. Optional \`date\` narrows to one date. The body is \`{ owners }\` with no envelope. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam],
         responses: {
@@ -267,7 +267,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           404: errors[404]("Event"),
         },
       }),
-      requireUser(),
+      admin,
       validateParam(eventParams),
       validateQuery(scheduleWorkloadQuerySchema),
       async (c) => {
@@ -628,7 +628,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "List the Locations with their usage",
-        description: "Staff only (any backoffice permission but only `scoring:jury`).",
+        description: adminScope,
         security: bearer,
         parameters: [eventIdParam],
         responses: {
@@ -642,7 +642,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           404: errors[404]("Event"),
         },
       }),
-      requireUser(),
+      admin,
       validateParam(eventParams),
       async (c) => {
         const { eventId } = c.req.valid("param");

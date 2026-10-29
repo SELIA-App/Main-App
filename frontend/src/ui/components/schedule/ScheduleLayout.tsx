@@ -55,13 +55,13 @@ const NAV: {
     to: "/schedule/$eventSlug/workload",
     label: "Заетост",
     icon: Gauge,
-    visible: isStaff,
+    visible: canEditSchedule,
   },
   {
     to: "/schedule/$eventSlug/locations",
     label: "Места",
     icon: MapPin,
-    visible: isStaff,
+    visible: canEditSchedule,
   },
   {
     to: "/schedule/$eventSlug/settings",
