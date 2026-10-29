@@ -2247,7 +2247,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     scopes: string[];
                     clientId?: string | undefined;
                 };
-                activeScheduleEventId: string | null;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

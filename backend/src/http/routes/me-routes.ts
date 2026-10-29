@@ -9,15 +9,7 @@ import {
 } from "../../app/registration/myRegistrationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { participantRegistrationSchema, teacherSubjectSchema } from "../../core";
-import {
-  bearer,
-  envelope,
-  errors,
-  jsonResponse,
-  Tags,
-  validateJson,
-} from "../openapi/helpers";
-import { findActiveScheduleEventFn } from "../../app/schedule/portalFns";
+import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
   participantProfileSchema,
@@ -44,29 +36,15 @@ export function meRoutes(dependencies: ServerDependencies) {
         tags: [Tags.me],
         summary: "Resolved caller identity",
         description:
-          "Returns the authenticated principal derived from the token, and `activeScheduleEventId`: the event whose Schedule the Portal should open (exactly one event with a non-cancelled registration of the caller, running today in Europe/Sofia, with a visible Schedule), else null.",
+          "Returns the authenticated principal derived from the token.",
         security: bearer,
         responses: {
-          200: jsonResponse(
-            "The caller's principal and the active-contest hint",
-            z.object({
-              principal: principalSchema,
-              activeScheduleEventId: z.uuid().nullable(),
-            }),
-          ),
+          200: envelope("The caller's principal", "principal", principalSchema),
           401: errors[401](),
         },
       }),
-      async (c) => {
-        const principal = c.get("principal");
-        const activeScheduleEventId =
-          principal.type === "user"
-            ? await findActiveScheduleEventFn(
-                { subject: principal.subject },
-                dependencies,
-              )
-            : null;
-        return c.json({ principal, activeScheduleEventId });
+      (c) => {
+        return c.json({ principal: c.get("principal") });
       },
     )
 

@@ -78,7 +78,9 @@ Audiences in the Portal follow the participation role: `student` → students,
 chaperones. Teachers, parents and chaperones get two tabs: **"Моята програма"**
 and **"Програма на учениците"**. Students get one.
 
-**Redirect to the active contest.** When `/me` opens, it redirects once per
+**Redirect to the active contest (dropped).** Built and then removed: the
+Portal does not redirect, the „Програма“ button on `/me` is enough. The plan was:
+when `/me` opens, it redirects once per
 session to `/me/$eventId/schedule` if three things hold: exactly one event has
 a non-cancelled registration for the user, today (Sofia) is within
 `startsAt…endsAt`, and its Schedule is visible.
@@ -140,7 +142,7 @@ noted otherwise. There are no public routes, and nothing goes into
 | `GET …/schedule/copy-source?sourceEventId=`, `POST …/schedule/copy` `{ sourceEventId, entryIds[], locationIds[] }` | admin |
 | `GET …/schedule/export.xlsx` | Staff |
 | `GET /me/events/:eventId/schedule`: the Portal tabs | `requireUser`, and the user must have a non-cancelled registration |
-| the active-contest hint: a field on the existing `/me` response | `requireUser` |
+| ~~the active-contest hint on `/me`~~ (dropped, see above) | |
 
 **Copy.** The copy only ever adds and never overwrites, so it is allowed at
 any time.

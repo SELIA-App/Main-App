@@ -24,25 +24,3 @@ export function portalTimeRange(
   if (!entry.startTime) return "Без час";
   return entry.endTime ? `${entry.startTime}–${entry.endTime}` : entry.startTime;
 }
-
-/** The key under which "already redirected to the Schedule" is remembered for the session. */
-export const PORTAL_SCHEDULE_REDIRECT_KEY = "portal-schedule-redirected";
-
-/**
- * Whether `/me` should send the participant to the Schedule now: there is an
- * active contest and it has not been done yet in this session. Marks the
- * session as redirected when it answers true. Storage may be unavailable
- * (private window), in which case it answers true only for the first call of
- * the page's life, since nothing can be remembered.
- */
-export function takePortalScheduleRedirect(
-  storage: Pick<Storage, "getItem" | "setItem"> | null,
-): boolean {
-  try {
-    if (storage?.getItem(PORTAL_SCHEDULE_REDIRECT_KEY)) return false;
-    storage?.setItem(PORTAL_SCHEDULE_REDIRECT_KEY, "1");
-  } catch {
-    // Storage blocked: redirect anyway, once per call site.
-  }
-  return true;
-}

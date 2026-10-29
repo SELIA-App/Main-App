@@ -6,9 +6,6 @@ export function createMeGateway(api: ApiClient): MeGateway {
     async getPrincipal() {
       return (await unwrap(api.me.$get())).principal;
     },
-    async getMe() {
-      return await unwrap(api.me.$get());
-    },
     async getPortalSchedule(eventId) {
       try {
         return (

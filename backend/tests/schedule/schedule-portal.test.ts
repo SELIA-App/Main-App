@@ -5,13 +5,10 @@ import {
   withdrawEntryFn,
 } from "../../src/app/schedule/entryFns";
 import { ScheduleNotAvailableError } from "../../src/app/schedule/errors";
-import {
-  findActiveScheduleEventFn,
-  getPortalScheduleFn,
-} from "../../src/app/schedule/portalFns";
+import { getPortalScheduleFn } from "../../src/app/schedule/portalFns";
 import { updateScheduleFn } from "../../src/app/schedule/scheduleFns";
 import type { Registration } from "../../src/core";
-import { createScheduleWorld, EVENT_ID, fakeClock, makeEvent } from "./fakes";
+import { createScheduleWorld, EVENT_ID, fakeClock } from "./fakes";
 
 const SUBJECT = "user-1";
 
@@ -226,63 +223,4 @@ describe("the Portal tabs", () => {
       expect(await titles(1)).toEqual(["everyone", "students"]);
     });
   }
-});
-
-describe("the active-contest hint", () => {
-  async function hint(
-    registrations: Registration[],
-    options: { visible?: boolean; now?: string } = {},
-  ) {
-    const { dependencies, clock } = await portal(
-      registrations,
-      options.visible ?? true,
-    );
-    clock.set(options.now ?? "2026-10-11T08:00:00Z");
-    return findActiveScheduleEventFn({ subject: SUBJECT }, dependencies);
-  }
-  const student = () => [registration("student")];
-
-  test("is the event when it is running today and its Schedule is visible", async () => {
-    expect(await hint(student())).toBe(EVENT_ID);
-  });
-
-  test("is null outside the event's days, by Sofia date", async () => {
-    expect(await hint(student(), { now: "2026-10-09T20:00:00Z" })).toBeNull();
-    // 21:30 UTC on the 9th is already the 10th in Sofia.
-    expect(await hint(student(), { now: "2026-10-09T21:30:00Z" })).toBe(EVENT_ID);
-    expect(await hint(student(), { now: "2026-10-12T20:59:00Z" })).toBe(EVENT_ID);
-    expect(await hint(student(), { now: "2026-10-12T21:30:00Z" })).toBeNull();
-  });
-
-  test("is null when the Schedule is not visible or the registration is cancelled", async () => {
-    expect(await hint(student(), { visible: false })).toBeNull();
-    expect(
-      await hint([registration("student", { status: "cancelled_by_participant" })]),
-    ).toBeNull();
-  });
-
-  test("is null when two running events qualify", async () => {
-    const clock = fakeClock("2026-10-11T08:00:00Z");
-    const world = createScheduleWorld({ clock });
-    const other = makeEvent({ id: "22222222-2222-4222-8222-222222222222" });
-    const dependencies = {
-      ...world.dependencies,
-      eventRepository: {
-        get: async (id: string) =>
-          id === EVENT_ID ? world.event : id === other.id ? other : null,
-      },
-      scheduleRepository: {
-        findByEvent: async () => ({ id: "s", visible: true }),
-      },
-      registrationRepository: {
-        listBySubject: async () => [
-          registration("student"),
-          registration("student", { eventId: other.id }),
-        ],
-      },
-    } as never as PortalDeps;
-    expect(
-      await findActiveScheduleEventFn({ subject: SUBJECT }, dependencies),
-    ).toBeNull();
-  });
 });

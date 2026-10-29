@@ -659,11 +659,7 @@ teacher and director -> `teachers`, parent -> `parents`, chaperone and driver ->
 `{ kind: "audience", audiences }` (a juror is `["jury"]`), so the Portal gets
 only visible, non-hidden, in-period entries for those Audiences or for everyone,
 withdrawn ones struck through until their date passes, marks, and just
-`locationName` (never notes, Owners, Tasks or the Locations list). `GET /me`
-also returns `activeScheduleEventId`: the event when exactly one event has a
-non-cancelled registration of the caller, is running today (Europe/Sofia,
-`startsAt`…`endsAt`) and has a visible Schedule, else `null`; the Portal uses it
-to open the Schedule once per session.
+`locationName` (never notes, Owners, Tasks or the Locations list).
 
 **Portal SPA** (`/me/$eventId/schedule`, `pages/PortalSchedulePage.tsx` +
 `pages/participant/PortalScheduleView.tsx`, data hook `usePortalSchedule` in
@@ -672,10 +668,11 @@ bordered card panel, Portal buttons), not with backoffice components. Tabs
 „Моята програма“ / „Програма на учениците“ show only when the API returns both;
 days carry „Ден N · петък, 13 ноември“ (date only without a label), entries show
 time or „Без час“, title, location, description, links, „ново“ / „променено“
-marks and „отпада“ struck through. It refetches every 30 s. The registration page
-(`/me/$eventId`) shows a „Програма“ button only when that endpoint answers (a
-404 means no link); opening `/me` while `activeScheduleEventId` is set navigates
-to the Schedule once per session (`sessionStorage`, guarded).
+marks and „отпада“ struck through. It refetches every 30 s. While the endpoint
+answers 404 (the Schedule is not visible) the page says „Програмата предстои“.
+A „Програма“ button leads there from every non-cancelled registration: on the
+registration page (`/me/$eventId`) and on the current registrations in `/me`.
+The Portal never redirects to the Schedule on its own.
 
 **SPA** (`/schedule/:eventSlug/…`, accent `rose`, `canAccess` = Staff or
 juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in

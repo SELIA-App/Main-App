@@ -5,7 +5,6 @@ import type {
   RegistrationRepository,
   ScheduleAudience,
 } from "../../core";
-import { sofiaDateOf } from "./dates";
 import { ScheduleNotAvailableError } from "./errors";
 import { projectSchedule } from "./projection";
 import type { ScheduleDependencies } from "./scheduleFns";
@@ -87,32 +86,4 @@ export async function getPortalScheduleFn(
     });
   }
   return { tabs };
-}
-
-/**
- * The event to send the caller to when they open the Portal: set when exactly
- * one event has a non-cancelled registration of theirs, is running today
- * (Europe/Sofia, `startsAt`…`endsAt`) and has a visible Schedule.
- */
-export async function findActiveScheduleEventFn(
-  payload: { subject: string },
-  dependencies: PortalScheduleDependencies,
-): Promise<string | null> {
-  const registrations = (
-    await dependencies.registrationRepository.listBySubject(payload.subject)
-  ).filter(isActive);
-  const eventIds = [...new Set(registrations.map((r) => r.eventId))];
-  const today = sofiaDateOf(dependencies.clock.now());
-
-  const active: string[] = [];
-  for (const eventId of eventIds) {
-    const event = await dependencies.eventRepository.get(eventId);
-    if (!event?.startsAt) continue;
-    const first = sofiaDateOf(event.startsAt);
-    const last = event.endsAt ? sofiaDateOf(event.endsAt) : first;
-    if (today < first || today > last) continue;
-    const schedule = await dependencies.scheduleRepository.findByEvent(eventId);
-    if (schedule?.visible) active.push(eventId);
-  }
-  return active.length === 1 ? active[0]! : null;
 }

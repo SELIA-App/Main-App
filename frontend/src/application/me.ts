@@ -6,18 +6,7 @@ import { qk } from "./queryKeys";
 export function useMe(enabled = true) {
   return useQuery({
     queryKey: qk.me,
-    queryFn: () => gateways.me.getMe(),
-    select: (me) => me.principal,
-    enabled,
-  });
-}
-
-/** The event whose Schedule the Portal opens on `/me` (`GET /me`), or null. */
-export function useActiveScheduleEventId(enabled = true) {
-  return useQuery({
-    queryKey: qk.me,
-    queryFn: () => gateways.me.getMe(),
-    select: (me) => me.activeScheduleEventId,
+    queryFn: () => gateways.me.getPrincipal(),
     enabled,
   });
 }
