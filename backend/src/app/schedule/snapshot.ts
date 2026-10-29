@@ -1,18 +1,11 @@
-import type {
-  Schedule,
-  ScheduleEntry,
-  ScheduleEntryOwner,
-  ScheduleLocation,
-} from "../../core";
+import type { ScheduleCache, ScheduleSnapshot } from "../../core";
 import type { ScheduleDependencies } from "./scheduleFns";
 
-/** The stored parts of one event's Schedule; `schedule` is null when it does not exist yet. */
-export interface ScheduleSnapshot {
-  schedule: Schedule | null;
-  locations: ScheduleLocation[];
-  entries: ScheduleEntry[];
-  owners: ScheduleEntryOwner[];
-}
+/**
+ * The read side of the Schedule cache. Every read use-case takes its stored
+ * parts from here; every Schedule write clears them (the HTTP layer does it
+ * after the write commits, see `http/routes/schedule-routes.ts`).
+ */
 
 export type ScheduleSnapshotSource = Pick<
   ScheduleDependencies,
@@ -20,10 +13,27 @@ export type ScheduleSnapshotSource = Pick<
   | "scheduleLocationRepository"
   | "scheduleEntryRepository"
   | "scheduleEntryOwnerRepository"
->;
+> & { scheduleCache: ScheduleCache };
 
-/** Reads the event's Schedule parts from storage. Creates nothing. */
+/**
+ * The event's Schedule parts: from the cache when present, else read from
+ * storage and cached. Creates nothing; a missing Schedule is an empty snapshot.
+ */
 export async function loadScheduleSnapshot(
+  eventId: string,
+  dependencies: ScheduleSnapshotSource,
+): Promise<ScheduleSnapshot> {
+  const { scheduleCache } = dependencies;
+  const cached = scheduleCache.get(eventId);
+  if (cached) return cached;
+
+  const generation = scheduleCache.generation(eventId);
+  const snapshot = await readSnapshot(eventId, dependencies);
+  scheduleCache.store(eventId, snapshot, generation);
+  return snapshot;
+}
+
+async function readSnapshot(
   eventId: string,
   dependencies: ScheduleSnapshotSource,
 ): Promise<ScheduleSnapshot> {

@@ -1700,6 +1700,29 @@ interface Clock {
     now(): Date;
 }
 
+/** One event's stored Schedule parts; `schedule` is null while none exists. */
+interface ScheduleSnapshot {
+    schedule: Schedule | null;
+    locations: ScheduleLocation[];
+    entries: ScheduleEntry[];
+    owners: ScheduleEntryOwner[];
+}
+/**
+ * The per-event cache of the stored Schedule that the read use-cases share.
+ * Snapshots are read-only: a reader must not mutate what `get` returns.
+ *
+ * `generation` and `store` guard against a race: a reader takes the generation
+ * before it loads, and `store` drops the snapshot if `invalidate` ran since. So
+ * a read that overlapped a write cannot leave the old state cached.
+ */
+interface ScheduleCache {
+    get(eventId: string): ScheduleSnapshot | undefined;
+    generation(eventId: string): number;
+    store(eventId: string, snapshot: ScheduleSnapshot, generation: number): void;
+    /** Drops the event's snapshot and bumps its generation. Call after a write commits. */
+    invalidate(eventId: string): void;
+}
+
 interface ServiceHost {
     getDatabaseService: () => DatabaseService;
     getLoggerService: () => LoggerService;
@@ -2136,6 +2159,8 @@ interface ServerDependencies {
     scheduleLocationRepository: ScheduleLocationRepository;
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+    /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
+    scheduleCache: ScheduleCache;
     /** The current time; injectable so Schedule marks are testable. */
     clock: Clock;
     substitutionStrategy: SubstitutionStrategy;
@@ -8558,6 +8583,15 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string;
                 };
             };
+            output: null;
+            outputFormat: "body";
+            status: 304;
+        } | {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
             output: {
                 schedule: {
                     id: string | null;
@@ -9274,6 +9308,19 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/schedule/export.xlsx": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {};
+            outputFormat: "body";
+            status: 200;
         };
     };
 }, "/">, "/", "*">;

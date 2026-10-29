@@ -1,9 +1,6 @@
 import {
   isStaff,
   type Principal,
-  type ScheduleEntry,
-  type ScheduleEntryOwner,
-  type ScheduleLocation,
   type ScheduleMyTasks,
   type ScheduleOverlapRef,
   type ScheduleTaskDay,
@@ -25,6 +22,7 @@ import {
 } from "./intervals";
 import type { ScheduleDependencies } from "./scheduleFns";
 import { compareSlots, dayLabel, trimTime } from "./projection";
+import { loadScheduleSnapshot } from "./snapshot";
 import { staffNameMap } from "./staffFns";
 
 /**
@@ -41,6 +39,7 @@ type TaskDependencies = Pick<
   | "scheduleEntryRepository"
   | "scheduleEntryOwnerRepository"
   | "participantDirectory"
+  | "scheduleCache"
   | "clock"
 >;
 
@@ -49,25 +48,13 @@ function requireStaff(principal: Principal): void {
   if (!isStaff(principal)) throw new ScheduleAccessDeniedError();
 }
 
-/** The event's Schedule parts; empty when the Schedule does not exist yet. */
+/** The event and its Schedule parts (from the cache); empty when the Schedule does not exist yet. */
 async function loadSchedule(eventId: string, dependencies: TaskDependencies) {
   const event = await dependencies.eventRepository.get(eventId);
   if (!event) throw new ScheduleEventNotFoundError();
-  const schedule = await dependencies.scheduleRepository.findByEvent(event.id);
-  if (!schedule) {
-    return {
-      event,
-      locations: [] as ScheduleLocation[],
-      entries: [] as ScheduleEntry[],
-      owners: [] as ScheduleEntryOwner[],
-    };
-  }
-  const [locations, entries] = await Promise.all([
-    dependencies.scheduleLocationRepository.listBySchedule(schedule.id),
-    dependencies.scheduleEntryRepository.listBySchedule(schedule.id),
-  ]);
-  const owners = await dependencies.scheduleEntryOwnerRepository.listByEntries(
-    entries.map((entry) => entry.id),
+  const { locations, entries, owners } = await loadScheduleSnapshot(
+    event.id,
+    dependencies,
   );
   return { event, locations, entries, owners };
 }

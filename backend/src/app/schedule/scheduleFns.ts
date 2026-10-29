@@ -6,6 +6,7 @@ import {
   type EventRepository,
   type Principal,
   type Schedule,
+  type ScheduleCache,
   type ScheduleEntryOwnerRepository,
   type ScheduleEntryRepository,
   type ScheduleLocationRepository,
@@ -18,6 +19,7 @@ import {
   ScheduleEventNotFoundError,
 } from "./errors";
 import { projectSchedule, type ScheduleReader } from "./projection";
+import { loadScheduleSnapshot } from "./snapshot";
 import { staffNameMap, type StaffDirectory } from "./staffFns";
 
 export interface ScheduleDependencies {
@@ -28,6 +30,8 @@ export interface ScheduleDependencies {
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
   /** Owner names and the Owner picker's Staff list (cached by the directory). */
   participantDirectory: StaffDirectory;
+  /** The read side's cache of the stored Schedule; see `snapshot.ts`. */
+  scheduleCache: ScheduleCache;
   clock: Clock;
 }
 
@@ -65,26 +69,18 @@ export async function getScheduleFn(
   const event = await dependencies.eventRepository.get(payload.eventId);
   if (!event) throw new ScheduleEventNotFoundError();
 
-  const schedule =
+  let snapshot = await loadScheduleSnapshot(event.id, dependencies);
+  if (reader.kind === "staff" && !snapshot.schedule) {
+    // Staff opening a fresh event create its Schedule, so the cached "none" is stale.
+    await ensureSchedule(event.id, dependencies);
+    dependencies.scheduleCache.invalidate(event.id);
+    snapshot = await loadScheduleSnapshot(event.id, dependencies);
+  }
+  const { schedule, locations, entries, owners } = snapshot;
+  const staffNames =
     reader.kind === "staff"
-      ? await dependencies.scheduleRepository.ensureForEvent(event.id)
-      : await dependencies.scheduleRepository.findByEvent(event.id);
-
-  const [locations, entries] = schedule
-    ? await Promise.all([
-        dependencies.scheduleLocationRepository.listBySchedule(schedule.id),
-        dependencies.scheduleEntryRepository.listBySchedule(schedule.id),
-      ])
-    : [[], []];
-  const [owners, staffNames] =
-    reader.kind === "staff"
-      ? await Promise.all([
-          dependencies.scheduleEntryOwnerRepository.listByEntries(
-            entries.map((entry) => entry.id),
-          ),
-          staffNameMap(dependencies.participantDirectory),
-        ])
-      : [[], undefined];
+      ? await staffNameMap(dependencies.participantDirectory)
+      : undefined;
 
   return projectSchedule({
     event,

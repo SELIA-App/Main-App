@@ -612,6 +612,23 @@ stale one is refused with `ScheduleEntryConflictError` (409). Entry writes run
 in `unitOfWork.run(…, { isolationLevel: "serializable" })`. A withdrawn entry is
 read-only until restored (409).
 
+**Cache and ETag.** The stored Schedule (schedule row, Locations, entries,
+Owners) is cached per event in memory: `ScheduleCache` (port in
+`core/ports/services/schedule-cache.ts`, implementation in
+`infrastructure/cache/in-memory-schedule-cache.ts`, injected as
+`scheduleCache`), read through `loadScheduleSnapshot` (`app/schedule/snapshot.ts`)
+by the projection, my tasks, workload, export and the Portal reader. Event
+data (dates, name) is read fresh each time, so only Schedule rows are cached.
+Every write under `/events/:eventId/schedule*` clears the event's snapshot in
+the route layer, after the handler has committed (so a read cannot cache a
+pre-commit state: `invalidate` bumps a generation and `store` drops a snapshot
+read before it). A Staff read that has to create the Schedule clears it too.
+The cache lives in one process, so a second server instance would need a shared
+cache. `GET …/schedule` and the Portal's `GET /me/events/:eventId/schedule`
+send a strong `ETag` (the SHA-256 of the body the reader gets, so it moves with
+the marks and the reader's view) with `Cache-Control: private, no-cache`, and
+answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
+
 **Endpoints** (all under `/api`; the Tag is "Schedule"):
 
 | Route | Who |
@@ -688,8 +705,7 @@ with a bar of busy intervals on `md` and up, a list of intervals on a phone;
 empty state when nobody has a counted entry).
 
 Not built yet (later steps of the plan in `docs/tasks/schedule-module/`): the
-copy and Excel export buttons in `settings` (the endpoints exist), and the
-cache with `ETag`.
+copy and Excel export buttons in `settings` (the endpoints exist).
 
 ## Adding an external satellite (M2M contract)
 

@@ -13,7 +13,8 @@ import {
 } from "./errors";
 import { ensureSchedule, type ScheduleDependencies } from "./scheduleFns";
 
-type Dependencies = ScheduleDependencies;
+/** Location reads and writes are not cached (the HTTP layer clears the cache on writes). */
+type Dependencies = Omit<ScheduleDependencies, "scheduleCache">;
 
 /** Staff list the Locations, each with how many entries use it. */
 export async function listLocationsFn(

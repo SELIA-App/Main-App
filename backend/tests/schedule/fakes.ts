@@ -1,3 +1,4 @@
+import { createInMemoryScheduleCache } from "../../src/infrastructure/cache/in-memory-schedule-cache";
 import type { ScheduleDependencies } from "../../src/app/schedule/scheduleFns";
 import type { StaffDirectory } from "../../src/app/schedule/staffFns";
 import type {
@@ -73,6 +74,7 @@ export function createScheduleWorld(
   const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++tick);
 
+  const scheduleCache = createInMemoryScheduleCache();
   const dependencies = {
     clock,
     eventRepository: {
@@ -157,7 +159,27 @@ export function createScheduleWorld(
       },
     },
     participantDirectory: fakeStaffDirectory(options.staff ?? ["staff-1"]),
+    scheduleCache,
   } as unknown as ScheduleDependencies & { participantDirectory: StaffDirectory };
+
+  // The fakes hand out their stored rows, so a cached snapshot would go stale
+  // silently. Every write therefore clears the cache, as the HTTP layer does.
+  for (const repo of [
+    dependencies.scheduleRepository,
+    dependencies.scheduleLocationRepository,
+    dependencies.scheduleEntryRepository,
+    dependencies.scheduleEntryOwnerRepository,
+  ] as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>[]) {
+    for (const method of ["create", "update", "delete", "replaceForEntry", "ensureForEvent"]) {
+      const original = repo[method];
+      if (!original) continue;
+      repo[method] = async (...args: unknown[]) => {
+        const result = await original.apply(repo, args);
+        scheduleCache.invalidate(EVENT_ID);
+        return result;
+      };
+    }
+  }
 
   return { dependencies, clock, event, entries, locations };
 }

@@ -35,6 +35,7 @@ import type {
   ServiceHost,
   SubcategoryRepository,
   SubstitutionStrategy,
+  ScheduleCache,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
   ScheduleLocationRepository,
@@ -43,6 +44,7 @@ import type {
   UnitOfWork,
 } from "../core";
 import { systemClock } from "../core";
+import { createInMemoryScheduleCache } from "../infrastructure/cache/in-memory-schedule-cache";
 import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
@@ -89,6 +91,8 @@ export interface ServerDependencies {
   scheduleLocationRepository: ScheduleLocationRepository;
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
+  scheduleCache: ScheduleCache;
   /** The current time; injectable so Schedule marks are testable. */
   clock: Clock;
   substitutionStrategy: SubstitutionStrategy;
@@ -198,6 +202,7 @@ export function createServerDependencies(): ServerDependencies & {
       repositoryHost.getScheduleEntryRepository(databaseService),
     scheduleEntryOwnerRepository:
       repositoryHost.getScheduleEntryOwnerRepository(databaseService),
+    scheduleCache: createInMemoryScheduleCache(),
     clock: systemClock,
     substitutionStrategy: new StudentToStudentSubstitutionStrategy(),
     scoringRealtime: new ScoringRealtimeHub({

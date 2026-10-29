@@ -29,7 +29,8 @@ import { listScheduleStaffFn, staffNameMap } from "./staffFns";
  * so the read-check-write is atomic.
  */
 
-type Dependencies = ScheduleDependencies;
+/** Writes never read the cache (the HTTP layer clears it after the write). */
+type Dependencies = Omit<ScheduleDependencies, "scheduleCache">;
 
 /** The fields people can see; changing one moves the entry's marks. */
 const VISIBLE_FIELDS = [

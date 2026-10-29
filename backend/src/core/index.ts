@@ -43,6 +43,7 @@ export * from "./ports/services/logto-notification-log";
 export * from "./ports/services/outbound-service-directory";
 export * from "./ports/services/substitution-strategy";
 export * from "./ports/services/clock";
+export * from "./ports/services/schedule-cache";
 
 // Service Host
 export * from "./ports/services/service-host";

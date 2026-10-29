@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import {
@@ -67,6 +67,7 @@ import {
   validateParam,
   validateQuery,
 } from "../openapi/helpers";
+import { bodyEtag, ifNoneMatchHits } from "../etag";
 import type { AppEnv } from "../types";
 
 const T = Tags.schedule;
@@ -103,18 +104,38 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
   /** Entry writes read-check-write, so they run serializable. */
   const serializable = { isolationLevel: "serializable" } as const;
 
+  /**
+   * Every write under the Schedule clears the event's cached snapshot. It runs
+   * after the handler (so after the write has committed), and also on a failed
+   * write, where it is harmless.
+   */
+  const clearCacheOnWrite: MiddlewareHandler<AppEnv> = async (c, next) => {
+    try {
+      await next();
+    } finally {
+      if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+        const eventId = c.req.param("eventId");
+        if (eventId) dependencies.scheduleCache.invalidate(eventId);
+      }
+    }
+  };
+
   return new Hono<AppEnv>()
+    .use("/events/:eventId/schedule", clearCacheOnWrite)
+    .use("/events/:eventId/schedule/*", clearCacheOnWrite)
+
     .get(
       "/events/:eventId/schedule",
       describeRoute({
         tags: [T],
         summary: "Get the Schedule as the caller reads it",
         description:
-          "Staff get everything (hidden, withdrawn, notes, owners); a juror gets the non-hidden entries for the jury or for everyone, and only while the Schedule is visible. Any other caller gets 403.",
+          "Staff get everything (hidden, withdrawn, notes, owners); a juror gets the non-hidden entries for the jury or for everyone, and only while the Schedule is visible. Any other caller gets 403. The response carries a strong `ETag` of its body; a matching `If-None-Match` gets 304 with no body.",
         security: bearer,
         parameters: [eventIdParam],
         responses: {
           200: envelope("The Schedule", "schedule", scheduleViewSchema),
+          304: { description: "Not modified: `If-None-Match` matches the ETag" },
           400: errors[400]("Invalid route parameters"),
           ...authErrors,
           404: errors[404]("Event"),
@@ -128,6 +149,12 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           { eventId, principal: c.get("principal") },
           dependencies,
         );
+        const etag = bodyEtag(JSON.stringify({ schedule }));
+        c.header("ETag", etag);
+        c.header("Cache-Control", "private, no-cache");
+        if (ifNoneMatchHits(c.req.header("If-None-Match"), etag)) {
+          return c.body(null, 304);
+        }
         return c.json({ schedule });
       },
     )
