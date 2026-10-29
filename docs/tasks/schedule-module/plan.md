@@ -182,6 +182,12 @@ Railway instance; a second one would need a shared cache.
 redirect above. It is built for the phone first, refreshes every 30 s
 (`refetchInterval`), and shows the tabs from "Who sees what".
 
+**The Portal must keep its look.** The schedule page is built only from what the
+Portal already uses: its layout, typography, colours, cards and tabs (the
+registration page and `pages/participant/*`, e.g. `dashboard.css`). It gets no
+backoffice components and no new visual language. The same applies to the
+backoffice module, which follows the other modules.
+
 Add the `^/schedule(/|$)` pattern to the backoffice `allowedPaths` in
 `router.tsx`. The Portal path is already under `/me`.
 
