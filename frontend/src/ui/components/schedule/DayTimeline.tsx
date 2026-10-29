@@ -70,7 +70,7 @@ function EntryDetails({
         </span>
         <EntryMark entry={entry} className="self-center text-xs" />
         {entry.hidden && !entry.withdrawnAt ? (
-          <Badge variant="outline" className="self-center text-xs text-background">
+          <Badge variant="outline" className="self-center text-xs">
             скрит
           </Badge>
         ) : null}
@@ -275,7 +275,13 @@ function TimelineEntry({
           ) : null}
         </div>
       </TooltipTrigger>
-      <TooltipContent side="right" align="start" className="max-w-sm">
+      {/* Card colours, not the inverted tooltip ones, so the Audience chips stay legible. */}
+      <TooltipContent
+        side="right"
+        align="start"
+        className="max-w-sm border bg-popover text-popover-foreground shadow-md"
+        arrowClassName="bg-popover fill-popover"
+      >
         <EntryDetails entry={entry} range={range} detail={detail} />
       </TooltipContent>
     </Tooltip>
