@@ -41,6 +41,10 @@ import { EventStatisticsPage } from "./pages/events/EventStatisticsPage";
 import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
+import { ScheduleLayout } from "./components/schedule/ScheduleLayout";
+import { LocationsPage } from "./pages/schedule/LocationsPage";
+import { SchedulePage } from "./pages/schedule/SchedulePage";
+import { ScheduleSettingsPage } from "./pages/schedule/ScheduleSettingsPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
@@ -518,6 +522,44 @@ const scoringJuryRoute = createRoute({
   component: JuryPage,
 });
 
+// Schedule module: the event's programme by day, its Locations and settings.
+const scheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/schedule",
+  component: ScheduleLayout,
+});
+
+// `/schedule` is the shared event picker; the pages live under the event.
+const scheduleIndexRoute = createRoute({
+  getParentRoute: () => scheduleRoute,
+  path: "/",
+  component: () => <EventPickerScreen moduleId="schedule" />,
+});
+
+const scheduleEventRoute = createRoute({
+  getParentRoute: () => scheduleRoute,
+  path: "$eventSlug",
+  component: Outlet,
+});
+
+const scheduleListRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "/",
+  component: SchedulePage,
+});
+
+const scheduleLocationsRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "locations",
+  component: LocationsPage,
+});
+
+const scheduleSettingsRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "settings",
+  component: ScheduleSettingsPage,
+});
+
 // Self-service account management (linked social accounts). Top-level; the page
 // renders its own shell and gates on auth internally.
 const accountRoute = createRoute({
@@ -757,6 +799,14 @@ const routeTree = rootRoute.addChildren([
       scoringCertificatesRoute,
       scoringSetupRoute,
       scoringJuryRoute,
+    ]),
+  ]),
+  scheduleRoute.addChildren([
+    scheduleIndexRoute,
+    scheduleEventRoute.addChildren([
+      scheduleListRoute,
+      scheduleLocationsRoute,
+      scheduleSettingsRoute,
     ]),
   ]),
   logisticsRoute.addChildren([

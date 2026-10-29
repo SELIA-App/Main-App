@@ -108,6 +108,31 @@ export const ACTION_LABELS: Record<string, string> = {
   "PATCH /registrations/:registrationId/participant-group":
     "Разпределяне на участник в отбор",
 
+  // --- Програма (Schedule) ---
+  "PATCH /events/:eventId/schedule": "Промяна на настройките на програмата",
+  "POST /events/:eventId/schedule/entries": "Създаване на запис в програмата",
+  "PATCH /events/:eventId/schedule/entries/:entryId":
+    "Редактиране на запис в програмата",
+  "POST /events/:eventId/schedule/entries/:entryId/move":
+    "Преместване на запис в програмата",
+  "POST /events/:eventId/schedule/entries/:entryId/hidden":
+    "Скриване или показване на запис в програмата",
+  "POST /events/:eventId/schedule/days/:date/hidden":
+    "Скриване или показване на ден от програмата",
+  "DELETE /events/:eventId/schedule/entries/:entryId":
+    "Премахване на запис от програмата",
+  "POST /events/:eventId/schedule/entries/:entryId/restore":
+    "Връщане на премахнат запис в програмата",
+  "DELETE /events/:eventId/schedule/entries/:entryId/purge":
+    "Окончателно изтриване на запис от програмата",
+  "PUT /events/:eventId/schedule/entries/:entryId/owners":
+    "Промяна на отговорниците на запис в програмата",
+  "POST /events/:eventId/schedule/locations": "Създаване на място в програмата",
+  "PATCH /events/:eventId/schedule/locations/:locationId":
+    "Редактиране на място в програмата",
+  "DELETE /events/:eventId/schedule/locations/:locationId":
+    "Изтриване на място от програмата",
+
   // --- Училища (Schools) ---
   "POST /schools": "Създаване на училище",
   "PATCH /schools/:id": "Редактиране на училище",
