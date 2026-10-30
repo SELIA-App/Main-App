@@ -41,6 +41,8 @@ export interface ScoringBoardParticipant {
   subcategoryName: string | null;
   turnedIn: boolean;
   turnedInAt: string | null;
+  /** The Registry recorded the arrival. */
+  attended: boolean;
   pointStep: number;
   criterionIds: string[];
   myScores: Record<string, number> | null;

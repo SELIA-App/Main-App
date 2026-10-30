@@ -4840,6 +4840,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
+                        attended: boolean;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -4981,6 +4982,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
+                        attended: boolean;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5293,6 +5295,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryName: string | null;
                     turnedIn: boolean;
                     turnedInAt: string | null;
+                    attended: boolean;
                     pointStep: number;
                     criterionIds: string[];
                     myScores: {

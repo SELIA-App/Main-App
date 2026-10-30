@@ -34,7 +34,7 @@ interface Filters {
   /** `null` once "all categories" is chosen over the single-category default. */
   categoryId?: string | null;
   subcategoryId?: string;
-  /** `yes` | `no` */
+  /** `yes` | `no` | `unarrived` (turned in, but no arrival recorded) */
   turnedIn?: string;
 }
 
@@ -86,13 +86,21 @@ export function TurnInPage() {
       (!filters.subcategoryId || r.p.subcategoryId === filters.subcategoryId),
   );
   const turnedInCount = inCategory.filter((r) => r.p.turnedInAt !== null).length;
+  const unarrivedCount = inCategory.filter(
+    (r) => r.p.turnedInAt !== null && !r.p.attended,
+  ).length;
   const tokens = (filters.search ?? "")
     .trim()
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
   const rows = inCategory.filter((r) => {
-    if (filters.turnedIn && (r.p.turnedInAt !== null) !== (filters.turnedIn === "yes")) {
+    if (filters.turnedIn === "unarrived") {
+      if (r.p.turnedInAt === null || r.p.attended) return false;
+    } else if (
+      filters.turnedIn &&
+      (r.p.turnedInAt !== null) !== (filters.turnedIn === "yes")
+    ) {
       return false;
     }
     // Every token must appear, so "иван 12" narrows.
@@ -107,12 +115,18 @@ export function TurnInPage() {
     update.mutate(
       { registrationId: r.p.registrationId, turnedIn },
       {
-        onSuccess: () =>
+        onSuccess: () => {
           toast.success(
             turnedIn
               ? "Работата е отбелязана като предадена"
               : "Отбелязването е премахнато",
-          ),
+          );
+          if (turnedIn && !r.p.attended) {
+            toast.warning(
+              `${r.p.fullName || r.p.code} не е отбелязан като пристигнал в Регистратурата. Проверете там дали е дошъл той или някой на негово място.`,
+            );
+          }
+        },
         onError: (error) =>
           toast.error(
             error instanceof Error ? error.message : "Промяната не бе запазена",
@@ -160,6 +174,26 @@ export function TurnInPage() {
           </div>
         </div>
       ),
+    },
+    {
+      id: "attended",
+      header: "ПРИСТИГНАЛ",
+      size: 140,
+      accessorFn: (r) => r.p.attended,
+      cell: ({ row }) =>
+        row.original.p.attended ? (
+          <span className="text-sm text-muted-foreground">Пристигнал</span>
+        ) : (
+          <span
+            className={
+              row.original.p.turnedInAt !== null
+                ? "text-sm font-medium text-[var(--warning)]"
+                : "text-sm text-muted-foreground"
+            }
+          >
+            Не е пристигнал
+          </span>
+        ),
     },
     {
       id: "turnedIn",
@@ -280,6 +314,18 @@ export function TurnInPage() {
               }
             >
               Предадени
+            </FilterChip>
+            <FilterChip
+              active={filters.turnedIn === "unarrived"}
+              count={unarrivedCount}
+              onClick={() =>
+                set({
+                  turnedIn:
+                    filters.turnedIn === "unarrived" ? undefined : "unarrived",
+                })
+              }
+            >
+              Предали, без пристигане
             </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Показани {rows.length} от {all.length}

@@ -52,7 +52,7 @@ const isActive = (registration: Registration) =>
  * each carrying only the field groups the caller's permissions unlock.
  * Active registrations by default; cancelled ones on request, `events:admin`
  * only. Data behind a group is loaded only when some group needs it. The
- * `attended` of the Certificates and admin groups is derived from the
+ * `attended` of the Certificates, Turn-in and admin groups is derived from the
  * Registry's arrival.
  */
 export async function listParticipantsFn(
@@ -78,9 +78,9 @@ export async function listParticipantsFn(
   const hasOperational =
     has("travel") || has("accommodation") || has("admin");
 
-  // Certificates need only the arrival, not the historical substitutions.
+  // Certificates and turn-in need only the arrival, not the historical substitutions.
   const operationalView =
-    hasOperational || has("certificates")
+    hasOperational || has("certificates") || has("turnIn")
       ? await listOperationalParticipantsFn(
           { eventId: payload.eventId },
           dependencies,
@@ -204,7 +204,10 @@ export async function listParticipantsFn(
       };
     }
     if (has("turnIn")) {
-      row.turnIn = { turnedInAt: registration.turnedInAt };
+      row.turnIn = {
+        turnedInAt: registration.turnedInAt,
+        attended: view?.logistics.arrivedAt != null,
+      };
     }
     if (has("admin")) {
       const canceller =

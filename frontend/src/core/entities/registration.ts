@@ -269,4 +269,6 @@ export interface TurnInParticipantDto {
   categoryId: string | null;
   subcategoryId: string | null;
   turnedInAt: string | null;
+  /** The Registry recorded the arrival. */
+  attended: boolean;
 }

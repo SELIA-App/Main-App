@@ -103,6 +103,8 @@ function makeDeps(opts: {
   assignments?: JuryAssignment[];
   scores?: Score[];
   categories?: Category[];
+  /** Registrations the Registry recorded as arrived. */
+  arrived?: string[];
 }) {
   const events = opts.events ?? [event("e1", -1, 8)];
   const registrations = opts.registrations ?? [];
@@ -170,6 +172,13 @@ function makeDeps(opts: {
         store.push(row);
         return row;
       },
+    },
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        (opts.arrived ?? []).map((registrationId) => ({
+          registrationId,
+          arrivedAt: NOW,
+        })),
     },
     participantDirectory: {
       ensureAllIds: async () => {},
@@ -322,6 +331,34 @@ describe("getScoringBoardFn", () => {
     });
     const board = await getScoringBoardFn(scope, juror, deps);
     expect(board.criteria.map((c) => c.id)).toEqual(["c2"]);
+  });
+
+  test("in the current phase, a juror's state counts only that phase's criteria", async () => {
+    const { deps } = makeDeps({
+      events: [{ ...event("e1", -1, 8), currentPhaseId: "p2" } as Event],
+      criteria: [criterion("c1", { phaseId: "p1" }), criterion("c2", { phaseId: "p2" })],
+      registrations: [registration("r1")],
+      assignments: [assignment("j1")],
+      scores: [score("j1", "r1", "c1", 7)],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.lockedCriterionIds).toEqual(["c1"]);
+    const [r1] = board.participants;
+    expect(r1.myScores).toEqual({ c1: 7 });
+    expect(r1.myState).toBe("todo");
+  });
+
+  test("each participant carries whether the Registry recorded the arrival", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1"), registration("r2")],
+      assignments: [assignment("j1")],
+      arrived: ["r2"],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.participants.map((p) => [p.registrationId, p.attended])).toEqual([
+      ["r1", false],
+      ["r2", true],
+    ]);
   });
 
   test("a juror opens the board outside the event's run but cannot score", async () => {

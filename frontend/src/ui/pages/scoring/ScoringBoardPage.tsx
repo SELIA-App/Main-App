@@ -319,6 +319,12 @@ export function ScoringBoardPage() {
                 ? `Потвърждавате ли, че ${participantLabel(confirmTurnIn)} е предал работата си? Действието се записва в дневника и може да бъде отменено само от бюрото за предадени работи.`
                 : null}
             </AlertDialogDescription>
+            {confirmTurnIn && !confirmTurnIn.attended && (
+              <p className="rounded-md bg-[color-mix(in_oklab,var(--warning)_14%,transparent)] px-3 py-2 text-sm">
+                Участникът не е отбелязан като пристигнал в Регистратурата.
+                Проверете там дали е дошъл той или някой на негово място.
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={markTurnedIn.isPending}>

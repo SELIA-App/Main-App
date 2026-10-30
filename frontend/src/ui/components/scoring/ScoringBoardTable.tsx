@@ -344,6 +344,14 @@ export function ScoringBoardTable({
                           <Badge variant="neutral">Не е предал</Badge>
                         ) : (
                           <>
+                            {!p.attended && (
+                              <Badge
+                                variant="warning"
+                                title="Предал е, но не е отбелязан като пристигнал в Регистратурата"
+                              >
+                                Не е пристигнал
+                              </Badge>
+                            )}
                             {p.myState && (
                               <Badge variant={STATE_VARIANT[p.myState]}>
                                 {p.capacityReached

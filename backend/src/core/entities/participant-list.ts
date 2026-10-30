@@ -182,6 +182,8 @@ export const participantCertificatesSchema = z.object({
 
 export const participantTurnInSchema = z.object({
   turnedInAt: z.date().nullable(),
+  /** Came to the competition: the Registry recorded the arrival. */
+  attended: z.boolean(),
 });
 
 export const participantAdminSchema = z.object({

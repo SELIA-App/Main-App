@@ -95,7 +95,7 @@ export interface ParticipantRowDto {
     /** Came to the competition (the Registry recorded the arrival). */
     attended: boolean;
   };
-  turnIn?: { turnedInAt: string | null };
+  turnIn?: { turnedInAt: string | null; attended: boolean };
   admin?: {
     logtoSubject: string;
     attended: boolean;

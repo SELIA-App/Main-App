@@ -7,6 +7,7 @@ import type {
   JuryAssignment,
   JuryAssignmentRepository,
   ParticipantDirectory,
+  ParticipantLogisticsRepository,
   PhaseRepository,
   Registration,
   RegistrationRepository,
@@ -43,6 +44,7 @@ interface Deps {
   registrationRepository: RegistrationRepository;
   scoreRepository: ScoreRepository;
   participantDirectory: ParticipantDirectory;
+  participantLogisticsRepository: ParticipantLogisticsRepository;
 }
 
 /** Where a juror stands on a participant: nothing, a draft, or finished. */
@@ -187,6 +189,8 @@ export interface ScoringBoardParticipant {
   subcategoryName: string | null;
   turnedIn: boolean;
   turnedInAt: Date | null;
+  /** The Registry recorded the arrival; turned in without it needs a look. */
+  attended: boolean;
   pointStep: number;
   /** The jury criteria that apply to this participant for the viewer. */
   criterionIds: string[];
@@ -361,6 +365,11 @@ export async function getScoringBoardFn(
   const scores = await deps.scoreRepository.listByRegistrationIds(
     registrations.map((r) => r.id),
   );
+  const arrived = new Set(
+    (await deps.participantLogisticsRepository.listByEvent(eventId))
+      .filter((l) => l.arrivedAt !== null)
+      .map((l) => l.registrationId),
+  );
   const scoresByReg = new Map<string, Score[]>();
   for (const s of scores) {
     scoresByReg.set(s.registrationId, [
@@ -495,6 +504,7 @@ export async function getScoringBoardFn(
           subcategoryId: registration.subcategoryId ?? null,
           turnedIn: registration.turnedInAt !== null,
           turnedInAt: registration.turnedInAt,
+          attended: arrived.has(registration.id),
           pointStep,
           criterionIds: shownCriteria.map((c) => c.id),
           myScores,
