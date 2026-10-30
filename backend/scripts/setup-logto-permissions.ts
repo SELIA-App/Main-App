@@ -52,6 +52,7 @@ const DESCRIPTIONS: Record<Permission, string> = {
   "scoring:coordinator": "Scoring coordinator: groups, boards, results, turn-in",
   "scoring:turn-in": "Turn-in desk: mark works turned in",
   "scoring:certificates": "Certificates: certificate flags",
+  "schedule:admin": "Schedule module: edit the event programme",
   "service:read-registrations": "M2M: read registrations",
   "service:read-scores": "M2M: read results",
   "service:read-accommodation": "M2M: read the participant list with travel and accommodation",
@@ -64,6 +65,7 @@ const ORGANIZER: Permission[] = [
   "accommodation:admin",
   "logistics:admin",
   "scoring:admin",
+  "schedule:admin",
 ];
 
 /** `docs/logto-setup.md` §3. */
@@ -88,6 +90,7 @@ const ROLES: {
   { name: "Координатор", type: "User", permissions: ["scoring:coordinator"] },
   { name: "Предадени работи", type: "User", permissions: ["scoring:turn-in"] },
   { name: "Сертификати", type: "User", permissions: ["scoring:certificates"] },
+  { name: "Админ програма", type: "User", permissions: ["schedule:admin"] },
   {
     name: "Service consumer",
     type: "MachineToMachine",

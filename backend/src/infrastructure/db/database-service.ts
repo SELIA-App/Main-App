@@ -105,6 +105,11 @@ const TABLES: Record<string, PgTable> = {
   participant_logistics: schema.participantLogistics,
   participant_payments: schema.participantPayments,
   audit_log: schema.auditLog,
+  schedules: schema.schedules,
+  schedule_locations: schema.scheduleLocations,
+  schedule_entries: schema.scheduleEntries,
+  schedule_entry_owners: schema.scheduleEntryOwners,
+  schedule_entry_changes: schema.scheduleEntryChanges,
 };
 
 function resolveTable(table: string): PgTable {
@@ -344,6 +349,17 @@ export function createDatabaseService(db: Executor): DatabaseService {
     async delete(table: string, id: string): Promise<void> {
       const t = resolveTable(table);
       await db.delete(t).where(eq(primaryKeyColumn(t), id));
+    },
+
+    async deleteMany(
+      table: string,
+      constraints: QueryConstraint[],
+    ): Promise<void> {
+      if (constraints.length === 0) {
+        throw new Error("deleteMany needs at least one constraint");
+      }
+      const t = resolveTable(table);
+      await db.delete(t).where(buildWhere(t, constraints));
     },
 
     async transaction<T>(

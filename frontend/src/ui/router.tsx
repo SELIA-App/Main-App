@@ -13,6 +13,7 @@ import { HomePage } from "./pages/HomePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { RegistrationDetailPage } from "./pages/RegistrationDetailPage";
+import { PortalSchedulePage } from "./pages/PortalSchedulePage";
 import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/events/EventsPage";
@@ -41,6 +42,12 @@ import { EventStatisticsPage } from "./pages/events/EventStatisticsPage";
 import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
+import { ScheduleLayout } from "./components/schedule/ScheduleLayout";
+import { MyTasksPage } from "./pages/schedule/MyTasksPage";
+import { WorkloadPage } from "./pages/schedule/WorkloadPage";
+import { LocationsPage } from "./pages/schedule/LocationsPage";
+import { SchedulePage } from "./pages/schedule/SchedulePage";
+import { ScheduleSettingsPage } from "./pages/schedule/ScheduleSettingsPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
@@ -98,6 +105,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
         /^\/accommodation(\/|$)/,
         /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
+        /^\/schedule(\/|$)/,
       ],
       forbiddenPathFallback: "/",
     },
@@ -166,6 +174,18 @@ const registrationDetailRoute = createRoute({
     }
   },
   component: RegistrationDetailPage,
+});
+
+// The participant's programme for one event (the Schedule's Portal reader).
+const portalScheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me/$eventId/schedule",
+  beforeLoad: ({ params }) => {
+    if (!UUID_REGEX.test(params.eventId)) {
+      throw redirect({ to: "/me" });
+    }
+  },
+  component: PortalSchedulePage,
 });
 
 // `/admin` was the admin console; its pages moved to the Events module
@@ -517,6 +537,56 @@ const scoringJuryRoute = createRoute({
   component: JuryPage,
 });
 
+// Schedule module: the event's programme by day, its Locations and settings.
+const scheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/schedule",
+  component: ScheduleLayout,
+});
+
+// `/schedule` is the shared event picker; the pages live under the event.
+const scheduleIndexRoute = createRoute({
+  getParentRoute: () => scheduleRoute,
+  path: "/",
+  component: () => <EventPickerScreen moduleId="schedule" />,
+});
+
+const scheduleEventRoute = createRoute({
+  getParentRoute: () => scheduleRoute,
+  path: "$eventSlug",
+  component: Outlet,
+});
+
+const scheduleListRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "/",
+  component: SchedulePage,
+});
+
+const scheduleMyTasksRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "my-tasks",
+  component: MyTasksPage,
+});
+
+const scheduleWorkloadRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "workload",
+  component: WorkloadPage,
+});
+
+const scheduleLocationsRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "locations",
+  component: LocationsPage,
+});
+
+const scheduleSettingsRoute = createRoute({
+  getParentRoute: () => scheduleEventRoute,
+  path: "settings",
+  component: ScheduleSettingsPage,
+});
+
 // Self-service account management (linked social accounts). Top-level; the page
 // renders its own shell and gates on auth internally.
 const accountRoute = createRoute({
@@ -744,6 +814,7 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   dashboardRoute,
   registrationDetailRoute,
+  portalScheduleRoute,
   accountRoute,
   linkCallbackRoute,
   scoringRoute.addChildren([
@@ -756,6 +827,16 @@ const routeTree = rootRoute.addChildren([
       scoringCertificatesRoute,
       scoringSetupRoute,
       scoringJuryRoute,
+    ]),
+  ]),
+  scheduleRoute.addChildren([
+    scheduleIndexRoute,
+    scheduleEventRoute.addChildren([
+      scheduleListRoute,
+      scheduleMyTasksRoute,
+      scheduleWorkloadRoute,
+      scheduleLocationsRoute,
+      scheduleSettingsRoute,
     ]),
   ]),
   logisticsRoute.addChildren([

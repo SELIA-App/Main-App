@@ -3,13 +3,17 @@ import {
   bigserial,
   type AnyPgColumn,
   boolean,
+  check,
+  date,
   doublePrecision,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -1163,5 +1167,191 @@ export const auditLog = pgTable(
   (table) => [
     index("audit_log_event_seq_idx").on(table.eventId, table.seq),
     index("audit_log_registration_seq_idx").on(table.registrationId, table.seq),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Schedule — the event programme (ADR 0004). One per event, edited live.
+// The CHECKs mirror the limits in `core/entities/schedule.ts`.
+// ---------------------------------------------------------------------------
+
+/** Who a schedule entry is for; an empty set means everyone. */
+export const scheduleAudience = pgEnum("schedule_audience", [
+  "students",
+  "teachers",
+  "parents",
+  "chaperones",
+  "jury",
+  "staff",
+]);
+
+export const schedules = pgTable("schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  eventId: uuid("event_id")
+    .notNull()
+    .unique()
+    .references(() => events.id, { onDelete: "cascade" }),
+  visible: boolean("visible").notNull().default(false),
+  timelineLocked: boolean("timeline_locked").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** A named place entries can happen at; renaming it renames it everywhere. */
+export const scheduleLocations = pgTable(
+  "schedule_locations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scheduleId: uuid("schedule_id")
+      .notNull()
+      .references(() => schedules.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("schedule_locations_name_unique").on(
+      table.scheduleId,
+      table.name,
+    ),
+    check(
+      "schedule_locations_name_len",
+      sql`char_length(${table.name}) between 1 and 100`,
+    ),
+  ],
+);
+
+export const scheduleEntries = pgTable(
+  "schedule_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scheduleId: uuid("schedule_id")
+      .notNull()
+      .references(() => schedules.id, { onDelete: "cascade" }),
+    /** Calendar date, `YYYY-MM-DD`. */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Wall-clock times (Europe/Sofia), no zone; null = untimed. */
+    startTime: time("start_time"),
+    endTime: time("end_time"),
+    title: text("title").notNull(),
+    // A Location in use cannot be deleted.
+    locationId: uuid("location_id").references(() => scheduleLocations.id, {
+      onDelete: "restrict",
+    }),
+    audiences: scheduleAudience("audiences")
+      .array()
+      .notNull()
+      .default(sql`'{}'::schedule_audience[]`),
+    description: text("description").notNull().default(""),
+    /** Staff-only. */
+    notes: text("notes").notNull().default(""),
+    links: text("links")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    hidden: boolean("hidden").notNull().default(false),
+    /** When the entry last became visible; null while it has never been. */
+    shownAt: timestamp("shown_at", { withTimezone: true }),
+    /** When a visible field last changed (= shownAt right after showing). */
+    changedAt: timestamp("changed_at", { withTimezone: true }),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    /** Logto subject of whoever wrote the entry last; null before it was tracked. */
+    updatedBy: text("updated_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("schedule_entries_schedule_date_idx").on(
+      table.scheduleId,
+      table.date,
+    ),
+    index("schedule_entries_location_idx").on(table.locationId),
+    check(
+      "schedule_entries_title_len",
+      sql`char_length(${table.title}) between 1 and 300`,
+    ),
+    check(
+      "schedule_entries_description_len",
+      sql`char_length(${table.description}) <= 4000`,
+    ),
+    check(
+      "schedule_entries_notes_len",
+      sql`char_length(${table.notes}) <= 4000`,
+    ),
+    check("schedule_entries_links_max", sql`cardinality(${table.links}) <= 20`),
+    check(
+      "schedule_entries_time_order",
+      sql`${table.endTime} is null or (${table.startTime} is not null and ${table.endTime} > ${table.startTime})`,
+    ),
+  ],
+);
+
+/** What a write did to an entry, for its history. */
+export const scheduleEntryChangeAction = pgEnum("schedule_entry_change_action", [
+  "created",
+  "copied",
+  "updated",
+  "moved",
+  "hidden",
+  "shown",
+  "withdrawn",
+  "restored",
+  "owners",
+]);
+
+/**
+ * One write to an entry: who, when, what, and the fields it changed. Goes with
+ * the entry when it is purged.
+ */
+export const scheduleEntryChanges = pgTable(
+  "schedule_entry_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => scheduleEntries.id, { onDelete: "cascade" }),
+    actorSubject: text("actor_subject").notNull(),
+    action: scheduleEntryChangeAction("action").notNull(),
+    /** `[{ field, from, to }]` for the fields that changed; empty otherwise. */
+    changes: jsonb("changes").notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("schedule_entry_changes_entry_idx").on(table.entryId, table.createdAt),
+  ],
+);
+
+/** An Owner (a Staff member's Logto subject) with the task they have in an entry. */
+export const scheduleEntryOwners = pgTable(
+  "schedule_entry_owners",
+  {
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => scheduleEntries.id, { onDelete: "cascade" }),
+    ownerSubject: text("owner_subject").notNull(),
+    task: text("task").notNull().default(""),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entryId, table.ownerSubject] }),
+    check(
+      "schedule_entry_owners_task_len",
+      sql`char_length(${table.task}) <= 500`,
+    ),
   ],
 );

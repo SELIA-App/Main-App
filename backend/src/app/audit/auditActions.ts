@@ -316,6 +316,42 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "PATCH /registrations/:id/certificate": { module: "scoring", object: registration },
   "POST /events/:eventId/scores/import": { module: "scoring" },
   "POST /events/:eventId/scores/ingest": { module: "scoring" },
+
+  // --- Schedule ---
+  "PATCH /events/:eventId/schedule": { module: "schedule" },
+  "POST /events/:eventId/schedule/entries": {
+    module: "schedule",
+    object: bodyName("title"),
+  },
+  "PATCH /events/:eventId/schedule/entries/:entryId": { module: "schedule" },
+  "POST /events/:eventId/schedule/entries/:entryId/move": {
+    module: "schedule",
+  },
+  "POST /events/:eventId/schedule/entries/:entryId/hidden": {
+    module: "schedule",
+  },
+  "POST /events/:eventId/schedule/days/:date/hidden": { module: "schedule" },
+  "DELETE /events/:eventId/schedule/entries/:entryId": { module: "schedule" },
+  "POST /events/:eventId/schedule/entries/:entryId/restore": {
+    module: "schedule",
+  },
+  "DELETE /events/:eventId/schedule/entries/:entryId/purge": {
+    module: "schedule",
+  },
+  "PUT /events/:eventId/schedule/entries/:entryId/owners": {
+    module: "schedule",
+  },
+  "POST /events/:eventId/schedule/locations": {
+    module: "schedule",
+    object: bodyName("name"),
+  },
+  "PATCH /events/:eventId/schedule/locations/:locationId": {
+    module: "schedule",
+  },
+  "DELETE /events/:eventId/schedule/locations/:locationId": {
+    module: "schedule",
+  },
+  "POST /events/:eventId/schedule/copy": { module: "schedule" },
 };
 
 /** The module an entry's write belongs to; null for a route no longer in the catalog. */

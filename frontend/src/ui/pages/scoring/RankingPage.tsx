@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { ScoringTabsList, ScoringTabsTrigger } from "@/ui/components/scoring/ScoringTabs";
+import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -61,13 +61,13 @@ export function RankingPage() {
       ) : (
         <>
           <Tabs value={selected.id} onValueChange={setTab}>
-            <ScoringTabsList>
+            <ModuleTabsList>
               {scored.map((c) => (
-                <ScoringTabsTrigger key={c.id} value={c.id}>
+                <ModuleTabsTrigger key={c.id} value={c.id}>
                   {c.name}
-                </ScoringTabsTrigger>
+                </ModuleTabsTrigger>
               ))}
-            </ScoringTabsList>
+            </ModuleTabsList>
           </Tabs>
 
           <CategoryRanking

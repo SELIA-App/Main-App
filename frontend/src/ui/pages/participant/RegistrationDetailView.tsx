@@ -39,6 +39,8 @@ export interface RegistrationDetailViewProps {
   cancellationAllowed?: boolean;
   sections: DetailSection[];
   back?: ReactNode;
+  /** A link to the participant's programme; omitted while it is not available. */
+  scheduleLink?: ReactNode;
   cancelling?: boolean;
   onCancel?: (reason: string) => void;
 }
@@ -51,6 +53,7 @@ export function RegistrationDetailView({
   cancellationAllowed = true,
   sections,
   back,
+  scheduleLink,
   cancelling = false,
   onCancel,
 }: RegistrationDetailViewProps) {
@@ -67,6 +70,7 @@ export function RegistrationDetailView({
         <Eyebrow>Моята регистрация</Eyebrow>
         <PageTitle className="max-w-4xl leading-tight">{eventName}</PageTitle>
         <p className="text-sm sm:text-base">Детайли за участието и статус на регистрацията.</p>
+        {scheduleLink && <div>{scheduleLink}</div>}
       </header>
 
       <div className="registration-wizard registration-detail-panel rounded-2xl border">

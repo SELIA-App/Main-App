@@ -272,24 +272,28 @@ export function createLogtoParticipantDirectory(
     }));
   }
 
-  async function fetchByScope(
-    scopeName: string,
+  async function fetchByAnyScope(
+    scopeNames: readonly string[],
   ): Promise<ParticipantProfile[]> {
-    // Roles → their scopes → the roles that grant this scope → their users.
+    // Roles → their scopes → the roles that grant any of these scopes → their users.
+    const wanted = new Set(scopeNames);
     const roles = await getAllPaged<LogtoRole>("/api/roles");
-    const granting: string[] = [];
-    for (const role of roles) {
-      const scopes = await getAllPaged<LogtoScope>(
-        `/api/roles/${encodeURIComponent(role.id)}/scopes`,
-      );
-      if (scopes.some((s) => s.name === scopeName)) granting.push(role.id);
-    }
+    const roleScopes = await Promise.all(
+      roles.map((role) =>
+        getAllPaged<LogtoScope>(`/api/roles/${encodeURIComponent(role.id)}/scopes`),
+      ),
+    );
+    const granting = roles.filter((_, i) =>
+      roleScopes[i]!.some((scope) => wanted.has(scope.name)),
+    );
 
     const byId = new Map<string, ParticipantProfile>();
-    for (const roleId of granting) {
-      const users = await getAllPaged<LogtoUser>(
-        `/api/roles/${encodeURIComponent(roleId)}/users`,
-      );
+    const roleUsers = await Promise.all(
+      granting.map((role) =>
+        getAllPaged<LogtoUser>(`/api/roles/${encodeURIComponent(role.id)}/users`),
+      ),
+    );
+    for (const users of roleUsers) {
       for (const user of users) byId.set(user.id, toProfile(user));
     }
     return [...byId.values()];
@@ -393,7 +397,13 @@ export function createLogtoParticipantDirectory(
       return profileCache.resolve(subject, () => fetchById(subject));
     },
     listByScope(scopeName: string): Promise<ParticipantProfile[]> {
-      return scopeCache.resolve(scopeName, () => fetchByScope(scopeName));
+      return scopeCache.resolve(scopeName, () => fetchByAnyScope([scopeName]));
+    },
+    listByAnyScope(scopeNames: readonly string[]): Promise<ParticipantProfile[]> {
+      const names = [...new Set(scopeNames)].sort();
+      return scopeCache.resolve(`any:${names.join(",")}`, () =>
+        fetchByAnyScope(names),
+      );
     },
     listAccounts(): Promise<DirectoryAccount[]> {
       return accountsCache.resolve("all", fetchAccounts);

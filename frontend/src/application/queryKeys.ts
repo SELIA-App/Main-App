@@ -52,7 +52,22 @@ export const qk = {
     ["events", eventId, "results", "category", categoryId] as const,
   subcategoryResults: (eventId: string, subcategoryId: string) =>
     ["events", eventId, "results", "subcategory", subcategoryId] as const,
+  schedule: (eventId: string) => ["events", eventId, "schedule"] as const,
+  scheduleStaff: (eventId: string) =>
+    ["events", eventId, "schedule", "staff"] as const,
+  scheduleEntryHistory: (eventId: string, entryId: string) =>
+    ["events", eventId, "schedule", "history", entryId] as const,
+  scheduleMyTasks: (eventId: string) =>
+    ["events", eventId, "schedule", "my-tasks"] as const,
+  scheduleWorkload: (eventId: string, date: string) =>
+    ["events", eventId, "schedule", "workload", date] as const,
+  scheduleLocations: (eventId: string) =>
+    ["events", eventId, "schedule", "locations"] as const,
+  scheduleCopySource: (eventId: string, sourceEventId: string) =>
+    ["events", eventId, "schedule", "copy-source", sourceEventId] as const,
   me: ["me"] as const,
+  portalSchedule: (eventId: string) =>
+    ["me", "events", eventId, "schedule"] as const,
   health: ["health"] as const,
   myParticipantCode: ["me", "participant-code"] as const,
   myProfile: ["me", "profile"] as const,

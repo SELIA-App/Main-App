@@ -26,6 +26,13 @@ import type {
   TravelGroupOverrideRepository,
   TravelGroupRepository,
 } from "../repositories/accommodation-repository";
+import type {
+  ScheduleEntryChangeRepository,
+  ScheduleEntryOwnerRepository,
+  ScheduleEntryRepository,
+  ScheduleLocationRepository,
+  ScheduleRepository,
+} from "../repositories/schedule-repository";
 import type { TransactionOptions } from "./database-service";
 
 /**
@@ -65,6 +72,12 @@ export interface TransactionScope {
   transportOptionGroupRepository: TransportOptionGroupRepository;
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
+  // Schedule
+  scheduleRepository: ScheduleRepository;
+  scheduleLocationRepository: ScheduleLocationRepository;
+  scheduleEntryRepository: ScheduleEntryRepository;
+  scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
 }
 
 /**

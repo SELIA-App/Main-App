@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
 
-/** Scoring's tabs: on white, the selected one filled with the module colour (`--primary`). */
-export function ScoringTabsList({ className, ...props }: ComponentProps<typeof TabsList>) {
+/** A module's tabs: on white, the selected one filled with the module colour (`--primary`). */
+export function ModuleTabsList({ className, ...props }: ComponentProps<typeof TabsList>) {
   return (
     <TabsList
       className={cn("h-auto flex-wrap justify-start border border-border bg-card", className)}
@@ -12,7 +12,7 @@ export function ScoringTabsList({ className, ...props }: ComponentProps<typeof T
   );
 }
 
-export function ScoringTabsTrigger({ className, ...props }: ComponentProps<typeof TabsTrigger>) {
+export function ModuleTabsTrigger({ className, ...props }: ComponentProps<typeof TabsTrigger>) {
   return (
     <TabsTrigger
       className={cn(

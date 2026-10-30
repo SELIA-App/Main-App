@@ -2,6 +2,7 @@ import type {
   AuditLogRepository,
   BusAssignmentRepository,
   BusRepository,
+  Clock,
   CategoryRepository,
   CriterionRepository,
   DatabaseService,
@@ -34,9 +35,17 @@ import type {
   ServiceHost,
   SubcategoryRepository,
   SubstitutionStrategy,
+  ScheduleCache,
+  ScheduleEntryChangeRepository,
+  ScheduleEntryOwnerRepository,
+  ScheduleEntryRepository,
+  ScheduleLocationRepository,
+  ScheduleRepository,
   TokenVerifier,
   UnitOfWork,
 } from "../core";
+import { systemClock } from "../core";
+import { createInMemoryScheduleCache } from "../infrastructure/cache/in-memory-schedule-cache";
 import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
@@ -79,6 +88,15 @@ export interface ServerDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantPaymentRepository: ParticipantPaymentRepository;
   auditLogRepository: AuditLogRepository;
+  scheduleRepository: ScheduleRepository;
+  scheduleLocationRepository: ScheduleLocationRepository;
+  scheduleEntryRepository: ScheduleEntryRepository;
+  scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
+  scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+  /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
+  scheduleCache: ScheduleCache;
+  /** The current time; injectable so Schedule marks are testable. */
+  clock: Clock;
   substitutionStrategy: SubstitutionStrategy;
   /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
   scoringRealtime: ScoringChangeNotifier;
@@ -179,6 +197,17 @@ export function createServerDependencies(): ServerDependencies & {
     participantLogisticsRepository,
     participantPaymentRepository,
     auditLogRepository,
+    scheduleRepository: repositoryHost.getScheduleRepository(databaseService),
+    scheduleLocationRepository:
+      repositoryHost.getScheduleLocationRepository(databaseService),
+    scheduleEntryRepository:
+      repositoryHost.getScheduleEntryRepository(databaseService),
+    scheduleEntryOwnerRepository:
+      repositoryHost.getScheduleEntryOwnerRepository(databaseService),
+    scheduleEntryChangeRepository:
+      repositoryHost.getScheduleEntryChangeRepository(databaseService),
+    scheduleCache: createInMemoryScheduleCache(),
+    clock: systemClock,
     substitutionStrategy: new StudentToStudentSubstitutionStrategy(),
     scoringRealtime: new ScoringRealtimeHub({
       juryAssignmentRepository,

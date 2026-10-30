@@ -15,3 +15,4 @@ export * from "./gateways/audit-gateway";
 export * from "./gateways/logto-notification-gateway";
 export * from "./gateways/empty-accounts-gateway";
 export * from "./gateways/system-gateway";
+export * from "./gateways/schedule-gateway";

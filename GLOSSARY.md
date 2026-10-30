@@ -97,3 +97,49 @@ _Avoid_: Team, observer
 **Payment status**:
 Whether a participant has paid a part of their fees. The parts are accommodation, transport paid in advance and transport paid on the bus; each is recorded independently.
 _Avoid_: Payment info (that is who pays and how, not whether they paid)
+
+## Schedule
+
+**Schedule**:
+The programme of one event: every Schedule entry from the registration opening until a week after the event ends. Each event has exactly one, shown in the Portal only while it is marked visible.
+_Avoid_: Program, programme (in code), timetable, agenda
+
+**Schedule entry**:
+One thing that happens on one date of the Schedule: a time, a title, a location, the audiences it is for, its owners and a description. An entry with no audience is for everyone.
+_Avoid_: Event (that is a contest), activity, slot, item
+
+**Audience**:
+Who a Schedule entry is for, one of a fixed set: students, teachers, parents, chaperones, jury and staff. Portal audiences follow one's participation role in the event's registration.
+_Avoid_: Group (that is a travel group), role (that is a Logto role)
+
+**Staff**:
+Everyone who holds at least one backoffice permission, unless that permission is only `scoring:jury`. Staff see the whole Schedule, including notes, owners and tasks.
+_Avoid_: Team, crew, admin
+
+**Owner**:
+A Staff member responsible for a Schedule entry. An entry may have several.
+_Avoid_: Responsible, host, assignee
+
+**Task**:
+What one Owner does in one Schedule entry. Seen only by Staff; each Owner sees their own under My tasks.
+_Avoid_: Note (notes belong to the entry), duty
+
+**Overlap**:
+An Owner being in two Schedule entries whose times overlap on the same date. A warning, never a block.
+_Avoid_: Conflict, double booking
+
+**Hidden entry**:
+A Schedule entry that exists but is not yet shown in the Portal or to the jury.
+_Avoid_: Draft, unpublished
+
+**Withdrawn entry**:
+A deleted Schedule entry that stays visible, struck through, until its date has passed. In the UI the action is „Отмени“ and readers see the mark „отпада“.
+_Avoid_: Cancelled, removed, deleted (in code and docs)
+
+**Entry history**:
+Every write to one Schedule entry: who, when, what kind of change, and each changed field before and after. Seen only by Staff. The latest one is shown on the entry as its last change.
+_Avoid_: Audit log (that is the general log of every write request), changelog
+
+**Location**:
+Where a Schedule entry happens, chosen only from the Schedule's own list of locations.
+_Avoid_: Venue, room (that is accommodation), place

@@ -2,11 +2,14 @@ import type {
   AccountLinkingOptions,
   ParticipantProfileDto,
   PatchParticipantProfileFields,
+  PortalSchedule,
   Principal,
 } from "../../entities";
 
 export interface MeGateway {
   getPrincipal(): Promise<Principal>;
+  /** The Portal Schedule of an event; null while it is not available to the caller (404). */
+  getPortalSchedule(eventId: string): Promise<PortalSchedule | null>;
   /** Logto profile of the caller; null if not resolvable. */
   getProfile(): Promise<ParticipantProfileDto | null>;
   /**

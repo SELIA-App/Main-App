@@ -11,6 +11,24 @@ export function useMe(enabled = true) {
   });
 }
 
+/**
+ * The Portal Schedule of an event: null while it is not announced (or the
+ * caller has no registration for the event). Refetched every 30 s when `live`, so marks and changes
+ * arrive while the page is open.
+ */
+export function usePortalSchedule(
+  eventId: string | undefined,
+  { enabled = true, live = false }: { enabled?: boolean; live?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: qk.portalSchedule(eventId ?? ""),
+    queryFn: () => gateways.me.getPortalSchedule(eventId!),
+    enabled: Boolean(eventId) && enabled,
+    refetchInterval: live ? 30_000 : false,
+    retry: false,
+  });
+}
+
 /** Logto profile (name/email/phone). Optional — degrades if unavailable. */
 export function useMyProfile(enabled = true) {
   return useQuery({
@@ -108,4 +126,49 @@ export function canAccessScoring(principal: Principal | undefined): boolean {
 /** Permanent event deletion is intentionally separate from normal admin work. */
 export function canDeleteEvents(principal: Principal | undefined): boolean {
   return has(principal, "events:delete");
+}
+
+/**
+ * Permissions that make a person Staff (every backoffice permission); mirrors
+ * `STAFF_PERMISSIONS` in `backend/src/core/permissions.ts`.
+ */
+const STAFF_SCOPES = [
+  "events:admin",
+  "events:delete",
+  "system:admin",
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+  "logistics:admin",
+  "logistics:boarding",
+  "scoring:admin",
+  "scoring:jury",
+  "scoring:coordinator",
+  "scoring:turn-in",
+  "scoring:certificates",
+  "schedule:admin",
+];
+
+/** Staff: any backoffice permission other than only `scoring:jury`. */
+export function isStaff(principal: Principal | undefined): boolean {
+  return (
+    principal?.scopes.some(
+      (scope) => scope !== "scoring:jury" && STAFF_SCOPES.includes(scope),
+    ) ?? false
+  );
+}
+
+/** A juror: `scoring:jury` and nothing that makes them Staff. */
+export function isJuror(principal: Principal | undefined): boolean {
+  return has(principal, "scoring:jury") && !isStaff(principal);
+}
+
+/** The Schedule module: Staff read it, jurors see their filtered view. */
+export function canAccessSchedule(principal: Principal | undefined): boolean {
+  return isStaff(principal) || isJuror(principal);
+}
+
+/** `schedule:admin`: edits entries, Locations and settings. */
+export function canEditSchedule(principal: Principal | undefined): boolean {
+  return has(principal, "schedule:admin");
 }

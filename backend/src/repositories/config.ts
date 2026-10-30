@@ -27,4 +27,9 @@ export enum DatabaseTable {
   PARTICIPANT_LOGISTICS = "participant_logistics",
   PARTICIPANT_PAYMENTS = "participant_payments",
   AUDIT_LOG = "audit_log",
+  SCHEDULES = "schedules",
+  SCHEDULE_LOCATIONS = "schedule_locations",
+  SCHEDULE_ENTRIES = "schedule_entries",
+  SCHEDULE_ENTRY_OWNERS = "schedule_entry_owners",
+  SCHEDULE_ENTRY_CHANGES = "schedule_entry_changes",
 }
