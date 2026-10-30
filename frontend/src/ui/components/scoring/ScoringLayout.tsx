@@ -9,6 +9,7 @@ import {
 import {
   Award,
   Gavel,
+  Medal,
   ListOrdered,
   PackageCheck,
   SlidersHorizontal,
@@ -18,6 +19,7 @@ import {
 import {
   canAccessScoring,
   canManageCertificates,
+  canWatchAllScoring,
   canManageGroups,
   canManageTurnIn,
   canViewScoringBoard,
@@ -40,6 +42,7 @@ import { useAuth } from "@/ui/hooks/useAuth";
 type ScoringPath =
   | "/scoring/$eventSlug"
   | "/scoring/$eventSlug/ranking"
+  | "/scoring/$eventSlug/awards"
   | "/scoring/$eventSlug/turn-in"
   | "/scoring/$eventSlug/groups"
   | "/scoring/$eventSlug/certificates"
@@ -64,6 +67,12 @@ const NAV: {
     label: "Класиране",
     icon: Trophy,
     visible: canViewScoringBoard,
+  },
+  {
+    to: "/scoring/$eventSlug/awards",
+    label: "Награждаване",
+    icon: Medal,
+    visible: canWatchAllScoring,
   },
   {
     to: "/scoring/$eventSlug/turn-in",

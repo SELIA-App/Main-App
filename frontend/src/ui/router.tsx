@@ -29,6 +29,7 @@ import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
 import { EventHistoryPage } from "./pages/events/EventHistoryPage";
 import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
+import { AwardsPage } from "./pages/scoring/AwardsPage";
 import { CertificatesPage } from "./pages/scoring/CertificatesPage";
 import { GroupsPage } from "./pages/scoring/GroupsPage";
 import { JuryPage } from "./pages/scoring/JuryPage";
@@ -507,6 +508,12 @@ const scoringRankingRoute = createRoute({
   component: RankingPage,
 });
 
+const scoringAwardsRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "awards",
+  component: AwardsPage,
+});
+
 const turnInRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "turn-in",
@@ -822,6 +829,7 @@ const routeTree = rootRoute.addChildren([
     scoringEventRoute.addChildren([
       scoringBoardRoute,
       scoringRankingRoute,
+      scoringAwardsRoute,
       turnInRoute,
       scoringGroupsRoute,
       scoringCertificatesRoute,
