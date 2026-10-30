@@ -103,7 +103,7 @@ URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/h
 (the former admission page, removed).
 
 The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
-shared picker, side navigation with one page per permission: `/` board, `ranking`, `awards` (admins and coordinators: per scope the Top-N, or the first 10 places, from the results endpoints, with names, grade, school and city from the participant list, and a random-order mode for calling them up), `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
+shared picker, side navigation with one page per permission: `/` board, `ranking`, `awards` (admins and coordinators: per category, or one subcategory picked from a dropdown, the Top-N, or the first 10 places, from the results endpoints, with names, grade, school and city from the participant list, and a random-order mode for calling them up), `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
 the selected event — a juror may open any event they have a jury assignment in
 (403 otherwise), an admin or coordinator any event — and returns its window
 state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the

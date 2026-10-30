@@ -19,6 +19,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/ui/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
@@ -48,9 +55,9 @@ function personOf(row: ParticipantRowDto): Person {
 }
 
 /**
- * The awards on the last day, built for a phone: per category (or each of its
- * subcategories) the Top-N, or the first 10 places, with place, name, grade,
- * school and city. „Разбъркай“ hides the places and lists the same people in a
+ * The awards on the last day, built for a phone: per category, or one of its
+ * subcategories picked from a dropdown, the Top-N or the first 10 places, with
+ * place, name, grade, school and city. „Разбъркай“ hides the places and lists the same people in a
  * random order, for calling them up on stage.
  */
 export function AwardsPage() {
@@ -141,7 +148,10 @@ export function AwardsPage() {
   );
 }
 
-/** A category is awarded per subcategory when it has any, as each is ranked on its own. */
+/** The whole category's ranking. */
+const ALL = "__all__";
+
+/** One category, or one of its subcategories picked from the dropdown. */
 function CategoryAwards({
   eventId,
   categoryId,
@@ -156,31 +166,36 @@ function CategoryAwards({
   seed: number | null;
 }) {
   const subcategories = useSubcategories(categoryId);
-  if (subcategories.isLoading) return <Skeleton className="h-64 w-full" />;
+  const [subcategoryId, setSubcategoryId] = useState(ALL);
   const list = subcategories.data ?? [];
-  if (list.length === 0) {
-    return (
+  const subcategory = list.find((s) => s.id === subcategoryId);
+
+  return (
+    <div className="space-y-3">
+      {list.length > 0 && (
+        <Select value={subcategoryId} onValueChange={setSubcategoryId}>
+          <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Цялата категория</SelectItem>
+            {list.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       <ScopeAwards
+        key={subcategory?.id ?? ALL}
         eventId={eventId}
-        categoryId={categoryId}
-        title={categoryName}
+        categoryId={subcategory ? undefined : categoryId}
+        subcategoryId={subcategory?.id}
+        title={subcategory ? `${categoryName} · ${subcategory.name}` : categoryName}
         people={people}
         seed={seed}
       />
-    );
-  }
-  return (
-    <div className="space-y-4">
-      {list.map((s) => (
-        <ScopeAwards
-          key={s.id}
-          eventId={eventId}
-          subcategoryId={s.id}
-          title={`${categoryName} · ${s.name}`}
-          people={people}
-          seed={seed}
-        />
-      ))}
     </div>
   );
 }
