@@ -29,6 +29,20 @@ export const participantLabel = (
   p: Pick<ScoringBoardParticipant, "code" | "firstName">,
 ) => (p.firstName ? `#${p.code} · ${p.firstName}` : `#${p.code}`);
 
+/** Tints for Duplicates: participants sharing a total (see `tieGroups`). */
+export const TIE_COLORS = [
+  "bg-amber-100/70 dark:bg-amber-500/15",
+  "bg-sky-100/70 dark:bg-sky-500/15",
+  "bg-violet-100/70 dark:bg-violet-500/15",
+  "bg-rose-100/70 dark:bg-rose-500/15",
+  "bg-emerald-100/70 dark:bg-emerald-500/15",
+  "bg-orange-100/70 dark:bg-orange-500/15",
+  "bg-cyan-100/70 dark:bg-cyan-500/15",
+  "bg-fuchsia-100/70 dark:bg-fuchsia-500/15",
+  "bg-lime-100/70 dark:bg-lime-500/15",
+  "bg-indigo-100/70 dark:bg-indigo-500/15",
+];
+
 /** The tie key of a total: compared after rounding to 2 places. */
 export const tieKey = (total: number) => total.toFixed(2);
 
@@ -54,7 +68,7 @@ export function tieGroups(
   return groups;
 }
 
-/** Search (code or first name), the "mine only" filter, then sort. */
+/** Search (code or first name), the "mine only" and Duplicates filters, then sort. */
 export function visibleBoardRows<
   T extends Pick<
     ScoringBoardParticipant,
@@ -65,11 +79,14 @@ export function visibleBoardRows<
   options: {
     query: string;
     mineOnly: boolean;
+    /** Only participants sharing their total with another (see `tieGroups`). */
+    duplicatesOnly?: boolean;
     sort: BoardSort;
     direction: SortDirection;
   },
 ): T[] {
   const q = options.query.trim().toLowerCase();
+  const ties = options.duplicatesOnly ? tieGroups(participants) : null;
   const factor = options.direction === "asc" ? 1 : -1;
   return participants
     .filter((p) => {
@@ -80,6 +97,7 @@ export function visibleBoardRows<
       ) {
         return false;
       }
+      if (ties && !ties.has(tieKey(p.total))) return false;
       return !options.mineOnly || (p.myState !== "finished" && !p.capacityReached);
     })
     .sort((a, b) => {

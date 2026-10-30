@@ -32,6 +32,7 @@ import {
   type BoardSort,
   type SortDirection,
   phaseLockReason,
+  TIE_COLORS,
   tieGroups,
   tieKey,
   visibleBoardRows,
@@ -47,20 +48,6 @@ const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
   draft: "warning",
   finished: "success",
 };
-
-/** Row tints for groups of participants sharing a total (see `tieGroups`). */
-const TIE_COLORS = [
-  "bg-amber-100/70 dark:bg-amber-500/15",
-  "bg-sky-100/70 dark:bg-sky-500/15",
-  "bg-violet-100/70 dark:bg-violet-500/15",
-  "bg-rose-100/70 dark:bg-rose-500/15",
-  "bg-emerald-100/70 dark:bg-emerald-500/15",
-  "bg-orange-100/70 dark:bg-orange-500/15",
-  "bg-cyan-100/70 dark:bg-cyan-500/15",
-  "bg-fuchsia-100/70 dark:bg-fuchsia-500/15",
-  "bg-lime-100/70 dark:bg-lime-500/15",
-  "bg-indigo-100/70 dark:bg-indigo-500/15",
-];
 
 const formatPoints = (value: number | null | undefined) =>
   value === null || value === undefined
@@ -105,6 +92,7 @@ export function ScoringBoardTable({
   ) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -125,8 +113,14 @@ export function ScoringBoardTable({
 
   const rows = useMemo(
     () =>
-      visibleBoardRows(board.participants, { query, mineOnly, sort, direction }),
-    [board, query, mineOnly, sort, direction],
+      visibleBoardRows(board.participants, {
+        query,
+        mineOnly,
+        duplicatesOnly,
+        sort,
+        direction,
+      }),
+    [board, query, mineOnly, duplicatesOnly, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -187,6 +181,18 @@ export function ScoringBoardTable({
             />
             <Label htmlFor="mine-only" className="text-sm font-normal">
               Само неоценени от мен
+            </Label>
+          </div>
+        )}
+        {(ties.size > 0 || duplicatesOnly) && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="duplicates-only"
+              checked={duplicatesOnly}
+              onCheckedChange={(checked) => setDuplicatesOnly(checked === true)}
+            />
+            <Label htmlFor="duplicates-only" className="text-sm font-normal">
+              Само дубликати
             </Label>
           </div>
         )}
