@@ -30,6 +30,20 @@ export function useSubmitScores(registrationId: string) {
   });
 }
 
+/** Correct the caller's own finished scores, then refresh the context and boards. */
+export function useCorrectMyScores(registrationId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (scores: ScoreInput[]) =>
+      gateways.scoring.correctMine(registrationId, scores),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) }),
+        qc.invalidateQueries({ queryKey: qk.scoringBoards }),
+      ]),
+  });
+}
+
 /** Mark the caller's scoring complete, then refresh the context. */
 export function useFinishScores(registrationId: string) {
   const qc = useQueryClient();

@@ -1,11 +1,13 @@
 /**
  * A scoring criterion. `computed` criteria are auto-scored (e.g. correctness);
- * non-computed ones need manual jury input.
+ * non-computed ones need manual jury input. `phaseId` ties it to one phase of
+ * the event (null: every phase).
  */
 export interface ScoreCriterion {
   label: string;
   maxPoints: number;
   computed: boolean;
+  phaseId: string | null;
 }
 
 export interface CategoryDto {

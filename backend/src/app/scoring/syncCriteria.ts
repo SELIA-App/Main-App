@@ -3,6 +3,7 @@ import {
   type CategoryRepository,
   type Criterion,
   type CriterionRepository,
+  type PhaseRepository,
   type ScoreCriterion,
   type ScoreRepository,
 } from "../../core";
@@ -11,29 +12,62 @@ import { CriterionHasScoresError } from "./criteriaFns";
 interface Deps {
   categoryRepository: CategoryRepository;
   criterionRepository: CriterionRepository;
+  phaseRepository: PhaseRepository;
   scoreRepository?: ScoreRepository;
 }
 
+/** A criterion names a phase that isn't one of its event's, or repeats a label + phase. */
+export class CriterionInvalidError extends DomainError {
+  readonly status = 400 as const;
+
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+/** Label + phase: the same label may appear once per phase. */
+const identity = (label: string, phaseId: string | null) =>
+  `${phaseId ?? ""}\u0000${label}`;
+
 /**
- * Criterion identity is the label within an (event, category). Renaming a label
- * is treated as remove+add (its scores are dropped by cascade); adjusting points
- * or the auto/jury flag preserves the row and its scores.
+ * Criterion identity is the label + phase within an (event, category). Renaming
+ * a label or moving it to another phase is treated as remove+add (its scores
+ * are dropped by cascade); adjusting points or the auto/jury flag preserves the
+ * row and its scores.
  */
 export async function syncCriteriaFn(
   { eventId, categoryId, criteria }: { eventId: string | null; categoryId: string; criteria: ScoreCriterion[] },
-  { criterionRepository, scoreRepository }: Deps,
+  { criterionRepository, phaseRepository, scoreRepository }: Deps,
 ): Promise<Criterion[]> {
+  const keys = criteria.map((c) => identity(c.label, c.phaseId));
+  if (new Set(keys).size !== keys.length) {
+    throw new CriterionInvalidError(
+      "Имената на критериите трябва да са различни в рамките на един етап",
+    );
+  }
+  if (criteria.some((c) => c.phaseId !== null)) {
+    const phaseIds = new Set(
+      eventId ? (await phaseRepository.listByEvent(eventId)).map((p) => p.id) : [],
+    );
+    const stray = criteria.find((c) => c.phaseId !== null && !phaseIds.has(c.phaseId));
+    if (stray) {
+      throw new CriterionInvalidError(
+        `Етапът на критерия „${stray.label}“ не е от това състезание`,
+      );
+    }
+  }
+
   const existing = await criterionRepository.listByEventCategory(
     eventId,
     categoryId,
   );
 
-  const byLabel = new Map(existing.map((c) => [c.name, c]));
-  const templateLabels = new Set(criteria.map((c) => c.label));
+  const byKey = new Map(existing.map((c) => [identity(c.name, c.phaseId), c]));
+  const templateKeys = new Set(keys);
 
-  // Upsert each template criterion (keyed by label).
+  // Upsert each template criterion (keyed by label + phase).
   for (const [index, crit] of criteria.entries()) {
-    const current = byLabel.get(crit.label);
+    const current = byKey.get(identity(crit.label, crit.phaseId));
     if (current) {
       if (
         current.maxPoints !== crit.maxPoints ||
@@ -61,7 +95,7 @@ export async function syncCriteriaFn(
         eventId,
         categoryId,
         subcategoryId: null,
-        phaseId: null,
+        phaseId: crit.phaseId,
         name: crit.label,
         maxPoints: crit.maxPoints,
         isAutomatic: crit.computed,
@@ -72,7 +106,7 @@ export async function syncCriteriaFn(
 
   // Remove criteria no longer in the template (rejects if scores exist).
   for (const criterion of existing) {
-    if (!templateLabels.has(criterion.name)) {
+    if (!templateKeys.has(identity(criterion.name, criterion.phaseId))) {
       if (scoreRepository) {
         const scores = await scoreRepository.getAll({
           constraints: [{ field: "criterionId", operator: "eq", value: criterion.id }],
@@ -100,7 +134,7 @@ export class EventCategoryNotFoundError extends DomainError {
 
 /**
  * Replaces an event category's criteria with `criteria` (in order). Rows are
- * kept by label, so scores survive a reorder or an auto/jury flip; see
+ * kept by label + phase, so scores survive a reorder or an auto/jury flip; see
  * {@link syncCriteriaFn}.
  */
 export async function setEventCategoryCriteriaFn(
@@ -108,6 +142,7 @@ export async function setEventCategoryCriteriaFn(
   dependencies: {
     categoryRepository: CategoryRepository;
     criterionRepository: CriterionRepository;
+    phaseRepository: PhaseRepository;
     scoreRepository: ScoreRepository;
   },
 ): Promise<ScoreCriterion[]> {
@@ -120,5 +155,6 @@ export async function setEventCategoryCriteriaFn(
     label: c.name,
     maxPoints: c.maxPoints,
     computed: c.isAutomatic,
+    phaseId: c.phaseId,
   }));
 }

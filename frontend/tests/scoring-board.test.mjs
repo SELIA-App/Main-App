@@ -61,6 +61,20 @@ test("'mine only' hides what I finished and what is already full", () => {
   );
 });
 
+test("'duplicates only' keeps the participants sharing a total", () => {
+  const rows = [row("1", 10), row("2", 10), row("3", 7), row("4", 0), row("5", 0)];
+  assert.deepEqual(
+    visibleBoardRows(rows, {
+      query: "",
+      mineOnly: false,
+      duplicatesOnly: true,
+      sort: "code",
+      direction: "asc",
+    }).map((r) => r.code),
+    ["1", "2"],
+  );
+});
+
 test("search params keep only known values", () => {
   assert.deepEqual(
     validateScoringSearch({ scope: "a:", sort: "total", dir: "up", mine: "true" }),

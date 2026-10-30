@@ -103,14 +103,16 @@ URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/h
 (the former admission page, removed).
 
 The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
-shared picker, side navigation with one page per permission: `/` board, `ranking`, `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
+shared picker, side navigation with one page per permission: `/` board, `ranking`, `awards` (admins and coordinators: per category, or one subcategory picked from a dropdown, the Top-N, or the first 10 places, from the results endpoints, with names, grade, school and city from the participant list, and a random-order mode for calling them up), `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
 the selected event — a juror may open any event they have a jury assignment in
 (403 otherwise), an admin or coordinator any event — and returns its window
 state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the
 tabs (a juror's assignments; every category with criteria for `scoring:admin` /
 `scoring:coordinator`). `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
-code and first name (Logto `givenName`), whether their work is turned in, the
+code and first name (Logto `givenName`), whether their work is turned in,
+whether the Registry recorded their arrival (`attended`; turned in without it
+is flagged so the desk can check for a mix-up or a Substitution), the
 caller's own scores, the jury average total and the overall total; in a
 Top-N-only phase only the qualifiers. Admins and coordinators additionally get
 per-criterion averages and every assigned or scoring juror's values; a
@@ -119,8 +121,16 @@ scopes at any time (`window` and `canScore` tell the SPA whether it is
 read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
 turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
 event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
-(`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
-keeping their draft/finished state, with `PUT
+(`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a
+juror changes their own finished values, which stay finished, with `PUT
+/registrations/:registrationId/my-scores` (`ScoresNotFinishedError` for a
+draft). While a phase is current, a juror scores and corrects only that phase's
+criteria and those of no phase; the others are locked
+(`ScoringPhaseLockedError`, 409), shown read-only in the scoring context
+(`lockedCriteria`) and listed on the board (`lockedCriterionIds`), and the
+juror's state and the examiner cap count only the open criteria
+(`app/scoring/phaseLock.ts`). Organizers correct a juror's existing values in
+any phase, keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
 Participant groups (teams) are managed per category through
@@ -523,7 +533,10 @@ criteria would drop them.
 An event category's criteria are edited only from the scoring setup
 (`PUT /events/:eventId/categories/:categoryId/criteria`, `scoring:admin`); the
 events module's `PATCH /categories/:id` leaves them unchanged unless `criteria`
-is sent (the event-type templates still send them).
+is sent (the event-type templates still send them). A criterion is identified
+by its label + phase, so the same label can appear once in each phase (e.g.
+„Граматика“ in both the essay and the test phase); template criteria have no
+phase.
 
 The placement engine itself (`app/accommodation/computePlacement.ts`) and the
 group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no

@@ -4,12 +4,14 @@ import { baseEntitySchema } from "./base";
 /**
  * A single scoring criterion. `computed` criteria are filled automatically by
  * the scoring service (e.g. correctness); non-computed ones require manual jury
- * input.
+ * input. `phaseId` ties it to one phase of the event (null: every phase); a
+ * type's template criteria have none. Label + phase identify a criterion.
  */
 export const scoreCriterionSchema = z.object({
   label: z.string().min(1),
   maxPoints: z.number().nonnegative(),
   computed: z.boolean(),
+  phaseId: z.uuid().nullable().default(null),
 });
 export type ScoreCriterion = z.infer<typeof scoreCriterionSchema>;
 

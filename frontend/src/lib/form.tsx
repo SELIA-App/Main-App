@@ -6,23 +6,13 @@ import { Combobox } from '@/ui/components/ui/combobox';
 import { BirthdayField } from '@/ui/components/BirthdayField';
 import { Input } from '@/ui/components/ui/input';
 import type { ComponentType } from 'react';
+import { FormFieldType } from './form-field-type';
 
 /**
  * Select fields with more options than this render as the virtualized,
  * searchable combobox: a plain select mounts every option and slows down.
  */
 const LONG_SELECT_OPTIONS = 50;
-
-export const FormFieldType = {
-  Group: 'group',
-  Text: 'text',
-  Date: 'date',
-  Birthday: 'birthday',
-  Select: 'select',
-  RadioCard: 'radio-card'
-} as const;
-
-export type FormFieldType = (typeof FormFieldType)[keyof typeof FormFieldType];
 
 type BaseFormField<Name = string> = {
   label?: string;

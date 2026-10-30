@@ -213,6 +213,8 @@ export const scoringBoardSchema = z.object({
   ),
   hasAutomatic: z.boolean(),
   topNRestricted: z.boolean(),
+  currentPhaseName: z.string().nullable(),
+  lockedCriterionIds: z.array(z.string()),
   participants: z.array(
     z.object({
       registrationId: z.string(),
@@ -222,6 +224,7 @@ export const scoringBoardSchema = z.object({
       subcategoryName: z.string().nullable(),
       turnedIn: z.boolean(),
       turnedInAt: z.iso.datetime().nullable(),
+      attended: z.boolean(),
       pointStep: z.number(),
       criterionIds: z.array(z.string()),
       myScores: z.record(z.string(), z.number()).nullable(),
@@ -255,6 +258,15 @@ export const scoringContextSchema = z.object({
       id: z.string(),
       name: z.string(),
       maxPoints: z.number(),
+    }),
+  ),
+  lockedCriteria: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      maxPoints: z.number(),
+      phaseName: z.string(),
+      value: z.number().nullable(),
     }),
   ),
   pointStep: z.number(),

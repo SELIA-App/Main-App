@@ -23,6 +23,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
 
 const ALL = "__all__";
 
@@ -160,6 +161,13 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const topN = new Set(data.results.topNRegistrationIds);
   const rows = orderParticipants(data.results.participants, topN);
+  // Duplicates among the official results, tinted as on the board.
+  const ties = tieGroups(data.results.ranking);
+  const tieTint = (r: ParticipantResultDto) => {
+    if (r.status !== "official") return "";
+    const group = ties.get(tieKey(r.total));
+    return group === undefined ? "" : TIE_COLORS[group % TIE_COLORS.length];
+  };
 
   if (rows.length === 0) {
     return (
@@ -200,7 +208,9 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                     : "border-b"
                 }
               >
-                <td className="px-4 py-2 tabular-nums">{r.rank ?? "—"}</td>
+                <td className={`px-4 py-2 tabular-nums ${tieTint(r)}`}>
+                  {r.rank ?? "—"}
+                </td>
                 <td className="px-4 py-2 font-mono tabular-nums">
                   #{codeOf(r.registrationId)}
                 </td>
@@ -218,7 +228,10 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 <td className="px-4 py-2 text-right tabular-nums">
                   {r.externalTotal.toFixed(2)}
                 </td>
-                <td className="px-4 py-2 text-right font-medium tabular-nums">
+                <td
+                  className={`px-4 py-2 text-right font-medium tabular-nums ${tieTint(r)}`}
+                  title={tieTint(r) ? "Дубликат: същият общ резултат като друг участник" : undefined}
+                >
                   {r.total.toFixed(2)}
                 </td>
                 <td className="px-4 py-2">

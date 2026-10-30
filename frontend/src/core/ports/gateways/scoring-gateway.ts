@@ -12,6 +12,8 @@ export interface ScoringGateway {
   submit(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** Mark the caller's scoring of this registration complete. */
   finish(registrationId: string): Promise<void>;
+  /** Correct the caller's own finished values; they stay finished. */
+  correctMine(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** The selected event's window state and the caller's tabs. */
   getOverview(eventId: string): Promise<ScoringOverview>;
   /** Every participant of one category/subcategory with scores. */

@@ -3,6 +3,7 @@ import type {
   CategoryRepository,
   CategoryWithCriteria,
   CriterionRepository,
+  PhaseRepository,
   ScoreRepository,
   UpdateCategoryBody,
 } from "../../core";
@@ -17,6 +18,7 @@ interface Payload {
 interface Dependencies {
   categoryRepository: CategoryRepository;
   criterionRepository: CriterionRepository;
+  phaseRepository: PhaseRepository;
   scoreRepository?: ScoreRepository;
 }
 
@@ -61,6 +63,6 @@ export async function updateCategoryFn(
 
   return category == null ? null : {
     ...category,
-    criteria: criteria.map(c => ({ label: c.name, maxPoints: c.maxPoints, computed: c.isAutomatic }))
+    criteria: criteria.map(c => ({ label: c.name, maxPoints: c.maxPoints, computed: c.isAutomatic, phaseId: c.phaseId }))
   };
 }

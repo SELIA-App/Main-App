@@ -223,5 +223,6 @@ export function toTurnInParticipant(row: ParticipantRowDto): TurnInParticipantDt
     categoryId: row.basics.categoryId,
     subcategoryId: row.basics.subcategoryId,
     turnedInAt: row.turnIn?.turnedInAt ?? null,
+    attended: row.turnIn?.attended ?? false,
   };
 }

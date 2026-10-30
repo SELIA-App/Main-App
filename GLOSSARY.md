@@ -92,6 +92,18 @@ _Avoid_: Judge (in UI copy), evaluator
 A scoring staff member who oversees every category's scores and ranking, arranges subcategories and participant groups and records turned-in work, but never scores.
 _Avoid_: Team, observer
 
+**Phase**:
+One round of scoring in an event (e.g. essay, test, top 10); an earlier phase narrows who goes on to the next. While a phase is current, jurors can score or correct only that phase's criteria and those that belong to no phase. Earlier phases' scores are locked for them, and only an admin can still correct them. In the UI: „Етап“.
+_Avoid_: Round, stage
+
+**Participant group**:
+Participants of one category who are turned in, scored and ranked together, as one. A category is either a group category or an individual one, never mixed. In the UI: „Група“.
+_Avoid_: Team, group (alone), travel group (that is accommodation)
+
+**Duplicate**:
+Two or more participants (or Participant groups) in one ranking with the same total. Every duplicate is marked, not only those at the Top-N cutoff, so the jury can resolve them by correcting their scores. In the UI: „Дубликати“.
+_Avoid_: Tie (in UI copy), collision
+
 ## Payment
 
 **Payment status**:

@@ -238,28 +238,29 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
   }, [entries, debouncedQuery]);
 
   // Automatic background fetching of older pages when a search query is active
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = log;
   useEffect(() => {
     if (!debouncedQuery) return;
 
     if (
-      log.hasNextPage &&
-      !log.isFetchingNextPage &&
+      hasNextPage &&
+      !isFetchingNextPage &&
       filteredEntries.length < TARGET_MATCHES_PER_QUERY &&
       autoFetchCount < MAX_AUTO_FETCH_PAGES
     ) {
       const timer = setTimeout(() => {
         setAutoFetchCount((prev) => prev + 1);
-        void log.fetchNextPage();
+        void fetchNextPage();
       }, 250);
       return () => clearTimeout(timer);
     }
   }, [
     debouncedQuery,
-    log.hasNextPage,
-    log.isFetchingNextPage,
+    hasNextPage,
+    isFetchingNextPage,
     filteredEntries.length,
     autoFetchCount,
-    log.fetchNextPage,
+    fetchNextPage,
   ]);
 
   const toggle = (id: string) =>

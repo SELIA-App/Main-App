@@ -2616,6 +2616,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 }[];
             };
@@ -2648,6 +2649,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -2745,6 +2747,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 }[];
             };
@@ -2942,6 +2945,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -3132,6 +3136,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[] | undefined;
                 };
             } & {
@@ -3152,6 +3157,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[] | undefined;
                 };
             } & {
@@ -3172,6 +3178,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -4833,6 +4840,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
+                        attended: boolean;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -4974,6 +4982,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
+                        attended: boolean;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5276,6 +5285,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 }[];
                 hasAutomatic: boolean;
                 topNRestricted: boolean;
+                currentPhaseName: string | null;
+                lockedCriterionIds: string[];
                 participants: {
                     registrationId: string;
                     code: string;
@@ -5284,6 +5295,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryName: string | null;
                     turnedIn: boolean;
                     turnedInAt: string | null;
+                    attended: boolean;
                     pointStep: number;
                     criterionIds: string[];
                     myScores: {
@@ -5451,6 +5463,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     maxPoints: number;
                 }[];
+                lockedCriteria: {
+                    id: string;
+                    name: string;
+                    maxPoints: number;
+                    phaseName: string;
+                    value: number | null;
+                }[];
                 pointStep: number;
                 maxExaminers: number;
                 myScores: {
@@ -5468,6 +5487,38 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/my-scores": {
         $get: {
             input: {
+                param: {
+                    registrationId: string;
+                };
+            };
+            output: {
+                scores: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    criterionId: string;
+                    jurySubject: string;
+                    value: number;
+                    isFinished: boolean;
+                    source: "jury" | "automatic" | "moodle";
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/my-scores": {
+        $put: {
+            input: {
+                json: {
+                    scores: {
+                        criterionId: string;
+                        value: number;
+                    }[];
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };
@@ -5762,8 +5813,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     maxPoints: number;
                     categoryId: string;
-                    subcategoryId?: string | null | undefined;
                     phaseId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
                     isAutomatic?: boolean | undefined;
                     position?: number | undefined;
                 };
@@ -5869,6 +5920,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[];
                 };
             } & {
@@ -5883,6 +5935,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     label: string;
                     maxPoints: number;
                     computed: boolean;
+                    phaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -5978,8 +6031,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 json: {
                     categoryId: string;
                     jurySubject: string;
-                    subcategoryId?: string | null | undefined;
                     phaseId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
                 };
             } & {
                 param: {

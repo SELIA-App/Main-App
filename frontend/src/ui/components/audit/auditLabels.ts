@@ -82,6 +82,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /registrations/:registrationId/scores": "Въвеждане на оценки от жури",
   "POST /registrations/:registrationId/scores/finish":
     "Приключване на оценяване от жури",
+  "PUT /registrations/:registrationId/my-scores":
+    "Корекция на собствена оценка от жури",
   "PUT /registrations/:registrationId/scores/jurors/:jurySubject":
     "Корекция на оценка от организатор",
   "POST /registrations/:registrationId/scoring/turn-in":

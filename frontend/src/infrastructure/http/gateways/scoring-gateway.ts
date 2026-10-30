@@ -25,6 +25,14 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
+    async correctMine(registrationId, scores) {
+      await unwrap(
+        api.registrations[":registrationId"]["my-scores"].$put({
+          param: { registrationId },
+          json: { scores },
+        }),
+      );
+    },
     async getOverview(eventId) {
       return await unwrap(api.scoring.overview.$get({ query: { eventId } }));
     },

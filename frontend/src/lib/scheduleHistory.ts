@@ -1,10 +1,11 @@
-import {
-  SCHEDULE_AUDIENCE_LABELS,
-  type ScheduleAudience,
-  type ScheduleEntryChangeAction,
-  type ScheduleEntryChangeField,
-  type ScheduleEntryHistoryItem,
+import type {
+  ScheduleAudience,
+  ScheduleEntryChangeAction,
+  ScheduleEntryChangeField,
+  ScheduleEntryHistoryItem,
 } from "@/core/entities";
+// A relative value import, so `node --test` can load this file without the `@/` alias.
+import { SCHEDULE_AUDIENCE_LABELS } from "../core/entities/schedule.ts";
 
 /** What a write did, as the history names it. */
 export const SCHEDULE_CHANGE_ACTION_LABELS: Record<ScheduleEntryChangeAction, string> = {

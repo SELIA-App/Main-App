@@ -13,6 +13,7 @@ import {
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
+import { splitByPhaseLock } from "./phaseLock";
 import { assertScoringWindowOpen } from "./scoringWindow";
 import { getTopNQualification } from "./topNQualification";
 
@@ -80,6 +81,24 @@ export class ScoresAlreadyFinishedError extends DomainError {
   }
 }
 
+/** Correcting is for finished scores; a draft is edited by scoring it. */
+export class ScoresNotFinishedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Можете да коригирате само приключени оценки") {
+    super(message);
+  }
+}
+
+/** The criterion belongs to a phase other than the current one (see `phaseLock`). */
+export class ScoringPhaseLockedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Оценките от друг етап са заключени. Може да ги коригира само администратор",
+  ) {
+    super(message);
+  }
+}
+
 /** The maximum number of examiners have already finished this participant. */
 export class MaxExaminersReachedError extends DomainError {
   readonly status = 409 as const;
@@ -102,7 +121,10 @@ interface Deps {
 }
 
 interface Scope {
+  /** The criteria the jury member may score now. */
   juryCriteria: Criterion[];
+  /** Assigned criteria of a phase other than the current one: read-only. */
+  lockedCriteria: Criterion[];
   pointStep: number;
   maxExaminers: number;
 }
@@ -156,6 +178,7 @@ async function resolveScope(
 
   return {
     juryCriteria,
+    lockedCriteria: [],
     pointStep: config?.pointStep ?? 0.5,
     maxExaminers: config?.maxExaminers ?? 2,
   };
@@ -201,25 +224,80 @@ async function loadScorable(
   const coversAllPhases = matchingAssignments.some(
     (assignment) => (assignment.phaseId ?? null) === null,
   );
-  if (coversAllPhases) return { registration, scope };
-
   const phaseIds = new Set(matchingAssignments.map((a) => a.phaseId));
-  return {
-    registration,
-    scope: {
-      ...scope,
-      juryCriteria: scope.juryCriteria.filter(
+  const assigned = coversAllPhases
+    ? scope.juryCriteria
+    : scope.juryCriteria.filter(
         (criterion) =>
           criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
-      ),
-    },
+      );
+  const event = await deps.eventRepository.get(registration.eventId);
+  const { editable, locked } = splitByPhaseLock(
+    assigned,
+    event?.currentPhaseId ?? null,
+  );
+  return {
+    registration,
+    scope: { ...scope, juryCriteria: editable, lockedCriteria: locked },
   };
 }
+
+/**
+ * Every item targets a criterion the jury member may score now, within its
+ * max and on the point-step grid. Throws before anything is written.
+ */
+function assertItemsValid(items: ScoreSubmitItem[], scope: Scope): void {
+  const byId = new Map(scope.juryCriteria.map((c) => [c.id, c]));
+  const lockedIds = new Set(scope.lockedCriteria.map((c) => c.id));
+  for (const item of items) {
+    if (lockedIds.has(item.criterionId)) throw new ScoringPhaseLockedError();
+    const criterion = byId.get(item.criterionId);
+    if (!criterion) {
+      throw new ScoreValidationError(
+        `Критерият ${item.criterionId} не се отнася за този участник`,
+      );
+    }
+    if (item.value < 0 || item.value > criterion.maxPoints) {
+      throw new ScoreValidationError(
+        `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
+      );
+    }
+    if (!onGrid(item.value, scope.pointStep)) {
+      throw new ScoreValidationError(
+        `Оценката за „${criterion.name}“ трябва да е кратна на ${scope.pointStep}`,
+      );
+    }
+  }
+}
+
+/** The jury member's own jury scores for a registration, by criterion. */
+async function myScoresOf(
+  registrationId: string,
+  jurySubject: string,
+  deps: Deps,
+): Promise<Map<string, Score>> {
+  return new Map(
+    (await deps.scoreRepository.listByRegistration(registrationId))
+      .filter((s) => s.jurySubject === jurySubject && s.source === "jury")
+      .map((s) => [s.criterionId, s]),
+  );
+}
+
+const finishedAll = (criteria: Criterion[], mine: Map<string, Score>) =>
+  criteria.length > 0 && criteria.every((c) => mine.get(c.id)?.isFinished);
 
 // --- Use cases ---------------------------------------------------------------
 
 export interface ScoringContext {
   criteria: { id: string; name: string; maxPoints: number }[];
+  /** Criteria of another phase: shown read-only, with why they are locked. */
+  lockedCriteria: {
+    id: string;
+    name: string;
+    maxPoints: number;
+    phaseName: string;
+    value: number | null;
+  }[];
   pointStep: number;
   maxExaminers: number;
   myScores: { criterionId: string; value: number; isFinished: boolean }[];
@@ -234,26 +312,35 @@ export async function getScoringContextFn(
   payload: { registrationId: string; jurySubject: string },
   deps: Deps,
 ): Promise<ScoringContext> {
-  const { scope } = await loadScorable(
+  const { registration, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
   );
-  const all = await deps.scoreRepository.listByRegistration(
+  const mine = await myScoresOf(
     payload.registrationId,
+    payload.jurySubject,
+    deps,
   );
-  const mine = new Map(
-    all
-      .filter(
-        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
-      )
-      .map((s) => [s.criterionId, s]),
+  const phaseNames = new Map(
+    scope.lockedCriteria.length > 0
+      ? (
+          await deps.phaseRepository.listByEvent(registration.eventId)
+        ).map((p) => [p.id, p.name])
+      : [],
   );
   return {
     criteria: scope.juryCriteria.map((c) => ({
       id: c.id,
       name: c.name,
       maxPoints: c.maxPoints,
+    })),
+    lockedCriteria: scope.lockedCriteria.map((c) => ({
+      id: c.id,
+      name: c.name,
+      maxPoints: c.maxPoints,
+      phaseName: (c.phaseId && phaseNames.get(c.phaseId)) || "",
+      value: mine.get(c.id)?.value ?? null,
     })),
     pointStep: scope.pointStep,
     maxExaminers: scope.maxExaminers,
@@ -265,9 +352,7 @@ export async function getScoringContextFn(
         isFinished: s?.isFinished ?? false,
       };
     }),
-    finishedByMe:
-      scope.juryCriteria.length > 0 &&
-      scope.juryCriteria.every((c) => mine.get(c.id)?.isFinished),
+    finishedByMe: finishedAll(scope.juryCriteria, mine),
   };
 }
 
@@ -282,7 +367,9 @@ export async function getMyScoresFn(
     deps,
   );
   const criterionIds = new Set(
-    scope.juryCriteria.map((criterion) => criterion.id),
+    [...scope.juryCriteria, ...scope.lockedCriteria].map(
+      (criterion) => criterion.id,
+    ),
   );
   const scores = await deps.scoreRepository.listByRegistration(
     payload.registrationId,
@@ -318,38 +405,10 @@ export async function submitScoresFn(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
   );
-  const byId = new Map(scope.juryCriteria.map((c) => [c.id, c]));
+  assertItemsValid(payload.items, scope);
 
-  for (const item of payload.items) {
-    const criterion = byId.get(item.criterionId);
-    if (!criterion) {
-      throw new ScoreValidationError(
-        `Критерият ${item.criterionId} не се отнася за този участник`,
-      );
-    }
-    if (item.value < 0 || item.value > criterion.maxPoints) {
-      throw new ScoreValidationError(
-        `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
-      );
-    }
-    if (!onGrid(item.value, scope.pointStep)) {
-      throw new ScoreValidationError(
-        `Оценката за „${criterion.name}“ трябва да е кратна на ${scope.pointStep}`,
-      );
-    }
-  }
-
-  const mine = new Map(
-    (await deps.scoreRepository.listByRegistration(registration.id))
-      .filter(
-        (s) => s.jurySubject === payload.jurySubject && s.source === "jury",
-      )
-      .map((s) => [s.criterionId, s]),
-  );
-  if (
-    scope.juryCriteria.length > 0 &&
-    scope.juryCriteria.every((c) => mine.get(c.id)?.isFinished)
-  ) {
+  const mine = await myScoresOf(registration.id, payload.jurySubject, deps);
+  if (finishedAll(scope.juryCriteria, mine)) {
     throw new ScoresAlreadyFinishedError();
   }
 
@@ -444,4 +503,57 @@ export async function finishScoresFn(
     );
   }
   return finished;
+}
+
+/**
+ * A jury member corrects their own finished scores for a registration, like an
+ * organizer's correction: only values they already entered, each validated as
+ * when scoring, and the scores stay finished. Only while the event runs and
+ * only in the current phase (see `phaseLock`).
+ */
+export async function correctMyScoresFn(
+  payload: {
+    registrationId: string;
+    jurySubject: string;
+    items: ScoreSubmitItem[];
+  },
+  deps: Deps,
+): Promise<{ scores: Score[]; changed: boolean }> {
+  const { registration, scope } = await loadScorable(
+    payload.registrationId,
+    payload.jurySubject,
+    deps,
+  );
+  assertScoringWindowOpen(
+    await deps.eventRepository.get(registration.eventId),
+    new Date(),
+  );
+  assertItemsValid(payload.items, scope);
+
+  const mine = await myScoresOf(registration.id, payload.jurySubject, deps);
+  if (!finishedAll(scope.juryCriteria, mine)) {
+    throw new ScoresNotFinishedError();
+  }
+
+  const scores: Score[] = [];
+  let changed = false;
+  for (const item of payload.items) {
+    const existing = mine.get(item.criterionId)!;
+    if (existing.value === item.value) {
+      scores.push(existing);
+      continue;
+    }
+    changed = true;
+    scores.push(
+      await deps.scoreRepository.upsertScore({
+        registrationId: registration.id,
+        criterionId: item.criterionId,
+        jurySubject: payload.jurySubject,
+        value: item.value,
+        isFinished: true,
+        source: "jury",
+      }),
+    );
+  }
+  return { scores, changed };
 }

@@ -64,6 +64,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           {
             categoryRepository: dependencies.categoryRepository,
             criterionRepository: dependencies.criterionRepository,
+            phaseRepository: dependencies.phaseRepository,
             scoreRepository: dependencies.scoreRepository,
           },
         );

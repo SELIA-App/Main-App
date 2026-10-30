@@ -1,4 +1,5 @@
-import { FormFieldType, type FormField, type FormFields } from './form';
+import type { FormField, FormFields } from './form';
+import { FormFieldType } from './form-field-type';
 
 /**
  * Checks the rules of the fields currently visible in a form group without

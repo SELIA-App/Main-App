@@ -41,6 +41,8 @@ export interface ScoringBoardParticipant {
   subcategoryName: string | null;
   turnedIn: boolean;
   turnedInAt: string | null;
+  /** The Registry recorded the arrival. */
+  attended: boolean;
   pointStep: number;
   criterionIds: string[];
   myScores: Record<string, number> | null;
@@ -65,6 +67,9 @@ export interface ScoringBoard {
   criteria: { id: string; name: string; maxPoints: number }[];
   hasAutomatic: boolean;
   topNRestricted: boolean;
+  currentPhaseName: string | null;
+  /** Criteria of another phase: the viewer, as a juror, can't change them. */
+  lockedCriterionIds: string[];
   participants: ScoringBoardParticipant[];
 }
 

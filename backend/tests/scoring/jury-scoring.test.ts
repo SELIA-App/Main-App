@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
+  correctMyScoresFn,
   finishScoresFn,
   getScoringContextFn,
   getMyScoresFn,
   MaxExaminersReachedError,
   ScoreNotFinishableError,
   ScoresAlreadyFinishedError,
+  ScoresNotFinishedError,
+  ScoringPhaseLockedError,
   ScoreValidationError,
   ScoringAccessError,
   submitScoresFn,
@@ -459,5 +462,89 @@ describe("jury scoring", () => {
     );
     expect(mine).toHaveLength(1);
     expect(mine[0].jurySubject).toBe("j1");
+  });
+  test("in the current phase, other phases' criteria are locked and shown read-only", async () => {
+    const { deps } = makeDeps({
+      assignments: assign("j1"),
+      currentPhase: { id: "p2", name: "Тест", order: 2, topNOnly: false } as unknown as Phase,
+      scores: [finishedScore("j1", "c1")],
+    });
+    const context = await getScoringContextFn(
+      { registrationId: "r1", jurySubject: "j1" },
+      deps,
+    );
+
+    expect(context.criteria.map((c) => c.id)).toEqual(["c2"]);
+    expect(context.lockedCriteria).toEqual([
+      { id: "c1", name: "Idea", maxPoints: 10, phaseName: "", value: 8 },
+    ]);
+    await expect(
+      submitScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 5 }],
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(ScoringPhaseLockedError);
+  });
+
+  test("a jury member corrects their own finished scores, which stay finished", async () => {
+    const { deps, store } = makeDeps({
+      assignments: assign("j1"),
+      scores: [finishedScore("j1", "c1"), finishedScore("j1", "c2")],
+    });
+    const { changed } = await correctMyScoresFn(
+      {
+        registrationId: "r1",
+        jurySubject: "j1",
+        items: [{ criterionId: "c1", value: 9.5 }],
+      },
+      deps,
+    );
+
+    expect(changed).toBe(true);
+    expect(store.find((s) => s.criterionId === "c1")).toMatchObject({
+      value: 9.5,
+      isFinished: true,
+    });
+  });
+
+  test("correcting needs finished scores, the event's run and an open phase", async () => {
+    const correct = (deps: Parameters<typeof correctMyScoresFn>[1]) =>
+      correctMyScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 5 }],
+        },
+        deps,
+      );
+    const draft = makeDeps({
+      assignments: assign("j1"),
+      scores: [{ ...finishedScore("j1", "c1"), isFinished: false }],
+    });
+    await expect(correct(draft.deps)).rejects.toBeInstanceOf(
+      ScoresNotFinishedError,
+    );
+
+    const ended = makeDeps({
+      assignments: assign("j1"),
+      scores: [finishedScore("j1", "c1"), finishedScore("j1", "c2")],
+      eventWindow: { startsAt: new Date(0), endsAt: new Date(1) },
+    });
+    await expect(correct(ended.deps)).rejects.toBeInstanceOf(
+      ScoringWindowClosedError,
+    );
+
+    const nextPhase = makeDeps({
+      assignments: assign("j1"),
+      currentPhase: { id: "p2", order: 2, topNOnly: false } as unknown as Phase,
+      scores: [finishedScore("j1", "c1"), finishedScore("j1", "c2")],
+    });
+    await expect(correct(nextPhase.deps)).rejects.toBeInstanceOf(
+      ScoringPhaseLockedError,
+    );
   });
 });

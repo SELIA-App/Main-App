@@ -115,7 +115,12 @@ export function useDeletePhase(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => gateways.scoringAdmin.deletePhase(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.phases(eventId) }),
+    // Deleting the current phase clears the event's currentPhaseId (FK set null).
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.phases(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.events }),
+      ]),
   });
 }
 

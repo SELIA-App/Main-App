@@ -306,6 +306,7 @@ interface CriterionDraft {
   label: string;
   maxPoints: string;
   computed: boolean;
+  phaseId: string | null;
 }
 
 let criterionKey = 0;
@@ -324,6 +325,7 @@ function toCriteriaDraft(criteria: ScoreCriterion[]): CriterionDraft[] {
     label: c.label,
     maxPoints: String(c.maxPoints),
     computed: c.computed,
+    phaseId: c.phaseId,
   }));
 }
 
@@ -340,6 +342,7 @@ function parseCriteria(draft: CriterionDraft[]): ScoreCriterion[] {
     label: c.label.trim(),
     maxPoints: Number(c.maxPoints),
     computed: c.computed,
+    phaseId: c.phaseId,
   }));
 }
 
@@ -350,8 +353,11 @@ function sameJson(a: unknown, b: unknown) {
 /** Why the criteria can't be saved, or null. */
 function criteriaProblem(criteria: ScoreCriterion[]): string | null {
   if (criteria.some((c) => !c.label)) return "Всеки критерий трябва да има име.";
-  if (new Set(criteria.map((c) => c.label)).size !== criteria.length) {
-    return "Имената на критериите трябва да са различни.";
+  if (
+    new Set(criteria.map((c) => `${c.phaseId ?? ""}\u0000${c.label}`)).size !==
+    criteria.length
+  ) {
+    return "Имената на критериите трябва да са различни в рамките на един етап.";
   }
   if (criteria.some((c) => !Number.isFinite(c.maxPoints) || c.maxPoints < 0)) {
     return "Максималните точки трябва да са число ≥ 0.";
@@ -370,6 +376,7 @@ function CategoryConfigRow({
 }) {
   const upsert = useUpsertScoringConfig(eventId);
   const setCriteria = useSetCategoryCriteria(eventId);
+  const phases = usePhases(eventId || undefined).data ?? [];
   const [open, setOpen] = useState(false);
   const [configDraft, setConfigDraft] = useState(() => toConfigDraft(config));
   const [criteriaDraft, setCriteriaDraft] = useState(() =>
@@ -528,8 +535,9 @@ function CategoryConfigRow({
             </p>
           ) : (
             <>
-              <div className="grid grid-cols-[minmax(0,1fr)_7rem_6rem_2rem] items-center gap-2 text-xs font-medium text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_10rem_7rem_6rem_2rem] items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span>Критерий</span>
+                <span>Етап</span>
                 <span className="text-right">Макс. точки</span>
                 <span>Автоматично</span>
                 <span />
@@ -537,7 +545,7 @@ function CategoryConfigRow({
               {criteriaDraft.map((c) => (
                 <div
                   key={c.key}
-                  className="grid grid-cols-[minmax(0,1fr)_7rem_6rem_2rem] items-center gap-2"
+                  className="grid grid-cols-[minmax(0,1fr)_10rem_7rem_6rem_2rem] items-center gap-2"
                 >
                   <Input
                     placeholder="Коректност"
@@ -545,6 +553,26 @@ function CategoryConfigRow({
                     value={c.label}
                     onChange={(e) => patchCriterion(c.key, { label: e.target.value })}
                   />
+                  <Select
+                    value={c.phaseId ?? ALL_PHASES}
+                    onValueChange={(value) =>
+                      patchCriterion(c.key, {
+                        phaseId: value === ALL_PHASES ? null : value,
+                      })
+                    }
+                  >
+                    <SelectTrigger aria-label="Етап на критерия" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_PHASES}>Всички етапи</SelectItem>
+                      {phases.map((phase) => (
+                        <SelectItem key={phase.id} value={phase.id}>
+                          {phase.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Input
                     type="number"
                     min="0"
@@ -591,7 +619,13 @@ function CategoryConfigRow({
               onClick={() =>
                 setCriteriaDraft((list) => [
                   ...list,
-                  { key: ++criterionKey, label: "", maxPoints: "0", computed: false },
+                  {
+                    key: ++criterionKey,
+                    label: "",
+                    maxPoints: "0",
+                    computed: false,
+                    phaseId: null,
+                  },
                 ])
               }
             >
@@ -602,8 +636,8 @@ function CategoryConfigRow({
             ) : (
               <p className="text-xs text-muted-foreground">
                 Автоматичните критерии се оценяват от системата, а останалите — от
-                журито. Точките на критерий с въведени оценки не могат да се
-                променят.
+                журито. Критерий с етап се оценява само в този етап. Точките на
+                критерий с въведени оценки не могат да се променят.
               </p>
             )}
           </div>
