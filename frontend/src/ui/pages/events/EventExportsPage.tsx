@@ -189,6 +189,8 @@ const PARTICIPATION_ROLE_FILTER_LABELS: Record<ParticipationRole, string> = {
 const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "code", label: "Код", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
   { id: "name", label: "Трите имена", group: "identity", groupLabel: "Основни данни", defaultSelected: true },
+  { id: "nameWithMiddleInitial", label: "Трите имена със съкратено бащино", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
+  { id: "middleInitial", label: "Съкратено бащино име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
   { id: "givenName", label: "Собствено име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
   { id: "middleName", label: "Бащино име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
   { id: "familyName", label: "Фамилно име", group: "identity", groupLabel: "Основни данни", defaultSelected: false },
@@ -308,6 +310,10 @@ function formatParticipantExportValue(
       return reg.code || fallback;
     case "name":
       return getParticipantDisplayName(p) || fallback;
+    case "nameWithMiddleInitial":
+      return [prof?.givenName, prof?.middleName?.trim() ? `${Array.from(prof.middleName.trim())[0]}.` : "", prof?.familyName].filter(Boolean).join(" ") || getParticipantDisplayName(p) || fallback;
+    case "middleInitial":
+      return prof?.middleName?.trim() ? `${Array.from(prof.middleName.trim())[0]}.` : fallback;
     case "givenName":
       return prof?.givenName ?? fallback;
     case "middleName":
