@@ -74,6 +74,7 @@ test("serialization failure retries admin status check against newly cancelled s
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,
     busAssignmentRepository: {} as never,
+    roomAssignmentRepository: {} as never,
   };
   const db = createDatabaseService(driver as never);
   await expect(

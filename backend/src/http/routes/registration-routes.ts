@@ -441,7 +441,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             "`accommodation:rooms`, `accommodation:arrivals`). Enrollment fields; " +
             "Arrival is recorded at the Registry and the certificate flags have their own write. " +
             "Setting `transportationType` to `personal` also takes the participant off " +
-            "their coach. The status has its own route; phone and e-mail are never " +
+            "their coach; setting `accommodationType` to `personal` takes them out of " +
+            "their room. The status has its own route; phone and e-mail are never " +
             "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],

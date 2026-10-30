@@ -2,6 +2,7 @@ import type {
   BusAssignmentRepository,
   Registration,
   RegistrationRepository,
+  RoomAssignmentRepository,
   TransportOptionGroupRepository,
   SetRegistrationStatus,
   UpdateRegistration,
@@ -26,14 +27,16 @@ interface Dependencies {
   registrationRepository: RegistrationRepository;
   transportOptionGroupRepository: TransportOptionGroupRepository;
   busAssignmentRepository: BusAssignmentRepository;
+  roomAssignmentRepository: RoomAssignmentRepository;
 }
 
 /**
  * Staff edit of a registration (enrollment fields). Transport
  * answers are re-validated against the event's options when touched, but staff
  * may leave required questions unanswered (they're fixing data, not registering).
- * Switching to personal transport takes the participant off their coach; run
- * inside a unit of work so that and the edit commit together.
+ * Switching to personal transport takes the participant off their coach, and
+ * switching to own accommodation takes them out of their room; run inside a
+ * unit of work so that and the edit commit together.
  */
 export async function updateRegistrationFn(
   payload: Payload,
@@ -55,6 +58,11 @@ export async function updateRegistrationFn(
   );
   if (input.transportationType === "personal") {
     await dependencies.busAssignmentRepository.deleteByRegistrations([
+      payload.id,
+    ]);
+  }
+  if (input.accommodationType === "personal") {
+    await dependencies.roomAssignmentRepository.deleteByRegistrations([
       payload.id,
     ]);
   }
