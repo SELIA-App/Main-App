@@ -1,5 +1,5 @@
 import { useLogto } from "@logto/react";
-import { useContext } from "react";
+import { useCallback, useContext } from "react";
 import { rememberPostLoginRedirect } from "@/infrastructure/auth/postLoginRedirect";
 import { AuthReadinessContext } from "./authReadiness";
 
@@ -21,10 +21,14 @@ export function useAuth() {
   const isLoading = !initialReady || (isAuthenticated && hasRefreshToken === null);
   const canUseApi = isAuthenticated && hasRefreshToken === true;
 
-  const login = (returnTo?: string) => {
-    rememberPostLoginRedirect(returnTo);
-    return signIn(`${window.location.origin}/callback`);
-  };
+  // Stable, so an effect may depend on it.
+  const login = useCallback(
+    (returnTo?: string) => {
+      rememberPostLoginRedirect(returnTo);
+      return signIn(`${window.location.origin}/callback`);
+    },
+    [signIn],
+  );
 
   const register = (returnTo?: string) => {
     rememberPostLoginRedirect(returnTo);

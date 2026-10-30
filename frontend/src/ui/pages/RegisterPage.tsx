@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCategories, useEvents } from '@/application/events';
 import { useMyRegistrations, useRegisterForEvent } from '@/application/registrations';
@@ -67,7 +67,7 @@ export function RegisterPage() {
   useEffect(() => {
     if (isAuthLoading || isAuthenticated) return;
     login();
-  }, [isAuthLoading, isAuthenticated]);
+  }, [isAuthLoading, isAuthenticated, login]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
   const existing = isAuthenticated
@@ -170,7 +170,7 @@ export function RegisterPage() {
 
 const draftKey = (eventId: string) => `selia:reg-draft:${eventId}`;
 
-export function loadDraft(eventId: string): RegistrationFormValue | null {
+function loadDraft(eventId: string): RegistrationFormValue | null {
   try {
     const raw = localStorage.getItem(draftKey(eventId));
     return raw ? JSON.parse(raw) : null;
@@ -179,19 +179,19 @@ export function loadDraft(eventId: string): RegistrationFormValue | null {
   }
 }
 
-export function saveDraft(eventId: string, values: RegistrationFormValue): void {
+function saveDraft(eventId: string, values: RegistrationFormValue): void {
   try {
     localStorage.setItem(draftKey(eventId), JSON.stringify(values));
   } catch {}
 }
 
-export function clearDraft(eventId: string): void {
+function clearDraft(eventId: string): void {
   try {
     localStorage.removeItem(draftKey(eventId));
   } catch {}
 }
 
-export function buildPayload(
+function buildPayload(
   { me, chaperone, accommodation, transport, payment }: RegistrationFormValue,
   cities: SchoolCityDto[],
   subcategories: SubcategoryDto[],
@@ -236,9 +236,10 @@ export function buildPayload(
   if (payload.transportationType !== 'personal') {
     const options = transportGroupsFor(transportOptions, transport.location);
     payload.transportationOptions = Object.fromEntries(
-      options
-        .map(option => [option.id, transport.options?.[option.id]!] as const)
-        .filter(([_, value]) => value != null)
+      options.flatMap(option => {
+        const value = transport.options?.[option.id];
+        return value == null ? [] : [[option.id, value] as const];
+      })
     );
   }
 
@@ -288,6 +289,26 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
+  const formInitialValue = useMemo(
+    (): RegistrationFormValue =>
+      loadDraft(eventId) ?? {
+        profile: { name: {} },
+        me: { shirt: {} },
+        chaperone: {},
+        accommodation: {},
+        transport: {},
+        payment: {
+          all: { invoiceDetails: {} },
+          accommodation: { invoiceDetails: {} },
+          transport: { invoiceDetails: {} }
+        }
+      },
+    [eventId]
+  );
+
+  const form = useForm({ defaultValues: formInitialValue, mode: 'onChange', reValidateMode: 'onChange' });
+  const value = useWatch({ control: form.control }) as RegistrationFormValue;
+
   useEffect(() => {
     if (profile.data == null) return;
 
@@ -312,27 +333,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
         }
       }));
     }
-  }, [profile.data]);
-
-  const formInitialValue = useMemo(
-    (): RegistrationFormValue =>
-      loadDraft(eventId) ?? {
-        profile: { name: {} },
-        me: { shirt: {} },
-        chaperone: {},
-        accommodation: {},
-        transport: {},
-        payment: {
-          all: { invoiceDetails: {} },
-          accommodation: { invoiceDetails: {} },
-          transport: { invoiceDetails: {} }
-        }
-      },
-    [eventId]
-  );
-
-  const form = useForm({ defaultValues: formInitialValue, mode: 'onChange', reValidateMode: 'onChange' });
-  const value = useWatch({ control: form.control }) as RegistrationFormValue;
+  }, [profile.data, form]);
 
   useEffect(() => {
     if (value.me?.role !== 'driver' || value.transport?.type === 'personal') return;
@@ -431,7 +432,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     const stepIndex = steps.indexOf(step);
 
     return { fields, stepLabels, steps, stepIndex };
-  }, [value, cities, schools, categories, subcategories, transportOptions.data, step]);
+  }, [value, profile.data, cities, schools, categories, subcategories, transportOptions.data, step]);
 
   const isCurrentStepValid = !isCheckingGradeGroup && areFormFieldsValid(
     fields.filter(field => field.name === step),
@@ -443,15 +444,20 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
   useEffect(() => {
     if (steps.includes(step)) return;
     setStep(steps[0]);
-  }, [step, steps.join('|')]);
+  }, [step, steps]);
 
   useEffect(() => {
     const sub = form.watch(values => saveDraft(eventId, values as RegistrationFormValue));
     return () => sub.unsubscribe();
   }, [eventId, form]);
 
-  async function loadCompanyDetails(paymentName: 'all' | 'accommodation' | 'transport') {
-    const eik = value.payment[paymentName].invoiceDetails.eik?.trim() ?? '';
+  // Takes the EIK rather than reading `value`, so it stays stable across renders
+  // and the effects below run only when an EIK changes.
+  const loadCompanyDetails = useCallback(async (
+    paymentName: 'all' | 'accommodation' | 'transport',
+    rawEik: string | undefined
+  ) => {
+    const eik = rawEik?.trim() ?? '';
     if (!COMPANY_EIK_PATTERN.test(eik) || isLoadingCompanyDetails.current === eik) return;
 
     isLoadingCompanyDetails.current = eik;
@@ -480,13 +486,17 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     } catch {}
 
     if (isLoadingCompanyDetails.current === eik) isLoadingCompanyDetails.current = null;
-  }
+  }, [form]);
 
-  useEffect(() => void loadCompanyDetails('all'), [value.payment.all.invoiceDetails.eik]);
+  const allEik = value.payment.all.invoiceDetails.eik;
+  const accommodationEik = value.payment.accommodation.invoiceDetails.eik;
+  const transportEik = value.payment.transport.invoiceDetails.eik;
 
-  useEffect(() => void loadCompanyDetails('accommodation'), [value.payment.accommodation.invoiceDetails.eik]);
+  useEffect(() => void loadCompanyDetails('all', allEik), [loadCompanyDetails, allEik]);
 
-  useEffect(() => void loadCompanyDetails('transport'), [value.payment.transport.invoiceDetails.eik]);
+  useEffect(() => void loadCompanyDetails('accommodation', accommodationEik), [loadCompanyDetails, accommodationEik]);
+
+  useEffect(() => void loadCompanyDetails('transport', transportEik), [loadCompanyDetails, transportEik]);
 
   async function next() {
     if (submittingRef.current || isCheckingGradeGroup) return;
