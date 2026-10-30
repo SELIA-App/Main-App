@@ -22,7 +22,12 @@ import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
-import { ARRIVAL_STATUS_LABELS } from "@/ui/components/accommodation/labels";
+import {
+  ACCOMMODATION_KIND_LABELS,
+  ARRIVAL_STATUS_LABELS,
+  AWAITING_PLACEMENT_LABEL,
+  placementLabel,
+} from "@/ui/components/accommodation/labels";
 import {
   canAddParticipant,
   canEditRegistrations,
@@ -35,7 +40,8 @@ import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import {
-  NO_HOTEL,
+  AWAITING_PLACEMENT,
+  OWN_ACCOMMODATION,
   applyFilters,
   countActiveFilters,
   type OpsFilters,
@@ -86,7 +92,7 @@ const HEADERS = [
   "Град",
   "Телефон",
   "Категория",
-  "Хотел",
+  "Настаняване",
   "Автобус",
   "Придружител",
   "Действия",
@@ -288,7 +294,7 @@ export function RegistryPage() {
                     "ГРАД",
                     "ТЕЛЕФОН",
                     "КАТЕГОРИЯ",
-                    "ХОТЕЛ",
+                    "НАСТАНЯВАНЕ",
                     "АВТОБУС",
                     "СТАТУС",
                   ],
@@ -304,7 +310,9 @@ export function RegistryPage() {
                     r.registration.categoryId
                       ? (categoryName.get(r.registration.categoryId) ?? "")
                       : "",
-                    r.hotel?.name ?? "",
+                    r.registration.accommodationType
+                      ? placementLabel(r.registration.accommodationType, r.hotel)
+                      : "",
                     r.bus?.name ?? "",
                     ARRIVAL_STATUS_LABELS[r.logistics.status] ?? r.logistics.status,
                   ]),
@@ -370,7 +378,8 @@ export function RegistryPage() {
               {h.name}
             </option>
           ))}
-          <option value={NO_HOTEL}>Без настаняване</option>
+          <option value={AWAITING_PLACEMENT}>{AWAITING_PLACEMENT_LABEL}</option>
+          <option value={OWN_ACCOMMODATION}>{ACCOMMODATION_KIND_LABELS.personal}</option>
         </select>
 
         <select
@@ -636,7 +645,7 @@ export function RegistryPage() {
                           )}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
-                          {p.hotel?.name ?? "—"}
+                          {placementLabel(p.registration.accommodationType, p.hotel)}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           {p.bus?.name ?? "—"}

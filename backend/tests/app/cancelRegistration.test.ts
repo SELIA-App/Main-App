@@ -20,6 +20,7 @@ import type {
   Registration,
   RegistrationForm,
   BusAssignmentRepository,
+  RoomAssignmentRepository,
   RegistrationRepository,
   TransportOptionGroupRepository,
 } from "../../src/core";
@@ -377,6 +378,7 @@ describe("registration staff edits", () => {
         { id: "reg-1", input: { diet: "vegetarian" } },
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
+          roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -396,6 +398,7 @@ describe("registration staff edits", () => {
         { id: "reg-1", input: { diet: "vegetarian" } },
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
+          roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,

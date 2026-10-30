@@ -9,6 +9,8 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import {
+  ACCOMMODATION_KIND_LABELS,
+  AWAITING_PLACEMENT_LABEL,
   CALL_STATUS_LABELS,
   DIET_LABELS,
   TRANSPORT_LABELS,
@@ -73,11 +75,26 @@ export function ParticipantCardSheet({
         ]
   ).filter(([, invoice]) => invoice !== null);
 
-  const accommodation = row?.hotel
-    ? row.room
-      ? `${row.hotel.name}, стая ${row.room.label}`
-      : row.hotel.name
-    : "—";
+  // Own accommodation wins over the travel group's hotel; organised shows
+  // where they stay on a second line, or that they await placement.
+  const accommodationType = row?.registration.accommodationType ?? null;
+  const accommodation: ReactNode =
+    accommodationType === "personal" ? (
+      ACCOMMODATION_KIND_LABELS.personal
+    ) : accommodationType === "organized" ? (
+      <>
+        <span className="block">{ACCOMMODATION_KIND_LABELS.organized}</span>
+        <span className="block text-muted-foreground">
+          {row?.hotel
+            ? row.room
+              ? `${row.hotel.name}, стая ${row.room.label}`
+              : row.hotel.name
+            : AWAITING_PLACEMENT_LABEL}
+        </span>
+      </>
+    ) : (
+      "—"
+    );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

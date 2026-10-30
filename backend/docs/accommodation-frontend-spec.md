@@ -255,21 +255,21 @@ Consumes the shared participant endpoint.
 | ИМЕ | `participant.name` (bold for non-students) |
 | ПОЛ | `participant.gender` |
 | УЧИЛИЩЕ - ГРАД | `school.name` + `school.settlement` |
-| СТАЯ | `room.label` |
 | ТЕЛЕФОН | `participant.phone` |
-| ПЛАЩАНЕ | `payment.accommodationStatus` |
+| СТАЯ | `room.label` |
+| НАСТАНЯВАНЕ | `registration.accommodationType` (select); under it `hotel.name`, or „Очаква разпределение“ when organised and `hotel === null` |
+| ПЛАЩАНЕ - НАСТАНЯВАНЕ | `payment.accommodationStatus` |
 | ТРАНСПОРТ | `registration.transportationType` |
 | ПЛАЩАНЕ - ТРАНСПОРТ | `payment.transportStatus` |
 | СТАТУС | `logistics.status` |
 | ЩЕ ДОЙДЕ? | `logistics.willAttend` |
 
-The four hotel buckets in the nav (`Beta` / `Alpha` / `Gamma` /
-`Без настаняване`) are filters on `hotel`: a specific `eventHotelId`, or
-`hotel === null` for "Без настаняване". Note that `hotel === null` covers two
-different situations — someone who wants no accommodation
-(`registration.accommodationType !== "organized"`) and someone whose group simply
-hasn't been placed yet. **Distinguish them in the UI**; conflating them hides
-unplaced groups, which is exactly what the operator needs to see.
+The nav's buckets (one per event hotel, then `Очаква разпределение` and
+`Собствено`) are filters. `hotel === null` alone covers two different
+situations, so the last two also read `registration.accommodationType`:
+`Собствено` is `personal`, `Очаква разпределение` is `organized` with
+`hotel === null`. A hotel bucket leaves out `personal` participants even when
+their group is placed there — they take no bed from us.
 
 **Triggers**
 

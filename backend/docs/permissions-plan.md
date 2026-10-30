@@ -98,7 +98,7 @@ authenticated principal".
 | `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `events:admin` |
 | `POST /registrations/:id/cancel` | `manage:registrations` | `events:admin` \| `accommodation:admin` |
 | **New** `POST /events/:eventId/participants` — staff create a participant (legacy "Добави участник"; `desk-register` on `feat/mobile-bus-boarding`); an existing account is found by exact e-mail or phone, otherwise one is created | — (self-service only) | `events:admin` \| `accommodation:admin\|rooms\|arrivals`; marking them arrived at once only `accommodation:arrivals\|admin` |
-| `PATCH /registrations/:id` — form fields | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals`. Setting `transportationType` to `personal` also takes the participant off their coach |
+| `PATCH /registrations/:id` — form fields | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals`. Setting `transportationType` to `personal` also takes the participant off their coach; `accommodationType` to `personal` takes them out of their room |
 | `PATCH /registrations/:id` — `status` | `manage:registrations` | **new** `PATCH /registrations/:id/status`: `events:admin` \| `accommodation:admin` |
 | `PATCH /registrations/:id` — `attended` | `manage:registrations` | **removed**, derived from arrival |
 | `PATCH /registrations/:id` — certificate flags | `manage:registrations` | **new** endpoint, see Scoring |

@@ -17,13 +17,17 @@ import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import { AccommodationTypeSelect } from "@/ui/components/accommodation/AccommodationTypeSelect";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { TransportTypeSelect } from "@/ui/components/accommodation/TransportTypeSelect";
 import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import {
+  ACCOMMODATION_KIND_LABELS,
   ARRIVAL_STATUS_LABELS,
+  AWAITING_PLACEMENT_LABEL,
   PAYMENT_STATUS_LABELS,
   genderLabel,
+  isAwaitingPlacement,
   paymentStatusesFor,
   roleLabel,
 } from "@/ui/components/accommodation/labels";
@@ -35,7 +39,13 @@ import {
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { NO_HOTEL, applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
+import {
+  AWAITING_PLACEMENT,
+  OWN_ACCOMMODATION,
+  applyFilters,
+  countActiveFilters,
+  type OpsFilters,
+} from "@/ui/lib/filtering";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -58,7 +68,8 @@ export function ParticipantsPage() {
   const mayWritePayment = canWritePayment(me.data, "accommodationStatus");
   const mayWriteAttendance = canWriteAttendanceIntent(me.data);
   const mayWriteCallStatus = canWriteCallStatus(me.data);
-  // Transport type is `PATCH /registrations/:id`: events:admin or a desk.
+  // Transport and accommodation type are `PATCH /registrations/:id`:
+  // events:admin or a desk.
   const mayEditRegistration = canEditRegistrations(me.data);
   // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
   // this screen's ДЕЙСТВИЯ column.
@@ -66,8 +77,8 @@ export function ParticipantsPage() {
     useParticipantActionsColumn(eventId, { withNote: true });
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
-  // on every change (not just mount), so navigating Beta -> Alpha -> Без
-  // настаняване actually re-filters each time instead of sticking to the
+  // on every change (not just mount), so navigating Beta -> Alpha ->
+  // Очаква разпределение actually re-filters each time instead of sticking to the
   // first value.
   useEffect(() => {
     setFilters((f) => ({ ...f, hotel: search.hotel }));
@@ -101,6 +112,13 @@ export function ParticipantsPage() {
       transport: chipsFor("transportAdvanceStatus"),
     };
   }, [all]);
+
+  const awaitingPlacement = useMemo(
+    () =>
+      all.filter((r) => isAwaitingPlacement(r.registration.accommodationType, r.hotel))
+        .length,
+    [all],
+  );
 
   const schools = useMemo(() => {
     const map = new Map<string, string>();
@@ -167,18 +185,32 @@ export function ParticipantsPage() {
       },
     },
     {
+      header: "ТЕЛЕФОН",
+      accessorFn: (r) => r.participant?.phone ?? null,
+      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
+    },
+    {
       header: "СТАЯ",
       accessorFn: (r) => r.room?.label ?? null,
       size: 96,
       cell: ({ row }) => row.original.room?.label ?? "—",
     },
     {
-      header: "ТЕЛЕФОН",
-      accessorFn: (r) => r.participant?.phone ?? null,
-      cell: ({ row }) => <PhoneCell phone={row.original.participant?.phone} />,
+      header: "НАСТАНЯВАНЕ",
+      accessorFn: (r) => r.registration.accommodationType,
+      size: 168,
+      cell: ({ row }) => (
+        <AccommodationTypeSelect
+          eventId={eventId}
+          registrationId={row.original.registration.id}
+          value={row.original.registration.accommodationType}
+          hotel={row.original.hotel}
+          scopeDisabled={!mayEditRegistration}
+        />
+      ),
     },
     {
-      header: "ПЛАЩАНЕ",
+      header: "ПЛАЩАНЕ - НАСТАНЯВАНЕ",
       accessorFn: (r) => r.payment.accommodationStatus,
       size: 176,
       cell: ({ row }) => (
@@ -318,7 +350,14 @@ export function ParticipantsPage() {
           <KpiChips
             className="mb-1"
             label="Настаняване"
-            chips={paymentChips.accommodation}
+            chips={[
+              {
+                count: awaitingPlacement,
+                label: AWAITING_PLACEMENT_LABEL.toLowerCase(),
+                tone: "bg-warning/15 text-warning",
+              },
+              ...paymentChips.accommodation,
+            ]}
           />
           <KpiChips label="Транспорт" chips={paymentChips.transport} />
         </div>
@@ -374,7 +413,8 @@ export function ParticipantsPage() {
               {h.name}
             </option>
           ))}
-          <option value={NO_HOTEL}>Без настаняване</option>
+          <option value={AWAITING_PLACEMENT}>{AWAITING_PLACEMENT_LABEL}</option>
+          <option value={OWN_ACCOMMODATION}>{ACCOMMODATION_KIND_LABELS.personal}</option>
         </select>
 
         <select

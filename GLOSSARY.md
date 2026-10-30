@@ -58,6 +58,18 @@ _Avoid_: Driver, conductor, bus staff
 **Travel group**:
 Participants who travel and are housed together; the unit that placement puts into rooms.
 
+**Own accommodation**:
+A participant who arranges their own stay. They take no bed from us, even when their Travel group is placed in a hotel. In the UI: „Собствено“.
+_Avoid_: No accommodation, „Без настаняване“
+
+**Organised accommodation**:
+A participant who takes a bed from us: their Travel group is placed in one of the event's hotels, then they get a room there. In the UI: „Организирано“.
+_Avoid_: Hotel accommodation
+
+**Awaiting placement**:
+A participant with Organised accommodation whose Travel group is not yet placed in a hotel. Not having a room yet is a separate matter. In the UI: „Очаква разпределение“.
+_Avoid_: Awaiting accommodation, „Очаква настаняване“, „Без настаняване“ (that is the board's column of groups not placed in a hotel)
+
 ## Event structure
 
 **Selected event**:

@@ -159,7 +159,8 @@ the new participant arrived needs `accommodation:arrivals` or
 `attended` flag the participant, the roster and the export show is derived from
 it — no route sets it. Nobody on staff can change a participant's phone or e-mail after creation — they are the
 Logto sign-in, and no staff route accepts them. Setting `transportationType` to
-`personal` also takes the participant off their coach.
+`personal` also takes the participant off their coach, and setting
+`accommodationType` to `personal` takes them out of their room.
 
 Some writes are intentionally shared, because more than one desk legitimately
 performs them: `…/attendance-intent`, `…/call-status` and `…/note` (any of

@@ -31,6 +31,7 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
     arrivals: [] as unknown[],
     payments: [] as unknown[],
     deletedAssignments: [] as string[][],
+    deletedRoomAssignments: [] as string[][],
     updates: [] as unknown[],
   };
   const scope = {
@@ -63,6 +64,11 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
     busAssignmentRepository: {
       deleteByRegistrations: async (ids: string[]) => {
         calls.deletedAssignments.push(ids);
+      },
+    },
+    roomAssignmentRepository: {
+      deleteByRegistrations: async (ids: string[]) => {
+        calls.deletedRoomAssignments.push(ids);
       },
     },
     participantLogisticsRepository: {
@@ -258,6 +264,16 @@ describe("PATCH /registrations/:id", () => {
     const other = setup(["accommodation:rooms"]);
     await patch(other.app, "", { transportationType: "organized_sofia" });
     expect(other.calls.deletedAssignments).toEqual([]);
+  });
+
+  test("switching to own accommodation takes the participant out of their room", async () => {
+    const { app, calls } = setup(["accommodation:rooms"]);
+    expect((await patch(app, "", { accommodationType: "personal" })).status).toBe(200);
+    expect(calls.deletedRoomAssignments).toEqual([[REGISTRATION_ID]]);
+    expect(calls.updates).toEqual([{ accommodationType: "personal" }]);
+    const other = setup(["accommodation:rooms"]);
+    await patch(other.app, "", { accommodationType: "organized" });
+    expect(other.calls.deletedRoomAssignments).toEqual([]);
   });
 });
 
