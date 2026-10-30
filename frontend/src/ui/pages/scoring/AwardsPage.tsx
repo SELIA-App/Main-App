@@ -10,7 +10,6 @@ import {
 } from "@/application/scoringResults";
 import type { ParticipantRowDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Button } from "@/ui/components/ui/button";
 import {
   Card,
@@ -27,7 +26,6 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { awardees, shuffled } from "@/ui/lib/awards";
 
@@ -65,7 +63,7 @@ export function AwardsPage() {
   const { eventId } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const participants = useParticipantRows(eventId || undefined);
-  const [tab, setTab] = useState<string>();
+  const [categoryId, setCategoryId] = useState<string>();
   // Null: by place. Otherwise the seed of the current random order.
   const [seed, setSeed] = useState<number | null>(null);
 
@@ -77,7 +75,7 @@ export function AwardsPage() {
     [participants.data],
   );
   const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
-  const selected = scored.find((c) => c.id === tab) ?? scored[0];
+  const selected = scored.find((c) => c.id === categoryId) ?? scored[0];
 
   if (!me.isLoading && !canWatchAllScoring(me.data)) {
     return (
@@ -125,15 +123,19 @@ export function AwardsPage() {
         </Card>
       ) : (
         <>
-          <Tabs value={selected.id} onValueChange={setTab}>
-            <ModuleTabsList>
+          {/* A dropdown rather than tabs: many categories wrap into rows on a phone. */}
+          <Select value={selected.id} onValueChange={setCategoryId}>
+            <SelectTrigger className="w-full bg-card sm:w-72" aria-label="Категория">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
               {scored.map((c) => (
-                <ModuleTabsTrigger key={c.id} value={c.id}>
+                <SelectItem key={c.id} value={c.id}>
                   {c.name}
-                </ModuleTabsTrigger>
+                </SelectItem>
               ))}
-            </ModuleTabsList>
-          </Tabs>
+            </SelectContent>
+          </Select>
           <CategoryAwards
             key={selected.id}
             eventId={eventId}
