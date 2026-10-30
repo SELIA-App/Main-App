@@ -2616,6 +2616,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 }[];
             };
@@ -2648,6 +2649,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -2745,6 +2747,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 }[];
             };
@@ -2942,6 +2945,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -3132,6 +3136,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[] | undefined;
                 };
             } & {
@@ -3152,6 +3157,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[] | undefined;
                 };
             } & {
@@ -3172,6 +3178,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId: string | null;
                     }[];
                 };
             };
@@ -5762,8 +5769,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     maxPoints: number;
                     categoryId: string;
-                    subcategoryId?: string | null | undefined;
                     phaseId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
                     isAutomatic?: boolean | undefined;
                     position?: number | undefined;
                 };
@@ -5869,6 +5876,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         label: string;
                         maxPoints: number;
                         computed: boolean;
+                        phaseId?: string | null | undefined;
                     }[];
                 };
             } & {
@@ -5883,6 +5891,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     label: string;
                     maxPoints: number;
                     computed: boolean;
+                    phaseId: string | null;
                 }[];
             };
             outputFormat: "json";
@@ -5978,8 +5987,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 json: {
                     categoryId: string;
                     jurySubject: string;
-                    subcategoryId?: string | null | undefined;
                     phaseId?: string | null | undefined;
+                    subcategoryId?: string | null | undefined;
                 };
             } & {
                 param: {

@@ -91,8 +91,14 @@ export function CategoryFormDialog({
 
   function onSubmit(values: FormValues) {
     const parsed = schema.parse(values);
-    // An event's criteria belong to the scoring setup; only templates carry them here.
-    const input = isEvent ? { name: parsed.name } : parsed;
+    // An event's criteria belong to the scoring setup; only templates carry them
+    // here, and a template's criteria have no phase.
+    const input = isEvent
+      ? { name: parsed.name }
+      : {
+          ...parsed,
+          criteria: parsed.criteria.map((c) => ({ ...c, phaseId: null })),
+        };
     const onDone = () => {
       toast.success(editing ? "Категорията е обновена" : "Категорията е създадена");
       onOpenChange(false);

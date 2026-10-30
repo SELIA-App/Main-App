@@ -523,7 +523,10 @@ criteria would drop them.
 An event category's criteria are edited only from the scoring setup
 (`PUT /events/:eventId/categories/:categoryId/criteria`, `scoring:admin`); the
 events module's `PATCH /categories/:id` leaves them unchanged unless `criteria`
-is sent (the event-type templates still send them).
+is sent (the event-type templates still send them). A criterion is identified
+by its label + phase, so the same label can appear once in each phase (e.g.
+„Граматика“ in both the essay and the test phase); template criteria have no
+phase.
 
 The placement engine itself (`app/accommodation/computePlacement.ts`) and the
 group-membership rule (`resolveGroupMembership.ts`) are **pure functions with no

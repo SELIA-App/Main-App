@@ -374,7 +374,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Replace a category's criteria",
-          description: `Sets the category's criteria in the given order. Criteria are kept by label, so their scores survive a reorder; changing the points of, or removing, a scored criterion is rejected. ${adminScope}`,
+          description: `Sets the category's criteria in the given order. Each criterion may be tied to one of the event's phases (phaseId; null: every phase). Criteria are kept by label + phase, so their scores survive a reorder; a repeated label + phase or a phase from another event is a 400; changing the points of, or removing, a scored criterion is rejected. ${adminScope}`,
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),

@@ -17,7 +17,8 @@ export async function loadCriteriaForCategoriesFn(
     criteria: criteria.filter(crit => crit.categoryId === category.id).map(crit => ({
       label: crit.name,
       maxPoints: crit.maxPoints,
-      computed: crit.isAutomatic
+      computed: crit.isAutomatic,
+      phaseId: crit.phaseId
     }))
   }));
 }
