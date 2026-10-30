@@ -54,7 +54,7 @@ import { PreviewPage } from "./pages/PreviewPage";
 import { AccommodationLayout } from "./components/accommodation/AccommodationLayout";
 import { EventPickerScreen } from "./components/EventPickerScreen";
 import { ModuleEventPickerPage } from "./pages/ModuleEventPickerPage";
-import { canSeeAccommodation } from "./components/accommodation/scopes";
+import { AccommodationEventPickerPage } from "./pages/accommodation/AccommodationEventPickerPage";
 import { HomePage as AccommodationHomePage } from "./pages/accommodation/HomePage";
 import { HotelsGroupsPage } from "./pages/accommodation/HotelsGroupsPage";
 import { RoomManagerPage } from "./pages/accommodation/RoomManagerPage";
@@ -642,16 +642,7 @@ const accommodationRoute = createRoute({
 const accommodationIndexRoute = createRoute({
   getParentRoute: () => accommodationRoute,
   path: "/",
-  component: function AccommodationEventPicker() {
-    const { pick } = accommodationIndexRoute.useSearch();
-    return (
-      <ModuleEventPickerPage
-        moduleId="accommodation"
-        canEnter={canSeeAccommodation}
-        forcePick={pick}
-      />
-    );
-  },
+  component: AccommodationEventPickerPage,
   validateSearch: (search: Record<string, unknown>): { pick?: boolean } => ({
     pick: search.pick === true || search.pick === "true" ? true : undefined,
   }),
