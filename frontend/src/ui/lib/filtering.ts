@@ -1,9 +1,10 @@
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { isAwaitingPlacement } from "@/ui/components/accommodation/labels";
 import { parseReplacementFromNote } from "./participantReplacement";
 
 export interface OpsFilters {
   search?: string;
-  /** `eventHotelId`, or the sentinel `"none"` for Без настаняване. */
+  /** `eventHotelId`, or one of the sentinels `OWN_ACCOMMODATION` / `AWAITING_PLACEMENT`. */
   hotel?: string;
   busId?: string;
   /** `"boarded" | "not_boarded"` */
@@ -18,8 +19,10 @@ export interface OpsFilters {
   onlySubstituted?: boolean;
 }
 
-/** Sentinel used by the hotel filter for "Без настаняване" (`hotel === null`). */
-export const NO_HOTEL = "none";
+/** Hotel-filter sentinel for own accommodation („Собствено“). */
+export const OWN_ACCOMMODATION = "own";
+/** Hotel-filter sentinel for organised accommodation with no hotel yet („Очаква разпределение“). */
+export const AWAITING_PLACEMENT = "awaiting";
 
 /**
  * How many select-style filters currently hold a value.
@@ -128,9 +131,12 @@ export function applyFilters(
     }
 
     if (filters.hotel) {
-      if (filters.hotel === NO_HOTEL) {
-        if (row.hotel !== null) return false;
-      } else if (row.hotel?.eventHotelId !== filters.hotel) {
+      const type = row.registration.accommodationType;
+      if (filters.hotel === OWN_ACCOMMODATION) {
+        if (type !== "personal") return false;
+      } else if (filters.hotel === AWAITING_PLACEMENT) {
+        if (!isAwaitingPlacement(type, row.hotel)) return false;
+      } else if (type === "personal" || row.hotel?.eventHotelId !== filters.hotel) {
         return false;
       }
     }

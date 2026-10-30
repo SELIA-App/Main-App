@@ -31,7 +31,8 @@ import {
   canManageRooms,
   canSeeAccommodation,
 } from "./scopes";
-import { NO_HOTEL } from "@/ui/lib/filtering";
+import { AWAITING_PLACEMENT, OWN_ACCOMMODATION } from "@/ui/lib/filtering";
+import { ACCOMMODATION_KIND_LABELS, AWAITING_PLACEMENT_LABEL } from "./labels";
 
 interface NavTarget {
   label: string;
@@ -238,7 +239,8 @@ export function AccommodationLayout() {
 
   const hotelItems = [
     ...(hotels.data ?? []).map((h) => ({ id: h.id, name: h.name })),
-    { id: NO_HOTEL, name: "Без настаняване" },
+    { id: AWAITING_PLACEMENT, name: AWAITING_PLACEMENT_LABEL },
+    { id: OWN_ACCOMMODATION, name: ACCOMMODATION_KIND_LABELS.personal },
   ];
 
   /**

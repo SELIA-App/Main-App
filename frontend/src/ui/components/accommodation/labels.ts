@@ -245,6 +245,40 @@ export function accommodationLabel(value: string | null): string {
     : "—";
 }
 
+/** The two kinds of stay, as the НАСТАНЯВАНЕ select and the participant card name them. */
+export const ACCOMMODATION_KIND_LABELS: Record<AccommodationType, string> = {
+  personal: "Собствено",
+  organized: "Организирано",
+};
+
+/** Organised accommodation whose travel group is not in a hotel yet. */
+export const AWAITING_PLACEMENT_LABEL = "Очаква разпределение";
+
+/**
+ * Organised accommodation and no hotel yet. The hotel comes from the travel
+ * group, so it alone cannot tell this apart from own accommodation.
+ */
+export function isAwaitingPlacement(
+  accommodationType: string | null,
+  hotel: { name: string } | null,
+): boolean {
+  return accommodationType === "organized" && hotel === null;
+}
+
+/**
+ * Where a participant stays, in one cell: `Собствено`, the hotel's name, or
+ * `Очаква разпределение`. Own accommodation wins over the group's hotel —
+ * such a participant takes no bed from us.
+ */
+export function placementLabel(
+  accommodationType: string | null,
+  hotel: { name: string } | null,
+): string {
+  if (accommodationType === "personal") return ACCOMMODATION_KIND_LABELS.personal;
+  if (accommodationType === "organized") return hotel?.name ?? AWAITING_PLACEMENT_LABEL;
+  return "—";
+}
+
 /**
  * Staff-facing diet labels for the participant card/edit sheet (Task 19) —
  * deliberately distinct wording from the participant-facing `DIET_LABELS` in
