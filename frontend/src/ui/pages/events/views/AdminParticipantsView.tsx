@@ -57,11 +57,13 @@ import {
 } from "@/ui/components/ui/select";
 import {
   ARRIVAL_STATUS_LABELS,
+  ACCOMMODATION_KIND_LABELS,
   CALL_STATUS_LABELS,
   GENDER_LABELS,
   PAYMENT_STATUS_LABELS,
   PAYER_LABELS,
   TRANSACTION_LABELS,
+  placementLabel,
 } from "@/ui/components/accommodation/labels";
 import {
   canManageArrivals,
@@ -93,7 +95,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 export type ScoreState = "assignable" | "unassigned" | "no-category";
 
 type RosterSort = "code" | "name" | "category" | "school";
-const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
+const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
 
 export interface AdminParticipant {
   id: string;
@@ -348,7 +350,7 @@ export function AdminParticipantsView({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <div className="min-w-[68rem]">
+              <div className="min-w-[74rem]">
               <div className={cn("grid gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground", ROSTER_COLUMNS)} aria-hidden="true">
                 <span>Участник · статус</span>
                 <span>Роля</span>
@@ -356,6 +358,7 @@ export function AdminParticipantsView({
                 <span>Училище</span>
                 <span>Град</span>
                 <span>Транспорт</span>
+                <span>Настаняване</span>
                 <span>Качен в автобуса</span>
                 <span>Дошъл на място</span>
                 <span>Предал работа</span>
@@ -370,6 +373,11 @@ export function AdminParticipantsView({
                 const bus = p.operational?.bus?.name ?? (p.operational && organized
                   ? "Не е назначен"
                   : p.registration?.transportationType === "personal" ? "Личен транспорт" : "—");
+                // Without the operational row there is no hotel to show, only the kind of stay.
+                const accommodationType = p.registration?.accommodationType ?? null;
+                const accommodation = p.operational
+                  ? placementLabel(accommodationType, p.operational.hotel)
+                  : accommodationType ? ACCOMMODATION_KIND_LABELS[accommodationType] : "—";
                 return <li key={p.id} className="odd:bg-muted/15">
                   <button
                     type="button"
@@ -377,7 +385,7 @@ export function AdminParticipantsView({
                       selectedRowRef.current = event.currentTarget;
                       onSelect(p.id);
                     }}
-                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
+                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, настаняване ${accommodation}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
                     className={cn(
                       "w-full border-b px-4 py-3 text-left transition-colors last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
@@ -394,6 +402,7 @@ export function AdminParticipantsView({
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined} data-ph-mask>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined} data-ph-mask>{city ?? "—"}</span>
                       <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
+                      <span className="break-words text-sm leading-snug" title={accommodation}>{accommodation}</span>
                       <RosterFact value={boarding} />
                       <RosterFact value={arrival} />
                       <RosterFact value={work} />
