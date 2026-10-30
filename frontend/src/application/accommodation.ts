@@ -10,7 +10,7 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
-import type { TransportationType } from "@/core/entities";
+import type { AccommodationType, TransportationType } from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
@@ -394,6 +394,36 @@ export function useSetTransportationType(eventId: string) {
           transportationType: registration.transportationType,
         },
         bus: registration.transportationType === "personal" ? null : row.bus,
+      }));
+      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+    },
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * The НАСТАНЯВАНЕ select on Участници. Own accommodation takes the participant
+ * out of their room server-side, so the cached row drops it too; the hotel
+ * comes from the travel group and stays.
+ */
+export function useSetAccommodationType(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      accommodationType: AccommodationType | null;
+    }) =>
+      gateways.registrations.adminUpdate(vars.registrationId, {
+        accommodationType: vars.accommodationType,
+      }),
+    onSuccess: (registration) => {
+      patchRow(qc, eventId, registration.id, (row) => ({
+        ...row,
+        registration: {
+          ...row.registration,
+          accommodationType: registration.accommodationType,
+        },
+        room: registration.accommodationType === "personal" ? null : row.room,
       }));
       qc.invalidateQueries({ queryKey: qk.participants(eventId) });
     },
