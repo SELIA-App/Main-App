@@ -6,7 +6,12 @@ import { TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
 export function ModuleTabsList({ className, ...props }: ComponentProps<typeof TabsList>) {
   return (
     <TabsList
-      className={cn("h-auto flex-wrap justify-start border border-border bg-card", className)}
+      // The base list fixes its height on a horizontal Tabs (`…/tabs:h-9`), so
+      // wrapped rows on a narrow screen would spill over what follows.
+      className={cn(
+        "h-auto flex-wrap justify-start border border-border bg-card group-data-[orientation=horizontal]/tabs:h-auto",
+        className,
+      )}
       {...props}
     />
   );
