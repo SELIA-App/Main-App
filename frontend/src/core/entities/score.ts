@@ -12,9 +12,16 @@ export interface MyScoreDto {
   isFinished: boolean;
 }
 
+/** A criterion of another phase: read-only for the jury member. */
+export interface LockedCriterionDto extends ScoringCriterionDto {
+  phaseName: string;
+  value: number | null;
+}
+
 /** Everything a jury member needs to score one participant. */
 export interface ScoringContextDto {
   criteria: ScoringCriterionDto[];
+  lockedCriteria: LockedCriterionDto[];
   pointStep: number;
   maxExaminers: number;
   myScores: MyScoreDto[];

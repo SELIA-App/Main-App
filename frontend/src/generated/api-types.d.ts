@@ -5283,6 +5283,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 }[];
                 hasAutomatic: boolean;
                 topNRestricted: boolean;
+                currentPhaseName: string | null;
+                lockedCriterionIds: string[];
                 participants: {
                     registrationId: string;
                     code: string;
@@ -5458,6 +5460,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     maxPoints: number;
                 }[];
+                lockedCriteria: {
+                    id: string;
+                    name: string;
+                    maxPoints: number;
+                    phaseName: string;
+                    value: number | null;
+                }[];
                 pointStep: number;
                 maxExaminers: number;
                 myScores: {
@@ -5475,6 +5484,38 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/my-scores": {
         $get: {
             input: {
+                param: {
+                    registrationId: string;
+                };
+            };
+            output: {
+                scores: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    criterionId: string;
+                    jurySubject: string;
+                    value: number;
+                    isFinished: boolean;
+                    source: "jury" | "automatic" | "moodle";
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/registrations/:registrationId/my-scores": {
+        $put: {
+            input: {
+                json: {
+                    scores: {
+                        criterionId: string;
+                        value: number;
+                    }[];
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };

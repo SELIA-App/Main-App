@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  useCorrectMyScores,
   useFinishScores,
   useScoringContext,
   useSubmitScores,
@@ -18,12 +19,20 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/ui/components/ui/sheet";
+import { PhaseLockInfo } from "@/ui/components/scoring/PhaseLockInfo";
+import { phaseLockReason } from "@/ui/lib/scoringBoard";
 
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
   registrationId: string | null;
   /** Display label for the participant (name / ID). */
   participantLabel?: string;
+  /** The event runs, so finished scores may be corrected. */
+  canCorrect?: boolean;
+  /** Open straight in correction mode (the board's „Коригирай“). */
+  startInCorrection?: boolean;
+  /** The event's current phase, named in the locked criteria's reason. */
+  currentPhaseName?: string | null;
   onOpenChange: (open: boolean) => void;
   onFinished?: () => void;
 }
@@ -49,6 +58,9 @@ const timeFormat = new Intl.DateTimeFormat("bg-BG", {
 export function ScoreParticipantSheet({
   registrationId,
   participantLabel,
+  canCorrect = false,
+  startInCorrection = false,
+  currentPhaseName = null,
   onOpenChange,
   onFinished,
 }: ScoreParticipantSheetProps) {
@@ -56,6 +68,9 @@ export function ScoreParticipantSheet({
   const context = useScoringContext(registrationId ?? undefined, open);
   const submit = useSubmitScores(registrationId ?? "");
   const finish = useFinishScores(registrationId ?? "");
+  const correctMine = useCorrectMyScores(registrationId ?? "");
+  // Finished scores are read-only until the juror chooses to correct them.
+  const [correcting, setCorrecting] = useState(false);
 
   // Local editable values keyed by criterion id, seeded once per participant
   // from the context (later refetches must not clobber what is being typed).
@@ -69,8 +84,10 @@ export function ScoreParticipantSheet({
     if (!open) {
       seededForRef.current = null;
       setStatus({ kind: "idle" });
+      setCorrecting(false);
       return;
     }
+    setCorrecting(startInCorrection && canCorrect);
     if (!context.data || seededForRef.current === registrationId) return;
     seededForRef.current = registrationId;
     const seeded = Object.fromEntries(
@@ -78,7 +95,7 @@ export function ScoreParticipantSheet({
     );
     savedRef.current = seeded;
     setValues(seeded);
-  }, [open, registrationId, context.data]);
+  }, [open, registrationId, context.data, startInCorrection, canCorrect]);
 
   const data = context.data;
   const readOnly = data?.finishedByMe ?? false;
@@ -146,6 +163,25 @@ export function ScoreParticipantSheet({
     onOpenChange(next);
   };
 
+  // A correction sends only the changed values; they stay finished.
+  const handleCorrect = () => {
+    const inputs = dirtyInputs();
+    if (inputs.length === 0) {
+      setCorrecting(false);
+      return;
+    }
+    correctMine.mutate(inputs, {
+      onSuccess: () => {
+        for (const input of inputs) {
+          savedRef.current[input.criterionId] = String(input.value);
+        }
+        toast.success("Оценката е коригирана");
+        setCorrecting(false);
+      },
+      onError: (e) => toast.error(errMessage(e)),
+    });
+  };
+
   // Finish persists the current values first, then marks scoring complete.
   const handleFinish = () =>
     submit.mutate(toScoreInputs(), {
@@ -161,7 +197,8 @@ export function ScoreParticipantSheet({
       onError: (e) => toast.error(errMessage(e)),
     });
 
-  const pending = finish.isPending;
+  const pending = finish.isPending || correctMine.isPending;
+  const editable = !readOnly || correcting;
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -172,7 +209,8 @@ export function ScoreParticipantSheet({
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             Оценяване на участник
-            {readOnly && <Badge variant="success">Оценено</Badge>}
+            {readOnly && !correcting && <Badge variant="success">Оценено</Badge>}
+            {correcting && <Badge variant="warning">Корекция</Badge>}
           </SheetTitle>
           <SheetDescription>
             {participantLabel
@@ -219,11 +257,35 @@ export function ScoreParticipantSheet({
                     min={0}
                     max={c.maxPoints}
                     step={data.pointStep}
-                    disabled={readOnly || pending}
+                    disabled={!editable || pending}
                     value={values[c.id] ?? ""}
                     onChange={(e) =>
                       setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
                     }
+                  />
+                </div>
+              ))}
+
+              {data.lockedCriteria.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-4 text-muted-foreground"
+                >
+                  <span className="flex flex-1 items-center gap-1.5 text-sm">
+                    {c.name}
+                    <span>/ {c.maxPoints}</span>
+                    <PhaseLockInfo
+                      reason={phaseLockReason(c.phaseName || null, currentPhaseName)}
+                    />
+                  </span>
+                  <Input
+                    type="number"
+                    className="w-24 tabular-nums"
+                    aria-label={c.name}
+                    disabled
+                    placeholder="—"
+                    value={c.value ?? ""}
+                    readOnly
                   />
                 </div>
               ))}
@@ -263,6 +325,16 @@ export function ScoreParticipantSheet({
           {data && !readOnly && data.criteria.length > 0 && (
             <Button onClick={handleFinish} disabled={pending || submit.isPending}>
               Приключи оценяването
+            </Button>
+          )}
+          {data && readOnly && canCorrect && !correcting && (
+            <Button variant="outline" onClick={() => setCorrecting(true)}>
+              Коригирай
+            </Button>
+          )}
+          {correcting && (
+            <Button onClick={handleCorrect} disabled={pending}>
+              Запази корекцията
             </Button>
           )}
         </SheetFooter>

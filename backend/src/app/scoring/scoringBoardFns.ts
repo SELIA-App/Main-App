@@ -29,6 +29,7 @@ import {
   scoringWindowState,
   type ScoringWindowState,
 } from "./scoringWindow";
+import { splitByPhaseLock } from "./phaseLock";
 import { getTopNQualification } from "./topNQualification";
 
 interface Deps {
@@ -220,6 +221,13 @@ export interface ScoringBoard {
   hasAutomatic: boolean;
   /** The current phase is Top-N-only: only the qualifiers are listed. */
   topNRestricted: boolean;
+  /** The event's current phase, if one is set. */
+  currentPhaseName: string | null;
+  /**
+   * Criteria the viewer, as a juror, may no longer score or correct: they
+   * belong to a phase other than the current one (see `phaseLock`).
+   */
+  lockedCriterionIds: string[];
   participants: ScoringBoardParticipant[];
 }
 
@@ -313,6 +321,9 @@ export async function getScoringBoardFn(
   );
   if (!seesAll(viewer) && !assigned) throw new ScoringAccessError();
   const window = scoringWindowState(event, viewer.now);
+  const currentPhase = event.currentPhaseId
+    ? await deps.phaseRepository.get(event.currentPhaseId)
+    : null;
   // A juror may open the board any time but scores only while the event runs.
   const canScore = assigned && window === "active";
 
@@ -362,6 +373,7 @@ export async function getScoringBoardFn(
   const usedCriterionIds = new Set<string>();
   let hasAutomatic = false;
   let topNRestricted = false;
+  const lockedCriterionIds = new Set<string>();
 
   for (const [groupSubcategoryId, group] of groups) {
     const juryCriteria = juryCriteriaFor(allCriteria, groupSubcategoryId);
@@ -418,7 +430,14 @@ export async function getScoringBoardFn(
           ),
         )
       : [];
-    const myCriterionIds = myCriteria.map((c) => c.id);
+    const { editable: myEditable, locked: myLocked } = splitByPhaseLock(
+      myCriteria,
+      event.currentPhaseId,
+    );
+    for (const c of myLocked) lockedCriterionIds.add(c.id);
+    // A juror's state and the examiner cap count only what they score now.
+    const myCriterionIds = myEditable.map((c) => c.id);
+    const myShownIds = myCriteria.map((c) => c.id);
     const shownCriteria = seesAll(viewer) ? juryCriteria : myCriteria;
     const allJuryIds = juryCriteria.map((c) => c.id);
     for (const c of shownCriteria) usedCriterionIds.add(c.id);
@@ -436,10 +455,13 @@ export async function getScoringBoardFn(
         const mine = regScores.filter(
           (s) =>
             s.jurySubject === viewer.subject &&
-            myCriterionIds.includes(s.criterionId),
+            myShownIds.includes(s.criterionId),
         );
         myScores = Object.fromEntries(mine.map((s) => [s.criterionId, s.value]));
-        myState = stateOf(mine, myCriterionIds);
+        myState = stateOf(
+          mine.filter((s) => myCriterionIds.includes(s.criterionId)),
+          myCriterionIds,
+        );
         myTotal = mine.length > 0 ? sum(mine.map((s) => s.value)) : null;
       }
 
@@ -533,6 +555,8 @@ export async function getScoringBoardFn(
       .map((c) => ({ id: c.id, name: c.name, maxPoints: c.maxPoints })),
     hasAutomatic,
     topNRestricted,
+    currentPhaseName: currentPhase?.name ?? null,
+    lockedCriterionIds: [...lockedCriterionIds],
     participants: shown
       .map(({ registration, row }) => ({
         registrationId: registration.id,

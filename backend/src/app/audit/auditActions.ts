@@ -304,6 +304,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: participant,
   },
+  "PUT /registrations/:registrationId/my-scores": {
+    module: "scoring",
+    object: participant,
+  },
   "PUT /registrations/:registrationId/scores/jurors/:jurySubject": {
     module: "scoring",
     object: participant,

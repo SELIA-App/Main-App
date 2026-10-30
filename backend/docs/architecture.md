@@ -119,8 +119,16 @@ scopes at any time (`window` and `canScore` tell the SPA whether it is
 read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
 turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
 event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
-(`ScoresAlreadyFinishedError`). Organizers correct a juror's existing values,
-keeping their draft/finished state, with `PUT
+(`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a
+juror changes their own finished values, which stay finished, with `PUT
+/registrations/:registrationId/my-scores` (`ScoresNotFinishedError` for a
+draft). While a phase is current, a juror scores and corrects only that phase's
+criteria and those of no phase; the others are locked
+(`ScoringPhaseLockedError`, 409), shown read-only in the scoring context
+(`lockedCriteria`) and listed on the board (`lockedCriterionIds`), and the
+juror's state and the examiner cap count only the open criteria
+(`app/scoring/phaseLock.ts`). Organizers correct a juror's existing values in
+any phase, keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
 Participant groups (teams) are managed per category through

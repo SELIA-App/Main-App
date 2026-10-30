@@ -88,3 +88,13 @@ export function visibleBoardRows<
       return factor * (a.total - b.total) || byCode;
     });
 }
+
+/** Why a juror can't change scores from another phase. */
+export function phaseLockReason(
+  phaseName: string | null,
+  currentPhaseName: string | null,
+): string {
+  const from = phaseName ? `от етап „${phaseName}“` : "от друг етап";
+  const now = currentPhaseName ? ` Текущият етап е „${currentPhaseName}“.` : "";
+  return `Оценките ${from} са заключени.${now} Може да ги коригира само администратор.`;
+}

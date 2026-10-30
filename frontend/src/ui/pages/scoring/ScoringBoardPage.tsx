@@ -122,6 +122,8 @@ export function ScoringBoardPage() {
   );
 
   const [scoring, setScoring] = useState<ScoringBoardParticipant | null>(null);
+  // The juror opened their finished scores to correct them.
+  const [correctingMine, setCorrectingMine] = useState(false);
   const [confirmTurnIn, setConfirmTurnIn] =
     useState<ScoringBoardParticipant | null>(null);
   const [correction, setCorrection] = useState<JurorCorrectionTarget | null>(
@@ -132,6 +134,7 @@ export function ScoringBoardPage() {
     if (participant.myState !== "finished") {
       realtime.startScoring(participant.registrationId);
     }
+    setCorrectingMine(false);
     setScoring(participant);
   };
 
@@ -244,6 +247,10 @@ export function ScoringBoardPage() {
                 setSearch({ mine: mine || undefined })
               }
               onScore={openScoring}
+              onCorrectMine={(participant) => {
+                setCorrectingMine(true);
+                setScoring(participant);
+              }}
               onMarkTurnedIn={setConfirmTurnIn}
               onCorrect={(participant, juror) =>
                 setCorrection({
@@ -277,6 +284,9 @@ export function ScoringBoardPage() {
       <ScoreParticipantSheet
         registrationId={scoring?.registrationId ?? null}
         participantLabel={scoring ? participantLabel(scoring) : undefined}
+        canCorrect={board.data?.canScore ?? false}
+        startInCorrection={correctingMine}
+        currentPhaseName={board.data?.currentPhaseName ?? null}
         onOpenChange={(open) => {
           if (!open && scoring) {
             realtime.stopScoring(scoring.registrationId);

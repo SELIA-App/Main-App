@@ -12,6 +12,7 @@ import type {
   ScoringBoardParticipant,
   ScoringState,
 } from "@/core/entities";
+import { PhaseLockInfo } from "./PhaseLockInfo";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 import {
   type BoardSort,
   type SortDirection,
+  phaseLockReason,
   tieGroups,
   tieKey,
   visibleBoardRows,
@@ -77,6 +79,7 @@ export function ScoringBoardTable({
   mineOnly,
   onMineOnlyChange,
   onScore,
+  onCorrectMine,
   onMarkTurnedIn,
   onCorrect,
 }: {
@@ -93,6 +96,8 @@ export function ScoringBoardTable({
   mineOnly: boolean;
   onMineOnlyChange: (mineOnly: boolean) => void;
   onScore: (participant: ScoringBoardParticipant) => void;
+  /** A juror corrects their own finished scores. */
+  onCorrectMine: (participant: ScoringBoardParticipant) => void;
   onMarkTurnedIn: (participant: ScoringBoardParticipant) => void;
   onCorrect: (
     participant: ScoringBoardParticipant,
@@ -125,6 +130,11 @@ export function ScoringBoardTable({
   );
 
   const { isAdmin, seesAll, canScore } = board;
+  const locked = useMemo(
+    () => new Set(board.lockedCriterionIds),
+    [board.lockedCriterionIds],
+  );
+  const lockReason = phaseLockReason(null, board.currentPhaseName);
   // The viewer's own column: a juror's, even when the event is not running.
   const showMine = board.participants.some((p) => p.myScores !== null);
   const showSubcategory =
@@ -209,9 +219,12 @@ export function ScoringBoardTable({
               {showSubcategory && <TableHead>Подкатегория</TableHead>}
               {board.criteria.map((c) => (
                 <TableHead key={c.id} className="text-right">
-                  {c.name}
-                  <span className="ml-1 text-xs text-muted-foreground">
-                    /{c.maxPoints}
+                  <span className="inline-flex items-center gap-1">
+                    {locked.has(c.id) && <PhaseLockInfo reason={lockReason} />}
+                    {c.name}
+                    <span className="text-xs text-muted-foreground">
+                      /{c.maxPoints}
+                    </span>
                   </span>
                 </TableHead>
               ))}
@@ -384,20 +397,42 @@ export function ScoringBoardTable({
                           Предал
                         </Button>
                       )}
-                      {canScore && p.turnedIn && (
-                        <Button
-                          variant={p.myState === "finished" ? "ghost" : "outline"}
-                          size="sm"
-                          onClick={() => onScore(p)}
-                          disabled={p.capacityReached}
-                        >
-                          {p.capacityReached
-                            ? "Недостъпно"
-                            : p.myState === "finished"
-                              ? "Преглед"
-                              : "Оцени"}
-                        </Button>
-                      )}
+                      {canScore &&
+                        p.turnedIn &&
+                        (p.criterionIds.length > 0 &&
+                        p.criterionIds.every((id) => locked.has(id)) ? (
+                          // Nothing of the current phase to score here.
+                          <span className="inline-flex items-center gap-1.5">
+                            <Button variant="ghost" size="sm" disabled>
+                              Заключено
+                            </Button>
+                            <PhaseLockInfo reason={lockReason} />
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <Button
+                              variant={p.myState === "finished" ? "ghost" : "outline"}
+                              size="sm"
+                              onClick={() => onScore(p)}
+                              disabled={p.capacityReached}
+                            >
+                              {p.capacityReached
+                                ? "Недостъпно"
+                                : p.myState === "finished"
+                                  ? "Преглед"
+                                  : "Оцени"}
+                            </Button>
+                            {p.myState === "finished" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onCorrectMine(p)}
+                              >
+                                Коригирай
+                              </Button>
+                            )}
+                          </span>
+                        ))}
                     </TableCell>
                   </TableRow>
                   {seesAll &&

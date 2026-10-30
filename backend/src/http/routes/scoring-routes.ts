@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import {
+  correctMyScoresFn,
   finishScoresFn,
   getMyScoresFn,
   getScoringContextFn,
@@ -313,6 +314,56 @@ export function scoringRoutes(dependencies: ServerDependencies) {
       },
     )
 
+    .put(
+      "/registrations/:registrationId/my-scores",
+      describeRoute({
+        tags: [Tags.scoring],
+        summary: "Correct the caller's finished scores for a participant",
+        description:
+          "Changes values the caller already entered and finished; they stay " +
+          "finished. Only while the event runs and only for criteria of the " +
+          `current phase (or of no phase). ${juryScope}`,
+        security: bearer,
+        parameters: [pathParam("registrationId", "Registration id.")],
+        responses: {
+          200: envelope("Corrected scores", "scores", z.array(scoreSchema)),
+          400: errors[400]("Invalid scores"),
+          401: errors[401](),
+          403: errors[403]("Not assigned to this scope"),
+          404: errors[404]("Registration"),
+          409: errors[409](
+            "Not finished yet, the criterion's phase is locked, or the event is not running",
+          ),
+        },
+      }),
+      requireScopes("scoring:jury"),
+      validateJson(scoreSubmitSchema, "Невалидни оценки"),
+      async (c) => {
+        const subject = c.get("principal").subject;
+        const { scores, changed } = await dependencies.unitOfWork.run((scope) =>
+          correctMyScoresFn(
+            {
+              registrationId: c.req.param("registrationId"),
+              jurySubject: subject,
+              items: c.req.valid("json").scores,
+            },
+            scope,
+          ),
+        );
+        if (changed) {
+          dependencies.scoringRealtime.scoringChanged({
+            registrationId: c.req.param("registrationId"),
+            kind: "corrected",
+            actorSubject: subject,
+            jurySubject: subject,
+          });
+        } else {
+          c.set("auditSkip", true);
+        }
+        return c.json({ scores });
+      },
+    )
+
     .post(
       "/registrations/:registrationId/scores",
       describeRoute({
@@ -328,7 +379,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration is not scorable or already finished by the caller",
+            "Registration is not scorable, already finished by the caller, or the criterion's phase is locked",
           ),
         },
       }),
