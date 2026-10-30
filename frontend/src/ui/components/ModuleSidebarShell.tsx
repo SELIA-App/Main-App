@@ -37,8 +37,8 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  useSidebar,
 } from "./ui/sidebar";
+import { useSidebar } from "./ui/sidebar-context";
 
 /**
  * The one sidebar shell the sidebar-based modules use (admin console,

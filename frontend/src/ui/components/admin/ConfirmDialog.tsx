@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "../ui/button";
+import { buttonVariants } from "../ui/button-variants";
 
 /** Controlled confirmation dialog for destructive actions. */
 export function ConfirmDialog({

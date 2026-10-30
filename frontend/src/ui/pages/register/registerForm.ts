@@ -17,7 +17,8 @@ import {
   type TransportOptionGroupDto
 } from '@/core/entities';
 import { isOverAge } from '@/lib/datetime';
-import { FormFieldType, type FormFields, type GroupFormField, type SelectOption } from '@/lib/form';
+import type { FormFields, GroupFormField, SelectOption } from '@/lib/form';
+import { FormFieldType } from '@/lib/form-field-type';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { schoolOption } from '@/ui/lib/schoolOption';
 import {
