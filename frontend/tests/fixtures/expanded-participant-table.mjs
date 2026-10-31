@@ -14,6 +14,12 @@ import {
   readExpandedTable,
 } from '../../src/ui/lib/expandedParticipantTable.ts';
 import { availableColumns, formatColumnValue } from '../../src/ui/lib/participantColumns.ts';
+import {
+  displayLines,
+  groupLabel,
+  groupParticipantRows,
+  summarize,
+} from '../../src/ui/lib/participantGrouping.ts';
 import { validateParticipantsSearch } from '../../src/ui/lib/participantsSearch.ts';
 
 export const EVENT_SLUG = 'selia-2026';
@@ -171,8 +177,29 @@ export function renderExpandedTable(param, list) {
       row.getVisibleCells().map((cell) => formatColumnValue(cell.column.columnDef.meta.participantColumn, cell.getValue())),
     ),
     codes: table.getRowModel().rows.map((row) => row.original.basics.code),
+    ...groupedView(options.data, settings, available),
     settings,
     available,
+  };
+}
+
+/**
+ * The table's lines as text: `- Училище: СМГ · 2 · Дошъл на място: 1` for an
+ * expanded group (`+` when collapsed) with the „Да“ counts of the shown
+ * summable columns, the participant code for a row, indented by level.
+ */
+function groupedView(data, settings, available) {
+  const groups = groupParticipantRows(data, { ...settings, available, context });
+  const shownSummable = settings.columns.map((id) => available.find((column) => column.id === id)).filter((column) => column?.summable);
+  const sums = (summary) => shownSummable.map((column) => ` · ${column.label}: ${summary.sums[column.id]}`).join('');
+  const summary = summarize(data, available, context);
+  return {
+    groups,
+    lines: displayLines(data, groups, settings.collapsed).map((line) =>
+      line.kind === 'group'
+        ? `${'  '.repeat(line.group.depth)}${line.collapsed ? '+' : '-'} ${groupLabel(line.group)} · ${line.group.count}${sums(line.group)}`
+        : `${'  '.repeat(line.depth)}${line.row.basics.code}`),
+    total: `Общо: ${summary.count}${sums(summary)}`,
   };
 }
 

@@ -176,7 +176,7 @@ test('an outdated or damaged configuration keeps what it can and says what it co
     columns: ['email', 'bogus', 'name', 'name', 'bus'],
     widths: { name: 'wide', code: 120, email: 300 },
     filters: [{ column: 'email', operator: 'contains', value: '@' }],
-    grouping: ['school'],
+    pivot: ['school'],
   };
   const router = await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent(JSON.stringify(config))}`);
   const table = shown(router, logistics);
@@ -188,7 +188,7 @@ test('an outdated or damaged configuration keeps what it can and says what it co
     'info: Непознати колони са пропуснати: „bogus“.',
     'info: Част от ширините на колоните не могат да бъдат възстановени.',
     'warning: Част от условията на филтъра са невалидни и не са приложени.',
-    'warning: Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: групирането.',
+    'warning: Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: „pivot“.',
   ]);
 
   const empty = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"columns":["bogus"]}')}`));

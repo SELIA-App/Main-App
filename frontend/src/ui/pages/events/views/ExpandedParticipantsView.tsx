@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { flexRender, useReactTable, type Updater } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -6,9 +6,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
   Columns3,
   Filter,
   Info,
+  ListTree,
   Minimize2,
   Plus,
   RotateCcw,
@@ -62,6 +65,19 @@ import {
   type FilterRange,
 } from "@/ui/lib/participantFilters";
 import { DIRECTION_LABELS, toggleSort, type SortCriterion } from "@/ui/lib/participantSorting";
+import {
+  MAX_GROUPING_LEVELS,
+  displayLines,
+  groupKey,
+  groupLabel,
+  groupParticipantRows,
+  participantCount,
+  summarize,
+  toggleCollapsed,
+  type DisplayLine,
+  type GroupPath,
+  type GroupSummary,
+} from "@/ui/lib/participantGrouping";
 import {
   ParticipantDetailsSheet,
   type AdminParticipant,
@@ -144,6 +160,18 @@ export function ExpandedParticipantsView({
     () => source && expandedTableOptions({ rows: source.participants, available, settings, context }),
     [source, available, settings, context],
   );
+  const tableGroups = useMemo(
+    () => (options ? groupParticipantRows(options.data, { ...settings, available, context }) : []),
+    [options, settings, available, context],
+  );
+  const lines = useMemo(
+    () => (options ? displayLines(options.data, tableGroups, settings.collapsed) : []),
+    [options, tableGroups, settings.collapsed],
+  );
+  const summary = useMemo(
+    () => (options ? summarize(options.data, available, context) : null),
+    [options, available, context],
+  );
   const narrowed = Boolean(settings.search.trim()) || settings.filters.items.length > 0;
   const registrations = settings.includeCancelled ? "регистрации" : "активни регистрации";
 
@@ -180,6 +208,14 @@ export function ExpandedParticipantsView({
                 sorting={settings.sorting}
                 onChange={(sorting) => save({ ...settings, sorting })}
               />
+              <GroupingEditor
+                groups={list.groups}
+                available={available}
+                grouping={settings.grouping}
+                topPaths={tableGroups.map((group) => group.path)}
+                onChange={(grouping) => save({ ...settings, grouping, collapsed: [] })}
+                onCollapse={(collapsed) => save({ ...settings, collapsed })}
+              />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
               {canIncludeCancelled(list.groups) && (
                 <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
@@ -210,7 +246,7 @@ export function ExpandedParticipantsView({
         </div>
       </div>
 
-      {list && (narrowed || settings.sorting.length > 0) && (
+      {list && (narrowed || settings.sorting.length > 0 || settings.grouping.length > 0) && (
         <ActiveConditions
           settings={settings}
           available={available}
@@ -273,6 +309,8 @@ export function ExpandedParticipantsView({
         ) : (
           <ParticipantGrid
             options={options}
+            lines={lines}
+            summary={summary!}
             settings={settings}
             onChange={save}
             onOpen={(id, opener) => {
@@ -330,7 +368,7 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (search: stri
   );
 }
 
-/** The search, the outermost filter conditions and the sort criteria, each removable. */
+/** The search, the outermost filter conditions, the grouping levels and the sort criteria, each removable. */
 function ActiveConditions({
   settings,
   available,
@@ -359,6 +397,15 @@ function ActiveConditions({
             onChange({ ...settings, filters: { ...filters, items: filters.items.filter((_, other) => other !== index) } })}
         />
       ))}
+      {settings.grouping.length > 0 && <span className="text-muted-foreground">Групирани по:</span>}
+      {settings.grouping.map((id, index) => (
+        <Chip
+          key={id}
+          label={`${index + 1}. ${available.find((column) => column.id === id)?.label ?? id}`}
+          onRemove={() =>
+            onChange({ ...settings, grouping: settings.grouping.filter((_, other) => other !== index), collapsed: [] })}
+        />
+      ))}
       {settings.sorting.length > 0 && <span className="text-muted-foreground">Подредени по:</span>}
       {settings.sorting.map((criterion, index) => (
         <Chip
@@ -372,7 +419,7 @@ function ActiveConditions({
         variant="ghost"
         size="sm"
         className="h-7 px-2"
-        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter(), sorting: [] })}
+        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter(), sorting: [], grouping: [], collapsed: [] })}
       >
         Изчисти всички
       </Button>
@@ -553,6 +600,131 @@ function SortEditor({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">Празните стойности са накрая и в двете посоки.</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Table grouping levels, outermost first; each change applies at once and expands every group. */
+function GroupingEditor({
+  groups,
+  available,
+  grouping,
+  topPaths,
+  onChange,
+  onCollapse,
+}: {
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  grouping: string[];
+  /** The outermost groups the table lists now. */
+  topPaths: GroupPath[];
+  onChange: (grouping: string[]) => void;
+  onCollapse: (collapsed: GroupPath[]) => void;
+}) {
+  const groupable = available.filter((column) => column.groupable);
+  const unused = groupable.filter((column) => !grouping.includes(column.id));
+  const byId = new Map(available.map((column) => [column.id, column]));
+  const move = (index: number, offset: number) => {
+    const next = [...grouping];
+    next.splice(index + offset, 0, ...next.splice(index, 1));
+    onChange(next);
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 font-medium">
+          <ListTree className="size-4" />
+          Групиране
+          {grouping.length > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{grouping.length}</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(30rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+        <p className="text-xs text-muted-foreground">
+          Групирането само подрежда редовете за преглед. То не създава и не променя групи на участници или пътуващи групи.
+        </p>
+        {grouping.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Участниците не са групирани.</p>
+        ) : (
+          <ol className="space-y-2" aria-label="Нива на групиране">
+            {grouping.map((id, index) => {
+              const column = byId.get(id)!;
+              return (
+                <li key={id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="text-right text-xs font-semibold text-muted-foreground">{index + 1}.</span>
+                  <FieldSelect
+                    label={`Ниво ${index + 1} на групиране`}
+                    value={id}
+                    columns={groupable.filter((other) => other.id === id || unused.includes(other))}
+                    groups={groups}
+                    onChange={(next) => onChange(grouping.map((other, at) => (at === index ? next.id : other)))}
+                    className="w-full max-w-none"
+                  />
+                  <span className="flex">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`По-външно ниво за ${column.label}`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`По-вътрешно ниво за ${column.label}`}
+                      disabled={index === grouping.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Премахни групирането по ${column.label}`}
+                      onClick={() => onChange(grouping.filter((_, at) => at !== index))}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2"
+            disabled={unused.length === 0 || grouping.length >= MAX_GROUPING_LEVELS}
+            onClick={() => onChange([...grouping, unused[0]!.id])}
+          >
+            <Plus className="size-3.5" />
+            Добави ниво
+          </Button>
+          {grouping.length > 0 && (
+            <>
+              <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 px-2" onClick={() => onCollapse(topPaths)}>
+                Свий всички
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => onCollapse([])}>
+                Разгъни всички
+              </Button>
+            </>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );
@@ -834,11 +1006,17 @@ function ConditionValue({
 
 function ParticipantGrid({
   options,
+  lines,
+  summary,
   settings,
   onChange,
   onOpen,
 }: {
   options: ReturnType<typeof expandedTableOptions>;
+  /** Group headings and participant rows, in table order. */
+  lines: DisplayLine[];
+  /** The listed participants' count and sums. */
+  summary: GroupSummary;
   settings: ExpandedTableSettings;
   onChange: (settings: ExpandedTableSettings) => void;
   onOpen: (id: string, opener: HTMLButtonElement) => void;
@@ -848,18 +1026,48 @@ function ParticipantGrid({
     onColumnSizingChange: (updater: Updater<Record<string, number>>) =>
       onChange(setColumnWidths(settings, typeof updater === "function" ? updater(settings.widths) : updater)),
   });
-  const rows = table.getRowModel().rows;
   const scrollElement = useRef<HTMLDivElement | null>(null);
   const virtualizer = useVirtualizer({
-    count: rows.length,
+    count: lines.length,
     getScrollElement: () => scrollElement.current,
-    getItemKey: (index) => rows[index]?.id ?? index,
+    getItemKey: (index) => {
+      const line = lines[index];
+      return !line ? index : line.kind === "group" ? `group:${groupKey(line.group.path)}` : line.row.id;
+    },
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
   });
   const columns = table.getVisibleLeafColumns();
   const gridTemplateColumns = `${columns.map((column) => `${column.getSize()}px`).join(" ")} minmax(0, 1fr)`;
   const resizing = table.getState().columnSizingInfo;
+  const summable = columns.flatMap((column) => {
+    const participantColumn = column.columnDef.meta!.participantColumn!;
+    return participantColumn.summable ? [participantColumn] : [];
+  });
+  const firstSummable = columns.findIndex((column) => column.columnDef.meta!.participantColumn!.summable);
+  const showTotals = settings.grouping.length > 0 || summable.length > 0;
+  /** Summary lines: a label up to the first summable column, then its „Да“ counts under their columns. */
+  const summaryCells = (label: ReactNode, sums: Record<string, number>, indent = 0) => {
+    const span = firstSummable > 0 ? firstSummable : columns.length + 1;
+    return (
+      <>
+        <div role="cell" className="flex min-w-0 items-center gap-1.5 pr-3" style={{ gridColumn: `1 / span ${span}`, paddingLeft: 8 + indent }}>
+          {label}
+          {firstSummable === 0 && summable.map((column) => (
+            <span key={column.id} className="shrink-0 text-muted-foreground">· {column.label}: {sums[column.id]}</span>
+          ))}
+        </div>
+        {firstSummable > 0 && columns.slice(firstSummable).map((column) => {
+          const participantColumn = column.columnDef.meta!.participantColumn!;
+          return (
+            <div key={column.id} role="cell" className="truncate px-3 tabular-nums" title={participantColumn.summable ? `${participantColumn.label}: „Да“ при ${sums[column.id]}` : undefined}>
+              {participantColumn.summable ? `Да: ${sums[column.id]}` : null}
+            </div>
+          );
+        })}
+      </>
+    );
+  };
 
   return (
     <div
@@ -872,7 +1080,7 @@ function ParticipantGrid({
       <div
         role="table"
         aria-label="Участници"
-        aria-rowcount={rows.length + 1}
+        aria-rowcount={lines.length + (showTotals ? 2 : 1)}
         aria-colcount={columns.length}
         className="text-sm"
         style={{ minWidth: table.getTotalSize() }}
@@ -958,7 +1166,44 @@ function ParticipantGrid({
         </div>
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index]!;
+            const line = lines[item.index]!;
+            if (line.kind === "group") {
+              const { group, collapsed } = line;
+              const label = groupLabel(group);
+              return (
+                <div
+                  key={`group:${groupKey(group.path)}`}
+                  role="row"
+                  aria-rowindex={item.index + 2}
+                  aria-level={group.depth + 1}
+                  aria-expanded={!collapsed}
+                  className="absolute left-0 grid w-full items-center border-b bg-muted/50 font-medium"
+                  style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
+                  data-ph-mask
+                >
+                  {summaryCells(
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0"
+                        aria-label={`${collapsed ? "Разгъни" : "Свий"} групата ${label}`}
+                        aria-expanded={!collapsed}
+                        onClick={() => onChange({ ...settings, collapsed: toggleCollapsed(settings.collapsed, group.path) })}
+                      >
+                        {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+                      </Button>
+                      <span className="truncate" title={label}>{label}</span>
+                      <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
+                    </>,
+                    group.sums,
+                    group.depth * 20,
+                  )}
+                </div>
+              );
+            }
+            const row = table.getRow(line.row.id);
             return (
               <div
                 key={row.id}
@@ -996,6 +1241,16 @@ function ParticipantGrid({
             );
           })}
         </div>
+        {showTotals && (
+          <div
+            role="row"
+            aria-rowindex={lines.length + 2}
+            className="sticky bottom-0 z-10 grid h-10 items-center border-t bg-muted font-semibold"
+            style={{ gridTemplateColumns }}
+          >
+            {summaryCells(<span className="truncate">Общо: {participantCount(summary.count)}</span>, summary.sums)}
+          </div>
+        )}
       </div>
     </div>
   );

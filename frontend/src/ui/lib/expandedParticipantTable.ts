@@ -16,6 +16,7 @@ import {
   type FilterGroup,
 } from "./participantFilters.ts";
 import { readSorting, sortParticipantRows, sortingConfig, type SortCriterion } from "./participantSorting.ts";
+import { readCollapsed, readGrouping, type GroupPath } from "./participantGrouping.ts";
 
 export const EXPANDED_TABLE_VERSION = 1;
 
@@ -40,6 +41,10 @@ export interface ExpandedTableConfig {
   includeCancelled?: true;
   /** Ordering criteria by priority; ascending unless `desc`. */
   sorting?: { id: string; desc?: true }[];
+  /** Table grouping levels, outermost first. */
+  grouping?: string[];
+  /** Collapsed groups by their values, outermost first. */
+  collapsed?: GroupPath[];
 }
 
 /** The settings the table applies, with every default filled in. */
@@ -50,6 +55,8 @@ export interface ExpandedTableSettings {
   filters: FilterGroup;
   includeCancelled: boolean;
   sorting: SortCriterion[];
+  grouping: string[];
+  collapsed: GroupPath[];
 }
 
 export interface ExpandedTableNotice {
@@ -66,13 +73,9 @@ export const DEFAULT_COLUMN_IDS = [
 export const MIN_COLUMN_WIDTH = 60;
 export const MAX_COLUMN_WIDTH = 800;
 
-/** Settings this version cannot apply yet, by their name in a saved link. */
-const UNSUPPORTED_SETTINGS: Record<string, string> = {
-  grouping: "групирането",
-  collapsed: "свитите групи",
-};
-
-const SETTING_KEYS = ["v", "columns", "widths", "search", "filters", "includeCancelled", "sorting"];
+const SETTING_KEYS = [
+  "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "collapsed",
+];
 
 /** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
 export const canIncludeCancelled = (groups: readonly FieldGroup[]) => groups.includes("admin");
@@ -104,6 +107,8 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     filters: emptyFilter(),
     includeCancelled: false,
     sorting: [],
+    grouping: [],
+    collapsed: [],
   };
 }
 
@@ -216,16 +221,42 @@ export function readExpandedTable(
     if (read.invalid) notices.push({ tone: "info", text: "Част от подреждането не може да бъде възстановено." });
   }
 
+  let grouping = defaults.grouping;
+  let groupingChanged = false;
+  if (param.grouping !== undefined) {
+    const read = readGrouping(param.grouping, available);
+    grouping = read.grouping;
+    groupingChanged = read.unavailable.length + read.unknown.length > 0 || read.invalid;
+    if (read.unavailable.length) {
+      notices.push({
+        tone: "warning",
+        text: `Групирането по ${listOf(read.unavailable)} не е приложено, защото тези полета не са достъпни с вашите права.`,
+      });
+    }
+    if (read.unknown.length) {
+      notices.push({ tone: "warning", text: `Групирането по непознати полета не е приложено: ${listOf(read.unknown)}.` });
+    }
+    if (read.invalid) notices.push({ tone: "warning", text: "Част от групирането не може да бъде възстановено." });
+  }
+
+  let collapsed = defaults.collapsed;
+  if (param.collapsed !== undefined) {
+    const read = readCollapsed(param.collapsed, grouping.length);
+    if (groupingChanged || read.invalid) {
+      notices.push({ tone: "info", text: "Свитите групи не могат да бъдат възстановени. Всички групи са разгънати." });
+    } else {
+      collapsed = read.collapsed;
+    }
+  }
+
   const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
   if (unsupported.length) {
     notices.push({
       tone: "warning",
-      text: `Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: ${unsupported
-        .map((key) => UNSUPPORTED_SETTINGS[key] ?? `„${key}“`)
-        .join(", ")}.`,
+      text: `Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: ${listOf(unsupported)}.`,
     });
   }
-  return { settings: { columns, widths, search, filters, includeCancelled, sorting }, notices };
+  return { settings: { columns, widths, search, filters, includeCancelled, sorting, grouping, collapsed }, notices };
 }
 
 /** The URL parameter for `settings`, without what equals the defaults. */
@@ -242,6 +273,10 @@ export function expandedTableConfig(
   if (filters.items.length) config.filters = filters;
   if (settings.includeCancelled) config.includeCancelled = true;
   if (settings.sorting.length) config.sorting = sortingConfig(settings.sorting);
+  if (settings.grouping.length) {
+    config.grouping = settings.grouping;
+    if (settings.collapsed.length) config.collapsed = settings.collapsed;
+  }
   return config;
 }
 
