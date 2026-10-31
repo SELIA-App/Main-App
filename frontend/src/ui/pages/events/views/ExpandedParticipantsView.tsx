@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Columns3,
   Filter,
   Info,
@@ -60,6 +61,7 @@ import {
   type FilterNode,
   type FilterRange,
 } from "@/ui/lib/participantFilters";
+import { DIRECTION_LABELS, toggleSort, type SortCriterion } from "@/ui/lib/participantSorting";
 import {
   ParticipantDetailsSheet,
   type AdminParticipant,
@@ -172,6 +174,12 @@ export function ExpandedParticipantsView({
                 filter={settings.filters}
                 onApply={(filters) => save({ ...settings, filters })}
               />
+              <SortEditor
+                groups={list.groups}
+                available={available}
+                sorting={settings.sorting}
+                onChange={(sorting) => save({ ...settings, sorting })}
+              />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
               {canIncludeCancelled(list.groups) && (
                 <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
@@ -202,7 +210,7 @@ export function ExpandedParticipantsView({
         </div>
       </div>
 
-      {list && narrowed && (
+      {list && (narrowed || settings.sorting.length > 0) && (
         <ActiveConditions
           settings={settings}
           available={available}
@@ -322,7 +330,7 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (search: stri
   );
 }
 
-/** The search and the outermost filter conditions, each removable. */
+/** The search, the outermost filter conditions and the sort criteria, each removable. */
 function ActiveConditions({
   settings,
   available,
@@ -351,12 +359,20 @@ function ActiveConditions({
             onChange({ ...settings, filters: { ...filters, items: filters.items.filter((_, other) => other !== index) } })}
         />
       ))}
+      {settings.sorting.length > 0 && <span className="text-muted-foreground">Подредени по:</span>}
+      {settings.sorting.map((criterion, index) => (
+        <Chip
+          key={criterion.id}
+          label={`${index + 1}. ${describeCriterion(criterion, available)}`}
+          onRemove={() => onChange({ ...settings, sorting: settings.sorting.filter((_, other) => other !== index) })}
+        />
+      ))}
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className="h-7 px-2"
-        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter() })}
+        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter(), sorting: [] })}
       >
         Изчисти всички
       </Button>
@@ -377,6 +393,168 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
         <X className="size-3.5" />
       </button>
     </span>
+  );
+}
+
+function describeCriterion(criterion: SortCriterion, available: ParticipantColumn[]): string {
+  const column = available.find((candidate) => candidate.id === criterion.id);
+  return column ? `${column.label} (${DIRECTION_LABELS[column.type][criterion.desc ? 1 : 0]})` : criterion.id;
+}
+
+/** Choose any of `columns`, listed under the viewer's field groups. */
+function FieldSelect({
+  value,
+  columns,
+  groups,
+  onChange,
+  label = "Поле",
+  className,
+}: {
+  value: string;
+  columns: ParticipantColumn[];
+  groups: readonly FieldGroup[];
+  onChange: (column: ParticipantColumn) => void;
+  label?: string;
+  className?: string;
+}) {
+  const headings = (Object.keys(FIELD_GROUP_LABELS) as FieldGroup[])
+    .filter((group) => columns.some((column) => fieldGroupOf(column, groups) === group));
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(columns.find((column) => column.id === event.target.value)!)}
+      className={cn(SELECT_CLASS, "max-w-56", className)}
+    >
+      {headings.map((group) => (
+        <optgroup key={group} label={FIELD_GROUP_LABELS[group]}>
+          {columns.filter((column) => fieldGroupOf(column, groups) === group).map((column) => (
+            <option key={column.id} value={column.id}>{column.label}</option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+/** Sort criteria in priority order; each change applies at once. */
+function SortEditor({
+  groups,
+  available,
+  sorting,
+  onChange,
+}: {
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  sorting: SortCriterion[];
+  onChange: (sorting: SortCriterion[]) => void;
+}) {
+  const byId = new Map(available.map((column) => [column.id, column]));
+  const unused = available.filter((column) => !sorting.some((criterion) => criterion.id === column.id));
+  const replace = (index: number, criterion: SortCriterion) =>
+    onChange(sorting.map((other, at) => (at === index ? criterion : other)));
+  const move = (index: number, offset: number) => {
+    const next = [...sorting];
+    next.splice(index + offset, 0, ...next.splice(index, 1));
+    onChange(next);
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 font-medium">
+          <ArrowUpDown className="size-4" />
+          Подреждане
+          {sorting.length > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{sorting.length}</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(36rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+        {sorting.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Участниците са в реда на списъка. Добавете поле, по което да се подредят.</p>
+        ) : (
+          <ol className="space-y-2" aria-label="Подреждане по приоритет">
+            {sorting.map((criterion, index) => {
+              const column = byId.get(criterion.id)!;
+              const [ascending, descending] = DIRECTION_LABELS[column.type];
+              return (
+                <li
+                  key={criterion.id}
+                  className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,max-content)_auto] items-center gap-2"
+                >
+                  <span className="text-right text-xs font-semibold text-muted-foreground">{index + 1}.</span>
+                  <FieldSelect
+                    value={criterion.id}
+                    columns={available.filter((other) => other.id === criterion.id || unused.includes(other))}
+                    groups={groups}
+                    onChange={(next) => replace(index, { id: next.id, desc: false })}
+                    className="w-full max-w-none"
+                  />
+                  <select
+                    aria-label={`Посока за ${column.label}`}
+                    value={criterion.desc ? "desc" : "asc"}
+                    onChange={(event) => replace(index, { ...criterion, desc: event.target.value === "desc" })}
+                    className={cn(SELECT_CLASS, "w-full")}
+                  >
+                    <option value="asc">{ascending}</option>
+                    <option value="desc">{descending}</option>
+                  </select>
+                  <span className="flex">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`По-висок приоритет за ${column.label}`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`По-нисък приоритет за ${column.label}`}
+                      disabled={index === sorting.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Премахни подреждането по ${column.label}`}
+                      onClick={() => onChange(sorting.filter((_, at) => at !== index))}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2"
+            disabled={unused.length === 0}
+            onClick={() => onChange([...sorting, { id: unused[0]!.id, desc: false }])}
+          >
+            <Plus className="size-3.5" />
+            Добави поле
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Празните стойности са накрая и в двете посоки.</p>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -541,8 +719,6 @@ function ConditionEditor({
   onRemove: () => void;
 }) {
   const column = available.find((candidate) => candidate.id === condition.field) ?? available[0]!;
-  const headings = (Object.keys(FIELD_GROUP_LABELS) as FieldGroup[])
-    .filter((group) => available.some((candidate) => fieldGroupOf(candidate, groups) === group));
   const setOperator = (op: FilterOperator) => {
     const keepsText = column.type === "text" && typeof condition.value === "string" && (op === "contains" || op === "equals");
     onChange({ field: column.id, op, ...(keepsText ? { value: condition.value } : op === "anyOf" ? { value: [] } : {}) });
@@ -550,20 +726,7 @@ function ConditionEditor({
 
   return (
     <div className="flex flex-wrap items-start gap-2">
-      <select
-        aria-label="Поле"
-        value={column.id}
-        onChange={(event) => onChange(defaultCondition(available.find((candidate) => candidate.id === event.target.value)!))}
-        className={cn(SELECT_CLASS, "max-w-56")}
-      >
-        {headings.map((group) => (
-          <optgroup key={group} label={FIELD_GROUP_LABELS[group]}>
-            {available.filter((candidate) => fieldGroupOf(candidate, groups) === group).map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>{candidate.label}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+      <FieldSelect value={column.id} columns={available} groups={groups} onChange={(next) => onChange(defaultCondition(next))} />
       <select
         aria-label="Условие"
         value={condition.op}
@@ -722,15 +885,40 @@ function ParticipantGrid({
         >
           {table.getHeaderGroups()[0]?.headers.map((header, index) => {
             const label = header.column.columnDef.meta?.participantColumn?.label ?? header.id;
+            const priority = settings.sorting.findIndex((criterion) => criterion.id === header.id);
+            const sorted = settings.sorting[priority];
             return (
               <div
                 key={header.id}
                 role="columnheader"
                 aria-colindex={index + 1}
-                className="relative truncate py-2 pl-3 pr-4 text-left text-xs font-semibold text-muted-foreground"
-                title={label}
+                aria-sort={priority === 0 ? (sorted!.desc ? "descending" : "ascending") : undefined}
+                className="relative flex text-left text-xs font-semibold text-muted-foreground"
               >
-                {flexRender(header.column.columnDef.header, header.getContext())}
+                <button
+                  type="button"
+                  onClick={(event) =>
+                    onChange({ ...settings, sorting: toggleSort(settings.sorting, header.id, event.shiftKey) })}
+                  title={!sorted
+                    ? `Подреди по „${label}“ (със Shift — добави към подреждането)`
+                    : !sorted.desc
+                      ? `Подреди по „${label}“ в обратен ред`
+                      : `Премахни подреждането по „${label}“`}
+                  className="flex min-w-0 flex-1 items-center gap-1 py-2 pl-3 pr-4 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 truncate">{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                  {sorted && (
+                    <span className="flex shrink-0 items-center text-foreground">
+                      {sorted.desc ? <ArrowDown aria-hidden="true" className="size-3.5" /> : <ArrowUp aria-hidden="true" className="size-3.5" />}
+                      {settings.sorting.length > 1 && (
+                        <span className="text-[10px]">
+                          {priority + 1}
+                          <span className="sr-only"> по приоритет</span>
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </button>
                 <div
                   role="separator"
                   aria-orientation="vertical"

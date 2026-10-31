@@ -99,13 +99,21 @@ const ADMIN = ["admin"] as const;
 
 const nonEmpty = (value: string | null | undefined) => value?.trim() || null;
 
+/** In the participant list's order: active registrations before cancelled ones. */
+const STATUS_OPTIONS = {
+  confirmed: REGISTRATION_STATUS_LABELS.confirmed,
+  waitlisted: REGISTRATION_STATUS_LABELS.waitlisted,
+  cancelled_by_participant: REGISTRATION_STATUS_LABELS.cancelled_by_participant,
+  cancelled_by_admin: REGISTRATION_STATUS_LABELS.cancelled_by_admin,
+};
+
 export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "code", label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
   text({ id: "name", label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
   text({ id: "givenName", label: "Собствено име", groups: BASICS, value: (row) => row.basics.givenName }),
   text({ id: "middleName", label: "Бащино име", groups: BASICS, value: (row) => row.basics.middleName }),
   text({ id: "familyName", label: "Фамилия", groups: BASICS, value: (row) => row.basics.familyName }),
-  choice({ id: "status", label: "Статус", groups: BASICS, options: REGISTRATION_STATUS_LABELS, value: (row) => row.basics.status }),
+  choice({ id: "status", label: "Статус", groups: BASICS, options: STATUS_OPTIONS, value: (row) => row.basics.status }),
   choice({ id: "role", label: "Роля", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS, value: (row) => row.basics.participationRole }),
   text({
     id: "category", label: "Категория", groups: BASICS, groupable: true,

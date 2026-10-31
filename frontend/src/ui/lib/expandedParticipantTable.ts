@@ -15,6 +15,7 @@ import {
   readFilter,
   type FilterGroup,
 } from "./participantFilters.ts";
+import { readSorting, sortParticipantRows, sortingConfig, type SortCriterion } from "./participantSorting.ts";
 
 export const EXPANDED_TABLE_VERSION = 1;
 
@@ -37,6 +38,8 @@ export interface ExpandedTableConfig {
   filters?: FilterGroup;
   /** Cancelled registrations are listed too (`admin` field group only). */
   includeCancelled?: true;
+  /** Ordering criteria by priority; ascending unless `desc`. */
+  sorting?: { id: string; desc?: true }[];
 }
 
 /** The settings the table applies, with every default filled in. */
@@ -46,6 +49,7 @@ export interface ExpandedTableSettings {
   search: string;
   filters: FilterGroup;
   includeCancelled: boolean;
+  sorting: SortCriterion[];
 }
 
 export interface ExpandedTableNotice {
@@ -64,12 +68,11 @@ export const MAX_COLUMN_WIDTH = 800;
 
 /** Settings this version cannot apply yet, by their name in a saved link. */
 const UNSUPPORTED_SETTINGS: Record<string, string> = {
-  sorting: "подреждането",
   grouping: "групирането",
   collapsed: "свитите групи",
 };
 
-const SETTING_KEYS = ["v", "columns", "widths", "search", "filters", "includeCancelled"];
+const SETTING_KEYS = ["v", "columns", "widths", "search", "filters", "includeCancelled", "sorting"];
 
 /** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
 export const canIncludeCancelled = (groups: readonly FieldGroup[]) => groups.includes("admin");
@@ -100,6 +103,7 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     search: "",
     filters: emptyFilter(),
     includeCancelled: false,
+    sorting: [],
   };
 }
 
@@ -199,6 +203,19 @@ export function readExpandedTable(
     notices.push({ tone: "info", text: "Изборът дали да се включат отказаните регистрации не може да бъде възстановен." });
   }
 
+  let sorting = defaults.sorting;
+  if (param.sorting !== undefined) {
+    const read = readSorting(param.sorting, available);
+    sorting = read.sorting;
+    if (read.unavailable.length) {
+      notices.push({ tone: "info", text: `Подреждането по ${listOf(read.unavailable)} е пропуснато: тези полета не са достъпни с вашите права.` });
+    }
+    if (read.unknown.length) {
+      notices.push({ tone: "info", text: `Подреждането по непознати полета е пропуснато: ${listOf(read.unknown)}.` });
+    }
+    if (read.invalid) notices.push({ tone: "info", text: "Част от подреждането не може да бъде възстановено." });
+  }
+
   const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
   if (unsupported.length) {
     notices.push({
@@ -208,7 +225,7 @@ export function readExpandedTable(
         .join(", ")}.`,
     });
   }
-  return { settings: { columns, widths, search, filters, includeCancelled }, notices };
+  return { settings: { columns, widths, search, filters, includeCancelled, sorting }, notices };
 }
 
 /** The URL parameter for `settings`, without what equals the defaults. */
@@ -224,6 +241,7 @@ export function expandedTableConfig(
   const filters = pruneFilter(settings.filters, available);
   if (filters.items.length) config.filters = filters;
   if (settings.includeCancelled) config.includeCancelled = true;
+  if (settings.sorting.length) config.sorting = sortingConfig(settings.sorting);
   return config;
 }
 
@@ -269,7 +287,8 @@ declare module "@tanstack/react-table" {
 /**
  * The TanStack Table options for the expanded table: every available column,
  * shown, ordered and sized by `settings`, over the registrations its search
- * and filters select (active ones unless cancelled ones are included).
+ * and filters select (active ones unless cancelled ones are included), in
+ * its sort order.
  */
 export function expandedTableOptions({
   rows,
@@ -297,15 +316,20 @@ export function expandedTableOptions({
     meta: { participantColumn: column },
   }));
   return {
-    data: filterParticipantRows(
-      settings.includeCancelled ? rows : rows.filter((row) => !isCancelledRegistrationStatus(row.basics.status)),
-      {
-        filter: settings.filters,
-        search: settings.search,
-        shown: settings.columns.flatMap((id) => byId.get(id) ?? []),
-        available,
-        context,
-      },
+    data: sortParticipantRows(
+      filterParticipantRows(
+        settings.includeCancelled ? rows : rows.filter((row) => !isCancelledRegistrationStatus(row.basics.status)),
+        {
+          filter: settings.filters,
+          search: settings.search,
+          shown: settings.columns.flatMap((id) => byId.get(id) ?? []),
+          available,
+          context,
+        },
+      ),
+      settings.sorting,
+      available,
+      context,
     ),
     columns,
     state: {
