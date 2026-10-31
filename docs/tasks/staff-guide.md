@@ -13,7 +13,6 @@ Decision: [maintain guide articles with the application](../adr/0006-guide-conte
 - Keep the approved Bulgarian article about participant replacement on the bus and the link to it from the replacement dialog.
 - Callers with backoffice access but no applicable articles see an explanatory empty state.
 - The temporary example articles and separate boarding/payment articles have been removed at the user's request.
-- A new set of temporary samples in `frontend/content/guides/preview/` is currently retained for reviewing the wider card layout; the two permanent articles remain unchanged.
 
 Each article lives in one Markdown file under `frontend/content/guides/<module>/`, with YAML frontmatter for its title, summary, stable slug, module, audience and order. A Vite plugin validates and compiles the files into a generated catalog at build time. Content changes alongside the application. See [the authoring instructions](../../frontend/content/README.md). Instructions contain no participant information. Audience filtering controls discovery and reading inside the application; static assets are not a confidentiality boundary.
 

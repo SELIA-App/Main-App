@@ -10,10 +10,7 @@ import { fileURLToPath } from "node:url";
 const catalog = loadGuideCatalog(
   fileURLToPath(new URL("../content/guides", import.meta.url)),
 );
-// These access checks target the two permanent guides, independently of preview content.
-const readableGuideArticles = (scopes) => filterGuideArticles(catalog, scopes).filter(
-  (article) => ["participant-substitution", "personal-data"].includes(article.slug),
-);
+const readableGuideArticles = (scopes) => filterGuideArticles(catalog, scopes);
 
 test("replacement guide follows effective permissions, including combined roles", () => {
   for (const scopes of [
