@@ -17,6 +17,10 @@ import type {
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
 import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
 import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
+import {
+  GroupNoteDialog,
+  type NoteGroup,
+} from "@/ui/components/accommodation/GroupNoteDialog";
 import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
 import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
@@ -33,6 +37,7 @@ import {
   canEditRegistrations,
   canManageArrivals,
   canSubstituteParticipant,
+  canWriteGroupNote,
   canWriteStaffNote,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
@@ -51,6 +56,8 @@ import { toCsv, downloadCsv } from "@/ui/lib/csv";
 interface RegistryGroupSection {
   id: string;
   name: string;
+  /** The group's staff note; null for the „Без група“ section. */
+  note: string | null;
   participants: OperationalParticipantDto[];
   arrivedCount: number;
 }
@@ -123,6 +130,8 @@ export function RegistryPage() {
   const mayEdit = canEditRegistrations(me.data);
   const maySubstitute = canSubstituteParticipant(me.data);
   const mayNote = canWriteStaffNote(me.data);
+  const mayGroupNote = canWriteGroupNote(me.data);
+  const [noteGroup, setNoteGroup] = useState<NoteGroup | null>(null);
   const [filters, setFilters] = useState<OpsFilters>({});
   const [arrivalStatus, setArrivalStatus] = useState<ArrivalStatus | "">("");
   // `setStatus` is one mutation shared by every row, so in-flight writes are
@@ -212,6 +221,7 @@ export function RegistryPage() {
         section = {
           id,
           name: p.travelGroup?.name ?? "Без група (Индивидуални)",
+          note: p.travelGroup?.note ?? null,
           participants: [],
           arrivedCount: 0,
         };
@@ -489,7 +499,29 @@ export function RegistryPage() {
                           {section.arrivedCount}/{section.participants.length}{" "}
                           регистрирани
                         </span>
+                        {section.id !== "unassigned" && mayGroupNote ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNoteGroup({
+                                id: section.id,
+                                name: section.name,
+                                note: section.note,
+                              })
+                            }
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                            title={section.note ? "Коментар за групата (има)" : "Коментар за групата"}
+                          >
+                            <MessageSquare className="size-3.5" />
+                            {section.note ? null : "Коментар"}
+                          </button>
+                        ) : null}
                       </span>
+                      {section.note ? (
+                        <span className="mt-0.5 block whitespace-pre-wrap break-words pl-5 text-[11px] font-normal italic text-muted-foreground">
+                          {section.note}
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                   {section.participants.map((p) => {
@@ -759,6 +791,14 @@ export function RegistryPage() {
         }}
         participant={parentOf}
         eventId={eventId}
+      />
+
+      <GroupNoteDialog
+        eventId={eventId}
+        group={noteGroup}
+        onOpenChange={(open) => {
+          if (!open) setNoteGroup(null);
+        }}
       />
 
       {participantActionSheets}

@@ -76,6 +76,9 @@ export const canWriteCallStatus = (p: Principal | undefined): boolean =>
 export const canWriteStaffNote = (p: Principal | undefined): boolean =>
   isAccommodationDesk(p);
 
+/** `PATCH …/travel-groups/:travelGroupId/note` — the same three desks. */
+export const canWriteGroupNote = canWriteStaffNote;
+
 /**
  * `GET /audit-log` — `system:admin`, or `events:admin` with an `eventId`
  * filter (backend/src/http/routes/audit-routes.ts). Gates the per-event
