@@ -4,13 +4,14 @@ import {
   FileSpreadsheet,
   Lock,
   Mail,
+  Maximize2,
   Phone,
   Pencil,
   Star,
   UserPlus,
   X,
 } from "lucide-react";
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type {
   CategoryDto,
   ParticipantProfileDto,
@@ -181,6 +182,7 @@ export function AdminParticipantsView({
   onOpenJury,
   onExport,
   onAddParticipant,
+  onExpand,
   error,
   participantDetails,
 }: {
@@ -208,6 +210,8 @@ export function AdminParticipantsView({
   onExport?: () => void;
   /** Opens the desk form that registers a participant on the spot. */
   onAddParticipant?: () => void;
+  /** Opens the expanded participant table. */
+  onExpand?: () => void;
   error?: string;
   participantDetails?: ParticipantDetailsProps;
 }) {
@@ -262,6 +266,18 @@ export function AdminParticipantsView({
               >
                 <UserPlus className="size-4" />
                 Добави участник
+              </Button>
+            ) : null}
+            {onExpand ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onExpand}
+                className="gap-1.5 font-medium"
+              >
+                <Maximize2 className="size-4" />
+                Разширен изглед
               </Button>
             ) : null}
             {onExport ? (
@@ -423,139 +439,180 @@ export function AdminParticipantsView({
           )}
         </div>
 
-        {/* Participant details */}
-        <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) onSelect(null); }}>
-          <SheetContent
-            side="right"
-            className="w-full gap-0 overflow-hidden bg-white p-0 sm:max-w-xl"
-            onCloseAutoFocus={(event) => {
-              if (selectedRowRef.current?.isConnected) {
-                event.preventDefault();
-                selectedRowRef.current.focus();
-              }
-            }}
-          >
-            <SheetHeader className="shrink-0 border-b bg-white pr-16">
-              <SheetTitle>Детайли на участник</SheetTitle>
-              <SheetDescription>Преглед и действия за избрания участник</SheetDescription>
-            </SheetHeader>
-          {selected && (
-            <div key={selected.id} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-base font-semibold text-muted-foreground">{selected.code}</p>
-                    <h3 className="mt-1 text-xl font-extrabold leading-tight" data-ph-mask>{selected.name}</h3>
-                  </div>
-                  <Badge variant={registrationStatusBadgeVariant(selected.status)}>
-                    {REGISTRATION_STATUS_LABELS[selected.status]}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Mail className="size-4" /> {selected.email || "—"}
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Phone className="size-4" /> {selected.phone || "—"}
-                </div>
-              </div>
-
-              <dl className="divide-y border-y">
-                <Row label="Категория" value={selected.category} />
-                {selected.registration?.grade != null && (
-                  <Row label="Клас" value={gradeLabel(selected.registration.grade)} />
-                )}
-                <Row label="Участва като" value={selected.role} />
-                {selected.teacherSubject !== null && (
-                  <Row label="Предмет на преподаване" value={selected.teacherSubject} />
-                )}
-              </dl>
-
-              {isCancelledRegistrationStatus(selected.status) && (
-                <DetailSection
-                  title="Подробности за отказа"
-                  defaultOpen
-                  className={cn(
-                    "space-y-2 rounded-lg border p-4",
-                    selected.status === "cancelled_by_participant"
-                      ? "border-dashed border-destructive/40 bg-destructive/5"
-                      : "border-destructive/30 bg-destructive/10",
-                  )}
-                >
-                  <dl className="space-y-2 text-sm">
-                    <Row
-                      label="Отказана от"
-                      value={selected.status === "cancelled_by_participant" ? "Участник" : "Администратор"}
-                    />
-                    {selected.cancelledAt && (
-                      <Row label="Дата" value={new Date(selected.cancelledAt).toLocaleString()} />
-                    )}
-                    {selected.cancellationReason && (
-                      <Row label="Причина" value={selected.cancellationReason} />
-                    )}
-                    {selected.status === "cancelled_by_admin" && (
-                      <Row label="Администратор" value={selected.cancellationActorName ?? "Администратор"} />
-                    )}
-                  </dl>
-                </DetailSection>
-              )}
-
-              {!isCancelledRegistrationStatus(selected.status) && (
-                <DetailSection title="Действия" defaultOpen>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ScoringAction selected={selected} showScore={showScore} onScore={onScore} onOpenJury={onOpenJury} />
-                  </div>
-                  <p className="text-xs font-medium text-muted-foreground">Статус на регистрацията</p>
-                  <div className="flex flex-wrap gap-2">
-                    {ACTIVE_REGISTRATION_STATUSES.map((s) => (
-                      <Button
-                        key={s}
-                        size="sm"
-                        variant="outline"
-                        className={cn(
-                          "h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent",
-                          selected.status === s && s === "confirmed" &&
-                            "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white",
-                          selected.status === s && s === "waitlisted" &&
-                            "border-amber-500 bg-amber-500 text-amber-950 hover:bg-amber-600 hover:text-amber-950",
-                        )}
-                        disabled={updating || !canManageRegistrations(participantDetails?.principal)}
-                        onClick={() => onStatusChange?.(selected.id, s)}
-                      >
-                        {REGISTRATION_STATUS_LABELS[s]}
-                      </Button>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent"
-                      disabled={updating || !canManageRegistrations(participantDetails?.principal)}
-                      onClick={() => onStatusChange?.(selected.id, "cancelled_by_admin")}
-                    >
-                      {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
-                    </Button>
-                  </div>
-                </DetailSection>
-              )}
-              {selected.registration && participantDetails && (
-                <ParticipantDetails
-                  key={selected.id}
-                  selected={{
-                    ...selected,
-                    registration: selected.registration,
-                  }}
-                  updating={updating}
-                  {...participantDetails}
-                />
-              )}
-            </div>
-          )}
-          </SheetContent>
-        </Sheet>
+        <ParticipantDetailsSheet
+          selected={selected}
+          onClose={() => onSelect(null)}
+          returnFocusRef={selectedRowRef}
+          showScore={showScore}
+          onStatusChange={onStatusChange}
+          updating={updating}
+          onScore={onScore}
+          onOpenJury={onOpenJury}
+          participantDetails={participantDetails}
+        />
       </div>
     </div>
+  );
+}
+
+export interface ParticipantDetailsActions {
+  showScore?: boolean;
+  onStatusChange?: (id: string, status: RegistrationStatus) => void;
+  /** Prevents a second registration write for the selected participant. */
+  updating?: boolean;
+  onScore?: (id: string) => void;
+  onOpenJury?: () => void;
+  participantDetails?: ParticipantDetailsProps;
+}
+
+/** The selected participant's details and actions in a right-side sheet. */
+export function ParticipantDetailsSheet({
+  selected,
+  onClose,
+  returnFocusRef,
+  showScore,
+  onStatusChange,
+  updating = false,
+  onScore,
+  onOpenJury,
+  participantDetails,
+}: ParticipantDetailsActions & {
+  selected: AdminParticipant | null;
+  onClose: () => void;
+  /** Receives focus when the sheet closes, if it is still on the page. */
+  returnFocusRef: RefObject<HTMLElement | null>;
+}) {
+  return (
+    <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 overflow-hidden bg-white p-0 sm:max-w-xl"
+        onCloseAutoFocus={(event) => {
+          if (returnFocusRef.current?.isConnected) {
+            event.preventDefault();
+            returnFocusRef.current.focus();
+          }
+        }}
+      >
+        <SheetHeader className="shrink-0 border-b bg-white pr-16">
+          <SheetTitle>Детайли на участник</SheetTitle>
+          <SheetDescription>Преглед и действия за избрания участник</SheetDescription>
+        </SheetHeader>
+      {selected && (
+        <div key={selected.id} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono text-base font-semibold text-muted-foreground">{selected.code}</p>
+                <h3 className="mt-1 text-xl font-extrabold leading-tight" data-ph-mask>{selected.name}</h3>
+              </div>
+              <Badge variant={registrationStatusBadgeVariant(selected.status)}>
+                {REGISTRATION_STATUS_LABELS[selected.status]}
+              </Badge>
+            </div>
+          </div>
+
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Mail className="size-4" /> {selected.email || "—"}
+            </div>
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Phone className="size-4" /> {selected.phone || "—"}
+            </div>
+          </div>
+
+          <dl className="divide-y border-y">
+            <Row label="Категория" value={selected.category} />
+            {selected.registration?.grade != null && (
+              <Row label="Клас" value={gradeLabel(selected.registration.grade)} />
+            )}
+            <Row label="Участва като" value={selected.role} />
+            {selected.teacherSubject !== null && (
+              <Row label="Предмет на преподаване" value={selected.teacherSubject} />
+            )}
+          </dl>
+
+          {isCancelledRegistrationStatus(selected.status) && (
+            <DetailSection
+              title="Подробности за отказа"
+              defaultOpen
+              className={cn(
+                "space-y-2 rounded-lg border p-4",
+                selected.status === "cancelled_by_participant"
+                  ? "border-dashed border-destructive/40 bg-destructive/5"
+                  : "border-destructive/30 bg-destructive/10",
+              )}
+            >
+              <dl className="space-y-2 text-sm">
+                <Row
+                  label="Отказана от"
+                  value={selected.status === "cancelled_by_participant" ? "Участник" : "Администратор"}
+                />
+                {selected.cancelledAt && (
+                  <Row label="Дата" value={new Date(selected.cancelledAt).toLocaleString()} />
+                )}
+                {selected.cancellationReason && (
+                  <Row label="Причина" value={selected.cancellationReason} />
+                )}
+                {selected.status === "cancelled_by_admin" && (
+                  <Row label="Администратор" value={selected.cancellationActorName ?? "Администратор"} />
+                )}
+              </dl>
+            </DetailSection>
+          )}
+
+          {!isCancelledRegistrationStatus(selected.status) && (
+            <DetailSection title="Действия" defaultOpen>
+              <div className="flex flex-wrap items-center gap-2">
+                <ScoringAction selected={selected} showScore={showScore} onScore={onScore} onOpenJury={onOpenJury} />
+              </div>
+              <p className="text-xs font-medium text-muted-foreground">Статус на регистрацията</p>
+              <div className="flex flex-wrap gap-2">
+                {ACTIVE_REGISTRATION_STATUSES.map((s) => (
+                  <Button
+                    key={s}
+                    size="sm"
+                    variant="outline"
+                    className={cn(
+                      "h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent",
+                      selected.status === s && s === "confirmed" &&
+                        "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white",
+                      selected.status === s && s === "waitlisted" &&
+                        "border-amber-500 bg-amber-500 text-amber-950 hover:bg-amber-600 hover:text-amber-950",
+                    )}
+                    disabled={updating || !canManageRegistrations(participantDetails?.principal)}
+                    onClick={() => onStatusChange?.(selected.id, s)}
+                  >
+                    {REGISTRATION_STATUS_LABELS[s]}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9 border-border bg-background font-semibold shadow-sm hover:bg-accent"
+                  disabled={updating || !canManageRegistrations(participantDetails?.principal)}
+                  onClick={() => onStatusChange?.(selected.id, "cancelled_by_admin")}
+                >
+                  {REGISTRATION_STATUS_LABELS.cancelled_by_admin}
+                </Button>
+              </div>
+            </DetailSection>
+          )}
+          {selected.registration && participantDetails && (
+            <ParticipantDetails
+              key={selected.id}
+              selected={{
+                ...selected,
+                registration: selected.registration,
+              }}
+              updating={updating}
+              {...participantDetails}
+            />
+          )}
+        </div>
+      )}
+      </SheetContent>
+    </Sheet>
   );
 }
 

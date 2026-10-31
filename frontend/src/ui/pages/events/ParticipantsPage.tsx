@@ -41,14 +41,18 @@ import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantShe
 import {
   AdminParticipantsView,
   type AdminParticipant,
+  type ParticipantDetailsActions,
   type ScoreState,
 } from "@/ui/pages/events/views/AdminParticipantsView";
+import { ExpandedParticipantsView } from "@/ui/pages/events/views/ExpandedParticipantsView";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import {
   emptyAdminParticipantFilters,
   filterAdminParticipants,
   type AdminParticipantFilters,
 } from "@/ui/lib/adminParticipantFiltering";
+import { closeExpandedTable, openExpandedTable } from "@/ui/lib/expandedParticipantTable";
+import type { ParticipantsSearch } from "@/ui/lib/participantsSearch";
 import {
   Dialog,
   DialogContent,
@@ -88,11 +92,8 @@ const FILTER_LABELS: Record<string, string> = {
 export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as {
-    filter?: string;
-    participant?: string;
-  } & Partial<AdminParticipantFilters>;
-  const { filter } = search;
+  const search = useSearch({ strict: false }) as ParticipantsSearch;
+  const { filter, expanded } = search;
   const filters = useMemo<AdminParticipantFilters>(() => ({
     search: search.search ?? "",
     categoryId: search.categoryId ?? "",
@@ -289,132 +290,154 @@ export function ParticipantsPage() {
   }, [rows, filters, filter]);
 
   useEffect(() => {
-    if (selectedId && participants.isSuccess && history.isSuccess &&
+    // The simple table's drawer selection waits, untouched, while the expanded table is open.
+    if (!expanded && selectedId && participants.isSuccess && history.isSuccess &&
       !filtered.some((row) => row.id === selectedId)) {
       void updateSearch({ participant: undefined });
     }
-  }, [selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
+  }, [expanded, selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
+
+  const loading = participants.isLoading || history.isLoading;
+  const error = participants.isError || history.isError
+    ? "Неуспешно зареждане на участниците."
+    : undefined;
+  const detailActions: ParticipantDetailsActions = {
+    participantDetails: {
+      categories: categories.data ?? [],
+      subcategories: subcategories.flatMap((result) => result.data ?? []),
+      schools: schools.data ?? [],
+      transportOptions: transportOptions.data ?? [],
+      principal: me.data,
+      onSaveRegistration: async (id, input) => {
+        try {
+          await update.mutateAsync({ id, input });
+          await refreshParticipants();
+          toast.success("Регистрацията е обновена");
+        } catch (error) {
+          onError(error);
+          throw error;
+        }
+      },
+      onSaveProfile: async (id, input) => {
+        await updateProfile.mutateAsync({ id, input });
+        toast.success("Личните данни са обновени");
+      },
+      logisticsUpdating:
+        arrival.isPending ||
+        boarding.isPending ||
+        attendanceIntent.isPending ||
+        callStatus.isPending ||
+        payment.isPending ||
+        note.isPending ||
+        badge.isPending,
+      onArrivalChange: (registrationId, status) =>
+        arrival.mutate({ registrationId, status }),
+      onBoardingChange: (registrationId, boarded) =>
+        boarding.mutate({ registrationId, boarded }),
+      onAttendanceIntentChange: (registrationId, willAttend) =>
+        attendanceIntent.mutate({ registrationId, willAttend }),
+      onCallStatusChange: (registrationId, status) =>
+        callStatus.mutate({ registrationId, callStatus: status }),
+      onPaymentChange: (registrationId, input) =>
+        payment.mutate({ registrationId, ...input }),
+      onBadgeChange: (registrationId, issued) =>
+        badge.mutate({ registrationId, issued }),
+      onSaveNote: async (registrationId, value) => {
+        await note.mutateAsync({ registrationId, note: value });
+        toast.success("Бележката е запазена");
+      },
+    },
+    showScore,
+    updating: update.isPending || setStatus.isPending,
+    onStatusChange: (id, status: RegistrationStatus) => {
+      if (status === "cancelled_by_admin") {
+        setCancellationId(id);
+        setCancellationReason("");
+      } else if (status === "cancelled_by_participant") {
+        return;
+      } else {
+        setStatus.mutate(
+          { id, status },
+          { onError, onSuccess: refreshParticipants },
+        );
+      }
+    },
+    onScore: (id) => {
+      const p = rows.find((x) => x.id === id);
+      setScoringId(id);
+      setScoringLabel(p?.name);
+    },
+    onOpenJury: () =>
+      navigate({
+        to: "/scoring/$eventSlug/jury",
+        params: { eventSlug },
+      }),
+  };
+  const setExpanded = (open: boolean) =>
+    navigate({
+      to: "/events/$eventSlug/participants",
+      params: { eventSlug },
+      search: open ? openExpandedTable(search) : closeExpandedTable(search),
+    });
 
   return (
-    <div>
-      <AdminParticipantsView
-        participants={filtered}
-        allParticipants={rows}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        filters={filters}
-        onFilterChange={(key, value) => updateSearch({
-          [key]: value || undefined,
-          ...(key === "categoryId" ? { subcategoryId: undefined } : {}),
-        })}
-        onClearFilters={() => updateSearch({ ...Object.fromEntries(
-          Object.keys(emptyAdminParticipantFilters).map((key) => [key, undefined]),
-        ), filter: undefined })}
-        loading={participants.isLoading || history.isLoading}
-        error={
-          participants.isError || history.isError
-            ? "Неуспешно зареждане на участниците."
-            : undefined
-        }
-        participantDetails={{
-          categories: categories.data ?? [],
-          subcategories: subcategories.flatMap((result) => result.data ?? []),
-          schools: schools.data ?? [],
-          transportOptions: transportOptions.data ?? [],
-          principal: me.data,
-          onSaveRegistration: async (id, input) => {
-            try {
-              await update.mutateAsync({ id, input });
-              await refreshParticipants();
-              toast.success("Регистрацията е обновена");
-            } catch (error) {
-              onError(error);
-              throw error;
-            }
-          },
-          onSaveProfile: async (id, input) => {
-            await updateProfile.mutateAsync({ id, input });
-            toast.success("Личните данни са обновени");
-          },
-          logisticsUpdating:
-            arrival.isPending ||
-            boarding.isPending ||
-            attendanceIntent.isPending ||
-            callStatus.isPending ||
-            payment.isPending ||
-            note.isPending ||
-            badge.isPending,
-          onArrivalChange: (registrationId, status) =>
-            arrival.mutate({ registrationId, status }),
-          onBoardingChange: (registrationId, boarded) =>
-            boarding.mutate({ registrationId, boarded }),
-          onAttendanceIntentChange: (registrationId, willAttend) =>
-            attendanceIntent.mutate({ registrationId, willAttend }),
-          onCallStatusChange: (registrationId, status) =>
-            callStatus.mutate({ registrationId, callStatus: status }),
-          onPaymentChange: (registrationId, input) =>
-            payment.mutate({ registrationId, ...input }),
-          onBadgeChange: (registrationId, issued) =>
-            badge.mutate({ registrationId, issued }),
-          onSaveNote: async (registrationId, value) => {
-            await note.mutateAsync({ registrationId, note: value });
-            toast.success("Бележката е запазена");
-          },
-        }}
-        activeStatus={activeStatus}
-        filterValue={filter}
-        statusCounts={statusCounts}
-        onFilterStatus={(st) => updateSearch({ filter: st ?? undefined, arrival: undefined, submitted: undefined })}
-        onQuickView={(view) => updateSearch({
-          filter: undefined,
-          arrival: view === "notArrived" && filters.arrival !== "no" ? "no" : undefined,
-          submitted: view === "notSubmitted" && filters.submitted !== "no" ? "no" : undefined,
-        })}
-        filterLabel={
-          filter && !activeStatus
-            ? (FILTER_LABELS[filter] ?? filter)
-            : undefined
-        }
-        onClearFilter={() => updateSearch({ filter: undefined })}
-        showScore={showScore}
-        updating={update.isPending || setStatus.isPending}
-        onStatusChange={(id, status: RegistrationStatus) => {
-          if (status === "cancelled_by_admin") {
-            setCancellationId(id);
-            setCancellationReason("");
-          } else if (status === "cancelled_by_participant") {
-            return;
-          } else {
-            setStatus.mutate(
-              { id, status },
-              { onError, onSuccess: refreshParticipants },
-            );
+    <div className={expanded ? "flex min-h-0 flex-1 flex-col" : undefined}>
+      {expanded ? (
+        <ExpandedParticipantsView
+          config={expanded}
+          participants={rows}
+          loading={loading}
+          error={error}
+          onClose={() => setExpanded(false)}
+          {...detailActions}
+        />
+      ) : (
+        <AdminParticipantsView
+          participants={filtered}
+          allParticipants={rows}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          filters={filters}
+          onFilterChange={(key, value) => updateSearch({
+            [key]: value || undefined,
+            ...(key === "categoryId" ? { subcategoryId: undefined } : {}),
+          })}
+          onClearFilters={() => updateSearch({ ...Object.fromEntries(
+            Object.keys(emptyAdminParticipantFilters).map((key) => [key, undefined]),
+          ), filter: undefined })}
+          loading={loading}
+          error={error}
+          {...detailActions}
+          activeStatus={activeStatus}
+          filterValue={filter}
+          statusCounts={statusCounts}
+          onFilterStatus={(st) => updateSearch({ filter: st ?? undefined, arrival: undefined, submitted: undefined })}
+          onQuickView={(view) => updateSearch({
+            filter: undefined,
+            arrival: view === "notArrived" && filters.arrival !== "no" ? "no" : undefined,
+            submitted: view === "notSubmitted" && filters.submitted !== "no" ? "no" : undefined,
+          })}
+          filterLabel={
+            filter && !activeStatus
+              ? (FILTER_LABELS[filter] ?? filter)
+              : undefined
           }
-        }}
-        onScore={(id) => {
-          const p = rows.find((x) => x.id === id);
-          setScoringId(id);
-          setScoringLabel(p?.name);
-        }}
-        onOpenJury={() =>
-          navigate({
-            to: "/scoring/$eventSlug/jury",
-            params: { eventSlug },
-          })
-        }
-        onExport={() =>
-          navigate({
-            to: "/events/$eventSlug/export",
-            params: { eventSlug },
-          })
-        }
-        onAddParticipant={() =>
-          navigate({
-            to: "/events/$eventSlug/add-participant",
-            params: { eventSlug },
-          })
-        }
-      />
+          onClearFilter={() => updateSearch({ filter: undefined })}
+          onExpand={() => setExpanded(true)}
+          onExport={() =>
+            navigate({
+              to: "/events/$eventSlug/export",
+              params: { eventSlug },
+            })
+          }
+          onAddParticipant={() =>
+            navigate({
+              to: "/events/$eventSlug/add-participant",
+              params: { eventSlug },
+            })
+          }
+        />
+      )}
 
       {showScore && (
         <ScoreParticipantSheet
