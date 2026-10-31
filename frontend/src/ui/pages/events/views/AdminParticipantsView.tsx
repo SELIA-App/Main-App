@@ -95,7 +95,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 export type ScoreState = "assignable" | "unassigned" | "no-category";
 
 type RosterSort = "code" | "name" | "category" | "school";
-const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
+const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(3.5rem,0.4fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
+
+function gradeLabel(grade: number | null | undefined): string {
+  return grade != null ? `${grade} клас` : "—";
+}
 
 export interface AdminParticipant {
   id: string;
@@ -350,11 +354,12 @@ export function AdminParticipantsView({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <div className="min-w-[74rem]">
+              <div className="min-w-[78rem]">
               <div className={cn("grid gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground", ROSTER_COLUMNS)} aria-hidden="true">
                 <span>Участник · статус</span>
                 <span>Роля</span>
                 <span>Категория</span>
+                <span>Клас</span>
                 <span>Училище</span>
                 <span>Град</span>
                 <span>Транспорт</span>
@@ -366,6 +371,7 @@ export function AdminParticipantsView({
               <ul>
               {sortedParticipants.map((p) => {
                 const city = p.operational?.school?.settlement ?? p.registration?.settlement;
+                const grade = gradeLabel(p.registration?.grade);
                 const organized = p.registration?.transportationType === "organized_sofia" || p.registration?.transportationType === "organized_plovdiv";
                 const boarding = p.operational && organized ? Boolean(p.operational.logistics.boardedAt) : null;
                 const arrival = p.operational ? Boolean(p.operational.logistics.arrivedAt) : null;
@@ -385,7 +391,7 @@ export function AdminParticipantsView({
                       selectedRowRef.current = event.currentTarget;
                       onSelect(p.id);
                     }}
-                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, настаняване ${accommodation}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
+                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, клас ${grade}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, настаняване ${accommodation}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
                     className={cn(
                       "w-full border-b px-4 py-3 text-left transition-colors last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
@@ -399,6 +405,7 @@ export function AdminParticipantsView({
                       </div>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug">{grade}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined} data-ph-mask>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined} data-ph-mask>{city ?? "—"}</span>
                       <span className="break-words text-sm leading-snug" title={bus}>{bus}</span>
@@ -457,6 +464,9 @@ export function AdminParticipantsView({
 
               <dl className="divide-y border-y">
                 <Row label="Категория" value={selected.category} />
+                {selected.registration?.grade != null && (
+                  <Row label="Клас" value={gradeLabel(selected.registration.grade)} />
+                )}
                 <Row label="Участва като" value={selected.role} />
                 {selected.teacherSubject !== null && (
                   <Row label="Предмет на преподаване" value={selected.teacherSubject} />
