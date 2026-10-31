@@ -43,7 +43,7 @@ export const COLUMN_OPERATORS: Record<ColumnType, readonly FilterOperator[]> = {
   number: ["equals", "between", "empty", "notEmpty"],
   date: ["between", "empty", "notEmpty"],
   dateTime: ["between", "empty", "notEmpty"],
-  boolean: ["isTrue", "isFalse"],
+  boolean: ["isTrue", "isFalse", "empty"],
 };
 
 /** Names the row carries only as ids. */
@@ -225,6 +225,11 @@ export const FIELD_GROUP_LABELS: Record<FieldGroup, string> = {
 /** The columns whose data the viewer's participant list carries. */
 export function availableColumns(groups: readonly FieldGroup[]): ParticipantColumn[] {
   return PARTICIPANT_COLUMNS.filter((column) => column.groups.some((group) => groups.includes(group)));
+}
+
+/** The field group a column is listed under for a viewer holding `groups`. */
+export function fieldGroupOf(column: ParticipantColumn, groups: readonly FieldGroup[]): FieldGroup | undefined {
+  return column.groups.find((group) => groups.includes(group));
 }
 
 const isEmpty = (value: ColumnValue) => value === null || value === "";

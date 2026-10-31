@@ -187,7 +187,8 @@ test('an outdated or damaged configuration keeps what it can and says what it co
     'info: Колони, които не са достъпни с вашите права, са пропуснати: „Имейл“.',
     'info: Непознати колони са пропуснати: „bogus“.',
     'info: Част от ширините на колоните не могат да бъдат възстановени.',
-    'warning: Изгледът не може да бъде възпроизведен напълно: филтрите, групирането от адреса не са приложени.',
+    'warning: Част от условията на филтъра са невалидни и не са приложени.',
+    'warning: Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: групирането.',
   ]);
 
   const empty = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"columns":["bogus"]}')}`));

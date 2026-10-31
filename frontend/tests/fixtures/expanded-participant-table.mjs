@@ -121,21 +121,45 @@ export const rows = [
 
 export const ROW_CODES = rows.map((row) => row.basics.code);
 
+/** Registration history: the list carries these only on request, to the `admin` field group. */
+export const cancelledRows = [
+  participant('C01', {
+    basics: { name: 'Отказал Сам', status: 'cancelled_by_participant', school: SMG, grade: 7 },
+    admin: { cancelledAt: '2026-09-20T10:00:00Z', cancelledByName: 'Отказал Сам' },
+  }),
+  participant('C02', {
+    basics: { name: 'Отказан Служебно', status: 'cancelled_by_admin', school: PMG, grade: 10 },
+    admin: { cancellationReason: 'Двойна регистрация', cancelledAt: '2026-09-21T10:00:00Z', cancelledByName: 'Организатор' },
+  }),
+];
+
+const strip = (row, groups) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key === 'id' || groups.includes(key)));
+
 /** The participant list a viewer whose permissions unlock `groups` receives. */
 export function listFor(groups, participants = rows) {
-  return {
-    groups,
-    participants: participants.map((row) =>
-      Object.fromEntries(Object.entries(row).filter(([key]) => key === 'id' || groups.includes(key))),
-    ),
-  };
+  return { groups, participants: participants.map((row) => strip(row, groups)) };
 }
 
-/** What the expanded table shows for `param` and `list`: notices, headers and cell text. */
+/**
+ * The same list with cancelled registrations, as `includeCancelled=true`
+ * answers it; refused without the `admin` field group, as the server does.
+ */
+export function withCancelled(list) {
+  if (!list.groups.includes('admin')) throw new Error('403: cancelled registrations need events:admin');
+  return { ...list, participants: [...list.participants, ...cancelledRows.map((row) => strip(row, list.groups))] };
+}
+
+/**
+ * What the expanded table shows for `param` over `list`: notices, headers,
+ * cell text and the codes of the listed participants. Like the page, it
+ * requests cancelled registrations only when the settings include them.
+ */
 export function renderExpandedTable(param, list) {
   const available = availableColumns(list.groups);
-  const { settings, notices } = readExpandedTable(param, available);
-  const options = expandedTableOptions({ rows: list.participants, available, settings, context });
+  const { settings, notices } = readExpandedTable(param, available, list.groups);
+  const source = settings.includeCancelled ? withCancelled(list) : list;
+  const options = expandedTableOptions({ rows: source.participants, available, settings, context });
   const table = createTable({ ...options, state: {}, onStateChange: () => {}, renderFallbackValue: null });
   table.setOptions((previous) => ({ ...previous, state: { ...table.initialState, ...options.state } }));
   const columns = table.getVisibleLeafColumns();
@@ -146,6 +170,7 @@ export function renderExpandedTable(param, list) {
     rows: table.getRowModel().rows.map((row) =>
       row.getVisibleCells().map((cell) => formatColumnValue(cell.column.columnDef.meta.participantColumn, cell.getValue())),
     ),
+    codes: table.getRowModel().rows.map((row) => row.original.basics.code),
     settings,
     available,
   };

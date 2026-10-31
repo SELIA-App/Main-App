@@ -1,14 +1,28 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { flexRender, useReactTable, type Updater } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, ArrowDown, ArrowUp, Columns3, Info, Minimize2, RotateCcw, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Columns3,
+  Filter,
+  Info,
+  Minimize2,
+  Plus,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import { isCancelledRegistrationStatus, type FieldGroup, type ParticipantListDto } from "@/core/entities";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Input } from "@/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { useSidebar } from "@/ui/components/ui/sidebar-context";
 import {
+  canIncludeCancelled,
   defaultSettings,
   expandedTableConfig,
   expandedTableOptions,
@@ -21,12 +35,31 @@ import {
   type ExpandedTableSettings,
 } from "@/ui/lib/expandedParticipantTable";
 import {
+  COLUMN_OPERATORS,
   FIELD_GROUP_LABELS,
   availableColumns,
+  fieldGroupOf,
   formatColumnValue,
+  type FilterOperator,
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "@/ui/lib/participantColumns";
+import {
+  MAX_FILTER_DEPTH,
+  MAX_SEARCH_LENGTH,
+  OPERATOR_LABELS,
+  countConditions,
+  defaultCondition,
+  describeFilterNode,
+  emptyFilter,
+  isCompleteCondition,
+  isFilterGroup,
+  pruneFilter,
+  type FilterCondition,
+  type FilterGroup,
+  type FilterNode,
+  type FilterRange,
+} from "@/ui/lib/participantFilters";
 import {
   ParticipantDetailsSheet,
   type AdminParticipant,
@@ -36,6 +69,10 @@ import {
 const ROW_HEIGHT = 40;
 /** Keyboard resizing step, in px. */
 const RESIZE_STEP = 20;
+/** Typing pause, in ms, before the search is written to the URL. */
+const SEARCH_DELAY = 300;
+
+const SELECT_CLASS = "h-8 rounded-md border bg-background px-2 text-sm";
 
 /**
  * Closes the sidebar while the expanded table is open and reopens it on the
@@ -61,6 +98,7 @@ function useCollapsedSidebar() {
 export function ExpandedParticipantsView({
   param,
   list,
+  withCancelled,
   context,
   loading,
   error,
@@ -73,6 +111,8 @@ export function ExpandedParticipantsView({
   param: unknown;
   /** The viewer's participant list, with the field groups it carries. */
   list?: ParticipantListDto;
+  /** The same list with cancelled registrations, once loaded for a viewer who may see them. */
+  withCancelled?: ParticipantListDto;
   context: ParticipantColumnContext;
   loading?: boolean;
   error?: string;
@@ -84,26 +124,64 @@ export function ExpandedParticipantsView({
   useCollapsedSidebar();
   const [openedId, setOpenedId] = useState<string | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
-  const available = useMemo(() => availableColumns(list?.groups ?? []), [list?.groups]);
-  const { settings, notices } = useMemo(() => readExpandedTable(param, available), [param, available]);
+  const groups = list?.groups;
+  const available = useMemo(() => availableColumns(groups ?? []), [groups]);
+  const { settings, notices } = useMemo(
+    () => readExpandedTable(param, available, groups ?? []),
+    [param, available, groups],
+  );
   const [dismissedNotices, setDismissedNotices] = useState<unknown>(null);
   const save = (next: ExpandedTableSettings) => onChange(expandedTableConfig(next, available));
+
+  const source = settings.includeCancelled ? withCancelled : list;
+  const total = useMemo(
+    () => source?.participants.filter((row) => settings.includeCancelled || !isCancelledRegistrationStatus(row.basics.status)).length ?? 0,
+    [source, settings.includeCancelled],
+  );
+  const options = useMemo(
+    () => source && expandedTableOptions({ rows: source.participants, available, settings, context }),
+    [source, available, settings, context],
+  );
+  const narrowed = Boolean(settings.search.trim()) || settings.filters.items.length > 0;
+  const registrations = settings.includeCancelled ? "регистрации" : "активни регистрации";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-extrabold tracking-tight">Участници</h1>
-        {list && !error && (
+        {options && !error && (
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              {list.participants.filter((row) => !isCancelledRegistrationStatus(row.basics.status)).length}
-            </span> активни регистрации
+            {narrowed ? (
+              <>
+                <span className="font-semibold text-foreground">{options.data.length}</span> от {total} {registrations}
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-foreground">{total}</span> {registrations}
+              </>
+            )}
           </p>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {list && (
             <>
+              <SearchBox value={settings.search} onCommit={(search) => save({ ...settings, search })} />
+              <FilterEditor
+                groups={list.groups}
+                available={available}
+                filter={settings.filters}
+                onApply={(filters) => save({ ...settings, filters })}
+              />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
+              {canIncludeCancelled(list.groups) && (
+                <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
+                  <Checkbox
+                    checked={settings.includeCancelled}
+                    onCheckedChange={(checked) => save({ ...settings, includeCancelled: checked === true })}
+                  />
+                  Включи отказаните
+                </label>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -123,6 +201,14 @@ export function ExpandedParticipantsView({
           </Button>
         </div>
       </div>
+
+      {list && narrowed && (
+        <ActiveConditions
+          settings={settings}
+          available={available}
+          onChange={save}
+        />
+      )}
 
       {list && notices.length > 0 && dismissedNotices !== param && (
         <div
@@ -156,14 +242,30 @@ export function ExpandedParticipantsView({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
         {error ? (
           <p role="alert" className="p-6 text-sm text-destructive">{error}</p>
-        ) : loading || !list ? (
+        ) : loading || !options ? (
           <p className="p-6 text-sm text-muted-foreground">Зареждане…</p>
+        ) : options.data.length === 0 ? (
+          narrowed && total > 0 ? (
+            <div role="status" className="flex flex-col items-start gap-3 p-6 text-sm">
+              <p>Няма участници, които отговарят на търсенето и филтрите.</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => save({ ...settings, search: "", filters: emptyFilter() })}
+              >
+                Изчисти търсенето и филтрите
+              </Button>
+            </div>
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground">
+              {settings.includeCancelled ? "Няма регистрации за това събитие." : "Няма активни регистрации за това събитие."}
+            </p>
+          )
         ) : (
           <ParticipantGrid
-            list={list}
-            available={available}
+            options={options}
             settings={settings}
-            context={context}
             onChange={save}
             onOpen={(id, opener) => {
               openerRef.current = opener;
@@ -183,29 +285,403 @@ export function ExpandedParticipantsView({
   );
 }
 
-function ParticipantGrid({
-  list,
-  available,
+/** Search in the shown columns; written to the URL once typing pauses. */
+function SearchBox({ value, onCommit }: { value: string; onCommit: (search: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [current, setCurrent] = useState(value);
+  const [sent, setSent] = useState(value);
+  if (value !== current) {
+    setCurrent(value);
+    // Back/Forward or reset replaced the search; a value this box sent itself
+    // must not overwrite what was typed after it.
+    if (value !== sent) setDraft(value);
+  }
+  const commit = useEffectEvent((search: string) => {
+    setSent(search);
+    onCommit(search);
+  });
+  useEffect(() => {
+    if (draft === current) return;
+    const timer = setTimeout(() => commit(draft), SEARCH_DELAY);
+    return () => clearTimeout(timer);
+  }, [draft, current]);
+
+  return (
+    <div className="relative">
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="search"
+        value={draft}
+        maxLength={MAX_SEARCH_LENGTH}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder="Търсене в показаните колони"
+        aria-label="Търсене в показаните колони"
+        className="h-8 w-64 pl-8"
+      />
+    </div>
+  );
+}
+
+/** The search and the outermost filter conditions, each removable. */
+function ActiveConditions({
   settings,
-  context,
+  available,
+  onChange,
+}: {
+  settings: ExpandedTableSettings;
+  available: ParticipantColumn[];
+  onChange: (settings: ExpandedTableSettings) => void;
+}) {
+  const { filters } = settings;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Активни търсене и филтри" role="group">
+      {settings.search.trim() && (
+        <Chip label={`Търсене: „${settings.search.trim()}“`} onRemove={() => onChange({ ...settings, search: "" })} />
+      )}
+      {filters.items.length > 0 && (
+        <span className="text-muted-foreground">
+          {filters.join === "and" ? "Отговарят на всички условия:" : "Отговарят на поне едно условие:"}
+        </span>
+      )}
+      {filters.items.map((item, index) => (
+        <Chip
+          key={index}
+          label={describeFilterNode(item, available)}
+          onRemove={() =>
+            onChange({ ...settings, filters: { ...filters, items: filters.items.filter((_, other) => other !== index) } })}
+        />
+      ))}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2"
+        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter() })}
+      >
+        Изчисти всички
+      </Button>
+    </div>
+  );
+}
+
+function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full border bg-muted/50 py-0.5 pr-1 pl-3">
+      <span className="truncate" title={label}>{label}</span>
+      <button
+        type="button"
+        aria-label={`Премахни ${label}`}
+        onClick={onRemove}
+        className="rounded-full p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-3.5" />
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Builds the filter expression on a draft; closing the editor applies it.
+ * Conditions still missing a value are left out of what is applied.
+ */
+function FilterEditor({
+  groups,
+  available,
+  filter,
+  onApply,
+}: {
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  filter: FilterGroup;
+  onApply: (filter: FilterGroup) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(filter);
+  const count = countConditions(filter);
+  const apply = () => {
+    const pruned = pruneFilter(draft, available);
+    if (JSON.stringify(pruned) !== JSON.stringify(filter)) onApply(pruned);
+  };
+  const onOpenChange = (next: boolean) => {
+    if (next) setDraft(filter.items.length ? filter : { ...filter, items: [defaultCondition(available[0]!)] });
+    else apply();
+    setOpen(next);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 font-medium">
+          <Filter className="size-4" />
+          Филтри
+          {count > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{count}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(44rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+        <p className="text-xs text-muted-foreground">
+          Условията могат да се отнасят и за полета, които не са показани в таблицата.
+        </p>
+        <FilterGroupEditor group={draft} depth={1} groups={groups} available={available} onChange={setDraft} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(emptyFilter())}>
+            Изчисти условията
+          </Button>
+          <Button type="button" size="sm" onClick={() => onOpenChange(false)}>
+            Приложи
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FilterGroupEditor({
+  group,
+  depth,
+  groups,
+  available,
+  onChange,
+  onRemove,
+}: {
+  group: FilterGroup;
+  depth: number;
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  onChange: (group: FilterGroup) => void;
+  onRemove?: () => void;
+}) {
+  const setItem = (index: number, item: FilterNode) =>
+    onChange({ ...group, items: group.items.map((other, at) => (at === index ? item : other)) });
+  const removeItem = (index: number) => onChange({ ...group, items: group.items.filter((_, at) => at !== index) });
+
+  return (
+    <div role="group" aria-label={depth === 1 ? "Условия" : "Група условия"} className={cn("space-y-2", depth > 1 && "rounded-md border bg-muted/30 p-2")}>
+      <div className="flex items-center gap-2">
+        <select
+          aria-label="Как се съчетават условията"
+          value={group.join}
+          onChange={(event) => onChange({ ...group, join: event.target.value as FilterGroup["join"] })}
+          className={SELECT_CLASS}
+        >
+          <option value="and">Всички условия (И)</option>
+          <option value="or">Поне едно условие (ИЛИ)</option>
+        </select>
+        {onRemove && (
+          <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 gap-1 px-2" onClick={onRemove}>
+            <X className="size-3.5" />
+            Премахни групата
+          </Button>
+        )}
+      </div>
+      {group.items.length === 0 && <p className="text-sm text-muted-foreground">Няма условия.</p>}
+      {group.items.map((item, index) =>
+        isFilterGroup(item) ? (
+          <FilterGroupEditor
+            key={index}
+            group={item}
+            depth={depth + 1}
+            groups={groups}
+            available={available}
+            onChange={(next) => setItem(index, next)}
+            onRemove={() => removeItem(index)}
+          />
+        ) : (
+          <ConditionEditor
+            key={index}
+            condition={item}
+            groups={groups}
+            available={available}
+            onChange={(next) => setItem(index, next)}
+            onRemove={() => removeItem(index)}
+          />
+        ),
+      )}
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1 px-2"
+          onClick={() => onChange({ ...group, items: [...group.items, defaultCondition(available[0]!)] })}
+        >
+          <Plus className="size-3.5" />
+          Условие
+        </Button>
+        {depth < MAX_FILTER_DEPTH && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2"
+            onClick={() => onChange({
+              ...group,
+              items: [...group.items, { join: group.join === "and" ? "or" : "and", items: [defaultCondition(available[0]!)] }],
+            })}
+          >
+            <Plus className="size-3.5" />
+            Група
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConditionEditor({
+  condition,
+  groups,
+  available,
+  onChange,
+  onRemove,
+}: {
+  condition: FilterCondition;
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  onChange: (condition: FilterCondition) => void;
+  onRemove: () => void;
+}) {
+  const column = available.find((candidate) => candidate.id === condition.field) ?? available[0]!;
+  const headings = (Object.keys(FIELD_GROUP_LABELS) as FieldGroup[])
+    .filter((group) => available.some((candidate) => fieldGroupOf(candidate, groups) === group));
+  const setOperator = (op: FilterOperator) => {
+    const keepsText = column.type === "text" && typeof condition.value === "string" && (op === "contains" || op === "equals");
+    onChange({ field: column.id, op, ...(keepsText ? { value: condition.value } : op === "anyOf" ? { value: [] } : {}) });
+  };
+
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <select
+        aria-label="Поле"
+        value={column.id}
+        onChange={(event) => onChange(defaultCondition(available.find((candidate) => candidate.id === event.target.value)!))}
+        className={cn(SELECT_CLASS, "max-w-56")}
+      >
+        {headings.map((group) => (
+          <optgroup key={group} label={FIELD_GROUP_LABELS[group]}>
+            {available.filter((candidate) => fieldGroupOf(candidate, groups) === group).map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>{candidate.label}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <select
+        aria-label="Условие"
+        value={condition.op}
+        onChange={(event) => setOperator(event.target.value as FilterOperator)}
+        className={SELECT_CLASS}
+      >
+        {COLUMN_OPERATORS[column.type].map((op) => <option key={op} value={op}>{OPERATOR_LABELS[op]}</option>)}
+      </select>
+      <ConditionValue condition={condition} column={column} onChange={onChange} />
+      {!isCompleteCondition(condition, column) && (
+        <span className="self-center text-xs text-muted-foreground">Попълнете стойност</span>
+      )}
+      <Button type="button" variant="ghost" size="icon" className="ml-auto size-8" aria-label="Премахни условието" onClick={onRemove}>
+        <X className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
+function ConditionValue({
+  condition,
+  column,
+  onChange,
+}: {
+  condition: FilterCondition;
+  column: ParticipantColumn;
+  onChange: (condition: FilterCondition) => void;
+}) {
+  const id = useId();
+  const set = (value: FilterCondition["value"]) => onChange({ ...condition, ...(value === undefined ? { value: undefined } : { value }) });
+  const numberOrUndefined = (text: string) => (text === "" || !Number.isFinite(Number(text)) ? undefined : Number(text));
+
+  switch (condition.op) {
+    case "contains":
+    case "equals":
+      return column.type === "number" ? (
+        <Input
+          type="number"
+          aria-label="Стойност"
+          value={typeof condition.value === "number" ? condition.value : ""}
+          onChange={(event) => set(numberOrUndefined(event.target.value))}
+          className="h-8 w-28"
+        />
+      ) : (
+        <Input
+          aria-label="Стойност"
+          value={typeof condition.value === "string" ? condition.value : ""}
+          onChange={(event) => set(event.target.value)}
+          className="h-8 w-48"
+        />
+      );
+    case "between": {
+      const range = (condition.value ?? {}) as FilterRange;
+      const setBound = (side: keyof FilterRange, bound: number | string | undefined) => {
+        const next = { ...range, [side]: bound };
+        if (bound === undefined) delete next[side];
+        set(next.from === undefined && next.to === undefined ? undefined : next);
+      };
+      const type = column.type === "number" ? "number" : "date";
+      const read = (text: string) => (type === "number" ? numberOrUndefined(text) : text || undefined);
+      return (
+        <span className="flex items-center gap-1.5 text-sm">
+          от
+          <Input
+            type={type}
+            aria-label="От"
+            value={range.from ?? ""}
+            onChange={(event) => setBound("from", read(event.target.value))}
+            className={cn("h-8", type === "number" ? "w-24" : "w-40")}
+          />
+          до
+          <Input
+            type={type}
+            aria-label="До"
+            value={range.to ?? ""}
+            onChange={(event) => setBound("to", read(event.target.value))}
+            className={cn("h-8", type === "number" ? "w-24" : "w-40")}
+          />
+        </span>
+      );
+    }
+    case "anyOf": {
+      const chosen = Array.isArray(condition.value) ? condition.value : [];
+      return (
+        <fieldset className="flex max-w-md flex-wrap gap-x-3 gap-y-1">
+          <legend className="sr-only">Стойности</legend>
+          {Object.entries(column.options ?? {}).map(([option, label]) => (
+            <label key={option} htmlFor={`${id}-${option}`} className="flex items-center gap-1.5 text-sm">
+              <Checkbox
+                id={`${id}-${option}`}
+                checked={chosen.includes(option)}
+                onCheckedChange={(checked) =>
+                  set(checked === true ? [...chosen, option] : chosen.filter((other) => other !== option))}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+function ParticipantGrid({
+  options,
+  settings,
   onChange,
   onOpen,
 }: {
-  list: ParticipantListDto;
-  available: ParticipantColumn[];
+  options: ReturnType<typeof expandedTableOptions>;
   settings: ExpandedTableSettings;
-  context: ParticipantColumnContext;
   onChange: (settings: ExpandedTableSettings) => void;
   onOpen: (id: string, opener: HTMLButtonElement) => void;
 }) {
-  const tableOptions = useMemo(
-    () => expandedTableOptions({ rows: list.participants, available, settings, context }),
-    [list.participants, available, settings, context],
-  );
   const table = useReactTable({
-    ...tableOptions,
-    // This grid uses virtualization, so data changes need no pagination reset.
-    autoResetPageIndex: false,
+    ...options,
     onColumnSizingChange: (updater: Updater<Record<string, number>>) =>
       onChange(setColumnWidths(settings, typeof updater === "function" ? updater(settings.widths) : updater)),
   });
@@ -221,10 +697,6 @@ function ParticipantGrid({
   const columns = table.getVisibleLeafColumns();
   const gridTemplateColumns = `${columns.map((column) => `${column.getSize()}px`).join(" ")} minmax(0, 1fr)`;
   const resizing = table.getState().columnSizingInfo;
-
-  if (rows.length === 0) {
-    return <p className="p-6 text-sm text-muted-foreground">Няма активни регистрации за това събитие.</p>;
-  }
 
   return (
     <div
@@ -356,9 +828,8 @@ function ColumnPicker({
 }) {
   const byId = new Map(available.map((column) => [column.id, column]));
   const hidden = available.filter((column) => !settings.columns.includes(column.id));
-  const groupOf = (column: ParticipantColumn) => column.groups.find((group) => groups.includes(group));
   const headings = (Object.keys(FIELD_GROUP_LABELS) as FieldGroup[])
-    .filter((group) => hidden.some((column) => groupOf(column) === group));
+    .filter((group) => hidden.some((column) => fieldGroupOf(column, groups) === group));
 
   return (
     <Popover>
@@ -417,7 +888,7 @@ function ColumnPicker({
               {FIELD_GROUP_LABELS[group]}
             </h2>
             <ul className="space-y-1">
-              {hidden.filter((column) => groupOf(column) === group).map((column) => (
+              {hidden.filter((column) => fieldGroupOf(column, groups) === group).map((column) => (
                 <li key={column.id} className="flex items-center gap-2">
                   <Checkbox
                     id={`column-${column.id}`}

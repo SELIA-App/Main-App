@@ -55,6 +55,7 @@ import {
 import {
   closeExpandedTable,
   openExpandedTable,
+  wantsCancelledRegistrations,
   type ExpandedTableConfig,
 } from "@/ui/lib/expandedParticipantTable";
 import type { ParticipantColumnContext } from "@/ui/lib/participantColumns";
@@ -127,6 +128,11 @@ export function ParticipantsPage() {
   // history and cancellation actor available in the admin roster.
   const history = useEventParticipants(eventId || undefined);
   const participantRows = useParticipantRows(eventId || undefined, expanded);
+  const cancelledRows = useParticipantRows(
+    eventId || undefined,
+    expanded && wantsCancelledRegistrations(search.expanded, participantRows.data?.groups ?? []),
+    true,
+  );
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
   const transportOptions = useTransportOptions(eventId || undefined);
@@ -417,9 +423,10 @@ export function ParticipantsPage() {
         <ExpandedParticipantsView
           param={search.expanded}
           list={participantRows.data}
+          withCancelled={cancelledRows.data}
           context={columnContext}
-          loading={participantRows.isLoading}
-          error={participantRows.isError ? "Неуспешно зареждане на участниците." : undefined}
+          loading={participantRows.isLoading || cancelledRows.isLoading}
+          error={participantRows.isError || cancelledRows.isError ? "Неуспешно зареждане на участниците." : undefined}
           onChange={setExpandedConfig}
           onClose={() => setExpanded(false)}
           detailsFor={(id) => rows.find((row) => row.id === id) ?? null}

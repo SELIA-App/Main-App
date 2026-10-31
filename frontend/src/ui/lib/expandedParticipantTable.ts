@@ -1,11 +1,20 @@
 import { getCoreRowModel, type ColumnDef, type TableOptions } from "@tanstack/react-table";
 import type { ParticipantRowDto } from "@/core/entities/participant-list";
 import { isCancelledRegistrationStatus } from "../../core/entities/registration.ts";
+import type { FieldGroup } from "@/core/entities/participant-list";
 import {
   PARTICIPANT_COLUMNS,
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "./participantColumns.ts";
+import {
+  MAX_SEARCH_LENGTH,
+  emptyFilter,
+  filterParticipantRows,
+  pruneFilter,
+  readFilter,
+  type FilterGroup,
+} from "./participantFilters.ts";
 
 export const EXPANDED_TABLE_VERSION = 1;
 
@@ -22,12 +31,21 @@ export interface ExpandedTableConfig {
   columns?: string[];
   /** Widths in px of resized columns. */
   widths?: Record<string, number>;
+  /** Words to find in the shown columns. */
+  search?: string;
+  /** The outermost filter group, when it has conditions. */
+  filters?: FilterGroup;
+  /** Cancelled registrations are listed too (`admin` field group only). */
+  includeCancelled?: true;
 }
 
 /** The settings the table applies, with every default filled in. */
 export interface ExpandedTableSettings {
   columns: string[];
   widths: Record<string, number>;
+  search: string;
+  filters: FilterGroup;
+  includeCancelled: boolean;
 }
 
 export interface ExpandedTableNotice {
@@ -46,13 +64,20 @@ export const MAX_COLUMN_WIDTH = 800;
 
 /** Settings this version cannot apply yet, by their name in a saved link. */
 const UNSUPPORTED_SETTINGS: Record<string, string> = {
-  search: "търсенето",
-  filters: "филтрите",
   sorting: "подреждането",
   grouping: "групирането",
   collapsed: "свитите групи",
-  includeCancelled: "показването на отказани регистрации",
 };
+
+const SETTING_KEYS = ["v", "columns", "widths", "search", "filters", "includeCancelled"];
+
+/** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
+export const canIncludeCancelled = (groups: readonly FieldGroup[]) => groups.includes("admin");
+
+/** Whether the URL asks for cancelled registrations a viewer with `groups` may see. */
+export function wantsCancelledRegistrations(param: unknown, groups: readonly FieldGroup[]): boolean {
+  return isRecord(param) && param.includeCancelled === true && canIncludeCancelled(groups);
+}
 
 /** Whether the URL opens the expanded table; its value is read by {@link readExpandedTable}. */
 export function expandedTableParam(value: unknown): unknown {
@@ -69,7 +94,13 @@ export function closeExpandedTable<S extends { expanded?: unknown }>(search: S):
 
 export function defaultSettings(available: readonly ParticipantColumn[]): ExpandedTableSettings {
   const ids = new Set(available.map((column) => column.id));
-  return { columns: DEFAULT_COLUMN_IDS.filter((id) => ids.has(id)), widths: {} };
+  return {
+    columns: DEFAULT_COLUMN_IDS.filter((id) => ids.has(id)),
+    widths: {},
+    search: "",
+    filters: emptyFilter(),
+    includeCancelled: false,
+  };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -80,11 +111,13 @@ const listOf = (items: string[]) => items.map((item) => `„${item}“`).join(",
 /**
  * The settings `param` describes for a viewer offered `available` columns.
  * What cannot be restored is left at its default and explained in `notices`;
- * columns outside the viewer's field groups are omitted.
+ * columns outside the viewer's field groups are omitted, and filters on them
+ * or cancelled registrations they may not see are left out with a warning.
  */
 export function readExpandedTable(
   param: unknown,
   available: readonly ParticipantColumn[],
+  groups: readonly FieldGroup[],
 ): { settings: ExpandedTableSettings; notices: ExpandedTableNotice[] } {
   const defaults = defaultSettings(available);
   if (!isRecord(param)) {
@@ -134,16 +167,48 @@ export function readExpandedTable(
     if (invalid) notices.push({ tone: "info", text: "Част от ширините на колоните не могат да бъдат възстановени." });
   }
 
-  const unsupported = Object.keys(param).filter((key) => !["v", "columns", "widths"].includes(key));
+  let search = defaults.search;
+  if (param.search !== undefined) {
+    if (typeof param.search === "string") search = param.search.slice(0, MAX_SEARCH_LENGTH);
+    else notices.push({ tone: "warning", text: "Търсенето от адреса не може да бъде възстановено и не е приложено." });
+  }
+
+  let filters = defaults.filters;
+  if (param.filters !== undefined) {
+    const read = readFilter(param.filters, available);
+    filters = read.filter;
+    if (read.unavailable.length) {
+      notices.push({
+        tone: "warning",
+        text: `Условията за ${listOf(read.unavailable)} не са приложени, защото тези полета не са достъпни с вашите права. Списъкът може да се различава от споделения.`,
+      });
+    }
+    if (read.unknown.length) {
+      notices.push({ tone: "warning", text: `Условията за непознати полета не са приложени: ${listOf(read.unknown)}.` });
+    }
+    if (read.invalid) {
+      notices.push({ tone: "warning", text: "Част от условията на филтъра са невалидни и не са приложени." });
+    }
+  }
+
+  let includeCancelled = defaults.includeCancelled;
+  if (param.includeCancelled === true) {
+    if (canIncludeCancelled(groups)) includeCancelled = true;
+    else notices.push({ tone: "warning", text: "Отказаните регистрации не са включени: нямате право да ги виждате." });
+  } else if (param.includeCancelled !== undefined && param.includeCancelled !== false) {
+    notices.push({ tone: "info", text: "Изборът дали да се включат отказаните регистрации не може да бъде възстановен." });
+  }
+
+  const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
   if (unsupported.length) {
     notices.push({
       tone: "warning",
-      text: `Изгледът не може да бъде възпроизведен напълно: ${unsupported
+      text: `Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: ${unsupported
         .map((key) => UNSUPPORTED_SETTINGS[key] ?? `„${key}“`)
-        .join(", ")} от адреса не са приложени.`,
+        .join(", ")}.`,
     });
   }
-  return { settings: { columns, widths }, notices };
+  return { settings: { columns, widths, search, filters, includeCancelled }, notices };
 }
 
 /** The URL parameter for `settings`, without what equals the defaults. */
@@ -155,12 +220,15 @@ export function expandedTableConfig(
   const defaults = defaultSettings(available).columns;
   if (settings.columns.join() !== defaults.join()) config.columns = settings.columns;
   if (Object.keys(settings.widths).length) config.widths = settings.widths;
+  if (settings.search.trim()) config.search = settings.search;
+  const filters = pruneFilter(settings.filters, available);
+  if (filters.items.length) config.filters = filters;
+  if (settings.includeCancelled) config.includeCancelled = true;
   return config;
 }
 
 export function isDefaultSettings(settings: ExpandedTableSettings, available: readonly ParticipantColumn[]): boolean {
-  const config = expandedTableConfig(settings, available);
-  return !config.columns && !config.widths;
+  return Object.keys(expandedTableConfig(settings, available)).length === 1;
 }
 
 export function clampWidth(width: number): number {
@@ -200,7 +268,8 @@ declare module "@tanstack/react-table" {
 
 /**
  * The TanStack Table options for the expanded table: every available column,
- * shown, ordered and sized by `settings`, over the active registrations.
+ * shown, ordered and sized by `settings`, over the registrations its search
+ * and filters select (active ones unless cancelled ones are included).
  */
 export function expandedTableOptions({
   rows,
@@ -217,6 +286,7 @@ export function expandedTableOptions({
   "data" | "columns" | "state" | "getRowId" | "getCoreRowModel" | "enableColumnResizing" | "columnResizeMode"
 > {
   const shown = new Set(settings.columns);
+  const byId = new Map(available.map((column) => [column.id, column]));
   const columns: ColumnDef<ParticipantRowDto>[] = available.map((column) => ({
     id: column.id,
     header: column.label,
@@ -227,7 +297,16 @@ export function expandedTableOptions({
     meta: { participantColumn: column },
   }));
   return {
-    data: rows.filter((row) => !isCancelledRegistrationStatus(row.basics.status)),
+    data: filterParticipantRows(
+      settings.includeCancelled ? rows : rows.filter((row) => !isCancelledRegistrationStatus(row.basics.status)),
+      {
+        filter: settings.filters,
+        search: settings.search,
+        shown: settings.columns.flatMap((id) => byId.get(id) ?? []),
+        available,
+        context,
+      },
+    ),
     columns,
     state: {
       columnOrder: [...settings.columns, ...available.map((column) => column.id).filter((id) => !shown.has(id))],
