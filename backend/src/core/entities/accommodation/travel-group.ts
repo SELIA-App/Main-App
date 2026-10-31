@@ -20,6 +20,8 @@ export const travelGroupDataSchema = z.object({
   ownerRegistrationId: z.uuid().nullable(),
   /** Display label, derived as "<school short name> - <settlement>". */
   name: z.string().min(1),
+  /** Staff-only note on the whole group (e.g. "пристигат в 14:00"). */
+  note: z.string().nullable(),
 });
 export type TravelGroupData = z.infer<typeof travelGroupDataSchema>;
 

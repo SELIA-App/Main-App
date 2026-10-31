@@ -58,7 +58,7 @@ export interface ParticipantRowDto {
   };
   accommodation?: {
     accommodationType: AccommodationType | null;
-    travelGroup: { id: string; name: string; manual: boolean } | null;
+    travelGroup: { id: string; name: string; manual: boolean; note: string | null } | null;
     room: { id: string; label: string } | null;
     accommodationStatus: PaymentStatus | null;
     willAttend: boolean;

@@ -444,7 +444,9 @@ the still-open questions are in
   documented exception. A group that divides at the last minute is split by
   hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
   whose members are exactly the registrations overridden into it; it is deleted
-  once empty. Do not confuse it with `participant_groups`, which is a
+  once empty. A group carries its own staff-only **note** (`travel_groups.note`,
+  migration `0029`, `PATCH …/travel-groups/:travelGroupId/note`), shown on the
+  group at the Registry. Do not confuse it with `participant_groups`, which is a
   **scoring** team scoped to one category.
 - **Placement is a dry run first.** A `placement_run` stores its params and the
   resulting diff with status `proposed` and writes nothing; committing applies it.

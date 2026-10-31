@@ -141,6 +141,12 @@ export interface AccommodationGateway {
     registrationId: string,
     note: string | null,
   ): Promise<OperationalParticipantLogistics>;
+  /** Staff-only note on a travel group; `null` (or blank, server-side) clears it. */
+  setTravelGroupNote(
+    eventId: string,
+    travelGroupId: string,
+    note: string | null,
+  ): Promise<void>;
   /** Send ONLY the field the calling screen owns. Omitted = untouched; null = cleared. */
   setPayment(
     eventId: string,

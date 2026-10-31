@@ -1,0 +1,1 @@
+ALTER TABLE "travel_groups" ADD COLUMN "note" text;

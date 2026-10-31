@@ -350,6 +350,7 @@ creates hotels, coaches or placements.
 | Travel groups + members | `GET /events/:eventId/travel-groups` |
 | Move someone between groups | `PATCH …/participants/:registrationId/travel-group` `{ travelGroupId \| null }` — a room outside the new group's hotel is released |
 | Split members off into a subgroup | `POST …/travel-groups/:travelGroupId/split` `{ registrationIds, eventHotelId? }` → 201 `{ travelGroup }` — named `<name> (2)`, `(3)`, …; placed in the source's hotel unless `eventHotelId` is given (`null` = no hotel); deleted once empty |
+| Staff note on a whole group | `PATCH …/travel-groups/:travelGroupId/note` `{ note \| null }` → `{ travelGroup }` — any of the three accommodation desks; blank clears it; every member's participant row carries it as `travelGroup.note` |
 | Put someone on a coach by hand | `PATCH …/participants/:registrationId/bus` `{ busId \| null, pinned }` |
 
 `capacity: null` means unbounded. Removing a hotel or coach that is still in use

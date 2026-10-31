@@ -392,7 +392,12 @@ export const operationalParticipantSchema = z.object({
     })
     .nullable(),
   travelGroup: z
-    .object({ id: z.string(), name: z.string(), manual: z.boolean() })
+    .object({
+      id: z.string(),
+      name: z.string(),
+      manual: z.boolean(),
+      note: z.string().nullable(),
+    })
     .nullable(),
   hotel: z
     .object({

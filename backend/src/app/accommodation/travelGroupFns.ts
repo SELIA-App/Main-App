@@ -364,6 +364,24 @@ export async function assignTravelGroupFn(
   );
 }
 
+/** Sets or clears (`null`) the staff-only note on a travel group. */
+export async function setTravelGroupNoteFn(
+  payload: { eventId: string; travelGroupId: string; note: string | null },
+  dependencies: Pick<GroupDeps, "travelGroupRepository">,
+): Promise<TravelGroup> {
+  const group = await dependencies.travelGroupRepository.get(
+    payload.travelGroupId,
+  );
+  if (!group || group.eventId !== payload.eventId) {
+    throw new TravelGroupNotFoundError();
+  }
+  const updated = await dependencies.travelGroupRepository.update(group.id, {
+    note: payload.note,
+  });
+  if (!updated) throw new TravelGroupNotFoundError();
+  return updated;
+}
+
 /** "СУ Х - София" → "СУ Х - София (2)", "(3)", … — the first unused number. */
 function subgroupName(source: TravelGroup, taken: Set<string>): string {
   // A subgroup split again numbers off the original name, not "(2) (2)".

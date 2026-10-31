@@ -13,6 +13,7 @@ import {
   setParticipantPaymentFn,
   setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
+import { setTravelGroupNoteFn } from "../../app/accommodation/travelGroupFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   substituteParticipantBodySchema,
@@ -31,6 +32,7 @@ import {
   setCallStatusBodySchema,
   setParticipantPaymentBodySchema,
   setStaffNoteBodySchema,
+  travelGroupSchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
 import { z } from "zod";
@@ -379,6 +381,44 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             dependencies,
           );
           return c.json({ logistics });
+        },
+      )
+
+      .patch(
+        "/events/:eventId/travel-groups/:travelGroupId/note",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Set the staff-only note on a travel group",
+          description:
+            "Requires `accommodation:admin`, `accommodation:rooms` or " +
+            "`accommodation:arrivals`. Free text up to 2000 characters, shown " +
+            "on the group at the Registry; `null` or blank clears it. Never " +
+            "shown to participants.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("travelGroupId", "Travel group id."),
+          ],
+          responses: {
+            200: envelope("The group", "travelGroup", travelGroupSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Travel group"),
+          },
+        }),
+        requireAnyScope(...STAFF_DESKS),
+        validateJson(setStaffNoteBodySchema, "Невалидна бележка"),
+        async (c) => {
+          const travelGroup = await setTravelGroupNoteFn(
+            {
+              eventId: c.req.param("eventId"),
+              travelGroupId: c.req.param("travelGroupId"),
+              note: c.req.valid("json").note,
+            },
+            dependencies,
+          );
+          return c.json({ travelGroup });
         },
       )
 

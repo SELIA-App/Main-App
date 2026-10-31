@@ -131,8 +131,13 @@ export const participantTravelSchema = z.object({
 
 export const participantAccommodationSchema = z.object({
   accommodationType: accommodationTypeSchema.nullable(),
-  /** `manual`: moved here by hand (an override), so it can be undone. */
-  travelGroup: named.extend({ manual: z.boolean() }).nullable(),
+  /**
+   * `manual`: moved here by hand (an override), so it can be undone. `note`:
+   * the staff-only note on the whole group.
+   */
+  travelGroup: named
+    .extend({ manual: z.boolean(), note: z.string().nullable() })
+    .nullable(),
   room: z.object({ id: z.string(), label: z.string() }).nullable(),
   accommodationStatus: paymentStatusSchema.nullable(),
   willAttend: z.boolean(),

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   assignTravelGroupFn,
   listTravelGroupsFn,
+  setTravelGroupNoteFn,
   splitTravelGroupFn,
   syncTravelGroupsFn,
 } from "../../src/app/accommodation/travelGroupFns";
@@ -266,11 +267,47 @@ describe("listOperationalParticipantsFn", () => {
     const groupOf = (id: string) =>
       participants.find((row) => row.registration.id === id)?.travelGroup;
 
-    expect(groupOf("r1")).toEqual({
+    expect(groupOf("r1")).toMatchObject({
       id: subgroup.id,
       name: "S1 - Sofia (2)",
       manual: true,
     });
     expect(groupOf("r2")).toMatchObject({ id: schoolGroupId, manual: false });
+  });
+});
+
+describe("setTravelGroupNoteFn", () => {
+  test("every member's row carries the group's note until it is cleared", async () => {
+    const { dependencies, schoolGroupId } = await setup();
+    const notesOf = async () =>
+      (
+        await listOperationalParticipantsFn({ eventId: EVENT }, dependencies)
+      ).participants.map((row) => row.travelGroup?.note);
+
+    await setTravelGroupNoteFn(
+      { eventId: EVENT, travelGroupId: schoolGroupId, note: "Пристигат в 14:00" },
+      dependencies,
+    );
+    expect(await notesOf()).toEqual([
+      "Пристигат в 14:00",
+      "Пристигат в 14:00",
+      "Пристигат в 14:00",
+    ]);
+
+    await setTravelGroupNoteFn(
+      { eventId: EVENT, travelGroupId: schoolGroupId, note: null },
+      dependencies,
+    );
+    expect(await notesOf()).toEqual([null, null, null]);
+  });
+
+  test("refuses a group from another event", async () => {
+    const { dependencies, schoolGroupId } = await setup();
+    await expect(
+      setTravelGroupNoteFn(
+        { eventId: "event-2", travelGroupId: schoolGroupId, note: "x" },
+        dependencies,
+      ),
+    ).rejects.toThrow("Групата за пътуване не е намерена");
   });
 });
