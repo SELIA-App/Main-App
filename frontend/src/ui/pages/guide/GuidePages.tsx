@@ -283,10 +283,10 @@ export function GuideArticlePage() {
         </p>
       </header>
       <nav
-        aria-label="В тази статия"
+        aria-label="Съдържание"
         className="rounded-xl border bg-muted/30 p-5"
       >
-        <p className="mb-3 text-sm font-semibold">В тази статия</p>
+        <p className="mb-3 text-sm font-semibold">Съдържание</p>
         <ul className="space-y-2">
           {article.sections.map((section, index) => (
             <li key={section.title}>
@@ -323,8 +323,8 @@ export function GuideArticlePage() {
             </ol>
           ) : null}
           {section.paragraphs?.map((paragraph) => (
-            <p key={paragraph} className="leading-7 text-foreground/90">
-              {paragraph}
+            <p key={typeof paragraph === "string" ? paragraph : paragraph.text} className="leading-7 text-foreground/90">
+              {typeof paragraph === "string" ? paragraph : <strong>{paragraph.text}</strong>}
             </p>
           ))}
           {section.choices ? (
