@@ -26,7 +26,7 @@ The staff app, on its own domain (`backoffice.…`): every module together. The 
 _Avoid_: Admin, admin panel
 
 **Module**:
-A self-contained area of the backoffice with its own entry point and its own permissions (e.g. Events, System, Accommodation, Logistics, Scoring).
+A self-contained area of the backoffice with its own entry point and access governed by permissions (e.g. Events, System, Accommodation, Logistics, Scoring). Guide articles use the permissions of the tasks they explain.
 _Avoid_: Section, app, tab
 
 **Logto notification**:
@@ -34,6 +34,10 @@ One thing Logto sent out on someone's behalf: a code by email, a code by SMS, or
 _Avoid_: Audit log, history (that is the change history of this service), Logto log, event (that is a contest)
 
 ## Modules
+
+**Guide (Ръководство)**:
+The backoffice module containing detailed staff instructions for completing tasks, including when a task is needed, its usual steps and the differences between available options.
+_Avoid_: Документация, Помощ (as the module name)
 
 **Events**:
 The module for creating and running every event: its configuration, categories, the participant list, statistics, the event's change history and the export.

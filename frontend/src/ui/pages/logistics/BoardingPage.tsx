@@ -35,6 +35,7 @@ import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { toCsv, downloadCsv } from "@/ui/lib/csv";
+import { TaskGuideLink } from "@/ui/components/logistics/TaskGuideLink";
 
 interface BusGroupSection {
   id: string;
@@ -209,6 +210,7 @@ export function BoardingPage() {
       <div>
         <PageTitle>Качване в автобус</PageTitle>
         <p className="mt-4 text-muted-foreground">{NOT_ASSIGNED_MESSAGE}</p>
+        <TaskGuideLink articleSlug="bus-boarding" />
       </div>
     );
   }
@@ -219,6 +221,7 @@ export function BoardingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <PageTitle>Качване в автобус</PageTitle>
+          <TaskGuideLink articleSlug="bus-boarding" />
           <p className="text-xs text-muted-foreground mt-0.5">
             Автобус:{" "}
             <strong className="text-foreground">

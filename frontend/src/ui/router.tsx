@@ -18,6 +18,7 @@ import { AccountPage } from "./pages/AccountPage";
 import { LinkCallbackPage } from "./pages/LinkCallbackPage";
 import { EventsPage } from "./pages/events/EventsPage";
 import { SystemLayout } from "./components/SystemLayout";
+import { GuideLayout, GuideIndexPage, GuideArticlePage } from "./pages/guide/GuidePages";
 import { EventTypesPage } from "./pages/system/EventTypesPage";
 import { EmptyAccountsPage } from "./pages/system/EmptyAccountsPage";
 import { SchoolsPage } from "./pages/system/SchoolsPage";
@@ -107,6 +108,7 @@ const SUBDOMAIN_CONFIGS: Map<Subdomain, SubdomainConfig> = new Map([
         /^\/logistics(\/|$)/,
         /^\/scoring(\/|$)/,
         /^\/schedule(\/|$)/,
+        /^\/guide(\/|$)/,
       ],
       forbiddenPathFallback: "/",
     },
@@ -145,6 +147,22 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: HomePage,
+});
+
+const guideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/guide",
+  component: GuideLayout,
+});
+const guideIndexRoute = createRoute({
+  getParentRoute: () => guideRoute,
+  path: "/",
+  component: GuideIndexPage,
+});
+const guideArticleRoute = createRoute({
+  getParentRoute: () => guideRoute,
+  path: "$articleSlug",
+  component: GuideArticlePage,
 });
 
 export const registerRoute = createRoute({
@@ -809,6 +827,7 @@ const logisticsInBusRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  guideRoute.addChildren([guideIndexRoute, guideArticleRoute]),
   registerRoute,
   dashboardRoute,
   registrationDetailRoute,
