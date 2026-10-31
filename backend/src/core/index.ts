@@ -25,6 +25,7 @@ export * from "./entities/scoring/ingest";
 export * from "./entities/accommodation/index";
 export * from "./entities/audit";
 export * from "./entities/participant-list";
+export * from "./entities/participant-table-report";
 export * from "./entities/birthdate";
 export * from "./entities/logto-phone";
 export * from "./entities/logto-notification";

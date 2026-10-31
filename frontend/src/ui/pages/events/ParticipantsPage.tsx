@@ -24,6 +24,7 @@ import {
   useAdminUpdateRegistration,
   useAdminUpdateParticipantProfile,
   useEventParticipants,
+  useExportParticipantTable,
   useParticipantRows,
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
@@ -35,6 +36,7 @@ import {
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
+  type ParticipantTableReport,
   type RegistrationStatus,
 } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
@@ -45,7 +47,12 @@ import {
   type ParticipantDetailsActions,
   type ScoreState,
 } from "@/ui/pages/events/views/AdminParticipantsView";
-import { ExpandedParticipantsView } from "@/ui/pages/events/views/ExpandedParticipantsView";
+import {
+  ExpandedParticipantsView,
+  type ExportFormat,
+} from "@/ui/pages/events/views/ExpandedParticipantsView";
+import { downloadCsv } from "@/ui/lib/csv";
+import { participantTableCsv } from "@/ui/lib/participantTableExport";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import {
   emptyAdminParticipantFilters,
@@ -133,6 +140,24 @@ export function ParticipantsPage() {
     expanded && wantsCancelledRegistrations(search.expanded, participantRows.data?.groups ?? []),
     true,
   );
+  const exportTable = useExportParticipantTable(eventId || undefined);
+  const downloadTable = (format: ExportFormat, report: ParticipantTableReport) => {
+    if (format === "csv") {
+      downloadCsv(`participants-${eventSlug}.csv`, participantTableCsv(report));
+      return;
+    }
+    exportTable.mutate(report, {
+      onSuccess: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `participants-${eventSlug}.xlsx`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      onError: () => toast.error("Неуспешно изтегляне на таблицата."),
+    });
+  };
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
   const transportOptions = useTransportOptions(eventId || undefined);
@@ -429,6 +454,8 @@ export function ParticipantsPage() {
           error={participantRows.isError || cancelledRows.isError ? "Неуспешно зареждане на участниците." : undefined}
           onChange={setExpandedConfig}
           onClose={() => setExpanded(false)}
+          onExport={downloadTable}
+          exporting={exportTable.isPending}
           detailsFor={(id) => rows.find((row) => row.id === id) ?? null}
           {...detailActions}
         />

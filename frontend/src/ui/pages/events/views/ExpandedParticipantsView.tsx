@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Columns3,
+  Download,
   Filter,
   Info,
   ListTree,
@@ -18,10 +19,21 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { isCancelledRegistrationStatus, type FieldGroup, type ParticipantListDto } from "@/core/entities";
+import {
+  isCancelledRegistrationStatus,
+  type FieldGroup,
+  type ParticipantListDto,
+  type ParticipantTableReport,
+} from "@/core/entities";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/ui/components/ui/dropdown-menu";
 import { Input } from "@/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { useSidebar } from "@/ui/components/ui/sidebar-context";
@@ -78,6 +90,7 @@ import {
   type GroupPath,
   type GroupSummary,
 } from "@/ui/lib/participantGrouping";
+import { participantTableReport } from "@/ui/lib/participantTableExport";
 import {
   ParticipantDetailsSheet,
   type AdminParticipant,
@@ -91,6 +104,8 @@ const RESIZE_STEP = 20;
 const SEARCH_DELAY = 300;
 
 const SELECT_CLASS = "h-8 rounded-md border bg-background px-2 text-sm";
+
+export type ExportFormat = "csv" | "xlsx";
 
 /**
  * Closes the sidebar while the expanded table is open and reopens it on the
@@ -122,6 +137,8 @@ export function ExpandedParticipantsView({
   error,
   onChange,
   onClose,
+  onExport,
+  exporting,
   detailsFor,
   ...details
 }: ParticipantDetailsActions & {
@@ -136,6 +153,10 @@ export function ExpandedParticipantsView({
   error?: string;
   onChange: (config: ExpandedTableConfig) => void;
   onClose: () => void;
+  /** Downloads the table as shown, every group expanded. */
+  onExport: (format: ExportFormat, report: ParticipantTableReport) => void;
+  /** An export is being prepared. */
+  exporting?: boolean;
   /** The participant the details sheet opens for a row. */
   detailsFor: (id: string) => AdminParticipant | null;
 }) {
@@ -217,6 +238,37 @@ export function ExpandedParticipantsView({
                 onCollapse={(collapsed) => save({ ...settings, collapsed })}
               />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!options || exporting}
+                    className="gap-1.5 font-medium"
+                  >
+                    <Download className="size-4" />
+                    {exporting ? "Изтегляне…" : "Изтегли"}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {(["csv", "xlsx"] as const).map((format) => (
+                    <DropdownMenuItem
+                      key={format}
+                      onSelect={() =>
+                        options && onExport(format, participantTableReport({
+                          rows: options.data,
+                          groups: tableGroups,
+                          shown: settings.columns.flatMap((id) => available.find((column) => column.id === id) ?? []),
+                          available,
+                          context,
+                        }))}
+                    >
+                      {format === "csv" ? "CSV (само редовете)" : "Excel (с групите и сборовете)"}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               {canIncludeCancelled(list.groups) && (
                 <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
                   <Checkbox

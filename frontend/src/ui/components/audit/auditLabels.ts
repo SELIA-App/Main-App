@@ -18,6 +18,8 @@ export const ACTION_LABELS: Record<string, string> = {
     "Корекция на лични данни от администратор",
   "POST /registrations/:id/cancel": "Отказ на регистрация от администратор",
   "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
+  "POST /events/:eventId/export/participant-table":
+    "Експорт на разширената таблица с участници в Excel",
 
   // --- Оперативно бюро и присъствие (Accommodation Ops) ---
   "POST /events/:eventId/participants/:registrationId/arrival":

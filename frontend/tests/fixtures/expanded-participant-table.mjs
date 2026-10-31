@@ -20,6 +20,7 @@ import {
   groupParticipantRows,
   summarize,
 } from '../../src/ui/lib/participantGrouping.ts';
+import { participantTableCsv, participantTableReport } from '../../src/ui/lib/participantTableExport.ts';
 import { validateParticipantsSearch } from '../../src/ui/lib/participantsSearch.ts';
 
 export const EVENT_SLUG = 'selia-2026';
@@ -178,9 +179,25 @@ export function renderExpandedTable(param, list) {
     ),
     codes: table.getRowModel().rows.map((row) => row.original.basics.code),
     ...groupedView(options.data, settings, available),
+    ...exported(options.data, settings, available),
     settings,
     available,
   };
+}
+
+/**
+ * What „Изтегли“ produces: the CSV text, and the table the Excel export sends
+ * to the server to render.
+ */
+function exported(data, settings, available) {
+  const report = participantTableReport({
+    rows: data,
+    groups: groupParticipantRows(data, { ...settings, available, context }),
+    shown: settings.columns.flatMap((id) => available.find((column) => column.id === id) ?? []),
+    available,
+    context,
+  });
+  return { report, csv: participantTableCsv(report) };
 }
 
 /**

@@ -36,10 +36,12 @@ import {
   listParticipantsQuerySchema,
   PARTICIPANT_LIST_PERMISSIONS,
   participantListSchema,
+  participantTableReportSchema,
   type GuardianType,
   type ParticipationRole,
 } from "../../core";
 import { exportParticipantsFn } from "../../app/registration/exportParticipantsFn";
+import { exportParticipantTableFn } from "../../app/registration/exportParticipantTableFn";
 import { COLUMN_GROUP_LABELS } from "../../app/export/export-definition";
 import {
   participantExportColumns,
@@ -698,6 +700,48 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             dependencies,
           );
 
+          c.header(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          );
+          c.header(
+            "Content-Disposition",
+            `attachment; filename="${result.filename}"`,
+          );
+          return c.body(result.buffer as any, 200);
+        },
+      )
+
+      // The expanded participant table as configured, to Excel (.xlsx)
+      .post(
+        "/events/:eventId/export/participant-table",
+        describeRoute({
+          tags: [Tags.registrations],
+          summary: "Export the configured participant table to Excel (.xlsx)",
+          description:
+            "Renders the expanded participant table the caller configured — " +
+            "columns, rows in table order, group headings with counts and " +
+            "totals, overall totals — as a workbook. The SPA builds the body " +
+            "from the participant list it received, so it holds only fields " +
+            "the caller may read; the server adds no data. Requires the same " +
+            "permissions as `GET /events/:eventId/participants`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: binaryResponse("Excel workbook stream"),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Event"),
+          },
+        }),
+        requireAnyScope(...PARTICIPANT_LIST_PERMISSIONS),
+        validateJson(participantTableReportSchema, "Невалидна таблица за експорт"),
+        async (c) => {
+          const result = await exportParticipantTableFn(
+            { eventId: c.req.param("eventId"), report: c.req.valid("json") },
+            dependencies,
+          );
           c.header(
             "Content-Type",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

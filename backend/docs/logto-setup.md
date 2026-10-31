@@ -149,6 +149,12 @@ Rows are active registrations; `?includeCancelled=true` adds cancelled ones and
 is allowed to `events:admin` only (403 otherwise). The groups are defined in
 `src/core/entities/participant-list.ts`.
 
+The expanded table's Excel export
+(`POST /events/:eventId/export/participant-table`) takes the same one-of
+permissions (anonymous → 401, none of them → 403). The SPA sends the table it
+built from its own list response, so the workbook can hold no field beyond the
+caller's groups; the server only renders it.
+
 Staff may create a participant (`POST /events/:eventId/participants`: an
 existing account is found by exact e-mail or phone, otherwise one is created in
 Logto; `events:admin` or any accommodation desk) and edit the form fields

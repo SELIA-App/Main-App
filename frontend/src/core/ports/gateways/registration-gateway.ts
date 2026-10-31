@@ -4,6 +4,7 @@ import type {
   RegistrationDto,
   RegistrationForm,
   ParticipantListDto,
+  ParticipantTableReport,
   TurnInParticipantDto,
 } from "../../entities";
 
@@ -119,4 +120,6 @@ export interface RegistrationGateway {
     eventId: string,
     input: ExportParticipantsInput,
   ): Promise<Blob>;
+  /** The expanded participant table as an Excel workbook (the participant-list permissions). */
+  exportParticipantTable(eventId: string, report: ParticipantTableReport): Promise<Blob>;
 }

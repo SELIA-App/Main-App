@@ -5057,6 +5057,41 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: 200;
         };
     };
+} & {
+    "/events/:eventId/export/participant-table": {
+        $post: {
+            input: {
+                json: {
+                    columns: {
+                        label: string;
+                        summable: boolean;
+                    }[];
+                    lines: ({
+                        kind: "group";
+                        depth: number;
+                        label: string;
+                        count: number;
+                        sums: (number | null)[];
+                    } | {
+                        kind: "row";
+                        depth: number;
+                        cells: (string | number)[];
+                    })[];
+                    total: {
+                        count: number;
+                        sums: (number | null)[];
+                    };
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {};
+            outputFormat: "body";
+            status: 200;
+        };
+    };
 }, "/"> | hono_types.MergeSchemaPath<{
     "/schools/cities": {
         $get: {

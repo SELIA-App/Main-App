@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
   ParticipantListDto,
+  ParticipantTableReport,
   RegistrationWithAttendanceDto,
   RegistrationForm,
 } from "@/core/entities";
@@ -237,5 +238,12 @@ export function useExportParticipants(eventId: string | undefined) {
   return useMutation({
     mutationFn: (input: ExportParticipantsInput) =>
       gateways.registrations.exportParticipants(eventId!, input),
+  });
+}
+
+export function useExportParticipantTable(eventId: string | undefined) {
+  return useMutation({
+    mutationFn: (report: ParticipantTableReport) =>
+      gateways.registrations.exportParticipantTable(eventId!, report),
   });
 }

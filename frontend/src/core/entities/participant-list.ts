@@ -114,3 +114,20 @@ export interface ParticipantListDto {
   participants: ParticipantRowDto[];
   historicalSubstitutions?: ParticipantRowDto[];
 }
+
+/**
+ * The expanded participant table laid out for its Excel export
+ * (`POST /events/:eventId/export/participant-table`). Mirrors
+ * `participantTableReportSchema` in
+ * backend/src/core/entities/participant-table-report.ts. `sums` holds, per
+ * column, how many rows answer „Да“, or null for a column that is not summed.
+ */
+export type ParticipantTableReportLine =
+  | { kind: "group"; depth: number; label: string; count: number; sums: (number | null)[] }
+  | { kind: "row"; depth: number; cells: (string | number)[] };
+
+export interface ParticipantTableReport {
+  columns: { label: string; summable: boolean }[];
+  lines: ParticipantTableReportLine[];
+  total: { count: number; sums: (number | null)[] };
+}
