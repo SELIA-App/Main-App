@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
+import { guideArticlesPlugin } from "./tooling/guide-plugin.ts";
 
 export default defineConfig(({ mode }) => {
   // Empty prefix: this one is read by the dev server itself, not inlined into
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
     // narrow prefix lets the same names reach the bundle without a VITE_ alias.
     // Keep the prefix narrow — anything matching it is inlined into public JS.
     envPrefix: ["VITE_", "SELIA_POSTHOG_"],
-    plugins: [react(), tailwindcss()],
+    plugins: [guideArticlesPlugin(), react(), tailwindcss()],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

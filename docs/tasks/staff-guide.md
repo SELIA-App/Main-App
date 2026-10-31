@@ -8,12 +8,12 @@ Decision: [maintain guide articles with the application](../adr/0006-guide-conte
 - Group task articles under existing operational modules, including Програма. Hide groups with no articles available to the caller.
 - Match article audiences against effective operational permissions, including direct article URLs. Role names are not checked.
 - Preserve automatic entry into a sole operational module; Ръководство does not count as an operational module.
-- Provide search, article section links and related articles.
+- Provide search and article section links. The bottom „Още по темата“ section was removed at the user's request.
 - Keep the approved Bulgarian article about participant replacement on the bus and the link to it from the replacement dialog.
 - Callers with backoffice access but no applicable articles see an explanatory empty state.
 - The temporary example articles and separate boarding/payment articles have been removed at the user's request.
 
-Content lives in `frontend/src/ui/pages/guide/articles.ts` and changes alongside the application. Instructions contain no participant information. Audience filtering controls discovery and reading inside the application; static assets are not a confidentiality boundary.
+Each article lives in one Markdown file under `frontend/content/guides/<module>/`, with YAML frontmatter for its title, summary, stable slug, module, audience and order. A Vite plugin validates and compiles the files into a generated catalog at build time. Content changes alongside the application. See [the authoring instructions](../../frontend/content/README.md). Instructions contain no participant information. Audience filtering controls discovery and reading inside the application; static assets are not a confidentiality boundary.
 
 ## Completed updates
 
@@ -35,3 +35,14 @@ Content lives in `frontend/src/ui/pages/guide/articles.ts` and changes alongside
 ## Out of scope
 
 Staff editing is cancelled, rather than deferred to a later version. There is no version 2 editing project: no in-app editor, article database, editing permission, drafts, publishing, unpublishing, revision workflow or concurrent-edit handling. New articles and corrections are maintained with the application.
+
+## Permanent content architecture — implemented
+
+- One self-contained Markdown file per article; no hand-maintained catalog entries.
+- YAML metadata is validated with the shared frontend staff permissions. Missing or malformed metadata, invalid modules/audiences, empty bodies and duplicate slugs fail the build.
+- The build parses Markdown with remark, converts it to a sanitized syntax tree and generates readable search text and contents targets from that same tree. React renders the tree without injecting HTML strings or parsing Markdown in the browser.
+- Existing article slugs, section-index fragments, module grouping and permission checks are preserved. The migration was checked against the prior content for identical visible prose, heading/list/paragraph order, emphasis and metadata.
+- Vite discovers article file additions, edits and removals during development. No database, content API, separately maintained search text or manual contents list is introduced.
+- The removed „Още по темата“ footer remains absent.
+
+Planning record: [guide storage map](../wayfinder/guide-article-storage/map.md).

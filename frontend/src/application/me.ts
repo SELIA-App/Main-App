@@ -1,3 +1,4 @@
+import { STAFF_PERMISSIONS } from "@/core/entities/staff-permissions";
 import { useQuery } from "@tanstack/react-query";
 import type { Principal } from "@/core/entities";
 import { gateways } from "@/services/container";
@@ -132,22 +133,7 @@ export function canDeleteEvents(principal: Principal | undefined): boolean {
  * Permissions that make a person Staff (every backoffice permission); mirrors
  * `STAFF_PERMISSIONS` in `backend/src/core/permissions.ts`.
  */
-const STAFF_SCOPES = [
-  "events:admin",
-  "events:delete",
-  "system:admin",
-  "accommodation:admin",
-  "accommodation:rooms",
-  "accommodation:arrivals",
-  "logistics:admin",
-  "logistics:boarding",
-  "scoring:admin",
-  "scoring:jury",
-  "scoring:coordinator",
-  "scoring:turn-in",
-  "scoring:certificates",
-  "schedule:admin",
-];
+const STAFF_SCOPES: readonly string[] = STAFF_PERMISSIONS;
 
 /** Staff: any backoffice permission other than only `scoring:jury`. */
 export function isStaff(principal: Principal | undefined): boolean {

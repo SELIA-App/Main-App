@@ -9,6 +9,13 @@ export function canReadGuide(
   );
 }
 
+export function filterGuideArticles<T extends { audience: readonly string[] }>(
+  articles: readonly T[],
+  scopes: readonly string[],
+): T[] {
+  return articles.filter((article) => canReadGuide(scopes, article.audience));
+}
+
 /** Supporting guidance must not change the user's operational landing page. */
 export function soleOperationalModule<T extends { id: string }>(
   modules: readonly T[],

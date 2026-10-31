@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canReadGuide,
+  filterGuideArticles,
   soleOperationalModule,
 } from "../src/ui/lib/guideAccess.ts";
-import { readableGuideArticles } from "../src/ui/pages/guide/articles.ts";
+import { loadGuideCatalog } from "../tooling/guide-content.ts";
+import { fileURLToPath } from "node:url";
+const catalog = loadGuideCatalog(
+  fileURLToPath(new URL("../content/guides", import.meta.url)),
+);
+const readableGuideArticles = (scopes) => filterGuideArticles(catalog, scopes);
 
 test("replacement guide follows effective permissions, including combined roles", () => {
   for (const scopes of [

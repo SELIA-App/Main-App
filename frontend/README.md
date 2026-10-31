@@ -131,3 +131,12 @@ user `sub`. Like `VITE_*`, the `SELIA_POSTHOG_*` vars are inlined at build time.
 | `bun run preview` | Preview the production build |
 | `bun run lint` | Lint with oxlint |
 | `bun run test` | Run the unit tests in `tests/` (`node --test`; needs Node 22.18+ for `.ts` imports) |
+
+## Staff guide articles
+
+The backoffice guide uses one Markdown file per article under `content/guides/`.
+Follow [the content authoring instructions](content/README.md) to add or edit an
+article. Vite discovers the files and validates their frontmatter during build;
+no catalog registration or API change is needed. `tooling/guide-content.ts`
+compiles the Markdown into sanitized trees, search text and contents targets.
+Only the generated catalog and tree renderer enter the browser bundle.
