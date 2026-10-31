@@ -114,7 +114,7 @@ export function GuideLayout() {
       }
     >
       <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto w-full">
           <Outlet />
         </div>
       </main>
@@ -190,7 +190,7 @@ export function GuideIndexPage() {
               <Icon className="size-5 text-primary" aria-hidden="true" />
               {module.label}
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
               {visible
                 .filter((article) => article.moduleId === module.id)
                 .map((article) => (

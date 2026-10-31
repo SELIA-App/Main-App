@@ -9,9 +9,11 @@ Decision: [maintain guide articles with the application](../adr/0006-guide-conte
 - Match article audiences against effective operational permissions, including direct article URLs. Role names are not checked.
 - Preserve automatic entry into a sole operational module; Ръководство does not count as an operational module.
 - Provide search and article section links. The bottom „Още по темата“ section was removed at the user's request.
+- The guide index uses the available page width, with cards filling each row automatically at a minimum width of 18rem. Keep the same page width and column layout when there are fewer articles: empty column slots remain, and the existing cards do not stretch across them. Small screens fall back to one column; individual articles retain their narrower reading width.
 - Keep the approved Bulgarian article about participant replacement on the bus and the link to it from the replacement dialog.
 - Callers with backoffice access but no applicable articles see an explanatory empty state.
 - The temporary example articles and separate boarding/payment articles have been removed at the user's request.
+- A new set of temporary samples in `frontend/content/guides/preview/` is currently retained for reviewing the wider card layout; the two permanent articles remain unchanged.
 
 Each article lives in one Markdown file under `frontend/content/guides/<module>/`, with YAML frontmatter for its title, summary, stable slug, module, audience and order. A Vite plugin validates and compiles the files into a generated catalog at build time. Content changes alongside the application. See [the authoring instructions](../../frontend/content/README.md). Instructions contain no participant information. Audience filtering controls discovery and reading inside the application; static assets are not a confidentiality boundary.
 
