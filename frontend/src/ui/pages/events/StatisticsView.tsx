@@ -43,8 +43,8 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
 
 const NO_DIET = "Неуточнена";
-/** Organized accommodation but no hotel: the board's `Без настаняване` column. */
-const NO_HOTEL_SECTION = "Без настаняване";
+/** Chose organized accommodation but has not been assigned a hotel yet. */
+const NO_HOTEL_SECTION = "За настаняване";
 /** Chose to arrange their own accommodation. */
 const OWN_ACCOMMODATION_SECTION = "Без настаняване (собствено)";
 
@@ -175,8 +175,8 @@ function dietBreakdown(
  *
  * The per-hotel breakdown (`hotelGroups` below) groups participants by their
  * assigned hotel. Participants who asked for organized accommodation but have
- * no hotel (the board's `Без настаняване` column — not yet placed, or moved
- * out by hand) get a "Без настаняване" section, separate from the
+ * no hotel (not yet placed, or moved out by hand) get a "За настаняване"
+ * section, separate from the
  * self-arranged "Без настаняване (собствено)".
  */
 export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = {}) {
