@@ -1,5 +1,15 @@
 # Agent rules — SELIA registration service
 
+## User-facing guide articles
+
+Articles in Ръководство are for ordinary staff. Write natural Bulgarian about
+the task and its visible results, using the labels shown on screen. Omit
+implementation details and names such as Logto, APIs, databases and SELIA;
+describe profiles and registrations without explaining the underlying storage.
+Explain meaningful choices and required follow-up, not basic interface concepts
+or internal data categories that do not help the reader complete the task.
+Preserve approved article wording except for the changes explicitly requested.
+
 ## Documentation must stay in sync with the code
 
 Docs are part of the change, not an afterthought. **Whenever you change something

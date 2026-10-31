@@ -1,5 +1,7 @@
 # Staff own guide content; operational permissions govern readership
 
+**Superseded:** the staff editing and publishing decision is replaced by [ADR 0006](0006-guide-content-maintained-with-application.md). The reading experience and permission-based readership remain in effect.
+
 Ръководство provides staff task instructions grouped under the existing backoffice modules. Article visibility follows effective operational permissions rather than role names, keeping guidance aligned with the tasks each person can perform. Empty module sections are hidden.
 
 Designated staff editors can create and edit articles, organize them under modules and select their operational audience. Editing has its own permission. Content has a draft and an explicitly published version; the same editor can write and publish without a separate approval process. This allows the staff who know the processes to maintain instructions without application releases, at the cost of content persistence and publishing support rather than code-only articles. Staff editing must ship in version 1 if practical and version 2 at the latest.

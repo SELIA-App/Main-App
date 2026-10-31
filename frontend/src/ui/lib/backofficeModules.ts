@@ -40,7 +40,7 @@ export type BackofficeModule = {
   description: string;
   icon: LucideIcon;
   /** The module's colour: a `data-accent` value from `index.css`. */
-  accent: "blue" | "purple" | "green" | "amber" | "teal" | "rose";
+  accent: "blue" | "purple" | "green" | "amber" | "teal" | "rose" | "graphite";
   /** Event-bound modules live under `/<module>/:eventSlug/…`. */
   eventBound: boolean;
   /** Holds any permission in the module (the dashboard card, the rail). */
@@ -142,7 +142,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     description:
       "Практически насоки за задачите в SELIA — кога, как и с какви възможности.",
     icon: BookOpen,
-    accent: "teal",
+    accent: "graphite",
     eventBound: false,
     canAccess: canAccessSchedule,
     entry: () => "/guide",

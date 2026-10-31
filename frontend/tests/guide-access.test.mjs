@@ -44,10 +44,34 @@ test("registry and event staff can read the replacement guide", () => {
   ]) {
     assert.deepEqual(
       readableGuideArticles([scope]).map((article) => article.slug),
-      ["participant-substitution"],
+      scope === "events:admin"
+        ? ["participant-substitution", "personal-data"]
+        : ["participant-substitution"],
     );
   }
   assert.equal(readableGuideArticles(["accommodation:rooms"]).length, 0);
+});
+
+test("personal-data guidance is available only to event administrators", () => {
+  assert.ok(
+    readableGuideArticles(["events:admin"]).some(
+      (article) => article.slug === "personal-data",
+    ),
+  );
+  for (const scope of [
+    "logistics:admin",
+    "accommodation:admin",
+    "accommodation:arrivals",
+    "events:delete",
+    "system:admin",
+  ]) {
+    assert.equal(
+      readableGuideArticles([scope]).find(
+        (article) => article.slug === "personal-data",
+      ),
+      undefined,
+    );
+  }
 });
 
 test("adding guidance preserves a sole operational landing page", () => {
