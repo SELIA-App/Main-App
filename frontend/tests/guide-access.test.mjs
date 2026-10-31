@@ -6,7 +6,7 @@ import {
 } from "../src/ui/lib/guideAccess.ts";
 import { readableGuideArticles } from "../src/ui/pages/guide/articles.ts";
 
-test("bus task guides follow effective permissions, including combined roles", () => {
+test("replacement guide follows effective permissions, including combined roles", () => {
   for (const scopes of [
     ["logistics:boarding"],
     ["logistics:admin"],
@@ -14,12 +14,12 @@ test("bus task guides follow effective permissions, including combined roles", (
   ]) {
     assert.deepEqual(
       readableGuideArticles(scopes).map((article) => article.slug),
-      ["bus-boarding", "bus-payments", "participant-substitution"],
+      ["participant-substitution"],
     );
   }
 });
 
-test("other staff, machine accounts and anonymous callers cannot resolve bus articles", () => {
+test("unrelated staff, machine accounts and anonymous callers cannot resolve the guide", () => {
   for (const scopes of [
     [],
     ["system:admin"],
@@ -29,14 +29,14 @@ test("other staff, machine accounts and anonymous callers cannot resolve bus art
     const articles = readableGuideArticles(scopes);
     assert.equal(articles.length, 0);
     assert.equal(
-      articles.find((article) => article.slug === "bus-payments"),
+      articles.find((article) => article.slug === "participant-substitution"),
       undefined,
     );
   }
   assert.equal(canReadGuide(["logistics:admin"], []), false);
 });
 
-test("replacement guidance follows substitution access without granting bus guides", () => {
+test("registry and event staff can read the replacement guide", () => {
   for (const scope of [
     "accommodation:arrivals",
     "accommodation:admin",

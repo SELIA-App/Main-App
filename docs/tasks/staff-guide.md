@@ -8,8 +8,8 @@ Decision: [staff-owned guide content](../adr/0005-staff-owned-guide-content.md).
 - Group task articles under existing operational modules, including Програма. Hide groups with no articles available to the caller.
 - Match article audiences against effective operational permissions, including direct article URLs. Role names are not checked.
 - Preserve automatic entry into a sole operational module; Ръководство does not count as an operational module.
-- Provide Bulgarian task guides for bus boarding, transport payments on the bus and participant replacement, with search, article section links and related articles. Write for experienced staff: focus on process rules, meaningful choices and consequences; omit explanations of basic controls. Do not impose a fixed article outline.
-- Link the two operational pages to their task guides.
+- Provide Bulgarian task guides for participant replacement on the bus, with search, article section links and related articles. Write for experienced staff: focus on process rules, meaningful choices and consequences; omit explanations of basic controls. Do not impose a fixed article outline.
+- Link the replacement dialog to the replacement guide. The separate boarding and payment articles were removed at the user’s request.
 - Callers with backoffice access but no applicable articles see an explanatory empty state.
 
 Version 1 content lives in `frontend/src/ui/pages/guide/articles.ts`. Its static instructions contain no participant information. Audience filtering controls discovery and reading inside the application; the static assets are not a confidentiality boundary.
