@@ -8,7 +8,7 @@ Decision: [staff-owned guide content](../adr/0005-staff-owned-guide-content.md).
 - Group task articles under existing operational modules, including Програма. Hide groups with no articles available to the caller.
 - Match article audiences against effective operational permissions, including direct article URLs. Role names are not checked.
 - Preserve automatic entry into a sole operational module; Ръководство does not count as an operational module.
-- Provide Bulgarian task guides for bus boarding and transport payments on the bus, with search, article section links and related articles. Explain actual screen behavior, choices and corrections without imposing a fixed article outline.
+- Provide Bulgarian task guides for bus boarding, transport payments on the bus and participant replacement, with search, article section links and related articles. Write for experienced staff: focus on process rules, meaningful choices and consequences; omit explanations of basic controls. Do not impose a fixed article outline.
 - Link the two operational pages to their task guides.
 - Callers with backoffice access but no applicable articles see an explanatory empty state.
 
@@ -18,7 +18,7 @@ Version 1 content lives in `frontend/src/ui/pages/guide/articles.ts`. Its static
 
 Staff editing is explicitly required by version 2 at the latest; version 1 is the reading experience for evaluating the module.
 
-- Persist articles on the server and migrate the two initial guides without overwriting subsequent staff edits.
+- Persist articles on the server and migrate the initial guides without overwriting subsequent staff edits.
 - Add a dedicated guide editing permission, independent of operational permissions. Update Logto setup, principal scopes and role assignment documentation together.
 - Let designated staff create and edit titles and article content, choose a module, and select operational audience permissions from a controlled list. Editors must be able to manage articles outside their own operational audience.
 - Provide a visual editor with headings, bold, links, ordered steps and lists. Do not require Markdown or HTML; image uploads and attachments are deferred.

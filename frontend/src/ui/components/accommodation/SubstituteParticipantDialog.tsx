@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, AlertTriangle, CheckCircle2, Loader2, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useCategories } from "@/application/events";
@@ -319,6 +320,15 @@ export function SubstituteParticipantDialog({
             <DialogDescription>
               Замествате отсъстващ участник на вратата на автобуса.
             </DialogDescription>
+            <Link
+              to="/guide/$articleSlug"
+              params={{ articleSlug: "participant-substitution" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary underline underline-offset-4"
+            >
+              Ръководство за замяна (нов раздел)
+            </Link>
           </DialogHeader>
 
           {/* Absent Participant Summary Banner */}

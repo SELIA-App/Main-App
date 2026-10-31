@@ -14,7 +14,7 @@ test("bus task guides follow effective permissions, including combined roles", (
   ]) {
     assert.deepEqual(
       readableGuideArticles(scopes).map((article) => article.slug),
-      ["bus-boarding", "bus-payments"],
+      ["bus-boarding", "bus-payments", "participant-substitution"],
     );
   }
 });
@@ -23,7 +23,6 @@ test("other staff, machine accounts and anonymous callers cannot resolve bus art
   for (const scopes of [
     [],
     ["system:admin"],
-    ["accommodation:admin"],
     ["scoring:jury"],
     ["service:read"],
   ]) {
@@ -35,6 +34,20 @@ test("other staff, machine accounts and anonymous callers cannot resolve bus art
     );
   }
   assert.equal(canReadGuide(["logistics:admin"], []), false);
+});
+
+test("replacement guidance follows substitution access without granting bus guides", () => {
+  for (const scope of [
+    "accommodation:arrivals",
+    "accommodation:admin",
+    "events:admin",
+  ]) {
+    assert.deepEqual(
+      readableGuideArticles([scope]).map((article) => article.slug),
+      ["participant-substitution"],
+    );
+  }
+  assert.equal(readableGuideArticles(["accommodation:rooms"]).length, 0);
 });
 
 test("adding guidance preserves a sole operational landing page", () => {
