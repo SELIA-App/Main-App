@@ -1,5 +1,5 @@
 import type { AdminParticipantFilters } from "./adminParticipantFiltering.ts";
-import { parseExpandedTable, type ExpandedTableConfig } from "./expandedParticipantTable.ts";
+import { expandedTableParam } from "./expandedParticipantTable.ts";
 
 /**
  * The event participant page's URL: the simple table's drilldown, filters and
@@ -8,7 +8,8 @@ import { parseExpandedTable, type ExpandedTableConfig } from "./expandedParticip
 export type ParticipantsSearch = Partial<AdminParticipantFilters> & {
   filter?: string;
   participant?: string;
-  expanded?: ExpandedTableConfig;
+  /** Present while the expanded table is open: its configuration, as written in the URL. */
+  expanded?: unknown;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
@@ -27,6 +28,6 @@ export function validateParticipantsSearch(search: Record<string, unknown>): Par
     boarding: text(search.boarding),
     arrival: text(search.arrival),
     submitted: text(search.submitted),
-    expanded: parseExpandedTable(search.expanded),
+    expanded: expandedTableParam(search.expanded),
   };
 }

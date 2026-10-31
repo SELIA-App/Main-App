@@ -1,4 +1,5 @@
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useSearch } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
 import {
   EVENT_STATUS_LABELS,
   EVENT_STATUS_STYLES,
@@ -17,10 +18,13 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
  */
 export function EventScopeLayout() {
   const { event, isLoading } = useScopedEvent();
+  // The expanded participant table scrolls inside the remaining height; an
+  // unbounded parent would make it render every row.
+  const expandedTable = useSearch({ strict: false }).expanded !== undefined;
 
   return (
-    <div className="w-full min-w-0">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+    <div className={cn("w-full min-w-0", expandedTable && "flex min-h-0 flex-1 flex-col")}>
+      <div className={cn("flex flex-wrap items-center gap-3", expandedTable ? "mb-3" : "mb-6")}>
         {isLoading ? (
           <Skeleton className="h-8 w-48" />
         ) : (

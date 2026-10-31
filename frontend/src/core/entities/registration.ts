@@ -247,6 +247,13 @@ export function isCancelledRegistrationStatus(
   );
 }
 
+export const GUARDIAN_TYPE_LABELS: Record<GuardianType, string> = {
+  standalone: "Самостоятелно",
+  teacher: "Учител",
+  parent: "Родител",
+  other: "Друг",
+};
+
 export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
   confirmed: "Потвърдена",
   cancelled_by_participant: "Отказана от участника",

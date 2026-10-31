@@ -37,6 +37,7 @@ import {
   isCancelledRegistrationStatus,
   ACCOMMODATION_LABELS,
   DIET_LABELS,
+  GUARDIAN_TYPE_LABELS,
   PARTICIPATION_ROLE_LABELS,
   TRANSPORTATION_LABELS,
   TSHIRT_SIZES,
@@ -959,13 +960,6 @@ function ProfileDetailsEditor({ profile, disabled, canEdit, onSave }: {
     </div>
   );
 }
-
-const GUARDIAN_TYPE_LABELS: Record<NonNullable<RegistrationDto["guardianType"]>, string> = {
-  standalone: "Самостоятелно",
-  teacher: "Учител",
-  parent: "Родител",
-  other: "Друг",
-};
 
 /**
  * Who accompanies the participant. A linked account (`ops.guardian`) wins;

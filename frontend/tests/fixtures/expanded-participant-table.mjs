@@ -1,120 +1,155 @@
-// Shared fixture for the expanded participant table: participant rows as the
-// event participant page builds them, and a router over the page's real URL
-// handling.
+// Shared fixture for the expanded participant table: an event's participant
+// list as the server returns it for different permissions, the table the
+// workspace renders from it, and a router over the page's real URL handling.
 import {
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { createTable } from '@tanstack/react-table';
+import {
+  expandedTableConfig,
+  expandedTableOptions,
+  readExpandedTable,
+} from '../../src/ui/lib/expandedParticipantTable.ts';
+import { availableColumns, formatColumnValue } from '../../src/ui/lib/participantColumns.ts';
 import { validateParticipantsSearch } from '../../src/ui/lib/participantsSearch.ts';
 
 export const EVENT_SLUG = 'selia-2026';
 export const PARTICIPANTS_PATH = `/events/${EVENT_SLUG}/participants`;
 
-const ROLE_LABELS = { student: 'Ученик', teacher: 'Учител', chaperone: 'Придружител' };
+/** The field groups each viewer's participant list carries (ADR 0002). */
+export const GROUPS = {
+  organizer: ['basics', 'travel', 'accommodation', 'personal', 'certificates', 'admin'],
+  logistics: ['basics', 'travel'],
+  turnIn: ['basics', 'turnIn'],
+};
 
-/** One row of the participant page; `overrides` replaces any top-level field. */
-export function participant(id, {
-  name,
-  role = 'student',
-  status = 'confirmed',
-  category = null,
-  subcategory = null,
-  school = null,
-  grade = null,
-  settlement = null,
-  transportationType = null,
-  accommodationType = null,
-  email = `${id}@example.com`,
-  phone = '0888000000',
-  participantGroupId = null,
-  operational = status === 'confirmed' || status === 'waitlisted',
-  ...overrides
-}) {
+const CATEGORIES = { 'cat-math': 'Математика', 'cat-it': 'Информатика' };
+const SUBCATEGORIES = { 'sub-junior': '5-7 клас', 'sub-senior': '8-12 клас' };
+
+export const context = {
+  categoryName: (id) => CATEGORIES[id] ?? null,
+  subcategoryName: (id) => SUBCATEGORIES[id] ?? null,
+};
+
+const SMG = { id: 'school-smg', name: 'СМГ', settlement: 'София' };
+const PMG = { id: 'school-pmg', name: 'ПМГ Враца', settlement: 'Враца' };
+const BUS = { id: 'bus-1', name: 'Автобус 1' };
+const HOTEL = { eventHotelId: 'eh-1', hotelId: 'h-1', name: 'Хотел Родина' };
+const GROUP_SMG = { id: 'tg-smg', name: 'СМГ', manual: false };
+
+/** One participant-list row carrying every field group. */
+function participant(code, { basics = {}, travel = {}, accommodation = {}, personal = {}, certificates = {}, turnIn = {}, admin = {} }) {
+  const status = basics.status ?? 'confirmed';
   return {
-    id,
-    code: id.toUpperCase(),
-    name,
-    email,
-    phone,
-    category: category?.name ?? '—',
-    subcategoryName: subcategory,
-    schoolName: school?.fullName ?? null,
-    schoolShortName: school?.shortName ?? null,
-    role: ROLE_LABELS[role],
-    teacherSubject: role === 'teacher' ? 'Математика' : null,
-    status,
-    attended: false,
-    turnedInAt: null,
-    cancellationReason: status.startsWith('cancelled') ? 'Болест' : null,
-    cancelledAt: status.startsWith('cancelled') ? '2026-10-20T10:00:00Z' : null,
-    cancelledBySubject: null,
-    cancellationActorName: null,
-    scoreState: category ? 'unassigned' : 'no-category',
-    registration: {
-      id,
-      code: id.toUpperCase(),
-      status,
-      participationRole: role,
-      categoryId: category?.id ?? null,
-      subcategoryId: subcategory ? `${category?.id}-${subcategory}` : null,
-      grade,
-      schoolId: school?.id ?? null,
-      participantGroupId,
-      settlement,
-      transportationType,
-      accommodationType,
+    id: `reg-${code}`,
+    basics: {
+      code, name: null, givenName: null, middleName: null, familyName: null, participationRole: 'student',
+      school: null, settlement: null, grade: null, categoryId: null, subcategoryId: null, status, ...basics,
     },
-    profile: { id: `sub-${id}`, email, phone, givenName: name },
-    operational: operational
-      ? {
-          school: school ? { name: school.fullName, settlement: school.settlement } : null,
-          bus: transportationType?.startsWith('organized') ? { id: 'bus-1', name: 'Автобус 1' } : null,
-          logistics: { boardedAt: null, arrivedAt: null },
-        }
-      : null,
-    ...overrides,
+    travel: {
+      phone: null, guardian: null, transportationType: null, transportationOptions: null, hotel: null, bus: null,
+      boardedAt: null, transportAdvanceStatus: null, transportOnBusStatus: null, ...travel,
+    },
+    accommodation: {
+      accommodationType: null, travelGroup: null, room: null, accommodationStatus: null, willAttend: true,
+      callStatus: 'not_called', note: null, arrivedAt: null, badgeIssuedAt: null, arrivalStatus: 'not_boarded',
+      ...accommodation,
+    },
+    personal: {
+      email: null, username: null, birthdate: null, gender: null, diet: null, tshirtSize: null, tshirtGender: null,
+      guardianType: null, guardianName: null, guardianPhoneNumber: null, guardianPhone: null, payment: null,
+      region: null, parentName: null, parentPhoneNumber: null, teacherSubject: null, ...personal,
+    },
+    certificates: {
+      certificateWritten: false, handwrittenCertificate: false, rank: null, laureate: false, attended: false,
+      ...certificates,
+    },
+    turnIn: { turnedInAt: null, attended: false, ...turnIn },
+    admin: {
+      logtoSubject: `sub-${code}`, attended: false, participantGroupId: null, cancellationReason: null,
+      cancelledAt: null, cancelledBySubject: null, cancelledByName: null,
+      createdAt: '2026-09-01T09:00:00Z', updatedAt: '2026-09-02T09:00:00Z', ...admin,
+    },
   };
 }
 
-export const MATH = { id: 'cat-math', name: 'Математика' };
-export const IT = { id: 'cat-it', name: 'Информатика' };
-export const SMG = { id: 'school-smg', fullName: 'Софийска математическа гимназия', shortName: 'СМГ', settlement: 'София' };
-export const PMG = { id: 'school-pmg', fullName: 'ПМГ "Акад. Иван Ценов"', shortName: 'ПМГ Враца', settlement: 'Враца' };
-
 /**
- * Different roles, statuses, schools, categories, groups and grades, plus a
- * row with every optional value empty. In page order (by code).
+ * Different roles, statuses, schools, categories, travel groups and grades,
+ * plus a participant with every optional value empty. In page order.
  */
-export const participants = [
-  participant('a01', {
-    name: 'Мария Петрова', category: MATH, subcategory: '5-7 клас', grade: 6, school: SMG,
-    settlement: 'София', transportationType: 'organized_sofia', accommodationType: 'organized',
-    participantGroupId: 'group-smg',
+export const rows = [
+  participant('A01', {
+    basics: {
+      name: 'Мария Петрова', givenName: 'Мария', familyName: 'Петрова', school: SMG, grade: 6,
+      categoryId: 'cat-math', subcategoryId: 'sub-junior',
+    },
+    travel: { phone: '0888111111', transportationType: 'organized_sofia', bus: BUS, hotel: HOTEL, boardedAt: '2026-10-16T05:30:00Z' },
+    accommodation: { accommodationType: 'organized', travelGroup: GROUP_SMG, room: { id: 'room-12', label: '12' }, arrivedAt: '2026-10-16T09:00:00Z', arrivalStatus: 'arrived' },
+    personal: { email: 'maria@example.com', birthdate: '2013-04-02', gender: 'female', diet: 'vegetarian', tshirtSize: 'm' },
+    certificates: { rank: 1, laureate: true, attended: true },
   }),
-  participant('a02', {
-    name: 'Иван Георгиев', category: MATH, subcategory: '8-12 клас', grade: 11, school: PMG,
-    settlement: 'Враца', transportationType: 'personal', accommodationType: 'personal',
+  participant('A02', {
+    basics: {
+      name: 'Иван Георгиев', school: PMG, grade: 11, settlement: 'Враца',
+      categoryId: 'cat-math', subcategoryId: 'sub-senior',
+    },
+    travel: { phone: '0888222222', transportationType: 'personal' },
+    accommodation: { accommodationType: 'personal' },
+    personal: { email: 'ivan@example.com', gender: 'male', diet: 'omnivore' },
+    certificates: { rank: 2, attended: true },
   }),
-  participant('a03', {
-    name: 'Елена Димитрова', role: 'teacher', school: SMG, settlement: 'София',
-    transportationType: 'organized_sofia', accommodationType: 'organized', participantGroupId: 'group-smg',
+  participant('A03', {
+    basics: { name: 'Елена Димитрова', participationRole: 'teacher', school: SMG },
+    travel: { phone: '0888333333', transportationType: 'organized_sofia', bus: BUS, hotel: HOTEL },
+    accommodation: { accommodationType: 'organized', travelGroup: GROUP_SMG },
+    personal: { email: 'elena@example.com', teacherSubject: 'Математика' },
   }),
-  participant('a04', {
-    name: 'Петър Стоянов', status: 'waitlisted', category: IT, subcategory: '8-12 клас', grade: 9,
-    school: PMG, settlement: 'Враца', transportationType: 'organized_plovdiv', accommodationType: 'organized',
+  participant('A04', {
+    basics: {
+      name: 'Петър Стоянов', status: 'waitlisted', school: PMG, grade: 9,
+      categoryId: 'cat-it', subcategoryId: 'sub-senior',
+    },
+    travel: { phone: '0888444444', transportationType: 'organized_plovdiv' },
+    accommodation: { accommodationType: 'organized' },
+    personal: { email: 'petar@example.com' },
   }),
-  participant('a05', { name: 'Без Данни', role: 'chaperone', email: null, phone: null }),
-  participant('a06', {
-    name: 'Анна Отказала', status: 'cancelled_by_participant', category: MATH, grade: 7, school: SMG,
-  }),
-  participant('a07', {
-    name: 'Борис Отказан', status: 'cancelled_by_admin', category: IT, grade: 10, school: PMG,
-  }),
+  participant('A05', { basics: { name: 'Без Данни', participationRole: 'chaperone' } }),
 ];
 
-export const activeIds = ['a01', 'a02', 'a03', 'a04', 'a05'];
+export const ROW_CODES = rows.map((row) => row.basics.code);
+
+/** The participant list a viewer whose permissions unlock `groups` receives. */
+export function listFor(groups, participants = rows) {
+  return {
+    groups,
+    participants: participants.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => key === 'id' || groups.includes(key))),
+    ),
+  };
+}
+
+/** What the expanded table shows for `param` and `list`: notices, headers and cell text. */
+export function renderExpandedTable(param, list) {
+  const available = availableColumns(list.groups);
+  const { settings, notices } = readExpandedTable(param, available);
+  const options = expandedTableOptions({ rows: list.participants, available, settings, context });
+  const table = createTable({ ...options, state: {}, onStateChange: () => {}, renderFallbackValue: null });
+  table.setOptions((previous) => ({ ...previous, state: { ...table.initialState, ...options.state } }));
+  const columns = table.getVisibleLeafColumns();
+  return {
+    notices: notices.map((notice) => `${notice.tone}: ${notice.text}`),
+    headers: columns.map((column) => column.columnDef.header),
+    widths: Object.fromEntries(columns.map((column) => [column.id, column.getSize()])),
+    rows: table.getRowModel().rows.map((row) =>
+      row.getVisibleCells().map((cell) => formatColumnValue(cell.column.columnDef.meta.participantColumn, cell.getValue())),
+    ),
+    settings,
+    available,
+  };
+}
 
 /**
  * A router over the participant page's URL handling, opened at `href` as on a
@@ -145,6 +180,12 @@ export async function navigateSearch(router, search) {
     params: { eventSlug: EVENT_SLUG },
     search,
   });
+}
+
+/** Changes the expanded table's settings the way its controls do: one new history entry. */
+export async function changeSettings(router, list, change) {
+  const { settings, available } = renderExpandedTable(searchOf(router).expanded, list);
+  await navigateSearch(router, (search) => ({ ...search, expanded: expandedTableConfig(change(settings), available) }));
 }
 
 /**

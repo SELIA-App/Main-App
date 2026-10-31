@@ -24,6 +24,7 @@ import {
   useAdminUpdateRegistration,
   useAdminUpdateParticipantProfile,
   useEventParticipants,
+  useParticipantRows,
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
@@ -51,7 +52,12 @@ import {
   filterAdminParticipants,
   type AdminParticipantFilters,
 } from "@/ui/lib/adminParticipantFiltering";
-import { closeExpandedTable, openExpandedTable } from "@/ui/lib/expandedParticipantTable";
+import {
+  closeExpandedTable,
+  openExpandedTable,
+  type ExpandedTableConfig,
+} from "@/ui/lib/expandedParticipantTable";
+import type { ParticipantColumnContext } from "@/ui/lib/participantColumns";
 import type { ParticipantsSearch } from "@/ui/lib/participantsSearch";
 import {
   Dialog,
@@ -93,7 +99,8 @@ export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as ParticipantsSearch;
-  const { filter, expanded } = search;
+  const { filter } = search;
+  const expanded = search.expanded !== undefined;
   const filters = useMemo<AdminParticipantFilters>(() => ({
     search: search.search ?? "",
     categoryId: search.categoryId ?? "",
@@ -119,6 +126,7 @@ export function ParticipantsPage() {
   // The operational projection excludes cancelled registrations. Keep their
   // history and cancellation actor available in the admin roster.
   const history = useEventParticipants(eventId || undefined);
+  const participantRows = useParticipantRows(eventId || undefined, expanded);
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
   const transportOptions = useTransportOptions(eventId || undefined);
@@ -184,6 +192,13 @@ export function ParticipantsPage() {
   const subcategoryNames = useMemo(() => new Map(
     subcategories.flatMap((result) => (result.data ?? []).map((item) => [item.id, item.name] as const)),
   ), [subcategories]);
+  const columnContext = useMemo<ParticipantColumnContext>(() => {
+    const categoryNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+    return {
+      categoryName: (id) => categoryNames.get(id) ?? null,
+      subcategoryName: (id) => subcategoryNames.get(id) ?? null,
+    };
+  }, [categories.data, subcategoryNames]);
   const schoolNames = useMemo(() => new Map(
     (schools.data ?? []).map((school) => [school.id, school.fullName] as const),
   ), [schools.data]);
@@ -297,6 +312,16 @@ export function ParticipantsPage() {
     }
   }, [expanded, selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
 
+  // Edits made from the details sheet refresh the expanded table's rows too.
+  useEffect(() => {
+    if (!expanded) return;
+    return queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "success") {
+        void queryClient.invalidateQueries({ queryKey: qk.participantRows(eventId) });
+      }
+    });
+  }, [expanded, eventId, queryClient]);
+
   const loading = participants.isLoading || history.isLoading;
   const error = participants.isError || history.isError
     ? "Неуспешно зареждане на участниците."
@@ -379,16 +404,25 @@ export function ParticipantsPage() {
       params: { eventSlug },
       search: open ? openExpandedTable(search) : closeExpandedTable(search),
     });
+  const setExpandedConfig = (config: ExpandedTableConfig) =>
+    navigate({
+      to: "/events/$eventSlug/participants",
+      params: { eventSlug },
+      search: { ...search, expanded: config },
+    });
 
   return (
     <div className={expanded ? "flex min-h-0 flex-1 flex-col" : undefined}>
       {expanded ? (
         <ExpandedParticipantsView
-          config={expanded}
-          participants={rows}
-          loading={loading}
-          error={error}
+          param={search.expanded}
+          list={participantRows.data}
+          context={columnContext}
+          loading={participantRows.isLoading}
+          error={participantRows.isError ? "Неуспешно зареждане на участниците." : undefined}
+          onChange={setExpandedConfig}
           onClose={() => setExpanded(false)}
+          detailsFor={(id) => rows.find((row) => row.id === id) ?? null}
           {...detailActions}
         />
       ) : (
