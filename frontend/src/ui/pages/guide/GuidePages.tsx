@@ -313,11 +313,6 @@ export function GuideArticlePage() {
           >
             {section.title}
           </h2>
-          {section.paragraphs?.map((paragraph) => (
-            <p key={paragraph} className="leading-7 text-foreground/90">
-              {paragraph}
-            </p>
-          ))}
           {section.steps ? (
             <ol className="list-decimal space-y-4 pl-6 marker:font-semibold marker:text-primary">
               {section.steps.map((step) => (
@@ -327,6 +322,11 @@ export function GuideArticlePage() {
               ))}
             </ol>
           ) : null}
+          {section.paragraphs?.map((paragraph) => (
+            <p key={paragraph} className="leading-7 text-foreground/90">
+              {paragraph}
+            </p>
+          ))}
           {section.choices ? (
             <dl className="divide-y rounded-xl border bg-card px-5">
               {section.choices.map((choice) => (
