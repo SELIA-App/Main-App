@@ -1,3 +1,8 @@
+function middleInitial(name: string | null | undefined): string {
+  const initial = Array.from(name?.trim() ?? "")[0];
+  return initial ? `${initial}.` : "";
+}
+
 import type {
   AccommodationType,
   Diet,
@@ -139,6 +144,22 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     width: 26,
     defaultSelected: true,
     getValue: getFullName,
+  },
+  {
+    id: "nameWithMiddleInitial",
+    label: "Трите имена със съкратено бащино",
+    group: "identity",
+    width: 26,
+    defaultSelected: false,
+    getValue: (r) => [r.participant?.givenName, middleInitial(r.participant?.middleName), r.participant?.familyName].filter(Boolean).join(" ") || getFullName(r),
+  },
+  {
+    id: "middleInitial",
+    label: "Съкратено бащино име",
+    group: "identity",
+    width: 16,
+    defaultSelected: false,
+    getValue: (r) => middleInitial(r.participant?.middleName),
   },
   {
     id: "givenName",
