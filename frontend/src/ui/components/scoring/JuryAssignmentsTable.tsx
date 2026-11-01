@@ -1,0 +1,249 @@
+import { X } from "lucide-react";
+import { useSubcategories } from "@/application/categories";
+import type { JuryAssignmentDto } from "@/core/entities";
+import type { JuryGrouping } from "@/ui/hooks/useJuryGrouping";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/ui/components/ui/table";
+
+const ALL_GROUPS = "Всички възрастови групи";
+
+export function JuryGroupingToggle({
+  value,
+  onChange,
+}: {
+  value: JuryGrouping;
+  onChange: (grouping: JuryGrouping) => void;
+}) {
+  return (
+    <div role="group" aria-label="Групиране" className="inline-flex rounded-md border bg-card p-0.5">
+      {(
+        [
+          ["category", "По категория"],
+          ["judge", "По човек"],
+        ] as const
+      ).map(([grouping, label]) => (
+        <Button
+          key={grouping}
+          type="button"
+          size="sm"
+          variant={value === grouping ? "secondary" : "ghost"}
+          aria-pressed={value === grouping}
+          onClick={() => onChange(grouping)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** One assignment as a chip with its own remove button. */
+function Chip({
+  label,
+  removing,
+  onRemove,
+}: {
+  label: string;
+  removing: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 text-sm">
+      <span className="min-w-0 break-words">{label}</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7 shrink-0"
+        disabled={removing}
+        onClick={onRemove}
+        aria-label={`Премахни разпределението: ${label}`}
+      >
+        <X className="size-3.5 text-destructive" />
+      </Button>
+    </span>
+  );
+}
+
+interface TableProps {
+  assignments: JuryAssignmentDto[];
+  categories: { id: string; name: string }[];
+  judgeName: (subject: string) => string;
+  /** Null phase: „Всички етапи“. */
+  phaseName: (id: string | null) => string;
+  removing: boolean;
+  onRemove: (assignmentId: string) => void;
+}
+
+/** The jury of one category: a heading row, then a row per age group. */
+function CategoryRows({
+  category,
+  assignments,
+  judgeName,
+  phaseName,
+  removing,
+  onRemove,
+}: Omit<TableProps, "categories"> & { category: { id: string; name: string } }) {
+  const subcategories = useSubcategories(category.id);
+  const order = (subcategories.data ?? []).map((s) => s.id);
+  const keys = [...new Set(assignments.map((a) => a.subcategoryId))].sort(
+    (a, b) =>
+      (a === null ? -1 : order.indexOf(a) === -1 ? order.length : order.indexOf(a)) -
+      (b === null ? -1 : order.indexOf(b) === -1 ? order.length : order.indexOf(b)),
+  );
+  const groupName = (id: string | null) =>
+    id === null
+      ? ALL_GROUPS
+      : (subcategories.data?.find((s) => s.id === id)?.name ?? "възрастова група");
+
+  return (
+    <>
+      <TableRow className="bg-muted/50 hover:bg-muted/50">
+        <TableCell colSpan={2} className="font-semibold">
+          {category.name}
+        </TableCell>
+      </TableRow>
+      {keys.map((key) => (
+        <TableRow key={key ?? "all"}>
+          <TableCell className="w-56 align-top text-muted-foreground">{groupName(key)}</TableCell>
+          <TableCell>
+            <div className="flex flex-wrap gap-1.5">
+              {assignments
+                .filter((a) => a.subcategoryId === key)
+                .sort((a, b) =>
+                  judgeName(a.jurySubject).localeCompare(judgeName(b.jurySubject), "bg"),
+                )
+                .map((a) => (
+                  <Chip
+                    key={a.id}
+                    label={
+                      a.phaseId
+                        ? `${judgeName(a.jurySubject)} · ${phaseName(a.phaseId)}`
+                        : judgeName(a.jurySubject)
+                    }
+                    removing={removing}
+                    onRemove={() => onRemove(a.id)}
+                  />
+                ))}
+            </div>
+          </TableCell>
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+/** What one assignment covers: „Категория · Група · Етап“. */
+function AssignmentChip({
+  assignment: a,
+  categoryName,
+  phaseName,
+  removing,
+  onRemove,
+}: {
+  assignment: JuryAssignmentDto;
+  categoryName: string;
+  phaseName: (id: string | null) => string;
+  removing: boolean;
+  onRemove: () => void;
+}) {
+  // Shared cache per category, so each category is read once.
+  const subcategories = useSubcategories(a.subcategoryId ? a.categoryId : undefined);
+  const group = a.subcategoryId
+    ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ?? "възрастова група")
+    : ALL_GROUPS;
+  return (
+    <Chip
+      label={`${categoryName} · ${group} · ${phaseName(a.phaseId)}`}
+      removing={removing}
+      onRemove={onRemove}
+    />
+  );
+}
+
+/**
+ * The jury assignments as a table: by category (a heading per category, a
+ * row per age group with its jurors) or by person (a row per juror with what
+ * they judge). Every assignment is a chip with its own remove button.
+ */
+export function JuryAssignmentsTable({
+  grouping,
+  ...props
+}: TableProps & { grouping: JuryGrouping }) {
+  const { assignments, categories, judgeName, phaseName, removing, onRemove } = props;
+  const position = (categoryId: string) => {
+    const index = categories.findIndex((c) => c.id === categoryId);
+    return index === -1 ? categories.length : index;
+  };
+
+  if (grouping === "category") {
+    const shown = [...new Set(assignments.map((a) => a.categoryId))]
+      .sort((a, b) => position(a) - position(b))
+      .map((id) => categories.find((c) => c.id === id) ?? { id, name: "Категория" });
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Възрастова група</TableHead>
+            <TableHead>Жури</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {shown.map((category) => (
+            <CategoryRows
+              key={category.id}
+              category={category}
+              {...props}
+              assignments={assignments.filter((a) => a.categoryId === category.id)}
+            />
+          ))}
+        </TableBody>
+      </Table>
+    );
+  }
+
+  const judges = [...new Set(assignments.map((a) => a.jurySubject))].sort((a, b) =>
+    judgeName(a).localeCompare(judgeName(b), "bg"),
+  );
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Член на журито</TableHead>
+          <TableHead>Оценява</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {judges.map((subject) => (
+          <TableRow key={subject}>
+            <TableCell className="w-56 align-top font-medium">{judgeName(subject)}</TableCell>
+            <TableCell>
+              <div className="flex flex-wrap gap-1.5">
+                {assignments
+                  .filter((a) => a.jurySubject === subject)
+                  .sort((a, b) => position(a.categoryId) - position(b.categoryId))
+                  .map((a) => (
+                    <AssignmentChip
+                      key={a.id}
+                      assignment={a}
+                      categoryName={categoryName(a.categoryId)}
+                      phaseName={phaseName}
+                      removing={removing}
+                      onRemove={() => onRemove(a.id)}
+                    />
+                  ))}
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}

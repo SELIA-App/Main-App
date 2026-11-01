@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Trash2, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
@@ -11,10 +11,14 @@ import {
   usePhases,
   useRemoveJury,
 } from "@/application/scoringAdmin";
-import type { JuryAssignmentDto } from "@/core/entities";
 import { accountDraftFrom } from "@/lib/newAccount";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
+import {
+  JuryAssignmentsTable,
+  JuryGroupingToggle,
+} from "@/ui/components/scoring/JuryAssignmentsTable";
+import { useJuryGrouping } from "@/ui/hooks/useJuryGrouping";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
@@ -47,6 +51,7 @@ export function JuryPage() {
   const assign = useAssignJury(eventId);
   const remove = useRemoveJury(eventId);
 
+  const { grouping, setGrouping } = useJuryGrouping();
   const [judge, setJudge] = useState("");
   /** The new juror's form, started from what the search was; null when closed. */
   const [creating, setCreating] = useState<string | null>(null);
@@ -74,11 +79,6 @@ export function JuryPage() {
       })),
     [judges.data],
   );
-
-  const categoryName = useMemo(() => {
-    const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
-    return (id: string) => map.get(id) ?? "—";
-  }, [categories.data]);
 
   const phaseName = useMemo(() => {
     const map = new Map(
@@ -117,6 +117,7 @@ export function JuryPage() {
         eyebrow="Оценяване"
         title="Жури"
         description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
+        actions={<JuryGroupingToggle value={grouping} onChange={setGrouping} />}
       />
 
       <Card>
@@ -226,23 +227,19 @@ export function JuryPage() {
               Все още няма разпределено жури.
             </p>
           ) : (
-            <ul className="divide-y">
-              {assignments.data!.map((a) => (
-                <AssignmentRow
-                  key={a.id}
-                  assignment={a}
-                  judgeName={judgeName(a.jurySubject)}
-                  categoryName={categoryName(a.categoryId)}
-                  phaseName={phaseName(a.phaseId)}
-                  removing={remove.isPending}
-                  onRemove={() =>
-                    remove.mutate(a.id, {
-                      onError: (e) => toast.error(errMessage(e)),
-                    })
-                  }
-                />
-              ))}
-            </ul>
+            <JuryAssignmentsTable
+              grouping={grouping}
+              assignments={assignments.data ?? []}
+              categories={categories.data ?? []}
+              judgeName={judgeName}
+              phaseName={phaseName}
+              removing={remove.isPending}
+              onRemove={(id) =>
+                remove.mutate(id, {
+                  onError: (e) => toast.error(errMessage(e)),
+                })
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -286,54 +283,5 @@ function Field({
       <span className="text-muted-foreground">{label}</span>
       {children}
     </label>
-  );
-}
-
-function AssignmentRow({
-  assignment: a,
-  judgeName,
-  categoryName,
-  phaseName,
-  removing,
-  onRemove,
-}: {
-  assignment: JuryAssignmentDto;
-  judgeName: string;
-  categoryName: string;
-  phaseName: string;
-  removing: boolean;
-  onRemove: () => void;
-}) {
-  // Resolve the subcategory name lazily (shared cache per category).
-  const subcategories = useSubcategories(
-    a.subcategoryId ? a.categoryId : undefined,
-  );
-  const subName = a.subcategoryId
-    ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ??
-      "възрастова група")
-    : "Всички възрастови групи";
-
-  return (
-    <li className="flex items-center justify-between gap-4 px-6 py-3">
-      <div>
-        <div className="font-medium">{judgeName}</div>
-        <div className="text-xs text-muted-foreground">
-          {categoryName} · {subName} · {phaseName}
-        </div>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        disabled={removing}
-        onClick={onRemove}
-        aria-label={
-          removing
-            ? "Премахване на разпределението"
-            : "Премахни разпределението"
-        }
-      >
-        <Trash2 className="h-4 w-4 text-destructive" />
-      </Button>
-    </li>
   );
 }
