@@ -41,6 +41,7 @@ import { EventSettingsPage } from "./pages/events/EventSettingsPage";
 import { EventTransportPage } from "./pages/events/EventTransportPage";
 import { EventExportsPage } from "./pages/events/EventExportsPage";
 import { EventStatisticsPage } from "./pages/events/EventStatisticsPage";
+import { EventTeamPage } from "./pages/events/EventTeamPage";
 import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
 import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
@@ -455,6 +456,12 @@ const eventTransportRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "transport",
   component: EventTransportPage,
+});
+
+const eventTeamRoute = createRoute({
+  getParentRoute: () => eventScopeRoute,
+  path: "team",
+  component: EventTeamPage,
 });
 
 const eventStatisticsRoute = createRoute({
@@ -872,6 +879,7 @@ const routeTree = rootRoute.addChildren([
       eventAddParticipantRoute,
       eventCategoriesRoute,
       eventTransportRoute,
+      eventTeamRoute,
       eventStatisticsRoute,
       eventExportsRoute,
       eventHistoryRoute,

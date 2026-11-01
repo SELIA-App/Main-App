@@ -149,6 +149,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events": "Създаване на събитие",
   "PATCH /events/:id": "Редактиране на събитие",
   "DELETE /events/:id": "Изтриване на събитие",
+  "POST /events/:eventId/team": "Добавяне в екипа",
+  "DELETE /events/:eventId/team/:subject": "Махане от екипа",
   "POST /events/:eventId/categories": "Създаване на категория към събитие",
   "POST /event-types": "Създаване на тип събитие",
   "PATCH /event-types/:id": "Редактиране на тип събитие",

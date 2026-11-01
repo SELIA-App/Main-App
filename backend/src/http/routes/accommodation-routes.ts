@@ -15,10 +15,10 @@ import {
   updateHotelFn,
 } from "../../app/accommodation/inventoryFns";
 import { copyEventHotelsFn } from "../../app/accommodation/copyEventHotelsFn";
+import { personNameMap } from "../../app/shared/personNames";
 import {
   findEscortedBusFn,
   isEscortOnly,
-  listEscortCandidatesFn,
   setBusEscortsFn,
 } from "../../app/accommodation/escortFns";
 import {
@@ -71,7 +71,6 @@ import {
 } from "../openapi/helpers";
 import {
   copyEventHotelsResultSchema,
-  escortCandidateSchema,
   hotelGroupsViewSchema,
   travelGroupWithMembersSchema,
 } from "../openapi/schemas";
@@ -86,6 +85,13 @@ import type { AppEnv } from "../types";
  * a re-run can never silently reshuffle a half-organised event. See
  * docs/accommodation-phase0.md.
  */
+/** A coach as the list shows it: with its escorts named (`GET …/buses`). */
+const busListItemSchema = busSchema.extend({
+  escorts: z.array(
+    z.object({ subject: z.string(), name: z.string().nullable() }),
+  ),
+});
+
 export function accommodationRoutes(dependencies: ServerDependencies) {
   return (
     new Hono<AppEnv>()
@@ -330,11 +336,12 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           summary: "List an event's coaches",
           description:
             "Requires `logistics:admin` (every coach) or `logistics:boarding` " +
-            "(only the coach the caller escorts; none without one).",
+            "(only the coach the caller escorts; none without one). Each coach " +
+            "names its escorts, also those no longer on the event's team.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope("Buses", "buses", z.array(busSchema)),
+            200: envelope("Buses", "buses", z.array(busListItemSchema)),
             401: errors[401](),
             403: errors[403](),
           },
@@ -343,14 +350,27 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         async (c) => {
           const eventId = c.req.param("eventId");
           const principal = c.get("principal");
-          if (isEscortOnly(principal)) {
-            const bus = await findEscortedBusFn(
-              { eventId, subject: principal.subject },
-              dependencies,
-            );
-            return c.json({ buses: bus ? [bus] : [] });
-          }
-          return c.json({ buses: await listBusesFn({ eventId }, dependencies) });
+          const buses = isEscortOnly(principal)
+            ? [
+                await findEscortedBusFn(
+                  { eventId, subject: principal.subject },
+                  dependencies,
+                ),
+              ].filter((bus) => bus !== null)
+            : await listBusesFn({ eventId }, dependencies);
+          const names = await personNameMap(
+            dependencies.participantDirectory,
+            buses.flatMap((bus) => bus.escortSubjects),
+          );
+          return c.json({
+            buses: buses.map((bus) => ({
+              ...bus,
+              escorts: bus.escortSubjects.map((subject) => ({
+                subject,
+                name: names.get(subject) ?? null,
+              })),
+            })),
+          });
         },
       )
 
@@ -361,9 +381,12 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           summary: "Set a coach's escorts",
           description:
             "Requires `logistics:admin`. Replaces the coach's escorts (Logto " +
-            "subjects of accounts holding `logistics:boarding`). An account " +
-            "escorts at most one coach per event: naming one who escorts " +
-            "another coach is refused with 409.",
+            "subjects). A new escort must be on the event's team (400); the " +
+            "coach's current escorts may stay. An account escorts at most one " +
+            "coach per event: naming one who escorts another coach is refused " +
+            "with 409. Escorts without the role whose only permission is " +
+            "`logistics:boarding` (Придружител автобус) get it in Logto when " +
+            "`grantRole` is true, before the coach is saved; otherwise 409.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -371,11 +394,13 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           ],
           responses: {
             200: envelope("Updated bus", "bus", busSchema),
-            400: errors[400](),
+            400: errors[400]("Invalid body, or a new escort is not on the team"),
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Bus"),
-            409: errors[409]("An escort already escorts another coach"),
+            409: errors[409](
+              "An escort already escorts another coach, or lacks the escort's role and `grantRole` is not set",
+            ),
           },
         }),
         requireScopes("logistics:admin"),
@@ -388,8 +413,12 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
                   eventId: c.req.param("eventId"),
                   busId: c.req.param("busId"),
                   subjects: c.req.valid("json").subjects,
+                  grantRole: c.req.valid("json").grantRole,
                 },
-                scope,
+                {
+                  ...scope,
+                  participantDirectory: dependencies.participantDirectory,
+                },
               ),
             { isolationLevel: "serializable" },
           );
@@ -397,29 +426,6 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         },
       )
 
-      .get(
-        "/escort-candidates",
-        describeRoute({
-          tags: [Tags.accommodation],
-          summary: "List accounts that can escort a coach",
-          description:
-            "Requires `logistics:admin`. Every user whose Logto role grants " +
-            "`logistics:boarding`.",
-          security: bearer,
-          responses: {
-            200: envelope(
-              "Escort candidates",
-              "candidates",
-              z.array(escortCandidateSchema),
-            ),
-            401: errors[401](),
-            403: errors[403](),
-          },
-        }),
-        requireScopes("logistics:admin"),
-        async (c) =>
-          c.json({ candidates: await listEscortCandidatesFn(dependencies) }),
-      )
 
       .post(
         "/events/:eventId/buses",

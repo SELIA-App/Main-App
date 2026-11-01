@@ -1414,6 +1414,18 @@ type ScheduleEntryChange = z.infer<typeof scheduleEntryChangeSchema>;
 type CreateScheduleEntryChangeInput = Pick<ScheduleEntryChange, "entryId" | "actorSubject" | "action" | "changes">;
 
 /**
+ * One Team member of an event: a Logto account added by hand. Being on the
+ * team grants no permission (ADR 0009).
+ */
+declare const eventTeamMemberSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    memberSubject: z.ZodString;
+    addedBy: z.ZodString;
+    createdAt: z.ZodDate;
+}, z.core.$strip>;
+type EventTeamMember = z.infer<typeof eventTeamMemberSchema>;
+
+/**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
  * live behind the implementation). The concrete adapter maps a logical table
@@ -1585,6 +1597,17 @@ interface DirectoryAccount extends ParticipantProfile {
     /** True when the user holds at least one Logto user role (staff). */
     hasRole: boolean;
 }
+/**
+ * One of our roles: a Logto User role that carries at least one permission of
+ * the registration API resource, with the accounts holding it.
+ */
+interface DirectoryRole {
+    id: string;
+    name: string;
+    /** Only the permissions of our API resource. */
+    permissions: string[];
+    subjects: string[];
+}
 interface PatchParticipantProfileFields {
     givenName?: string | undefined;
     middleName?: string | undefined;
@@ -1622,6 +1645,12 @@ interface ParticipantDirectory {
      * `listByScope` per scope).
      */
     listByAnyScope(scopeNames: readonly string[]): Promise<ParticipantProfile[]>;
+    /** Our roles (see `DirectoryRole`), each with the accounts holding it. */
+    listRoles(): Promise<DirectoryRole[]>;
+    /** Gives the account one more role; the roles it already has are kept. */
+    assignRole(subject: string, roleId: string): Promise<void>;
+    /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
+    searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
     /** Every Logto user account, with creation time and whether it holds any user role. */
     listAccounts(): Promise<DirectoryAccount[]>;
     /**
@@ -2040,6 +2069,15 @@ interface ScheduleEntryChangeRepository {
     listByEntry(entryId: string): Promise<ScheduleEntryChange[]>;
 }
 
+/** The Event team: one row per member of an event. */
+interface EventTeamRepository {
+    /** Oldest first. */
+    listByEvent(eventId: string): Promise<EventTeamMember[]>;
+    /** Adds the subjects not on the team yet; existing members are left alone. */
+    add(eventId: string, subjects: string[], addedBy: string): Promise<void>;
+    remove(eventId: string, subject: string): Promise<void>;
+}
+
 /**
  * The full set of repositories, all bound to the SAME transaction. A use case
  * that must write several rows atomically receives one of these (via
@@ -2081,6 +2119,7 @@ interface TransactionScope {
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+    eventTeamRepository: EventTeamRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -2152,6 +2191,7 @@ interface RepositoryHost {
     getScheduleEntryRepository(databaseService: DatabaseService): ScheduleEntryRepository;
     getScheduleEntryOwnerRepository(databaseService: DatabaseService): ScheduleEntryOwnerRepository;
     getScheduleEntryChangeRepository(databaseService: DatabaseService): ScheduleEntryChangeRepository;
+    getEventTeamRepository(databaseService: DatabaseService): EventTeamRepository;
 }
 
 /**
@@ -2207,6 +2247,7 @@ interface ServerDependencies {
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+    eventTeamRepository: EventTeamRepository;
     /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
     scheduleCache: ScheduleCache;
     /** The current time; injectable so Schedule marks are testable. */
@@ -6916,6 +6957,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 buses: {
+                    escorts: {
+                        subject: string;
+                        name: string | null;
+                    }[];
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -6939,6 +6984,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     subjects: string[];
+                    grantRole?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -6961,22 +7007,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     departsAt: string | null;
                     escortSubjects: string[];
                 };
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
-    "/escort-candidates": {
-        $get: {
-            input: {};
-            output: {
-                candidates: {
-                    subject: string;
-                    name: string | null;
-                    email: string | null;
-                    username: string | null;
-                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -8880,26 +8910,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/schedule/staff": {
-        $get: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            };
-            output: {
-                staff: {
-                    subject: string;
-                    name: string | null;
-                    email: string | null;
-                    username: string | null;
-                }[];
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
     "/events/:eventId/schedule/my-tasks": {
         $get: {
             input: {
@@ -9564,6 +9574,110 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: {};
             outputFormat: "body";
             status: 200;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/team": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/candidates": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                query: {
+                    q: string;
+                };
+            };
+            output: {
+                candidates: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    inTeam: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    subjects: string[];
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/:subject": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                    subject: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
         };
     };
 }, "/">, "/", "*">;

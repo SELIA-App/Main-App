@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
   issueMessages,
-  useScheduleStaff,
   useSetOwners,
 } from "@/application/schedule";
+import { useEventTeam } from "@/application/team";
 import {
   SCHEDULE_LIMITS,
   type ScheduleEntryView,
@@ -29,8 +29,12 @@ import {
 import { Textarea } from "@/ui/components/ui/textarea";
 
 export const UNKNOWN_OWNER = "Непознат потребител";
+const NO_ACCESS = "няма достъп до Програмата";
 
-/** Pick the Staff who own an entry, each with a Task (`PUT …/owners`). */
+/**
+ * Pick the Team members who own an entry, each with a Task (`PUT …/owners`).
+ * A member without access to the Schedule may be picked, but is marked.
+ */
 export function OwnersSheet({
   open,
   onOpenChange,
@@ -48,7 +52,7 @@ export function OwnersSheet({
   /** Called with the saved entry, e.g. so an open edit form keeps its version. */
   onSaved?: (entry: ScheduleEntryView) => void;
 }) {
-  const staff = useScheduleStaff(eventId, open);
+  const staff = useEventTeam(eventId, open);
   const save = useSetOwners(eventId);
   const [owners, setOwners] = useState<ScheduleOwnerInput[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
@@ -72,7 +76,11 @@ export function OwnersSheet({
         .map((s) => ({
           value: s.subject,
           label: s.name ?? s.email ?? s.username ?? UNKNOWN_OWNER,
-          badge: s.name ? (s.email ?? undefined) : undefined,
+          badge: !s.staff
+            ? NO_ACCESS
+            : s.name
+              ? (s.email ?? undefined)
+              : undefined,
           keywords: [s.email, s.username].filter((v): v is string => Boolean(v)),
         })),
     [staff.data, owners],
@@ -87,6 +95,14 @@ export function OwnersSheet({
       entry?.owners?.find((o) => o.subject === subject)?.name ??
       UNKNOWN_OWNER
     );
+  };
+
+  /** Why an Owner is marked: not on the team, or no access to the Schedule. */
+  const markOf = (subject: string): string | null => {
+    if (!staff.data) return null;
+    const member = staffBySubject.get(subject);
+    if (!member) return "не е в екипа";
+    return member.staff ? null : NO_ACCESS;
   };
 
   const tooLong = owners.some((o) => o.task.length > SCHEDULE_LIMITS.task);
@@ -165,7 +181,11 @@ export function OwnersSheet({
               }
               placeholder={staff.isLoading ? "Зареждане…" : "Търсене по име или имейл"}
               searchPlaceholder="Име или имейл…"
-              emptyText="Няма такъв член на екипа."
+              emptyText={
+                staff.data?.length === 0
+                  ? "В екипа още няма никого. Добавя се от „Събития“ → „Екип“."
+                  : "Няма такъв член на екипа."
+              }
               disabled={staff.isLoading || owners.length >= SCHEDULE_LIMITS.owners}
               className="h-11 sm:h-9"
             />
@@ -192,6 +212,11 @@ export function OwnersSheet({
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 break-words font-medium">
                       {nameOf(owner.subject)}
+                      {markOf(owner.subject) ? (
+                        <span className="ml-2 text-xs font-normal text-warning">
+                          {markOf(owner.subject)}
+                        </span>
+                      ) : null}
                     </span>
                     <Button
                       type="button"

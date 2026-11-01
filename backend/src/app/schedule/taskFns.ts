@@ -23,7 +23,7 @@ import {
 import type { ScheduleDependencies } from "./scheduleFns";
 import { compareSlots, dayLabel, trimTime } from "./projection";
 import { loadScheduleSnapshot } from "./snapshot";
-import { staffNameMap } from "./staffFns";
+import { personNameMap } from "../shared/personNames";
 
 /**
  * The Staff tools: "Моите задачи" (the caller's own entries) and the workload
@@ -157,7 +157,7 @@ export async function getWorkloadFn(
 
   const names =
     busy.size > 0
-      ? await staffNameMap(dependencies.participantDirectory)
+      ? await personNameMap(dependencies.participantDirectory, busy.keys())
       : new Map<string, string | null>();
 
   const result = [...busy].map(([subject, days]) => {

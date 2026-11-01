@@ -90,16 +90,6 @@ export function useExportSchedule(eventId: string) {
   });
 }
 
-/** The Staff an Owner can be; rarely changes, so it is kept for a while. */
-export function useScheduleStaff(eventId: string | undefined, enabled: boolean) {
-  return useQuery({
-    queryKey: qk.scheduleStaff(eventId ?? ""),
-    queryFn: () => gateways.schedule.listStaff(eventId!),
-    enabled: Boolean(eventId) && enabled,
-    staleTime: 5 * 60_000,
-  });
-}
-
 /** The 400 `issues` of a refused body, flattened to messages. */
 export function issueMessages(error: unknown): string[] {
   if (!(error instanceof ApiError) || !Array.isArray(error.issues)) return [];

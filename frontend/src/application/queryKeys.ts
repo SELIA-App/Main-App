@@ -56,8 +56,7 @@ export const qk = {
   subcategoryResults: (eventId: string, subcategoryId: string) =>
     ["events", eventId, "results", "subcategory", subcategoryId] as const,
   schedule: (eventId: string) => ["events", eventId, "schedule"] as const,
-  scheduleStaff: (eventId: string) =>
-    ["events", eventId, "schedule", "staff"] as const,
+  team: (eventId: string) => ["events", eventId, "team"] as const,
   scheduleEntryHistory: (eventId: string, entryId: string) =>
     ["events", eventId, "schedule", "history", entryId] as const,
   scheduleMyTasks: (eventId: string) =>
@@ -88,7 +87,6 @@ export const qk = {
     ["events", eventId, "hotels", eventHotelId, "rooms"] as const,
   eventHotels: (eventId: string) => ["events", eventId, "hotels"] as const,
   buses: (eventId: string) => ["events", eventId, "buses"] as const,
-  escortCandidates: ["escort-candidates"] as const,
   transportOptions: (eventId: string) =>
     ["events", eventId, "transport-options"] as const,
   travelGroups: (eventId: string) =>

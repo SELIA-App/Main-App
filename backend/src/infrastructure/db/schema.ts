@@ -1357,3 +1357,19 @@ export const scheduleEntryOwners = pgTable(
     ),
   ],
 );
+
+/** A Team member of an event: a Logto account added by hand (ADR 0009). */
+export const eventTeamMembers = pgTable(
+  "event_team_members",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    memberSubject: text("member_subject").notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.memberSubject] })],
+);

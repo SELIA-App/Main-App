@@ -51,6 +51,8 @@ export type UpdateBus = z.infer<typeof updateBusSchema>;
 /** `PUT …/buses/:busId/escorts`: the coach's escorts, replacing the old set. */
 export const setBusEscortsBodySchema = z.object({
   subjects: z.array(z.string().min(1)).max(20),
+  /** Confirms giving the escort's role to the escorts who do not have it yet. */
+  grantRole: z.boolean().optional(),
 });
 export type SetBusEscortsBody = z.infer<typeof setBusEscortsBodySchema>;
 

@@ -87,6 +87,12 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "POST /events": { module: "events", object: bodyName("name") },
   "PATCH /events/:id": { module: "events", object: param("event", "id") },
   "DELETE /events/:id": { module: "events", object: param("event", "id") },
+  // The Event team: who was added is in the body; who was removed is the object.
+  "POST /events/:eventId/team": { module: "events" },
+  "DELETE /events/:eventId/team/:subject": {
+    module: "events",
+    object: param("account", "subject"),
+  },
   "POST /events/:eventId/categories": {
     module: "events",
     object: bodyName("name"),

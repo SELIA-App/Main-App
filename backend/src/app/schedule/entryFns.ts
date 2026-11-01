@@ -16,13 +16,14 @@ import {
   ScheduleEntryNotFoundError,
   ScheduleEntryNotWithdrawnError,
   ScheduleEntryWithdrawnError,
-  ScheduleOwnerNotStaffError,
+  ScheduleOwnerNotInTeamError,
   ScheduleTimelineLockedError,
 } from "./errors";
 import { stampsOnShow, stampsOnVisibleChange } from "./marks";
 import { ownerViewsByEntry, toEntryView, trimTime } from "./projection";
 import { ensureSchedule, type ScheduleDependencies } from "./scheduleFns";
-import { listScheduleStaffFn, staffNameMap } from "./staffFns";
+import { teamSubjects } from "../team/teamFns";
+import { personNameMap } from "../shared/personNames";
 
 /**
  * Entry writes. Every write to an existing entry carries the `updatedAt` the
@@ -186,7 +187,10 @@ async function staffView(
     entries.map((row) => row.id),
   );
   // Names the Owners and whoever wrote the entry last.
-  const names = await staffNameMap(dependencies.participantDirectory);
+  const names = await personNameMap(dependencies.participantDirectory, [
+    ...owners.map((owner) => owner.ownerSubject),
+    entry.updatedBy,
+  ]);
   return toEntryView(entry, {
     now: dependencies.clock.now(),
     staff: true,
@@ -468,12 +472,9 @@ export async function setEntryOwnersFn(
   );
   if (entry.withdrawnAt) throw new ScheduleEntryWithdrawnError();
   if (payload.input.owners.length > 0) {
-    const staff = await listScheduleStaffFn({
-      participantDirectory: dependencies.participantDirectory,
-    });
-    const staffIds = new Set(staff.map((member) => member.subject));
-    if (payload.input.owners.some((owner) => !staffIds.has(owner.subject))) {
-      throw new ScheduleOwnerNotStaffError();
+    const team = await teamSubjects(payload.eventId, dependencies);
+    if (payload.input.owners.some((owner) => !team.has(owner.subject))) {
+      throw new ScheduleOwnerNotInTeamError();
     }
   }
   const before = (

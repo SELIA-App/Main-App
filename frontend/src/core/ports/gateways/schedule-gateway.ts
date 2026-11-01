@@ -10,7 +10,6 @@ import type {
   ScheduleMyTasksDay,
   ScheduleWorkloadOwner,
   ScheduleOwnerInput,
-  ScheduleStaffMember,
   ScheduleView,
 } from "../../entities/schedule";
 
@@ -52,8 +51,6 @@ export interface ScheduleGateway {
     entryId: string,
     expectedUpdatedAt: string,
   ): Promise<void>;
-  /** `GET …/schedule/staff`: who an Owner can be (`schedule:admin`). */
-  listStaff(eventId: string): Promise<ScheduleStaffMember[]>;
   /** `PUT …/entries/:entryId/owners`: replaces the Owners and their Tasks. */
   setOwners(
     eventId: string,

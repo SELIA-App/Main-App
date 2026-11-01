@@ -80,12 +80,6 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
         }),
       );
     },
-    async listStaff(eventId) {
-      const { staff } = await unwrap(
-        api.events[":eventId"].schedule.staff.$get(schedule(eventId)),
-      );
-      return staff;
-    },
     async setOwners(eventId, entryId, expectedUpdatedAt, owners) {
       const { entry: updated } = await unwrap(
         api.events[":eventId"].schedule.entries[":entryId"].owners.$put({

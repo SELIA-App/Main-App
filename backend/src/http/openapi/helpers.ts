@@ -32,6 +32,7 @@ export const Tags = {
   accounts: "Accounts",
   logtoNotifications: "Logto notifications",
   schedule: "Schedule",
+  team: "Event team",
 } as const;
 
 /** Bearer (Logto access token) security requirement for protected routes. */

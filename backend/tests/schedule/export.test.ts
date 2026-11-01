@@ -37,7 +37,7 @@ async function readFirstSheet(buffer: Uint8Array) {
 }
 
 function setup() {
-  const world = createScheduleWorld({ staff: STAFF });
+  const world = createScheduleWorld({ team: STAFF });
   const { dependencies } = world;
   return { ...world, dependencies };
 }

@@ -32,7 +32,7 @@ const verifier: TokenVerifier = {
 
 /** The Schedule routes on a bare Hono app, with the world's fakes behind them. */
 function createTestApp() {
-  const world = createScheduleWorld({ staff: ["user-1"] });
+  const world = createScheduleWorld({ team: ["user-1"] });
   const { dependencies } = world;
   let entryReads = 0;
   const listEntries = dependencies.scheduleEntryRepository.listBySchedule;

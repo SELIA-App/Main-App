@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Settings,
+  UserCog,
   Users,
 } from "lucide-react";
 import {
@@ -47,6 +48,7 @@ type EventsPath =
   | "/events/$eventSlug/participants"
   | "/events/$eventSlug/categories"
   | "/events/$eventSlug/transport"
+  | "/events/$eventSlug/team"
   | "/events/$eventSlug/statistics"
   | "/events/$eventSlug/export"
   | "/events/$eventSlug/history"
@@ -67,6 +69,7 @@ const NAV: {
   { to: "/events/$eventSlug/participants", label: "Участници", icon: Users, visible: isOrganizer },
   { to: "/events/$eventSlug/categories", label: "Категории", icon: ListChecks, visible: isOrganizer },
   { to: "/events/$eventSlug/transport", label: "Транспорт", icon: Bus, visible: isOrganizer },
+  { to: "/events/$eventSlug/team", label: "Екип", icon: UserCog, visible: isOrganizer },
   { to: "/events/$eventSlug/statistics", label: "Статистика", icon: BarChart3, visible: isOrganizer },
   { to: "/events/$eventSlug/export", label: "Експорт", icon: FileSpreadsheet, visible: isOrganizer },
   { to: "/events/$eventSlug/history", label: "История", icon: History, visible: isOrganizer },

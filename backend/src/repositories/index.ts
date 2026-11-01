@@ -35,6 +35,7 @@ import {
   getScheduleLocationRepository,
   getScheduleRepository,
 } from "./schedule-repository";
+import { getEventTeamRepository } from "./event-team-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -129,6 +130,9 @@ export const repositoryHost: RepositoryHost = {
   },
   getScheduleEntryChangeRepository(databaseService: DatabaseService) {
     return getScheduleEntryChangeRepository(databaseService);
+  },
+  getEventTeamRepository(databaseService: DatabaseService) {
+    return getEventTeamRepository(databaseService);
   },
   getAuditLogRepository(databaseService: DatabaseService) {
     return getAuditLogRepository(databaseService);

@@ -150,14 +150,6 @@ export interface ScheduleEntryInput {
   links: string[];
 }
 
-/** A Staff member an entry's Owner can be (`GET …/schedule/staff`). */
-export interface ScheduleStaffMember {
-  subject: string;
-  name: string | null;
-  email: string | null;
-  username: string | null;
-}
-
 /** One Owner with their Task, as sent to `PUT …/entries/:entryId/owners`. */
 export interface ScheduleOwnerInput {
   subject: string;

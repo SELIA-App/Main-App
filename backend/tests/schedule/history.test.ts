@@ -25,7 +25,7 @@ const body = (input: Record<string, unknown> = {}) =>
   }) as never;
 
 async function world() {
-  const { dependencies } = createScheduleWorld({ staff: ["staff-1", "staff-2"] });
+  const { dependencies } = createScheduleWorld({ team: ["staff-1", "staff-2"] });
   const entry = await createEntryFn(
     { eventId: EVENT_ID, actor: "staff-1", input: body() },
     dependencies,

@@ -3,9 +3,11 @@ import {
   type Bus,
   type BusAssignmentRepository,
   type BusRepository,
+  type EventTeamRepository,
   type ParticipantDirectory,
   type Principal,
 } from "../../core";
+import { findEscortRole, teamSubjects } from "../team/teamFns";
 import { InventoryNotFoundError } from "./inventoryFns";
 
 /** One of the accounts already escorts another coach of the event. */
@@ -24,41 +26,55 @@ export class NotYourCoachError extends DomainError {
   }
 }
 
-export interface EscortCandidate {
-  subject: string;
-  name: string | null;
-  email: string | null;
-  username: string | null;
+/** Someone chosen as an escort is not on the event's team. */
+export class EscortNotInTeamError extends DomainError {
+  readonly status = 400 as const;
+  constructor() {
+    super("Придружителят трябва да е от екипа");
+  }
 }
 
-/** Accounts that can be made escorts: everyone holding `logistics:boarding`. */
-export async function listEscortCandidatesFn(dependencies: {
-  participantDirectory: ParticipantDirectory;
-}): Promise<EscortCandidate[]> {
-  const users =
-    await dependencies.participantDirectory.listByScope("logistics:boarding");
-  return users
-    .map((user) => ({
-      subject: user.id,
-      name: user.name,
-      email: user.email,
-      username: user.username,
-    }))
-    .sort((a, b) =>
-      (a.name ?? a.username ?? a.subject).localeCompare(
-        b.name ?? b.username ?? b.subject,
-      ),
-    );
+/** Escorts without the escort's role were chosen and giving it was not confirmed. */
+export class EscortRoleMissingError extends DomainError {
+  readonly status = 409 as const;
+  constructor(names: string[]) {
+    super(`Нямат роля „Придружител автобус“: ${names.join(", ")}`);
+  }
+}
+
+/** Logto has no role whose only permission is `logistics:boarding`. */
+export class EscortRoleNotFoundError extends DomainError {
+  readonly status = 409 as const;
+  constructor() {
+    super("Ролята „Придружител автобус“ не е намерена");
+  }
 }
 
 /**
- * Replaces a coach's escorts. An account escorts at most one coach per event,
- * so naming one who already escorts another coach is refused (409) rather than
- * silently moving them.
+ * Replaces a coach's escorts. A new escort must be on the event's team (ADR
+ * 0009); escorts the coach already had stay even if they are not. An account
+ * escorts at most one coach per event, so naming one who already escorts
+ * another coach is refused (409) rather than silently moving them.
+ *
+ * Escorts without the escort's role get it when `grantRole` confirms it
+ * (otherwise 409). The role is given before the coach is saved, so a failed
+ * grant changes nothing; it is never taken away again.
  */
 export async function setBusEscortsFn(
-  payload: { eventId: string; busId: string; subjects: string[] },
-  dependencies: { busRepository: BusRepository },
+  payload: {
+    eventId: string;
+    busId: string;
+    subjects: string[];
+    grantRole?: boolean;
+  },
+  dependencies: {
+    busRepository: BusRepository;
+    eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "listRoles" | "assignRole" | "findById"
+    >;
+  },
 ): Promise<Bus> {
   const buses = await dependencies.busRepository.listByEvent(payload.eventId);
   const bus = buses.find((candidate) => candidate.id === payload.busId);
@@ -70,6 +86,32 @@ export async function setBusEscortsFn(
       throw new EscortTakenError(other.name);
     }
   }
+  const added = subjects.filter((s) => !(bus.escortSubjects ?? []).includes(s));
+  if (added.length > 0) {
+    const team = await teamSubjects(payload.eventId, dependencies);
+    if (added.some((subject) => !team.has(subject))) {
+      throw new EscortNotInTeamError();
+    }
+  }
+
+  const { participantDirectory } = dependencies;
+  const role = findEscortRole(await participantDirectory.listRoles());
+  const missing = subjects.filter((s) => !role?.subjects.includes(s));
+  if (missing.length > 0) {
+    if (!payload.grantRole) {
+      const profiles = await Promise.all(
+        missing.map((subject) => participantDirectory.findById(subject)),
+      );
+      throw new EscortRoleMissingError(
+        missing.map((subject, i) => profiles[i]?.name ?? subject),
+      );
+    }
+    if (!role) throw new EscortRoleNotFoundError();
+    for (const subject of missing) {
+      await participantDirectory.assignRole(subject, role.id);
+    }
+  }
+
   const updated = await dependencies.busRepository.update(bus.id, {
     escortSubjects: subjects,
   });

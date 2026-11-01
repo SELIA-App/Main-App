@@ -23,7 +23,6 @@ import { exportScheduleFn } from "../../app/schedule/exportFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
 import { getEntryHistoryFn } from "../../app/schedule/historyFns";
 import { getPortalScheduleFn } from "../../app/schedule/portalFns";
-import { listScheduleStaffFn } from "../../app/schedule/staffFns";
 import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
@@ -44,7 +43,6 @@ import {
   scheduleLocationUsageSchema,
   scheduleMyTasksSchema,
   scheduleSchema,
-  scheduleStaffSchema,
   scheduleViewSchema,
   scheduleWorkloadQuerySchema,
   scheduleWorkloadSchema,
@@ -193,30 +191,6 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           return c.body(null, 304);
         }
         return c.json({ schedule });
-      },
-    )
-
-    .get(
-      "/events/:eventId/schedule/staff",
-      describeRoute({
-        tags: [T],
-        summary: "List the Staff an entry's Owner can be",
-        description: `Users whose Logto roles grant a backoffice permission other than only \`scoring:jury\`. ${adminScope}`,
-        security: bearer,
-        parameters: [eventIdParam],
-        responses: {
-          200: envelope("Staff", "staff", z.array(scheduleStaffSchema)),
-          400: errors[400]("Invalid route parameters"),
-          ...authErrors,
-        },
-      }),
-      admin,
-      validateParam(eventParams),
-      async (c) => {
-        const staff = await listScheduleStaffFn({
-          participantDirectory: dependencies.participantDirectory,
-        });
-        return c.json({ staff });
       },
     )
 
@@ -596,13 +570,13 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Replace an entry's Owners and their Tasks",
-        description: `Not a visible change: the entry's marks do not move. Every Owner must be Staff. ${adminScope}`,
+        description: `Not a visible change: the entry's marks do not move. Every Owner must be on the event's team (\`GET /events/:eventId/team\`). ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, entryIdParam],
         responses: {
           200: envelope("The entry", "entry", scheduleEntryViewSchema),
           ...entryWriteErrors,
-          400: errors[400]("Invalid route parameters, or an Owner is not Staff"),
+          400: errors[400]("Invalid route parameters, or an Owner is not on the team"),
         },
       }),
       admin,

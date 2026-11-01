@@ -211,6 +211,13 @@
       "when": 1793489896030,
       "tag": "0029_travel_group_note",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1793530561054,
+      "tag": "0030_event_team",
+      "breakpoints": true
     }
   ]
 }

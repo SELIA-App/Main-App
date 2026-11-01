@@ -11,7 +11,7 @@ import type { ExportDefinition } from "../export/export-definition";
 import { ScheduleAccessDeniedError, ScheduleEventNotFoundError } from "./errors";
 import { trimTime, dayLabel, compareSlots } from "./projection";
 import { loadScheduleSnapshot, type ScheduleSnapshotSource } from "./snapshot";
-import { staffNameMap, type StaffDirectory } from "./staffFns";
+import { personNameMap, type NameDirectory } from "../shared/personNames";
 
 /**
  * The Excel export of the whole Schedule for the event's Staff: every entry,
@@ -21,7 +21,7 @@ import { staffNameMap, type StaffDirectory } from "./staffFns";
 
 export interface ScheduleExportDependencies extends ScheduleSnapshotSource {
   eventRepository: EventRepository;
-  participantDirectory: StaffDirectory;
+  participantDirectory: NameDirectory;
 }
 
 export interface ScheduleExportRow {
@@ -101,7 +101,10 @@ export async function exportScheduleFn(
   }
   const names =
     snapshot.owners.length > 0
-      ? await staffNameMap(dependencies.participantDirectory)
+      ? await personNameMap(
+          dependencies.participantDirectory,
+          snapshot.owners.map((owner) => owner.ownerSubject),
+        )
       : new Map<string, string | null>();
 
   const sorted = [...snapshot.entries].sort(

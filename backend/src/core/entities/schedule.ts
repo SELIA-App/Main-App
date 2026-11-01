@@ -431,15 +431,6 @@ export const scheduleLocationUsageSchema = scheduleLocationSchema.extend({
 });
 export type ScheduleLocationUsage = z.infer<typeof scheduleLocationUsageSchema>;
 
-/** A person an entry's Owner can be (Staff, from the Logto directory; not stored here). */
-export const scheduleStaffSchema = z.object({
-  subject: z.string(),
-  name: z.string().nullable(),
-  email: z.string().nullable(),
-  username: z.string().nullable(),
-});
-export type ScheduleStaff = z.infer<typeof scheduleStaffSchema>;
-
 // --- Staff tools: "Моите задачи" and the workload ---------------------------
 
 /** An entry another entry of the same Owner overlaps, as listed under "Моите задачи". */

@@ -13,7 +13,7 @@ import {
   createScheduleWorld,
   EVENT_ID,
   fakeClock,
-  fakeStaffDirectory,
+  fakeNameDirectory,
   jurorPrincipal,
   plainPrincipal,
   staffPrincipal,
@@ -36,7 +36,7 @@ const body = (input: Record<string, unknown>) =>
 const STAFF = ["user-1", "staff-2", "staff-3"];
 
 function setup(clockStart = "2026-10-01T08:00:00Z") {
-  const world = createScheduleWorld({ staff: STAFF, clock: fakeClock(clockStart) });
+  const world = createScheduleWorld({ team: STAFF, clock: fakeClock(clockStart) });
   const { dependencies } = world;
   const add = async (input: Record<string, unknown>) =>
     createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body(input) }, dependencies);
@@ -96,7 +96,7 @@ describe("Owner names and overlaps in the projection", () => {
       { eventId: EVENT_ID, principal: staffPrincipal },
       {
         ...dependencies,
-        participantDirectory: fakeStaffDirectory(["user-1"]),
+        participantDirectory: fakeNameDirectory(["user-1"]),
       },
     );
     expect(ownersOf(view, "A")[0]).toMatchObject({

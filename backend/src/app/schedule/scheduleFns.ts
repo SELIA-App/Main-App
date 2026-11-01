@@ -4,6 +4,7 @@ import {
   principalHasScopes,
   type Clock,
   type EventRepository,
+  type EventTeamRepository,
   type Principal,
   type Schedule,
   type ScheduleCache,
@@ -21,7 +22,7 @@ import {
 } from "./errors";
 import { projectSchedule, type ScheduleReader } from "./projection";
 import { loadScheduleSnapshot } from "./snapshot";
-import { staffNameMap, type StaffDirectory } from "./staffFns";
+import { personNameMap, type NameDirectory } from "../shared/personNames";
 
 export interface ScheduleDependencies {
   eventRepository: EventRepository;
@@ -30,8 +31,10 @@ export interface ScheduleDependencies {
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
   scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
-  /** Owner names and the Owner picker's Staff list (cached by the directory). */
-  participantDirectory: StaffDirectory;
+  /** Names of Owners and writers (cached by the directory). */
+  participantDirectory: NameDirectory;
+  /** Owners are chosen from the event's team. */
+  eventTeamRepository: EventTeamRepository;
   /** The read side's cache of the stored Schedule; see `snapshot.ts`. */
   scheduleCache: ScheduleCache;
   clock: Clock;
@@ -81,7 +84,10 @@ export async function getScheduleFn(
   const { schedule, locations, entries, owners } = snapshot;
   const staffNames =
     reader.kind === "staff"
-      ? await staffNameMap(dependencies.participantDirectory)
+      ? await personNameMap(dependencies.participantDirectory, [
+          ...owners.map((owner) => owner.ownerSubject),
+          ...entries.map((entry) => entry.updatedBy),
+        ])
       : undefined;
 
   return projectSchedule({

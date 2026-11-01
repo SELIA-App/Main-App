@@ -32,4 +32,5 @@ export enum DatabaseTable {
   SCHEDULE_ENTRIES = "schedule_entries",
   SCHEDULE_ENTRY_OWNERS = "schedule_entry_owners",
   SCHEDULE_ENTRY_CHANGES = "schedule_entry_changes",
+  EVENT_TEAM_MEMBERS = "event_team_members",
 }
