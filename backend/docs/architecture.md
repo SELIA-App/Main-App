@@ -793,8 +793,9 @@ shows Програма and Моите задачи to Staff, and Места and 
     entries in its tooltip. The Owners are sent with the entry, so one
     „Добави“ / „Запази“ saves both. When editing, „Последна промяна: <име> · преди 5 мин“
     (relative, the exact time on hover; `RelativeTime`) sits right above the
-    footer, and the footer holds История, „Отмени записа“ (or Върни), Отказ
-    and Запази.
+    footer, and the footer holds История, „Отмени записа“ (or Върни), Скрий/Покажи
+    (confirmed in a dialog; it saves only the hidden flag and closes the
+    form), Отказ and Запази.
   - `EntryHistorySheet`: the entry's writes newest first, each with the action,
     who and when, and the fields it changed (before → after).
 - **Моите задачи** (`my-tasks`, `MyTasksPage`, every Staff member): the

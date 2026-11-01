@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Ban, History, RotateCcw } from "lucide-react";
+import { Ban, Eye, EyeOff, History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
   issueMessages,
   useRestoreEntry,
+  useSetEntryHidden,
   useSaveEntry,
   useWithdrawEntry,
 } from "@/application/schedule";
@@ -170,6 +171,8 @@ export function EntryFormSheet({
   const withdraw = useWithdrawEntry(eventId);
   const restore = useRestoreEntry(eventId);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const setHidden = useSetEntryHidden(eventId);
+  const [confirmHidden, setConfirmHidden] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [owners, setOwners] = useState<ScheduleOwnerInput[]>(() => ownersOf(entry));
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
@@ -474,6 +477,17 @@ export function EntryFormSheet({
                 <Ban /> Отмени записа
               </Button>
             ) : null}
+            {entry && !entry.withdrawnAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 sm:h-9"
+                onClick={() => setConfirmHidden(true)}
+              >
+                {entry.hidden ? <Eye /> : <EyeOff />}
+                {entry.hidden ? "Покажи" : "Скрий"}
+              </Button>
+            ) : null}
             {entry?.withdrawnAt ? (
               <Button
                 type="button"
@@ -530,6 +544,37 @@ export function EntryFormSheet({
                     onOpenChange(false);
                   },
                   onSettled: () => setConfirmWithdraw(false),
+                },
+              )
+            }
+          />
+        ) : null}
+        {entry ? (
+          <ConfirmDialog
+            open={confirmHidden}
+            onOpenChange={setConfirmHidden}
+            destructive={false}
+            title={entry.hidden ? "Да се покаже ли записът?" : "Да се скрие ли записът?"}
+            description={
+              entry.hidden
+                ? "Записът става видим в Портала и за журито (ако е за тях) и се отбелязва като „ново“. Незапазените промени във формата не се запазват."
+                : "Порталът и журито вече няма да виждат записа; екипът продължава да го вижда. Незапазените промени във формата не се запазват."
+            }
+            confirmLabel={entry.hidden ? "Покажи" : "Скрий"}
+            loading={setHidden.isPending}
+            onConfirm={() =>
+              setHidden.mutate(
+                {
+                  entryId: entry.id,
+                  expectedUpdatedAt: entry.updatedAt,
+                  hidden: !entry.hidden,
+                },
+                {
+                  onSuccess: () => {
+                    toast.success(entry.hidden ? "Записът е показан" : "Записът е скрит");
+                    onOpenChange(false);
+                  },
+                  onSettled: () => setConfirmHidden(false),
                 },
               )
             }
