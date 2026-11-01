@@ -756,11 +756,12 @@ shows Програма and Моите задачи to Staff, and Места and 
   - For `schedule:admin` the Програма page takes the full width (no
     `max-w-4xl` like the other pages), to fit the team panel.
   - Team panel (`TeamPanel`, `schedule:admin` only): a column on the right from
-    `lg` up, a closed „Екип (N)“ block above the day on smaller screens. One
+    `lg` up (sticky below the header, scrolling on its own when taller than
+    the screen), a closed „Екип (N)“ block above the day on smaller screens. One
     card per member of `GET /events/:eventId/team` with the day's Tasks (live
     entries they own, hidden and untimed ones included), busy time (shared time
     once) and a bar of it on a shared hour range (08–20 at least), with
-    overlapping runs in red and each run's time and entries on hover
+    overlapping runs in bright yellow and each run's time and entries on hover
     (`memberLoad` / `barRange` in `lib/scheduleTeam.ts`). Members with an
     Overlap that day are on top and painted yellow; then the chosen order
     („Брой задачи“ by default, „Заето време“, „Име“; remembered in

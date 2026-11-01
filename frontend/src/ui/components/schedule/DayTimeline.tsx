@@ -214,7 +214,10 @@ function TimelineEntry({
             overlapping &&
               !withdrawn &&
               "border-warning border-l-warning bg-[color-mix(in_oklab,var(--warning)_18%,var(--card))]",
-            entry.hidden && !withdrawn && "border-dashed bg-muted opacity-70",
+            // A hidden entry is faded, unless it overlaps: then it keeps the
+            // warning colours at full strength, only dashed.
+            entry.hidden && !withdrawn && "border-dashed",
+            entry.hidden && !withdrawn && !overlapping && "bg-muted opacity-70",
             withdrawn && "bg-muted opacity-60",
           )}
           style={{

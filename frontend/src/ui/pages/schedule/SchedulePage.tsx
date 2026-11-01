@@ -508,7 +508,8 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
               )}
             </section>
             {canEdit ? (
-              <div className="order-first lg:sticky lg:top-4 lg:order-none">
+              // Below the sticky header (h-14); scrolls on its own when taller than the screen.
+              <div className="order-first lg:sticky lg:top-18 lg:order-none lg:max-h-[calc(100dvh-5.5rem)] lg:-mx-1 lg:overflow-y-auto lg:px-1 lg:pb-1">
                 <TeamPanel
                   eventId={eventId}
                   entries={activeDay.entries}

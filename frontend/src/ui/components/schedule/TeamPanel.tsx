@@ -151,7 +151,7 @@ export function TeamPanel({
                         <span
                           className={cn(
                             "absolute inset-y-0 rounded-sm",
-                            segment.overlap ? "bg-destructive" : "bg-primary",
+                            segment.overlap ? "bg-yellow-400 dark:bg-yellow-300" : "bg-primary",
                           )}
                           style={{
                             left: `${((segment.start - range.from * 60) / span) * 100}%`,
