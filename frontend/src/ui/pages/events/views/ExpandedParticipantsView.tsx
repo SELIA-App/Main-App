@@ -1349,7 +1349,7 @@ function ColumnPicker({
                     disabled={settings.columns.length === 1}
                     onCheckedChange={() => onChange(setColumnShown(settings, id, false))}
                   />
-                  <label htmlFor={`column-${id}`} className="min-w-0 flex-1 truncate text-sm">{column.label}</label>
+                  <label htmlFor={`column-${id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{column.label}</label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -1390,7 +1390,7 @@ function ColumnPicker({
                     checked={false}
                     onCheckedChange={() => onChange(setColumnShown(settings, column.id, true))}
                   />
-                  <label htmlFor={`column-${column.id}`} className="min-w-0 flex-1 truncate text-sm">{column.label}</label>
+                  <label htmlFor={`column-${column.id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{column.label}</label>
                 </li>
               ))}
             </ul>
