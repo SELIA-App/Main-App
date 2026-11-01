@@ -104,7 +104,7 @@ import {
   type GroupPath,
   type GroupSummary,
 } from "@/ui/lib/participantGrouping";
-import { comparedColumns, highlightDifferences, type TableHighlight } from "@/ui/lib/participantHighlight";
+import { comparedColumns, highlightDifferences, isStudent, type TableHighlight } from "@/ui/lib/participantHighlight";
 import { participantTableReport } from "@/ui/lib/participantTableExport";
 import {
   ParticipantDetailsSheet,
@@ -240,9 +240,14 @@ export function ExpandedParticipantsView({
   );
   const highlight = useMemo(
     () => (settings.highlight && settings.grouping.length
-      ? highlightDifferences(tableGroups, comparedColumns(shown, settings.grouping, settings.compared), context)
+      ? highlightDifferences(
+        tableGroups,
+        comparedColumns(shown, settings.grouping, settings.compared),
+        context,
+        settings.studentsOnly ? isStudent : undefined,
+      )
       : null),
-    [settings.highlight, settings.grouping, settings.compared, tableGroups, shown, context],
+    [settings.highlight, settings.studentsOnly, settings.grouping, settings.compared, tableGroups, shown, context],
   );
   const narrowed = Boolean(settings.search.trim()) || settings.filters.items.length > 0;
   const registrations = settings.includeCancelled ? "регистрации" : "активни регистрации";
@@ -1166,6 +1171,13 @@ function HighlightPicker({
         <label className="flex items-center gap-2 text-sm font-medium">
           <Checkbox checked={settings.highlight} onCheckedChange={(checked) => onChange({ ...settings, highlight: checked === true })} />
           Оцвети различните
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={settings.studentsOnly}
+            onCheckedChange={(checked) => onChange({ ...settings, studentsOnly: checked === true })}
+          />
+          Оцвети само учениците
         </label>
         <p className="text-xs text-muted-foreground">
           Сравнява участниците във всяка група по отметнатите колони. Най-честите стойности са в зелено, а всяка друга — в свой цвят.

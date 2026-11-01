@@ -37,16 +37,20 @@ export function comparedColumns(
   return shown.filter((column) => !grouping.includes(column.id) && (choices[column.id] ?? !column.individual));
 }
 
+/** The rows „Оцвети само учениците“ compares. */
+export const isStudent = (row: ParticipantRowDto) => row.basics.participationRole === "student";
+
 /**
  * Compares the rows of each innermost group by the full text of their
- * `columns` cells. Rows with the same text share a tone; the most common text
- * is green, unless several are equally common. Rows outside green count as
- * differing.
+ * `columns` cells, only those `compares` accepts; the others are left as they
+ * are. Rows with the same text share a tone; the most common text is green,
+ * unless several are equally common. Rows outside green count as differing.
  */
 export function highlightDifferences(
   groups: readonly ParticipantTableGroup[],
   columns: readonly ParticipantColumn[],
   context: ParticipantColumnContext,
+  compares: (row: ParticipantRowDto) => boolean = () => true,
 ): TableHighlight {
   const highlight: TableHighlight = { rows: new Map(), differing: new Map() };
   const text = (row: ParticipantRowDto) => columns.map((column) => String(exportCell(column, row, context)));
@@ -86,7 +90,7 @@ export function highlightDifferences(
   const visit = (group: ParticipantTableGroup): number => {
     const count = group.children.length
       ? group.children.reduce((sum, child) => sum + visit(child), 0)
-      : compare(group.rows);
+      : compare(group.rows.filter(compares));
     highlight.differing.set(groupKey(group.path), count);
     return count;
   };

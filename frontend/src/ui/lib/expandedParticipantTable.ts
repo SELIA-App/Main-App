@@ -55,6 +55,8 @@ export interface ExpandedTableConfig {
   collapsed?: GroupPath[];
   /** „Оцвети различните“ is on; only while grouped. */
   highlight?: true;
+  /** „Оцвети различните“ compares the adults too, not only the students. */
+  studentsOnly?: false;
   /** Columns chosen for or against comparing, overriding whether they are expected to differ. */
   compared?: Record<string, boolean>;
 }
@@ -71,6 +73,7 @@ export interface ExpandedTableSettings {
   groupOrder: Record<string, GroupOrder>;
   collapsed: GroupPath[];
   highlight: boolean;
+  studentsOnly: boolean;
   compared: Record<string, boolean>;
 }
 
@@ -178,7 +181,7 @@ export const MAX_COLUMN_WIDTH = 800;
 
 const SETTING_KEYS = [
   "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "groupOrder", "collapsed",
-  "highlight", "compared",
+  "highlight", "studentsOnly", "compared",
 ];
 
 /** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
@@ -215,6 +218,7 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     groupOrder: {},
     collapsed: [],
     highlight: false,
+    studentsOnly: true,
     compared: {},
   };
 }
@@ -369,6 +373,12 @@ export function readExpandedTable(
     notices.push({ tone: "info", text: "Изборът дали да се оцветят различните не може да бъде възстановен." });
   }
 
+  let studentsOnly = defaults.studentsOnly;
+  if (param.studentsOnly === false) studentsOnly = false;
+  else if (param.studentsOnly !== undefined && param.studentsOnly !== true) {
+    notices.push({ tone: "info", text: "Изборът дали да се оцветят само учениците не може да бъде възстановен." });
+  }
+
   const compared: Record<string, boolean> = {};
   if (param.compared !== undefined) {
     const entries = isRecord(param.compared) ? Object.entries(param.compared) : [];
@@ -390,7 +400,8 @@ export function readExpandedTable(
   }
   return {
     settings: {
-      columns, widths, search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed, highlight, compared,
+      columns, widths, search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed, highlight,
+      studentsOnly, compared,
     },
     notices,
   };
@@ -417,6 +428,7 @@ export function expandedTableConfig(
     if (settings.collapsed.length) config.collapsed = settings.collapsed;
     if (settings.highlight) config.highlight = true;
   }
+  if (!settings.studentsOnly) config.studentsOnly = false;
   if (Object.keys(settings.compared).length) config.compared = settings.compared;
   return config;
 }
