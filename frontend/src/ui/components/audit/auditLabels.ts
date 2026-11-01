@@ -52,6 +52,8 @@ export const ACTION_LABELS: Record<string, string> = {
     "Премахване на настаняването на група",
   "POST /events/:eventId/travel-groups/:travelGroupId/split":
     "Разделяне на група за пътуване",
+  "PATCH /events/:eventId/travel-groups/:travelGroupId/note":
+    "Коментар за група за пътуване",
   "POST /events/:eventId/hotels/copy-from/:sourceEventId":
     "Копиране на хотели от друго събитие",
   "POST /events/:eventId/hotels": "Добавяне на хотел към събитие",

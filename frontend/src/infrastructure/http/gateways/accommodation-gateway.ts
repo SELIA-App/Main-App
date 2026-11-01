@@ -307,6 +307,14 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         )
       ).logistics;
     },
+    async setTravelGroupNote(eventId, travelGroupId, note) {
+      await unwrap(
+        api.events[":eventId"]["travel-groups"][":travelGroupId"].note.$patch({
+          param: { eventId, travelGroupId },
+          json: { note },
+        }),
+      );
+    },
     async setPayment(eventId, registrationId, input) {
       return (
         await unwrap(

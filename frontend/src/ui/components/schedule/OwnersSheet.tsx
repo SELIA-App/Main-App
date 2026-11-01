@@ -37,6 +37,7 @@ export function OwnersSheet({
   eventId,
   entry,
   entriesById,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +45,8 @@ export function OwnersSheet({
   entry: ScheduleEntryView | null;
   /** To name the entries an Owner overlaps with. */
   entriesById: Map<string, ScheduleEntryView>;
+  /** Called with the saved entry, e.g. so an open edit form keeps its version. */
+  onSaved?: (entry: ScheduleEntryView) => void;
 }) {
   const staff = useScheduleStaff(eventId, open);
   const save = useSetOwners(eventId);
@@ -99,7 +102,8 @@ export function OwnersSheet({
         owners: owners.map((o) => ({ subject: o.subject, task: o.task.trim() })),
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
+          onSaved?.(saved);
           toast.success("Отговорниците са запазени");
           onOpenChange(false);
         },

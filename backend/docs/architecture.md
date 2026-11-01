@@ -444,7 +444,9 @@ the still-open questions are in
   documented exception. A group that divides at the last minute is split by
   hand into a **subgroup** — a `travel_group` with neither a school nor an owner,
   whose members are exactly the registrations overridden into it; it is deleted
-  once empty. Do not confuse it with `participant_groups`, which is a
+  once empty. A group carries its own staff-only **note** (`travel_groups.note`,
+  migration `0029`, `PATCH …/travel-groups/:travelGroupId/note`), shown on the
+  group at the Registry. Do not confuse it with `participant_groups`, which is a
   **scoring** team scoped to one category.
 - **Placement is a dry run first.** A `placement_run` stores its params and the
   resulting diff with status `proposed` and writes nothing; committing applies it.
@@ -724,7 +726,9 @@ only with `schedule:admin` (the routes behind them require it too).
     (time, title, marks, „скрит“, Location, Audiences, Owners with their Task,
     description, notes, links). Drag to move and drag the bottom edge to resize in 5
     minute steps through `POST …/move`; the drag is off, with a lock indicator,
-    while `timelineLocked`, and for readers without `schedule:admin`.
+    while `timelineLocked`, and for readers without `schedule:admin`. Clicking a
+    block opens the edit form, which also lists the Owners with their Task and
+    opens the Owners sheet („Добави или промени отговорници“).
   - The cards show time, title, marks, „скрит“, Location, Audience chips,
     description, links, notes, Owners (chip + Task + „Застъпване с: …“) and,
     for Staff, „Последна промяна: <име> · <час>“. Actions for

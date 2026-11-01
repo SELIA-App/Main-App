@@ -769,6 +769,7 @@ declare const travelGroupSchema: z.ZodObject<{
     schoolId: z.ZodNullable<z.ZodUUID>;
     ownerRegistrationId: z.ZodNullable<z.ZodUUID>;
     name: z.ZodString;
+    note: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type TravelGroup = z.infer<typeof travelGroupSchema>;
 declare const createTravelGroupInputSchema: z.ZodObject<{
@@ -4762,6 +4763,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                             manual: boolean;
+                            note: string | null;
                         } | null;
                         room: {
                             id: string;
@@ -4904,6 +4906,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                             manual: boolean;
+                            note: string | null;
                         } | null;
                         room: {
                             id: string;
@@ -7071,6 +7074,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         schoolId: string | null;
                         ownerRegistrationId: string | null;
                         name: string;
+                        note: string | null;
                     };
                     members: {
                         id: string;
@@ -7196,6 +7200,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     schoolId: string | null;
                     ownerRegistrationId: string | null;
                     name: string;
+                    note: string | null;
                 };
             };
             outputFormat: "json";
@@ -7224,6 +7229,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             schoolId: string | null;
                             ownerRegistrationId: string | null;
                             name: string;
+                            note: string | null;
                         };
                         members: {
                             id: string;
@@ -7833,6 +7839,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             schoolId: string | null;
                             ownerRegistrationId: string | null;
                             name: string;
+                            note: string | null;
                         };
                         members: {
                             id: string;
@@ -8306,6 +8313,36 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/travel-groups/:travelGroupId/note": {
+        $patch: {
+            input: {
+                json: {
+                    note: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    travelGroupId: string;
+                };
+            };
+            output: {
+                travelGroup: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    schoolId: string | null;
+                    ownerRegistrationId: string | null;
+                    name: string;
                     note: string | null;
                 };
             };

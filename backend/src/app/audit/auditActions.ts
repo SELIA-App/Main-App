@@ -207,6 +207,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "accommodation",
     object: param("travelGroup", "travelGroupId"),
   },
+  "PATCH /events/:eventId/travel-groups/:travelGroupId/note": {
+    module: "accommodation",
+    object: param("travelGroup", "travelGroupId"),
+  },
   "POST /events/:eventId/accommodation/placement-preview": {
     module: "accommodation",
   },

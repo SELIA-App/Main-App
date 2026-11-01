@@ -44,8 +44,16 @@ export interface OperationalParticipant {
   /** The accompanying adult, resolved from `guardianSubject`. */
   guardian: { subject: string; name: string | null; phone: string | null } | null;
   school: { id: string; name: string; settlement: string } | null;
-  /** `manual`: moved here by hand (an override), so it can be undone. */
-  travelGroup: { id: string; name: string; manual: boolean } | null;
+  /**
+   * `manual`: moved here by hand (an override), so it can be undone. `note`:
+   * the staff-only note on the whole group.
+   */
+  travelGroup: {
+    id: string;
+    name: string;
+    manual: boolean;
+    note: string | null;
+  } | null;
   hotel: { eventHotelId: string; hotelId: string; name: string } | null;
   room: { id: string; label: string } | null;
   bus: { id: string; name: string } | null;
@@ -161,7 +169,7 @@ export async function listOperationalParticipantsFn(
   );
   const groupByRegistration = new Map<
     string,
-    { id: string; name: string; manual: boolean }
+    NonNullable<OperationalParticipant["travelGroup"]>
   >();
   for (const entry of groups) {
     for (const member of entry.members) {
@@ -169,6 +177,7 @@ export async function listOperationalParticipantsFn(
         id: entry.group.id,
         name: entry.group.name,
         manual: overridden.has(member.id),
+        note: entry.group.note,
       });
     }
   }
@@ -362,9 +371,14 @@ export async function listOperationalParticipantsFn(
       ? { id: catalogBus.id, name: catalogBus.name }
       : (snapshotBus ?? null);
     historical.travelGroup = catalogGroup
-      ? { id: catalogGroup.id, name: catalogGroup.name, manual: false }
+      ? {
+          id: catalogGroup.id,
+          name: catalogGroup.name,
+          manual: false,
+          note: catalogGroup.note,
+        }
       : snapshotGroup
-        ? { ...snapshotGroup, manual: false }
+        ? { ...snapshotGroup, manual: false, note: null }
         : null;
     let cursor = historical.registration;
     const visited = new Set([cursor.id]);

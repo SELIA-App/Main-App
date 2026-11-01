@@ -763,6 +763,8 @@ export const travelGroups = pgTable(
     ),
     /** Display label, derived as "<school short name> - <settlement>". */
     name: text("name").notNull(),
+    /** Staff-only note on the whole group, shown at the Registry. */
+    note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

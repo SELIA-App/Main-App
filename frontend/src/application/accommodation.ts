@@ -563,6 +563,35 @@ export function useSetStaffNote(eventId: string) {
 }
 
 /**
+ * Set (or clear) the staff-only note on a travel group. Every member's row
+ * carries it, so all of them are patched with what was sent (the server trims
+ * it; a blank note is cleared).
+ */
+export function useSetTravelGroupNote(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { travelGroupId: string; note: string | null }) =>
+      gateways.accommodation.setTravelGroupNote(eventId, vars.travelGroupId, vars.note),
+    onSuccess: (_, vars) => {
+      const note = vars.note?.trim() || null;
+      qc.setQueryData<OperationalViewDto>(
+        qk.accommodationParticipants(eventId),
+        (prev) =>
+          prev && {
+            ...prev,
+            participants: prev.participants.map((row) =>
+              row.travelGroup?.id === vars.travelGroupId
+                ? { ...row, travelGroup: { ...row.travelGroup, note } }
+                : row,
+            ),
+          },
+      );
+    },
+    onError: reportMutationError,
+  });
+}
+
+/**
  * Set payment. Callers pass ONLY the field their screen owns — the bus screen
  * sends `transportOnBusStatus`, the desks `accommodationStatus` or
  * `transportAdvanceStatus`. Omitting the

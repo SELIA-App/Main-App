@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Ban, History, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Ban, History, RotateCcw, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
@@ -17,10 +17,13 @@ import {
   type ScheduleEntryView,
   type ScheduleView,
 } from "@/core/entities";
+import { ownerName } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
+import { OwnerBadge } from "@/ui/components/AudienceBadge";
 import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
+import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
@@ -166,6 +169,16 @@ export function EntryFormSheet({
   const restore = useRestoreEntry(eventId);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showOwners, setShowOwners] = useState(false);
+  // Saving the Owners moves the entry's version; the form then saves against
+  // the new one instead of failing as a conflict with its own change.
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(entry?.updatedAt);
+  const entriesById = useMemo(
+    () => new Map(schedule.days.flatMap((d) => d.entries).map((e) => [e.id, e])),
+    [schedule.days],
+  );
+  // `entry` is the snapshot the form opened with; Owners come from the live one.
+  const liveEntry = entry ? (entriesById.get(entry.id) ?? entry) : null;
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
   const [errors, setErrors] = useState<Errors>({});
   const [serverMessages, setServerMessages] = useState<string[]>([]);
@@ -177,6 +190,8 @@ export function EntryFormSheet({
     setErrors({});
     setServerMessages([]);
     setShowHistory(false);
+    setShowOwners(false);
+    setExpectedUpdatedAt(entry?.updatedAt);
   }, [open, entry, defaultDate]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -211,7 +226,11 @@ export function EntryFormSheet({
     };
     save.mutate(
       entry
-        ? { entryId: entry.id, expectedUpdatedAt: entry.updatedAt, input }
+        ? {
+            entryId: entry.id,
+            expectedUpdatedAt: expectedUpdatedAt ?? entry.updatedAt,
+            input,
+          }
         : { input },
       {
         onSuccess: () => {
@@ -419,6 +438,35 @@ export function EntryFormSheet({
             <FieldError message={errors.notes} />
           </div>
 
+          {liveEntry && !liveEntry.withdrawnAt ? (
+            <div className="grid gap-1.5">
+              <Label>Отговорници</Label>
+              {liveEntry.owners && liveEntry.owners.length > 0 ? (
+                <ul className="space-y-1.5 text-sm text-muted-foreground">
+                  {liveEntry.owners.map((owner) => (
+                    <li
+                      key={owner.subject}
+                      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
+                    >
+                      <OwnerBadge name={ownerName(owner)} />
+                      {owner.task ? <span>{owner.task}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Още няма отговорници.</p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-fit sm:h-9"
+                onClick={() => setShowOwners(true)}
+              >
+                <Users /> Добави или промени отговорници
+              </Button>
+            </div>
+          ) : null}
+
           {entry ? <LastChange entry={entry} relative className="mt-auto" /> : null}
           <SheetFooter
             className={cn(
@@ -484,6 +532,14 @@ export function EntryFormSheet({
           eventId={eventId}
           entry={showHistory && entry ? entry : null}
           onOpenChange={setShowHistory}
+        />
+        <OwnersSheet
+          open={showOwners && liveEntry !== null}
+          onOpenChange={setShowOwners}
+          eventId={eventId}
+          entry={liveEntry}
+          entriesById={entriesById}
+          onSaved={(saved) => setExpectedUpdatedAt(saved.updatedAt)}
         />
         {entry ? (
           <ConfirmDialog

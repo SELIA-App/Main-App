@@ -8,6 +8,7 @@ import {
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
+import { useTransportOptions } from "@/application/transportOptions";
 import { TRANSPORT_ROUTE_LABELS } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
@@ -38,6 +39,7 @@ export function AssignmentPage() {
   const buses = useEventBuses(eventId);
   const assign = useAssignBus(eventId);
   const me = useMe();
+  const transportOptions = useTransportOptions(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
   const [withoutCoach, setWithoutCoach] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
@@ -58,6 +60,21 @@ export function AssignmentPage() {
     [travelling, filters, withoutCoach],
   );
   const unassigned = travelling.filter((p) => !p.bus).length;
+
+  // What each traveller picked on the form for their route's questions (e.g.
+  // which departure from Plovdiv), in the questions' order. A route with one
+  // question shows just the answer.
+  const answersOf = (r: OperationalParticipantDto): string | null => {
+    const picked = r.registration.transportationOptions ?? {};
+    const groups = (transportOptions.data ?? [])
+      .filter((g) => g.transportationType === r.registration.transportationType)
+      .toSorted((a, b) => a.sortOrder - b.sortOrder);
+    const answered = groups.filter((g) => picked[g.id]);
+    if (answered.length === 0) return null;
+    return groups.length === 1
+      ? picked[answered[0]!.id]!
+      : answered.map((g) => `${g.label}: ${picked[g.id]}`).join("; ");
+  };
 
   const move = (registrationIds: string[], value: string) =>
     assign.mutate(
@@ -125,6 +142,11 @@ export function AssignmentPage() {
         const type = row.original.registration.transportationType;
         return type && type !== "personal" ? TRANSPORT_ROUTE_LABELS[type] : "—";
       },
+    },
+    {
+      header: "ИЗБОР ПРИ РЕГИСТРАЦИЯ",
+      accessorFn: answersOf,
+      cell: ({ getValue }) => getValue<string | null>() ?? "—",
     },
     {
       header: "АВТОБУС",
