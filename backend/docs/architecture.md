@@ -847,12 +847,39 @@ role is found by its permissions, not its name (`findEscortRole`).
 | `GET /events/:eventId/team`: each member with name, contacts, our `roles` (name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
 | `GET …/team/candidates?q=` (≥ 3 characters): up to 20 accounts whose name, username, e-mail or phone contains `q`, without those registered for the event (non-cancelled), each with `inTeam` | `events:admin` |
 | `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
+| `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. The request body is not kept in the audit trail | `events:admin` |
 | `DELETE …/team/:subject`: 409 `TeamMemberInUseError` while they are an Owner of a live entry or escort a coach, naming both; serializable | `events:admin` |
 
 **SPA.** „Събития“ → „Екип“ (`EventTeamPage`): the table (roles as chips with
 their permissions on hover, „Без роля“, „има регистрация за събитието“, the
 member's assignments), „Добави“ (search) and „Копирай от друго събитие“
-(another event's team with checkboxes; copying only adds).
+(another event's team with checkboxes; copying only adds). Under the search,
+„Няма го? Създай профил“ opens `NewAccountDialog` (see below), started from
+the search text.
+
+**New sign-in accounts** (`app/shared/signInAccountFns.ts`). For a Team member
+or a juror who has no account: `createSignInAccountFn` first looks up every
+account holding the e-mail or the phone (`findByIdentifiers`); any match is a
+409 `AccountExistsError` with them in `issues.accounts` (two when the e-mail
+and the phone are different people's), and an existing account's password is
+never changed. Otherwise it creates the account (`createSignInAccount`:
+`POST /api/users` with `primaryEmail`, `primaryPhone` normalised to digits
+with the country code, `name` „Име Фамилия“, `profile` and `password`). The
+password is 12 characters from capitals, small letters, digits and `_`, with
+at least one of each and no look-alikes (0/O/o, 1/l/I/i, 2/Z/z, 5/S/s, 8/B,
+j), from `node:crypto`'s `randomInt`. It is returned once and kept nowhere.
+`POST /judges` (`scoring:admin`, `createJurorAccountFn` in
+`app/scoring/listJudgesFn.ts`) does the same and gives the role whose only
+permission is `scoring:jury` (409 `JurorRoleNotFoundError`, checked before
+anything is created, when there is none); if giving the role fails, the
+account stays without it. In the SPA, `NewAccountDialog` (given name, family
+name, e-mail, phone, all required) shows the result once: the address to sign
+in at (the SPA's origin), e-mail, phone and password, with „Копирай“; while it
+is shown, only „Готово“ or ✕ closes it. A taken e-mail or phone lists the
+accounts with „Добави него“ (team) or „Избери него“ (jury, only for accounts
+that already have the juror's role). On „Оценяване“ → „Жури“ the action sits at
+the foot of the „Член на журито“ dropdown („Няма го? Създай профил“), and the
+new juror is then selected in it.
 
 ## Adding an external satellite (M2M contract)
 
