@@ -1,5 +1,6 @@
 import {
   BedDouble,
+  BookOpen,
   Bus,
   CalendarClock,
   Gavel,
@@ -25,7 +26,14 @@ const canUseAccommodationDesks = (p: Principal | undefined): boolean =>
   canManageRooms(p) || canManageArrivals(p);
 
 export type BackofficeModule = {
-  id: "events" | "system" | "accommodation" | "logistics" | "scoring" | "schedule";
+  id:
+    | "events"
+    | "system"
+    | "accommodation"
+    | "logistics"
+    | "scoring"
+    | "schedule"
+    | "guide";
   label: string;
   /** The rail label and the drawer entry. */
   shortLabel: string;
@@ -85,14 +93,16 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     accent: "green",
     eventBound: true,
     canAccess: canManageBoarding,
-    entry: (eventSlug) => (eventSlug ? `/logistics/${eventSlug}` : "/logistics"),
+    entry: (eventSlug) =>
+      eventSlug ? `/logistics/${eventSlug}` : "/logistics",
     matches: under("/logistics"),
   },
   {
     id: "scoring",
     label: "Оценяване",
     shortLabel: "Оценяване",
-    description: "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
+    description:
+      "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
     icon: Gavel,
     accent: "amber",
     eventBound: true,
@@ -116,13 +126,27 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     id: "system",
     label: "Система",
     shortLabel: "Система",
-    description: "Училища, типове събития, хотели, празни акаунти, история и известия от Logto.",
+    description:
+      "Училища, типове събития, хотели, празни акаунти, история и известия от Logto.",
     icon: Settings2,
     accent: "teal",
     eventBound: false,
     canAccess: canAdministerSystem,
     entry: () => "/system/schools",
     matches: under("/system"),
+  },
+  {
+    id: "guide",
+    label: "Ръководство",
+    shortLabel: "Ръководство",
+    description:
+      "Практически насоки за задачите в SELIA — кога, как и с какви възможности.",
+    icon: BookOpen,
+    accent: "teal",
+    eventBound: false,
+    canAccess: canAccessSchedule,
+    entry: () => "/guide",
+    matches: under("/guide"),
   },
 ];
 

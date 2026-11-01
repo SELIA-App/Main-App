@@ -13,6 +13,7 @@ import { Logo } from "../components/Logo";
 import { Eyebrow, Lead } from "../components/ui/typography";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/button";
+import { soleOperationalModule } from "../lib/guideAccess";
 
 export function HomePage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
@@ -53,8 +54,8 @@ export function HomePage() {
 
   // One module only: skip the dashboard and open it. An event-bound module
   // shows the shared picker, which selects the only allowed event itself.
-  if (accessibleModules.length === 1) {
-    const [module] = accessibleModules;
+  const module = soleOperationalModule(accessibleModules);
+  if (module) {
     return (
       <Navigate
         to={module.entry(module.eventBound ? selected.slug : undefined)}
