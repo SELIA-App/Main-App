@@ -87,6 +87,7 @@ import {
 } from "@/ui/lib/participantFilters";
 import { DIRECTION_LABELS, toggleSort, type SortCriterion } from "@/ui/lib/participantSorting";
 import {
+  GROUP_ORDER_LABELS,
   MAX_GROUPING_LEVELS,
   displayLines,
   groupKey,
@@ -99,6 +100,7 @@ import {
   summarize,
   toggleHeading,
   type DisplayLine,
+  type GroupOrder,
   type GroupPath,
   type GroupSummary,
 } from "@/ui/lib/participantGrouping";
@@ -282,8 +284,10 @@ export function ExpandedParticipantsView({
                 groups={list.groups}
                 available={available}
                 grouping={settings.grouping}
+                groupOrder={settings.groupOrder}
                 topPaths={tableGroups.map((group) => group.path)}
                 onChange={(grouping) => save({ ...settings, grouping, collapsed: [] })}
+                onOrder={(groupOrder) => save({ ...settings, groupOrder })}
                 onCollapse={(collapsed) => save({ ...settings, collapsed })}
               />
               <HighlightPicker shown={shown} settings={settings} onChange={save} />
@@ -495,7 +499,8 @@ function ActiveConditions({
       {settings.grouping.map((id, index) => (
         <Chip
           key={id}
-          label={`${index + 1}. ${available.find((column) => column.id === id)?.label ?? id}`}
+          label={`${index + 1}. ${available.find((column) => column.id === id)?.label ?? id}${
+            settings.groupOrder[id] ? ` (${GROUP_ORDER_LABELS[settings.groupOrder[id]]})` : ""}`}
           onRemove={() =>
             onChange({ ...settings, grouping: settings.grouping.filter((_, other) => other !== index), collapsed: [] })}
         />
@@ -704,16 +709,20 @@ function GroupingEditor({
   groups,
   available,
   grouping,
+  groupOrder,
   topPaths,
   onChange,
+  onOrder,
   onCollapse,
 }: {
   groups: readonly FieldGroup[];
   available: ParticipantColumn[];
   grouping: string[];
+  groupOrder: Record<string, GroupOrder>;
   /** The outermost groups the table lists now. */
   topPaths: GroupPath[];
   onChange: (grouping: string[]) => void;
+  onOrder: (groupOrder: Record<string, GroupOrder>) => void;
   onCollapse: (collapsed: GroupPath[]) => void;
 }) {
   const groupable = available.filter((column) => column.groupable);
@@ -736,7 +745,7 @@ function GroupingEditor({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(30rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(40rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
         <p className="text-xs text-muted-foreground">
           Групирането само подрежда редовете за преглед. То не създава и не променя групи на участници или пътуващи групи.
         </p>
@@ -747,7 +756,7 @@ function GroupingEditor({
             {grouping.map((id, index) => {
               const column = byId.get(id)!;
               return (
-                <li key={id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2">
+                <li key={id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-center gap-2">
                   <span className="text-right text-xs font-semibold text-muted-foreground">{index + 1}.</span>
                   <FieldSelect
                     label={`Ниво ${index + 1} на групиране`}
@@ -757,6 +766,21 @@ function GroupingEditor({
                     onChange={(next) => onChange(grouping.map((other, at) => (at === index ? next.id : other)))}
                     className="w-full max-w-none"
                   />
+                  <select
+                    aria-label={`Ред на групите по ${column.label}`}
+                    value={groupOrder[id] ?? ""}
+                    onChange={(event) => {
+                      const { [id]: _, ...rest } = groupOrder;
+                      const order = event.target.value as GroupOrder | "";
+                      onOrder(order ? { ...rest, [id]: order } : rest);
+                    }}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">по стойност</option>
+                    {(Object.keys(GROUP_ORDER_LABELS) as GroupOrder[]).map((order) => (
+                      <option key={order} value={order}>{GROUP_ORDER_LABELS[order]}</option>
+                    ))}
+                  </select>
                   <span className="flex">
                     <Button
                       type="button"

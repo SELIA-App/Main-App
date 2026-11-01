@@ -12,8 +12,8 @@ same configuration over the opener's own list.
 ## Decisions
 
 - **The URL is the saved state.** `expanded` holds `{ v, columns, widths,
-  search, filters, includeCancelled, sorting, grouping, collapsed, highlight,
-  compared }`. Only what
+  search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed,
+  highlight, compared }`. Only what
   differs from the default view is written, so a plain table has a short link.
   Bookmarks, Back/Forward and refresh all work because nothing is kept anywhere
   else. The simple table keeps its own parameters, and closing the expanded

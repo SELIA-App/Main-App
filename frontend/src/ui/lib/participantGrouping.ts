@@ -21,6 +21,14 @@ export type GroupPath = (string | number | boolean | null)[];
 
 export const groupKey = (path: GroupPath) => JSON.stringify(path);
 
+/** Groups of a level ordered by participant count instead of value: `desc` largest first. */
+export type GroupOrder = "asc" | "desc";
+
+export const GROUP_ORDER_LABELS: Record<GroupOrder, string> = {
+  desc: "по брой, най-големите първо",
+  asc: "по брой, най-малките първо",
+};
+
 /** A participant count and, per summable column, how many participants have „Да“. */
 export interface GroupSummary {
   count: number;
@@ -72,18 +80,22 @@ export function summarize(
 
 /**
  * Groups `rows`, already in table order, by `grouping` level by level. Groups
- * follow their values in the grouping field's sort direction (ascending unless
- * the sorting orders that field), the empty value last; rows keep their order.
+ * follow their participant count where `groupOrder` asks for it, otherwise
+ * (and among equal counts) their values in the grouping field's sort direction
+ * (ascending unless the sorting orders that field); the empty value comes last
+ * and rows keep their order.
  */
 export function groupParticipantRows(
   rows: readonly ParticipantRowDto[],
   {
     grouping,
+    groupOrder = {},
     sorting,
     available,
     context,
   }: {
     grouping: readonly string[];
+    groupOrder?: Readonly<Record<string, GroupOrder>>;
     sorting: readonly SortCriterion[];
     available: readonly ParticipantColumn[];
     context: ParticipantColumnContext;
@@ -107,11 +119,13 @@ export function groupParticipantRows(
       bucket.rows.push(row);
     }
     const desc = sorting.find((criterion) => criterion.id === column.id)?.desc ?? false;
+    const byCount = groupOrder[column.id];
     return [...buckets.values()]
       .sort((a, b) => {
         if (a.value === null || b.value === null) return a.value === null ? (b.value === null ? 0 : 1) : -1;
+        const count = !byCount ? 0 : byCount === "desc" ? b.rows.length - a.rows.length : a.rows.length - b.rows.length;
         const order = compareColumnValues(column, a.shown, b.shown) || collator.compare(a.label ?? "", b.label ?? "");
-        return desc ? -order : order;
+        return count || (desc ? -order : order);
       })
       .map(({ value, label, rows: groupRows }) => {
         const path = [...parent, value];
@@ -276,6 +290,18 @@ export function readGrouping(raw: unknown, available: readonly ParticipantColumn
 const isGroupValue = (value: unknown) =>
   value === null || typeof value === "string" || typeof value === "boolean" ||
   (typeof value === "number" && Number.isFinite(value));
+
+/** The saved count orders that apply to `grouping`; `invalid` when some do not. */
+export function readGroupOrder(raw: unknown, grouping: readonly string[]): { groupOrder: Record<string, GroupOrder>; invalid: boolean } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { groupOrder: {}, invalid: true };
+  const groupOrder: Record<string, GroupOrder> = {};
+  let invalid = false;
+  for (const [id, order] of Object.entries(raw)) {
+    if ((order === "asc" || order === "desc") && grouping.includes(id)) groupOrder[id] = order;
+    else invalid = true;
+  }
+  return { groupOrder, invalid };
+}
 
 /** The saved collapsed groups that can refer to groups `levels` deep; `invalid` when some cannot. */
 export function readCollapsed(raw: unknown, levels: number): { collapsed: GroupPath[]; invalid: boolean } {

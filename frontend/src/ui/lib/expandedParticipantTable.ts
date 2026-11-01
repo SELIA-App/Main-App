@@ -16,7 +16,13 @@ import {
   type FilterGroup,
 } from "./participantFilters.ts";
 import { readSorting, sortParticipantRows, sortingConfig, type SortCriterion } from "./participantSorting.ts";
-import { readCollapsed, readGrouping, type GroupPath } from "./participantGrouping.ts";
+import {
+  readCollapsed,
+  readGroupOrder,
+  readGrouping,
+  type GroupOrder,
+  type GroupPath,
+} from "./participantGrouping.ts";
 
 export const EXPANDED_TABLE_VERSION = 1;
 
@@ -43,6 +49,8 @@ export interface ExpandedTableConfig {
   sorting?: { id: string; desc?: true }[];
   /** Table grouping levels, outermost first. */
   grouping?: string[];
+  /** Grouping levels whose groups follow their participant count. */
+  groupOrder?: Record<string, GroupOrder>;
   /** Collapsed groups by their values, outermost first. */
   collapsed?: GroupPath[];
   /** „Оцвети различните“ is on; only while grouped. */
@@ -60,6 +68,7 @@ export interface ExpandedTableSettings {
   includeCancelled: boolean;
   sorting: SortCriterion[];
   grouping: string[];
+  groupOrder: Record<string, GroupOrder>;
   collapsed: GroupPath[];
   highlight: boolean;
   compared: Record<string, boolean>;
@@ -168,7 +177,7 @@ export const MIN_COLUMN_WIDTH = 60;
 export const MAX_COLUMN_WIDTH = 800;
 
 const SETTING_KEYS = [
-  "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "collapsed",
+  "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "groupOrder", "collapsed",
   "highlight", "compared",
 ];
 
@@ -203,6 +212,7 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     includeCancelled: false,
     sorting: [],
     grouping: [],
+    groupOrder: {},
     collapsed: [],
     highlight: false,
     compared: {},
@@ -336,6 +346,13 @@ export function readExpandedTable(
     if (read.invalid) notices.push({ tone: "warning", text: "Част от групирането не може да бъде възстановено." });
   }
 
+  let groupOrder = defaults.groupOrder;
+  if (param.groupOrder !== undefined) {
+    const read = readGroupOrder(param.groupOrder, grouping);
+    groupOrder = read.groupOrder;
+    if (read.invalid) notices.push({ tone: "info", text: "Част от подреждането на групите по брой не може да бъде възстановено." });
+  }
+
   let collapsed = defaults.collapsed;
   if (param.collapsed !== undefined) {
     const read = readCollapsed(param.collapsed, grouping.length);
@@ -372,7 +389,9 @@ export function readExpandedTable(
     });
   }
   return {
-    settings: { columns, widths, search, filters, includeCancelled, sorting, grouping, collapsed, highlight, compared },
+    settings: {
+      columns, widths, search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed, highlight, compared,
+    },
     notices,
   };
 }
@@ -393,6 +412,8 @@ export function expandedTableConfig(
   if (settings.sorting.length) config.sorting = sortingConfig(settings.sorting);
   if (settings.grouping.length) {
     config.grouping = settings.grouping;
+    const groupOrder = Object.entries(settings.groupOrder).filter(([id]) => settings.grouping.includes(id));
+    if (groupOrder.length) config.groupOrder = Object.fromEntries(groupOrder);
     if (settings.collapsed.length) config.collapsed = settings.collapsed;
     if (settings.highlight) config.highlight = true;
   }

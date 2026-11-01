@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   closeExpandedTable,
+  expandedTableConfig,
   defaultSettings,
   openExpandedTable,
 } from '../src/ui/lib/expandedParticipantTable.ts';
@@ -256,4 +257,26 @@ test('an arriving heading pushes the pinned one it replaces up, inner headings f
   assert.deepEqual(pushes(100), [0, -20]);
   // …then the outer one, with the inner one still under it.
   assert.deepEqual(pushes(140), [-20, -60]);
+});
+
+test('a level can order its groups by participant count, keeping value order among equal counts', () => {
+  const headings = (config) => view({ columns: ['code'], ...config }).lines.filter((line) => !line.startsWith(' '));
+  assert.deepEqual(headings({ grouping: ['subcategory'] }), [
+    '- Група по клас: 5-7 клас · 1', '- Група по клас: 8-12 клас · 2', '- Група по клас: не е попълнено · 2',
+  ]);
+  // The empty value stays last.
+  assert.deepEqual(headings({ grouping: ['subcategory'], groupOrder: { subcategory: 'desc' } }), [
+    '- Група по клас: 8-12 клас · 2', '- Група по клас: 5-7 клас · 1', '- Група по клас: не е попълнено · 2',
+  ]);
+  assert.deepEqual(headings({ grouping: ['role'], groupOrder: { role: 'asc' } }), [
+    '- Роля: Учител · 1', '- Роля: Придружител · 1', '- Роля: Ученик · 3',
+  ]);
+});
+
+test('a count order is kept in the link only for a grouped level', () => {
+  const table = view({ grouping: ['school', 'role'], groupOrder: { role: 'desc', category: 'asc' } });
+  assert.equal(table.notices.length, 1);
+  assert.deepEqual(table.settings.groupOrder, { role: 'desc' });
+  const withoutRole = { ...table.settings, grouping: ['school'] };
+  assert.deepEqual(expandedTableConfig(withoutRole, table.available), { v: 1, grouping: ['school'] });
 });
