@@ -88,6 +88,11 @@ export interface ParticipantColumn {
   /** Rows can be grouped under its values. */
   groupable: boolean;
   /**
+   * Expected to differ from one participant to the next (a name, a code, a
+   * time), so „Оцвети различните“ compares it only when asked to.
+   */
+  individual?: boolean;
+  /**
    * Group and table summaries total it. Only yes/no facts qualify (their
    * total is a count); grades, ranks and codes are labels, never summed.
    */
@@ -106,7 +111,7 @@ const number = (spec: Spec): ParticipantColumn =>
 const date = (spec: Spec): ParticipantColumn =>
   ({ size: 120, groupable: false, ...spec, type: "date", summable: false });
 const dateTime = (spec: Spec): ParticipantColumn =>
-  ({ size: 170, groupable: false, ...spec, type: "dateTime", summable: false });
+  ({ size: 170, groupable: false, individual: true, ...spec, type: "dateTime", summable: false });
 const yesNo = (spec: Spec): ParticipantColumn =>
   ({ size: 120, groupable: true, ...spec, type: "boolean", summable: true });
 
@@ -199,16 +204,16 @@ const STATUS_OPTIONS = {
 };
 
 export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
-  text({ id: "code", label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
-  text({ id: "name", label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
-  text({ id: "givenName", label: "Собствено име", groups: BASICS, value: (row) => row.basics.givenName }),
-  text({ id: "middleName", label: "Бащино име", groups: BASICS, value: (row) => row.basics.middleName }),
-  text({ id: "familyName", label: "Фамилия", groups: BASICS, value: (row) => row.basics.familyName }),
+  text({ id: "code", individual: true, label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
+  text({ id: "name", individual: true, label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
+  text({ id: "givenName", individual: true, label: "Собствено име", groups: BASICS, value: (row) => row.basics.givenName }),
+  text({ id: "middleName", individual: true, label: "Бащино име", groups: BASICS, value: (row) => row.basics.middleName }),
+  text({ id: "familyName", individual: true, label: "Фамилия", groups: BASICS, value: (row) => row.basics.familyName }),
   choice({ id: "status", label: "Статус", groups: BASICS, options: STATUS_OPTIONS, value: (row) => row.basics.status }),
   choice({ id: "role", label: "Роля", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS, value: (row) => row.basics.participationRole }),
   choice({
     // Filters and groups by the role; sort by `grade` after it to order the students by grade.
-    id: "roleGrade", label: "Роля и клас", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS,
+    id: "roleGrade", individual: true, label: "Роля и клас", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS,
     value: (row) => row.basics.participationRole,
     lines: (row) => (row.basics.participationRole === "student" && row.basics.grade != null
       ? [PARTICIPATION_ROLE_LABELS.student, `${row.basics.grade} клас`]
@@ -222,7 +227,7 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     id: "subcategory", label: "Група по клас", groups: BASICS, size: 140, groupable: true,
     value: (row, context) => (row.basics.subcategoryId ? context.subcategoryName(row.basics.subcategoryId) : null),
   }),
-  number({ id: "grade", label: "Клас", groups: BASICS, size: 70, value: (row) => row.basics.grade }),
+  number({ id: "grade", individual: true, label: "Клас", groups: BASICS, size: 70, value: (row) => row.basics.grade }),
   text({
     id: "school", label: "Училище", groups: BASICS, size: 220, groupable: true,
     value: (row) => row.basics.school?.name ?? null,
@@ -237,7 +242,7 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row) => row.basics.school?.settlement ?? row.basics.settlement,
   }),
 
-  text({ id: "phone", label: "Телефон", groups: TRAVEL, size: 150, value: (row) => row.travel?.phone ?? null }),
+  text({ id: "phone", individual: true, label: "Телефон", groups: TRAVEL, size: 150, value: (row) => row.travel?.phone ?? null }),
   text({ id: "guardian", label: "Придружител (профил)", groups: TRAVEL, value: (row) => row.travel?.guardian?.name ?? null }),
   choice({
     id: "transport", label: "Транспорт", groups: TRAVEL, size: 180, options: TRANSPORTATION_LABELS,
@@ -299,12 +304,12 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   yesNo({ id: "arrived", label: "Дошъл на място", groups: ACCOMMODATION, value: (row) => Boolean(row.accommodation?.arrivedAt) }),
   dateTime({ id: "arrivedAt", label: "Дошъл на", groups: ACCOMMODATION, value: (row) => row.accommodation?.arrivedAt ?? null }),
   yesNo({ id: "badgeIssued", label: "Получен бадж", groups: ACCOMMODATION, value: (row) => Boolean(row.accommodation?.badgeIssuedAt) }),
-  text({ id: "note", label: "Служебна бележка", groups: ACCOMMODATION, size: 240, value: (row) => row.accommodation?.note ?? null }),
+  text({ id: "note", individual: true, label: "Служебна бележка", groups: ACCOMMODATION, size: 240, value: (row) => row.accommodation?.note ?? null }),
 
-  text({ id: "email", label: "Имейл", groups: PERSONAL, size: 220, value: (row) => row.personal?.email ?? null }),
-  text({ id: "username", label: "Потребителско име", groups: PERSONAL, value: (row) => row.personal?.username ?? null }),
-  date({ id: "birthdate", label: "Дата на раждане", groups: PERSONAL, value: (row) => row.personal?.birthdate ?? null }),
-  choice({ id: "gender", label: "Пол", groups: PERSONAL, size: 90, options: GENDER_LABELS, value: (row) => row.personal?.gender ?? null }),
+  text({ id: "email", individual: true, label: "Имейл", groups: PERSONAL, size: 220, value: (row) => row.personal?.email ?? null }),
+  text({ id: "username", individual: true, label: "Потребителско име", groups: PERSONAL, value: (row) => row.personal?.username ?? null }),
+  date({ id: "birthdate", individual: true, label: "Дата на раждане", groups: PERSONAL, value: (row) => row.personal?.birthdate ?? null }),
+  choice({ id: "gender", individual: true, label: "Пол", groups: PERSONAL, size: 90, options: GENDER_LABELS, value: (row) => row.personal?.gender ?? null }),
   text({ id: "region", label: "Област", groups: PERSONAL, groupable: true, value: (row) => row.personal?.region ?? null }),
   text({ id: "teacherSubject", label: "Предмет на преподаване", groups: PERSONAL, groupable: true, value: (row) => row.personal?.teacherSubject ?? null }),
   choice({ id: "diet", label: "Храна", groups: PERSONAL, size: 130, options: DIET_LABELS, value: (row) => row.personal?.diet ?? null }),

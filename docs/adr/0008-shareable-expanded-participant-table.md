@@ -12,7 +12,8 @@ same configuration over the opener's own list.
 ## Decisions
 
 - **The URL is the saved state.** `expanded` holds `{ v, columns, widths,
-  search, filters, includeCancelled, sorting, grouping, collapsed }`. Only what
+  search, filters, includeCancelled, sorting, grouping, collapsed, highlight,
+  compared }`. Only what
   differs from the default view is written, so a plain table has a short link.
   Bookmarks, Back/Forward and refresh all work because nothing is kept anywhere
   else. The simple table keeps its own parameters, and closing the expanded
@@ -30,7 +31,18 @@ same configuration over the opener's own list.
   not. It may also show an `aside` label beside those lines (e.g. the kind of
   guardian). A `rank` can put values ahead of their type's order (e.g. own
   transport last). A `groupBy` lets a column group by a key instead of its value
-  (schools by id, so two schools with the same name are not merged).
+  (schools by id, so two schools with the same name are not merged). A column
+  marked `individual` is expected to differ per participant (names, codes,
+  times), so „Оцвети различните“ leaves it out unless the viewer chooses it.
+- **„Оцвети различните“ compares within the innermost groups.** It is offered
+  only while the table is grouped. Rows are compared by the full text of the
+  compared cells (all display lines, not just the value), so two organised
+  participants on different buses differ. The most common combination is green,
+  every other combination gets a tone of its own, and the cells that differ are
+  darker. When no combination is the most common, nothing is green: picking a
+  "right" row would be arbitrary. `compared` keeps only the viewer's explicit
+  choices, so a column shown later follows the `individual` rule. Highlighting
+  is on screen only; exports leave it out.
 - **Everything runs in the browser.** The list endpoint already returns the
   whole event, so filtering, sorting, grouping and totals run client-side. No
   query endpoint was added.

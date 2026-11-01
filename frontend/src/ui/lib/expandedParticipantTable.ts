@@ -45,6 +45,10 @@ export interface ExpandedTableConfig {
   grouping?: string[];
   /** Collapsed groups by their values, outermost first. */
   collapsed?: GroupPath[];
+  /** „Оцвети различните“ is on; only while grouped. */
+  highlight?: true;
+  /** Columns chosen for or against comparing, overriding whether they are expected to differ. */
+  compared?: Record<string, boolean>;
 }
 
 /** The settings the table applies, with every default filled in. */
@@ -57,6 +61,8 @@ export interface ExpandedTableSettings {
   sorting: SortCriterion[];
   grouping: string[];
   collapsed: GroupPath[];
+  highlight: boolean;
+  compared: Record<string, boolean>;
 }
 
 export interface ExpandedTableNotice {
@@ -94,6 +100,18 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
       filters: { join: "and", items: [{ field: "status", op: "anyOf", value: ["confirmed"] }] },
       grouping: ["school"],
       sorting: BY_ROLE_AND_GRADE,
+    },
+  },
+  {
+    id: "schoolsHighlighted",
+    label: "По училища — придружители (оцветена)",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "roleGrade", "accommodation", "transport", "companion"],
+      filters: { join: "and", items: [{ field: "status", op: "anyOf", value: ["confirmed"] }] },
+      grouping: ["school"],
+      sorting: BY_ROLE_AND_GRADE,
+      highlight: true,
     },
   },
   {
@@ -151,6 +169,7 @@ export const MAX_COLUMN_WIDTH = 800;
 
 const SETTING_KEYS = [
   "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "collapsed",
+  "highlight", "compared",
 ];
 
 /** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
@@ -185,6 +204,8 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     sorting: [],
     grouping: [],
     collapsed: [],
+    highlight: false,
+    compared: {},
   };
 }
 
@@ -325,6 +346,24 @@ export function readExpandedTable(
     }
   }
 
+  let highlight = defaults.highlight;
+  if (param.highlight === true) highlight = grouping.length > 0;
+  else if (param.highlight !== undefined && param.highlight !== false) {
+    notices.push({ tone: "info", text: "Изборът дали да се оцветят различните не може да бъде възстановен." });
+  }
+
+  const compared: Record<string, boolean> = {};
+  if (param.compared !== undefined) {
+    const entries = isRecord(param.compared) ? Object.entries(param.compared) : [];
+    let invalid = !isRecord(param.compared);
+    for (const [id, chosen] of entries) {
+      if (typeof chosen === "boolean") {
+        if (byId.has(id)) compared[id] = chosen;
+      } else invalid = true;
+    }
+    if (invalid) notices.push({ tone: "info", text: "Част от избора на колони за сравняване не може да бъде възстановен." });
+  }
+
   const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
   if (unsupported.length) {
     notices.push({
@@ -332,7 +371,10 @@ export function readExpandedTable(
       text: `Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: ${listOf(unsupported)}.`,
     });
   }
-  return { settings: { columns, widths, search, filters, includeCancelled, sorting, grouping, collapsed }, notices };
+  return {
+    settings: { columns, widths, search, filters, includeCancelled, sorting, grouping, collapsed, highlight, compared },
+    notices,
+  };
 }
 
 /** The URL parameter for `settings`, without what equals the defaults. */
@@ -352,7 +394,9 @@ export function expandedTableConfig(
   if (settings.grouping.length) {
     config.grouping = settings.grouping;
     if (settings.collapsed.length) config.collapsed = settings.collapsed;
+    if (settings.highlight) config.highlight = true;
   }
+  if (Object.keys(settings.compared).length) config.compared = settings.compared;
   return config;
 }
 

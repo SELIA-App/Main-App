@@ -266,9 +266,9 @@ test('prepared views group own transport and own accommodation last', () => {
 
 test('a view grouped by a field the viewer cannot see is not offered', () => {
   const ids = (list) => availableViews(availableColumns(list.groups)).map((view) => view.id);
-  assert.deepEqual(ids(organizer), ['schools', 'transport', 'placement']);
-  assert.deepEqual(ids(logistics), ['schools', 'transport']);
-  const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS[1].config, organizer).settings;
+  assert.deepEqual(ids(organizer), ['schools', 'schoolsHighlighted', 'transport', 'placement']);
+  assert.deepEqual(ids(logistics), ['schools', 'schoolsHighlighted', 'transport']);
+  const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer).settings;
   assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');
 });
 

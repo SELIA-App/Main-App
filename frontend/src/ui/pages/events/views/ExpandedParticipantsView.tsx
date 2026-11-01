@@ -15,6 +15,7 @@ import {
   LayoutList,
   ListTree,
   Minimize2,
+  Palette,
   Plus,
   Search,
   X,
@@ -39,6 +40,7 @@ import {
 import { Input } from "@/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { useSidebar } from "@/ui/components/ui/sidebar-context";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import {
   availableViews,
   canIncludeCancelled,
@@ -100,6 +102,7 @@ import {
   type GroupPath,
   type GroupSummary,
 } from "@/ui/lib/participantGrouping";
+import { comparedColumns, highlightDifferences, type TableHighlight } from "@/ui/lib/participantHighlight";
 import { participantTableReport } from "@/ui/lib/participantTableExport";
 import {
   ParticipantDetailsSheet,
@@ -118,6 +121,28 @@ const RESIZE_STEP = 20;
 const SEARCH_DELAY = 300;
 
 const SELECT_CLASS = "h-8 rounded-md border bg-background px-2 text-sm";
+
+/** „Оцвети различните“: a heading or row of the group's common values. */
+const COMMON_TONE = "bg-emerald-100 dark:bg-emerald-950";
+/** Rows by tone (0 is the common values), and the darker cells where they differ. */
+const ROW_TONES = [
+  "bg-emerald-50 dark:bg-emerald-950/50",
+  "bg-amber-50 dark:bg-amber-950/50",
+  "bg-sky-50 dark:bg-sky-950/50",
+  "bg-violet-50 dark:bg-violet-950/50",
+  "bg-rose-50 dark:bg-rose-950/50",
+  "bg-orange-50 dark:bg-orange-950/50",
+  "bg-fuchsia-50 dark:bg-fuchsia-950/50",
+];
+const CELL_TONES = [
+  "",
+  "bg-amber-200 dark:bg-amber-800/70",
+  "bg-sky-200 dark:bg-sky-800/70",
+  "bg-violet-200 dark:bg-violet-800/70",
+  "bg-rose-200 dark:bg-rose-800/70",
+  "bg-orange-200 dark:bg-orange-800/70",
+  "bg-fuchsia-200 dark:bg-fuchsia-800/70",
+];
 
 export type ExportFormat = "csv" | "xlsx";
 
@@ -207,6 +232,16 @@ export function ExpandedParticipantsView({
     () => (options ? summarize(options.data, available, context) : null),
     [options, available, context],
   );
+  const shown = useMemo(
+    () => settings.columns.flatMap((id) => available.find((column) => column.id === id) ?? []),
+    [settings.columns, available],
+  );
+  const highlight = useMemo(
+    () => (settings.highlight && settings.grouping.length
+      ? highlightDifferences(tableGroups, comparedColumns(shown, settings.grouping, settings.compared), context)
+      : null),
+    [settings.highlight, settings.grouping, settings.compared, tableGroups, shown, context],
+  );
   const narrowed = Boolean(settings.search.trim()) || settings.filters.items.length > 0;
   const registrations = settings.includeCancelled ? "регистрации" : "активни регистрации";
 
@@ -251,6 +286,7 @@ export function ExpandedParticipantsView({
                 onChange={(grouping) => save({ ...settings, grouping, collapsed: [] })}
                 onCollapse={(collapsed) => save({ ...settings, collapsed })}
               />
+              <HighlightPicker shown={shown} settings={settings} onChange={save} />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -273,7 +309,7 @@ export function ExpandedParticipantsView({
                         options && onExport(format, participantTableReport({
                           rows: options.data,
                           groups: tableGroups,
-                          shown: settings.columns.flatMap((id) => available.find((column) => column.id === id) ?? []),
+                          shown,
                           available,
                           context,
                         }))}
@@ -367,6 +403,7 @@ export function ExpandedParticipantsView({
             options={options}
             lines={lines}
             summary={summary!}
+            highlight={highlight}
             settings={settings}
             context={context}
             onChange={save}
@@ -1061,6 +1098,73 @@ function ConditionValue({
   }
 }
 
+/**
+ * „Оцвети различните“: on or off, and the shown columns it compares. Only a
+ * grouped table can be highlighted; the grouping fields are never compared.
+ */
+function HighlightPicker({
+  shown,
+  settings,
+  onChange,
+}: {
+  shown: ParticipantColumn[];
+  settings: ExpandedTableSettings;
+  onChange: (settings: ExpandedTableSettings) => void;
+}) {
+  const grouped = settings.grouping.length > 0;
+  const on = grouped && settings.highlight;
+  const button = (
+    <Button type="button" variant="outline" size="sm" disabled={!grouped} className="gap-1.5 font-medium">
+      <Palette className="size-4" />
+      Оцвети различните
+      {on && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">вкл.</span>}
+    </Button>
+  );
+  if (!grouped) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* A disabled button gets no pointer events; the wrapper shows why. */}
+          <span tabIndex={0} className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {button}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Първо задайте групиране</TooltipContent>
+      </Tooltip>
+    );
+  }
+  const candidates = shown.filter((column) => !settings.grouping.includes(column.id));
+  const compared = new Set(comparedColumns(shown, settings.grouping, settings.compared).map((column) => column.id));
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <PopoverContent align="end" className="flex max-h-[75vh] w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Checkbox checked={settings.highlight} onCheckedChange={(checked) => onChange({ ...settings, highlight: checked === true })} />
+          Оцвети различните
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Сравнява участниците във всяка група по отметнатите колони. Най-честите стойности са в зелено, а всяка друга — в свой цвят.
+        </p>
+        <fieldset className="space-y-1.5">
+          <legend className="mb-1.5 text-xs font-semibold text-muted-foreground">Сравнявай по</legend>
+          {candidates.length === 0 && <p className="text-sm text-muted-foreground">Няма показани колони извън групирането.</p>}
+          {candidates.map((column) => (
+            <label key={column.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={compared.has(column.id)}
+                onCheckedChange={(checked) =>
+                  onChange({ ...settings, compared: { ...settings.compared, [column.id]: checked === true } })}
+              />
+              {column.label}
+            </label>
+          ))}
+        </fieldset>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** The default view and the prepared ones; the current one is marked. */
 function ViewPicker({
   groups,
@@ -1107,6 +1211,7 @@ function ParticipantGrid({
   options,
   lines,
   summary,
+  highlight,
   settings,
   context,
   onChange,
@@ -1117,6 +1222,8 @@ function ParticipantGrid({
   lines: DisplayLine[];
   /** The listed participants' count and sums. */
   summary: GroupSummary;
+  /** „Оцвети различните“, when on. */
+  highlight: TableHighlight | null;
   settings: ExpandedTableSettings;
   context: ParticipantColumnContext;
   onChange: (settings: ExpandedTableSettings) => void;
@@ -1198,6 +1305,10 @@ function ParticipantGrid({
     );
   };
 
+  /** How many of a heading's rows differ, when highlighting; -1 when not. */
+  const differing = (line: Extract<DisplayLine, { kind: "group" }>) =>
+    highlight?.differing.get(groupKey(line.group.path)) ?? -1;
+
   /** A group heading's cells: the collapse toggle, label and count, then its sums. */
   const groupHeading = (line: Extract<DisplayLine, { kind: "group" }>, focusable = true) => {
     const { group, collapsed } = line;
@@ -1218,6 +1329,9 @@ function ParticipantGrid({
         </Button>
         <span className="truncate" title={label}>{label}</span>
         <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
+        {differing(line) > 0 && (
+          <span className="shrink-0 font-semibold text-amber-700 dark:text-amber-400">· {differing(line)} с разлики</span>
+        )}
       </>,
       group.sums,
       headingDepth(line) * 20,
@@ -1332,7 +1446,10 @@ function ParticipantGrid({
             return line?.kind === "group" ? (
               <div
                 key={`pinned:${groupKey(line.group.path)}`}
-                className="absolute inset-x-0 grid items-center border-b bg-muted font-medium shadow-sm"
+                className={cn(
+                  "absolute inset-x-0 grid items-center border-b font-medium shadow-sm",
+                  differing(line) === 0 ? COMMON_TONE : "bg-muted",
+                )}
                 style={{
                   height: ROW_HEIGHT,
                   top: slot * ROW_HEIGHT,
@@ -1359,7 +1476,10 @@ function ParticipantGrid({
                   aria-rowindex={item.index + 2}
                   aria-level={headingDepth(line) + 1}
                   aria-expanded={!line.collapsed}
-                  className="absolute left-0 grid w-full items-center border-b bg-muted/50 font-medium"
+                  className={cn(
+                    "absolute left-0 grid w-full items-center border-b font-medium",
+                    differing(line) === 0 ? COMMON_TONE : "bg-muted/50",
+                  )}
                   style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
                   data-ph-mask
                 >
@@ -1368,12 +1488,16 @@ function ParticipantGrid({
               );
             }
             const row = table.getRow(line.row.id);
+            const tone = highlight?.rows.get(row.id);
             return (
               <div
                 key={row.id}
                 role="row"
                 aria-rowindex={item.index + 2}
-                className="absolute left-0 grid w-full items-center border-b hover:bg-accent/50"
+                className={cn(
+                  "absolute left-0 grid w-full items-center border-b",
+                  tone ? ROW_TONES[tone.tone] : "hover:bg-accent/50",
+                )}
                 style={{ height: item.size, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
                 data-ph-mask
               >
@@ -1397,23 +1521,28 @@ function ParticipantGrid({
                       role="cell"
                       aria-colindex={index + 1}
                       title={[aside, text, ...more].filter(Boolean).join("\n")}
-                      className={cn("truncate px-3", aside && "flex items-center gap-3")}
+                      className={cn(
+                        "flex min-w-0 items-center self-stretch px-3",
+                        tone?.differing.has(column.id) && CELL_TONES[tone.tone],
+                      )}
                     >
-                      {column.id === "name" ? (
-                        <button
-                          type="button"
-                          aria-label={`Отвори детайлите за ${text}`}
-                          className="max-w-full truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={(event) => onOpen(row.id, event.currentTarget)}
-                        >
-                          {text}
-                        </button>
-                      ) : aside ? (
-                        <>
-                          <span className="shrink-0">{aside}</span>
-                          <span className="min-w-0 truncate">{stacked}</span>
-                        </>
-                      ) : stacked}
+                      <div className={cn("min-w-0 truncate", aside && "flex items-center gap-3")}>
+                        {column.id === "name" ? (
+                          <button
+                            type="button"
+                            aria-label={`Отвори детайлите за ${text}`}
+                            className="max-w-full truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={(event) => onOpen(row.id, event.currentTarget)}
+                          >
+                            {text}
+                          </button>
+                        ) : aside ? (
+                          <>
+                            <span className="shrink-0">{aside}</span>
+                            <span className="min-w-0 truncate">{stacked}</span>
+                          </>
+                        ) : stacked}
+                      </div>
                     </div>
                   );
                 })}
