@@ -113,6 +113,17 @@ const ADMIN = ["admin"] as const;
 
 const nonEmpty = (value: string | null | undefined) => value?.trim() || null;
 
+/** The accompanying adult from the form; a parent who accompanies is the parent named on it. */
+function guardianOrParent(
+  row: ParticipantRowDto,
+  guardian: "guardianName" | "guardianPhoneNumber",
+  parent: "parentName" | "parentPhoneNumber",
+): string | null {
+  const personal = row.personal;
+  if (!personal) return null;
+  return nonEmpty(personal[guardian]) ?? (personal.guardianType === "parent" ? nonEmpty(personal[parent]) : null);
+}
+
 /** Own transport or accommodation after the organised kinds. */
 const ownLast = (own: string) => (value: ColumnValue) => (value === own ? 1 : 0);
 
@@ -129,15 +140,29 @@ function transportAnswers(row: ParticipantRowDto, context: ParticipantColumnCont
   return [...ids, ...rest].flatMap((id) => nonEmpty(picked[id]) ?? []);
 }
 
-/** `Организиран`, then `от София` with the only answer, or each answer on its own line. */
+const isOrganized = (row: ParticipantRowDto) =>
+  row.travel?.transportationType === "organized_sofia" || row.travel?.transportationType === "organized_plovdiv";
+
+/** Organised transport with no bus yet. */
+const awaitingBus = (row: ParticipantRowDto) => (isOrganized(row) ? !row.travel?.bus : null);
+
+/** Organised accommodation whose travel group has no hotel yet. */
+const awaitingHotel = (row: ParticipantRowDto) =>
+  row.accommodation?.accommodationType === "organized" && row.travel ? !row.travel.hotel : null;
+
+/**
+ * `Организиран`, then `от София` with the only answer, or each answer on its
+ * own line, then the bus or that it awaits one.
+ */
 function transportLines(row: ParticipantRowDto, context: ParticipantColumnContext): string[] | null {
   const type = row.travel?.transportationType;
   if (type !== "organized_sofia" && type !== "organized_plovdiv") return null;
   const answers = transportAnswers(row, context);
   const route = `от ${TRANSPORT_ROUTE_LABELS[type]}`;
+  const bus = row.travel?.bus?.name ?? AWAITING_PLACEMENT_LABEL;
   return answers.length === 1
-    ? ["Организиран", `${route}, ${answers[0]}`]
-    : ["Организиран", route, ...answers];
+    ? ["Организиран", `${route}, ${answers[0]}`, bus]
+    : ["Организиран", route, ...answers, bus];
 }
 
 /** `Организирано`, then the hotel and room, or that the group awaits a hotel. */
@@ -167,6 +192,14 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "familyName", label: "Фамилия", groups: BASICS, value: (row) => row.basics.familyName }),
   choice({ id: "status", label: "Статус", groups: BASICS, options: STATUS_OPTIONS, value: (row) => row.basics.status }),
   choice({ id: "role", label: "Роля", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS, value: (row) => row.basics.participationRole }),
+  choice({
+    // Filters and groups by the role; sort by `grade` after it to order the students by grade.
+    id: "roleGrade", label: "Роля и клас", groups: BASICS, size: 130, options: PARTICIPATION_ROLE_LABELS,
+    value: (row) => row.basics.participationRole,
+    lines: (row) => (row.basics.participationRole === "student" && row.basics.grade != null
+      ? [PARTICIPATION_ROLE_LABELS.student, `${row.basics.grade} клас`]
+      : null),
+  }),
   text({
     id: "category", label: "Категория", groups: BASICS, groupable: true,
     value: (row, context) => (row.basics.categoryId ? context.categoryName(row.basics.categoryId) : null),
@@ -193,6 +226,8 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row, context) => nonEmpty(transportAnswers(row, context).join(", ")),
   }),
   text({ id: "bus", label: "Автобус", groups: TRAVEL, size: 140, groupable: true, value: (row) => row.travel?.bus?.name ?? null }),
+  // Organised transport only: who still has no bus.
+  yesNo({ id: "awaitingBus", label: "Очаква автобус", groups: TRAVEL, value: awaitingBus }),
   yesNo({ id: "boarded", label: "Качен в автобуса", groups: TRAVEL, value: (row) => Boolean(row.travel?.boardedAt) }),
   dateTime({ id: "boardedAt", label: "Качен в автобуса на", groups: TRAVEL, value: (row) => row.travel?.boardedAt ?? null }),
   choice({
@@ -209,6 +244,8 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     id: "accommodation", label: "Настаняване", groups: ACCOMMODATION, options: ACCOMMODATION_LABELS,
     value: (row) => row.accommodation?.accommodationType ?? null, lines: accommodationLines,
   }),
+  // Organised accommodation only: whose travel group still has no hotel.
+  yesNo({ id: "awaitingHotel", label: "Очаква хотел", groups: ACCOMMODATION, value: awaitingHotel }),
   text({
     // The hotel without the travel field group cannot be told, so only the kind of stay.
     id: "placement", label: "Място на настаняване", groups: ACCOMMODATION, size: 180, groupable: true,
@@ -252,8 +289,11 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   choice({ id: "tshirtSize", label: "Размер на тениска", groups: PERSONAL, size: 110, options: TSHIRT_LABELS, value: (row) => row.personal?.tshirtSize ?? null }),
   choice({ id: "tshirtGender", label: "Модел на тениска", groups: PERSONAL, size: 110, options: GENDER_LABELS, value: (row) => row.personal?.tshirtGender ?? null }),
   choice({ id: "guardianType", label: "Придружаване", groups: PERSONAL, options: GUARDIAN_TYPE_LABELS, value: (row) => row.personal?.guardianType ?? null }),
-  text({ id: "guardianName", label: "Име на придружител", groups: PERSONAL, value: (row) => row.personal?.guardianName ?? null }),
-  text({ id: "guardianPhoneNumber", label: "Телефон на придружител", groups: PERSONAL, size: 150, value: (row) => row.personal?.guardianPhoneNumber ?? null }),
+  text({ id: "guardianName", label: "Име на придружител", groups: PERSONAL, value: (row) => guardianOrParent(row, "guardianName", "parentName") }),
+  text({
+    id: "guardianPhoneNumber", label: "Телефон на придружител", groups: PERSONAL, size: 150,
+    value: (row) => guardianOrParent(row, "guardianPhoneNumber", "parentPhoneNumber"),
+  }),
   text({ id: "guardianPhone", label: "Телефон на придружител (профил)", groups: PERSONAL, size: 150, value: (row) => row.personal?.guardianPhone ?? null }),
   text({ id: "parentName", label: "Име на родител", groups: PERSONAL, value: (row) => row.personal?.parentName ?? null }),
   text({ id: "parentPhoneNumber", label: "Телефон на родител", groups: PERSONAL, size: 150, value: (row) => row.personal?.parentPhoneNumber ?? null }),

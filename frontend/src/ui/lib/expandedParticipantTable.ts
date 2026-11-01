@@ -66,7 +66,7 @@ export interface ExpandedTableNotice {
 }
 
 export const DEFAULT_COLUMN_IDS = [
-  "code", "name", "status", "role", "category", "subcategory", "grade", "school",
+  "code", "name", "status", "roleGrade", "category", "subcategory", "school",
   "settlement", "transport", "accommodation",
 ] as const;
 
@@ -76,6 +76,9 @@ export interface ExpandedTableView {
   label: string;
   config: ExpandedTableConfig;
 }
+
+/** Students, then the adults, each role in order and students by grade. */
+const BY_ROLE_AND_GRADE = [{ id: "roleGrade" }, { id: "grade" }];
 
 /**
  * Views prepared for the desks. Columns outside the viewer's field groups are
@@ -87,9 +90,10 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "По училища — придружители",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name", "grade", "accommodation", "transport", "guardianType", "guardianName", "guardianPhoneNumber"],
+      columns: ["code", "name", "roleGrade", "accommodation", "transport", "guardianType", "guardianName", "guardianPhoneNumber"],
       filters: { join: "and", items: [{ field: "status", op: "anyOf", value: ["confirmed"] }] },
       grouping: ["school"],
+      sorting: BY_ROLE_AND_GRADE,
     },
   },
   {
@@ -97,8 +101,9 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "По транспорт",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name", "grade", "settlement", "transport"],
+      columns: ["code", "name", "roleGrade", "settlement", "transport"],
       grouping: ["transport"],
+      sorting: BY_ROLE_AND_GRADE,
     },
   },
   {
@@ -106,8 +111,9 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "По настаняване",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name", "grade", "settlement", "accommodation"],
+      columns: ["code", "name", "roleGrade", "settlement", "accommodation"],
       grouping: ["placement"],
+      sorting: BY_ROLE_AND_GRADE,
     },
   },
 ];
