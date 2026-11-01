@@ -6,7 +6,7 @@ import {
   openExpandedTable,
 } from '../src/ui/lib/expandedParticipantTable.ts';
 import { availableColumns } from '../src/ui/lib/participantColumns.ts';
-import { toggleCollapsed } from '../src/ui/lib/participantGrouping.ts';
+import { pinnedGroupLines, toggleCollapsed } from '../src/ui/lib/participantGrouping.ts';
 import {
   GROUPS,
   PARTICIPANTS_PATH,
@@ -208,4 +208,22 @@ test('table grouping only reads the participant list', () => {
   assert.deepEqual(rows, before);
   assert.deepEqual(frozen.participants.map((row) => row.accommodation.travelGroup?.id ?? null), ['tg-smg', null, 'tg-smg', null, null]);
   assert.deepEqual(frozen.participants.map((row) => row.admin.participantGroupId), [null, null, null, null, null]);
+});
+
+test('the headings of the groups scrolled through stay under the table header, one slot per level', () => {
+  const group = (depth) => ({ kind: 'group', group: { depth }, collapsed: false });
+  const row = { kind: 'row' };
+  // Two outer groups, the first with two inner groups; every line 40px tall.
+  const lines = [group(0), group(1), row, row, group(1), row, group(0), group(1), row];
+  const starts = lines.map((_, index) => index * 40);
+  const pinned = (offset) => pinnedGroupLines(lines, starts, offset, 40);
+
+  assert.deepEqual(pinned(0), []);
+  assert.deepEqual(pinned(10), [0, 1]);
+  // The next inner heading takes the inner slot once it reaches it.
+  assert.deepEqual(pinned(110), [0, 1]);
+  assert.deepEqual(pinned(130), [0, 4]);
+  // A new outer group replaces the whole stack.
+  assert.deepEqual(pinned(235), [0, 4]);
+  assert.deepEqual(pinned(245), [6, 7]);
 });

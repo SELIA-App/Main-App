@@ -133,6 +133,35 @@ export function displayLines(
   return lines;
 }
 
+/**
+ * The group headings kept under the table header while scrolling, outermost
+ * first: in each level's slot, the last heading of that level that has
+ * reached the slot, within the group pinned above it. `starts` are the lines'
+ * top offsets in px, `offset` the scroll position, and each pinned heading is
+ * `headingHeight` tall.
+ */
+export function pinnedGroupLines(
+  lines: readonly DisplayLine[],
+  starts: readonly number[],
+  offset: number,
+  headingHeight: number,
+): number[] {
+  const pinned: number[] = [];
+  for (let depth = 0; ; depth++) {
+    const slot = offset + depth * headingHeight;
+    const parent = pinned.at(-1) ?? -1;
+    let found = -1;
+    for (let index = parent + 1; index < lines.length && starts[index]! < slot; index++) {
+      const line = lines[index]!;
+      if (line.kind !== "group") continue;
+      if (line.group.depth < depth) break;
+      if (line.group.depth === depth) found = index;
+    }
+    if (found < 0) return pinned;
+    pinned.push(found);
+  }
+}
+
 /** A group's heading text, e.g. `Училище: СМГ`. */
 export function groupLabel(group: ParticipantTableGroup): string {
   return `${group.column.label}: ${group.value === null ? "не е попълнено" : formatColumnValue(group.column, group.value)}`;

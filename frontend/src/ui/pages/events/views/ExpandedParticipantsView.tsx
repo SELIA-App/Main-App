@@ -90,6 +90,7 @@ import {
   groupLabel,
   groupParticipantRows,
   participantCount,
+  pinnedGroupLines,
   summarize,
   toggleCollapsed,
   type DisplayLine,
@@ -1146,6 +1147,16 @@ function ParticipantGrid({
     overscan: 12,
   });
   useEffect(() => virtualizer.measure(), [virtualizer, heights]);
+  const starts = useMemo(() => {
+    let top = 0;
+    return heights.map((height) => (top += height) - height);
+  }, [heights]);
+  // Followed on every scroll: the virtualizer re-renders only when its rendered range changes.
+  const [scrollTop, setScrollTop] = useState(0);
+  const pinned = useMemo(
+    () => (settings.grouping.length ? pinnedGroupLines(lines, starts, scrollTop, ROW_HEIGHT) : []),
+    [settings.grouping.length, lines, starts, scrollTop],
+  );
   const columns = table.getVisibleLeafColumns();
   const gridTemplateColumns = `${columns.map((column) => `${column.getSize()}px`).join(" ")} minmax(0, 1fr)`;
   const resizing = table.getState().columnSizingInfo;
@@ -1178,9 +1189,35 @@ function ParticipantGrid({
     );
   };
 
+  /** A group heading's cells: the collapse toggle, label and count, then its sums. */
+  const groupHeading = ({ group, collapsed }: Extract<DisplayLine, { kind: "group" }>, focusable = true) => {
+    const label = groupLabel(group);
+    return summaryCells(
+      <>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0"
+          tabIndex={focusable ? undefined : -1}
+          aria-label={`${collapsed ? "Разгъни" : "Свий"} групата ${label}`}
+          aria-expanded={!collapsed}
+          onClick={() => onChange({ ...settings, collapsed: toggleCollapsed(settings.collapsed, group.path) })}
+        >
+          {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+        </Button>
+        <span className="truncate" title={label}>{label}</span>
+        <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
+      </>,
+      group.sums,
+      group.depth * 20,
+    );
+  };
+
   return (
     <div
       ref={scrollElement}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       tabIndex={0}
       role="region"
       aria-label="Таблица с участници"
@@ -1194,10 +1231,11 @@ function ParticipantGrid({
         className="text-sm"
         style={{ minWidth: table.getTotalSize() }}
       >
+        <div className="sticky top-0 z-10">
         <div
           role="row"
           aria-rowindex={1}
-          className="sticky top-0 z-10 grid border-b bg-muted"
+          className="grid border-b bg-muted"
           style={{ gridTemplateColumns }}
         >
           {table.getHeaderGroups()[0]?.headers.map((header, index) => {
@@ -1273,42 +1311,39 @@ function ParticipantGrid({
             );
           })}
         </div>
+        {/* The headings of the groups being scrolled through, kept under the header; the rows themselves carry them for assistive tech. */}
+        <div aria-hidden="true" className="absolute inset-x-0 top-full">
+          {pinned.map((index) => {
+            const line = lines[index];
+            return line?.kind === "group" ? (
+              <div
+                key={`pinned:${groupKey(line.group.path)}`}
+                className="grid items-center border-b bg-muted font-medium shadow-sm"
+                style={{ height: ROW_HEIGHT, gridTemplateColumns }}
+                data-ph-mask
+              >
+                {groupHeading(line, false)}
+              </div>
+            ) : null;
+          })}
+        </div>
+        </div>
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const line = lines[item.index]!;
             if (line.kind === "group") {
-              const { group, collapsed } = line;
-              const label = groupLabel(group);
               return (
                 <div
-                  key={`group:${groupKey(group.path)}`}
+                  key={`group:${groupKey(line.group.path)}`}
                   role="row"
                   aria-rowindex={item.index + 2}
-                  aria-level={group.depth + 1}
-                  aria-expanded={!collapsed}
+                  aria-level={line.group.depth + 1}
+                  aria-expanded={!line.collapsed}
                   className="absolute left-0 grid w-full items-center border-b bg-muted/50 font-medium"
                   style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
                   data-ph-mask
                 >
-                  {summaryCells(
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 shrink-0"
-                        aria-label={`${collapsed ? "Разгъни" : "Свий"} групата ${label}`}
-                        aria-expanded={!collapsed}
-                        onClick={() => onChange({ ...settings, collapsed: toggleCollapsed(settings.collapsed, group.path) })}
-                      >
-                        {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
-                      </Button>
-                      <span className="truncate" title={label}>{label}</span>
-                      <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
-                    </>,
-                    group.sums,
-                    group.depth * 20,
-                  )}
+                  {groupHeading(line)}
                 </div>
               );
             }
