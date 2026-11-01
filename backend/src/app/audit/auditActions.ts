@@ -87,6 +87,13 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "POST /events": { module: "events", object: bodyName("name") },
   "PATCH /events/:id": { module: "events", object: param("event", "id") },
   "DELETE /events/:id": { module: "events", object: param("event", "id") },
+  // The Event team: who was added is in the body; who was removed is the object.
+  "POST /events/:eventId/team": { module: "events" },
+  "POST /events/:eventId/team/accounts": { module: "events" },
+  "DELETE /events/:eventId/team/:subject": {
+    module: "events",
+    object: param("account", "subject"),
+  },
   "POST /events/:eventId/categories": {
     module: "events",
     object: bodyName("name"),
@@ -284,6 +291,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("event", "sourceEventId"),
   },
+  "POST /judges": { module: "scoring" },
   "POST /events/:eventId/jury": {
     module: "scoring",
     object: bodyId("account", "jurySubject"),
@@ -345,9 +353,6 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "schedule",
   },
   "DELETE /events/:eventId/schedule/entries/:entryId/purge": {
-    module: "schedule",
-  },
-  "PUT /events/:eventId/schedule/entries/:entryId/owners": {
     module: "schedule",
   },
   "POST /events/:eventId/schedule/locations": {

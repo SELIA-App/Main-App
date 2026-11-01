@@ -12,6 +12,7 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
@@ -19,7 +20,7 @@ const body = (input: Record<string, unknown>) =>
 
 /** The world with a count of how often the entries are read from storage. */
 function countingWorld() {
-  const world = createScheduleWorld({ staff: ["user-1"] });
+  const world = createScheduleWorld({ team: ["user-1"] });
   const { dependencies } = world;
   let reads = 0;
   const original = dependencies.scheduleEntryRepository.listBySchedule;

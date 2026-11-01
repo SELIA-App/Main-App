@@ -1414,6 +1414,18 @@ type ScheduleEntryChange = z.infer<typeof scheduleEntryChangeSchema>;
 type CreateScheduleEntryChangeInput = Pick<ScheduleEntryChange, "entryId" | "actorSubject" | "action" | "changes">;
 
 /**
+ * One Team member of an event: a Logto account added by hand. Being on the
+ * team grants no permission (ADR 0009).
+ */
+declare const eventTeamMemberSchema: z.ZodObject<{
+    eventId: z.ZodUUID;
+    memberSubject: z.ZodString;
+    addedBy: z.ZodString;
+    createdAt: z.ZodDate;
+}, z.core.$strip>;
+type EventTeamMember = z.infer<typeof eventTeamMemberSchema>;
+
+/**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
  * live behind the implementation). The concrete adapter maps a logical table
@@ -1585,6 +1597,17 @@ interface DirectoryAccount extends ParticipantProfile {
     /** True when the user holds at least one Logto user role (staff). */
     hasRole: boolean;
 }
+/**
+ * One of our roles: a Logto User role that carries at least one permission of
+ * the registration API resource, with the accounts holding it.
+ */
+interface DirectoryRole {
+    id: string;
+    name: string;
+    /** Only the permissions of our API resource. */
+    permissions: string[];
+    subjects: string[];
+}
 interface PatchParticipantProfileFields {
     givenName?: string | undefined;
     middleName?: string | undefined;
@@ -1596,6 +1619,14 @@ interface PatchParticipantProfileFields {
 interface ExactParticipantIdentifier {
     email?: string | undefined;
     phone?: string | undefined;
+}
+/** A new account that signs in with a password (a Team member or a juror). */
+interface CreateSignInAccountInput {
+    email: string;
+    phone: string;
+    givenName: string;
+    familyName: string;
+    password: string;
 }
 interface CreateParticipantAccountInput {
     email: string;
@@ -1622,6 +1653,12 @@ interface ParticipantDirectory {
      * `listByScope` per scope).
      */
     listByAnyScope(scopeNames: readonly string[]): Promise<ParticipantProfile[]>;
+    /** Our roles (see `DirectoryRole`), each with the accounts holding it. */
+    listRoles(): Promise<DirectoryRole[]>;
+    /** Gives the account one more role; the roles it already has are kept. */
+    assignRole(subject: string, roleId: string): Promise<void>;
+    /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
+    searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
     /** Every Logto user account, with creation time and whether it holds any user role. */
     listAccounts(): Promise<DirectoryAccount[]>;
     /**
@@ -1629,6 +1666,13 @@ interface ParticipantDirectory {
      * null. Throws when the e-mail and the phone belong to different accounts.
      */
     lookupByExactIdentifier(query: ExactParticipantIdentifier): Promise<ParticipantProfile | null>;
+    /** Every account whose e-mail or phone equals one of the given values exactly. */
+    findByIdentifiers(query: ExactParticipantIdentifier): Promise<ParticipantProfile[]>;
+    /**
+     * Creates an account that signs in with `password`. Never reuses an
+     * existing one: a taken e-mail or phone is an `InvalidDirectoryInputError`.
+     */
+    createSignInAccount(input: CreateSignInAccountInput): Promise<ParticipantProfile>;
     /**
      * Creates a sign-in account for a participant registered at a desk (staff
      * never change the e-mail or phone afterwards). When Logto already has the
@@ -2040,6 +2084,15 @@ interface ScheduleEntryChangeRepository {
     listByEntry(entryId: string): Promise<ScheduleEntryChange[]>;
 }
 
+/** The Event team: one row per member of an event. */
+interface EventTeamRepository {
+    /** Oldest first. */
+    listByEvent(eventId: string): Promise<EventTeamMember[]>;
+    /** Adds the subjects not on the team yet; existing members are left alone. */
+    add(eventId: string, subjects: string[], addedBy: string): Promise<void>;
+    remove(eventId: string, subject: string): Promise<void>;
+}
+
 /**
  * The full set of repositories, all bound to the SAME transaction. A use case
  * that must write several rows atomically receives one of these (via
@@ -2081,6 +2134,7 @@ interface TransactionScope {
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+    eventTeamRepository: EventTeamRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -2152,6 +2206,7 @@ interface RepositoryHost {
     getScheduleEntryRepository(databaseService: DatabaseService): ScheduleEntryRepository;
     getScheduleEntryOwnerRepository(databaseService: DatabaseService): ScheduleEntryOwnerRepository;
     getScheduleEntryChangeRepository(databaseService: DatabaseService): ScheduleEntryChangeRepository;
+    getEventTeamRepository(databaseService: DatabaseService): EventTeamRepository;
 }
 
 /**
@@ -2207,6 +2262,7 @@ interface ServerDependencies {
     scheduleEntryRepository: ScheduleEntryRepository;
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+    eventTeamRepository: EventTeamRepository;
     /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
     scheduleCache: ScheduleCache;
     /** The current time; injectable so Schedule marks are testable. */
@@ -5652,6 +5708,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/judges": {
+        $post: {
+            input: {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
     "/events/:eventId/phases": {
         $get: {
             input: {
@@ -6916,6 +6996,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 buses: {
+                    escorts: {
+                        subject: string;
+                        name: string | null;
+                    }[];
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -6939,6 +7023,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     subjects: string[];
+                    grantRole?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -6961,22 +7046,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     departsAt: string | null;
                     escortSubjects: string[];
                 };
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
-    "/escort-candidates": {
-        $get: {
-            input: {};
-            output: {
-                candidates: {
-                    subject: string;
-                    name: string | null;
-                    email: string | null;
-                    username: string | null;
-                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -8880,26 +8949,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/schedule/staff": {
-        $get: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            };
-            output: {
-                staff: {
-                    subject: string;
-                    name: string | null;
-                    email: string | null;
-                    username: string | null;
-                }[];
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
     "/events/:eventId/schedule/my-tasks": {
         $get: {
             input: {
@@ -8926,38 +8975,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             title: string;
                             startTime: string | null;
                             endTime: string | null;
-                        }[];
-                    }[];
-                }[];
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
-    "/events/:eventId/schedule/workload": {
-        $get: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            } & {
-                query: {
-                    date?: string | undefined;
-                };
-            };
-            output: {
-                owners: {
-                    subject: string;
-                    name: string | null;
-                    totalMinutes: number;
-                    days: {
-                        date: string;
-                        totalMinutes: number;
-                        intervals: {
-                            start: string;
-                            end: string;
-                            entryIds: string[];
                         }[];
                     }[];
                 }[];
@@ -9012,6 +9029,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     links?: string[] | undefined;
                     hidden?: boolean | undefined;
+                    owners?: {
+                        subject: string;
+                        task?: string | undefined;
+                    }[] | undefined;
                 };
             };
             output: {
@@ -9067,6 +9088,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     description?: string | undefined;
                     notes?: string | undefined;
                     links?: string[] | undefined;
+                    owners?: {
+                        subject: string;
+                        task?: string | undefined;
+                    }[] | undefined;
                 };
             };
             output: {
@@ -9356,56 +9381,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/schedule/entries/:entryId/owners": {
-        $put: {
-            input: {
-                param: {
-                    eventId: string;
-                    entryId: string;
-                };
-            } & {
-                json: {
-                    expectedUpdatedAt: unknown;
-                    owners: {
-                        subject: string;
-                        task?: string | undefined;
-                    }[];
-                };
-            };
-            output: {
-                entry: {
-                    id: string;
-                    date: string;
-                    startTime: string | null;
-                    endTime: string | null;
-                    title: string;
-                    locationId: string | null;
-                    locationName: string | null;
-                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
-                    description: string;
-                    links: string[];
-                    mark: "new" | "changed" | null;
-                    withdrawnAt: string | null;
-                    updatedAt: string;
-                    hidden?: boolean | undefined;
-                    notes?: string | undefined;
-                    owners?: {
-                        subject: string;
-                        name: string | null;
-                        task: string;
-                        overlapsWith: string[];
-                    }[] | undefined;
-                    updatedBy?: {
-                        subject: string;
-                        name: string | null;
-                    } | null | undefined;
-                };
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
     "/events/:eventId/schedule/locations": {
         $get: {
             input: {
@@ -9564,6 +9539,138 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: {};
             outputFormat: "body";
             status: 200;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/team": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/candidates": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                query: {
+                    q: string;
+                };
+            };
+            output: {
+                candidates: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    inTeam: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    subjects: string[];
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/accounts": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/team/:subject": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                    subject: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
         };
     };
 }, "/">, "/", "*">;

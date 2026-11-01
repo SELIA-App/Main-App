@@ -10,8 +10,9 @@ import {
   RotateCcw,
   Trash2,
   Eye,
-  Users,
+  X,
 } from "lucide-react";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import {
   usePurgeEntry,
@@ -21,11 +22,17 @@ import {
   useSetEntryHidden,
   useWithdrawEntry,
 } from "@/application/schedule";
+import { useEventTeam } from "@/application/team";
 import {
+  SCHEDULE_AUDIENCES,
+  SCHEDULE_AUDIENCE_LABELS,
+  teamMemberName,
+  type ScheduleAudience,
   type ScheduleDayView,
   type ScheduleEntryView,
   type ScheduleView,
 } from "@/core/entities";
+import { entryMatches, type ScheduleFilter, type ScheduleSearch } from "@/lib/scheduleTeam";
 import {
   dayHeadingOf,
   ownerName,
@@ -41,10 +48,17 @@ import { DayTimeline } from "@/ui/components/schedule/DayTimeline";
 import { EntryFormSheet } from "@/ui/components/schedule/EntryFormSheet";
 import { AudienceBadges, OwnerBadge } from "@/ui/components/AudienceBadge";
 import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
-import { OverlapWarning } from "@/ui/components/schedule/OverlapWarning";
-import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
+import { OverlapMark } from "@/ui/components/schedule/OverlapWarning";
+import { TeamPanel } from "@/ui/components/schedule/TeamPanel";
 import { ViewModeToggle } from "@/ui/components/schedule/ViewModeToggle";
 import { Badge } from "@/ui/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -71,9 +85,9 @@ function EntryCard({
   entry,
   canEdit,
   staff,
+  overlapping,
   entriesById,
   onEdit,
-  onOwners,
   onToggleHidden,
   onWithdraw,
   onRestore,
@@ -83,9 +97,10 @@ function EntryCard({
   entry: ScheduleEntryView;
   canEdit: boolean;
   staff: boolean;
+  /** Painted as an Overlap (only whoever edits the Schedule sees them). */
+  overlapping: boolean;
   entriesById: Map<string, ScheduleEntryView>;
   onEdit: () => void;
-  onOwners: () => void;
   onToggleHidden: () => void;
   onWithdraw: () => void;
   onRestore: () => void;
@@ -97,6 +112,7 @@ function EntryCard({
     <li
       className={cn(
         "rounded-xl border bg-card p-4",
+        overlapping && !withdrawn && "border-warning bg-warning/10",
         entry.hidden && !withdrawn && "border-dashed opacity-60",
       )}
     >
@@ -158,30 +174,29 @@ function EntryCard({
             </ul>
           ) : null}
 
-          {staff && entry.notes ? (
-            <p className="whitespace-pre-line break-words rounded-md bg-muted px-3 py-2 text-sm">
-              <span className="font-medium">Бележки: </span>
-              {entry.notes}
-            </p>
-          ) : null}
-
           {staff && entry.owners && entry.owners.length > 0 ? (
             <ul className="space-y-1.5 text-sm text-muted-foreground">
               {entry.owners.map((owner) => (
-                <li key={owner.subject} className="space-y-1 break-words">
-                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <OwnerBadge name={ownerName(owner)} />
-                    {owner.task ? <span>{owner.task}</span> : null}
-                  </p>
-                  <OverlapWarning
-                    overlaps={overlapRefs(owner.overlapsWith, entriesById)}
-                  />
+                <li
+                  key={owner.subject}
+                  className="flex flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
+                >
+                  <OwnerBadge name={ownerName(owner)} />
+                  <OverlapMark overlaps={overlapRefs(owner.overlapsWith, entriesById)} />
+                  {owner.task ? <span>{owner.task}</span> : null}
                 </li>
               ))}
             </ul>
           ) : null}
 
           {staff ? <LastChange entry={entry} /> : null}
+
+          {staff && entry.notes ? (
+            <p className="whitespace-pre-line break-words rounded-md bg-muted px-3 py-2 text-sm">
+              <span className="font-medium">Бележки: </span>
+              {entry.notes}
+            </p>
+          ) : null}
 
           {staff ? (
             <div className="flex flex-wrap gap-2 pt-1">
@@ -202,9 +217,6 @@ function EntryCard({
                 <>
                   <Button variant="outline" className={ACTION} onClick={onEdit}>
                     <Pencil /> Редакция
-                  </Button>
-                  <Button variant="outline" className={ACTION} onClick={onOwners}>
-                    <Users /> Отговорници
                   </Button>
                   <Button variant="outline" className={ACTION} onClick={onToggleHidden}>
                     {entry.hidden ? <Eye /> : <EyeOff />}
@@ -230,8 +242,71 @@ function EntryCard({
   );
 }
 
+const ALL_AUDIENCES = "all";
+
+/** Staff filter by group; whoever edits the Schedule also by a Team member. */
+function FilterBar({
+  filter,
+  ownerName,
+  onChange,
+}: {
+  filter: ScheduleFilter;
+  ownerName: string | null;
+  onChange: (patch: ScheduleSearch) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
+        value={filter.audience ?? ALL_AUDIENCES}
+        onValueChange={(value) =>
+          onChange({
+            audience: value === ALL_AUDIENCES ? undefined : (value as ScheduleAudience),
+          })
+        }
+      >
+        <SelectTrigger aria-label="Група" className="h-11 w-full sm:h-9 sm:w-52">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_AUDIENCES}>Всички групи</SelectItem>
+          {SCHEDULE_AUDIENCES.map((audience) => (
+            <SelectItem key={audience} value={audience}>
+              {SCHEDULE_AUDIENCE_LABELS[audience]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {filter.owner ? (
+        <Button
+          variant="outline"
+          className={ACTION}
+          onClick={() => onChange({ owner: undefined })}
+          aria-label={`Покажи задачите на всички, не само на ${ownerName ?? "избрания"}`}
+        >
+          Задачите на {ownerName ?? "избрания"} <X />
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: string }) {
   const { canEdit, staff } = schedule;
+  const navigate = useNavigate();
+  const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
+  const search = useSearch({ strict: false }) as ScheduleSearch;
+  // Only whoever edits the Schedule picks a Team member.
+  const filter: ScheduleFilter = staff
+    ? { audience: search.audience, owner: canEdit ? search.owner : undefined }
+    : {};
+  const setFilter = (patch: ScheduleSearch) =>
+    void navigate({
+      to: "/schedule/$eventSlug",
+      params: { eventSlug: eventSlug ?? "" },
+      search: { ...search, ...patch },
+      replace: true,
+    });
+  const team = useEventTeam(eventId, canEdit);
   const setHidden = useSetEntryHidden(eventId);
   const setDayHidden = useSetDayHidden(eventId);
   const withdraw = useWithdrawEntry(eventId);
@@ -246,9 +321,6 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
     () => new Map(schedule.days.flatMap((d) => d.entries).map((e) => [e.id, e])),
     [schedule.days],
   );
-  const [ownersFor, setOwnersFor] = useState<string | null>(null);
-  const ownersEntry =
-    schedule.days.flatMap((d) => d.entries).find((e) => e.id === ownersFor) ?? null;
   const view = useScheduleViewMode();
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
@@ -264,6 +336,24 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
 
   const dayTabs = useDayTabs(schedule.days.map((d) => d.date));
   const activeDay = schedule.days.find((d) => d.date === dayTabs.active);
+  const shown = (activeDay?.entries ?? []).filter((entry) => entryMatches(entry, filter));
+  /** Painted as an Overlap: the chosen member's, or anyone's. */
+  const overlapping = (entry: ScheduleEntryView) =>
+    canEdit &&
+    Boolean(
+      entry.owners?.some(
+        (o) =>
+          (!filter.owner || o.subject === filter.owner) && o.overlapsWith.length > 0,
+      ),
+    );
+  const chosen = filter.owner
+    ? team.data?.find((member) => member.subject === filter.owner)
+    : undefined;
+  const ownerLabel = chosen
+    ? teamMemberName(chosen)
+    : ([...entriesById.values()]
+        .flatMap((entry) => entry.owners ?? [])
+        .find((owner) => owner.subject === filter.owner)?.name ?? null);
 
   const target = (e: ScheduleEntryView) => ({
     entryId: e.id,
@@ -333,74 +423,101 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             value={activeDay.date}
             onValueChange={dayTabs.setActive}
           />
-          <section key={activeDay.date} aria-label={dayHeading(activeDay)} className="space-y-3">
-            {activeDay.outOfPeriod || canEdit ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {activeDay.outOfPeriod ? (
-                  <Badge variant="orange">извън периода</Badge>
-                ) : (
-                  <span />
-                )}
-                {canEdit ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="ghost"
-                      className={ACTION}
-                      onClick={() => setForm({ entry: null, date: activeDay.date })}
-                    >
-                      <Plus /> Запис
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className={ACTION}
-                      disabled={setDayHidden.isPending}
-                      onClick={() =>
-                        setDayHidden.mutate({
-                          date: activeDay.date,
-                          hidden: dayHasVisibleEntries(activeDay),
-                        })
+          {staff ? (
+            <FilterBar filter={filter} ownerName={ownerLabel} onChange={setFilter} />
+          ) : null}
+          <div
+            className={cn(
+              "grid gap-4",
+              canEdit && "lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start",
+            )}
+          >
+            <section key={activeDay.date} aria-label={dayHeading(activeDay)} className="min-w-0 space-y-3">
+              {activeDay.outOfPeriod || canEdit ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {activeDay.outOfPeriod ? (
+                    <Badge variant="orange">извън периода</Badge>
+                  ) : (
+                    <span />
+                  )}
+                  {canEdit ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="ghost"
+                        className={ACTION}
+                        onClick={() => setForm({ entry: null, date: activeDay.date })}
+                      >
+                        <Plus /> Запис
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className={ACTION}
+                        disabled={setDayHidden.isPending}
+                        onClick={() =>
+                          setDayHidden.mutate({
+                            date: activeDay.date,
+                            hidden: dayHasVisibleEntries(activeDay),
+                          })
+                        }
+                      >
+                        {dayHasVisibleEntries(activeDay) ? <EyeOff /> : <Eye />}
+                        {dayHasVisibleEntries(activeDay) ? "Скрий деня" : "Покажи деня"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {shown.length === 0 ? (
+                <EmptyState
+                  icon={CalendarClock}
+                  title="Няма записи по избрания филтър"
+                  description="Изберете друг ден или махнете филтъра."
+                />
+              ) : view.timeline ? (
+                <DayTimeline
+                  day={{ ...activeDay, entries: shown }}
+                  eventId={eventId}
+                  canEdit={canEdit}
+                  locked={schedule.timelineLocked}
+                  overlaps={overlapping}
+                  onOpen={(entry) => {
+                    if (canEdit) setForm({ entry, date: entry.date });
+                  }}
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {shown.map((entry) => (
+                    <EntryCard
+                      key={entry.id}
+                      entry={entry}
+                      canEdit={canEdit}
+                      staff={staff}
+                      overlapping={overlapping(entry)}
+                      entriesById={entriesById}
+                      onEdit={() => setForm({ entry, date: entry.date })}
+                      onToggleHidden={() =>
+                        setHidden.mutate({ ...target(entry), hidden: !entry.hidden })
                       }
-                    >
-                      {dayHasVisibleEntries(activeDay) ? <EyeOff /> : <Eye />}
-                      {dayHasVisibleEntries(activeDay) ? "Скрий деня" : "Покажи деня"}
-                    </Button>
-                  </div>
-                ) : null}
+                      onWithdraw={() => setToWithdraw(entry)}
+                      onRestore={() => restore.mutate(target(entry))}
+                      onPurge={() => setToPurge(entry)}
+                      onHistory={() => setHistoryOf(entry.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+            {canEdit ? (
+              <div className="order-first lg:sticky lg:top-4 lg:order-none">
+                <TeamPanel
+                  eventId={eventId}
+                  entries={activeDay.entries}
+                  selected={filter.owner}
+                  onSelect={(owner) => setFilter({ owner })}
+                />
               </div>
             ) : null}
-            {view.timeline ? (
-              <DayTimeline
-                day={activeDay}
-                eventId={eventId}
-                canEdit={canEdit}
-                locked={schedule.timelineLocked}
-                onOpen={(entry) => {
-                  if (canEdit) setForm({ entry, date: entry.date });
-                }}
-              />
-            ) : (
-              <ul className="space-y-3">
-                {activeDay.entries.map((entry) => (
-                  <EntryCard
-                    key={entry.id}
-                    entry={entry}
-                    canEdit={canEdit}
-                    staff={staff}
-                    entriesById={entriesById}
-                    onEdit={() => setForm({ entry, date: entry.date })}
-                    onOwners={() => setOwnersFor(entry.id)}
-                    onToggleHidden={() =>
-                      setHidden.mutate({ ...target(entry), hidden: !entry.hidden })
-                    }
-                    onWithdraw={() => setToWithdraw(entry)}
-                    onRestore={() => restore.mutate(target(entry))}
-                    onPurge={() => setToPurge(entry)}
-                    onHistory={() => setHistoryOf(entry.id)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+          </div>
         </div>
       )}
 
@@ -424,15 +541,6 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             entry={form?.entry}
             defaultDate={form?.date ?? newEntryDate}
             onSaved={dayTabs.setActive}
-          />
-          <OwnersSheet
-            open={ownersEntry !== null}
-            onOpenChange={(open) => {
-              if (!open) setOwnersFor(null);
-            }}
-            eventId={eventId}
-            entry={ownersEntry}
-            entriesById={entriesById}
           />
           <ConfirmDialog
             open={toWithdraw !== null}

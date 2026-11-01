@@ -102,6 +102,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "PUT /events/:eventId/categories/:categoryId/criteria": "Промяна на критериите за оценяване на категория",
   "DELETE /criteria/:id": "Изтриване на критерий за оценяване",
   "PUT /events/:eventId/scoring-config": "Настройка на правила за оценяване",
+  "POST /judges": "Нов профил за жури",
   "POST /events/:eventId/jury": "Разпределяне на член на журито",
   "DELETE /jury/:id": "Премахване на разпределение на жури",
   "POST /events/:eventId/scoring/copy-from/:sourceEventId":
@@ -131,6 +132,7 @@ export const ACTION_LABELS: Record<string, string> = {
     "Връщане на премахнат запис в програмата",
   "DELETE /events/:eventId/schedule/entries/:entryId/purge":
     "Окончателно изтриване на запис от програмата",
+  // Retired: Owners are now saved with the entry; kept for older log rows.
   "PUT /events/:eventId/schedule/entries/:entryId/owners":
     "Промяна на отговорниците на запис в програмата",
   "POST /events/:eventId/schedule/locations": "Създаване на място в програмата",
@@ -149,6 +151,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events": "Създаване на събитие",
   "PATCH /events/:id": "Редактиране на събитие",
   "DELETE /events/:id": "Изтриване на събитие",
+  "POST /events/:eventId/team": "Добавяне в екипа",
+  "POST /events/:eventId/team/accounts": "Нов профил в екипа",
+  "DELETE /events/:eventId/team/:subject": "Махане от екипа",
   "POST /events/:eventId/categories": "Създаване на категория към събитие",
   "POST /event-types": "Създаване на тип събитие",
   "PATCH /event-types/:id": "Редактиране на тип събитие",

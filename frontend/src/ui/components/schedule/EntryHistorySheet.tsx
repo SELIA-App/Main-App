@@ -17,7 +17,7 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { UNKNOWN_OWNER } from "@/ui/components/schedule/OwnersSheet";
+import { UNKNOWN_OWNER } from "@/ui/components/schedule/OwnerPicker";
 import { RelativeTime } from "@/ui/components/RelativeTime";
 
 /**

@@ -14,5 +14,6 @@ export const participantDirectory: ParticipantDirectory =
   createLogtoParticipantDirectory({
     endpoint: env.LOGTO_ENDPOINT,
     tokenProvider,
+    apiResource: env.LOGTO_API_RESOURCE,
     cacheTtlMs: 60 * 60 * 1000 // 1 hour
   });

@@ -56,7 +56,7 @@ The module for buses: which coaches run, who sits in which, and who has boarded.
 _Avoid_: Transport (as a module name)
 
 **Escort**:
-A staff member who rides one coach of an event, marks who boarded it and records its passengers' transport payment. A coach may have several escorts.
+A Team member who rides one coach of an event, marks who boarded it and records its passengers' transport payment. A coach may have several escorts.
 _Avoid_: Driver, conductor, bus staff
 
 **Travel group**:
@@ -79,6 +79,14 @@ _Avoid_: Awaiting accommodation, „Очаква настаняване“, „�
 **Selected event**:
 The one event the backoffice is working on, chosen once and shared by every event-bound module until changed.
 _Avoid_: Current event, running event (that is the one happening now)
+
+**Event team**:
+The people who work on one event, added by hand from any account. Being on it grants no permission by itself; the team list shows which of our roles each member holds and marks those with none. Jurors are not on it for being jurors. In the UI: „Екип“.
+_Avoid_: Staff (that is everyone with a backoffice permission), crew, team (alone, in code and docs)
+
+**Team member**:
+One person on an Event team.
+_Avoid_: Staff member (unless they also are Staff), volunteer
 
 **Subcategory**:
 An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
@@ -141,11 +149,11 @@ Who a Schedule entry is for, one of a fixed set: students, teachers, parents, ch
 _Avoid_: Group (that is a travel group), role (that is a Logto role)
 
 **Staff**:
-Everyone who holds at least one backoffice permission, unless that permission is only `scoring:jury`. Staff see the whole Schedule, including notes, owners and tasks.
-_Avoid_: Team, crew, admin
+Everyone who holds at least one backoffice permission, unless that permission is only `scoring:jury`. Staff see the whole Schedule, including owners and tasks; its notes only Team members and whoever edits the Schedule.
+_Avoid_: Event team (that is one event's hand-picked list), crew, admin
 
 **Owner**:
-A Staff member responsible for a Schedule entry. An entry may have several.
+A Team member responsible for a Schedule entry. An entry may have several.
 _Avoid_: Responsible, host, assignee
 
 **Task**:
@@ -153,7 +161,7 @@ What one Owner does in one Schedule entry. Seen only by Staff; each Owner sees t
 _Avoid_: Note (notes belong to the entry), duty
 
 **Overlap**:
-An Owner being in two Schedule entries whose times overlap on the same date. A warning, never a block.
+An Owner being in two Schedule entries whose times overlap on the same date. A warning, never a block, shown only to whoever edits the Schedule and to the Owner under My tasks.
 _Avoid_: Conflict, double booking
 
 **Hidden entry**:

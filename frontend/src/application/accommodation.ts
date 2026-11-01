@@ -954,24 +954,25 @@ export function useDeleteBus(eventId: string) {
   });
 }
 
-/** Replace a coach's escorts (`logistics:admin`). */
+/**
+ * Replace a coach's escorts (`logistics:admin`). `grantRole` confirms giving
+ * „Придружител автобус“ to those who lack it; the team then shows the new role.
+ */
 export function useSetBusEscorts(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { busId: string; subjects: string[] }) =>
-      gateways.accommodation.setBusEscorts(eventId, vars.busId, vars.subjects),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.buses(eventId) }),
+    mutationFn: (vars: { busId: string; subjects: string[]; grantRole: boolean }) =>
+      gateways.accommodation.setBusEscorts(
+        eventId,
+        vars.busId,
+        vars.subjects,
+        vars.grantRole,
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.buses(eventId) });
+      void qc.invalidateQueries({ queryKey: qk.team(eventId) });
+    },
     onError: reportMutationError,
-  });
-}
-
-/** Accounts that can escort a coach (`logistics:admin`). */
-export function useEscortCandidates(enabled = true) {
-  return useQuery({
-    queryKey: qk.escortCandidates,
-    queryFn: () => gateways.accommodation.listEscortCandidates(),
-    staleTime: 5 * 60_000,
-    enabled,
   });
 }
 

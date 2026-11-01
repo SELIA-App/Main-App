@@ -168,18 +168,15 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         api.events[":eventId"].buses[":busId"].$delete({ param: { eventId, busId } }),
       );
     },
-    async setBusEscorts(eventId, busId, subjects) {
+    async setBusEscorts(eventId, busId, subjects, grantRole) {
       return (
         await unwrap(
           api.events[":eventId"].buses[":busId"].escorts.$put({
             param: { eventId, busId },
-            json: { subjects },
+            json: { subjects, grantRole },
           }),
         )
       ).bus;
-    },
-    async listEscortCandidates() {
-      return (await unwrap(api["escort-candidates"].$get())).candidates;
     },
     async assignBus(eventId, registrationId, busId) {
       await unwrap(

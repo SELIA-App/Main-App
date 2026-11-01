@@ -4,16 +4,16 @@ import {
 } from "../../src/app/schedule/errors";
 import {
   createEntryFn,
-  setEntryOwnersFn,
+  updateEntryFn,
   withdrawEntryFn,
 } from "../../src/app/schedule/entryFns";
 import { getScheduleFn, updateScheduleFn } from "../../src/app/schedule/scheduleFns";
-import { getMyTasksFn, getWorkloadFn } from "../../src/app/schedule/taskFns";
+import { getMyTasksFn } from "../../src/app/schedule/taskFns";
 import {
   createScheduleWorld,
   EVENT_ID,
   fakeClock,
-  fakeStaffDirectory,
+  fakeNameDirectory,
   jurorPrincipal,
   plainPrincipal,
   staffPrincipal,
@@ -27,6 +27,7 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
@@ -36,7 +37,7 @@ const body = (input: Record<string, unknown>) =>
 const STAFF = ["user-1", "staff-2", "staff-3"];
 
 function setup(clockStart = "2026-10-01T08:00:00Z") {
-  const world = createScheduleWorld({ staff: STAFF, clock: fakeClock(clockStart) });
+  const world = createScheduleWorld({ team: STAFF, clock: fakeClock(clockStart) });
   const { dependencies } = world;
   const add = async (input: Record<string, unknown>) =>
     createEntryFn({ eventId: EVENT_ID, actor: "staff-1", input: body(input) }, dependencies);
@@ -45,7 +46,7 @@ function setup(clockStart = "2026-10-01T08:00:00Z") {
     entry: { id: string; updatedAt: Date },
     owners: { subject: string; task: string }[],
   ) =>
-    setEntryOwnersFn(
+    updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",
@@ -96,7 +97,7 @@ describe("Owner names and overlaps in the projection", () => {
       { eventId: EVENT_ID, principal: staffPrincipal },
       {
         ...dependencies,
-        participantDirectory: fakeStaffDirectory(["user-1"]),
+        participantDirectory: fakeNameDirectory(["user-1"]),
       },
     );
     expect(ownersOf(view, "A")[0]).toMatchObject({
@@ -289,102 +290,5 @@ describe("my tasks", () => {
     expect(
       await getMyTasksFn({ eventId: EVENT_ID, principal: staffPrincipal }, dependencies),
     ).toEqual({ days: [] });
-  });
-});
-
-describe("workload", () => {
-  test("overlapping and touching entries merge; shared time counts once", async () => {
-    const { add, own, dependencies } = setup();
-    const a = await add({ title: "A", startTime: "10:00", endTime: "11:00" });
-    const b = await add({ title: "B", startTime: "10:30", endTime: "12:00" });
-    const c = await add({ title: "C", startTime: "12:00", endTime: "13:00" });
-    const apart = await add({ title: "D", startTime: "15:00", endTime: "16:00" });
-    for (const entry of [a, b, c, apart]) {
-      await own(entry, [{ subject: "user-1", task: "" }]);
-    }
-    const result = await getWorkloadFn(
-      { eventId: EVENT_ID, principal: staffPrincipal },
-      dependencies,
-    );
-    expect(result.owners).toEqual([
-      {
-        subject: "user-1",
-        name: "Име user-1",
-        totalMinutes: 240,
-        days: [
-          {
-            date: DATE,
-            totalMinutes: 240,
-            intervals: [
-              { start: "10:00", end: "13:00", entryIds: [a.id, b.id, c.id] },
-              { start: "15:00", end: "16:00", entryIds: [apart.id] },
-            ],
-          },
-        ],
-      },
-    ]);
-  });
-
-  test("owners are sorted by name, and each one's own time is separate", async () => {
-    const { add, own, dependencies } = setup();
-    const a = await add({ title: "A", startTime: "10:00", endTime: "11:00" });
-    await own(a, [
-      { subject: "user-1", task: "" },
-      { subject: "staff-2", task: "" },
-    ]);
-    const result = await getWorkloadFn(
-      { eventId: EVENT_ID, principal: staffPrincipal },
-      dependencies,
-    );
-    expect(result.owners.map((o) => [o.name, o.totalMinutes])).toEqual([
-      ["Име staff-2", 60],
-      ["Име user-1", 60],
-    ]);
-  });
-
-  test("untimed, start-only and withdrawn entries are ignored; hidden ones count", async () => {
-    const { add, own, dependencies, withdraw, read } = setup();
-    const untimed = await add({ title: "Без час" });
-    const point = await add({ title: "Точка", startTime: "10:00" });
-    const gone = await add({ title: "Отпада", startTime: "11:00", endTime: "12:00" });
-    const hidden = await add({ title: "Скрит", startTime: "13:00", endTime: "14:00", hidden: true });
-    for (const entry of [untimed, point, gone, hidden]) {
-      await own(entry, [{ subject: "user-1", task: "" }]);
-    }
-    const view = await read();
-    const row = ownerOf(view, "Отпада");
-    await withdraw({ id: row.id, updatedAt: row.updatedAt });
-
-    const result = await getWorkloadFn(
-      { eventId: EVENT_ID, principal: staffPrincipal },
-      dependencies,
-    );
-    expect(result.owners[0]!.days[0]!.intervals).toEqual([
-      { start: "13:00", end: "14:00", entryIds: [hidden.id] },
-    ]);
-    expect(result.owners[0]!.totalMinutes).toBe(60);
-  });
-
-  test("the date filter narrows to one date", async () => {
-    const { add, own, dependencies } = setup();
-    const a = await add({ title: "A", startTime: "10:00", endTime: "11:00" });
-    const b = await add({ title: "B", date: "2026-10-11", startTime: "10:00", endTime: "12:00" });
-    await own(a, [{ subject: "user-1", task: "" }]);
-    await own(b, [{ subject: "user-1", task: "" }]);
-    const result = await getWorkloadFn(
-      { eventId: EVENT_ID, principal: staffPrincipal, date: "2026-10-11" },
-      dependencies,
-    );
-    expect(result.owners[0]!.days.map((d) => d.date)).toEqual(["2026-10-11"]);
-    expect(result.owners[0]!.totalMinutes).toBe(120);
-  });
-
-  test("a juror and a plain caller are refused with 403", async () => {
-    const { dependencies } = setup();
-    for (const principal of [jurorPrincipal, plainPrincipal]) {
-      await expect(
-        getWorkloadFn({ eventId: EVENT_ID, principal }, dependencies),
-      ).rejects.toBeInstanceOf(ScheduleAccessDeniedError);
-    }
   });
 });

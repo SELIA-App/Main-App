@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   createEntryFn,
   setEntryHiddenFn,
-  setEntryOwnersFn,
   updateEntryFn,
   setDayHiddenFn,
   withdrawEntryFn,
@@ -32,6 +31,7 @@ function setup() {
           audiences: [],
           description: "",
           notes: "",
+          owners: [],
           links: [],
           hidden: false,
           ...input,
@@ -105,7 +105,7 @@ describe("schedule marks", () => {
     clock.advance(30 * MINUTE);
     const withNotes = await edit(entry, { notes: "Да се провери микрофона" });
     expect((await read(entry.id)).mark).toBe("new");
-    await setEntryOwnersFn(
+    await updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",

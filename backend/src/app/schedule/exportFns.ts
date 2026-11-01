@@ -1,6 +1,7 @@
 import {
   isStaff,
   type EventRepository,
+  type EventTeamRepository,
   type Principal,
   type ScheduleAudience,
   type ScheduleEntry,
@@ -11,7 +12,8 @@ import type { ExportDefinition } from "../export/export-definition";
 import { ScheduleAccessDeniedError, ScheduleEventNotFoundError } from "./errors";
 import { trimTime, dayLabel, compareSlots } from "./projection";
 import { loadScheduleSnapshot, type ScheduleSnapshotSource } from "./snapshot";
-import { staffNameMap, type StaffDirectory } from "./staffFns";
+import { personNameMap, type NameDirectory } from "../shared/personNames";
+import { seesScheduleNotes } from "./scheduleFns";
 
 /**
  * The Excel export of the whole Schedule for the event's Staff: every entry,
@@ -21,7 +23,8 @@ import { staffNameMap, type StaffDirectory } from "./staffFns";
 
 export interface ScheduleExportDependencies extends ScheduleSnapshotSource {
   eventRepository: EventRepository;
-  participantDirectory: StaffDirectory;
+  participantDirectory: NameDirectory;
+  eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
 }
 
 export interface ScheduleExportRow {
@@ -79,7 +82,10 @@ function audienceText(audiences: ScheduleEntry["audiences"]): string {
   return audiences.map((a) => AUDIENCE_LABELS[a]).join(", ");
 }
 
-/** Builds the workbook of the event's Schedule; 403 for anyone who is not Staff. */
+/**
+ * Builds the workbook of the event's Schedule; 403 for anyone who is not
+ * Staff. The notes column is only for those who see the notes.
+ */
 export async function exportScheduleFn(
   payload: { eventId: string; principal: Principal },
   dependencies: ScheduleExportDependencies,
@@ -101,7 +107,10 @@ export async function exportScheduleFn(
   }
   const names =
     snapshot.owners.length > 0
-      ? await staffNameMap(dependencies.participantDirectory)
+      ? await personNameMap(
+          dependencies.participantDirectory,
+          snapshot.owners.map((owner) => owner.ownerSubject),
+        )
       : new Map<string, string | null>();
 
   const sorted = [...snapshot.entries].sort(
@@ -129,7 +138,14 @@ export async function exportScheduleFn(
     withdrawn: entry.withdrawnAt ? YES : NO,
   }));
 
-  const buffer = await generateExcelWorkbook(scheduleExportDefinition, rows);
+  const notes = await seesScheduleNotes(payload.principal, event.id, dependencies);
+  const definition = notes
+    ? scheduleExportDefinition
+    : {
+        ...scheduleExportDefinition,
+        columns: scheduleExportDefinition.columns.filter((c) => c.id !== "notes"),
+      };
+  const buffer = await generateExcelWorkbook(definition, rows);
   return {
     buffer,
     filename: `programa-${event.slug || event.id}.xlsx`,

@@ -1,6 +1,6 @@
 import { createInMemoryScheduleCache } from "../../src/infrastructure/cache/in-memory-schedule-cache";
 import type { ScheduleDependencies } from "../../src/app/schedule/scheduleFns";
-import type { StaffDirectory } from "../../src/app/schedule/staffFns";
+import type { NameDirectory } from "../../src/app/shared/personNames";
 import type {
   Event,
   ParticipantProfile,
@@ -60,11 +60,12 @@ export function createScheduleWorld(
   options: {
     event?: Event;
     clock?: ReturnType<typeof fakeClock>;
-    /** Logto subjects the fake directory reports as Staff (default: `staff-1`). */
-    staff?: string[];
+    /** The event's Team members, the only accounts the fake directory knows (default: `staff-1`). */
+    team?: string[];
   } = {},
 ) {
   const clock = options.clock ?? fakeClock();
+  const team = options.team ?? ["staff-1"];
   const event = options.event ?? makeEvent();
   let schedule: Schedule | null = null;
   const locations: ScheduleLocation[] = [];
@@ -168,9 +169,18 @@ export function createScheduleWorld(
       listByEntry: async (entryId: string) =>
         changes.filter((c) => c.entryId === entryId),
     },
-    participantDirectory: fakeStaffDirectory(options.staff ?? ["staff-1"]),
+    participantDirectory: fakeNameDirectory(team),
+    eventTeamRepository: {
+      listByEvent: async (eventId: string) =>
+        team.map((memberSubject) => ({
+          eventId,
+          memberSubject,
+          addedBy: "staff-1",
+          createdAt: new Date(0),
+        })),
+    },
     scheduleCache,
-  } as unknown as ScheduleDependencies & { participantDirectory: StaffDirectory };
+  } as unknown as ScheduleDependencies & { participantDirectory: NameDirectory };
 
   // The fakes hand out their stored rows, so a cached snapshot would go stale
   // silently. Every write therefore clears the cache, as the HTTP layer does.
@@ -194,22 +204,22 @@ export function createScheduleWorld(
   return { dependencies, clock, event, entries, locations };
 }
 
-/** A directory whose Staff are the given subjects; records the scopes it was asked for. */
-export function fakeStaffDirectory(subjects: string[]) {
-  const asked: string[][] = [];
-  const directory: StaffDirectory & { asked: string[][] } = {
-    asked,
-    listByAnyScope: async (scopeNames: readonly string[]) => {
-      asked.push([...scopeNames]);
-      return subjects.map(
-        (id) =>
-          ({
+/** A directory that knows only the given subjects; records each profile lookup. */
+export function fakeNameDirectory(subjects: string[]) {
+  const looked: string[] = [];
+  const directory: NameDirectory & { looked: string[] } = {
+    looked,
+    ensureAllIds: async () => {},
+    findById: async (id: string) => {
+      looked.push(id);
+      return subjects.includes(id)
+        ? ({
             id,
             name: `Име ${id}`,
             email: `${id}@example.test`,
             username: id,
-          }) as unknown as ParticipantProfile,
-      );
+          } as unknown as ParticipantProfile)
+        : null;
     },
   };
   return directory;

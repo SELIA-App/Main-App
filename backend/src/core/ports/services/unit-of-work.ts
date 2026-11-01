@@ -33,6 +33,7 @@ import type {
   ScheduleLocationRepository,
   ScheduleRepository,
 } from "../repositories/schedule-repository";
+import type { EventTeamRepository } from "../repositories/event-team-repository";
 import type { TransactionOptions } from "./database-service";
 
 /**
@@ -78,6 +79,7 @@ export interface TransactionScope {
   scheduleEntryRepository: ScheduleEntryRepository;
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
   scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
+  eventTeamRepository: EventTeamRepository;
 }
 
 /**

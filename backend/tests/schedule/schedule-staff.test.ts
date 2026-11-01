@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { ScheduleOwnerNotStaffError } from "../../src/app/schedule/errors";
-import { createEntryFn, setEntryOwnersFn } from "../../src/app/schedule/entryFns";
-import { listScheduleStaffFn } from "../../src/app/schedule/staffFns";
-import { STAFF_MAKING_PERMISSIONS } from "../../src/core";
-import {
-  createScheduleWorld,
-  EVENT_ID,
-  fakeStaffDirectory,
-} from "./fakes";
+import { ScheduleOwnerNotInTeamError } from "../../src/app/schedule/errors";
+import { createEntryFn, updateEntryFn } from "../../src/app/schedule/entryFns";
+import { createScheduleWorld, EVENT_ID } from "./fakes";
 
 const body = (input: Record<string, unknown>) =>
   ({
@@ -16,32 +10,15 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
   }) as never;
 
-describe("listScheduleStaffFn", () => {
-  test("asks for every staff permission except scoring:jury, sorted by name", async () => {
-    const directory = fakeStaffDirectory(["u2", "u1"]);
-    const staff = await listScheduleStaffFn({ participantDirectory: directory });
-
-    expect(directory.asked).toEqual([[...STAFF_MAKING_PERMISSIONS]]);
-    expect(directory.asked[0]).not.toContain("scoring:jury");
-    expect(directory.asked[0]).not.toContain("service:read-scores");
-    expect(staff.map((s) => s.subject)).toEqual(["u1", "u2"]);
-    expect(staff[0]).toEqual({
-      subject: "u1",
-      name: "Име u1",
-      email: "u1@example.test",
-      username: "u1",
-    });
-  });
-});
-
-describe("Owners must be Staff", () => {
-  async function entryWorld(staff = ["staff-1"]) {
-    const world = createScheduleWorld({ staff });
+describe("Owners must be on the event's team", () => {
+  async function entryWorld(team = ["staff-1"]) {
+    const world = createScheduleWorld({ team });
     const entry = await createEntryFn(
       { eventId: EVENT_ID, actor: "staff-1", input: body({}) },
       world.dependencies,
@@ -49,9 +26,9 @@ describe("Owners must be Staff", () => {
     return { ...world, entry };
   }
 
-  test("an Owner who is Staff is accepted", async () => {
+  test("a Team member is accepted as an Owner", async () => {
     const { dependencies, entry } = await entryWorld();
-    const updated = await setEntryOwnersFn(
+    const updated = await updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",
@@ -68,9 +45,9 @@ describe("Owners must be Staff", () => {
     ]);
   });
 
-  test("a subject that is not Staff is refused in Bulgarian, with a 400", async () => {
+  test("an account not on the team is refused in Bulgarian, with a 400", async () => {
     const { dependencies, entry } = await entryWorld();
-    const attempt = setEntryOwnersFn(
+    const attempt = updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",
@@ -86,29 +63,136 @@ describe("Owners must be Staff", () => {
       dependencies,
     );
     const error = await attempt.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ScheduleOwnerNotStaffError);
-    expect((error as ScheduleOwnerNotStaffError).status).toBe(400);
-    expect((error as ScheduleOwnerNotStaffError).message).toBe(
+    expect(error).toBeInstanceOf(ScheduleOwnerNotInTeamError);
+    expect((error as ScheduleOwnerNotInTeamError).status).toBe(400);
+    expect((error as ScheduleOwnerNotInTeamError).message).toBe(
       "Отговорникът трябва да е от екипа",
     );
   });
 
-  test("clearing the Owners checks no Owner against the Staff list", async () => {
-    const { dependencies, entry } = await entryWorld();
-    const directory = dependencies.participantDirectory as ReturnType<
-      typeof fakeStaffDirectory
-    >;
-    const before = directory.asked.length;
-    await setEntryOwnersFn(
+  test("an Owner who is not Staff is accepted when on the team", async () => {
+    const { dependencies, entry } = await entryWorld(["staff-1", "volunteer-1"]);
+    const updated = await updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",
         entryId: entry.id,
-        input: { expectedUpdatedAt: entry.updatedAt, owners: [] },
+        input: {
+          expectedUpdatedAt: entry.updatedAt,
+          owners: [{ subject: "volunteer-1", task: "" }],
+        },
       },
       dependencies,
     );
-    // The one lookup names whoever wrote the entry last; no Owner check runs.
-    expect(directory.asked.length - before).toBe(1);
+    expect(updated.owners?.map((o) => o.name)).toEqual(["Име volunteer-1"]);
+  });
+
+  test("Owners chosen on a new entry are saved with it", async () => {
+    const { dependencies } = createScheduleWorld({ team: ["staff-1", "volunteer-1"] });
+    const entry = await createEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        input: body({
+          owners: [
+            { subject: "volunteer-1", task: "Посреща" },
+            { subject: "staff-1", task: "" },
+          ],
+        }),
+      },
+      dependencies,
+    );
+    expect(entry.owners?.map((o) => [o.subject, o.task])).toEqual([
+      ["volunteer-1", "Посреща"],
+      ["staff-1", ""],
+    ]);
+  });
+
+  test("a new entry with an Owner not on the team is refused", async () => {
+    const { dependencies } = createScheduleWorld({ team: ["staff-1"] });
+    const attempt = createEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        input: body({ owners: [{ subject: "juror-1", task: "" }] }),
+      },
+      dependencies,
+    );
+    await expect(attempt).rejects.toThrow(ScheduleOwnerNotInTeamError);
+  });
+
+  test("an Owner who has left the team may stay, but cannot be added again", async () => {
+    const team = ["staff-1", "volunteer-1"];
+    const { dependencies } = createScheduleWorld({ team });
+    const entry = await createEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        input: body({ owners: [{ subject: "volunteer-1", task: "" }] }),
+      },
+      dependencies,
+    );
+    team.splice(team.indexOf("volunteer-1"), 1);
+    const edited = await updateEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        entryId: entry.id,
+        input: {
+          expectedUpdatedAt: entry.updatedAt,
+          title: "Ново заглавие",
+          owners: [
+            { subject: "volunteer-1", task: "Остава" },
+            { subject: "staff-1", task: "" },
+          ],
+        },
+      },
+      dependencies,
+    );
+    expect(edited.title).toBe("Ново заглавие");
+    expect(edited.owners?.map((o) => o.subject)).toEqual(["volunteer-1", "staff-1"]);
+
+    const cleared = await updateEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        entryId: entry.id,
+        input: { expectedUpdatedAt: edited.updatedAt, owners: [] },
+      },
+      dependencies,
+    );
+    await expect(
+      updateEntryFn(
+        {
+          eventId: EVENT_ID,
+          actor: "staff-1",
+          entryId: entry.id,
+          input: {
+            expectedUpdatedAt: cleared.updatedAt,
+            owners: [{ subject: "volunteer-1", task: "" }],
+          },
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(ScheduleOwnerNotInTeamError);
+  });
+
+  test("saving the same Owners again does not touch the entry", async () => {
+    const { dependencies } = createScheduleWorld({ team: ["staff-1"] });
+    const owners = [{ subject: "staff-1", task: "Води" }];
+    const entry = await createEntryFn(
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ owners }) },
+      dependencies,
+    );
+    const again = await updateEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        entryId: entry.id,
+        input: { expectedUpdatedAt: entry.updatedAt, owners },
+      },
+      dependencies,
+    );
+    expect(again.updatedAt).toEqual(entry.updatedAt);
   });
 });

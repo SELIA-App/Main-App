@@ -5,30 +5,20 @@ import {
   type ScheduleOverlapRef,
   type ScheduleTaskDay,
   type ScheduleTaskEntry,
-  type ScheduleWorkload,
 } from "../../core";
 import { sofiaDateOf } from "./dates";
 import {
   ScheduleAccessDeniedError,
   ScheduleEventNotFoundError,
 } from "./errors";
-import {
-  intervalOf,
-  mergeIntervals,
-  overlapsFor,
-  placementsByOwner,
-  toClock,
-  type Interval,
-} from "./intervals";
+import { overlapsFor, placementsByOwner } from "./intervals";
 import type { ScheduleDependencies } from "./scheduleFns";
 import { compareSlots, dayLabel, trimTime } from "./projection";
 import { loadScheduleSnapshot } from "./snapshot";
-import { staffNameMap } from "./staffFns";
 
 /**
- * The Staff tools: "Моите задачи" (the caller's own entries) and the workload
- * (busy time per Owner). Both are Staff only and read the Schedule without
- * creating it.
+ * "Моите задачи": the caller's own entries. Staff only; reads the Schedule
+ * without creating it.
  */
 
 type TaskDependencies = Pick<
@@ -124,67 +114,4 @@ export async function getMyTasksFn(
     }
   }
   return { days };
-}
-
-/**
- * Busy time per Owner. An Owner's timed, live entries on each date merge into
- * blocks (overlapping or touching ones together), so shared time counts once.
- * Untimed, start-only and withdrawn entries are left out; hidden ones are not.
- * Owners are sorted by name; `date` narrows the result to one date.
- */
-export async function getWorkloadFn(
-  payload: { eventId: string; principal: Principal; date?: string },
-  dependencies: TaskDependencies,
-): Promise<ScheduleWorkload> {
-  requireStaff(payload.principal);
-  const { entries, owners } = await loadSchedule(payload.eventId, dependencies);
-  const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
-
-  const busy = new Map<string, Map<string, { id: string; interval: Interval }[]>>();
-  for (const owner of owners) {
-    const entry = entriesById.get(owner.entryId);
-    if (!entry || entry.withdrawnAt || !entry.endTime) continue;
-    if (payload.date && entry.date !== payload.date) continue;
-    const interval = intervalOf(entry.startTime, entry.endTime);
-    if (!interval) continue;
-    const days = busy.get(owner.ownerSubject) ?? new Map();
-    days.set(entry.date, [
-      ...(days.get(entry.date) ?? []),
-      { id: entry.id, interval },
-    ]);
-    busy.set(owner.ownerSubject, days);
-  }
-
-  const names =
-    busy.size > 0
-      ? await staffNameMap(dependencies.participantDirectory)
-      : new Map<string, string | null>();
-
-  const result = [...busy].map(([subject, days]) => {
-    const dayViews = [...days]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, items]) => {
-        const blocks = mergeIntervals(items);
-        return {
-          date,
-          totalMinutes: blocks.reduce((sum, b) => sum + b.end - b.start, 0),
-          intervals: blocks.map((b) => ({
-            start: toClock(b.start),
-            end: toClock(b.end),
-            entryIds: b.ids,
-          })),
-        };
-      });
-    return {
-      subject,
-      name: names.get(subject) ?? null,
-      totalMinutes: dayViews.reduce((sum, d) => sum + d.totalMinutes, 0),
-      days: dayViews,
-    };
-  });
-
-  result.sort((a, b) =>
-    (a.name ?? a.subject).localeCompare(b.name ?? b.subject, "bg"),
-  );
-  return { owners: result };
 }

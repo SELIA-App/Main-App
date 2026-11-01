@@ -47,6 +47,7 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
@@ -216,6 +217,45 @@ describe("projection per reader", () => {
     );
     expect(view.staff).toBe(true);
     expect(view.canEdit).toBe(false);
+  });
+
+  test("the notes are for the event's team and whoever edits the Schedule", async () => {
+    const notesFor = async (team: string[], scopes: string[]) => {
+      const world = createScheduleWorld({ team });
+      await createEntryFn(
+        { eventId: EVENT_ID, actor: "staff-1", input: body({ notes: "бележка" }) },
+        world.dependencies,
+      );
+      const view = await getScheduleFn(
+        { eventId: EVENT_ID, principal: principal(...scopes) },
+        world.dependencies,
+      );
+      return view.days[0]!.entries[0]!.notes;
+    };
+    // The caller is `user-1`.
+    expect(await notesFor(["staff-1"], ["accommodation:rooms"])).toBeUndefined();
+    expect(await notesFor(["staff-1", "user-1"], ["accommodation:rooms"])).toBe("бележка");
+    expect(await notesFor(["staff-1"], ["schedule:admin"])).toBe("бележка");
+  });
+
+  test("only whoever edits the Schedule sees Overlaps", async () => {
+    const world = createScheduleWorld({ team: ["staff-1"] });
+    const owned = (title: string, startTime: string, endTime: string) =>
+      createEntryFn(
+        {
+          eventId: EVENT_ID,
+          actor: "staff-1",
+          input: body({ title, startTime, endTime, owners: [{ subject: "staff-1", task: "" }] }),
+        },
+        world.dependencies,
+      );
+    const a = await owned("A", "10:00", "11:00");
+    await owned("B", "10:30", "11:30");
+    const overlapsAs = async (p: ReturnType<typeof principal>) =>
+      (await getScheduleFn({ eventId: EVENT_ID, principal: p }, world.dependencies))
+        .days[0]!.entries.find((e) => e.title === "B")!.owners![0]!.overlapsWith;
+    expect(await overlapsAs(staffPrincipal)).toEqual([a.id]);
+    expect(await overlapsAs(principal("accommodation:rooms"))).toEqual([]);
   });
 
   test("a juror sees non-hidden entries for the jury or everyone, without staff fields", async () => {

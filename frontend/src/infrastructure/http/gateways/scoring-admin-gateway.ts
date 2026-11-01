@@ -6,6 +6,9 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
     async listJudges() {
       return (await unwrap(api.judges.$get())).judges;
     },
+    async createJudge(input) {
+      return (await unwrap(api.judges.$post({ json: input }))).credentials;
+    },
 
     async listJury(eventId) {
       return (

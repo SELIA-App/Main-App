@@ -38,6 +38,18 @@ export interface DirectoryAccount extends ParticipantProfile {
   hasRole: boolean;
 }
 
+/**
+ * One of our roles: a Logto User role that carries at least one permission of
+ * the registration API resource, with the accounts holding it.
+ */
+export interface DirectoryRole {
+  id: string;
+  name: string;
+  /** Only the permissions of our API resource. */
+  permissions: string[];
+  subjects: string[];
+}
+
 export interface PatchParticipantProfileFields {
   givenName?: string | undefined;
   middleName?: string | undefined;
@@ -50,6 +62,15 @@ export interface PatchParticipantProfileFields {
 export interface ExactParticipantIdentifier {
   email?: string | undefined;
   phone?: string | undefined;
+}
+
+/** A new account that signs in with a password (a Team member or a juror). */
+export interface CreateSignInAccountInput {
+  email: string;
+  phone: string;
+  givenName: string;
+  familyName: string;
+  password: string;
 }
 
 export interface CreateParticipantAccountInput {
@@ -78,6 +99,12 @@ export interface ParticipantDirectory {
    * `listByScope` per scope).
    */
   listByAnyScope(scopeNames: readonly string[]): Promise<ParticipantProfile[]>;
+  /** Our roles (see `DirectoryRole`), each with the accounts holding it. */
+  listRoles(): Promise<DirectoryRole[]>;
+  /** Gives the account one more role; the roles it already has are kept. */
+  assignRole(subject: string, roleId: string): Promise<void>;
+  /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
+  searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
   /** Every Logto user account, with creation time and whether it holds any user role. */
   listAccounts(): Promise<DirectoryAccount[]>;
   /**
@@ -87,6 +114,15 @@ export interface ParticipantDirectory {
   lookupByExactIdentifier(
     query: ExactParticipantIdentifier,
   ): Promise<ParticipantProfile | null>;
+  /** Every account whose e-mail or phone equals one of the given values exactly. */
+  findByIdentifiers(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile[]>;
+  /**
+   * Creates an account that signs in with `password`. Never reuses an
+   * existing one: a taken e-mail or phone is an `InvalidDirectoryInputError`.
+   */
+  createSignInAccount(input: CreateSignInAccountInput): Promise<ParticipantProfile>;
   /**
    * Creates a sign-in account for a participant registered at a desk (staff
    * never change the e-mail or phone afterwards). When Logto already has the

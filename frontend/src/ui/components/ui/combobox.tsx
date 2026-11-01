@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Check, ChevronDown, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,8 @@ export function Combobox({
   disabled,
   className,
   popoverClassName,
-  id
+  id,
+  footer
 }: {
   options: ComboboxOption[];
   value?: string;
@@ -50,6 +51,8 @@ export function Combobox({
   popoverClassName?: string;
   /** Put on the trigger, so a `<Label htmlFor>` can point at it. */
   id?: string;
+  /** Under the list, e.g. an action for when the search finds nobody; gets the search text. */
+  footer?: (search: string, close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -90,6 +93,7 @@ export function Combobox({
             onChange(v);
             setOpen(false);
           }}
+          footer={footer && (search => footer(search, () => setOpen(false)))}
         />
       </PopoverContent>
     </Popover>
@@ -106,13 +110,15 @@ function ComboboxPanel({
   value,
   searchPlaceholder,
   emptyText,
-  onSelect
+  onSelect,
+  footer
 }: {
   options: ComboboxOption[];
   value?: string;
   searchPlaceholder: string;
   emptyText: string;
   onSelect: (value: string) => void;
+  footer?: (search: string) => ReactNode;
 }) {
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -252,6 +258,7 @@ function ComboboxPanel({
           </div>
         )}
       </div>
+      {footer && <div className='border-t p-1'>{footer(search)}</div>}
     </div>
   );
 }

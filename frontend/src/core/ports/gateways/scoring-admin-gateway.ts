@@ -6,9 +6,11 @@ import type {
   ImportAutomaticScoresResult,
   Judge,
   JuryAssignmentDto,
+  NewAccountInput,
   ParticipantGroupDto,
   PhaseDto,
   ScoreCriterion,
+  SignInCredentials,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
 } from "../../entities";
@@ -17,6 +19,8 @@ import type {
 export interface ScoringAdminGateway {
   /** Users eligible to be assigned as jury (Logto role grants scoring:jury). */
   listJudges(): Promise<Judge[]>;
+  /** `POST /judges`: a new account with the juror's role. */
+  createJudge(input: NewAccountInput): Promise<SignInCredentials>;
 
   listJury(eventId: string): Promise<JuryAssignmentDto[]>;
   assignJury(

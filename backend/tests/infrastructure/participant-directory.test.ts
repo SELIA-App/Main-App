@@ -202,3 +202,145 @@ describe("Logto participant directory profile cache", () => {
     );
   });
 });
+
+describe("Logto participant directory roles", () => {
+  const user = (id: string) => ({
+    id,
+    username: null,
+    primaryEmail: null,
+    primaryPhone: null,
+    name: id,
+    avatar: null,
+  });
+
+  function serve(posted: { url: string; body: unknown }[] = []) {
+    globalThis.fetch = mock(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "POST") {
+        posted.push({ url, body: JSON.parse(String(init.body)) });
+        return new Response(null, { status: 201 });
+      }
+      const path = new URL(url).pathname;
+      if (path === "/api/roles") {
+        return Response.json([
+          { id: "r1", name: "Админ програма", type: "User" },
+          { id: "r2", name: "Чужда", type: "User" },
+          { id: "r3", name: "Service consumer", type: "MachineToMachine" },
+        ]);
+      }
+      if (path === "/api/roles/r1/scopes") {
+        return Response.json([
+          { id: "s1", name: "schedule:admin", resource: { indicator: "https://api.ours" } },
+          { id: "s2", name: "other:thing", resource: { indicator: "https://api.other" } },
+        ]);
+      }
+      if (path === "/api/roles/r2/scopes") {
+        return Response.json([
+          { id: "s3", name: "schedule:admin", resource: { indicator: "https://api.other" } },
+        ]);
+      }
+      if (path === "/api/roles/r3/scopes") return Response.json([]);
+      if (path === "/api/roles/r1/users") return Response.json([user("u1")]);
+      if (path === "/api/roles/r2/users") return Response.json([user("u2")]);
+      return new Response("unexpected", { status: 500 });
+    }) as unknown as typeof fetch;
+  }
+
+  const directory = () =>
+    createLogtoParticipantDirectory({
+      endpoint: "https://logto.example.com",
+      tokenProvider: { getToken: async () => "token" },
+      apiResource: "https://api.ours",
+      cacheTtlMs: 60_000,
+    });
+
+  test("lists only User roles with permissions of our API resource", async () => {
+    serve();
+    expect(await directory().listRoles()).toEqual([
+      { id: "r1", name: "Админ програма", permissions: ["schedule:admin"], subjects: ["u1"] },
+    ]);
+  });
+
+  test("a same-named permission of another resource does not make someone Staff", async () => {
+    serve();
+    const users = await directory().listByAnyScope(["schedule:admin"]);
+    expect(users.map((u) => u.id)).toEqual(["u1"]);
+  });
+
+  test("assigns a role by id", async () => {
+    const posted: { url: string; body: unknown }[] = [];
+    serve(posted);
+    await directory().assignRole("u2", "r1");
+    expect(posted).toEqual([
+      { url: "https://logto.example.com/api/users/u2/roles", body: { roleIds: ["r1"] } },
+    ]);
+  });
+});
+
+describe("Logto participant directory sign-in accounts", () => {
+  const directory = () =>
+    createLogtoParticipantDirectory({
+      endpoint: "https://logto.example.com",
+      tokenProvider: { getToken: async () => "token" },
+      cacheTtlMs: 60_000,
+    });
+
+  test("creates the account with the password, names and normalised phone", async () => {
+    let sent: Record<string, unknown> | undefined;
+    globalThis.fetch = mock(async (_input, init) => {
+      sent = JSON.parse(String(init?.body));
+      return Response.json({
+        id: "new-1",
+        username: null,
+        primaryEmail: "ana@example.com",
+        primaryPhone: "359888123456",
+        name: "Ана Петрова",
+        profile: { givenName: "Ана", familyName: "Петрова" },
+      });
+    }) as unknown as typeof fetch;
+
+    const profile = await directory().createSignInAccount({
+      email: " Ana@Example.com ",
+      phone: "0888 123 456",
+      givenName: " Ана ",
+      familyName: "Петрова",
+      password: "Ab3_cdefghkm",
+    });
+    expect(sent).toEqual({
+      primaryEmail: "ana@example.com",
+      primaryPhone: "359888123456",
+      password: "Ab3_cdefghkm",
+      name: "Ана Петрова",
+      profile: { givenName: "Ана", familyName: "Петрова" },
+    });
+    expect(profile.id).toBe("new-1");
+  });
+
+  test("a taken e-mail or phone is refused, never reused", async () => {
+    globalThis.fetch = mock(async () => new Response("{}", { status: 422 })) as unknown as typeof fetch;
+    await expect(
+      directory().createSignInAccount({
+        email: "ana@example.com",
+        phone: "0888123456",
+        givenName: "Ана",
+        familyName: "Петрова",
+        password: "Ab3_cdefghkm",
+      }),
+    ).rejects.toThrow("Вече има профил с този имейл или телефон");
+  });
+
+  test("finds every account holding the e-mail or the phone", async () => {
+    globalThis.fetch = mock(async (input) => {
+      const url = new URL(String(input));
+      const user = url.searchParams.has("search.primaryEmail")
+        ? { id: "a", primaryEmail: "ana@example.com", primaryPhone: null }
+        : { id: "b", primaryEmail: null, primaryPhone: "359888123456" };
+      return Response.json([{ username: null, name: null, profile: {}, ...user }]);
+    }) as unknown as typeof fetch;
+    const found = await directory().findByIdentifiers({
+      email: "ana@example.com",
+      phone: "0888123456",
+    });
+    expect(found.map((p) => p.id)).toEqual(["a", "b"]);
+  });
+});

@@ -31,6 +31,8 @@ export * from "./entities/logto-phone";
 export * from "./entities/logto-notification";
 export * from "./entities/substitution";
 export * from "./entities/schedule";
+export * from "./entities/event-team";
+export * from "./entities/sign-in-account";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -70,6 +72,7 @@ export * from "./ports/repositories/participant-group-repository";
 export * from "./ports/repositories/accommodation-repository";
 export * from "./ports/repositories/audit-log-repository";
 export * from "./ports/repositories/schedule-repository";
+export * from "./ports/repositories/event-team-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

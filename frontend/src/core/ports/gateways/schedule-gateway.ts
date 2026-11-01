@@ -8,9 +8,6 @@ import type {
   ScheduleLocationUsage,
   ScheduleMoveInput,
   ScheduleMyTasksDay,
-  ScheduleWorkloadOwner,
-  ScheduleOwnerInput,
-  ScheduleStaffMember,
   ScheduleView,
 } from "../../entities/schedule";
 
@@ -22,8 +19,9 @@ export interface ScheduleGateway {
     eventId: string,
     input: { visible?: boolean; timelineLocked?: boolean },
   ): Promise<void>;
+  /** The entry and its Owners in one write. */
   createEntry(eventId: string, input: ScheduleEntryInput): Promise<ScheduleEntryView>;
-  /** Carries the `updatedAt` the client last saw; a stale one is a 409. */
+  /** Carries the `updatedAt` the client last saw; a stale one is a 409. Replaces the Owners too. */
   updateEntry(
     eventId: string,
     entryId: string,
@@ -52,15 +50,6 @@ export interface ScheduleGateway {
     entryId: string,
     expectedUpdatedAt: string,
   ): Promise<void>;
-  /** `GET …/schedule/staff`: who an Owner can be (`schedule:admin`). */
-  listStaff(eventId: string): Promise<ScheduleStaffMember[]>;
-  /** `PUT …/entries/:entryId/owners`: replaces the Owners and their Tasks. */
-  setOwners(
-    eventId: string,
-    entryId: string,
-    expectedUpdatedAt: string,
-    owners: ScheduleOwnerInput[],
-  ): Promise<ScheduleEntryView>;
   /** `POST …/entries/:entryId/move`: a timeline drag; refused while locked. */
   moveEntry(
     eventId: string,
@@ -72,8 +61,6 @@ export interface ScheduleGateway {
   entryHistory(eventId: string, entryId: string): Promise<ScheduleEntryHistoryItem[]>;
   /** `GET …/schedule/my-tasks` (Staff). */
   myTasks(eventId: string): Promise<{ days: ScheduleMyTasksDay[] }>;
-  /** `GET …/schedule/workload?date=` (Staff). */
-  workload(eventId: string, date: string): Promise<{ owners: ScheduleWorkloadOwner[] }>;
   listLocations(eventId: string): Promise<ScheduleLocationUsage[]>;
   createLocation(eventId: string, name: string): Promise<void>;
   renameLocation(eventId: string, locationId: string, name: string): Promise<void>;

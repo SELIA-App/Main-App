@@ -97,9 +97,6 @@ function EntryDetails({
       {entry.description ? (
         <p className="whitespace-pre-line opacity-90">{entry.description}</p>
       ) : null}
-      {entry.notes ? (
-        <p className="whitespace-pre-line opacity-75">Бележки: {entry.notes}</p>
-      ) : null}
       {entry.links.length > 0 ? (
         <ul className="space-y-0.5 opacity-90">
           {entry.links.map((link) => (
@@ -108,6 +105,9 @@ function EntryDetails({
             </li>
           ))}
         </ul>
+      ) : null}
+      {entry.notes ? (
+        <p className="whitespace-pre-line opacity-75">Бележки: {entry.notes}</p>
       ) : null}
     </div>
   );
@@ -180,6 +180,8 @@ function TimelineEntry({
   };
 
   const heightMinutes = drawEnd(shownBlock) - shownBlock.start;
+  const overlapping =
+    overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0) ?? false;
   const range = shown.end
     ? `${toClock(shown.start)}–${toClock(shown.end)}`
     : toClock(shown.start);
@@ -209,6 +211,9 @@ function TimelineEntry({
               ? "cursor-grab touch-none active:cursor-grabbing"
               : onOpen && "cursor-pointer",
             drag && preview && "z-20 cursor-grabbing shadow-lg ring-2 ring-primary",
+            overlapping &&
+              !withdrawn &&
+              "border-warning border-l-warning bg-[color-mix(in_oklab,var(--warning)_18%,var(--card))]",
             entry.hidden && !withdrawn && "border-dashed bg-muted opacity-70",
             withdrawn && "bg-muted opacity-60",
           )}
@@ -251,7 +256,7 @@ function TimelineEntry({
             {detail && heightMinutes >= 75 ? (
               <p className="truncate text-xs text-muted-foreground">{detail}</p>
             ) : null}
-            {(overlaps ?? entry.owners?.some((o) => o.overlapsWith.length > 0)) ? (
+            {overlapping ? (
               <TriangleAlert
                 className="absolute right-1.5 top-1.5 size-4 text-warning"
                 aria-label="Застъпване на отговорник"

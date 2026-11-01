@@ -25,7 +25,7 @@ import {
 } from "../../app/scoring/juryFns";
 import { copyScoringConfigFn } from "../../app/scoring/copyScoringConfigFn";
 import { setEventCategoryCriteriaFn } from "../../app/scoring/syncCriteria";
-import { listJudgesFn } from "../../app/scoring/listJudgesFn";
+import { createJurorAccountFn, listJudgesFn } from "../../app/scoring/listJudgesFn";
 import {
   assignRegistrationToGroupFn,
   createParticipantGroupFn,
@@ -37,6 +37,7 @@ import {
   assignParticipantGroupBodySchema,
   createCriterionBodySchema,
   createJuryAssignmentBodySchema,
+  createSignInAccountBodySchema,
   createParticipantGroupBodySchema,
   createPhaseBodySchema,
   criteriaSchema,
@@ -47,6 +48,7 @@ import {
   eventSchema,
   phaseSchema,
   setCurrentPhaseBodySchema,
+  signInCredentialsSchema,
   registrationSchema,
   setCategoryCriteriaBodySchema,
   updateCriterionBodySchema,
@@ -113,6 +115,30 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             participantDirectory: dependencies.participantDirectory,
           });
           return c.json({ judges });
+        },
+      )
+
+      .post(
+        "/judges",
+        describeRoute({
+          tags: [T],
+          summary: "Make an account for a new juror",
+          description: `For a juror with no account yet: makes a Logto account (given and family name, e-mail, phone) with a generated 12-character password and gives it the juror's role (the one whose only permission is \`scoring:jury\`), so it is assignable at once. Returns the credentials once; the password is kept nowhere. 409 when the e-mail or the phone already has an account (listed in \`issues.accounts\`, two when they belong to different people), or when no such role exists. ${adminScope}`,
+          security: bearer,
+          responses: {
+            201: envelope("The credentials to hand over", "credentials", signInCredentialsSchema),
+            400: errors[400]("Invalid body, e-mail or phone"),
+            ...authErrors,
+            409: errors[409]("The e-mail or the phone already has an account, or there is no juror role"),
+          },
+        }),
+        admin,
+        validateJson(createSignInAccountBodySchema, "Невалиден профил"),
+        async (c) => {
+          const credentials = await createJurorAccountFn(c.req.valid("json"), {
+            participantDirectory: dependencies.participantDirectory,
+          });
+          return c.json({ credentials }, 201);
         },
       )
 

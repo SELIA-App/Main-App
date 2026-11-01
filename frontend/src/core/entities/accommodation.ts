@@ -145,14 +145,8 @@ export interface BusDto {
   departsAt: string | null;
   /** Logto subjects of the coach's escorts (`logistics:boarding`). */
   escortSubjects: string[];
-}
-
-/** An account that can escort a coach (holds `logistics:boarding`). */
-export interface EscortCandidateDto {
-  subject: string;
-  name: string | null;
-  email: string | null;
-  username: string | null;
+  /** The escorts with their names; only in the coach list (`GET …/buses`). */
+  escorts?: { subject: string; name: string | null }[];
 }
 
 export interface BusInput {

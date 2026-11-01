@@ -8,7 +8,6 @@ import {
   restoreEntryFn,
   setDayHiddenFn,
   setEntryHiddenFn,
-  setEntryOwnersFn,
   updateEntryFn,
   withdrawEntryFn,
 } from "../../app/schedule/entryFns";
@@ -23,8 +22,7 @@ import { exportScheduleFn } from "../../app/schedule/exportFns";
 import { getScheduleFn, updateScheduleFn } from "../../app/schedule/scheduleFns";
 import { getEntryHistoryFn } from "../../app/schedule/historyFns";
 import { getPortalScheduleFn } from "../../app/schedule/portalFns";
-import { listScheduleStaffFn } from "../../app/schedule/staffFns";
-import { getMyTasksFn, getWorkloadFn } from "../../app/schedule/taskFns";
+import { getMyTasksFn } from "../../app/schedule/taskFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   createScheduleEntryBodySchema,
@@ -44,13 +42,9 @@ import {
   scheduleLocationUsageSchema,
   scheduleMyTasksSchema,
   scheduleSchema,
-  scheduleStaffSchema,
   scheduleViewSchema,
-  scheduleWorkloadQuerySchema,
-  scheduleWorkloadSchema,
   setScheduleDayHiddenBodySchema,
   setScheduleEntryHiddenBodySchema,
-  setScheduleEntryOwnersBodySchema,
   updateScheduleBodySchema,
   updateScheduleEntryBodySchema,
   updateScheduleLocationBodySchema,
@@ -197,30 +191,6 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
     )
 
     .get(
-      "/events/:eventId/schedule/staff",
-      describeRoute({
-        tags: [T],
-        summary: "List the Staff an entry's Owner can be",
-        description: `Users whose Logto roles grant a backoffice permission other than only \`scoring:jury\`. ${adminScope}`,
-        security: bearer,
-        parameters: [eventIdParam],
-        responses: {
-          200: envelope("Staff", "staff", z.array(scheduleStaffSchema)),
-          400: errors[400]("Invalid route parameters"),
-          ...authErrors,
-        },
-      }),
-      admin,
-      validateParam(eventParams),
-      async (c) => {
-        const staff = await listScheduleStaffFn({
-          participantDirectory: dependencies.participantDirectory,
-        });
-        return c.json({ staff });
-      },
-    )
-
-    .get(
       "/events/:eventId/schedule/my-tasks",
       describeRoute({
         tags: [T],
@@ -245,36 +215,6 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         const { eventId } = c.req.valid("param");
         const result = await getMyTasksFn(
           { eventId, principal: c.get("principal") },
-          dependencies,
-        );
-        return c.json(result);
-      },
-    )
-
-    .get(
-      "/events/:eventId/schedule/workload",
-      describeRoute({
-        tags: [T],
-        summary: "Busy time per Owner",
-        description:
-          `Each Owner's merged busy intervals per date and their totals; overlapping or touching entries count once, untimed and withdrawn entries are left out, hidden ones are included. Owners sorted by name. Optional \`date\` narrows to one date. The body is \`{ owners }\` with no envelope. ${adminScope}`,
-        security: bearer,
-        parameters: [eventIdParam],
-        responses: {
-          200: jsonResponse("Busy time per Owner", scheduleWorkloadSchema),
-          400: errors[400]("Invalid route parameters or query"),
-          ...authErrors,
-          404: errors[404]("Event"),
-        },
-      }),
-      admin,
-      validateParam(eventParams),
-      validateQuery(scheduleWorkloadQuerySchema),
-      async (c) => {
-        const { eventId } = c.req.valid("param");
-        const { date } = c.req.valid("query");
-        const result = await getWorkloadFn(
-          { eventId, principal: c.get("principal"), date },
           dependencies,
         );
         return c.json(result);
@@ -315,7 +255,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Create an entry",
-        description: adminScope,
+        description: `\`owners\` (with their Tasks) are saved with the entry; each must be on the event's team (\`GET /events/:eventId/team\`), else 400 and nothing is saved. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam],
         responses: {
@@ -345,7 +285,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Edit an entry",
-        description: `Carries \`expectedUpdatedAt\`; a stale one is refused with 409. ${adminScope}`,
+        description: `Carries \`expectedUpdatedAt\`; a stale one is refused with 409. \`owners\`, when given, replace the Owners and their Tasks in the same write: someone newly made an Owner must be on the event's team (else 400 and nothing is saved), while an Owner who has left the team may stay. Changing only the Owners does not move the entry's marks. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, entryIdParam],
         responses: {
@@ -588,37 +528,6 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
           serializable,
         );
         return c.body(null, 204);
-      },
-    )
-
-    .put(
-      "/events/:eventId/schedule/entries/:entryId/owners",
-      describeRoute({
-        tags: [T],
-        summary: "Replace an entry's Owners and their Tasks",
-        description: `Not a visible change: the entry's marks do not move. Every Owner must be Staff. ${adminScope}`,
-        security: bearer,
-        parameters: [eventIdParam, entryIdParam],
-        responses: {
-          200: envelope("The entry", "entry", scheduleEntryViewSchema),
-          ...entryWriteErrors,
-          400: errors[400]("Invalid route parameters, or an Owner is not Staff"),
-        },
-      }),
-      admin,
-      validateParam(entryParams),
-      validateJson(setScheduleEntryOwnersBodySchema, "Невалидни отговорници"),
-      async (c) => {
-        const { eventId, entryId } = c.req.valid("param");
-        const entry = await unitOfWork.run(
-          (scope) =>
-            setEntryOwnersFn(
-              { eventId, entryId, actor: c.get("principal").subject, input: c.req.valid("json") },
-              { ...scope, clock, participantDirectory },
-            ),
-          serializable,
-        );
-        return c.json({ entry });
       },
     )
 

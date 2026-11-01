@@ -85,8 +85,8 @@ export class ScheduleLocationInUseError extends DomainError {
   }
 }
 
-/** An Owner must be Staff: a user whose Logto roles grant a backoffice permission other than only `scoring:jury`. */
-export class ScheduleOwnerNotStaffError extends DomainError {
+/** An Owner must be a Team member of the event (ADR 0009). */
+export class ScheduleOwnerNotInTeamError extends DomainError {
   readonly status = 400 as const;
   constructor() {
     super("Отговорникът трябва да е от екипа");

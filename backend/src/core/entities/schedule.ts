@@ -187,6 +187,21 @@ const audiencesSchema = z
   .refine((list) => new Set(list).size === list.length, "Повтаряща се група");
 const linksSchema = z.array(scheduleLinkSchema).max(SCHEDULE_LIMITS.links);
 
+/** The entry's Owners and their Tasks, in order; saved with the entry. */
+export const scheduleOwnersInputSchema = z
+  .array(
+    z.object({
+      subject: z.string().min(1),
+      task: z.string().trim().max(SCHEDULE_LIMITS.task).default(""),
+    }),
+  )
+  .max(SCHEDULE_LIMITS.owners)
+  .refine(
+    (list) => new Set(list.map((o) => o.subject)).size === list.length,
+    "Повтарящ се отговорник",
+  );
+export type ScheduleOwnersInput = z.infer<typeof scheduleOwnersInputSchema>;
+
 /** End needs a start, and comes after it. Applies when both are given. */
 function timesInOrder(value: {
   startTime?: string | null;
@@ -211,6 +226,7 @@ export const createScheduleEntryBodySchema = z
     notes: z.string().max(SCHEDULE_LIMITS.notes).default(""),
     links: linksSchema.default([]),
     hidden: z.boolean().default(false),
+    owners: scheduleOwnersInputSchema.default([]),
   })
   .refine(timesInOrder, TIME_ORDER_MESSAGE);
 export type CreateScheduleEntryBody = z.infer<
@@ -229,6 +245,8 @@ export const updateScheduleEntryBodySchema = z
     description: z.string().max(SCHEDULE_LIMITS.description).optional(),
     notes: z.string().max(SCHEDULE_LIMITS.notes).optional(),
     links: linksSchema.optional(),
+    /** Replaces the Owners when given; left out, they stay as they are. */
+    owners: scheduleOwnersInputSchema.optional(),
   })
   // Only checkable here when both ends are in the body; the use-case checks
   // the result against the stored times.
@@ -274,25 +292,6 @@ export const scheduleEntryGuardQuerySchema = z.object({
   expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 export const restoreScheduleEntryBodySchema = scheduleEntryGuardQuerySchema;
-
-export const setScheduleEntryOwnersBodySchema = z.object({
-  expectedUpdatedAt: expectedUpdatedAtSchema,
-  owners: z
-    .array(
-      z.object({
-        subject: z.string().min(1),
-        task: z.string().trim().max(SCHEDULE_LIMITS.task).default(""),
-      }),
-    )
-    .max(SCHEDULE_LIMITS.owners)
-    .refine(
-      (list) => new Set(list.map((o) => o.subject)).size === list.length,
-      "Повтарящ се отговорник",
-    ),
-});
-export type SetScheduleEntryOwnersBody = z.infer<
-  typeof setScheduleEntryOwnersBodySchema
->;
 
 export const updateScheduleBodySchema = z
   .object({
@@ -431,16 +430,7 @@ export const scheduleLocationUsageSchema = scheduleLocationSchema.extend({
 });
 export type ScheduleLocationUsage = z.infer<typeof scheduleLocationUsageSchema>;
 
-/** A person an entry's Owner can be (Staff, from the Logto directory; not stored here). */
-export const scheduleStaffSchema = z.object({
-  subject: z.string(),
-  name: z.string().nullable(),
-  email: z.string().nullable(),
-  username: z.string().nullable(),
-});
-export type ScheduleStaff = z.infer<typeof scheduleStaffSchema>;
-
-// --- Staff tools: "Моите задачи" and the workload ---------------------------
+// --- Staff tools: "Моите задачи" ---------------------------
 
 /** An entry another entry of the same Owner overlaps, as listed under "Моите задачи". */
 export const scheduleOverlapRefSchema = z.object({
@@ -481,37 +471,6 @@ export const scheduleMyTasksSchema = z.object({
   days: z.array(scheduleTaskDaySchema),
 });
 export type ScheduleMyTasks = z.infer<typeof scheduleMyTasksSchema>;
-
-/** Optional `date` filter for the workload. */
-export const scheduleWorkloadQuerySchema = z.object({
-  date: scheduleDateSchema.optional(),
-});
-
-/** A busy block of an Owner's day: overlapping or touching entries merged. */
-export const scheduleBusyIntervalSchema = z.object({
-  start: scheduleClockSchema,
-  end: scheduleClockSchema,
-  entryIds: z.array(z.uuid()),
-});
-
-export const scheduleWorkloadDaySchema = z.object({
-  date: scheduleDateSchema,
-  totalMinutes: z.number().int(),
-  intervals: z.array(scheduleBusyIntervalSchema),
-});
-
-export const scheduleWorkloadOwnerSchema = z.object({
-  subject: z.string(),
-  name: z.string().nullable(),
-  totalMinutes: z.number().int(),
-  days: z.array(scheduleWorkloadDaySchema),
-});
-
-/** `GET …/schedule/workload`: busy time per Owner, shared time counted once. */
-export const scheduleWorkloadSchema = z.object({
-  owners: z.array(scheduleWorkloadOwnerSchema),
-});
-export type ScheduleWorkload = z.infer<typeof scheduleWorkloadSchema>;
 
 /**
  * The Portal's Schedule (`GET /me/events/:eventId/schedule`): one tab per

@@ -1,21 +1,30 @@
 import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
 import {
   useAssignJury,
+  useCreateJudge,
   useJudges,
   useJuryAssignments,
   usePhases,
   useRemoveJury,
 } from "@/application/scoringAdmin";
-import type { JuryAssignmentDto } from "@/core/entities";
+import { accountDraftFrom } from "@/lib/newAccount";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
+import {
+  JuryAssignmentsTable,
+  JuryGroupingToggle,
+} from "@/ui/components/scoring/JuryAssignmentsTable";
+import { useJuryGrouping } from "@/ui/hooks/useJuryGrouping";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -44,7 +53,12 @@ export function JuryPage() {
   const assign = useAssignJury(eventId);
   const remove = useRemoveJury(eventId);
 
+  const { grouping, setGrouping } = useJuryGrouping();
+  const [toRemove, setToRemove] = useState<{ id: string; label: string } | null>(null);
   const [judge, setJudge] = useState("");
+  /** The new juror's form, started from what the search was; null when closed. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const createJudge = useCreateJudge();
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
   const [phaseId, setPhaseId] = useState(ALL);
@@ -68,11 +82,6 @@ export function JuryPage() {
       })),
     [judges.data],
   );
-
-  const categoryName = useMemo(() => {
-    const map = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
-    return (id: string) => map.get(id) ?? "—";
-  }, [categories.data]);
 
   const phaseName = useMemo(() => {
     const map = new Map(
@@ -114,19 +123,31 @@ export function JuryPage() {
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Разпределяне на жури</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-3">
+        <CardContent className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
           <Field label="Член на журито">
             <Combobox
               value={judge}
               onChange={setJudge}
-              className="w-56"
+              className="w-full"
               popoverClassName="w-80"
               placeholder={judges.isLoading ? "Зареждане…" : "Изберете жури"}
               searchPlaceholder="Търсене на член на журито…"
               options={judgeOptions}
+              emptyText="Няма такъв член на журито."
+              footer={(search, close) => (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    close();
+                    setCreating(search);
+                  }}
+                >
+                  <UserPlus /> Няма го? Създай профил
+                </Button>
+              )}
             />
           </Field>
 
@@ -138,7 +159,7 @@ export function JuryPage() {
                 setSubcategoryId(ALL);
               }}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Избери категория" />
               </SelectTrigger>
               <SelectContent>
@@ -157,7 +178,7 @@ export function JuryPage() {
               onValueChange={setSubcategoryId}
               disabled={!categoryId}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -173,7 +194,7 @@ export function JuryPage() {
 
           <Field label="Етап">
             <Select value={phaseId} onValueChange={setPhaseId}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -196,6 +217,9 @@ export function JuryPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Разпределения</CardTitle>
+          <CardAction>
+            <JuryGroupingToggle value={grouping} onChange={setGrouping} />
+          </CardAction>
         </CardHeader>
         <CardContent className="p-0">
           {assignments.isLoading ? (
@@ -205,26 +229,59 @@ export function JuryPage() {
               Все още няма разпределено жури.
             </p>
           ) : (
-            <ul className="divide-y">
-              {assignments.data!.map((a) => (
-                <AssignmentRow
-                  key={a.id}
-                  assignment={a}
-                  judgeName={judgeName(a.jurySubject)}
-                  categoryName={categoryName(a.categoryId)}
-                  phaseName={phaseName(a.phaseId)}
-                  removing={remove.isPending}
-                  onRemove={() =>
-                    remove.mutate(a.id, {
-                      onError: (e) => toast.error(errMessage(e)),
-                    })
-                  }
-                />
-              ))}
-            </ul>
+            <JuryAssignmentsTable
+              grouping={grouping}
+              assignments={assignments.data ?? []}
+              categories={categories.data ?? []}
+              judgeName={judgeName}
+              phaseName={phaseName}
+              onRemove={(id, label) => setToRemove({ id, label })}
+            />
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={toRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setToRemove(null);
+        }}
+        title="Да се премахне ли разпределението?"
+        description={toRemove ? `${toRemove.label}.` : undefined}
+        confirmLabel="Премахни"
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (!toRemove) return;
+          remove.mutate(toRemove.id, {
+            onError: (e) => toast.error(errMessage(e)),
+            onSettled: () => setToRemove(null),
+          });
+        }}
+      />
+
+      <NewAccountDialog
+        open={creating !== null}
+        onOpenChange={(open) => !open && setCreating(null)}
+        title="Нов профил за жури"
+        description="За член на журито, който още няма профил. Получава роля „Жури“ и може да бъде разпределен веднага."
+        initial={accountDraftFrom(creating ?? "")}
+        create={async (input) => {
+          const credentials = await createJudge.mutateAsync(input);
+          setJudge(credentials.subject);
+          return credentials;
+        }}
+        existingAction={(account) =>
+          judges.data?.some((j) => j.subject === account.subject)
+            ? {
+                label: "Избери него",
+                run: () => {
+                  setJudge(account.subject);
+                  setCreating(null);
+                },
+              }
+            : null
+        }
+      />
     </div>
   );
 }
@@ -237,58 +294,9 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
+    <label className="flex min-w-0 flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
       {children}
     </label>
-  );
-}
-
-function AssignmentRow({
-  assignment: a,
-  judgeName,
-  categoryName,
-  phaseName,
-  removing,
-  onRemove,
-}: {
-  assignment: JuryAssignmentDto;
-  judgeName: string;
-  categoryName: string;
-  phaseName: string;
-  removing: boolean;
-  onRemove: () => void;
-}) {
-  // Resolve the subcategory name lazily (shared cache per category).
-  const subcategories = useSubcategories(
-    a.subcategoryId ? a.categoryId : undefined,
-  );
-  const subName = a.subcategoryId
-    ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ??
-      "възрастова група")
-    : "Всички възрастови групи";
-
-  return (
-    <li className="flex items-center justify-between gap-4 px-6 py-3">
-      <div>
-        <div className="font-medium">{judgeName}</div>
-        <div className="text-xs text-muted-foreground">
-          {categoryName} · {subName} · {phaseName}
-        </div>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        disabled={removing}
-        onClick={onRemove}
-        aria-label={
-          removing
-            ? "Премахване на разпределението"
-            : "Премахни разпределението"
-        }
-      >
-        <Trash2 className="h-4 w-4 text-destructive" />
-      </Button>
-    </li>
   );
 }

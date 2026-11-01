@@ -56,6 +56,7 @@ export function createUnitOfWork(
         repositoryHost.getScheduleEntryOwnerRepository(tx),
       scheduleEntryChangeRepository:
         repositoryHost.getScheduleEntryChangeRepository(tx),
+      eventTeamRepository: repositoryHost.getEventTeamRepository(tx),
       participantPaymentRepository:
         repositoryHost.getParticipantPaymentRepository(tx),
     };

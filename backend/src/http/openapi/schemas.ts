@@ -526,14 +526,6 @@ export const exportParticipantsBodySchema = z.object({
     .optional(),
 });
 
-/** `EscortCandidate` — src/app/accommodation/escortFns.ts */
-export const escortCandidateSchema = z.object({
-  subject: z.string(),
-  name: z.string().nullable(),
-  email: z.string().nullable(),
-  username: z.string().nullable(),
-});
-
 /** Substitute participant body schema */
 export const substituteParticipantBodySchema = z.object({
   expectedBusId: z.uuid(),

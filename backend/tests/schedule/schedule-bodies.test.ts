@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   createScheduleEntryBodySchema,
   SCHEDULE_LIMITS,
-  setScheduleEntryOwnersBodySchema,
 } from "../../src/core";
 
 const valid = { date: "2026-10-10", title: "Откриване" };
@@ -15,6 +14,7 @@ describe("schedule entry body", () => {
       hidden: false,
       description: "",
       notes: "",
+      owners: [],
     });
   });
 
@@ -56,12 +56,10 @@ describe("schedule entry body", () => {
   });
 });
 
-describe("owners body", () => {
-  const base = { expectedUpdatedAt: "2026-10-01T08:00:00.000Z" };
-
+describe("owners in the entry body", () => {
   test("tasks are at most 500 chars and owners are unique", () => {
     const parse = (owners: unknown) =>
-      setScheduleEntryOwnersBodySchema.safeParse({ ...base, owners }).success;
+      createScheduleEntryBodySchema.safeParse({ ...valid, owners }).success;
     expect(parse([{ subject: "a", task: "я".repeat(500) }])).toBe(true);
     expect(parse([{ subject: "a", task: "я".repeat(501) }])).toBe(false);
     expect(parse([{ subject: "a" }, { subject: "a" }])).toBe(false);

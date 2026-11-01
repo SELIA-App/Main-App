@@ -3,14 +3,18 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   useDeleteBus,
-  useEscortCandidates,
   useEventBuses,
   useOperationalParticipants,
   useSetBusEscorts,
 } from "@/application/accommodation";
+import { useEventTeam } from "@/application/team";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
-import { TRANSPORT_ROUTE_LABELS } from "@/core/entities";
-import type { BusDto, EscortCandidateDto } from "@/core/entities/accommodation";
+import {
+  TRANSPORT_ROUTE_LABELS,
+  teamMemberName,
+  type TeamMember,
+} from "@/core/entities";
+import type { BusDto } from "@/core/entities/accommodation";
 import { formatDateTime } from "@/lib/datetime";
 import { BusFormDialog } from "@/ui/components/admin/BusFormDialog";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
@@ -42,18 +46,15 @@ import { PageTitle } from "@/ui/components/ui/typography";
 
 type BusDialogState = { open: false } | { open: true; bus: BusDto | null };
 
-const candidateName = (candidate: EscortCandidateDto) =>
-  candidate.name ?? candidate.username ?? candidate.email ?? candidate.subject;
-
 /**
  * `Автобуси` (`logistics:admin`): the event's coaches and each coach's escorts,
- * picked from the accounts holding `logistics:boarding`.
+ * picked from the event's team.
  */
 export function BusesPage() {
   const { eventId } = useOperationalEvent();
   const buses = useEventBuses(eventId);
   const view = useOperationalParticipants(eventId);
-  const candidates = useEscortCandidates();
+  const candidates = useEventTeam(eventId);
   const deleteBus = useDeleteBus(eventId);
   const [busDialog, setBusDialog] = useState<BusDialogState>({ open: false });
   const [busToDelete, setBusToDelete] = useState<BusDto | null>(null);
@@ -67,11 +68,16 @@ export function BusesPage() {
     return counts;
   }, [view.data]);
   const nameOf = useMemo(() => {
-    const names = new Map(
-      (candidates.data ?? []).map((c) => [c.subject, candidateName(c)] as const),
-    );
+    // Team members first; an escort no longer on the team is named by the coach list.
+    const names = new Map<string, string>();
+    for (const bus of buses.data ?? []) {
+      for (const escort of bus.escorts ?? []) {
+        if (escort.name) names.set(escort.subject, escort.name);
+      }
+    }
+    for (const c of candidates.data ?? []) names.set(c.subject, teamMemberName(c));
     return (subject: string) => names.get(subject) ?? subject;
-  }, [candidates.data]);
+  }, [buses.data, candidates.data]);
 
   return (
     <div className="space-y-4">
@@ -191,6 +197,7 @@ export function BusesPage() {
           bus={escortsOf}
           buses={buses.data ?? []}
           candidates={candidates.data ?? []}
+          nameOf={nameOf}
           onClose={() => setEscortsOf(null)}
         />
       ) : null}
@@ -214,22 +221,29 @@ export function BusesPage() {
   );
 }
 
-/** Pick a coach's escorts; one already on another coach is shown but locked. */
+/**
+ * Pick a coach's escorts from the event's team; one already on another coach is
+ * shown but locked, and a current escort no longer on the team can stay. Saving
+ * escorts without the role „Придружител автобус“ asks first, then gives it.
+ */
 function EscortsDialog({
   eventId,
   bus,
   buses,
   candidates,
+  nameOf,
   onClose,
 }: {
   eventId: string;
   bus: BusDto;
   buses: BusDto[];
-  candidates: EscortCandidateDto[];
+  candidates: TeamMember[];
+  nameOf: (subject: string) => string;
   onClose: () => void;
 }) {
   const setEscorts = useSetBusEscorts(eventId);
   const [selected, setSelected] = useState(() => new Set(bus.escortSubjects));
+  const [confirmGrant, setConfirmGrant] = useState(false);
   const elsewhere = new Map(
     buses
       .filter((other) => other.id !== bus.id)
@@ -237,6 +251,30 @@ function EscortsDialog({
         other.escortSubjects.map((subject) => [subject, other.name] as const),
       ),
   );
+  const bySubject = new Map(candidates.map((c) => [c.subject, c]));
+  const offTeam = bus.escortSubjects.filter((subject) => !bySubject.has(subject));
+  const withoutRole = [...selected].filter(
+    (subject) => bySubject.get(subject)?.escortRole === false,
+  );
+
+  const toggle = (subject: string, checked: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(subject);
+      else next.delete(subject);
+      return next;
+    });
+
+  const save = (grantRole: boolean) =>
+    setEscorts.mutate(
+      { busId: bus.id, subjects: [...selected], grantRole },
+      {
+        onSuccess: () => {
+          toast.success("Придружителите са записани");
+          onClose();
+        },
+      },
+    );
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -244,9 +282,10 @@ function EscortsDialog({
         <DialogHeader>
           <DialogTitle>Придружители — {bus.name}</DialogTitle>
         </DialogHeader>
-        {candidates.length === 0 ? (
+        {candidates.length === 0 && offTeam.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Няма акаунти с роля „Придружител автобус“.
+            В екипа на събитието още няма никого. Членовете се добавят от
+            „Събития“ → „Екип“.
           </p>
         ) : (
           <ul className="max-h-80 space-y-2 overflow-y-auto">
@@ -259,24 +298,35 @@ function EscortsDialog({
                       checked={selected.has(candidate.subject)}
                       disabled={otherBus !== undefined}
                       onCheckedChange={(checked) =>
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (checked) next.add(candidate.subject);
-                          else next.delete(candidate.subject);
-                          return next;
-                        })
+                        toggle(candidate.subject, checked === true)
                       }
                     />
-                    <span>{candidateName(candidate)}</span>
+                    <span>{teamMemberName(candidate)}</span>
                     {otherBus ? (
                       <span className="text-xs text-muted-foreground">
                         (в „{otherBus}“)
+                      </span>
+                    ) : !candidate.escortRole ? (
+                      <span className="text-xs text-muted-foreground">
+                        без роля „Придружител автобус“
                       </span>
                     ) : null}
                   </label>
                 </li>
               );
             })}
+            {offTeam.map((subject) => (
+              <li key={subject}>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={selected.has(subject)}
+                    onCheckedChange={(checked) => toggle(subject, checked === true)}
+                  />
+                  <span>{nameOf(subject)}</span>
+                  <span className="text-xs text-warning">не е в екипа</span>
+                </label>
+              </li>
+            ))}
           </ul>
         )}
         <DialogFooter>
@@ -286,21 +336,30 @@ function EscortsDialog({
           <Button
             disabled={setEscorts.isPending}
             onClick={() =>
-              setEscorts.mutate(
-                { busId: bus.id, subjects: [...selected] },
-                {
-                  onSuccess: () => {
-                    toast.success("Придружителите са записани");
-                    onClose();
-                  },
-                },
-              )
+              withoutRole.length > 0 ? setConfirmGrant(true) : save(false)
             }
           >
             Запази
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ConfirmDialog
+        open={confirmGrant}
+        onOpenChange={setConfirmGrant}
+        title="Даване на роля „Придружител автобус“"
+        description={`${withoutRole.map(nameOf).join(", ")} ${
+          withoutRole.length === 1 ? "няма" : "нямат"
+        } роля „Придружител автобус“. При запазване ${
+          withoutRole.length === 1 ? "ще я получи" : "ще я получат"
+        }. Ролята влиза в сила, след като човекът излезе от профила си и влезе отново.`}
+        confirmLabel="Запази и дай ролята"
+        destructive={false}
+        loading={setEscorts.isPending}
+        onConfirm={() => {
+          setConfirmGrant(false);
+          save(true);
+        }}
+      />
     </Dialog>
   );
 }

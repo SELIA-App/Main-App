@@ -51,7 +51,7 @@ test("registry and event staff can read the replacement guide", () => {
     assert.deepEqual(
       readableGuideArticles([scope]).map((article) => article.slug),
       scope === "events:admin"
-        ? ["participant-substitution", "personal-data", "expanded-participant-table"]
+        ? ["participant-substitution", "personal-data", "expanded-participant-table", "event-team"]
         : ["participant-substitution"],
     );
   }

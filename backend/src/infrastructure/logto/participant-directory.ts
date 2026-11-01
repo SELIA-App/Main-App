@@ -7,7 +7,9 @@ import {
 } from "../../core";
 import type {
   CreateParticipantAccountInput,
+  CreateSignInAccountInput,
   DirectoryAccount,
+  DirectoryRole,
   ExactParticipantIdentifier,
   ParticipantDirectory,
   ParticipantProfile,
@@ -19,6 +21,11 @@ export interface LogtoParticipantDirectoryConfig {
   /** Logto tenant endpoint; users are read from `${endpoint}/api/users/:id`. */
   endpoint: string;
   tokenProvider: ManagementTokenProvider;
+  /**
+   * Our API resource indicator: only roles and permissions of this resource are
+   * ours. Unset (tests), a permission is ours by its name alone.
+   */
+  apiResource?: string;
   /**
    * How long resolved lookups are cached (ms). Collapses the per-registration
    * N+1 of the admin participant list into far fewer Management API calls and
@@ -165,6 +172,7 @@ interface LogtoRole {
 interface LogtoScope {
   id: string;
   name: string;
+  resource?: { indicator?: string };
 }
 
 export function createLogtoParticipantDirectory(
@@ -176,6 +184,21 @@ export function createLogtoParticipantDirectory(
   const profileCache = createTtlCache<ParticipantProfile | null>(ttlMs);
   const scopeCache = createTtlCache<ParticipantProfile[]>(ttlMs);
   const accountsCache = createTtlCache<DirectoryAccount[]>(ttlMs);
+  // Roles are shown on the team page, where someone may have just changed them
+  // in the Logto console: keep them fresh for at most a minute.
+  const rolesCache = createTtlCache<DirectoryRole[]>(Math.min(ttlMs, 60_000));
+
+  /** A scope of our API resource (by name alone when the resource is not reported). */
+  const isOurs = (scope: LogtoScope): boolean =>
+    !config.apiResource ||
+    !scope.resource?.indicator ||
+    scope.resource.indicator === config.apiResource;
+
+  function clearCaches(): void {
+    scopeCache.clear();
+    accountsCache.clear();
+    rolesCache.clear();
+  }
 
   async function getJson<T>(path: string): Promise<T> {
     const token = await config.tokenProvider.getToken();
@@ -284,7 +307,7 @@ export function createLogtoParticipantDirectory(
       ),
     );
     const granting = roles.filter((_, i) =>
-      roleScopes[i]!.some((scope) => wanted.has(scope.name)),
+      roleScopes[i]!.some((scope) => isOurs(scope) && wanted.has(scope.name)),
     );
 
     const byId = new Map<string, ParticipantProfile>();
@@ -299,9 +322,83 @@ export function createLogtoParticipantDirectory(
     return [...byId.values()];
   }
 
+  async function fetchRoles(): Promise<DirectoryRole[]> {
+    const roles = (await getAllPaged<LogtoRole>("/api/roles")).filter(
+      (role) => role.type !== "MachineToMachine",
+    );
+    const roleScopes = await Promise.all(
+      roles.map((role) =>
+        getAllPaged<LogtoScope>(`/api/roles/${encodeURIComponent(role.id)}/scopes`),
+      ),
+    );
+    const ours = roles
+      .map((role, i) => ({
+        role,
+        permissions: roleScopes[i]!.filter(isOurs).map((scope) => scope.name),
+      }))
+      .filter(({ permissions }) => permissions.length > 0);
+    const holders = await Promise.all(
+      ours.map(({ role }) =>
+        getAllPaged<LogtoUser>(`/api/roles/${encodeURIComponent(role.id)}/users`),
+      ),
+    );
+    return ours.map(({ role, permissions }, i) => ({
+      id: role.id,
+      name: role.name,
+      permissions: permissions.sort(),
+      subjects: holders[i]!.map((user) => user.id),
+    }));
+  }
+
+  async function assignRole(subject: string, roleId: string): Promise<void> {
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(
+      `${usersEndpoint}/${encodeURIComponent(subject)}/roles`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ roleIds: [roleId] }),
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    await response.text();
+    clearCaches();
+  }
+
+  async function searchAccounts(
+    query: string,
+    limit: number,
+  ): Promise<ParticipantProfile[]> {
+    // Logto's `search` matches name, username, e-mail, phone and id; `%` is
+    // the wildcard of its default `like` mode.
+    const params = new URLSearchParams({
+      search: `%${query.trim()}%`,
+      page: "1",
+      page_size: String(Math.min(limit, 100)),
+    });
+    const users = await getJson<LogtoUser[]>(`/api/users?${params}`);
+    return users.map(toProfile);
+  }
+
   async function lookupByExactIdentifier(
     query: ExactParticipantIdentifier,
   ): Promise<ParticipantProfile | null> {
+    const matches = await findByIdentifiers(query);
+    if (matches.length > 1) throw new DirectoryIdentifierConflictError();
+    return matches[0] ?? null;
+  }
+
+  async function findByIdentifiers(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile[]> {
     const email = query.email?.trim().toLowerCase() || undefined;
     const phone = query.phone?.trim() ? normalizeLogtoPhone(query.phone) : undefined;
     if ((!email && !phone) || (email && !z.email().safeParse(email).success)) {
@@ -327,8 +424,49 @@ export function createLogtoParticipantDirectory(
         }
       }
     }
-    if (matches.size > 1) throw new DirectoryIdentifierConflictError();
-    return matches.values().next().value ?? null;
+    return [...matches.values()];
+  }
+
+  async function createSignInAccount(
+    input: CreateSignInAccountInput,
+  ): Promise<ParticipantProfile> {
+    const email = input.email.trim().toLowerCase();
+    if (!z.email().safeParse(email).success) {
+      throw new InvalidDirectoryInputError("Имейлът е невалиден");
+    }
+    const phone = normalizeLogtoPhone(input.phone);
+    const givenName = input.givenName.trim();
+    const familyName = input.familyName.trim();
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(usersEndpoint, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        primaryEmail: email,
+        primaryPhone: phone,
+        password: input.password,
+        name: `${givenName} ${familyName}`,
+        profile: { givenName, familyName },
+      }),
+    });
+    if (response.status === 422) {
+      throw new InvalidDirectoryInputError(
+        "Вече има профил с този имейл или телефон",
+      );
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    const profile = toProfile((await response.json()) as LogtoUser);
+    profileCache.delete(profile.id);
+    clearCaches();
+    return profile;
   }
 
   async function createUser(
@@ -380,13 +518,14 @@ export function createLogtoParticipantDirectory(
     }
     const profile = toProfile((await response.json()) as LogtoUser);
     profileCache.delete(profile.id);
-    scopeCache.clear();
-    accountsCache.clear();
+    clearCaches();
     return { profile, created: true };
   }
 
   const directory: ParticipantDirectory = {
     lookupByExactIdentifier,
+    findByIdentifiers,
+    createSignInAccount,
     createUser,
     ensureAllIds,
     findById(subject: string): Promise<ParticipantProfile | null> {
@@ -405,6 +544,11 @@ export function createLogtoParticipantDirectory(
         fetchByAnyScope(names),
       );
     },
+    listRoles(): Promise<DirectoryRole[]> {
+      return rolesCache.resolve("all", fetchRoles);
+    },
+    assignRole,
+    searchAccounts,
     listAccounts(): Promise<DirectoryAccount[]> {
       return accountsCache.resolve("all", fetchAccounts);
     },
@@ -439,8 +583,7 @@ export function createLogtoParticipantDirectory(
 
       await response.text();
       profileCache.delete(subject);
-      scopeCache.clear();
-      accountsCache.clear();
+      clearCaches();
       return true;
     },
     async patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean> {
@@ -473,8 +616,7 @@ export function createLogtoParticipantDirectory(
 
       await response.text();
       profileCache.delete(subject);
-      scopeCache.clear();
-      accountsCache.clear();
+      clearCaches();
       return true;
     }
   };

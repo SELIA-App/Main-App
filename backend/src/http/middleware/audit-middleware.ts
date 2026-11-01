@@ -41,6 +41,9 @@ const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
   { method: "*", path: /^\/me(\/|$)/ },
   // A desk creating a participant: names, birthdate, e-mail and phone go to Logto.
   { method: "POST", path: /^\/events\/:eventId\/participants$/ },
+  // An admin making an account for a Team member or a juror: names, e-mail and phone go to Logto.
+  { method: "POST", path: /^\/events\/:eventId\/team\/accounts$/ },
+  { method: "POST", path: /^\/judges$/ },
   // The configured participant table carries the participants' data itself.
   { method: "POST", path: /^\/events\/:eventId\/export\/participant-table$/ },
 ];
