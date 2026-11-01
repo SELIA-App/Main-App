@@ -7,6 +7,7 @@ import {
 } from "../../core";
 import type {
   CreateParticipantAccountInput,
+  CreateSignInAccountInput,
   DirectoryAccount,
   DirectoryRole,
   ExactParticipantIdentifier,
@@ -390,6 +391,14 @@ export function createLogtoParticipantDirectory(
   async function lookupByExactIdentifier(
     query: ExactParticipantIdentifier,
   ): Promise<ParticipantProfile | null> {
+    const matches = await findByIdentifiers(query);
+    if (matches.length > 1) throw new DirectoryIdentifierConflictError();
+    return matches[0] ?? null;
+  }
+
+  async function findByIdentifiers(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile[]> {
     const email = query.email?.trim().toLowerCase() || undefined;
     const phone = query.phone?.trim() ? normalizeLogtoPhone(query.phone) : undefined;
     if ((!email && !phone) || (email && !z.email().safeParse(email).success)) {
@@ -415,8 +424,49 @@ export function createLogtoParticipantDirectory(
         }
       }
     }
-    if (matches.size > 1) throw new DirectoryIdentifierConflictError();
-    return matches.values().next().value ?? null;
+    return [...matches.values()];
+  }
+
+  async function createSignInAccount(
+    input: CreateSignInAccountInput,
+  ): Promise<ParticipantProfile> {
+    const email = input.email.trim().toLowerCase();
+    if (!z.email().safeParse(email).success) {
+      throw new InvalidDirectoryInputError("Имейлът е невалиден");
+    }
+    const phone = normalizeLogtoPhone(input.phone);
+    const givenName = input.givenName.trim();
+    const familyName = input.familyName.trim();
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(usersEndpoint, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        primaryEmail: email,
+        primaryPhone: phone,
+        password: input.password,
+        name: `${givenName} ${familyName}`,
+        profile: { givenName, familyName },
+      }),
+    });
+    if (response.status === 422) {
+      throw new InvalidDirectoryInputError(
+        "Вече има профил с този имейл или телефон",
+      );
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    const profile = toProfile((await response.json()) as LogtoUser);
+    profileCache.delete(profile.id);
+    clearCaches();
+    return profile;
   }
 
   async function createUser(
@@ -474,6 +524,8 @@ export function createLogtoParticipantDirectory(
 
   const directory: ParticipantDirectory = {
     lookupByExactIdentifier,
+    findByIdentifiers,
+    createSignInAccount,
     createUser,
     ensureAllIds,
     findById(subject: string): Promise<ParticipantProfile | null> {

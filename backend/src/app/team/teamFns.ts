@@ -10,9 +10,12 @@ import {
   type ScheduleEntryOwnerRepository,
   type ScheduleEntryRepository,
   type ScheduleRepository,
+  type CreateSignInAccountBody,
+  type SignInCredentials,
   type TeamCandidate,
   type TeamMemberView,
 } from "../../core";
+import { createSignInAccountFn } from "../shared/signInAccountFns";
 
 /**
  * The Event team (ADR 0009): the accounts the Organizer adds by hand to one
@@ -42,17 +45,23 @@ export class TeamMemberInUseError extends DomainError {
   }
 }
 
+/** The role of ours whose only permission is `permission`, if there is one. */
+export function findRoleWithOnly(
+  roles: readonly DirectoryRole[],
+  permission: string,
+): DirectoryRole | null {
+  return (
+    roles.find(
+      (role) => role.permissions.length === 1 && role.permissions[0] === permission,
+    ) ?? null
+  );
+}
+
 /** The bus escort's role: the one of ours whose only permission is `logistics:boarding`. */
 export function findEscortRole(
   roles: readonly DirectoryRole[],
 ): DirectoryRole | null {
-  return (
-    roles.find(
-      (role) =>
-        role.permissions.length === 1 &&
-        role.permissions[0] === "logistics:boarding",
-    ) ?? null
-  );
+  return findRoleWithOnly(roles, "logistics:boarding");
 }
 
 const STAFF = new Set<string>(STAFF_MAKING_PERMISSIONS);
@@ -230,6 +239,29 @@ export async function addTeamMembersFn(
     subjects,
     payload.actor,
   );
+}
+
+/**
+ * Makes a sign-in account for someone who has none and puts them on the team.
+ * Returns the credentials to hand over; the account gets no role.
+ */
+export async function createTeamAccountFn(
+  payload: { eventId: string; input: CreateSignInAccountBody; actor: string },
+  dependencies: Pick<TeamDependencies, "eventRepository" | "eventTeamRepository"> & {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "findByIdentifiers" | "createSignInAccount"
+    >;
+  },
+): Promise<SignInCredentials> {
+  await requireEvent(payload.eventId, dependencies);
+  const credentials = await createSignInAccountFn(payload.input, dependencies);
+  await dependencies.eventTeamRepository.add(
+    payload.eventId,
+    [credentials.subject],
+    payload.actor,
+  );
+  return credentials;
 }
 
 /** Removes a member, refused while they are an Owner of a live entry or an escort. */

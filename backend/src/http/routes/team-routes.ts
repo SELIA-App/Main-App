@@ -3,6 +3,7 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import {
   addTeamMembersFn,
+  createTeamAccountFn,
   listTeamFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
@@ -10,6 +11,8 @@ import {
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   addTeamMembersBodySchema,
+  createSignInAccountBodySchema,
+  signInCredentialsSchema,
   teamCandidateSchema,
   teamCandidatesQuerySchema,
   teamMemberViewSchema,
@@ -132,6 +135,39 @@ export function teamRoutes(dependencies: ServerDependencies) {
         );
         const members = await listTeamFn({ eventId }, dependencies);
         return c.json({ members });
+      },
+    )
+
+    .post(
+      "/events/:eventId/team/accounts",
+      describeRoute({
+        tags: [T],
+        summary: "Make an account for someone and add them to the team",
+        description: `For someone with no account yet: makes a Logto account (given and family name, e-mail, phone) with a generated 12-character password and adds it to the team, with no role. Returns the credentials once; the password is kept nowhere. 409 when the e-mail or the phone already has an account, with those accounts in \`issues.accounts\` (two when they belong to different people). ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          201: envelope("The credentials to hand over", "credentials", signInCredentialsSchema),
+          400: errors[400]("Invalid body, e-mail or phone"),
+          ...authErrors,
+          404: errors[404]("Event"),
+          409: errors[409]("The e-mail or the phone already has an account"),
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      validateJson(createSignInAccountBodySchema, "Невалиден профил"),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const credentials = await createTeamAccountFn(
+          {
+            eventId,
+            input: c.req.valid("json"),
+            actor: c.get("principal").subject,
+          },
+          dependencies,
+        );
+        return c.json({ credentials }, 201);
       },
     )
 

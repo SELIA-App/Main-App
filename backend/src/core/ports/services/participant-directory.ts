@@ -64,6 +64,15 @@ export interface ExactParticipantIdentifier {
   phone?: string | undefined;
 }
 
+/** A new account that signs in with a password (a Team member or a juror). */
+export interface CreateSignInAccountInput {
+  email: string;
+  phone: string;
+  givenName: string;
+  familyName: string;
+  password: string;
+}
+
 export interface CreateParticipantAccountInput {
   email: string;
   phone: string;
@@ -105,6 +114,15 @@ export interface ParticipantDirectory {
   lookupByExactIdentifier(
     query: ExactParticipantIdentifier,
   ): Promise<ParticipantProfile | null>;
+  /** Every account whose e-mail or phone equals one of the given values exactly. */
+  findByIdentifiers(
+    query: ExactParticipantIdentifier,
+  ): Promise<ParticipantProfile[]>;
+  /**
+   * Creates an account that signs in with `password`. Never reuses an
+   * existing one: a taken e-mail or phone is an `InvalidDirectoryInputError`.
+   */
+  createSignInAccount(input: CreateSignInAccountInput): Promise<ParticipantProfile>;
   /**
    * Creates a sign-in account for a participant registered at a desk (staff
    * never change the e-mail or phone afterwards). When Logto already has the

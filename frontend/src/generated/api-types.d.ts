@@ -1620,6 +1620,14 @@ interface ExactParticipantIdentifier {
     email?: string | undefined;
     phone?: string | undefined;
 }
+/** A new account that signs in with a password (a Team member or a juror). */
+interface CreateSignInAccountInput {
+    email: string;
+    phone: string;
+    givenName: string;
+    familyName: string;
+    password: string;
+}
 interface CreateParticipantAccountInput {
     email: string;
     phone: string;
@@ -1658,6 +1666,13 @@ interface ParticipantDirectory {
      * null. Throws when the e-mail and the phone belong to different accounts.
      */
     lookupByExactIdentifier(query: ExactParticipantIdentifier): Promise<ParticipantProfile | null>;
+    /** Every account whose e-mail or phone equals one of the given values exactly. */
+    findByIdentifiers(query: ExactParticipantIdentifier): Promise<ParticipantProfile[]>;
+    /**
+     * Creates an account that signs in with `password`. Never reuses an
+     * existing one: a taken e-mail or phone is an `InvalidDirectoryInputError`.
+     */
+    createSignInAccount(input: CreateSignInAccountInput): Promise<ParticipantProfile>;
     /**
      * Creates a sign-in account for a participant registered at a desk (staff
      * never change the e-mail or phone afterwards). When Logto already has the
@@ -5693,6 +5708,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/judges": {
+        $post: {
+            input: {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
     "/events/:eventId/phases": {
         $get: {
             input: {
@@ -9590,6 +9629,34 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/accounts": {
+        $post: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            } & {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
         };
     };
 } & {

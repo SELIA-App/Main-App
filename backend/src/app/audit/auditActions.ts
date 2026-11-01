@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "DELETE /events/:id": { module: "events", object: param("event", "id") },
   // The Event team: who was added is in the body; who was removed is the object.
   "POST /events/:eventId/team": { module: "events" },
+  "POST /events/:eventId/team/accounts": { module: "events" },
   "DELETE /events/:eventId/team/:subject": {
     module: "events",
     object: param("account", "subject"),
@@ -290,6 +291,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("event", "sourceEventId"),
   },
+  "POST /judges": { module: "scoring" },
   "POST /events/:eventId/jury": {
     module: "scoring",
     object: bodyId("account", "jurySubject"),
