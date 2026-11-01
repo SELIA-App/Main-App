@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EXPANDED_TABLE_VIEWS, expandedTableConfig } from '../src/ui/lib/expandedParticipantTable.ts';
 import { displayLines, groupKey, headingLabel } from '../src/ui/lib/participantGrouping.ts';
-import { comparedColumns, highlightDifferences } from '../src/ui/lib/participantHighlight.ts';
+import { comparedColumns, highlightDifferences, isStudent } from '../src/ui/lib/participantHighlight.ts';
 import { GROUPS, context, listFor, renderExpandedTable, rows } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
@@ -14,17 +14,19 @@ const view = (config, list = organizer) => renderExpandedTable({ v: 1, ...config
  * The highlighted table as text: a heading with its count of rows with
  * differences, a row as its code, tone (0 green) and darker cells.
  */
-function highlighted(table) {
+function highlighted(table, compares) {
   const { settings, available, groups } = table;
   const shown = settings.columns.map((id) => available.find((column) => column.id === id));
   const compared = comparedColumns(shown, settings.grouping, settings.compared);
-  const highlight = highlightDifferences(groups, compared, context);
+  const highlight = highlightDifferences(groups, compared, context, compares);
   return {
     compared: compared.map((column) => column.id),
     lines: displayLines([], groups, []).map((line) => {
       if (line.kind === 'group') return `${headingLabel(line)}: ${highlight.differing.get(groupKey(line.group.path))}`;
-      const { tone, differing } = highlight.rows.get(line.row.id);
-      return `  ${line.row.basics.code} ${tone}${differing.size ? ` [${[...differing].join(', ')}]` : ''}`;
+      const tone = highlight.rows.get(line.row.id);
+      if (!tone) return `  ${line.row.basics.code} -`;
+      const { differing } = tone;
+      return `  ${line.row.basics.code} ${tone.tone}${differing.size ? ` [${[...differing].join(', ')}]` : ''}`;
     }),
   };
 }
@@ -75,6 +77,20 @@ test('with no single most common value nothing is green, and every column that v
   ]);
 });
 
+test('only the students are compared when asked, the adults are left as they are', () => {
+  const table = view({ columns: ['code', 'transport', 'accommodation'], grouping: ['school'], highlight: true });
+  assert.deepEqual(highlighted(table, isStudent).lines, [
+    'Училище: ПМГ Враца, Враца: 2',
+    '  A02 1 [transport, accommodation]',
+    '  A04 2 [transport, accommodation]',
+    'Училище: СМГ, София: 0',
+    '  A01 0',
+    '  A03 -',
+    'Училище: не е попълнено: 0',
+    '  A05 -',
+  ]);
+});
+
 test('names, codes, grades and the grouping fields are compared only when chosen', () => {
   const columns = ['code', 'name', 'roleGrade', 'school', 'transport', 'phone', 'arrivedAt'];
   assert.deepEqual(highlighted(view({ columns, grouping: ['school'], highlight: true })).compared, ['transport']);
@@ -104,6 +120,13 @@ test('highlighting is kept in the link only while the table is grouped, the chos
   const ungrouped = { ...grouped.settings, grouping: [], collapsed: [] };
   assert.deepEqual(expandedTableConfig(ungrouped, grouped.available), { v: 1, compared: { phone: true } });
   assert.equal(view({ highlight: true }).settings.highlight, false);
+  // Only the students by default; comparing everyone is kept in the link.
+  assert.equal(grouped.settings.studentsOnly, true);
+  const everyone = view({ grouping: ['school'], highlight: true, studentsOnly: false });
+  assert.equal(everyone.settings.studentsOnly, false);
+  assert.deepEqual(expandedTableConfig(everyone.settings, everyone.available), {
+    v: 1, grouping: ['school'], highlight: true, studentsOnly: false,
+  });
   // A column outside the viewer's field groups is dropped from the choices.
   assert.deepEqual(view({ grouping: ['school'], compared: { email: true } }, listFor(GROUPS.logistics)).settings.compared, {});
 });

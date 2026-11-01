@@ -13,7 +13,7 @@ same configuration over the opener's own list.
 
 - **The URL is the saved state.** `expanded` holds `{ v, columns, widths,
   search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed,
-  highlight, compared }`. Only what
+  highlight, studentsOnly, compared }`. Only what
   differs from the default view is written, so a plain table has a short link.
   Bookmarks, Back/Forward and refresh all work because nothing is kept anywhere
   else. The simple table keeps its own parameters, and closing the expanded
@@ -41,8 +41,11 @@ same configuration over the opener's own list.
   every other combination gets a tone of its own, and the cells that differ are
   darker. When no combination is the most common, nothing is green: picking a
   "right" row would be arbitrary. `compared` keeps only the viewer's explicit
-  choices, so a column shown later follows the `individual` rule. Highlighting
-  is on screen only; exports leave it out.
+  choices, so a column shown later follows the `individual` rule. By default
+  only the students are compared; the adults keep no tone and are not counted,
+  since a teacher's room or transport is expected to differ. `studentsOnly:
+  false` compares everyone. Highlighting is on screen only; exports leave it
+  out.
 - **Everything runs in the browser.** The list endpoint already returns the
   whole event, so filtering, sorting, grouping and totals run client-side. No
   query endpoint was added.
