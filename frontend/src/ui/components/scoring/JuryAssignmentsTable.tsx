@@ -45,15 +45,7 @@ export function JuryGroupingToggle({
 }
 
 /** One assignment as a chip with its own remove button. */
-function Chip({
-  label,
-  removing,
-  onRemove,
-}: {
-  label: string;
-  removing: boolean;
-  onRemove: () => void;
-}) {
+function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 text-sm">
       <span className="min-w-0 break-words">{label}</span>
@@ -61,7 +53,6 @@ function Chip({
         variant="ghost"
         size="icon"
         className="size-7 shrink-0"
-        disabled={removing}
         onClick={onRemove}
         aria-label={`Премахни разпределението: ${label}`}
       >
@@ -77,8 +68,8 @@ interface TableProps {
   judgeName: (subject: string) => string;
   /** Null phase: „Всички етапи“. */
   phaseName: (id: string | null) => string;
-  removing: boolean;
-  onRemove: (assignmentId: string) => void;
+  /** Asks first; `label` says who and what, for the confirmation. */
+  onRemove: (assignmentId: string, label: string) => void;
 }
 
 /** The jury of one category: a heading row, then a row per age group. */
@@ -87,7 +78,6 @@ function CategoryRows({
   assignments,
   judgeName,
   phaseName,
-  removing,
   onRemove,
 }: Omit<TableProps, "categories"> & { category: { id: string; name: string } }) {
   const subcategories = useSubcategories(category.id);
@@ -113,7 +103,7 @@ function CategoryRows({
         <TableRow key={key ?? "all"}>
           <TableCell className="w-56 align-top text-muted-foreground">{groupName(key)}</TableCell>
           <TableCell>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-col items-start gap-1.5">
               {assignments
                 .filter((a) => a.subcategoryId === key)
                 .sort((a, b) =>
@@ -127,8 +117,12 @@ function CategoryRows({
                         ? `${judgeName(a.jurySubject)} · ${phaseName(a.phaseId)}`
                         : judgeName(a.jurySubject)
                     }
-                    removing={removing}
-                    onRemove={() => onRemove(a.id)}
+                    onRemove={() =>
+                      onRemove(
+                        a.id,
+                        `${judgeName(a.jurySubject)} — ${category.name} · ${groupName(key)} · ${phaseName(a.phaseId)}`,
+                      )
+                    }
                   />
                 ))}
             </div>
@@ -142,41 +136,37 @@ function CategoryRows({
 /** What one assignment covers: „Категория · Група · Етап“. */
 function AssignmentChip({
   assignment: a,
+  judgeName,
   categoryName,
   phaseName,
-  removing,
   onRemove,
 }: {
   assignment: JuryAssignmentDto;
+  judgeName: string;
   categoryName: string;
   phaseName: (id: string | null) => string;
-  removing: boolean;
-  onRemove: () => void;
+  onRemove: (label: string) => void;
 }) {
   // Shared cache per category, so each category is read once.
   const subcategories = useSubcategories(a.subcategoryId ? a.categoryId : undefined);
   const group = a.subcategoryId
     ? (subcategories.data?.find((s) => s.id === a.subcategoryId)?.name ?? "възрастова група")
     : ALL_GROUPS;
-  return (
-    <Chip
-      label={`${categoryName} · ${group} · ${phaseName(a.phaseId)}`}
-      removing={removing}
-      onRemove={onRemove}
-    />
-  );
+  const label = `${categoryName} · ${group} · ${phaseName(a.phaseId)}`;
+  return <Chip label={label} onRemove={() => onRemove(`${judgeName} — ${label}`)} />;
 }
 
 /**
  * The jury assignments as a table: by category (a heading per category, a
  * row per age group with its jurors) or by person (a row per juror with what
- * they judge). Every assignment is a chip with its own remove button.
+ * they judge). Every assignment is on a line of its own, with a remove
+ * button that asks first.
  */
 export function JuryAssignmentsTable({
   grouping,
   ...props
 }: TableProps & { grouping: JuryGrouping }) {
-  const { assignments, categories, judgeName, phaseName, removing, onRemove } = props;
+  const { assignments, categories, judgeName, phaseName, onRemove } = props;
   const position = (categoryId: string) => {
     const index = categories.findIndex((c) => c.id === categoryId);
     return index === -1 ? categories.length : index;
@@ -225,7 +215,7 @@ export function JuryAssignmentsTable({
           <TableRow key={subject}>
             <TableCell className="w-56 align-top font-medium">{judgeName(subject)}</TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-col items-start gap-1.5">
                 {assignments
                   .filter((a) => a.jurySubject === subject)
                   .sort((a, b) => position(a.categoryId) - position(b.categoryId))
@@ -233,10 +223,10 @@ export function JuryAssignmentsTable({
                     <AssignmentChip
                       key={a.id}
                       assignment={a}
+                      judgeName={judgeName(subject)}
                       categoryName={categoryName(a.categoryId)}
                       phaseName={phaseName}
-                      removing={removing}
-                      onRemove={() => onRemove(a.id)}
+                      onRemove={(label) => onRemove(a.id, label)}
                     />
                   ))}
               </div>

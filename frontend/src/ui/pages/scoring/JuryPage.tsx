@@ -12,6 +12,7 @@ import {
   useRemoveJury,
 } from "@/application/scoringAdmin";
 import { accountDraftFrom } from "@/lib/newAccount";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
 import {
@@ -23,6 +24,7 @@ import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -52,6 +54,7 @@ export function JuryPage() {
   const remove = useRemoveJury(eventId);
 
   const { grouping, setGrouping } = useJuryGrouping();
+  const [toRemove, setToRemove] = useState<{ id: string; label: string } | null>(null);
   const [judge, setJudge] = useState("");
   /** The new juror's form, started from what the search was; null when closed. */
   const [creating, setCreating] = useState<string | null>(null);
@@ -117,19 +120,15 @@ export function JuryPage() {
         eyebrow="Оценяване"
         title="Жури"
         description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
-        actions={<JuryGroupingToggle value={grouping} onChange={setGrouping} />}
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Разпределяне на жури</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-3">
+        <CardContent className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
           <Field label="Член на журито">
             <Combobox
               value={judge}
               onChange={setJudge}
-              className="w-56"
+              className="w-full"
               popoverClassName="w-80"
               placeholder={judges.isLoading ? "Зареждане…" : "Изберете жури"}
               searchPlaceholder="Търсене на член на журито…"
@@ -160,7 +159,7 @@ export function JuryPage() {
                 setSubcategoryId(ALL);
               }}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Избери категория" />
               </SelectTrigger>
               <SelectContent>
@@ -179,7 +178,7 @@ export function JuryPage() {
               onValueChange={setSubcategoryId}
               disabled={!categoryId}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -195,7 +194,7 @@ export function JuryPage() {
 
           <Field label="Етап">
             <Select value={phaseId} onValueChange={setPhaseId}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -218,6 +217,9 @@ export function JuryPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Разпределения</CardTitle>
+          <CardAction>
+            <JuryGroupingToggle value={grouping} onChange={setGrouping} />
+          </CardAction>
         </CardHeader>
         <CardContent className="p-0">
           {assignments.isLoading ? (
@@ -233,16 +235,29 @@ export function JuryPage() {
               categories={categories.data ?? []}
               judgeName={judgeName}
               phaseName={phaseName}
-              removing={remove.isPending}
-              onRemove={(id) =>
-                remove.mutate(id, {
-                  onError: (e) => toast.error(errMessage(e)),
-                })
-              }
+              onRemove={(id, label) => setToRemove({ id, label })}
             />
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={toRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setToRemove(null);
+        }}
+        title="Да се премахне ли разпределението?"
+        description={toRemove ? `${toRemove.label}.` : undefined}
+        confirmLabel="Премахни"
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (!toRemove) return;
+          remove.mutate(toRemove.id, {
+            onError: (e) => toast.error(errMessage(e)),
+            onSettled: () => setToRemove(null),
+          });
+        }}
+      />
 
       <NewAccountDialog
         open={creating !== null}
@@ -279,7 +294,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
+    <label className="flex min-w-0 flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
       {children}
     </label>
