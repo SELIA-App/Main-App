@@ -149,7 +149,7 @@ Who a Schedule entry is for, one of a fixed set: students, teachers, parents, ch
 _Avoid_: Group (that is a travel group), role (that is a Logto role)
 
 **Staff**:
-Everyone who holds at least one backoffice permission, unless that permission is only `scoring:jury`. Staff see the whole Schedule, including notes, owners and tasks.
+Everyone who holds at least one backoffice permission, unless that permission is only `scoring:jury`. Staff see the whole Schedule, including owners and tasks; its notes only Team members and whoever edits the Schedule.
 _Avoid_: Event team (that is one event's hand-picked list), crew, admin
 
 **Owner**:
@@ -161,7 +161,7 @@ What one Owner does in one Schedule entry. Seen only by Staff; each Owner sees t
 _Avoid_: Note (notes belong to the entry), duty
 
 **Overlap**:
-An Owner being in two Schedule entries whose times overlap on the same date. A warning, never a block.
+An Owner being in two Schedule entries whose times overlap on the same date. A warning, never a block, shown only to whoever edits the Schedule and to the Owner under My tasks.
 _Avoid_: Conflict, double booking
 
 **Hidden entry**:

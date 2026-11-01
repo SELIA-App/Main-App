@@ -595,7 +595,7 @@ event; created lazily the first time Staff open it; flags `visible` and
 `timeline_locked`), `schedule_locations` (name unique per Schedule),
 `schedule_entries` (date, optional `start_time`/`end_time`, title, optional
 Location, `audiences` as a `schedule_audience[]` where empty means everyone,
-description, Staff-only notes, ≤ 20 `http(s)` links, `hidden`, `shown_at`,
+description, notes (for the event's team and `schedule:admin` only), ≤ 20 `http(s)` links, `hidden`, `shown_at`,
 `changed_at`, `withdrawn_at`, `updated_by`: the Logto subject of the last
 writer), `schedule_entry_owners` (entry, Logto subject, Task) and
 `schedule_entry_changes` (the entry's history: one row per write with the actor,
@@ -609,8 +609,12 @@ entry on purge). A write that changes no field adds no row. The Zod limits are m
 **Who reads what.** `isStaff(principal)` (`core/permissions.ts`) is any
 backoffice permission other than only `scoring:jury`. `getScheduleFn` projects
 the Schedule per reader (`app/schedule/projection.ts`): Staff see everything
-(hidden, withdrawn, notes, Owners and Tasks) even while the Schedule is not
-visible; a juror gets, only while it is visible, the non-hidden entries for the
+(hidden, withdrawn, Owners and Tasks) even while the Schedule is not visible.
+The notes go only to Staff on the event's team or with `schedule:admin`
+(`seesScheduleNotes` in `app/schedule/scheduleFns.ts`); the same rule drops
+notes changes from an entry's history and the Бележки column from the Excel
+export. `overlapsWith` is filled only for `schedule:admin` (empty for other
+Staff); „Моите задачи“ still shows each caller their own. A juror gets, only while it is visible, the non-hidden entries for the
 `jury` Audience or for everyone, without the Staff-only fields; anyone else gets
 403. A withdrawn entry stays (struck through) for non-Staff until its date has
 passed in Europe/Sofia; Staff always see it so it can be restored or purged. The
@@ -633,6 +637,14 @@ ones are included. Entry writes return the same Owner view, which reads the
 Schedule to compute the overlaps, so a write that touches one entry can change
 another entry's `overlapsWith` until the next read.
 
+**Owners are saved with the entry.** `POST …/entries` and `PATCH …/entries/:entryId`
+take `owners: [{ subject, task }]` (on a PATCH, left out means unchanged) and
+write the entry and its Owners in one transaction. Someone newly made an Owner
+must be on the event's team (`ScheduleOwnerNotInTeamError`, 400, and nothing is
+saved); an Owner who has since left the team may stay. Saving the same Owners
+again writes nothing; otherwise the change is an `owners` row in the history
+and moves `updatedAt`, but not the marks.
+
 **Marks** (`app/schedule/marks.ts`, time from the injectable `Clock`). `shownAt`
 is set when an entry is created visible or shown; `changedAt` moves only when a
 visible field (date, times, title, Location, Audiences, description, links)
@@ -653,7 +665,7 @@ Owners) is cached per event in memory: `ScheduleCache` (port in
 `core/ports/services/schedule-cache.ts`, implementation in
 `infrastructure/cache/in-memory-schedule-cache.ts`, injected as
 `scheduleCache`), read through `loadScheduleSnapshot` (`app/schedule/snapshot.ts`)
-by the projection, my tasks, workload, export and the Portal reader. Event
+by the projection, my tasks, export and the Portal reader. Event
 data (dates, name) is read fresh each time, so only Schedule rows are cached.
 Every write under `/events/:eventId/schedule*` clears the event's snapshot in
 the route layer, after the handler has committed (so a read cannot cache a
@@ -671,20 +683,18 @@ answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
 |---|---|
 | `GET /events/:eventId/schedule` | Staff or juror (`requireUser` + use-case check) |
 | `PATCH /events/:eventId/schedule` (`visible`, `timelineLocked`) | `schedule:admin` |
-| `POST /events/:eventId/schedule/entries` | `schedule:admin` |
-| `PATCH …/entries/:entryId` | `schedule:admin` |
+| `POST /events/:eventId/schedule/entries` (with its `owners`) | `schedule:admin` |
+| `PATCH …/entries/:entryId` (optionally `owners`, replacing them) | `schedule:admin` |
 | `POST …/entries/:entryId/move` (409 while the timeline is locked) | `schedule:admin` |
 | `POST …/entries/:entryId/hidden`, `POST …/days/:date/hidden` | `schedule:admin` |
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
-| `PUT …/entries/:entryId/owners` (every Owner must be on the event's team, else 400 "Отговорникът трябва да е от екипа"; the picker reads `GET /events/:eventId/team`) | `schedule:admin` |
-| `GET …/schedule/entries/:entryId/history`: the entry's writes, newest first, with the actor's name and the changed fields (Owners as „Име — задача“); body `{ history }`. Staff also get `updatedBy { subject, name }` on every entry of the Schedule | Staff (`requireUser` + use-case check; anyone else gets 403) |
+| `GET …/schedule/entries/:entryId/history`: the entry's writes, newest first, with the actor's name and the changed fields (Owners as „Име — задача“; notes changes only for those who see the notes); body `{ history }`. Staff also get `updatedBy { subject, name }` on every entry of the Schedule | Staff (`requireUser` + use-case check; anyone else gets 403) |
 | `GET …/schedule/my-tasks`: the caller's own entries with their Task and `overlapsWith`, by date and time; withdrawn ones until their date passes; body `{ days }`, no envelope | Staff (`requireUser` + use-case check; anyone else, a juror included, gets 403) |
-| `GET …/schedule/workload` (optional `?date=`): per Owner, the merged busy intervals and minutes per date, shared time once, untimed/start-only/withdrawn entries left out, hidden ones in; sorted by name; body `{ owners }`, no envelope | `schedule:admin` |
 | `GET /me/events/:eventId/schedule`: the Portal's Schedule, body `{ schedule: { tabs } }`; tab `mine` („Моята програма“, the caller's Audiences) and, unless the caller is a student, `students` („Програма на учениците“) | `requireUser` (own registration checked in the use-case: 404 `ScheduleNotAvailableError` without a non-cancelled registration for the event, or while the Schedule is not visible) |
 | `GET …/schedule/locations` (with usage) | `schedule:admin` |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 | `GET …/schedule/copy-source?sourceEventId=`: the source event's live entries (withdrawn left out) with their Day labels, and its Locations | `schedule:admin` |
-| `GET …/schedule/export.xlsx`: one sheet, one row per entry by date and time (Дата, Ден, Начало, Край, Събитие, Място, Групи, Описание, Линкове, Бележки, Отговорници, Скрит, Отпада), hidden and withdrawn entries included, every cell a string; file `programa-<event-slug>.xlsx`; built with the shared `generateExcelWorkbook` (`app/schedule/exportFns.ts`) | Staff (`requireUser` + use-case check; a juror gets 403) |
+| `GET …/schedule/export.xlsx`: one sheet, one row per entry by date and time (Дата, Ден, Начало, Край, Събитие, Място, Групи, Описание, Линкове, Бележки, Отговорници, Скрит, Отпада; Бележки only for those who see the notes), hidden and withdrawn entries included, every cell a string; file `programa-<event-slug>.xlsx`; built with the shared `generateExcelWorkbook` (`app/schedule/exportFns.ts`) | Staff (`requireUser` + use-case check; a juror gets 403) |
 | `POST …/schedule/copy` `{ sourceEventId, entryIds, locationIds }`: adds only. Entries arrive hidden, with no Owners; dates move by the difference of the events' start dates (Day 2 stays Day 2); Locations are matched by name and added when missing; one `unitOfWork.run` (serializable). Copying into the same event, a missing start date, or an id not in the source is a 400. Returns `{ entries, locations }`, the counts added (`locations` is the Locations newly created in the target) | `schedule:admin` |
 
 **Portal reader** (`app/schedule/portalFns.ts`). A participant's Audiences come
@@ -716,12 +726,12 @@ on its own.
 **SPA** (`/schedule/:eventSlug/…`, accent `rose`, `canAccess` = Staff or
 juror; `ScheduleLayout` + `pages/schedule/*`, data hooks in
 `application/schedule.ts`). `/schedule` is the shared event picker. The menu
-shows Програма and Моите задачи to Staff, and Заетост, Места and Настройки
-only with `schedule:admin` (the routes behind them require it too).
+shows Програма and Моите задачи to Staff, and Места and Настройки only with
+`schedule:admin` (the routes behind them require it too).
 
 - **Day tabs everywhere** (`DayTabs` + `useDayTabs`, labels from
-  `dayTabLabelOf` in `lib/scheduleFormat.ts`): Програма, Моите задачи and
-  Заетост show one day at a time, even when there is only one. A tab reads
+  `dayTabLabelOf` in `lib/scheduleFormat.ts`): Програма and Моите задачи
+  show one day at a time, even when there is only one. A tab reads
   „пт 23.10“ with „Ден N“ under it (dates outside the event's days have no
   second line); today (Europe/Sofia, `todayInSofia`) is the default when it is
   one of the days. There are no day headings. Saving an entry on another date
@@ -730,6 +740,27 @@ only with `schedule:admin` (the routes behind them require it too).
   badge (Staff only) for the Schedule's `visible` flag. From `lg` up a „График / Списък“
   toggle (`ViewModeToggle`, state in `useScheduleViewMode`, not remembered) shows the
   day as `DayTimeline` (the default) or as cards; phones always get the cards.
+  - Filters (Staff; never a juror), kept in the address (`?audience=&owner=`,
+    `validateScheduleSearch` in `lib/scheduleTeam.ts`): a group select
+    („Всички групи“ or one Audience; entries for everyone always stay) and, for
+    `schedule:admin`, one Team member („Задачите на <име> ✕“). Both filter the
+    list and the timeline; a day with nothing left says so.
+  - Team panel (`TeamPanel`, `schedule:admin` only): a column on the right from
+    `lg` up, a closed „Екип (N)“ block above the day on smaller screens. One
+    card per member of `GET /events/:eventId/team` with the day's Tasks (live
+    entries they own, hidden and untimed ones included), busy time (shared time
+    once) and a bar of it on a shared hour range (08–20 at least), with
+    overlapping runs in red and each run's time and entries on hover
+    (`memberLoad` / `barRange` in `lib/scheduleTeam.ts`). Members with an
+    Overlap that day are on top and painted yellow; then the chosen order
+    („Брой задачи“ by default, „Заето време“, „Име“; remembered in
+    `localStorage`). Clicking a card sets the Team member filter; clicking it
+    again clears it.
+  - Overlaps (`schedule:admin` only, since only they get `overlapsWith`): an
+    entry with one is painted yellow, in the cards and on the timeline (with
+    a Team member chosen, only that member's Overlaps count), and each such
+    Owner gets a yellow triangle whose tooltip names the other entries
+    (`OverlapMark`).
   - `DayTimeline`: a vertical time axis (2 px per minute), overlapping entries
     in columns (`lib/scheduleTimeline.ts`, the same layout as the old app's
     `lanes.go`), untimed entries in a strip on top. A block is opaque in the
@@ -741,19 +772,24 @@ only with `schedule:admin` (the routes behind them require it too).
     description, notes, links). Drag to move and drag the bottom edge to resize in 5
     minute steps through `POST …/move`; the drag is off, with a lock indicator,
     while `timelineLocked`, and for readers without `schedule:admin`. Clicking a
-    block opens the edit form, which also lists the Owners with their Task and
-    opens the Owners sheet („Добави или промени отговорници“).
+    block opens the edit form.
   - The cards show time, title, marks, „скрит“, Location, Audience chips,
-    description, links, notes, Owners (chip + Task + „Застъпване с: …“) and,
-    for Staff, „Последна промяна: <име> · <час>“. Actions for
-    `schedule:admin`: Редакция, Отговорници, Скрий/Покажи, Отмени (withdraw,
+    description, links, Owners (chip + Overlap triangle + Task), for Staff
+    „Последна промяна: <име> · <час>“, and last the notes (only for those who
+    get them). Actions for
+    `schedule:admin`: Редакция, Скрий/Покажи, Отмени (withdraw,
     confirmed in a dialog), and on a withdrawn entry Върни and Махни
     окончателно; every Staff member gets История. A day can be hidden whole.
-  - The entry form sheet (`EntryFormSheet`): Location from the list, Audiences
-    as checkboxes, Owners are set in the separate „Отговорници“ sheet
-    (`OwnersSheet`: Team members from `GET /events/:eventId/team`, a Task each,
-    saved with `PUT …/owners`; a member who is not Staff is marked „няма достъп
-    до Програмата“, a current Owner off the team „не е в екипа“). When editing, „Последна промяна: <име> · преди 5 мин“
+  - The entry form sheet (`EntryFormSheet`, new and edit alike): Location from
+    the list, Audiences as checkboxes, and „Отговорници“ (`OwnerPicker`): the
+    members of `GET /events/:eventId/team` as a list (a search field above
+    10); clicking one picks them and opens their Task field, clicking again
+    takes them off. A member who is not Staff is marked „няма достъп до
+    Програмата“; a current Owner off the team sits on top marked „не е в
+    екипа“ and can only be taken off. A yellow triangle marks whoever already
+    owns another live entry at the form's date and time (`bookedAt`), with the
+    entries in its tooltip. The Owners are sent with the entry, so one
+    „Добави“ / „Запази“ saves both. When editing, „Последна промяна: <име> · преди 5 мин“
     (relative, the exact time on hover; `RelativeTime`) sits right above the
     footer, and the footer holds История, „Отмени записа“ (or Върни), Отказ
     and Запази.
@@ -764,9 +800,6 @@ only with `schedule:admin` (the routes behind them require it too).
   warnings, refetched every minute; phone-first cards, and from `lg` up the
   same „График / Списък“ toggle with a read-only `DayTimeline` whose blocks
   show the Task.
-- **Заетост** (`workload`, `WorkloadPage`, `schedule:admin`): per Owner the
-  day's total time with a bar of busy intervals on `md` and up, a list of
-  intervals on a phone; an empty state when nobody has a counted entry.
 - **Места** (`locations`, `schedule:admin`): add, rename, delete (blocked while
   in use, with the count).
 - **Настройки** (`settings`, `schedule:admin`): two cards, „Програмата е
