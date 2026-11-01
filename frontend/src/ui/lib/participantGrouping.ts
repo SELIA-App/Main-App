@@ -6,7 +6,11 @@ import {
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "./participantColumns.ts";
-import { collator, compareColumnValues, type SortCriterion } from "./participantSorting.ts";
+import {
+  collator,
+  compareColumnValues,
+  type SortCriterion,
+} from "./participantSorting.ts";
 
 /**
  * Table grouping in the expanded participant table: the listed participants
@@ -25,8 +29,8 @@ export const groupKey = (path: GroupPath) => JSON.stringify(path);
 export type GroupOrder = "asc" | "desc";
 
 export const GROUP_ORDER_LABELS: Record<GroupOrder, string> = {
-  desc: "по брой, най-големите първо",
-  asc: "по брой, най-малките първо",
+  desc: "по брой, най-многото първо",
+  asc: "по брой, най-малкто първо",
 };
 
 /** A participant count and, per summable column, how many participants have „Да“. */
@@ -50,20 +54,22 @@ export interface ParticipantTableGroup extends GroupSummary {
 
 export type DisplayLine =
   | {
-    kind: "group";
-    /** The group whose rows or inner groups follow. */
-    group: ParticipantTableGroup;
-    /**
-     * The groups the heading names, outermost first and ending with `group`:
-     * a group whose only inner group is the next level shares its heading.
-     */
-    chain: ParticipantTableGroup[];
-    collapsed: boolean;
-  }
+      kind: "group";
+      /** The group whose rows or inner groups follow. */
+      group: ParticipantTableGroup;
+      /**
+       * The groups the heading names, outermost first and ending with `group`:
+       * a group whose only inner group is the next level shares its heading.
+       */
+      chain: ParticipantTableGroup[];
+      collapsed: boolean;
+    }
   | { kind: "row"; row: ParticipantRowDto; depth: number };
 
-const isEmpty = (value: ColumnValue) => value === null || (typeof value === "string" && value.trim() === "");
-const groupValue = (value: ColumnValue): GroupPath[number] => (isEmpty(value) ? null : value);
+const isEmpty = (value: ColumnValue) =>
+  value === null || (typeof value === "string" && value.trim() === "");
+const groupValue = (value: ColumnValue): GroupPath[number] =>
+  isEmpty(value) ? null : value;
 
 export function summarize(
   rows: readonly ParticipantRowDto[],
@@ -73,7 +79,10 @@ export function summarize(
   const sums = Object.fromEntries(
     available
       .filter((column) => column.summable)
-      .map((column) => [column.id, rows.filter((row) => column.value(row, context) === true).length]),
+      .map((column) => [
+        column.id,
+        rows.filter((row) => column.value(row, context) === true).length,
+      ]),
   );
   return { count: rows.length, sums };
 }
@@ -104,27 +113,48 @@ export function groupParticipantRows(
   const byId = new Map(available.map((column) => [column.id, column]));
   const columns = grouping.flatMap((id) => byId.get(id) ?? []);
 
-  const build = (members: readonly ParticipantRowDto[], level: number, parent: GroupPath): ParticipantTableGroup[] => {
+  const build = (
+    members: readonly ParticipantRowDto[],
+    level: number,
+    parent: GroupPath,
+  ): ParticipantTableGroup[] => {
     const column = columns[level];
     if (!column) return [];
-    type Bucket = { value: GroupPath[number]; shown: ColumnValue; label: string | null; rows: ParticipantRowDto[] };
+    type Bucket = {
+      value: GroupPath[number];
+      shown: ColumnValue;
+      label: string | null;
+      rows: ParticipantRowDto[];
+    };
     const buckets = new Map<string, Bucket>();
     for (const row of members) {
       const shown = groupValue(column.value(row, context));
-      const by = column.groupBy && shown !== null ? column.groupBy(row, context) : null;
+      const by =
+        column.groupBy && shown !== null ? column.groupBy(row, context) : null;
       const value = by?.key ?? shown;
       const key = JSON.stringify(value);
-      const label = by?.label ?? (shown === null ? null : formatColumnValue(column, shown));
-      const bucket = buckets.get(key) ?? buckets.set(key, { value, shown, label, rows: [] }).get(key)!;
+      const label =
+        by?.label ?? (shown === null ? null : formatColumnValue(column, shown));
+      const bucket =
+        buckets.get(key) ??
+        buckets.set(key, { value, shown, label, rows: [] }).get(key)!;
       bucket.rows.push(row);
     }
-    const desc = sorting.find((criterion) => criterion.id === column.id)?.desc ?? false;
+    const desc =
+      sorting.find((criterion) => criterion.id === column.id)?.desc ?? false;
     const byCount = groupOrder[column.id];
     return [...buckets.values()]
       .sort((a, b) => {
-        if (a.value === null || b.value === null) return a.value === null ? (b.value === null ? 0 : 1) : -1;
-        const count = !byCount ? 0 : byCount === "desc" ? b.rows.length - a.rows.length : a.rows.length - b.rows.length;
-        const order = compareColumnValues(column, a.shown, b.shown) || collator.compare(a.label ?? "", b.label ?? "");
+        if (a.value === null || b.value === null)
+          return a.value === null ? (b.value === null ? 0 : 1) : -1;
+        const count = !byCount
+          ? 0
+          : byCount === "desc"
+            ? b.rows.length - a.rows.length
+            : a.rows.length - b.rows.length;
+        const order =
+          compareColumnValues(column, a.shown, b.shown) ||
+          collator.compare(a.label ?? "", b.label ?? "");
         return count || (desc ? -order : order);
       })
       .map(({ value, label, rows: groupRows }) => {
@@ -154,18 +184,26 @@ export function displayLines(
   groups: readonly ParticipantTableGroup[],
   collapsed: readonly GroupPath[],
 ): DisplayLine[] {
-  if (!groups.length) return rows.map((row) => ({ kind: "row", row, depth: 0 }));
+  if (!groups.length)
+    return rows.map((row) => ({ kind: "row", row, depth: 0 }));
   const closed = new Set(collapsed.map(groupKey));
   const lines: DisplayLine[] = [];
-  const visit = (group: ParticipantTableGroup, outer: ParticipantTableGroup[] = []) => {
+  const visit = (
+    group: ParticipantTableGroup,
+    outer: ParticipantTableGroup[] = [],
+  ) => {
     const [only, ...more] = group.children;
     if (only && !more.length) return visit(only, [...outer, group]);
     const chain = [...outer, group];
-    const isCollapsed = chain.some((member) => closed.has(groupKey(member.path)));
+    const isCollapsed = chain.some((member) =>
+      closed.has(groupKey(member.path)),
+    );
     lines.push({ kind: "group", group, chain, collapsed: isCollapsed });
     if (isCollapsed) return;
     if (group.children.length) group.children.forEach((child) => visit(child));
-    else for (const row of group.rows) lines.push({ kind: "row", row, depth: chain[0]!.depth + 1 });
+    else
+      for (const row of group.rows)
+        lines.push({ kind: "row", row, depth: chain[0]!.depth + 1 });
   };
   groups.forEach((group) => visit(group));
   return lines;
@@ -185,10 +223,14 @@ export function pinnedGroupLines(
   headingHeight: number,
 ): number[] {
   const pinned: number[] = [];
-  for (let level = 0; ;) {
+  for (let level = 0; ; ) {
     const slot = offset + pinned.length * headingHeight;
     let found = -1;
-    for (let index = (pinned.at(-1) ?? -1) + 1; index < lines.length && starts[index]! < slot; index++) {
+    for (
+      let index = (pinned.at(-1) ?? -1) + 1;
+      index < lines.length && starts[index]! < slot;
+      index++
+    ) {
       const line = lines[index]!;
       if (line.kind !== "group") continue;
       const depth = headingDepth(line);
@@ -216,7 +258,9 @@ export function pinnedPushes(
 ): number[] {
   let push = 0;
   return pinned.map((index, slot) => {
-    const level = headingDepth(lines[index] as Extract<DisplayLine, { kind: "group" }>);
+    const level = headingDepth(
+      lines[index] as Extract<DisplayLine, { kind: "group" }>,
+    );
     let next = index + 1;
     while (next < lines.length) {
       const line = lines[next]!;
@@ -238,22 +282,31 @@ export function groupLabel(group: ParticipantTableGroup): string {
  * A heading's text: each group it names, outermost first. An inner group with
  * no value adds nothing (own transport has no transport answers to name).
  */
-export function headingLabel(line: Extract<DisplayLine, { kind: "group" }>): string {
+export function headingLabel(
+  line: Extract<DisplayLine, { kind: "group" }>,
+): string {
   const [outer, ...inner] = line.chain;
-  return [outer!, ...inner.filter((group) => group.value !== null)].map(groupLabel).join(" · ");
+  return [outer!, ...inner.filter((group) => group.value !== null)]
+    .map(groupLabel)
+    .join(" · ");
 }
 
 /** The level of a heading's outermost group; 0 for the outermost level. */
-export const headingDepth = (line: Extract<DisplayLine, { kind: "group" }>) => line.chain[0]!.depth;
+export const headingDepth = (line: Extract<DisplayLine, { kind: "group" }>) =>
+  line.chain[0]!.depth;
 
 /** Expands a collapsed heading, every group it names; collapses an expanded one. */
-export function toggleHeading(collapsed: readonly GroupPath[], line: Extract<DisplayLine, { kind: "group" }>): GroupPath[] {
+export function toggleHeading(
+  collapsed: readonly GroupPath[],
+  line: Extract<DisplayLine, { kind: "group" }>,
+): GroupPath[] {
   if (!line.collapsed) return [...collapsed, line.group.path];
   const keys = new Set(line.chain.map((group) => groupKey(group.path)));
   return collapsed.filter((path) => !keys.has(groupKey(path)));
 }
 
-export const participantCount = (count: number) => `${count} ${count === 1 ? "участник" : "участници"}`;
+export const participantCount = (count: number) =>
+  `${count} ${count === 1 ? "участник" : "участници"}`;
 
 export interface ReadGrouping {
   grouping: string[];
@@ -266,9 +319,17 @@ export interface ReadGrouping {
 }
 
 /** The part of a saved grouping that applies to a viewer offered `available` columns. */
-export function readGrouping(raw: unknown, available: readonly ParticipantColumn[]): ReadGrouping {
+export function readGrouping(
+  raw: unknown,
+  available: readonly ParticipantColumn[],
+): ReadGrouping {
   const byId = new Map(available.map((column) => [column.id, column]));
-  const result: ReadGrouping = { grouping: [], unavailable: [], unknown: [], invalid: !Array.isArray(raw) };
+  const result: ReadGrouping = {
+    grouping: [],
+    unavailable: [],
+    unknown: [],
+    invalid: !Array.isArray(raw),
+  };
   for (const id of Array.isArray(raw) ? raw : []) {
     if (typeof id !== "string" || result.grouping.includes(id)) {
       result.invalid = true;
@@ -276,7 +337,8 @@ export function readGrouping(raw: unknown, available: readonly ParticipantColumn
     }
     const column = byId.get(id);
     if (column) {
-      if (column.groupable && result.grouping.length < MAX_GROUPING_LEVELS) result.grouping.push(id);
+      if (column.groupable && result.grouping.length < MAX_GROUPING_LEVELS)
+        result.grouping.push(id);
       else result.invalid = true;
       continue;
     }
@@ -288,32 +350,52 @@ export function readGrouping(raw: unknown, available: readonly ParticipantColumn
 }
 
 const isGroupValue = (value: unknown) =>
-  value === null || typeof value === "string" || typeof value === "boolean" ||
+  value === null ||
+  typeof value === "string" ||
+  typeof value === "boolean" ||
   (typeof value === "number" && Number.isFinite(value));
 
 /** The saved count orders that apply to `grouping`; `invalid` when some do not. */
-export function readGroupOrder(raw: unknown, grouping: readonly string[]): { groupOrder: Record<string, GroupOrder>; invalid: boolean } {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { groupOrder: {}, invalid: true };
+export function readGroupOrder(
+  raw: unknown,
+  grouping: readonly string[],
+): { groupOrder: Record<string, GroupOrder>; invalid: boolean } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return { groupOrder: {}, invalid: true };
   const groupOrder: Record<string, GroupOrder> = {};
   let invalid = false;
   for (const [id, order] of Object.entries(raw)) {
-    if ((order === "asc" || order === "desc") && grouping.includes(id)) groupOrder[id] = order;
+    if ((order === "asc" || order === "desc") && grouping.includes(id))
+      groupOrder[id] = order;
     else invalid = true;
   }
   return { groupOrder, invalid };
 }
 
 /** The saved collapsed groups that can refer to groups `levels` deep; `invalid` when some cannot. */
-export function readCollapsed(raw: unknown, levels: number): { collapsed: GroupPath[]; invalid: boolean } {
+export function readCollapsed(
+  raw: unknown,
+  levels: number,
+): { collapsed: GroupPath[]; invalid: boolean } {
   if (!Array.isArray(raw)) return { collapsed: [], invalid: true };
-  const valid = raw.filter((path): path is GroupPath =>
-    Array.isArray(path) && path.length >= 1 && path.length <= levels && path.every(isGroupValue));
-  const unique = [...new Map(valid.map((path) => [groupKey(path), path])).values()];
+  const valid = raw.filter(
+    (path): path is GroupPath =>
+      Array.isArray(path) &&
+      path.length >= 1 &&
+      path.length <= levels &&
+      path.every(isGroupValue),
+  );
+  const unique = [
+    ...new Map(valid.map((path) => [groupKey(path), path])).values(),
+  ];
   return { collapsed: unique, invalid: valid.length !== raw.length };
 }
 
 /** Collapses an expanded group or expands a collapsed one. */
-export function toggleCollapsed(collapsed: readonly GroupPath[], path: GroupPath): GroupPath[] {
+export function toggleCollapsed(
+  collapsed: readonly GroupPath[],
+  path: GroupPath,
+): GroupPath[] {
   const key = groupKey(path);
   return collapsed.some((other) => groupKey(other) === key)
     ? collapsed.filter((other) => groupKey(other) !== key)
