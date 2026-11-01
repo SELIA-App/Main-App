@@ -745,6 +745,8 @@ shows Програма and Моите задачи to Staff, and Места and 
     („Всички групи“ or one Audience; entries for everyone always stay) and, for
     `schedule:admin`, one Team member („Задачите на <име> ✕“). Both filter the
     list and the timeline; a day with nothing left says so.
+  - For `schedule:admin` the Програма page takes the full width (no
+    `max-w-4xl` like the other pages), to fit the team panel.
   - Team panel (`TeamPanel`, `schedule:admin` only): a column on the right from
     `lg` up, a closed „Екип (N)“ block above the day on smaller screens. One
     card per member of `GET /events/:eventId/team` with the day's Tasks (live

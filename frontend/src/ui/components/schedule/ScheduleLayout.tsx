@@ -24,6 +24,7 @@ import {
 } from "@/ui/components/ui/sidebar";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/ui/components/ui/card";
 import { useAuth } from "@/ui/hooks/useAuth";
+import { cn } from "@/lib/utils";
 
 type SchedulePath =
   | "/schedule/$eventSlug"
@@ -109,6 +110,8 @@ export function ScheduleLayout() {
   const pathOf = (to: SchedulePath) => to.replace("$eventSlug", eventSlug ?? "");
   const current = NAV.find((item) => pathname === pathOf(item.to));
   const denied = Boolean(eventSlug && current && !current.visible(me.data));
+  // The editor's Програма has the team panel beside the day, so it takes the full width.
+  const wide = current?.to === "/schedule/$eventSlug" && canEditSchedule(me.data);
 
   return (
     <ModuleSidebarShell
@@ -140,7 +143,7 @@ export function ScheduleLayout() {
       }
     >
       <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
-        <div className="mx-auto w-full max-w-4xl min-w-0">
+        <div className={cn("mx-auto w-full min-w-0", !wide && "max-w-4xl")}>
           {denied ? (
             <Card className="max-w-md">
               <CardHeader>
