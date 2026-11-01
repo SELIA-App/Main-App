@@ -29,19 +29,23 @@ export type AuditObjectKind =
   | "participantGroup"
   | "transportOption"
   /** A Logto account, shown by its display name. */
-  | "account";
+  | "account"
+  /** A Schedule entry, shown by its day, start time and title. */
+  | "scheduleEntry"
+  /** A day of the Schedule (`YYYY-MM-DD`), shown as a date; nothing to look up. */
+  | "scheduleDay";
 
 /**
  * Where an entry's object is named: by a path parameter, by an id in the
  * request body (a create that names an existing row; a list of ids names them
  * all), or by a name typed into the body (a create — the row's id isn't in the
- * entry).
+ * entry; several fields are joined with spaces).
  */
 export type AuditObjectSpec =
   | { kind: AuditObjectKind; param: string }
   | { kind: AuditObjectKind; bodyId: string }
   | { kind: AuditObjectKind; bodyIds: string }
-  | { bodyName: string };
+  | { bodyName: string[] };
 
 interface AuditAction {
   module: AuditModule;
@@ -61,10 +65,11 @@ const bodyIds = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
   kind,
   bodyIds: name,
 });
-const bodyName = (name: string): AuditObjectSpec => ({ bodyName: name });
+const bodyName = (...names: string[]): AuditObjectSpec => ({ bodyName: names });
 
 const participant = param("participant", "registrationId");
 const registration = param("participant", "id");
+const scheduleEntry = param("scheduleEntry", "entryId");
 
 export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   // --- System ---
@@ -98,8 +103,11 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "events",
     object: bodyIds("account", "subjects"),
   },
-  // Its body (names, e-mail, phone) isn't kept, so it has no object to show.
-  "POST /events/:eventId/team/accounts": { module: "events" },
+  // Only the names of its body are kept (see the audit middleware).
+  "POST /events/:eventId/team/accounts": {
+    module: "events",
+    object: bodyName("givenName", "familyName"),
+  },
   "DELETE /events/:eventId/team/:subject": {
     module: "events",
     object: param("account", "subject"),
@@ -301,7 +309,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("event", "sourceEventId"),
   },
-  "POST /judges": { module: "scoring" },
+  "POST /judges": {
+    module: "scoring",
+    object: bodyName("givenName", "familyName"),
+  },
   "POST /events/:eventId/jury": {
     module: "scoring",
     object: bodyId("account", "jurySubject"),
@@ -350,18 +361,31 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "schedule",
     object: bodyName("title"),
   },
-  "PATCH /events/:eventId/schedule/entries/:entryId": { module: "schedule" },
+  "PATCH /events/:eventId/schedule/entries/:entryId": {
+    module: "schedule",
+    object: scheduleEntry,
+  },
   "POST /events/:eventId/schedule/entries/:entryId/move": {
     module: "schedule",
+    object: scheduleEntry,
   },
   "POST /events/:eventId/schedule/entries/:entryId/hidden": {
     module: "schedule",
+    object: scheduleEntry,
   },
-  "POST /events/:eventId/schedule/days/:date/hidden": { module: "schedule" },
-  "DELETE /events/:eventId/schedule/entries/:entryId": { module: "schedule" },
+  "POST /events/:eventId/schedule/days/:date/hidden": {
+    module: "schedule",
+    object: param("scheduleDay", "date"),
+  },
+  "DELETE /events/:eventId/schedule/entries/:entryId": {
+    module: "schedule",
+    object: scheduleEntry,
+  },
   "POST /events/:eventId/schedule/entries/:entryId/restore": {
     module: "schedule",
+    object: scheduleEntry,
   },
+  // The entry is gone once purged, so there is nothing to name.
   "DELETE /events/:eventId/schedule/entries/:entryId/purge": {
     module: "schedule",
   },

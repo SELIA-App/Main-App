@@ -197,11 +197,30 @@ export const ACTION_FILTER_OPTIONS: { label: string; actions: string[] }[] =
   ).sort((a, b) => a.label.localeCompare(b.label, "bg"));
 
 /**
+ * Hide/show writes, named by what the body did ([hide, show]). The action
+ * filter keeps the one „Скриване или показване…“ option for both.
+ */
+const HIDDEN_LABELS: Record<string, [string, string]> = {
+  "POST /events/:eventId/schedule/entries/:entryId/hidden": [
+    "Скриване на запис от програмата",
+    "Показване на запис от програмата",
+  ],
+  "POST /events/:eventId/schedule/days/:date/hidden": [
+    "Скриване на ден от програмата",
+    "Показване на ден от програмата",
+  ],
+};
+
+/**
  * Returns a human-friendly Bulgarian label for an audit entry.
  * Falls back to a clean Bulgarian method description instead of raw technical codes.
  */
 export function actionLabel(entry: AuditEntryDto): string {
   const key = `${entry.method} ${entry.route}`;
+  const hidden = (entry.body as { hidden?: unknown } | null)?.hidden;
+  if (HIDDEN_LABELS[key] && typeof hidden === "boolean") {
+    return HIDDEN_LABELS[key][hidden ? 0 : 1];
+  }
   if (ACTION_LABELS[key]) {
     return ACTION_LABELS[key];
   }

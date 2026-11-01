@@ -15,6 +15,7 @@ import type {
   PlacementRun,
   Registration,
   Room,
+  ScheduleEntry,
   School,
   Subcategory,
   TransportOptionGroup,
@@ -45,6 +46,7 @@ export interface AuditNameDependencies {
   juryAssignmentRepository: ById<JuryAssignment>;
   participantGroupRepository: ById<ParticipantGroup>;
   transportOptionGroupRepository: ById<TransportOptionGroup>;
+  scheduleEntryRepository: ById<ScheduleEntry>;
 }
 
 /** Usually one id; a write that adds several rows at once names them all. */
@@ -68,7 +70,9 @@ function objectRefOf(entry: AuditEntry): ObjectRef | null {
       : null;
   }
   if ("bodyName" in spec) {
-    const text = asString(body[spec.bodyName]);
+    const text = spec.bodyName
+      .flatMap((field) => asString(body[field]) ?? [])
+      .join(" ");
     return text ? { text } : null;
   }
   const listed = "bodyIds" in spec ? body[spec.bodyIds] : undefined;
@@ -80,6 +84,12 @@ function objectRefOf(entry: AuditEntry): ObjectRef | null {
         : [asString(body[spec.bodyId])];
   const present = ids.filter((id): id is string => !!id);
   return present.length > 0 ? { kind: spec.kind, ids: present } : null;
+}
+
+/** `2026-11-12` as `12.11.2026`; anything else as it is. */
+function dayName(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : date;
 }
 
 /** All rows of one repository with these ids — one query, however many entries. */
@@ -144,6 +154,7 @@ export async function resolveAuditNames(
     criteria,
     participantGroups,
     transportOptions,
+    scheduleEntries,
     accountNames,
   ] = await Promise.all([
     byId(dependencies.eventRepository, [
@@ -165,6 +176,7 @@ export async function resolveAuditNames(
     byId(dependencies.criterionRepository, idsOf("criterion")),
     byId(dependencies.participantGroupRepository, idsOf("participantGroup")),
     byId(dependencies.transportOptionGroupRepository, idsOf("transportOption")),
+    byId(dependencies.scheduleEntryRepository, idsOf("scheduleEntry")),
     resolveActorNames(
       [
         ...idsOf("account"),
@@ -217,6 +229,13 @@ export async function resolveAuditNames(
     participantGroup: (id) => participantGroups.get(id)?.name,
     transportOption: (id) => transportOptions.get(id)?.label,
     account: (id) => accountNames.get(id) ?? undefined,
+    scheduleEntry: (id) => {
+      const entry = scheduleEntries.get(id);
+      if (!entry) return undefined;
+      const start = entry.startTime?.slice(0, 5);
+      return [dayName(entry.date), start, entry.title].filter(Boolean).join(" · ");
+    },
+    scheduleDay: dayName,
   };
 
   /** The names that still resolve, comma-separated; null when none does. */

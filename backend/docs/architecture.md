@@ -281,6 +281,9 @@ value, so a field's previous value is the previous entry for the same target.
   is recorded without its body — names, birthdate, e-mail and phone go to Logto,
   not into the audit table. The account lookup (`…/participants/lookup`) is
   read-only and not recorded.
+- **A new account for a Team member or a juror** (`POST …/team/accounts`,
+  `POST /judges`) keeps only `givenName` and `familyName` of its body, so the
+  history can name it; the e-mail and phone go to Logto only.
 - **The expanded table's Excel export** (`POST …/export/participant-table`)
   is recorded without its body, which holds the exported participants' data.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
@@ -313,7 +316,11 @@ audited `METHOD route` to its module and to what it changed: a path parameter
 (`/schools/:id` → the school), an id in the body (`POST /events/:eventId/hotels`
 → the catalog hotel; a list of ids, like the accounts added by
 `POST /events/:eventId/team`, names them all, comma-separated), or a name typed into a create's body (`POST /schools` →
-`fullName`). A participant is shown as `code · name`, a room as `hotel · label`.
+`fullName`; a new account's given and family name). A participant is shown as
+`code · name`, a room as `hotel · label`, a Schedule entry as
+`12.11.2026 · 09:30 · title` and a Schedule day as its date. The history labels
+a hide/show write by its body's `hidden` (Скриване … / Показване …), while the
+action filter keeps one option for both.
 A row deleted since (or a write with no single object, like an export or an
 import) has no `objectName`. A test fails when a mutating route is missing
 from the catalog, so a new route has to choose its module.
@@ -850,7 +857,7 @@ role is found by its permissions, not its name (`findEscortRole`).
 | `GET /events/:eventId/team`: each member with name, contacts, our `roles` (name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
 | `GET …/team/candidates?q=` (≥ 3 characters): up to 20 accounts whose name, username, e-mail or phone contains `q`, without those registered for the event (non-cancelled), each with `inTeam` | `events:admin` |
 | `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
-| `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. The request body is not kept in the audit trail | `events:admin` |
+| `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. Only the names of the body are kept in the audit trail | `events:admin` |
 | `DELETE …/team/:subject`: 409 `TeamMemberInUseError` while they are an Owner of a live entry or escort a coach, naming both; serializable | `events:admin` |
 
 **SPA.** „Събития“ → „Екип“ (`EventTeamPage`): the table (roles as chips with

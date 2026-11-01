@@ -118,6 +118,10 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
       return c.json({});
     })
     .post("/events/:eventId/accommodation/placement-preview", (c) => c.json({}))
+    .post("/events/:eventId/team/accounts", async (c) => {
+      await c.req.json();
+      return c.json({}, 201);
+    })
     .post("/events/:eventId/export/participant-table", async (c) => {
       await c.req.json();
       return c.body("xlsx");
@@ -229,6 +233,19 @@ describe("audit middleware", () => {
     });
     expect(recorded.map((entry) => [entry.route, entry.eventId, entry.body])).toEqual([
       ["/events/:eventId/export/participant-table", EVENT, null],
+    ]);
+  });
+
+  test("a new team account is recorded with its names only", async () => {
+    const { app, recorded } = buildApp();
+    await send(app, "POST", `/events/${EVENT}/team/accounts`, {
+      givenName: "Мария",
+      familyName: "Иванова",
+      email: "maria@example.com",
+      phone: "0888",
+    });
+    expect(recorded.map((entry) => entry.body)).toEqual([
+      { givenName: "Мария", familyName: "Иванова" },
     ]);
   });
 

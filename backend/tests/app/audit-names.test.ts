@@ -36,6 +36,10 @@ const rows = {
   juryAssignmentRepository: [{ id: "jury-1", jurySubject: "bob" }],
   participantGroupRepository: [{ id: "pg-1", name: "Отбор А" }],
   transportOptionGroupRepository: [{ id: "to-1", label: "Тръгване" }],
+  scheduleEntryRepository: [
+    { id: "se-1", date: "2026-11-12", startTime: "09:30:00", title: "Откриване" },
+    { id: "se-2", date: "2026-11-12", startTime: null, title: "Свободно време" },
+  ],
 };
 
 async function objectNameOf(
@@ -272,6 +276,47 @@ describe("audit object names, one per kind", () => {
         body: { subjects: ["nameless"] },
       }),
     ).toBeNull();
+  });
+
+  test("new account: the names typed for it", async () => {
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/events/:eventId/team/accounts",
+        body: { givenName: "Мария", familyName: "Иванова" },
+      }),
+    ).toBe("Мария Иванова");
+    expect(
+      await objectNameOf({ method: "POST", route: "/judges", body: { givenName: "Иван" } }),
+    ).toBe("Иван");
+    // Recorded before the names were kept.
+    expect(
+      await objectNameOf({ method: "POST", route: "/events/:eventId/team/accounts" }),
+    ).toBeNull();
+  });
+
+  test("schedule entry: day, start and title; a day: its date", async () => {
+    expect(
+      await objectNameOf({
+        method: "PATCH",
+        route: "/events/:eventId/schedule/entries/:entryId",
+        params: { entryId: "se-1" },
+      }),
+    ).toBe("12.11.2026 · 09:30 · Откриване");
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/events/:eventId/schedule/entries/:entryId/hidden",
+        params: { entryId: "se-2" },
+      }),
+    ).toBe("12.11.2026 · Свободно време");
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/events/:eventId/schedule/days/:date/hidden",
+        params: { date: "2026-11-13" },
+      }),
+    ).toBe("13.11.2026");
   });
 
   test("scoring config: its category", async () => {

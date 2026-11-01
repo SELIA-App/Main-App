@@ -41,11 +41,22 @@ const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
   { method: "*", path: /^\/me(\/|$)/ },
   // A desk creating a participant: names, birthdate, e-mail and phone go to Logto.
   { method: "POST", path: /^\/events\/:eventId\/participants$/ },
-  // An admin making an account for a Team member or a juror: names, e-mail and phone go to Logto.
-  { method: "POST", path: /^\/events\/:eventId\/team\/accounts$/ },
-  { method: "POST", path: /^\/judges$/ },
   // The configured participant table carries the participants' data itself.
   { method: "POST", path: /^\/events\/:eventId\/export\/participant-table$/ },
+];
+
+/**
+ * Writes recorded with only some fields of their body. An admin making an
+ * account for a Team member or a juror: the e-mail and phone go to Logto, but
+ * the names stay, so the history can say who the account is for.
+ */
+const BODY_FIELDS_RETAINED: { method: string; path: RegExp; fields: string[] }[] = [
+  {
+    method: "POST",
+    path: /^\/events\/:eventId\/team\/accounts$/,
+    fields: ["givenName", "familyName"],
+  },
+  { method: "POST", path: /^\/judges$/, fields: ["givenName", "familyName"] },
 ];
 
 /**
@@ -76,13 +87,21 @@ function matches(
   );
 }
 
-async function readBody(c: {
-  req: { json: () => Promise<unknown> };
-}): Promise<unknown> {
+async function readBody(
+  c: { req: { json: () => Promise<unknown> } },
+  fields?: string[],
+): Promise<unknown> {
   // Hono caches the parsed body, so this re-reads what the validator already
   // parsed rather than consuming the stream a second time.
   const body = await c.req.json().catch(() => null);
   if (body === null || body === undefined) return null;
+  if (fields) {
+    if (typeof body !== "object") return null;
+    const record = body as Record<string, unknown>;
+    return Object.fromEntries(
+      fields.filter((field) => field in record).map((field) => [field, record[field]]),
+    );
+  }
   const bytes = JSON.stringify(body).length;
   return bytes > MAX_BODY_BYTES ? { truncated: true, bytes } : body;
 }
@@ -214,7 +233,11 @@ export function createAuditMiddleware(dependencies: Dependencies) {
         params,
         body: matches(BODY_NOT_RETAINED, method, route)
           ? null
-          : await readBody(c),
+          : await readBody(
+              c,
+              BODY_FIELDS_RETAINED.find((entry) => matches([entry], method, route))
+                ?.fields,
+            ),
         status: c.res.status,
       });
     } catch (error) {
