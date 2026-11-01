@@ -29,7 +29,7 @@ export const DIRECTION_LABELS: Record<ColumnType, readonly [string, string]> = {
   boolean: ["„Не“ първо", "„Да“ първо"],
 };
 
-const collator = new Intl.Collator("bg", { numeric: true, sensitivity: "base" });
+export const collator = new Intl.Collator("bg", { numeric: true, sensitivity: "base" });
 
 const isEmpty = (value: ColumnValue) => value === null || (typeof value === "string" && value.trim() === "");
 

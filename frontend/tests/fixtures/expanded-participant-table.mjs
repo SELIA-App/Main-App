@@ -16,8 +16,9 @@ import {
 import { availableColumns, formatColumnValue } from '../../src/ui/lib/participantColumns.ts';
 import {
   displayLines,
-  groupLabel,
   groupParticipantRows,
+  headingDepth,
+  headingLabel,
   summarize,
 } from '../../src/ui/lib/participantGrouping.ts';
 import { participantTableCsv, participantTableReport } from '../../src/ui/lib/participantTableExport.ts';
@@ -217,7 +218,7 @@ function groupedView(data, settings, available) {
     groups,
     lines: displayLines(data, groups, settings.collapsed).map((line) =>
       line.kind === 'group'
-        ? `${'  '.repeat(line.group.depth)}${line.collapsed ? '+' : '-'} ${groupLabel(line.group)} · ${line.group.count}${sums(line.group)}`
+        ? `${'  '.repeat(headingDepth(line))}${line.collapsed ? '+' : '-'} ${headingLabel(line)} · ${line.group.count}${sums(line.group)}`
         : `${'  '.repeat(line.depth)}${line.row.basics.code}`),
     total: `Общо: ${summary.count}${sums(summary)}`,
   };

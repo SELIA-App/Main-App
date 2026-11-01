@@ -46,13 +46,13 @@ test('a grouped table exports collapsed groups in full: CSV as plain rows, Excel
   const table = view({
     columns: ['code', 'name', 'arrived'],
     grouping: ['school'],
-    collapsed: [['СМГ']],
+    collapsed: [['school-smg']],
   });
   assert.deepEqual(table.lines, [
     '- Училище: ПМГ Враца · 2 · Дошъл на място: 0',
     '  A02',
     '  A04',
-    '+ Училище: СМГ · 2 · Дошъл на място: 1',
+    '+ Училище: СМГ, София · 2 · Дошъл на място: 1',
     '- Училище: не е попълнено · 1 · Дошъл на място: 0',
     '  A05',
   ]);
@@ -67,7 +67,7 @@ test('a grouped table exports collapsed groups in full: CSV as plain rows, Excel
       { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца', count: 2, sums: [null, null, 0] },
       { kind: 'row', depth: 1, cells: ['A02', 'Иван Георгиев', 'Не'] },
       { kind: 'row', depth: 1, cells: ['A04', 'Петър Стоянов', 'Не'] },
-      { kind: 'group', depth: 0, label: 'Училище: СМГ', count: 2, sums: [null, null, 1] },
+      { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 2, sums: [null, null, 1] },
       { kind: 'row', depth: 1, cells: ['A01', 'Мария Петрова', 'Да'] },
       { kind: 'row', depth: 1, cells: ['A03', 'Елена Димитрова', 'Не'] },
       { kind: 'group', depth: 0, label: 'Училище: не е попълнено', count: 1, sums: [null, null, 0] },
@@ -82,10 +82,11 @@ test('nested groups keep their levels in the Excel export', () => {
   assert.deepEqual(
     report.lines.slice(0, 4),
     [
-      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца', count: 2, sums: [null, null] },
-      { kind: 'group', depth: 1, label: 'Роля: Ученик', count: 2, sums: [null, null] },
-      { kind: 'row', depth: 2, cells: ['A02', 11] },
-      { kind: 'row', depth: 2, cells: ['A04', 9] },
+      // A school with only students shares one heading with its single inner group.
+      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца · Роля: Ученик', count: 2, sums: [null, null] },
+      { kind: 'row', depth: 1, cells: ['A02', 11] },
+      { kind: 'row', depth: 1, cells: ['A04', 9] },
+      { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 2, sums: [null, null] },
     ],
   );
 });
@@ -137,7 +138,7 @@ test('a saved view, configured step by step and reloaded, exports the same CSV a
     { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца', count: 2, sums: [null, null, null, null, 0] },
     { kind: 'row', depth: 1, cells: ['A02', 'Иван Георгиев', 'ПМГ Враца', 11, 'Не'] },
     { kind: 'row', depth: 1, cells: ['A04', 'Петър Стоянов', 'ПМГ Враца', 9, 'Не'] },
-    { kind: 'group', depth: 0, label: 'Училище: СМГ', count: 1, sums: [null, null, null, null, 1] },
+    { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 1, sums: [null, null, null, null, 1] },
     { kind: 'row', depth: 1, cells: ['A01', 'Мария Петрова', 'СМГ', 6, 'Да'] },
   ]);
   assert.deepEqual(after.report.total, { count: 3, sums: [null, null, null, null, 1] });

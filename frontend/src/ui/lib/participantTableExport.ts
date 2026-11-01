@@ -7,7 +7,8 @@ import {
 } from "./participantColumns.ts";
 import {
   displayLines,
-  groupLabel,
+  headingDepth,
+  headingLabel,
   summarize,
   type GroupSummary,
   type ParticipantTableGroup,
@@ -41,8 +42,8 @@ export function participantTableReport({
       line.kind === "group"
         ? {
             kind: "group",
-            depth: line.group.depth,
-            label: groupLabel(line.group),
+            depth: headingDepth(line),
+            label: headingLabel(line),
             count: line.group.count,
             sums: sums(line.group),
           }

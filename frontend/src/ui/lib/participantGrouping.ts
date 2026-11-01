@@ -6,7 +6,7 @@ import {
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "./participantColumns.ts";
-import { compareColumnValues, type SortCriterion } from "./participantSorting.ts";
+import { collator, compareColumnValues, type SortCriterion } from "./participantSorting.ts";
 
 /**
  * Table grouping in the expanded participant table: the listed participants
@@ -31,6 +31,8 @@ export interface ParticipantTableGroup extends GroupSummary {
   path: GroupPath;
   column: ParticipantColumn;
   value: ColumnValue;
+  /** The value as its heading names it; `null` for the empty value. */
+  label: string | null;
   /** 0 for the outermost level. */
   depth: number;
   /** Its participants in table order, inner groups included. */
@@ -39,7 +41,17 @@ export interface ParticipantTableGroup extends GroupSummary {
 }
 
 export type DisplayLine =
-  | { kind: "group"; group: ParticipantTableGroup; collapsed: boolean }
+  | {
+    kind: "group";
+    /** The group whose rows or inner groups follow. */
+    group: ParticipantTableGroup;
+    /**
+     * The groups the heading names, outermost first and ending with `group`:
+     * a group whose only inner group is the next level shares its heading.
+     */
+    chain: ParticipantTableGroup[];
+    collapsed: boolean;
+  }
   | { kind: "row"; row: ParticipantRowDto; depth: number };
 
 const isEmpty = (value: ColumnValue) => value === null || (typeof value === "string" && value.trim() === "");
@@ -83,27 +95,32 @@ export function groupParticipantRows(
   const build = (members: readonly ParticipantRowDto[], level: number, parent: GroupPath): ParticipantTableGroup[] => {
     const column = columns[level];
     if (!column) return [];
-    const buckets = new Map<string, { value: GroupPath[number]; rows: ParticipantRowDto[] }>();
+    type Bucket = { value: GroupPath[number]; shown: ColumnValue; label: string | null; rows: ParticipantRowDto[] };
+    const buckets = new Map<string, Bucket>();
     for (const row of members) {
-      const value = groupValue(column.value(row, context));
+      const shown = groupValue(column.value(row, context));
+      const by = column.groupBy && shown !== null ? column.groupBy(row, context) : null;
+      const value = by?.key ?? shown;
       const key = JSON.stringify(value);
-      const bucket = buckets.get(key) ?? buckets.set(key, { value, rows: [] }).get(key)!;
+      const label = by?.label ?? (shown === null ? null : formatColumnValue(column, shown));
+      const bucket = buckets.get(key) ?? buckets.set(key, { value, shown, label, rows: [] }).get(key)!;
       bucket.rows.push(row);
     }
     const desc = sorting.find((criterion) => criterion.id === column.id)?.desc ?? false;
     return [...buckets.values()]
       .sort((a, b) => {
         if (a.value === null || b.value === null) return a.value === null ? (b.value === null ? 0 : 1) : -1;
-        const order = compareColumnValues(column, a.value, b.value);
+        const order = compareColumnValues(column, a.shown, b.shown) || collator.compare(a.label ?? "", b.label ?? "");
         return desc ? -order : order;
       })
-      .map(({ value, rows: groupRows }) => {
+      .map(({ value, label, rows: groupRows }) => {
         const path = [...parent, value];
         return {
           ...summarize(groupRows, available, context),
           path,
           column,
           value,
+          label,
           depth: level,
           rows: groupRows,
           children: build(groupRows, level + 1, path),
@@ -113,7 +130,11 @@ export function groupParticipantRows(
   return build(rows, 0, []);
 }
 
-/** The lines the table shows: group headings, and the rows of groups that are not collapsed. */
+/**
+ * The lines the table shows: group headings, and the rows of groups that are
+ * not collapsed. A group holding a single inner group shares one heading with
+ * it; that heading is collapsed when any group it names is.
+ */
 export function displayLines(
   rows: readonly ParticipantRowDto[],
   groups: readonly ParticipantTableGroup[],
@@ -122,21 +143,24 @@ export function displayLines(
   if (!groups.length) return rows.map((row) => ({ kind: "row", row, depth: 0 }));
   const closed = new Set(collapsed.map(groupKey));
   const lines: DisplayLine[] = [];
-  const visit = (group: ParticipantTableGroup) => {
-    const isCollapsed = closed.has(groupKey(group.path));
-    lines.push({ kind: "group", group, collapsed: isCollapsed });
+  const visit = (group: ParticipantTableGroup, outer: ParticipantTableGroup[] = []) => {
+    const [only, ...more] = group.children;
+    if (only && !more.length) return visit(only, [...outer, group]);
+    const chain = [...outer, group];
+    const isCollapsed = chain.some((member) => closed.has(groupKey(member.path)));
+    lines.push({ kind: "group", group, chain, collapsed: isCollapsed });
     if (isCollapsed) return;
-    if (group.children.length) group.children.forEach(visit);
-    else for (const row of group.rows) lines.push({ kind: "row", row, depth: group.depth + 1 });
+    if (group.children.length) group.children.forEach((child) => visit(child));
+    else for (const row of group.rows) lines.push({ kind: "row", row, depth: chain[0]!.depth + 1 });
   };
-  groups.forEach(visit);
+  groups.forEach((group) => visit(group));
   return lines;
 }
 
 /**
  * The group headings kept under the table header while scrolling, outermost
- * first: in each level's slot, the last heading of that level that has
- * reached the slot, within the group pinned above it. `starts` are the lines'
+ * first: in each slot, the last heading that starts at the next level and has
+ * reached the slot, within the heading pinned above it. `starts` are the lines'
  * top offsets in px, `offset` the scroll position, and each pinned heading is
  * `headingHeight` tall.
  */
@@ -147,24 +171,41 @@ export function pinnedGroupLines(
   headingHeight: number,
 ): number[] {
   const pinned: number[] = [];
-  for (let depth = 0; ; depth++) {
-    const slot = offset + depth * headingHeight;
-    const parent = pinned.at(-1) ?? -1;
+  for (let level = 0; ;) {
+    const slot = offset + pinned.length * headingHeight;
     let found = -1;
-    for (let index = parent + 1; index < lines.length && starts[index]! < slot; index++) {
+    for (let index = (pinned.at(-1) ?? -1) + 1; index < lines.length && starts[index]! < slot; index++) {
       const line = lines[index]!;
       if (line.kind !== "group") continue;
-      if (line.group.depth < depth) break;
-      if (line.group.depth === depth) found = index;
+      const depth = headingDepth(line);
+      if (depth < level) break;
+      if (depth === level) found = index;
     }
-    if (found < 0) return pinned;
+    const line = lines[found];
+    if (line?.kind !== "group") return pinned;
     pinned.push(found);
+    level = line.group.depth + 1;
   }
 }
 
-/** A group's heading text, e.g. `Училище: СМГ`. */
+/** A group's heading text, e.g. `Училище: СМГ, София`. */
 export function groupLabel(group: ParticipantTableGroup): string {
-  return `${group.column.label}: ${group.value === null ? "не е попълнено" : formatColumnValue(group.column, group.value)}`;
+  return `${group.column.label}: ${group.label ?? "не е попълнено"}`;
+}
+
+/** A heading's text: each group it names, outermost first. */
+export function headingLabel(line: Extract<DisplayLine, { kind: "group" }>): string {
+  return line.chain.map(groupLabel).join(" · ");
+}
+
+/** The level of a heading's outermost group; 0 for the outermost level. */
+export const headingDepth = (line: Extract<DisplayLine, { kind: "group" }>) => line.chain[0]!.depth;
+
+/** Expands a collapsed heading, every group it names; collapses an expanded one. */
+export function toggleHeading(collapsed: readonly GroupPath[], line: Extract<DisplayLine, { kind: "group" }>): GroupPath[] {
+  if (!line.collapsed) return [...collapsed, line.group.path];
+  const keys = new Set(line.chain.map((group) => groupKey(group.path)));
+  return collapsed.filter((path) => !keys.has(groupKey(path)));
 }
 
 export const participantCount = (count: number) => `${count} ${count === 1 ? "участник" : "участници"}`;

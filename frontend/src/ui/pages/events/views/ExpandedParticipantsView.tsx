@@ -87,12 +87,13 @@ import {
   MAX_GROUPING_LEVELS,
   displayLines,
   groupKey,
-  groupLabel,
   groupParticipantRows,
+  headingDepth,
+  headingLabel,
   participantCount,
   pinnedGroupLines,
   summarize,
-  toggleCollapsed,
+  toggleHeading,
   type DisplayLine,
   type GroupPath,
   type GroupSummary,
@@ -1190,8 +1191,9 @@ function ParticipantGrid({
   };
 
   /** A group heading's cells: the collapse toggle, label and count, then its sums. */
-  const groupHeading = ({ group, collapsed }: Extract<DisplayLine, { kind: "group" }>, focusable = true) => {
-    const label = groupLabel(group);
+  const groupHeading = (line: Extract<DisplayLine, { kind: "group" }>, focusable = true) => {
+    const { group, collapsed } = line;
+    const label = headingLabel(line);
     return summaryCells(
       <>
         <Button
@@ -1202,7 +1204,7 @@ function ParticipantGrid({
           tabIndex={focusable ? undefined : -1}
           aria-label={`${collapsed ? "Разгъни" : "Свий"} групата ${label}`}
           aria-expanded={!collapsed}
-          onClick={() => onChange({ ...settings, collapsed: toggleCollapsed(settings.collapsed, group.path) })}
+          onClick={() => onChange({ ...settings, collapsed: toggleHeading(settings.collapsed, line) })}
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
         </Button>
@@ -1210,7 +1212,7 @@ function ParticipantGrid({
         <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
       </>,
       group.sums,
-      group.depth * 20,
+      headingDepth(line) * 20,
     );
   };
 
@@ -1337,7 +1339,7 @@ function ParticipantGrid({
                   key={`group:${groupKey(line.group.path)}`}
                   role="row"
                   aria-rowindex={item.index + 2}
-                  aria-level={line.group.depth + 1}
+                  aria-level={headingDepth(line) + 1}
                   aria-expanded={!line.collapsed}
                   className="absolute left-0 grid w-full items-center border-b bg-muted/50 font-medium"
                   style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}

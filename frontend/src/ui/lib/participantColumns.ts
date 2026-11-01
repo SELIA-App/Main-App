@@ -74,6 +74,11 @@ export interface ParticipantColumn {
    * grouping keep to the value. Not consulted for an empty value.
    */
   lines?: (row: ParticipantRowDto, context: ParticipantColumnContext) => string[] | null;
+  /**
+   * What rows are grouped by when one value can name different things (two
+   * schools of the same name): a key, and the heading that tells them apart.
+   */
+  groupBy?: (row: ParticipantRowDto, context: ParticipantColumnContext) => { key: string; label: string } | null;
   /** Orders values ahead of their type (lower first), e.g. own transport last. */
   rank?: (value: ColumnValue) => number;
   /** Display labels of a choice column's values. */
@@ -209,7 +214,16 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row, context) => (row.basics.subcategoryId ? context.subcategoryName(row.basics.subcategoryId) : null),
   }),
   number({ id: "grade", label: "Клас", groups: BASICS, size: 70, value: (row) => row.basics.grade }),
-  text({ id: "school", label: "Училище", groups: BASICS, size: 220, groupable: true, value: (row) => row.basics.school?.name ?? null }),
+  text({
+    id: "school", label: "Училище", groups: BASICS, size: 220, groupable: true,
+    value: (row) => row.basics.school?.name ?? null,
+    groupBy: ({ basics: { school } }) => school && {
+      key: school.id,
+      label: !school.settlement || school.name.toLocaleLowerCase("bg").includes(school.settlement.toLocaleLowerCase("bg"))
+        ? school.name
+        : `${school.name}, ${school.settlement}`,
+    },
+  }),
   text({
     id: "settlement", label: "Населено място", groups: BASICS, size: 150, groupable: true,
     value: (row) => row.basics.school?.settlement ?? row.basics.settlement,
