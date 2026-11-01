@@ -1,0 +1,272 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  EXPANDED_TABLE_VIEWS,
+  availableViews,
+  closeExpandedTable,
+  currentView,
+  defaultSettings,
+  moveColumn,
+  openExpandedTable,
+  setColumnShown,
+  setColumnWidths,
+} from '../src/ui/lib/expandedParticipantTable.ts';
+import {
+  COLUMN_OPERATORS,
+  PARTICIPANT_COLUMNS,
+  availableColumns,
+  cellLines,
+  exportCell,
+  exportColumnValue,
+  formatColumnValue,
+} from '../src/ui/lib/participantColumns.ts';
+import {
+  GROUPS,
+  PARTICIPANTS_PATH,
+  changeSettings,
+  context,
+  go,
+  listFor,
+  navigateSearch,
+  participantsRouter,
+  renderExpandedTable,
+  rows,
+  searchOf,
+} from './fixtures/expanded-participant-table.mjs';
+
+const organizer = listFor(GROUPS.organizer);
+const logistics = listFor(GROUPS.logistics);
+const DEFAULT_HEADERS = renderExpandedTable({ v: 1 }, organizer).headers;
+
+async function expandedRouter(url = `${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`) {
+  const router = await participantsRouter(url);
+  await navigateSearch(router, openExpandedTable);
+  return router;
+}
+
+const shown = (router, list = organizer) => renderExpandedTable(searchOf(router).expanded, list);
+
+test('the catalog describes each field once, with a type, its operators, formatting and export', () => {
+  const ids = PARTICIPANT_COLUMNS.map((column) => column.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const column of PARTICIPANT_COLUMNS) {
+    assert.ok(COLUMN_OPERATORS[column.type].length > 0, column.id);
+    for (const row of rows) column.value(row, context);
+    if (column.type === 'choice') assert.ok(column.options, column.id);
+  }
+  const byId = Object.fromEntries(PARTICIPANT_COLUMNS.map((column) => [column.id, column]));
+  assert.equal(formatColumnValue(byId.boarded, true), 'Да');
+  assert.equal(formatColumnValue(byId.diet, 'vegetarian'), 'Вегетарианец');
+  assert.equal(formatColumnValue(byId.boardedAt, '2026-10-16T05:30:00Z'), '16.10.2026 08:30:00');
+  assert.equal(formatColumnValue(byId.birthdate, '2013-04-02'), '02.04.2013');
+  assert.equal(exportColumnValue(byId.grade, 6), 6);
+  assert.equal(exportColumnValue(byId.email, null), '');
+  // Only yes/no facts are totalled; grades, ranks and codes are labels.
+  assert.deepEqual(
+    PARTICIPANT_COLUMNS.filter((column) => column.summable).map((column) => column.type),
+    PARTICIPANT_COLUMNS.filter((column) => column.summable).map(() => 'boolean'),
+  );
+  for (const id of ['grade', 'rank', 'code']) assert.equal(byId[id].summable, false);
+});
+
+test('every field the viewer may see is selectable, and nothing else', () => {
+  const organizerIds = availableColumns(GROUPS.organizer).map((column) => column.id);
+  assert.deepEqual(
+    organizerIds,
+    PARTICIPANT_COLUMNS.filter((column) => !column.groups.every((group) => group === 'turnIn')).map((column) => column.id),
+  );
+  const logisticsColumns = availableColumns(GROUPS.logistics);
+  assert.ok(logisticsColumns.every((column) => column.groups.some((group) => ['basics', 'travel'].includes(group))));
+  assert.ok(logisticsColumns.some((column) => column.id === 'bus'));
+  assert.ok(!logisticsColumns.some((column) => column.id === 'email'));
+  assert.deepEqual(
+    availableColumns(GROUPS.turnIn).filter((column) => !column.groups.includes('basics')).map((column) => column.id),
+    ['attended', 'turnedIn', 'turnedInAt'],
+  );
+
+  // Every available column can be shown and reads the viewer's rows.
+  const all = renderExpandedTable({ v: 1, columns: organizerIds }, organizer);
+  assert.equal(all.headers.length, organizerIds.length);
+  assert.deepEqual(all.notices, []);
+  const email = all.headers.indexOf('Имейл');
+  assert.deepEqual(all.rows.map((cells) => cells[email]), ['maria@example.com', 'ivan@example.com', 'elena@example.com', 'petar@example.com', '—']);
+});
+
+test('shown, reordered and resized columns round-trip through the URL, refresh and Back/Forward', async () => {
+  const router = await expandedRouter();
+  await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'email', true));
+  await changeSettings(router, organizer, (settings) => moveColumn(setColumnShown(settings, 'grade', false), 'email', -8));
+  await changeSettings(router, organizer, (settings) => setColumnWidths(settings, { ...settings.widths, name: 320, email: 5000 }));
+
+  const expected = ['Код', 'Име', 'Имейл', 'Статус', 'Роля', 'Категория', 'Група по клас', 'Училище', 'Населено място', 'Транспорт', 'Настаняване'];
+  const table = shown(router);
+  assert.deepEqual(table.headers, expected);
+  assert.equal(table.widths.name, 320);
+  assert.equal(table.widths.email, 800);
+  assert.deepEqual(table.rows[0].slice(0, 3), ['A01', 'Мария Петрова', 'maria@example.com']);
+
+  const refreshed = await participantsRouter(router.state.location.href);
+  assert.deepEqual(shown(refreshed), table);
+
+  await go(router, 'back');
+  assert.deepEqual(shown(router).headers, expected);
+  assert.equal(shown(router).widths.name, 240);
+  await go(router, 'back');
+  assert.deepEqual(shown(router).headers, [...DEFAULT_HEADERS, 'Имейл']);
+  await go(router, 'forward');
+  await go(router, 'forward');
+  assert.deepEqual(shown(router), table);
+});
+
+test('only settings that differ from the defaults are written to the URL', async () => {
+  const router = await expandedRouter();
+  await changeSettings(router, organizer, (settings) => setColumnShown(setColumnShown(settings, 'email', true), 'email', false));
+  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'code', false));
+  assert.deepEqual(searchOf(router).expanded, {
+    v: 1,
+    columns: defaultSettings(availableColumns(GROUPS.organizer)).columns.filter((id) => id !== 'code'),
+  });
+});
+
+test('the last shown column cannot be hidden', () => {
+  const settings = { columns: ['name'], widths: {} };
+  assert.deepEqual(setColumnShown(settings, 'name', false), settings);
+});
+
+test('reset restores the defaults, and closing keeps the simple table unchanged', async () => {
+  const router = await expandedRouter();
+  const { expanded: _, ...simple } = searchOf(router);
+  await changeSettings(router, organizer, (settings) => setColumnWidths(setColumnShown(settings, 'email', true), { email: 300 }));
+  assert.notDeepEqual(shown(router).headers, DEFAULT_HEADERS);
+
+  await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
+  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(shown(router).headers, DEFAULT_HEADERS);
+
+  await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'email', true));
+  await navigateSearch(router, closeExpandedTable);
+  assert.deepEqual(searchOf(router), simple);
+  await navigateSearch(router, openExpandedTable);
+  assert.deepEqual(shown(router).headers, DEFAULT_HEADERS);
+});
+
+test('a shared URL applies the viewer\'s own permissions to the latest data', async () => {
+  const router = await expandedRouter();
+  await changeSettings(router, organizer, (settings) => setColumnShown(setColumnShown(settings, 'email', true), 'bus', true));
+  const shared = await participantsRouter(router.state.location.href);
+
+  const forOrganizer = shown(shared, organizer);
+  assert.deepEqual(forOrganizer.headers.slice(-2), ['Имейл', 'Автобус']);
+  assert.deepEqual(forOrganizer.notices, []);
+
+  const forLogistics = shown(shared, logistics);
+  assert.deepEqual(forLogistics.headers.slice(-2), ['Транспорт', 'Автобус']);
+  assert.ok(!forLogistics.headers.includes('Настаняване'));
+  assert.deepEqual(forLogistics.notices, [
+    'info: Колони, които не са достъпни с вашите права, са пропуснати: „Настаняване“, „Имейл“.',
+  ]);
+  assert.ok(!JSON.stringify(forLogistics.rows).includes('@example.com'));
+
+  const newcomer = { ...rows[4], id: 'reg-A06', basics: { ...rows[4].basics, code: 'A06', name: 'Нов Участник' } };
+  assert.deepEqual(
+    shown(shared, listFor(GROUPS.organizer, [...rows, newcomer])).rows.map((cells) => cells[0]),
+    ['A01', 'A02', 'A03', 'A04', 'A05', 'A06'],
+  );
+});
+
+test('an outdated or damaged configuration keeps what it can and says what it could not restore', async () => {
+  const config = {
+    v: 0,
+    columns: ['email', 'bogus', 'name', 'name', 'bus'],
+    widths: { name: 'wide', code: 120, email: 300 },
+    filters: [{ column: 'email', operator: 'contains', value: '@' }],
+    pivot: ['school'],
+  };
+  const router = await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent(JSON.stringify(config))}`);
+  const table = shown(router, logistics);
+  assert.deepEqual(table.headers, ['Име', 'Автобус']);
+  assert.deepEqual(table.settings.widths, { code: 120 });
+  assert.deepEqual(table.notices, [
+    'info: Адресът е от друга версия на таблицата. Възстановени са съвместимите настройки.',
+    'info: Колони, които не са достъпни с вашите права, са пропуснати: „Имейл“.',
+    'info: Непознати колони са пропуснати: „bogus“.',
+    'info: Част от ширините на колоните не могат да бъдат възстановени.',
+    'warning: Част от условията на филтъра са невалидни и не са приложени.',
+    'warning: Изгледът не може да бъде възпроизведен напълно. От адреса не са приложени: „pivot“.',
+  ]);
+
+  const empty = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"columns":["bogus"]}')}`));
+  assert.deepEqual(empty.headers, DEFAULT_HEADERS);
+  assert.deepEqual(empty.notices, [
+    'info: Непознати колони са пропуснати: „bogus“.',
+    'info: Няма колони за показване от адреса. Показани са колоните по подразбиране.',
+  ]);
+
+  const wrongShape = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"v":1,"columns":"email"}')}`));
+  assert.deepEqual(wrongShape.headers, DEFAULT_HEADERS);
+  assert.deepEqual(wrongShape.notices, ['info: Изборът на колони не може да бъде възстановен. Показани са колоните по подразбиране.']);
+});
+
+test('the first change to a recovered view writes a clean configuration', async () => {
+  const router = await participantsRouter(
+    `${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"columns":["email","name","bogus"],"filters":[]}')}`,
+  );
+  await changeSettings(router, logistics, (settings) => setColumnShown(settings, 'phone', true));
+  assert.deepEqual(searchOf(router).expanded, { v: 1, columns: ['name', 'phone'] });
+  assert.deepEqual(shown(router, logistics).notices, []);
+});
+
+test('transport and accommodation cells add the route, answers, hotel and room on their own lines', () => {
+  const byId = Object.fromEntries(PARTICIPANT_COLUMNS.map((column) => [column.id, column]));
+  const [maria, ivan, , petar] = rows;
+  const lines = (column, row) => cellLines(byId[column], row, context);
+  const withAnswers = (picked) => ({ ...petar, travel: { ...petar.travel, transportationOptions: picked } });
+
+  assert.deepEqual(lines('transport', maria), ['Организиран', 'от София']);
+  assert.deepEqual(lines('transport', ivan), ['Собствен']);
+  assert.deepEqual(lines('transport', withAnswers({ 'q-stop': 'Пазарджик' })), ['Организиран', 'от Пловдив, Пазарджик']);
+  // The form's order, whatever order the answers were stored in.
+  assert.deepEqual(
+    lines('transport', withAnswers({ 'q-stop': 'Пазарджик', 'q-departure': '7:30' })),
+    ['Организиран', 'от Пловдив', '7:30', 'Пазарджик'],
+  );
+  assert.equal(exportCell(byId.transport, maria, context), 'Организиран\nот София');
+  assert.equal(exportCell(byId.transport, rows[4], context), '');
+
+  assert.deepEqual(lines('accommodation', maria), ['Организирано', 'Хотел Родина, стая 12']);
+  assert.deepEqual(lines('accommodation', rows[2]), ['Организирано', 'Хотел Родина']);
+  assert.deepEqual(lines('accommodation', petar), ['Организирано', 'Очаква разпределение']);
+  assert.deepEqual(lines('accommodation', ivan), ['Собствено']);
+});
+
+test('prepared views group own transport and own accommodation last', () => {
+  const byTransport = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer);
+  assert.deepEqual(byTransport.headers, ['Код', 'Име', 'Клас', 'Населено място', 'Транспорт']);
+  assert.deepEqual(byTransport.lines.filter((line) => line.startsWith('-')), [
+    '- Транспорт: Организиран — от София · 2',
+    '- Транспорт: Организиран — от Пловдив · 1',
+    '- Транспорт: Собствен · 1',
+    '- Транспорт: не е попълнено · 1',
+  ]);
+
+  const byPlacement = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'placement').config, organizer);
+  assert.deepEqual(byPlacement.lines.filter((line) => line.startsWith('-')), [
+    '- Място на настаняване: Хотел Родина · 2',
+    '- Място на настаняване: Очаква разпределение · 1',
+    '- Място на настаняване: Собствено · 1',
+    '- Място на настаняване: не е попълнено · 1',
+  ]);
+
+  const bySchool = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'schools').config, organizer);
+  assert.deepEqual(bySchool.codes, ['A01', 'A02', 'A03', 'A05']);
+  assert.deepEqual(bySchool.notices, []);
+});
+
+test('a view grouped by a field the viewer cannot see is not offered', () => {
+  const ids = (list) => availableViews(availableColumns(list.groups)).map((view) => view.id);
+  assert.deepEqual(ids(organizer), ['schools', 'transport', 'placement']);
+  assert.deepEqual(ids(logistics), ['schools', 'transport']);
+  const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS[1].config, organizer).settings;
+  assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');
+});

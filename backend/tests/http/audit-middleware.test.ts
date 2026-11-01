@@ -118,6 +118,10 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
       return c.json({});
     })
     .post("/events/:eventId/accommodation/placement-preview", (c) => c.json({}))
+    .post("/events/:eventId/export/participant-table", async (c) => {
+      await c.req.json();
+      return c.body("xlsx");
+    })
     .post("/no-op", (c) => {
       c.set("auditSkip", true);
       return c.json({});
@@ -215,6 +219,16 @@ describe("audit middleware", () => {
     expect(recorded.map((entry) => [entry.route, entry.body, entry.registrationId])).toEqual([
       ["/events/:eventId/registrations", regPayload, REG],
       ["/me/profile", null, null],
+    ]);
+  });
+
+  test("the participant table export is recorded without the participants' data", async () => {
+    const { app, recorded } = buildApp();
+    await send(app, "POST", `/events/${EVENT}/export/participant-table`, {
+      lines: [{ kind: "row", cells: ["P01", "maria@example.com"] }],
+    });
+    expect(recorded.map((entry) => [entry.route, entry.eventId, entry.body])).toEqual([
+      ["/events/:eventId/export/participant-table", EVENT, null],
     ]);
   });
 

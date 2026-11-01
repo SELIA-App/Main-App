@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GuideContent } from "./GuideContent";
 import {
   Link,
   Outlet,
@@ -113,7 +114,7 @@ export function GuideLayout() {
       }
     >
       <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto w-full">
           <Outlet />
         </div>
       </main>
@@ -135,7 +136,7 @@ export function GuideIndexPage() {
       (module) => module.id === article.moduleId,
     );
     const text =
-      `${module?.label} ${article.title} ${article.summary} ${JSON.stringify(article.sections)}`.toLocaleLowerCase(
+      `${module?.label} ${article.title} ${article.summary} ${article.searchText}`.toLocaleLowerCase(
         "bg",
       );
     return terms.every((term) => text.includes(term));
@@ -189,7 +190,7 @@ export function GuideIndexPage() {
               <Icon className="size-5 text-primary" aria-hidden="true" />
               {module.label}
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
               {visible
                 .filter((article) => article.moduleId === module.id)
                 .map((article) => (
@@ -282,85 +283,27 @@ export function GuideArticlePage() {
           {article.summary}
         </p>
       </header>
-      <nav
-        aria-label="Съдържание"
-        className="rounded-xl border bg-muted/30 p-5"
-      >
-        <p className="mb-3 text-sm font-semibold">Съдържание</p>
-        <ul className="space-y-2">
-          {article.sections.map((section, index) => (
-            <li key={section.title}>
-              <a
-                className="text-sm text-primary underline-offset-4 hover:underline"
-                href={`#section-${index}`}
-              >
-                {section.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {article.sections.map((section, index) => (
-        <section
-          id={`section-${index}`}
-          key={section.title}
-          className="scroll-mt-20 space-y-4"
-          aria-labelledby={`heading-${index}`}
+      {article.headings.length > 0 ? (
+        <nav
+          aria-label="Съдържание"
+          className="rounded-xl border bg-muted/30 p-5"
         >
-          <h2
-            id={`heading-${index}`}
-            className="text-xl font-semibold tracking-tight"
-          >
-            {section.title}
-          </h2>
-          {section.steps ? (
-            <ol className="list-decimal space-y-4 pl-6 marker:font-semibold marker:text-primary">
-              {section.steps.map((step) => (
-                <li key={step} className="pl-2 leading-7">
-                  {step}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {section.paragraphs?.map((paragraph) => (
-            <p key={typeof paragraph === "string" ? paragraph : paragraph.text} className="leading-7 text-foreground/90">
-              {typeof paragraph === "string" ? paragraph : <strong>{paragraph.text}</strong>}
-            </p>
-          ))}
-          {section.choices ? (
-            <dl className="divide-y rounded-xl border bg-card px-5">
-              {section.choices.map((choice) => (
-                <div key={choice.label} className="py-4">
-                  <dt className="font-semibold">{choice.label}</dt>
-                  <dd className="mt-1 leading-7 text-muted-foreground">
-                    {choice.explanation}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-        </section>
-      ))}
-      <footer className="space-y-3 border-t pt-6">
-        <p className="text-sm font-semibold">Още по темата</p>
-        {articles
-          .filter(
-            (other) =>
-              other.moduleId === article.moduleId &&
-              other.slug !== article.slug,
-          )
-          .map((other) => (
-            <Link
-              key={other.slug}
-              to="/guide/$articleSlug"
-              params={{ articleSlug: other.slug }}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-lg border p-4 text-sm font-medium hover:bg-accent"
-            >
-              {other.title}
-              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </Link>
-          ))}
-      </footer>
+          <p className="mb-3 text-sm font-semibold">Съдържание</p>
+          <ul className="space-y-2">
+            {article.headings.map((heading) => (
+              <li key={heading.id}>
+                <a
+                  className="text-sm text-primary underline-offset-4 hover:underline"
+                  href={`#${heading.id}`}
+                >
+                  {heading.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      <GuideContent article={article} />
     </article>
   );
 }

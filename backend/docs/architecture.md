@@ -221,6 +221,14 @@ accommodation projection (`GET /events/:eventId/accommodation/participants`)
 and the turn-in roster (`GET /events/:eventId/turn-ins`); the SPA's gateways
 adapt its rows to the shapes those screens read.
 
+The expanded participant table
+([ADR 0008](../../docs/adr/0008-shareable-expanded-participant-table.md))
+filters, sorts and groups these rows in the browser and exports exactly what it
+shows: CSV is written in the browser; for XLSX the SPA posts the laid-out table
+(columns, rows, group headings with counts and "Да" totals, overall totals) to
+`POST /events/:eventId/export/participant-table` (`exportParticipantTableFn`,
+same permissions as the list), which renders it with `exceljs` and adds no data.
+
 Staff register a participant on the spot with `POST /events/:eventId/participants`
 (`createParticipantByStaffFn`; `events:admin` or any accommodation desk). The
 account is found by exact e-mail or phone (`POST …/participants/lookup`),
@@ -273,6 +281,8 @@ value, so a field's previous value is the previous entry for the same target.
   is recorded without its body — names, birthdate, e-mail and phone go to Logto,
   not into the audit table. The account lookup (`…/participants/lookup`) is
   read-only and not recorded.
+- **The expanded table's Excel export** (`POST …/export/participant-table`)
+  is recorded without its body, which holds the exported participants' data.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
 - A write whose handler sets `auditSkip` on the context because it changed

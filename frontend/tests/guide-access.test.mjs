@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canReadGuide,
+  filterGuideArticles,
   soleOperationalModule,
 } from "../src/ui/lib/guideAccess.ts";
-import { readableGuideArticles } from "../src/ui/pages/guide/articles.ts";
+import { loadGuideCatalog } from "../tooling/guide-content.ts";
+import { fileURLToPath } from "node:url";
+const catalog = loadGuideCatalog(
+  fileURLToPath(new URL("../content/guides", import.meta.url)),
+);
+const readableGuideArticles = (scopes) => filterGuideArticles(catalog, scopes);
 
 test("replacement guide follows effective permissions, including combined roles", () => {
   for (const scopes of [
@@ -44,10 +50,34 @@ test("registry and event staff can read the replacement guide", () => {
   ]) {
     assert.deepEqual(
       readableGuideArticles([scope]).map((article) => article.slug),
-      ["participant-substitution"],
+      scope === "events:admin"
+        ? ["participant-substitution", "personal-data", "expanded-participant-table"]
+        : ["participant-substitution"],
     );
   }
   assert.equal(readableGuideArticles(["accommodation:rooms"]).length, 0);
+});
+
+test("personal-data guidance is available only to event administrators", () => {
+  assert.ok(
+    readableGuideArticles(["events:admin"]).some(
+      (article) => article.slug === "personal-data",
+    ),
+  );
+  for (const scope of [
+    "logistics:admin",
+    "accommodation:admin",
+    "accommodation:arrivals",
+    "events:delete",
+    "system:admin",
+  ]) {
+    assert.equal(
+      readableGuideArticles([scope]).find(
+        (article) => article.slug === "personal-data",
+      ),
+      undefined,
+    );
+  }
 });
 
 test("adding guidance preserves a sole operational landing page", () => {

@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  closeExpandedTable,
+  defaultSettings,
+  openExpandedTable,
+} from '../src/ui/lib/expandedParticipantTable.ts';
+import { availableColumns } from '../src/ui/lib/participantColumns.ts';
+import { toggleCollapsed } from '../src/ui/lib/participantGrouping.ts';
+import {
+  GROUPS,
+  PARTICIPANTS_PATH,
+  changeSettings,
+  go,
+  listFor,
+  navigateSearch,
+  participantsRouter,
+  renderExpandedTable,
+  rows,
+  searchOf,
+} from './fixtures/expanded-participant-table.mjs';
+
+const organizer = listFor(GROUPS.organizer);
+const logistics = listFor(GROUPS.logistics);
+const DEFAULT_COLUMNS = defaultSettings(availableColumns(GROUPS.organizer)).columns;
+const WITH_ARRIVED = [...DEFAULT_COLUMNS, 'arrived'];
+
+const view = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
+
+async function expandedRouter() {
+  const router = await participantsRouter(`${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`);
+  await navigateSearch(router, openExpandedTable);
+  return router;
+}
+
+const shown = (router, list = organizer) => renderExpandedTable(searchOf(router).expanded, list);
+
+test('participants are grouped by a field, with counts and „Да“ totals per group and overall', () => {
+  const table = view({ grouping: ['school'], columns: WITH_ARRIVED });
+  assert.deepEqual(table.lines, [
+    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0',
+    '  A02',
+    '  A04',
+    '- Училище: СМГ · 2 · Дошъл на място: 1',
+    '  A01',
+    '  A03',
+    '- Училище: не е попълнено · 1 · Дошъл на място: 0',
+    '  A05',
+  ]);
+  assert.equal(table.total, 'Общо: 5 · Дошъл на място: 1');
+  // Grades are labels: grouped by, never totalled.
+  assert.ok(!('grade' in table.groups[0].sums));
+  assert.ok(!('rank' in table.groups[0].sums));
+});
+
+test('nested levels group within their parent groups, and reordering the levels regroups', () => {
+  assert.deepEqual(view({ grouping: ['school', 'role'] }).lines, [
+    '- Училище: ПМГ Враца · 2',
+    '  - Роля: Ученик · 2',
+    '    A02',
+    '    A04',
+    '- Училище: СМГ · 2',
+    '  - Роля: Ученик · 1',
+    '    A01',
+    '  - Роля: Учител · 1',
+    '    A03',
+    '- Училище: не е попълнено · 1',
+    '  - Роля: Придружител · 1',
+    '    A05',
+  ]);
+  assert.deepEqual(view({ grouping: ['role', 'school'] }).lines, [
+    '- Роля: Ученик · 3',
+    '  - Училище: ПМГ Враца · 2',
+    '    A02',
+    '    A04',
+    '  - Училище: СМГ · 1',
+    '    A01',
+    '- Роля: Учител · 1',
+    '  - Училище: СМГ · 1',
+    '    A03',
+    '- Роля: Придружител · 1',
+    '  - Училище: не е попълнено · 1',
+    '    A05',
+  ]);
+  // Groups of numbers follow their values; the empty group comes last.
+  assert.deepEqual(view({ grouping: ['grade'] }).lines.filter((line) => line.startsWith('-')), [
+    '- Клас: 6 · 1', '- Клас: 9 · 1', '- Клас: 11 · 1', '- Клас: не е попълнено · 2',
+  ]);
+});
+
+test('sorting orders the rows within groups, and the groups when it sorts by the grouping field', () => {
+  assert.deepEqual(view({ grouping: ['school'], sorting: [{ id: 'grade' }] }).lines, [
+    '- Училище: ПМГ Враца · 2', '  A04', '  A02',
+    '- Училище: СМГ · 2', '  A01', '  A03',
+    '- Училище: не е попълнено · 1', '  A05',
+  ]);
+  assert.deepEqual(view({ grouping: ['school'], sorting: [{ id: 'school', desc: true }, { id: 'grade', desc: true }] }).lines, [
+    '- Училище: СМГ · 2', '  A01', '  A03',
+    '- Училище: ПМГ Враца · 2', '  A02', '  A04',
+    '- Училище: не е попълнено · 1', '  A05',
+  ]);
+});
+
+test('search and filters decide group membership and totals', () => {
+  const filtered = view({
+    grouping: ['school'],
+    columns: WITH_ARRIVED,
+    filters: { join: 'and', items: [{ field: 'grade', op: 'notEmpty' }] },
+  });
+  assert.deepEqual(filtered.lines, [
+    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0', '  A02', '  A04',
+    '- Училище: СМГ · 1 · Дошъл на място: 1', '  A01',
+  ]);
+  assert.equal(filtered.total, 'Общо: 3 · Дошъл на място: 1');
+  assert.deepEqual(view({ grouping: ['school'], search: 'Враца' }).lines, ['- Училище: ПМГ Враца · 2', '  A02', '  A04']);
+  assert.deepEqual(view({ grouping: ['status'], includeCancelled: true }).lines.filter((line) => line.startsWith('-')), [
+    '- Статус: Потвърдена · 4',
+    '- Статус: В изчакване · 1',
+    '- Статус: Отказана от участника · 1',
+    '- Статус: Отказана от администратор · 1',
+  ]);
+});
+
+test('collapsing hides a group\'s rows but not its count, the totals or the listed participants', () => {
+  const table = view({ grouping: ['school', 'role'], collapsed: [['СМГ'], ['ПМГ Враца', 'student']], columns: WITH_ARRIVED });
+  assert.deepEqual(table.lines, [
+    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0',
+    '  + Роля: Ученик · 2 · Дошъл на място: 0',
+    '+ Училище: СМГ · 2 · Дошъл на място: 1',
+    '- Училище: не е попълнено · 1 · Дошъл на място: 0',
+    '  - Роля: Придружител · 1 · Дошъл на място: 0',
+    '    A05',
+  ]);
+  assert.equal(table.total, 'Общо: 5 · Дошъл на място: 1');
+  assert.deepEqual(table.codes, ['A01', 'A02', 'A03', 'A04', 'A05']);
+});
+
+test('grouping and collapsed groups survive sharing, refresh and Back/Forward; reset and closing restore defaults', async () => {
+  const router = await expandedRouter();
+  const { expanded: _, ...simple } = searchOf(router);
+  await changeSettings(router, organizer, (settings) => ({ ...settings, grouping: ['school'] }));
+  await changeSettings(router, organizer, (settings) => ({ ...settings, collapsed: toggleCollapsed(settings.collapsed, ['СМГ']) }));
+  await changeSettings(router, organizer, (settings) => ({ ...settings, grouping: ['school', 'role'] }));
+  await changeSettings(router, organizer, (settings) => ({ ...settings, collapsed: toggleCollapsed(settings.collapsed, [null]) }));
+
+  const expected = shown(router).lines;
+  assert.deepEqual(searchOf(router).expanded, { v: 1, grouping: ['school', 'role'], collapsed: [['СМГ'], [null]] });
+  assert.deepEqual(expected.filter((line) => !line.startsWith(' ')), [
+    '- Училище: ПМГ Враца · 2', '+ Училище: СМГ · 2', '+ Училище: не е попълнено · 1',
+  ]);
+  assert.deepEqual(shown(await participantsRouter(router.state.location.href)).lines, expected);
+
+  await go(router, 'back');
+  assert.deepEqual(shown(router).settings.collapsed, [['СМГ']]);
+  await go(router, 'back');
+  assert.deepEqual(shown(router).lines, ['- Училище: ПМГ Враца · 2', '  A02', '  A04', '+ Училище: СМГ · 2', '- Училище: не е попълнено · 1', '  A05']);
+  await go(router, 'back');
+  await go(router, 'back');
+  assert.deepEqual(shown(router).lines, ['A01', 'A02', 'A03', 'A04', 'A05']);
+  for (let step = 0; step < 4; step++) await go(router, 'forward');
+  assert.deepEqual(shown(router).lines, expected);
+
+  await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
+  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  await changeSettings(router, organizer, (settings) => ({ ...settings, grouping: ['role'] }));
+  await navigateSearch(router, closeExpandedTable);
+  assert.deepEqual(searchOf(router), simple);
+  await navigateSearch(router, openExpandedTable);
+  assert.deepEqual(shown(router).settings.grouping, []);
+});
+
+test('unavailable or invalid grouping is left out with a warning, and collapsed groups that no longer fit are expanded', () => {
+  const table = view({
+    grouping: ['school', 'travelGroup', 'bogus', 'name', 'school', 'bus'],
+    collapsed: [['СМГ']],
+  }, logistics);
+  assert.deepEqual(table.settings.grouping, ['school', 'bus']);
+  assert.deepEqual(table.settings.collapsed, []);
+  assert.deepEqual(table.notices, [
+    'warning: Групирането по „Пътуваща група“ не е приложено, защото тези полета не са достъпни с вашите права.',
+    'warning: Групирането по непознати полета не е приложено: „bogus“.',
+    'warning: Част от групирането не може да бъде възстановено.',
+    'info: Свитите групи не могат да бъдат възстановени. Всички групи са разгънати.',
+  ]);
+
+  const tooDeep = view({ grouping: ['school'], collapsed: [['СМГ'], ['СМГ', 'student'], 'СМГ'] });
+  assert.deepEqual(tooDeep.settings.collapsed, []);
+  assert.deepEqual(tooDeep.notices, ['info: Свитите групи не могат да бъдат възстановени. Всички групи са разгънати.']);
+
+  // A collapsed group that the latest data no longer has is simply not shown.
+  assert.deepEqual(view({ grouping: ['school'], collapsed: [['Закрито училище']] }).notices, []);
+});
+
+test('table grouping only reads the participant list', () => {
+  const freeze = (value) => {
+    if (value && typeof value === 'object') {
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+    return value;
+  };
+  const before = structuredClone(rows);
+  const frozen = freeze(listFor(GROUPS.organizer));
+  const table = view({ grouping: ['travelGroup', 'school'], collapsed: [['СМГ']], sorting: [{ id: 'grade', desc: true }] }, frozen);
+  assert.deepEqual(table.lines.filter((line) => !line.startsWith(' ')), [
+    '+ Пътуваща група: СМГ · 2', '- Пътуваща група: не е попълнено · 3',
+  ]);
+  assert.deepEqual(rows, before);
+  assert.deepEqual(frozen.participants.map((row) => row.accommodation.travelGroup?.id ?? null), ['tg-smg', null, 'tg-smg', null, null]);
+  assert.deepEqual(frozen.participants.map((row) => row.admin.participantGroupId), [null, null, null, null, null]);
+});

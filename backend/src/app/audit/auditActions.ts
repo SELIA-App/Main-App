@@ -131,6 +131,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: registration,
   },
   "POST /events/:eventId/export/participants": { module: "events" },
+  "POST /events/:eventId/export/participant-table": { module: "events" },
 
   // --- Participant self-service ---
   "PATCH /events/:eventId/registrations/me": { module: "self_service" },

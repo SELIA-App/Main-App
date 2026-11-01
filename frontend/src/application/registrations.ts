@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EventDto,
   ParticipantListDto,
+  ParticipantTableReport,
   RegistrationWithAttendanceDto,
   RegistrationForm,
 } from "@/core/entities";
@@ -138,14 +139,21 @@ export function useAdminUpdateRegistration(eventId: string) {
   });
 }
 
-/** The participant list rows with the caller's field groups (no cancelled). */
+/**
+ * The participant list rows with the caller's field groups: active
+ * registrations, or every one with `includeCancelled` (`events:admin`).
+ */
 export function useParticipantRows(
   eventId: string | undefined,
   enabled = true,
+  includeCancelled = false,
 ) {
   return useQuery({
-    queryKey: qk.participantRows(eventId ?? ""),
-    queryFn: () => gateways.registrations.listParticipantRows(eventId!),
+    queryKey: includeCancelled
+      ? qk.participantRowsWithCancelled(eventId ?? "")
+      : qk.participantRows(eventId ?? ""),
+    queryFn: () =>
+      gateways.registrations.listParticipantRows(eventId!, { includeCancelled }),
     enabled: Boolean(eventId) && enabled,
   });
 }
@@ -230,5 +238,12 @@ export function useExportParticipants(eventId: string | undefined) {
   return useMutation({
     mutationFn: (input: ExportParticipantsInput) =>
       gateways.registrations.exportParticipants(eventId!, input),
+  });
+}
+
+export function useExportParticipantTable(eventId: string | undefined) {
+  return useMutation({
+    mutationFn: (report: ParticipantTableReport) =>
+      gateways.registrations.exportParticipantTable(eventId!, report),
   });
 }

@@ -140,5 +140,20 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
       }
       return await res.blob();
     },
+    async exportParticipantTable(eventId, report) {
+      const res = await api.events[":eventId"].export["participant-table"].$post({
+        param: { eventId },
+        json: report,
+      });
+      if (!res.ok) {
+        let msg = res.statusText || "Export failed";
+        try {
+          const err = (await res.json()) as { message?: string };
+          if (err?.message) msg = err.message;
+        } catch {}
+        throw new ApiError(res.status, msg);
+      }
+      return await res.blob();
+    },
   };
 }

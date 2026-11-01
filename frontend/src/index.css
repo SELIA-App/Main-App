@@ -151,6 +151,13 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --sidebar-ring: #c0405f;
   --sidebar-accent-foreground: #c0405f;
 }
+[data-accent="graphite"] {
+  --primary: #4b5563;
+  --ring: #4b5563;
+  --sidebar-primary: #4b5563;
+  --sidebar-ring: #4b5563;
+  --sidebar-accent-foreground: #4b5563;
+}
 
 @theme inline {
   --font-sans: "Sofia Sans", ui-sans-serif, system-ui, sans-serif;
@@ -1536,6 +1543,13 @@ html body[data-scroll-locked] {
 .dark[data-accent="rose"], .dark [data-accent="rose"] {
   --primary: #e8708a;
   --ring: #e8708a;
+}
+.dark[data-accent="graphite"], .dark [data-accent="graphite"] {
+  --primary: #b8bdc7;
+  --ring: #b8bdc7;
+  --sidebar-primary: #b8bdc7;
+  --sidebar-ring: #b8bdc7;
+  --sidebar-accent-foreground: #b8bdc7;
 }
 
 /* Participant pages use the shared dark palette. Their shell and navigation

@@ -11,7 +11,7 @@ import {
   type BenefactorType,
   type Diet,
   type TshirtSize,
-} from "@/core/entities/registration";
+} from "../../../core/entities/registration.ts";
 
 export const ARRIVAL_STATUS_LABELS: Record<ArrivalStatus, string> = {
   not_boarded: "Не е качен",

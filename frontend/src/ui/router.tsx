@@ -27,7 +27,7 @@ import { HistoryPage } from "./pages/system/HistoryPage";
 import { LogtoNotificationsPage } from "./pages/system/LogtoNotificationsPage";
 import { EventOverviewPage } from "./pages/events/EventOverviewPage";
 import { ParticipantsPage } from "./pages/events/ParticipantsPage";
-import type { AdminParticipantFilters } from "./lib/adminParticipantFiltering";
+import { validateParticipantsSearch } from "./lib/participantsSearch";
 import { EventHistoryPage } from "./pages/events/EventHistoryPage";
 import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
 import { AwardsPage } from "./pages/scoring/AwardsPage";
@@ -440,21 +440,9 @@ const eventParticipantsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "participants",
   component: ParticipantsPage,
-  // Keep roster drilldowns, shareable filters, and drawer selection on refresh.
-  validateSearch: (search: Record<string, unknown>): Partial<AdminParticipantFilters> & { filter?: string; participant?: string } => ({
-    filter: typeof search.filter === "string" ? search.filter : undefined,
-    participant: typeof search.participant === "string" ? search.participant : undefined,
-    search: typeof search.search === "string" ? search.search : undefined,
-    categoryId: typeof search.categoryId === "string" ? search.categoryId : undefined,
-    subcategoryId: typeof search.subcategoryId === "string" ? search.subcategoryId : undefined,
-    busId: typeof search.busId === "string" ? search.busId : undefined,
-    schoolId: typeof search.schoolId === "string" ? search.schoolId : undefined,
-    city: typeof search.city === "string" ? search.city : undefined,
-    role: typeof search.role === "string" ? search.role : undefined,
-    boarding: typeof search.boarding === "string" ? search.boarding : undefined,
-    arrival: typeof search.arrival === "string" ? search.arrival : undefined,
-    submitted: typeof search.submitted === "string" ? search.submitted : undefined,
-  }),
+  // Keep roster drilldowns, shareable filters, drawer selection and the
+  // expanded table on refresh.
+  validateSearch: validateParticipantsSearch,
 });
 
 const eventCategoriesRoute = createRoute({

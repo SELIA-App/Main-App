@@ -24,6 +24,8 @@ import {
   useAdminUpdateRegistration,
   useAdminUpdateParticipantProfile,
   useEventParticipants,
+  useExportParticipantTable,
+  useParticipantRows,
 } from "@/application/registrations";
 import { useJuryAssignments } from "@/application/scoringAdmin";
 import {
@@ -34,6 +36,7 @@ import {
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUSES,
   type EventParticipant,
+  type ParticipantTableReport,
   type RegistrationStatus,
 } from "@/core/entities";
 import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantSheet";
@@ -41,14 +44,29 @@ import { ScoreParticipantSheet } from "@/ui/components/admin/ScoreParticipantShe
 import {
   AdminParticipantsView,
   type AdminParticipant,
+  type ParticipantDetailsActions,
   type ScoreState,
 } from "@/ui/pages/events/views/AdminParticipantsView";
+import {
+  ExpandedParticipantsView,
+  type ExportFormat,
+} from "@/ui/pages/events/views/ExpandedParticipantsView";
+import { downloadCsv } from "@/ui/lib/csv";
+import { participantTableCsv } from "@/ui/lib/participantTableExport";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import {
   emptyAdminParticipantFilters,
   filterAdminParticipants,
   type AdminParticipantFilters,
 } from "@/ui/lib/adminParticipantFiltering";
+import {
+  closeExpandedTable,
+  openExpandedTable,
+  wantsCancelledRegistrations,
+  type ExpandedTableConfig,
+} from "@/ui/lib/expandedParticipantTable";
+import type { ParticipantColumnContext } from "@/ui/lib/participantColumns";
+import type { ParticipantsSearch } from "@/ui/lib/participantsSearch";
 import {
   Dialog,
   DialogContent,
@@ -88,11 +106,9 @@ const FILTER_LABELS: Record<string, string> = {
 export function ParticipantsPage() {
   const { eventId, eventSlug } = useScopedEvent();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as {
-    filter?: string;
-    participant?: string;
-  } & Partial<AdminParticipantFilters>;
+  const search = useSearch({ strict: false }) as ParticipantsSearch;
   const { filter } = search;
+  const expanded = search.expanded !== undefined;
   const filters = useMemo<AdminParticipantFilters>(() => ({
     search: search.search ?? "",
     categoryId: search.categoryId ?? "",
@@ -118,6 +134,30 @@ export function ParticipantsPage() {
   // The operational projection excludes cancelled registrations. Keep their
   // history and cancellation actor available in the admin roster.
   const history = useEventParticipants(eventId || undefined);
+  const participantRows = useParticipantRows(eventId || undefined, expanded);
+  const cancelledRows = useParticipantRows(
+    eventId || undefined,
+    expanded && wantsCancelledRegistrations(search.expanded, participantRows.data?.groups ?? []),
+    true,
+  );
+  const exportTable = useExportParticipantTable(eventId || undefined);
+  const downloadTable = (format: ExportFormat, report: ParticipantTableReport) => {
+    if (format === "csv") {
+      downloadCsv(`participants-${eventSlug}.csv`, participantTableCsv(report));
+      return;
+    }
+    exportTable.mutate(report, {
+      onSuccess: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `participants-${eventSlug}.xlsx`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      onError: () => toast.error("Неуспешно изтегляне на таблицата."),
+    });
+  };
   const categories = useCategories(eventId || undefined);
   const schools = useSchools();
   const transportOptions = useTransportOptions(eventId || undefined);
@@ -183,6 +223,15 @@ export function ParticipantsPage() {
   const subcategoryNames = useMemo(() => new Map(
     subcategories.flatMap((result) => (result.data ?? []).map((item) => [item.id, item.name] as const)),
   ), [subcategories]);
+  const columnContext = useMemo<ParticipantColumnContext>(() => {
+    const categoryNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+    const questions = (transportOptions.data ?? []).toSorted((a, b) => a.sortOrder - b.sortOrder);
+    return {
+      categoryName: (id) => categoryNames.get(id) ?? null,
+      subcategoryName: (id) => subcategoryNames.get(id) ?? null,
+      transportQuestionIds: (type) => questions.filter((q) => q.transportationType === type).map((q) => q.id),
+    };
+  }, [categories.data, subcategoryNames, transportOptions.data]);
   const schoolNames = useMemo(() => new Map(
     (schools.data ?? []).map((school) => [school.id, school.fullName] as const),
   ), [schools.data]);
@@ -289,132 +338,176 @@ export function ParticipantsPage() {
   }, [rows, filters, filter]);
 
   useEffect(() => {
-    if (selectedId && participants.isSuccess && history.isSuccess &&
+    // The simple table's drawer selection waits, untouched, while the expanded table is open.
+    if (!expanded && selectedId && participants.isSuccess && history.isSuccess &&
       !filtered.some((row) => row.id === selectedId)) {
       void updateSearch({ participant: undefined });
     }
-  }, [selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
+  }, [expanded, selectedId, participants.isSuccess, history.isSuccess, filtered, updateSearch]);
+
+  // Edits made from the details sheet refresh the expanded table's rows too.
+  useEffect(() => {
+    if (!expanded) return;
+    return queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "success") {
+        void queryClient.invalidateQueries({ queryKey: qk.participantRows(eventId) });
+      }
+    });
+  }, [expanded, eventId, queryClient]);
+
+  const loading = participants.isLoading || history.isLoading;
+  const error = participants.isError || history.isError
+    ? "Неуспешно зареждане на участниците."
+    : undefined;
+  const detailActions: ParticipantDetailsActions = {
+    participantDetails: {
+      categories: categories.data ?? [],
+      subcategories: subcategories.flatMap((result) => result.data ?? []),
+      schools: schools.data ?? [],
+      transportOptions: transportOptions.data ?? [],
+      principal: me.data,
+      onSaveRegistration: async (id, input) => {
+        try {
+          await update.mutateAsync({ id, input });
+          await refreshParticipants();
+          toast.success("Регистрацията е обновена");
+        } catch (error) {
+          onError(error);
+          throw error;
+        }
+      },
+      onSaveProfile: async (id, input) => {
+        await updateProfile.mutateAsync({ id, input });
+        toast.success("Личните данни са обновени");
+      },
+      logisticsUpdating:
+        arrival.isPending ||
+        boarding.isPending ||
+        attendanceIntent.isPending ||
+        callStatus.isPending ||
+        payment.isPending ||
+        note.isPending ||
+        badge.isPending,
+      onArrivalChange: (registrationId, status) =>
+        arrival.mutate({ registrationId, status }),
+      onBoardingChange: (registrationId, boarded) =>
+        boarding.mutate({ registrationId, boarded }),
+      onAttendanceIntentChange: (registrationId, willAttend) =>
+        attendanceIntent.mutate({ registrationId, willAttend }),
+      onCallStatusChange: (registrationId, status) =>
+        callStatus.mutate({ registrationId, callStatus: status }),
+      onPaymentChange: (registrationId, input) =>
+        payment.mutate({ registrationId, ...input }),
+      onBadgeChange: (registrationId, issued) =>
+        badge.mutate({ registrationId, issued }),
+      onSaveNote: async (registrationId, value) => {
+        await note.mutateAsync({ registrationId, note: value });
+        toast.success("Бележката е запазена");
+      },
+    },
+    showScore,
+    updating: update.isPending || setStatus.isPending,
+    onStatusChange: (id, status: RegistrationStatus) => {
+      if (status === "cancelled_by_admin") {
+        setCancellationId(id);
+        setCancellationReason("");
+      } else if (status === "cancelled_by_participant") {
+        return;
+      } else {
+        setStatus.mutate(
+          { id, status },
+          { onError, onSuccess: refreshParticipants },
+        );
+      }
+    },
+    onScore: (id) => {
+      const p = rows.find((x) => x.id === id);
+      setScoringId(id);
+      setScoringLabel(p?.name);
+    },
+    onOpenJury: () =>
+      navigate({
+        to: "/scoring/$eventSlug/jury",
+        params: { eventSlug },
+      }),
+  };
+  const setExpanded = (open: boolean) =>
+    navigate({
+      to: "/events/$eventSlug/participants",
+      params: { eventSlug },
+      search: open ? openExpandedTable(search) : closeExpandedTable(search),
+    });
+  const setExpandedConfig = (config: ExpandedTableConfig) =>
+    navigate({
+      to: "/events/$eventSlug/participants",
+      params: { eventSlug },
+      search: { ...search, expanded: config },
+    });
 
   return (
-    <div>
-      <AdminParticipantsView
-        participants={filtered}
-        allParticipants={rows}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        filters={filters}
-        onFilterChange={(key, value) => updateSearch({
-          [key]: value || undefined,
-          ...(key === "categoryId" ? { subcategoryId: undefined } : {}),
-        })}
-        onClearFilters={() => updateSearch({ ...Object.fromEntries(
-          Object.keys(emptyAdminParticipantFilters).map((key) => [key, undefined]),
-        ), filter: undefined })}
-        loading={participants.isLoading || history.isLoading}
-        error={
-          participants.isError || history.isError
-            ? "Неуспешно зареждане на участниците."
-            : undefined
-        }
-        participantDetails={{
-          categories: categories.data ?? [],
-          subcategories: subcategories.flatMap((result) => result.data ?? []),
-          schools: schools.data ?? [],
-          transportOptions: transportOptions.data ?? [],
-          principal: me.data,
-          onSaveRegistration: async (id, input) => {
-            try {
-              await update.mutateAsync({ id, input });
-              await refreshParticipants();
-              toast.success("Регистрацията е обновена");
-            } catch (error) {
-              onError(error);
-              throw error;
-            }
-          },
-          onSaveProfile: async (id, input) => {
-            await updateProfile.mutateAsync({ id, input });
-            toast.success("Личните данни са обновени");
-          },
-          logisticsUpdating:
-            arrival.isPending ||
-            boarding.isPending ||
-            attendanceIntent.isPending ||
-            callStatus.isPending ||
-            payment.isPending ||
-            note.isPending ||
-            badge.isPending,
-          onArrivalChange: (registrationId, status) =>
-            arrival.mutate({ registrationId, status }),
-          onBoardingChange: (registrationId, boarded) =>
-            boarding.mutate({ registrationId, boarded }),
-          onAttendanceIntentChange: (registrationId, willAttend) =>
-            attendanceIntent.mutate({ registrationId, willAttend }),
-          onCallStatusChange: (registrationId, status) =>
-            callStatus.mutate({ registrationId, callStatus: status }),
-          onPaymentChange: (registrationId, input) =>
-            payment.mutate({ registrationId, ...input }),
-          onBadgeChange: (registrationId, issued) =>
-            badge.mutate({ registrationId, issued }),
-          onSaveNote: async (registrationId, value) => {
-            await note.mutateAsync({ registrationId, note: value });
-            toast.success("Бележката е запазена");
-          },
-        }}
-        activeStatus={activeStatus}
-        filterValue={filter}
-        statusCounts={statusCounts}
-        onFilterStatus={(st) => updateSearch({ filter: st ?? undefined, arrival: undefined, submitted: undefined })}
-        onQuickView={(view) => updateSearch({
-          filter: undefined,
-          arrival: view === "notArrived" && filters.arrival !== "no" ? "no" : undefined,
-          submitted: view === "notSubmitted" && filters.submitted !== "no" ? "no" : undefined,
-        })}
-        filterLabel={
-          filter && !activeStatus
-            ? (FILTER_LABELS[filter] ?? filter)
-            : undefined
-        }
-        onClearFilter={() => updateSearch({ filter: undefined })}
-        showScore={showScore}
-        updating={update.isPending || setStatus.isPending}
-        onStatusChange={(id, status: RegistrationStatus) => {
-          if (status === "cancelled_by_admin") {
-            setCancellationId(id);
-            setCancellationReason("");
-          } else if (status === "cancelled_by_participant") {
-            return;
-          } else {
-            setStatus.mutate(
-              { id, status },
-              { onError, onSuccess: refreshParticipants },
-            );
+    <div className={expanded ? "flex min-h-0 flex-1 flex-col" : undefined}>
+      {expanded ? (
+        <ExpandedParticipantsView
+          param={search.expanded}
+          list={participantRows.data}
+          withCancelled={cancelledRows.data}
+          context={columnContext}
+          loading={participantRows.isLoading || cancelledRows.isLoading}
+          error={participantRows.isError || cancelledRows.isError ? "Неуспешно зареждане на участниците." : undefined}
+          onChange={setExpandedConfig}
+          onClose={() => setExpanded(false)}
+          onExport={downloadTable}
+          exporting={exportTable.isPending}
+          detailsFor={(id) => rows.find((row) => row.id === id) ?? null}
+          {...detailActions}
+        />
+      ) : (
+        <AdminParticipantsView
+          participants={filtered}
+          allParticipants={rows}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          filters={filters}
+          onFilterChange={(key, value) => updateSearch({
+            [key]: value || undefined,
+            ...(key === "categoryId" ? { subcategoryId: undefined } : {}),
+          })}
+          onClearFilters={() => updateSearch({ ...Object.fromEntries(
+            Object.keys(emptyAdminParticipantFilters).map((key) => [key, undefined]),
+          ), filter: undefined })}
+          loading={loading}
+          error={error}
+          {...detailActions}
+          activeStatus={activeStatus}
+          filterValue={filter}
+          statusCounts={statusCounts}
+          onFilterStatus={(st) => updateSearch({ filter: st ?? undefined, arrival: undefined, submitted: undefined })}
+          onQuickView={(view) => updateSearch({
+            filter: undefined,
+            arrival: view === "notArrived" && filters.arrival !== "no" ? "no" : undefined,
+            submitted: view === "notSubmitted" && filters.submitted !== "no" ? "no" : undefined,
+          })}
+          filterLabel={
+            filter && !activeStatus
+              ? (FILTER_LABELS[filter] ?? filter)
+              : undefined
           }
-        }}
-        onScore={(id) => {
-          const p = rows.find((x) => x.id === id);
-          setScoringId(id);
-          setScoringLabel(p?.name);
-        }}
-        onOpenJury={() =>
-          navigate({
-            to: "/scoring/$eventSlug/jury",
-            params: { eventSlug },
-          })
-        }
-        onExport={() =>
-          navigate({
-            to: "/events/$eventSlug/export",
-            params: { eventSlug },
-          })
-        }
-        onAddParticipant={() =>
-          navigate({
-            to: "/events/$eventSlug/add-participant",
-            params: { eventSlug },
-          })
-        }
-      />
+          onClearFilter={() => updateSearch({ filter: undefined })}
+          onExpand={() => setExpanded(true)}
+          onExport={() =>
+            navigate({
+              to: "/events/$eventSlug/export",
+              params: { eventSlug },
+            })
+          }
+          onAddParticipant={() =>
+            navigate({
+              to: "/events/$eventSlug/add-participant",
+              params: { eventSlug },
+            })
+          }
+        />
+      )}
 
       {showScore && (
         <ScoreParticipantSheet

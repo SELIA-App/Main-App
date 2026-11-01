@@ -5,6 +5,7 @@ import {
   Outlet,
   useParams,
   useRouterState,
+  useSearch,
 } from "@tanstack/react-router";
 import {
   BarChart3,
@@ -39,6 +40,7 @@ import {
   SidebarMenuItem,
 } from "@/ui/components/ui/sidebar";
 import { useAuth } from "@/ui/hooks/useAuth";
+import { cn } from "@/lib/utils";
 
 type EventsPath =
   | "/events/$eventSlug"
@@ -83,6 +85,7 @@ export function EventsLayout() {
     select: (state) => state.location.pathname,
   });
   const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
+  const expandedTable = useSearch({ strict: false }).expanded !== undefined;
   const authorized = isAuthenticated && canAccessEvents(me.data);
 
   const accessScreen = isAuthLoading ? (
@@ -165,8 +168,21 @@ export function EventsLayout() {
         </SidebarGroup>
       }
     >
-      <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
-        <div className="mx-auto w-full max-w-6xl min-w-0">
+      {/* The expanded participant table takes the whole workspace below the top bar. */}
+      <main
+        className={cn(
+          "min-w-0 max-w-full",
+          expandedTable && !denied
+            ? "flex h-[calc(100svh-3.5rem)] flex-col p-3 lg:p-4"
+            : "flex-1 p-4 lg:p-8",
+        )}
+      >
+        <div
+          className={cn(
+            "w-full min-w-0",
+            expandedTable && !denied ? "flex min-h-0 flex-1 flex-col" : "mx-auto max-w-6xl",
+          )}
+        >
           {denied ? (
             <Card className="max-w-md">
               <CardHeader>
