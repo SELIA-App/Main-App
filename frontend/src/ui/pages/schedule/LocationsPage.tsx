@@ -15,7 +15,16 @@ import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/components/ui/dialog";
 import { Input } from "@/ui/components/ui/input";
+import { Label } from "@/ui/components/ui/label";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
 const ACTION = "h-11 sm:h-9";
@@ -29,6 +38,7 @@ export function LocationsPage() {
   const rename = useRenameLocation(eventId);
   const remove = useDeleteLocation(eventId);
 
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [toDelete, setToDelete] = useState<ScheduleLocationUsage | null>(null);
@@ -49,6 +59,7 @@ export function LocationsPage() {
     create.mutate(trimmed, {
       onSuccess: () => {
         setName("");
+        setAdding(false);
         toast.success("Мястото е добавено");
       },
     });
@@ -73,27 +84,53 @@ export function LocationsPage() {
       <PageHeader
         title="Места"
         description="Записите в програмата сочат към място от този списък."
+        actions={
+          canEdit ? (
+            <Button className={ACTION} onClick={() => setAdding(true)}>
+              <Plus /> Ново място
+            </Button>
+          ) : undefined
+        }
       />
 
-      {canEdit ? (
-        <form onSubmit={add} className="mb-4 flex flex-col gap-2 sm:flex-row">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={SCHEDULE_LIMITS.locationName}
-            placeholder="Ново място, например „Зала 1“"
-            aria-label="Име на новото място"
-            className="h-11 sm:h-9"
-          />
-          <Button
-            type="submit"
-            className={ACTION}
-            disabled={create.isPending || !name.trim()}
-          >
-            <Plus /> Добави
-          </Button>
-        </form>
-      ) : null}
+      <Dialog
+        open={adding}
+        onOpenChange={(open) => {
+          setAdding(open);
+          if (!open) setName("");
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={add} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Ново място</DialogTitle>
+              <DialogDescription>
+                Записите в програмата ще могат да сочат към него.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-1.5">
+              <Label htmlFor="location-name">Име</Label>
+              <Input
+                id="location-name"
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={SCHEDULE_LIMITS.locationName}
+                placeholder="например „Зала 1“"
+                className="h-11 sm:h-9"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setAdding(false)}>
+                Отказ
+              </Button>
+              <Button type="submit" disabled={create.isPending || !name.trim()}>
+                <Plus /> Добави
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {locations.data.length === 0 ? (
         <EmptyState icon={MapPin} title="Още няма места" />
