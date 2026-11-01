@@ -517,7 +517,12 @@ the run lifecycle), `accommodation-hotel-routes.ts` (rooms and occupancy), and
 without `logistics:admin`) works only on the coach they escort. A coach's
 escorts are Logto subjects stored on the coach (`buses.escort_subjects`, at most
 one coach per escort per event, `escortFns.ts`); the coach list, the participant
-list, boarding and transport paid on the bus all check it. See
+list, boarding and transport paid on the bus all check it. New escorts come
+from the event's team (see "The Event team" below); `PUT …/buses/:busId/escorts`
+refuses one who is not on it (400) and, with `grantRole: true`, first gives the
+role whose only permission is `logistics:boarding` („Придружител автобус“) to
+escorts who lack it (without it, 409 naming them). The coach list
+(`GET /events/:eventId/buses`) names each coach's `escorts`. See
 `docs/logto-setup.md` for the permission table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global
@@ -671,8 +676,7 @@ answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
 | `POST …/entries/:entryId/move` (409 while the timeline is locked) | `schedule:admin` |
 | `POST …/entries/:entryId/hidden`, `POST …/days/:date/hidden` | `schedule:admin` |
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
-| `PUT …/entries/:entryId/owners` (every Owner must be Staff, else 400 "Отговорникът трябва да е от екипа") | `schedule:admin` |
-| `GET …/schedule/staff`: the Owner picker's list, from the Logto directory (users whose roles grant a backoffice permission other than only `scoring:jury`, sorted by name; the directory's own cache applies) | `schedule:admin` |
+| `PUT …/entries/:entryId/owners` (every Owner must be on the event's team, else 400 "Отговорникът трябва да е от екипа"; the picker reads `GET /events/:eventId/team`) | `schedule:admin` |
 | `GET …/schedule/entries/:entryId/history`: the entry's writes, newest first, with the actor's name and the changed fields (Owners as „Име — задача“); body `{ history }`. Staff also get `updatedBy { subject, name }` on every entry of the Schedule | Staff (`requireUser` + use-case check; anyone else gets 403) |
 | `GET …/schedule/my-tasks`: the caller's own entries with their Task and `overlapsWith`, by date and time; withdrawn ones until their date passes; body `{ days }`, no envelope | Staff (`requireUser` + use-case check; anyone else, a juror included, gets 403) |
 | `GET …/schedule/workload` (optional `?date=`): per Owner, the merged busy intervals and minutes per date, shared time once, untimed/start-only/withdrawn entries left out, hidden ones in; sorted by name; body `{ owners }`, no envelope | `schedule:admin` |
@@ -747,8 +751,9 @@ only with `schedule:admin` (the routes behind them require it too).
     окончателно; every Staff member gets История. A day can be hidden whole.
   - The entry form sheet (`EntryFormSheet`): Location from the list, Audiences
     as checkboxes, Owners are set in the separate „Отговорници“ sheet
-    (`OwnersSheet`: Staff from `GET …/schedule/staff`, a Task each, saved with
-    `PUT …/owners`). When editing, „Последна промяна: <име> · преди 5 мин“
+    (`OwnersSheet`: Team members from `GET /events/:eventId/team`, a Task each,
+    saved with `PUT …/owners`; a member who is not Staff is marked „няма достъп
+    до Програмата“, a current Owner off the team „не е в екипа“). When editing, „Последна промяна: <име> · преди 5 мин“
     (relative, the exact time on hover; `RelativeTime`) sits right above the
     footer, and the footer holds История, „Отмени записа“ (or Върни), Отказ
     and Запази.
@@ -781,6 +786,38 @@ violet, Родители emerald, Придружители amber, Жури fuchs
 and dark), `AudienceBadges` renders an entry's list or „Всички“ when it is
 empty, and `OwnerBadge` is „Отговорник: <име>“.
 
+
+### The Event team
+
+The people who work on one event, added by hand by the Organizer
+([ADR 0009](../../docs/adr/0009-event-team-is-a-list-not-access.md); terms in
+[GLOSSARY.md](../../GLOSSARY.md)). Being on the team grants nothing: access
+stays with the Logto roles. Schedule Owners and new bus escorts must be Team
+members; jurors are assigned per category as before. Code:
+`core/entities/event-team.ts`, `app/team/teamFns.ts`,
+`repositories/event-team-repository.ts`, `http/routes/team-routes.ts`,
+migration `0030_event_team`.
+
+**Entity.** `event_team_members` (`event_id`, `member_subject`, `added_by`,
+`created_at`; primary key on the event and subject; cascades with the event).
+
+**Roles.** `ParticipantDirectory.listRoles()` reads our roles from Logto: User
+roles that carry at least one permission of `LOGTO_API_RESOURCE` (only those
+permissions are kept), each with its holders, cached for a minute.
+`assignRole` gives one more role (`POST /api/users/:id/roles`). The bus escort's
+role is found by its permissions, not its name (`findEscortRole`).
+
+| Route | Who |
+|---|---|
+| `GET /events/:eventId/team`: each member with name, contacts, our `roles` (name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
+| `GET …/team/candidates?q=` (≥ 3 characters): up to 20 accounts whose name, username, e-mail or phone contains `q`, without those registered for the event (non-cancelled), each with `inTeam` | `events:admin` |
+| `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
+| `DELETE …/team/:subject`: 409 `TeamMemberInUseError` while they are an Owner of a live entry or escort a coach, naming both; serializable | `events:admin` |
+
+**SPA.** „Събития“ → „Екип“ (`EventTeamPage`): the table (roles as chips with
+their permissions on hover, „Без роля“, „има регистрация за събитието“, the
+member's assignments), „Добави“ (search) and „Копирай от друго събитие“
+(another event's team with checkboxes; copying only adds).
 
 ## Adding an external satellite (M2M contract)
 
