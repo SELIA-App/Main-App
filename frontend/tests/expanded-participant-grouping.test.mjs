@@ -76,7 +76,8 @@ test('nested levels group within their parent groups, and reordering the levels 
     '    A01',
     '- Роля: Учител · Училище: СМГ, София · 1',
     '  A03',
-    '- Роля: Придружител · Училище: не е попълнено · 1',
+    // An inner group with no value adds nothing to the shared heading.
+    '- Роля: Придружител · 1',
     '  A05',
   ]);
   // Groups of numbers follow their values; the empty group comes last.

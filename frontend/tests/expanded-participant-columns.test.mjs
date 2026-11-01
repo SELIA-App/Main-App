@@ -315,3 +315,28 @@ test('the guardian cell shows the kind beside the name and phone', () => {
   assert.equal(cellAside(byId.companion, alone, context), null);
   assert.deepEqual(cellLines(byId.companion, alone, context), ['Самостоятелно']);
 });
+
+test('the transport view groups each route by the answers to its questions', () => {
+  const answered = rows.map((row) => (row.basics.code === 'A01'
+    ? row
+    : row.basics.code === 'A03'
+      ? { ...row, travel: { ...row.travel, transportationType: 'organized_plovdiv', transportationOptions: { 'q-departure': '7:30' } } }
+      : row.basics.code === 'A04'
+        ? { ...row, travel: { ...row.travel, transportationOptions: { 'q-departure': '8:00' } } }
+        : row));
+  const view = EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'transport').config;
+  const table = renderExpandedTable(view, listFor(organizer.groups, answered));
+  assert.deepEqual(table.lines.filter((line) => !line.startsWith('  A') && !line.startsWith('    A')), [
+    '- Транспорт: Организиран — от София · 1',
+    '- Транспорт: Организиран — от Пловдив · 2',
+    '  - Подробности за пътуването: 7:30 · 1',
+    '  - Подробности за пътуването: 8:00 · 1',
+    '- Транспорт: Собствен · 1',
+    '- Транспорт: не е попълнено · 1',
+  ]);
+});
+
+test('the schools view shows the guardian in one column', () => {
+  const view = EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'schools').config;
+  assert.deepEqual(renderExpandedTable(view, organizer).headers, ['Код', 'Име', 'Роля и клас', 'Настаняване', 'Транспорт', 'Придружител']);
+});

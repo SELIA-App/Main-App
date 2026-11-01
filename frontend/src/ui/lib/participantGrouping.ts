@@ -220,9 +220,13 @@ export function groupLabel(group: ParticipantTableGroup): string {
   return `${group.column.label}: ${group.label ?? "не е попълнено"}`;
 }
 
-/** A heading's text: each group it names, outermost first. */
+/**
+ * A heading's text: each group it names, outermost first. An inner group with
+ * no value adds nothing (own transport has no transport answers to name).
+ */
 export function headingLabel(line: Extract<DisplayLine, { kind: "group" }>): string {
-  return line.chain.map(groupLabel).join(" · ");
+  const [outer, ...inner] = line.chain;
+  return [outer!, ...inner.filter((group) => group.value !== null)].map(groupLabel).join(" · ");
 }
 
 /** The level of a heading's outermost group; 0 for the outermost level. */

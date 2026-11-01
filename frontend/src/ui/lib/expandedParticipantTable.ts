@@ -90,7 +90,7 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "По училища — придружители",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name", "roleGrade", "accommodation", "transport", "guardianType", "guardianName", "guardianPhoneNumber"],
+      columns: ["code", "name", "roleGrade", "accommodation", "transport", "companion"],
       filters: { join: "and", items: [{ field: "status", op: "anyOf", value: ["confirmed"] }] },
       grouping: ["school"],
       sorting: BY_ROLE_AND_GRADE,
@@ -102,7 +102,7 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     config: {
       v: EXPANDED_TABLE_VERSION,
       columns: ["code", "name", "roleGrade", "settlement", "transport"],
-      grouping: ["transport"],
+      grouping: ["transport", "transportOptions"],
       sorting: BY_ROLE_AND_GRADE,
     },
   },

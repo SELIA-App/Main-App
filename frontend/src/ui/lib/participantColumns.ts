@@ -244,7 +244,7 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row) => row.travel?.transportationType ?? null, lines: transportLines, rank: ownLast("personal"),
   }),
   text({
-    id: "transportOptions", label: "Подробности за пътуването", groups: TRAVEL, size: 200,
+    id: "transportOptions", label: "Подробности за пътуването", groups: TRAVEL, size: 200, groupable: true,
     value: (row, context) => nonEmpty(transportAnswers(row, context).join(", ")),
   }),
   text({ id: "bus", label: "Автобус", groups: TRAVEL, size: 140, groupable: true, value: (row) => row.travel?.bus?.name ?? null }),
