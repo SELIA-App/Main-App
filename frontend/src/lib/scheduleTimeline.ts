@@ -8,7 +8,7 @@
 /** Pixels per minute on the vertical axis (120 px an hour). */
 export const PX_PER_MINUTE = 2;
 /** A block takes at least this much room, so its title stays readable. */
-export const MIN_BLOCK_MINUTES = 36;
+export const MIN_BLOCK_MINUTES = 15;
 /** Drags snap to this many minutes. */
 export const SNAP_MINUTES = 5;
 /** What an entry with a start but no end is drawn as. */
