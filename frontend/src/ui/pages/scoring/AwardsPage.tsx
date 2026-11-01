@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Shuffle } from "lucide-react";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
@@ -122,29 +122,29 @@ export function AwardsPage() {
           </CardContent>
         </Card>
       ) : (
-        <>
-          {/* A dropdown rather than tabs: many categories wrap into rows on a phone. */}
-          <Select value={selected.id} onValueChange={setCategoryId}>
-            <SelectTrigger className="w-full bg-card sm:w-72" aria-label="Категория">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {scored.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <CategoryAwards
-            key={selected.id}
-            eventId={eventId}
-            categoryId={selected.id}
-            categoryName={selected.name}
-            people={people}
-            seed={seed}
-          />
-        </>
+        <CategoryAwards
+          key={selected.id}
+          // A dropdown rather than tabs: many categories wrap into rows on a phone.
+          picker={
+            <Select value={selected.id} onValueChange={setCategoryId}>
+              <SelectTrigger className="w-full bg-card sm:w-72" aria-label="Категория">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {scored.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+          eventId={eventId}
+          categoryId={selected.id}
+          categoryName={selected.name}
+          people={people}
+          seed={seed}
+        />
       )}
     </div>
   );
@@ -153,14 +153,19 @@ export function AwardsPage() {
 /** The whole category's ranking. */
 const ALL = "__all__";
 
-/** One category, or one of its subcategories picked from the dropdown. */
+/**
+ * One category, or one of its subcategories picked from the dropdown, which
+ * stands beside the category's `picker` from a tablet up.
+ */
 function CategoryAwards({
+  picker,
   eventId,
   categoryId,
   categoryName,
   people,
   seed,
 }: {
+  picker: ReactNode;
   eventId: string;
   categoryId: string;
   categoryName: string;
@@ -174,21 +179,24 @@ function CategoryAwards({
 
   return (
     <div className="space-y-3">
-      {list.length > 0 && (
-        <Select value={subcategoryId} onValueChange={setSubcategoryId}>
-          <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Цялата категория</SelectItem>
-            {list.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {picker}
+        {list.length > 0 && (
+          <Select value={subcategoryId} onValueChange={setSubcategoryId}>
+            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Цялата категория</SelectItem>
+              {list.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
       <ScopeAwards
         key={subcategory?.id ?? ALL}
         eventId={eventId}
