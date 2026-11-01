@@ -70,6 +70,76 @@ export const DEFAULT_COLUMN_IDS = [
   "settlement", "transport", "accommodation",
 ] as const;
 
+/** A ready-made view the table offers next to the default one. */
+export interface ExpandedTableView {
+  id: string;
+  label: string;
+  config: ExpandedTableConfig;
+}
+
+/**
+ * Views prepared for the desks. Columns outside the viewer's field groups are
+ * left out; a view grouped by a field the viewer cannot see is not offered.
+ */
+export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
+  {
+    id: "schools",
+    label: "По училища — придружители",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "grade", "accommodation", "transport", "guardianType", "guardianName", "guardianPhoneNumber"],
+      filters: { join: "and", items: [{ field: "status", op: "anyOf", value: ["confirmed"] }] },
+      grouping: ["school"],
+    },
+  },
+  {
+    id: "transport",
+    label: "По транспорт",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "grade", "settlement", "transport"],
+      grouping: ["transport"],
+    },
+  },
+  {
+    id: "placement",
+    label: "По настаняване",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "grade", "settlement", "accommodation"],
+      grouping: ["placement"],
+    },
+  },
+];
+
+/** The prepared views a viewer offered `available` columns can open. */
+export function availableViews(available: readonly ParticipantColumn[]): ExpandedTableView[] {
+  const ids = new Set(available.map((column) => column.id));
+  return EXPANDED_TABLE_VIEWS.filter((view) => (view.config.grouping ?? []).every((id) => ids.has(id)));
+}
+
+/** The settings that open `view`, keeping the viewer's column widths. */
+export function viewSettings(
+  view: ExpandedTableView,
+  settings: ExpandedTableSettings,
+  available: readonly ParticipantColumn[],
+  groups: readonly FieldGroup[],
+): ExpandedTableSettings {
+  return { ...readExpandedTable(view.config, available, groups).settings, widths: settings.widths };
+}
+
+/** The prepared view `settings` show, column widths and collapsed groups aside. */
+export function currentView(
+  settings: ExpandedTableSettings,
+  available: readonly ParticipantColumn[],
+  groups: readonly FieldGroup[],
+): ExpandedTableView | undefined {
+  const key = (next: ExpandedTableSettings) =>
+    JSON.stringify(expandedTableConfig({ ...next, widths: {}, collapsed: [] }, available));
+  const shown = key(settings);
+  return availableViews(available).find((view) => key(viewSettings(view, settings, available, groups)) === shown);
+}
+
 export const MIN_COLUMN_WIDTH = 60;
 export const MAX_COLUMN_WIDTH = 800;
 

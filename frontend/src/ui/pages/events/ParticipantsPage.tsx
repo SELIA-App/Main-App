@@ -225,11 +225,13 @@ export function ParticipantsPage() {
   ), [subcategories]);
   const columnContext = useMemo<ParticipantColumnContext>(() => {
     const categoryNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+    const questions = (transportOptions.data ?? []).toSorted((a, b) => a.sortOrder - b.sortOrder);
     return {
       categoryName: (id) => categoryNames.get(id) ?? null,
       subcategoryName: (id) => subcategoryNames.get(id) ?? null,
+      transportQuestionIds: (type) => questions.filter((q) => q.transportationType === type).map((q) => q.id),
     };
-  }, [categories.data, subcategoryNames]);
+  }, [categories.data, subcategoryNames, transportOptions.data]);
   const schoolNames = useMemo(() => new Map(
     (schools.data ?? []).map((school) => [school.id, school.fullName] as const),
   ), [schools.data]);

@@ -33,12 +33,15 @@ export const GROUPS = {
   turnIn: ['basics', 'turnIn'],
 };
 
+/** Transport question ids per route, in the form's order. */
+const TRANSPORT_QUESTIONS = { organized_plovdiv: ['q-departure', 'q-stop'] };
 const CATEGORIES = { 'cat-math': 'Математика', 'cat-it': 'Информатика' };
 const SUBCATEGORIES = { 'sub-junior': '5-7 клас', 'sub-senior': '8-12 клас' };
 
 export const context = {
   categoryName: (id) => CATEGORIES[id] ?? null,
   subcategoryName: (id) => SUBCATEGORIES[id] ?? null,
+  transportQuestionIds: (type) => TRANSPORT_QUESTIONS[type] ?? [],
 };
 
 const SMG = { id: 'school-smg', name: 'СМГ', settlement: 'София' };

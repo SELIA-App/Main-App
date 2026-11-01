@@ -1,7 +1,7 @@
 import type { ParticipantRowDto, ParticipantTableReport } from "@/core/entities/participant-list";
 import { toCsv } from "./csv.ts";
 import {
-  exportColumnValue,
+  exportCell,
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "./participantColumns.ts";
@@ -49,7 +49,7 @@ export function participantTableReport({
         : {
             kind: "row",
             depth: line.depth,
-            cells: shown.map((column) => exportColumnValue(column, column.value(line.row, context))),
+            cells: shown.map((column) => exportCell(column, line.row, context)),
           },
     ),
     total: { count: total.count, sums: sums(total) },

@@ -39,6 +39,8 @@ const isEmpty = (value: ColumnValue) => value === null || (typeof value === "str
  * dates by magnitude, „Не“ before „Да“.
  */
 export function compareColumnValues(column: ParticipantColumn, a: ColumnValue, b: ColumnValue): number {
+  const ranked = column.rank ? column.rank(a) - column.rank(b) : 0;
+  if (ranked) return ranked;
   switch (column.type) {
     case "number":
       return Number(a) - Number(b);

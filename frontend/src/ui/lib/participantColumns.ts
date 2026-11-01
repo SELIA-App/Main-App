@@ -5,15 +5,19 @@ import {
   PARTICIPATION_ROLE_LABELS,
   REGISTRATION_STATUS_LABELS,
   TRANSPORTATION_LABELS,
+  TRANSPORT_ROUTE_LABELS,
 } from "../../core/entities/registration.ts";
 import {
+  ACCOMMODATION_KIND_LABELS,
   ARRIVAL_STATUS_LABELS,
+  AWAITING_PLACEMENT_LABEL,
   CALL_STATUS_LABELS,
   DIET_LABELS,
   GENDER_LABELS,
   PAYMENT_STATUS_LABELS,
   TSHIRT_LABELS,
   payerSummary,
+  placementLabel,
 } from "../components/accommodation/labels.ts";
 import { formatSofiaDate, formatSofiaDateTime } from "../../lib/datetime.ts";
 
@@ -50,6 +54,8 @@ export const COLUMN_OPERATORS: Record<ColumnType, readonly FilterOperator[]> = {
 export interface ParticipantColumnContext {
   categoryName: (id: string) => string | null;
   subcategoryName: (id: string) => string | null;
+  /** The ids of a transport route's questions, in the order the form asks them. */
+  transportQuestionIds: (transportationType: string) => readonly string[];
 }
 
 export interface ParticipantColumn {
@@ -62,6 +68,14 @@ export interface ParticipantColumn {
   /** Default width in px. */
   size: number;
   value: (row: ParticipantRowDto, context: ParticipantColumnContext) => ColumnValue;
+  /**
+   * The cell's lines when it says more than the value (e.g. the route under
+   * `Организиран`). Search and export read them too; filters, sorting and
+   * grouping keep to the value. Not consulted for an empty value.
+   */
+  lines?: (row: ParticipantRowDto, context: ParticipantColumnContext) => string[] | null;
+  /** Orders values ahead of their type (lower first), e.g. own transport last. */
+  rank?: (value: ColumnValue) => number;
   /** Display labels of a choice column's values. */
   options?: Record<string, string>;
   /** Rows can be grouped under its values. */
@@ -99,6 +113,44 @@ const ADMIN = ["admin"] as const;
 
 const nonEmpty = (value: string | null | undefined) => value?.trim() || null;
 
+/** Own transport or accommodation after the organised kinds. */
+const ownLast = (own: string) => (value: ColumnValue) => (value === own ? 1 : 0);
+
+/**
+ * The answers to a route's transport questions in the form's order; answers
+ * to questions since removed follow.
+ */
+function transportAnswers(row: ParticipantRowDto, context: ParticipantColumnContext): string[] {
+  const type = row.travel?.transportationType;
+  const picked = row.travel?.transportationOptions ?? {};
+  if (!type) return [];
+  const ids = context.transportQuestionIds(type);
+  const rest = Object.keys(picked).filter((id) => !ids.includes(id));
+  return [...ids, ...rest].flatMap((id) => nonEmpty(picked[id]) ?? []);
+}
+
+/** `Организиран`, then `от София` with the only answer, or each answer on its own line. */
+function transportLines(row: ParticipantRowDto, context: ParticipantColumnContext): string[] | null {
+  const type = row.travel?.transportationType;
+  if (type !== "organized_sofia" && type !== "organized_plovdiv") return null;
+  const answers = transportAnswers(row, context);
+  const route = `от ${TRANSPORT_ROUTE_LABELS[type]}`;
+  return answers.length === 1
+    ? ["Организиран", `${route}, ${answers[0]}`]
+    : ["Организиран", route, ...answers];
+}
+
+/** `Организирано`, then the hotel and room, or that the group awaits a hotel. */
+function accommodationLines(row: ParticipantRowDto): string[] | null {
+  if (row.accommodation?.accommodationType !== "organized" || !row.travel) return null;
+  const hotel = row.travel.hotel?.name;
+  const room = row.accommodation.room?.label;
+  return [
+    ACCOMMODATION_KIND_LABELS.organized,
+    hotel ? (room ? `${hotel}, стая ${room}` : hotel) : AWAITING_PLACEMENT_LABEL,
+  ];
+}
+
 /** In the participant list's order: active registrations before cancelled ones. */
 const STATUS_OPTIONS = {
   confirmed: REGISTRATION_STATUS_LABELS.confirmed,
@@ -134,11 +186,11 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "guardian", label: "Придружител (профил)", groups: TRAVEL, value: (row) => row.travel?.guardian?.name ?? null }),
   choice({
     id: "transport", label: "Транспорт", groups: TRAVEL, size: 180, options: TRANSPORTATION_LABELS,
-    value: (row) => row.travel?.transportationType ?? null,
+    value: (row) => row.travel?.transportationType ?? null, lines: transportLines, rank: ownLast("personal"),
   }),
   text({
     id: "transportOptions", label: "Подробности за пътуването", groups: TRAVEL, size: 200,
-    value: (row) => nonEmpty(Object.values(row.travel?.transportationOptions ?? {}).join(", ")),
+    value: (row, context) => nonEmpty(transportAnswers(row, context).join(", ")),
   }),
   text({ id: "bus", label: "Автобус", groups: TRAVEL, size: 140, groupable: true, value: (row) => row.travel?.bus?.name ?? null }),
   yesNo({ id: "boarded", label: "Качен в автобуса", groups: TRAVEL, value: (row) => Boolean(row.travel?.boardedAt) }),
@@ -155,7 +207,17 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
 
   choice({
     id: "accommodation", label: "Настаняване", groups: ACCOMMODATION, options: ACCOMMODATION_LABELS,
-    value: (row) => row.accommodation?.accommodationType ?? null,
+    value: (row) => row.accommodation?.accommodationType ?? null, lines: accommodationLines,
+  }),
+  text({
+    // The hotel without the travel field group cannot be told, so only the kind of stay.
+    id: "placement", label: "Място на настаняване", groups: ACCOMMODATION, size: 180, groupable: true,
+    rank: (value) => (value === ACCOMMODATION_KIND_LABELS.personal ? 2 : value === AWAITING_PLACEMENT_LABEL ? 1 : 0),
+    value: (row) => {
+      const type = row.accommodation?.accommodationType ?? null;
+      if (!row.travel) return type ? ACCOMMODATION_KIND_LABELS[type] : null;
+      return nonEmpty(placementLabel(type, row.travel.hotel).replace(/^—$/, ""));
+    },
   }),
   text({
     id: "travelGroup", label: "Пътуваща група", groups: ACCOMMODATION, groupable: true,
@@ -264,4 +326,17 @@ export function exportColumnValue(column: ParticipantColumn, value: ColumnValue)
   if (isEmpty(value)) return "";
   if (column.type === "number") return Number(value);
   return formatColumnValue(column, value);
+}
+
+/** A row's cell as the table shows it, one entry per line. */
+export function cellLines(column: ParticipantColumn, row: ParticipantRowDto, context: ParticipantColumnContext): string[] {
+  const value = column.value(row, context);
+  return (!isEmpty(value) && column.lines?.(row, context)) || [formatColumnValue(column, value)];
+}
+
+/** A row's cell in an export: its lines joined by line breaks. */
+export function exportCell(column: ParticipantColumn, row: ParticipantRowDto, context: ParticipantColumnContext): string | number {
+  const value = column.value(row, context);
+  const lines = !isEmpty(value) && column.lines?.(row, context);
+  return lines ? lines.join("\n") : exportColumnValue(column, value);
 }

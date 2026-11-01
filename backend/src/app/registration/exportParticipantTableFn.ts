@@ -68,6 +68,12 @@ export async function exportParticipantTableFn(
     if (line.kind === "row") {
       const row = worksheet.addRow(line.cells);
       row.outlineLevel = line.depth;
+      // A cell of several lines (e.g. the route under „Организиран“) shows them all.
+      row.eachCell((cell) => {
+        if (typeof cell.value === "string" && cell.value.includes("\n")) {
+          cell.alignment = { wrapText: true, vertical: "top" };
+        }
+      });
       continue;
     }
     const row = worksheet.addRow(

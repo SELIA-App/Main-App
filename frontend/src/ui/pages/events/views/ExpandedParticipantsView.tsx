@@ -12,10 +12,10 @@ import {
   Download,
   Filter,
   Info,
+  LayoutList,
   ListTree,
   Minimize2,
   Plus,
-  RotateCcw,
   Search,
   X,
 } from "lucide-react";
@@ -32,13 +32,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { Input } from "@/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { useSidebar } from "@/ui/components/ui/sidebar-context";
 import {
+  availableViews,
   canIncludeCancelled,
+  currentView,
   defaultSettings,
   expandedTableConfig,
   expandedTableOptions,
@@ -47,6 +51,7 @@ import {
   readExpandedTable,
   setColumnShown,
   setColumnWidths,
+  viewSettings,
   type ExpandedTableConfig,
   type ExpandedTableSettings,
 } from "@/ui/lib/expandedParticipantTable";
@@ -54,6 +59,7 @@ import {
   COLUMN_OPERATORS,
   FIELD_GROUP_LABELS,
   availableColumns,
+  cellLines,
   fieldGroupOf,
   formatColumnValue,
   type FilterOperator,
@@ -98,6 +104,10 @@ import {
 } from "./AdminParticipantsView";
 
 const ROW_HEIGHT = 40;
+/** The view picker's value for the default view. */
+const DEFAULT_VIEW = "default";
+/** A row grows by this, in px, for each line a cell adds (e.g. the route under `Организиран`). */
+const LINE_HEIGHT = 20;
 /** Keyboard resizing step, in px. */
 const RESIZE_STEP = 20;
 /** Typing pause, in ms, before the search is written to the URL. */
@@ -278,17 +288,7 @@ export function ExpandedParticipantsView({
                   Включи отказаните
                 </label>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isDefaultSettings(settings, available)}
-                onClick={() => save(defaultSettings(available))}
-                className="gap-1.5 font-medium"
-              >
-                <RotateCcw className="size-4" />
-                Изглед по подразбиране
-              </Button>
+              <ViewPicker groups={list.groups} available={available} settings={settings} onChange={save} />
             </>
           )}
           <Button type="button" variant="outline" size="sm" onClick={onClose} className="gap-1.5 font-medium">
@@ -364,6 +364,7 @@ export function ExpandedParticipantsView({
             lines={lines}
             summary={summary!}
             settings={settings}
+            context={context}
             onChange={save}
             onOpen={(id, opener) => {
               openerRef.current = opener;
@@ -1056,11 +1057,54 @@ function ConditionValue({
   }
 }
 
+/** The default view and the prepared ones; the current one is marked. */
+function ViewPicker({
+  groups,
+  available,
+  settings,
+  onChange,
+}: {
+  groups: readonly FieldGroup[];
+  available: ParticipantColumn[];
+  settings: ExpandedTableSettings;
+  onChange: (settings: ExpandedTableSettings) => void;
+}) {
+  const views = availableViews(available);
+  const current = isDefaultSettings(settings, available)
+    ? DEFAULT_VIEW
+    : currentView(settings, available, groups)?.id ?? "";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 font-medium">
+          <LayoutList className="size-4" />
+          Изгледи
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup
+          value={current}
+          onValueChange={(id) => {
+            const view = views.find((candidate) => candidate.id === id);
+            onChange(view ? viewSettings(view, settings, available, groups) : defaultSettings(available));
+          }}
+        >
+          <DropdownMenuRadioItem value={DEFAULT_VIEW}>По подразбиране</DropdownMenuRadioItem>
+          {views.map((view) => (
+            <DropdownMenuRadioItem key={view.id} value={view.id}>{view.label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function ParticipantGrid({
   options,
   lines,
   summary,
   settings,
+  context,
   onChange,
   onOpen,
 }: {
@@ -1070,6 +1114,7 @@ function ParticipantGrid({
   /** The listed participants' count and sums. */
   summary: GroupSummary;
   settings: ExpandedTableSettings;
+  context: ParticipantColumnContext;
   onChange: (settings: ExpandedTableSettings) => void;
   onOpen: (id: string, opener: HTMLButtonElement) => void;
 }) {
@@ -1078,6 +1123,17 @@ function ParticipantGrid({
     onColumnSizingChange: (updater: Updater<Record<string, number>>) =>
       onChange(setColumnWidths(settings, typeof updater === "function" ? updater(settings.widths) : updater)),
   });
+  // Each participant row's cells, line by line, and the height the tallest needs.
+  const cells = useMemo(() => {
+    const shown = settings.columns.flatMap((id) => options.columns.find((column) => column.id === id)?.meta?.participantColumn ?? []);
+    return lines.map((line) =>
+      line.kind === "row" ? new Map(shown.map((column) => [column.id, cellLines(column, line.row, context)])) : null,
+    );
+  }, [lines, settings.columns, options.columns, context]);
+  const heights = useMemo(
+    () => cells.map((row) => (row ? Math.max(1, ...[...row.values()].map((text) => text.length)) : 1) * LINE_HEIGHT + ROW_HEIGHT - LINE_HEIGHT),
+    [cells],
+  );
   const scrollElement = useRef<HTMLDivElement | null>(null);
   const virtualizer = useVirtualizer({
     count: lines.length,
@@ -1086,9 +1142,10 @@ function ParticipantGrid({
       const line = lines[index];
       return !line ? index : line.kind === "group" ? `group:${groupKey(line.group.path)}` : line.row.id;
     },
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: (index) => heights[index] ?? ROW_HEIGHT,
     overscan: 12,
   });
+  useEffect(() => virtualizer.measure(), [virtualizer, heights]);
   const columns = table.getVisibleLeafColumns();
   const gridTemplateColumns = `${columns.map((column) => `${column.getSize()}px`).join(" ")} minmax(0, 1fr)`;
   const resizing = table.getState().columnSizingInfo;
@@ -1262,18 +1319,19 @@ function ParticipantGrid({
                 role="row"
                 aria-rowindex={item.index + 2}
                 className="absolute left-0 grid w-full items-center border-b hover:bg-accent/50"
-                style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
+                style={{ height: item.size, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
                 data-ph-mask
               >
                 {row.getVisibleCells().map((cell, index) => {
                   const column = cell.column.columnDef.meta!.participantColumn!;
-                  const text = formatColumnValue(column, cell.getValue<ReturnType<ParticipantColumn["value"]>>());
+                  const [text = "—", ...more] = cells[item.index]?.get(column.id)
+                    ?? [formatColumnValue(column, cell.getValue<ReturnType<ParticipantColumn["value"]>>())];
                   return (
                     <div
                       key={cell.id}
                       role="cell"
                       aria-colindex={index + 1}
-                      title={text}
+                      title={[text, ...more].join("\n")}
                       className="truncate px-3"
                     >
                       {column.id === "name" ? (
@@ -1285,6 +1343,13 @@ function ParticipantGrid({
                         >
                           {text}
                         </button>
+                      ) : more.length ? (
+                        <>
+                          <span className="block truncate">{text}</span>
+                          {more.map((extra, at) => (
+                            <span key={at} className="block truncate text-muted-foreground">{extra}</span>
+                          ))}
+                        </>
                       ) : text}
                     </div>
                   );

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  EXPANDED_TABLE_VIEWS,
+  availableViews,
   closeExpandedTable,
+  currentView,
   defaultSettings,
   moveColumn,
   openExpandedTable,
@@ -12,6 +15,8 @@ import {
   COLUMN_OPERATORS,
   PARTICIPANT_COLUMNS,
   availableColumns,
+  cellLines,
+  exportCell,
   exportColumnValue,
   formatColumnValue,
 } from '../src/ui/lib/participantColumns.ts';
@@ -210,4 +215,58 @@ test('the first change to a recovered view writes a clean configuration', async 
   await changeSettings(router, logistics, (settings) => setColumnShown(settings, 'phone', true));
   assert.deepEqual(searchOf(router).expanded, { v: 1, columns: ['name', 'phone'] });
   assert.deepEqual(shown(router, logistics).notices, []);
+});
+
+test('transport and accommodation cells add the route, answers, hotel and room on their own lines', () => {
+  const byId = Object.fromEntries(PARTICIPANT_COLUMNS.map((column) => [column.id, column]));
+  const [maria, ivan, , petar] = rows;
+  const lines = (column, row) => cellLines(byId[column], row, context);
+  const withAnswers = (picked) => ({ ...petar, travel: { ...petar.travel, transportationOptions: picked } });
+
+  assert.deepEqual(lines('transport', maria), ['Организиран', 'от София']);
+  assert.deepEqual(lines('transport', ivan), ['Собствен']);
+  assert.deepEqual(lines('transport', withAnswers({ 'q-stop': 'Пазарджик' })), ['Организиран', 'от Пловдив, Пазарджик']);
+  // The form's order, whatever order the answers were stored in.
+  assert.deepEqual(
+    lines('transport', withAnswers({ 'q-stop': 'Пазарджик', 'q-departure': '7:30' })),
+    ['Организиран', 'от Пловдив', '7:30', 'Пазарджик'],
+  );
+  assert.equal(exportCell(byId.transport, maria, context), 'Организиран\nот София');
+  assert.equal(exportCell(byId.transport, rows[4], context), '');
+
+  assert.deepEqual(lines('accommodation', maria), ['Организирано', 'Хотел Родина, стая 12']);
+  assert.deepEqual(lines('accommodation', rows[2]), ['Организирано', 'Хотел Родина']);
+  assert.deepEqual(lines('accommodation', petar), ['Организирано', 'Очаква разпределение']);
+  assert.deepEqual(lines('accommodation', ivan), ['Собствено']);
+});
+
+test('prepared views group own transport and own accommodation last', () => {
+  const byTransport = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer);
+  assert.deepEqual(byTransport.headers, ['Код', 'Име', 'Клас', 'Населено място', 'Транспорт']);
+  assert.deepEqual(byTransport.lines.filter((line) => line.startsWith('-')), [
+    '- Транспорт: Организиран — от София · 2',
+    '- Транспорт: Организиран — от Пловдив · 1',
+    '- Транспорт: Собствен · 1',
+    '- Транспорт: не е попълнено · 1',
+  ]);
+
+  const byPlacement = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'placement').config, organizer);
+  assert.deepEqual(byPlacement.lines.filter((line) => line.startsWith('-')), [
+    '- Място на настаняване: Хотел Родина · 2',
+    '- Място на настаняване: Очаква разпределение · 1',
+    '- Място на настаняване: Собствено · 1',
+    '- Място на настаняване: не е попълнено · 1',
+  ]);
+
+  const bySchool = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'schools').config, organizer);
+  assert.deepEqual(bySchool.codes, ['A01', 'A02', 'A03', 'A05']);
+  assert.deepEqual(bySchool.notices, []);
+});
+
+test('a view grouped by a field the viewer cannot see is not offered', () => {
+  const ids = (list) => availableViews(availableColumns(list.groups)).map((view) => view.id);
+  assert.deepEqual(ids(organizer), ['schools', 'transport', 'placement']);
+  assert.deepEqual(ids(logistics), ['schools', 'transport']);
+  const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS[1].config, organizer).settings;
+  assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');
 });
