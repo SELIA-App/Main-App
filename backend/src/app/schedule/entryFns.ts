@@ -6,7 +6,7 @@ import type {
   ScheduleEntryChangeAction,
   ScheduleEntryFieldChange,
   ScheduleEntryView,
-  SetScheduleEntryOwnersBody,
+  ScheduleOwnersInput,
   UpdateScheduleEntryBody,
 } from "../../core";
 import {
@@ -194,6 +194,7 @@ async function staffView(
   return toEntryView(entry, {
     now: dependencies.clock.now(),
     staff: true,
+    notes: true,
     locationNames: new Map(location ? [[location.id, location.name]] : []),
     ownersByEntry: ownerViewsByEntry({ entries, owners, names }),
     staffNames: names,
@@ -228,7 +229,13 @@ export async function createEntryFn(
     updatedBy: payload.actor,
   });
   await recordChange(entry.id, payload.actor, "created", dependencies);
-  return staffView(entry, dependencies);
+  const withOwners = await replaceOwners(
+    entry,
+    input.owners,
+    { eventId: payload.eventId, actor: payload.actor },
+    dependencies,
+  );
+  return staffView(withOwners, dependencies);
 }
 
 /** Applies a patch, moving the marks only when something visible changed. */
@@ -237,11 +244,11 @@ async function applyPatch(
   patch: EntryPatch,
   write: { actor: string; action: "updated" | "moved" },
   dependencies: Dependencies,
-): Promise<ScheduleEntryView> {
+): Promise<ScheduleEntry> {
   const { schedule, entry } = loaded;
   if (entry.withdrawnAt) throw new ScheduleEntryWithdrawnError();
   // Nothing to write: leave `updatedAt` alone so other editors are not bumped.
-  if (Object.keys(patch).length === 0) return staffView(entry, dependencies);
+  if (Object.keys(patch).length === 0) return entry;
 
   const startTime =
     "startTime" in patch ? (patch.startTime ?? null) : trimTime(entry.startTime);
@@ -268,7 +275,7 @@ async function applyPatch(
   if (changes.length > 0) {
     await recordChange(entry.id, write.actor, write.action, dependencies, changes);
   }
-  return staffView(updated ?? entry, dependencies);
+  return updated ?? entry;
 }
 
 export async function updateEntryFn(
@@ -280,19 +287,28 @@ export async function updateEntryFn(
   },
   dependencies: Dependencies,
 ): Promise<ScheduleEntryView> {
-  const { expectedUpdatedAt, ...fields } = payload.input;
+  const { expectedUpdatedAt, owners, ...fields } = payload.input;
   const loaded = await loadEntry(
     payload.eventId,
     payload.entryId,
     expectedUpdatedAt,
     dependencies,
   );
-  return applyPatch(
+  const patched = await applyPatch(
     loaded,
     definedOnly(fields) as EntryPatch,
     { actor: payload.actor, action: "updated" },
     dependencies,
   );
+  const entry = owners
+    ? await replaceOwners(
+        patched,
+        owners,
+        { eventId: payload.eventId, actor: payload.actor },
+        dependencies,
+      )
+    : patched;
+  return staffView(entry, dependencies);
 }
 
 /** A drag in the timeline; refused while the timeline is locked. */
@@ -313,12 +329,13 @@ export async function moveEntryFn(
     dependencies,
   );
   if (loaded.schedule.timelineLocked) throw new ScheduleTimelineLockedError();
-  return applyPatch(
+  const moved = await applyPatch(
     loaded,
     { date, startTime, endTime },
     { actor: payload.actor, action: "moved" },
     dependencies,
   );
+  return staffView(moved, dependencies);
 }
 
 /** Hides or shows one entry. Showing it makes it "ново" again. */
@@ -452,46 +469,37 @@ export async function purgeEntryFn(
 }
 
 /**
- * Replaces the entry's Owners and their Tasks. This is not a visible change
- * (marks stay), but it does move `updatedAt`, so a stale editor gets a 409.
+ * Replaces the entry's Owners and their Tasks, as part of saving the entry.
+ * Someone newly made an Owner must be on the event's team; an Owner who has
+ * since left the team may stay. Not a visible change (marks stay), but it
+ * moves `updatedAt` when the Owners differ, so a stale editor gets a 409.
  */
-export async function setEntryOwnersFn(
-  payload: {
-    eventId: string;
-    entryId: string;
-    actor: string;
-    input: SetScheduleEntryOwnersBody;
-  },
+async function replaceOwners(
+  entry: ScheduleEntry,
+  owners: ScheduleOwnersInput,
+  write: { eventId: string; actor: string },
   dependencies: Dependencies,
-): Promise<ScheduleEntryView> {
-  const { entry } = await loadEntry(
-    payload.eventId,
-    payload.entryId,
-    payload.input.expectedUpdatedAt,
-    dependencies,
-  );
-  if (entry.withdrawnAt) throw new ScheduleEntryWithdrawnError();
-  if (payload.input.owners.length > 0) {
-    const team = await teamSubjects(payload.eventId, dependencies);
-    if (payload.input.owners.some((owner) => !team.has(owner.subject))) {
-      throw new ScheduleOwnerNotInTeamError();
-    }
-  }
+): Promise<ScheduleEntry> {
   const before = (
     await dependencies.scheduleEntryOwnerRepository.listByEntries([entry.id])
   ).map((owner) => ({ subject: owner.ownerSubject, task: owner.task }));
-  const after = payload.input.owners.map(({ subject, task }) => ({ subject, task }));
-  await dependencies.scheduleEntryOwnerRepository.replaceForEntry(
-    entry.id,
-    payload.input.owners,
-  );
-  const touched = await dependencies.scheduleEntryRepository.update(entry.id, {
-    updatedBy: payload.actor,
-  });
-  if (JSON.stringify(before) !== JSON.stringify(after)) {
-    await recordChange(entry.id, payload.actor, "owners", dependencies, [
-      { field: "owners", from: before, to: after },
-    ]);
+  const after = owners.map(({ subject, task }) => ({ subject, task }));
+  if (JSON.stringify(before) === JSON.stringify(after)) return entry;
+
+  const kept = new Set(before.map((owner) => owner.subject));
+  const added = after.filter((owner) => !kept.has(owner.subject));
+  if (added.length > 0) {
+    const team = await teamSubjects(write.eventId, dependencies);
+    if (added.some((owner) => !team.has(owner.subject))) {
+      throw new ScheduleOwnerNotInTeamError();
+    }
   }
-  return staffView(touched ?? entry, dependencies);
+  await dependencies.scheduleEntryOwnerRepository.replaceForEntry(entry.id, after);
+  const touched = await dependencies.scheduleEntryRepository.update(entry.id, {
+    updatedBy: write.actor,
+  });
+  await recordChange(entry.id, write.actor, "owners", dependencies, [
+    { field: "owners", from: before, to: after },
+  ]);
+  return touched ?? entry;
 }

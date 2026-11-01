@@ -131,6 +131,7 @@ export const ACTION_LABELS: Record<string, string> = {
     "Връщане на премахнат запис в програмата",
   "DELETE /events/:eventId/schedule/entries/:entryId/purge":
     "Окончателно изтриване на запис от програмата",
+  // Retired: Owners are now saved with the entry; kept for older log rows.
   "PUT /events/:eventId/schedule/entries/:entryId/owners":
     "Промяна на отговорниците на запис в програмата",
   "POST /events/:eventId/schedule/locations": "Създаване на място в програмата",

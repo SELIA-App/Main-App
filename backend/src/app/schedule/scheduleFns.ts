@@ -23,6 +23,7 @@ import {
 import { projectSchedule, type ScheduleReader } from "./projection";
 import { loadScheduleSnapshot } from "./snapshot";
 import { personNameMap, type NameDirectory } from "../shared/personNames";
+import { teamSubjects } from "../team/teamFns";
 
 export interface ScheduleDependencies {
   eventRepository: EventRepository;
@@ -50,12 +51,27 @@ export async function ensureSchedule(
   return dependencies.scheduleRepository.ensureForEvent(eventId);
 }
 
+/** Whoever edits the Schedule, and the event's Team members, see the notes. */
+export async function seesScheduleNotes(
+  principal: Principal,
+  eventId: string,
+  dependencies: { eventTeamRepository: Pick<EventTeamRepository, "listByEvent"> },
+): Promise<boolean> {
+  if (principalHasScopes(principal, ["schedule:admin"])) return true;
+  return (await teamSubjects(eventId, dependencies)).has(principal.subject);
+}
+
 /** Staff (any backoffice permission but only `scoring:jury`) or a juror may read. */
-export function readerOf(principal: Principal): ScheduleReader {
+export async function readerOf(
+  principal: Principal,
+  eventId: string,
+  dependencies: Pick<ScheduleDependencies, "eventTeamRepository">,
+): Promise<ScheduleReader> {
   if (isStaff(principal)) {
     return {
       kind: "staff",
       canEdit: principalHasScopes(principal, ["schedule:admin"]),
+      seesNotes: await seesScheduleNotes(principal, eventId, dependencies),
     };
   }
   if (isJuror(principal)) return { kind: "audience", audiences: ["jury"] };
@@ -70,7 +86,7 @@ export async function getScheduleFn(
   payload: { eventId: string; principal: Principal },
   dependencies: ScheduleDependencies,
 ): Promise<ScheduleView> {
-  const reader = readerOf(payload.principal);
+  const reader = await readerOf(payload.principal, payload.eventId, dependencies);
   const event = await dependencies.eventRepository.get(payload.eventId);
   if (!event) throw new ScheduleEventNotFoundError();
 

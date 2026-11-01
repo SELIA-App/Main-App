@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   createEntryFn,
   setEntryHiddenFn,
-  setEntryOwnersFn,
   updateEntryFn,
   withdrawEntryFn,
 } from "../../src/app/schedule/entryFns";
@@ -19,6 +18,7 @@ const body = (input: Record<string, unknown> = {}) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
@@ -118,7 +118,7 @@ describe("an entry's history", () => {
 
   test("Owners are named with their Tasks", async () => {
     const { dependencies, entry, history } = await world();
-    await setEntryOwnersFn(
+    await updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",
@@ -155,6 +155,37 @@ describe("an entry's history", () => {
       subject: "staff-2",
       name: "Име staff-2",
     });
+  });
+
+  test("changes to the notes are left out for Staff who do not see the notes", async () => {
+    const { dependencies, entry } = await world();
+    const edited = await updateEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        entryId: entry.id,
+        input: { expectedUpdatedAt: entry.updatedAt, notes: "Тайно" } as never,
+      },
+      dependencies,
+    );
+    await updateEntryFn(
+      {
+        eventId: EVENT_ID,
+        actor: "staff-1",
+        entryId: entry.id,
+        input: { expectedUpdatedAt: edited.updatedAt, title: "Начало", notes: "" } as never,
+      },
+      dependencies,
+    );
+    // `user-1` is not on the team and does not edit the Schedule.
+    const history = await getEntryHistoryFn(
+      { eventId: EVENT_ID, entryId: entry.id, principal: principal("accommodation:rooms") },
+      dependencies,
+    );
+    expect(history.map((i) => [i.action, i.changes.map((c) => c.field)])).toEqual([
+      ["updated", ["title"]],
+      ["created", []],
+    ]);
   });
 
   test("a juror may not read it", async () => {

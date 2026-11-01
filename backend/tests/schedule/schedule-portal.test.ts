@@ -32,6 +32,7 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "вътрешна бележка",
+    owners: [],
     links: [],
     hidden: false,
     ...input,

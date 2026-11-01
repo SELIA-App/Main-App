@@ -4,7 +4,6 @@ import type {
   ScheduleCopyInput,
   ScheduleEntryInput,
   ScheduleMoveInput,
-  ScheduleOwnerInput,
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
@@ -39,15 +38,6 @@ export function useMyTasks(eventId: string | undefined) {
     queryFn: () => gateways.schedule.myTasks(eventId!),
     enabled: Boolean(eventId),
     refetchInterval: 60_000,
-  });
-}
-
-/** Busy intervals and total time per Owner for one day. */
-export function useWorkload(eventId: string | undefined, date: string | undefined) {
-  return useQuery({
-    queryKey: qk.scheduleWorkload(eventId ?? "", date ?? ""),
-    queryFn: () => gateways.schedule.workload(eventId!, date!),
-    enabled: Boolean(eventId) && Boolean(date),
   });
 }
 
@@ -131,8 +121,12 @@ export function useUpdateSchedule(eventId: string) {
   });
 }
 
-/** Create (no `entryId`) or edit an entry; the form shows its own errors. */
+/**
+ * Create (no `entryId`) or edit an entry with its Owners; the form shows its
+ * own errors. The team's Owner counts move with it.
+ */
 export function useSaveEntry(eventId: string) {
+  const qc = useQueryClient();
   const refresh = useRefresh(eventId);
   return useMutation({
     mutationFn: (args: {
@@ -148,7 +142,10 @@ export function useSaveEntry(eventId: string) {
             args.input,
           )
         : gateways.schedule.createEntry(eventId, args.input),
-    onSuccess: refresh,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.team(eventId) });
+      return refresh();
+    },
     // A conflict also refreshes the list, so reopening shows the current entry.
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) void refresh();
@@ -178,19 +175,6 @@ export function useSetEntryHidden(eventId: string) {
   return useEntryAction(eventId, (a: EntryTarget & { hidden: boolean }) =>
     gateways.schedule.setEntryHidden(eventId, a.entryId, a.expectedUpdatedAt, a.hidden),
   );
-}
-
-/** Replace an entry's Owners; the sheet shows its own errors. */
-export function useSetOwners(eventId: string) {
-  const refresh = useRefresh(eventId);
-  return useMutation({
-    mutationFn: (a: EntryTarget & { owners: ScheduleOwnerInput[] }) =>
-      gateways.schedule.setOwners(eventId, a.entryId, a.expectedUpdatedAt, a.owners),
-    onSuccess: refresh,
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) void refresh();
-    },
-  });
 }
 
 /** A timeline drag; failures toast and refetch so the block snaps back. */

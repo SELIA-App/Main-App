@@ -1,7 +1,7 @@
 import type { ScheduleEntry, ScheduleEntryOwner } from "../../core";
 
 /**
- * Time arithmetic for the Schedule's overlaps and workload. A time of day is a
+ * Time arithmetic for the Schedule's overlaps. A time of day is a
  * number of minutes since midnight. An entry with a start and an end takes the
  * interval `[start, end)`; an entry with a start only is a point (`end === start`).
  */
@@ -15,13 +15,6 @@ export interface Interval {
 export function toMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
   return hours! * 60 + minutes!;
-}
-
-/** Minutes since midnight -> `HH:MM`. */
-export function toClock(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return `${String(hours).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
 /**
@@ -44,36 +37,6 @@ export function intervalOf(
  */
 export function intervalsOverlap(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end;
-}
-
-export interface MergedBlock {
-  start: number;
-  end: number;
-  /** The ids of the items in the block, in start order. */
-  ids: string[];
-}
-
-/**
- * The union of the intervals: overlapping or touching ones become one block,
- * so shared time counts once. Each block lists the ids of the items it holds.
- */
-export function mergeIntervals(
-  items: readonly { id: string; interval: Interval }[],
-): MergedBlock[] {
-  const sorted = [...items].sort(
-    (a, b) => a.interval.start - b.interval.start || a.interval.end - b.interval.end,
-  );
-  const blocks: MergedBlock[] = [];
-  for (const { id, interval } of sorted) {
-    const last = blocks.at(-1);
-    if (last && interval.start <= last.end) {
-      last.end = Math.max(last.end, interval.end);
-      last.ids.push(id);
-    } else {
-      blocks.push({ start: interval.start, end: interval.end, ids: [id] });
-    }
-  }
-  return blocks;
 }
 
 /** An entry placed on its date, as far as overlaps are concerned. */

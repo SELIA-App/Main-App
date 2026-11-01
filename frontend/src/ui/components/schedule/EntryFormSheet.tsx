@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Ban, History, RotateCcw, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Ban, History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
@@ -15,15 +15,14 @@ import {
   type ScheduleAudience,
   type ScheduleEntryInput,
   type ScheduleEntryView,
+  type ScheduleOwnerInput,
   type ScheduleView,
 } from "@/core/entities";
-import { ownerName } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
-import { OwnerBadge } from "@/ui/components/AudienceBadge";
 import { EntryHistorySheet, LastChange } from "@/ui/components/schedule/EntryHistorySheet";
-import { OwnersSheet } from "@/ui/components/schedule/OwnersSheet";
+import { OwnerPicker } from "@/ui/components/schedule/OwnerPicker";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
@@ -80,6 +79,9 @@ function toState(
 }
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const ownersOf = (entry: ScheduleEntryView | null | undefined): ScheduleOwnerInput[] =>
+  (entry?.owners ?? []).map((o) => ({ subject: o.subject, task: o.task }));
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -169,20 +171,12 @@ export function EntryFormSheet({
   const restore = useRestoreEntry(eventId);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [showOwners, setShowOwners] = useState(false);
-  // Saving the Owners moves the entry's version; the form then saves against
-  // the new one instead of failing as a conflict with its own change.
-  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(entry?.updatedAt);
-  const entriesById = useMemo(
-    () => new Map(schedule.days.flatMap((d) => d.entries).map((e) => [e.id, e])),
-    [schedule.days],
-  );
-  // `entry` is the snapshot the form opened with; Owners come from the live one.
-  const liveEntry = entry ? (entriesById.get(entry.id) ?? entry) : null;
+  const [owners, setOwners] = useState<ScheduleOwnerInput[]>(() => ownersOf(entry));
   const [state, setState] = useState<FormState>(() => toState(entry, defaultDate));
   const [errors, setErrors] = useState<Errors>({});
   const [serverMessages, setServerMessages] = useState<string[]>([]);
   const editing = Boolean(entry);
+  const tasksTooLong = owners.some((o) => o.task.length > SCHEDULE_LIMITS.task);
 
   useEffect(() => {
     if (!open) return;
@@ -190,8 +184,7 @@ export function EntryFormSheet({
     setErrors({});
     setServerMessages([]);
     setShowHistory(false);
-    setShowOwners(false);
-    setExpectedUpdatedAt(entry?.updatedAt);
+    setOwners(ownersOf(entry));
   }, [open, entry, defaultDate]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -211,7 +204,7 @@ export function EntryFormSheet({
     const found = validate(state, schedule.period, entry?.date);
     setErrors(found);
     setServerMessages([]);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || tasksTooLong) return;
 
     const input: ScheduleEntryInput = {
       date: state.date,
@@ -223,12 +216,13 @@ export function EntryFormSheet({
       description: state.description,
       notes: state.notes,
       links: linkLines(state.links),
+      owners: owners.map((o) => ({ subject: o.subject, task: o.task.trim() })),
     };
     save.mutate(
       entry
         ? {
             entryId: entry.id,
-            expectedUpdatedAt: expectedUpdatedAt ?? entry.updatedAt,
+            expectedUpdatedAt: entry.updatedAt,
             input,
           }
         : { input },
@@ -438,33 +432,19 @@ export function EntryFormSheet({
             <FieldError message={errors.notes} />
           </div>
 
-          {liveEntry && !liveEntry.withdrawnAt ? (
-            <div className="grid gap-1.5">
-              <Label>Отговорници</Label>
-              {liveEntry.owners && liveEntry.owners.length > 0 ? (
-                <ul className="space-y-1.5 text-sm text-muted-foreground">
-                  {liveEntry.owners.map((owner) => (
-                    <li
-                      key={owner.subject}
-                      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
-                    >
-                      <OwnerBadge name={ownerName(owner)} />
-                      {owner.task ? <span>{owner.task}</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">Още няма отговорници.</p>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 w-fit sm:h-9"
-                onClick={() => setShowOwners(true)}
-              >
-                <Users /> Добави или промени отговорници
-              </Button>
-            </div>
+          {!entry?.withdrawnAt ? (
+            <OwnerPicker
+              eventId={eventId}
+              value={owners}
+              onChange={setOwners}
+              current={entry?.owners ?? []}
+              dayEntries={schedule.days.find((d) => d.date === state.date)?.entries ?? []}
+              slot={{
+                startTime: CLOCK.test(state.startTime) ? state.startTime : null,
+                endTime: CLOCK.test(state.endTime) ? state.endTime : null,
+                exceptId: entry?.id,
+              }}
+            />
           ) : null}
 
           {entry ? <LastChange entry={entry} relative className="mt-auto" /> : null}
@@ -532,14 +512,6 @@ export function EntryFormSheet({
           eventId={eventId}
           entry={showHistory && entry ? entry : null}
           onOpenChange={setShowHistory}
-        />
-        <OwnersSheet
-          open={showOwners && liveEntry !== null}
-          onOpenChange={setShowOwners}
-          eventId={eventId}
-          entry={liveEntry}
-          entriesById={entriesById}
-          onSaved={(saved) => setExpectedUpdatedAt(saved.updatedAt)}
         />
         {entry ? (
           <ConfirmDialog

@@ -4,7 +4,7 @@ import { exportScheduleFn } from "../../src/app/schedule/exportFns";
 import { ScheduleAccessDeniedError } from "../../src/app/schedule/errors";
 import {
   createEntryFn,
-  setEntryOwnersFn,
+  updateEntryFn,
   withdrawEntryFn,
 } from "../../src/app/schedule/entryFns";
 import { createLocationFn } from "../../src/app/schedule/locationFns";
@@ -13,6 +13,7 @@ import {
   EVENT_ID,
   jurorPrincipal,
   plainPrincipal,
+  principal,
   staffPrincipal,
 } from "./fakes";
 
@@ -25,6 +26,7 @@ const body = (input: Record<string, unknown>) =>
     audiences: [],
     description: "",
     notes: "",
+    owners: [],
     links: [],
     hidden: false,
     ...input,
@@ -71,6 +73,22 @@ describe("Excel export of the Schedule", () => {
     ]);
   });
 
+  test("no notes column for Staff off the team who do not edit the Schedule", async () => {
+    const { dependencies } = createScheduleWorld({ team: ["staff-1"] });
+    await createEntryFn(
+      { eventId: EVENT_ID, actor: "staff-1", input: body({ notes: "Тайно" }) },
+      dependencies,
+    );
+    const result = await exportScheduleFn(
+      { eventId: EVENT_ID, principal: principal("accommodation:rooms") },
+      dependencies,
+    );
+    const sheet = await readFirstSheet(result.buffer);
+    const headers = (sheet.getRow(1).values as string[]).slice(1);
+    expect(headers).not.toContain("Бележки");
+    expect((sheet.getRow(2).values as string[]).slice(1)).not.toContain("Тайно");
+  });
+
   test("rows by date and time, with Day labels, names and the flags", async () => {
     const { dependencies } = setup();
     const location = await createLocationFn(
@@ -103,7 +121,7 @@ describe("Excel export of the Schedule", () => {
       },
       dependencies,
     );
-    await setEntryOwnersFn(
+    await updateEntryFn(
       {
         eventId: EVENT_ID,
         actor: "staff-1",

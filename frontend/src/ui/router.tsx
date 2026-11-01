@@ -47,9 +47,9 @@ import { validateScoringSearch } from "./lib/scoringBoard";
 import { ScoringLayout } from "./components/scoring/ScoringLayout";
 import { ScheduleLayout } from "./components/schedule/ScheduleLayout";
 import { MyTasksPage } from "./pages/schedule/MyTasksPage";
-import { WorkloadPage } from "./pages/schedule/WorkloadPage";
 import { LocationsPage } from "./pages/schedule/LocationsPage";
 import { SchedulePage } from "./pages/schedule/SchedulePage";
+import { validateScheduleSearch } from "@/lib/scheduleTeam";
 import { ScheduleSettingsPage } from "./pages/schedule/ScheduleSettingsPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
 import { PreviewPage } from "./pages/PreviewPage";
@@ -581,18 +581,14 @@ const scheduleListRoute = createRoute({
   getParentRoute: () => scheduleEventRoute,
   path: "/",
   component: SchedulePage,
+  // The group and Team member filters, so a link carries them.
+  validateSearch: validateScheduleSearch,
 });
 
 const scheduleMyTasksRoute = createRoute({
   getParentRoute: () => scheduleEventRoute,
   path: "my-tasks",
   component: MyTasksPage,
-});
-
-const scheduleWorkloadRoute = createRoute({
-  getParentRoute: () => scheduleEventRoute,
-  path: "workload",
-  component: WorkloadPage,
 });
 
 const scheduleLocationsRoute = createRoute({
@@ -847,7 +843,6 @@ const routeTree = rootRoute.addChildren([
     scheduleEventRoute.addChildren([
       scheduleListRoute,
       scheduleMyTasksRoute,
-      scheduleWorkloadRoute,
       scheduleLocationsRoute,
       scheduleSettingsRoute,
     ]),

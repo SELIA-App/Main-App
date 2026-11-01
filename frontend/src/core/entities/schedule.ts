@@ -148,9 +148,11 @@ export interface ScheduleEntryInput {
   description: string;
   notes: string;
   links: string[];
+  /** The Owners with their Tasks, saved with the entry. */
+  owners: ScheduleOwnerInput[];
 }
 
-/** One Owner with their Task, as sent to `PUT …/entries/:entryId/owners`. */
+/** One Owner with their Task, as saved with an entry. */
 export interface ScheduleOwnerInput {
   subject: string;
   task: string;
@@ -189,24 +191,6 @@ export interface ScheduleMyTasksDay {
   date: string;
   dayLabel: string | null;
   entries: ScheduleMyTask[];
-}
-
-/** One run of busy time of an Owner; overlapping entries count once. */
-export interface ScheduleBusyInterval {
-  start: string;
-  end: string;
-  entryIds: string[];
-}
-
-export interface ScheduleWorkloadOwner {
-  subject: string;
-  name: string | null;
-  totalMinutes: number;
-  days: {
-    date: string;
-    totalMinutes: number;
-    intervals: ScheduleBusyInterval[];
-  }[];
 }
 
 /** One entry of another event's Schedule, as the copy picker lists it. */

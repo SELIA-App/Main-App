@@ -15,13 +15,14 @@ import { markOf } from "./marks";
 import { overlapsFor, placementsByOwner } from "./intervals";
 
 /**
- * Who is reading. Staff see everything; any other reader (a juror, or a
- * Portal participant with one or more Audiences) sees the entries for their
- * Audiences (or for everyone), and never hidden ones or the
- * staff-only fields.
+ * Who is reading. Staff see every entry, but the notes only when they are on
+ * the event's team or edit the Schedule, and Overlaps only when they edit it.
+ * Any other reader (a juror, or a Portal participant with one or more
+ * Audiences) sees the entries for their Audiences (or for everyone), and never
+ * hidden ones or the staff-only fields.
  */
 export type ScheduleReader =
-  | { kind: "staff"; canEdit: boolean }
+  | { kind: "staff"; canEdit: boolean; seesNotes: boolean }
   | { kind: "audience"; audiences: readonly ScheduleAudience[] };
 
 /** `HH:MM:SS` from Postgres -> `HH:MM`. */
@@ -95,12 +96,14 @@ export function compareSlots(
 /**
  * Each entry's Owners as Staff see them: names from the Logto directory
  * (`names`, null when unknown) and the entries they overlap. Overlaps look at
- * every entry in `entries`, so pass the whole Schedule.
+ * every entry in `entries`, so pass the whole Schedule; with `overlaps: false`
+ * every `overlapsWith` is empty.
  */
 export function ownerViewsByEntry(input: {
   entries: readonly ScheduleEntry[];
   owners: readonly ScheduleEntryOwner[];
   names: ReadonlyMap<string, string | null>;
+  overlaps?: boolean;
 }): Map<string, ScheduleOwnerView[]> {
   const placements = placementsByOwner(input.entries, input.owners);
   const entriesById = new Map(input.entries.map((entry) => [entry.id, entry]));
@@ -115,7 +118,10 @@ export function ownerViewsByEntry(input: {
         subject: owner.ownerSubject,
         name: input.names.get(owner.ownerSubject) ?? null,
         task: owner.task,
-        overlapsWith: overlapsFor(entry, owner.ownerSubject, placements),
+        overlapsWith:
+          input.overlaps === false
+            ? []
+            : overlapsFor(entry, owner.ownerSubject, placements),
       },
     ]);
   }
@@ -127,6 +133,8 @@ export function toEntryView(
   options: {
     now: Date;
     staff: boolean;
+    /** Staff only: whether the notes are included. */
+    notes: boolean;
     locationNames: ReadonlyMap<string, string>;
     /** Staff only: the owner views by entry id (see `ownerViewsByEntry`). */
     ownersByEntry?: ReadonlyMap<string, ScheduleOwnerView[]>;
@@ -153,7 +161,7 @@ export function toEntryView(
   };
   if (options.staff) {
     view.hidden = entry.hidden;
-    view.notes = entry.notes;
+    if (options.notes) view.notes = entry.notes;
     view.owners = options.ownersByEntry?.get(entry.id) ?? [];
     view.updatedBy = entry.updatedBy
       ? {
@@ -209,6 +217,7 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
         entries: input.entries,
         owners: input.owners,
         names: input.staffNames ?? new Map(),
+        overlaps: reader.kind === "staff" && reader.canEdit,
       })
     : undefined;
 
@@ -217,6 +226,7 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
     const view = toEntryView(entry, {
       now,
       staff,
+      notes: reader.kind === "staff" && reader.seesNotes,
       locationNames,
       ownersByEntry,
       staffNames: input.staffNames,

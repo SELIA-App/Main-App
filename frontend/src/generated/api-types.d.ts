@@ -8945,38 +8945,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/schedule/workload": {
-        $get: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            } & {
-                query: {
-                    date?: string | undefined;
-                };
-            };
-            output: {
-                owners: {
-                    subject: string;
-                    name: string | null;
-                    totalMinutes: number;
-                    days: {
-                        date: string;
-                        totalMinutes: number;
-                        intervals: {
-                            start: string;
-                            end: string;
-                            entryIds: string[];
-                        }[];
-                    }[];
-                }[];
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
     "/events/:eventId/schedule": {
         $patch: {
             input: {
@@ -9022,6 +8990,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     notes?: string | undefined;
                     links?: string[] | undefined;
                     hidden?: boolean | undefined;
+                    owners?: {
+                        subject: string;
+                        task?: string | undefined;
+                    }[] | undefined;
                 };
             };
             output: {
@@ -9077,6 +9049,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     description?: string | undefined;
                     notes?: string | undefined;
                     links?: string[] | undefined;
+                    owners?: {
+                        subject: string;
+                        task?: string | undefined;
+                    }[] | undefined;
                 };
             };
             output: {
@@ -9363,56 +9339,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: null;
             outputFormat: "body";
             status: 204;
-        };
-    };
-} & {
-    "/events/:eventId/schedule/entries/:entryId/owners": {
-        $put: {
-            input: {
-                param: {
-                    eventId: string;
-                    entryId: string;
-                };
-            } & {
-                json: {
-                    expectedUpdatedAt: unknown;
-                    owners: {
-                        subject: string;
-                        task?: string | undefined;
-                    }[];
-                };
-            };
-            output: {
-                entry: {
-                    id: string;
-                    date: string;
-                    startTime: string | null;
-                    endTime: string | null;
-                    title: string;
-                    locationId: string | null;
-                    locationName: string | null;
-                    audiences: ("jury" | "students" | "teachers" | "parents" | "chaperones" | "staff")[];
-                    description: string;
-                    links: string[];
-                    mark: "new" | "changed" | null;
-                    withdrawnAt: string | null;
-                    updatedAt: string;
-                    hidden?: boolean | undefined;
-                    notes?: string | undefined;
-                    owners?: {
-                        subject: string;
-                        name: string | null;
-                        task: string;
-                        overlapsWith: string[];
-                    }[] | undefined;
-                    updatedBy?: {
-                        subject: string;
-                        name: string | null;
-                    } | null | undefined;
-                };
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
 } & {

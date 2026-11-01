@@ -80,15 +80,6 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
         }),
       );
     },
-    async setOwners(eventId, entryId, expectedUpdatedAt, owners) {
-      const { entry: updated } = await unwrap(
-        api.events[":eventId"].schedule.entries[":entryId"].owners.$put({
-          ...entry(eventId, entryId),
-          json: { expectedUpdatedAt, owners },
-        }),
-      );
-      return updated;
-    },
     async moveEntry(eventId, entryId, expectedUpdatedAt, input) {
       const { entry: updated } = await unwrap(
         api.events[":eventId"].schedule.entries[":entryId"].move.$post({
@@ -108,14 +99,6 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
     },
     async myTasks(eventId) {
       return unwrap(api.events[":eventId"].schedule["my-tasks"].$get(schedule(eventId)));
-    },
-    async workload(eventId, date) {
-      return unwrap(
-        api.events[":eventId"].schedule.workload.$get({
-          ...schedule(eventId),
-          query: { date },
-        }),
-      );
     },
     async listLocations(eventId) {
       const { locations } = await unwrap(

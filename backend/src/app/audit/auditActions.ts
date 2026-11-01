@@ -353,9 +353,6 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "DELETE /events/:eventId/schedule/entries/:entryId/purge": {
     module: "schedule",
   },
-  "PUT /events/:eventId/schedule/entries/:entryId/owners": {
-    module: "schedule",
-  },
   "POST /events/:eventId/schedule/locations": {
     module: "schedule",
     object: bodyName("name"),

@@ -5,7 +5,7 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { CalendarClock, ClipboardList, Gauge, MapPin, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, ClipboardList, MapPin, SlidersHorizontal } from "lucide-react";
 import {
   canAccessSchedule,
   canEditSchedule,
@@ -28,7 +28,6 @@ import { useAuth } from "@/ui/hooks/useAuth";
 type SchedulePath =
   | "/schedule/$eventSlug"
   | "/schedule/$eventSlug/my-tasks"
-  | "/schedule/$eventSlug/workload"
   | "/schedule/$eventSlug/locations"
   | "/schedule/$eventSlug/settings";
 
@@ -50,12 +49,6 @@ const NAV: {
     label: "Моите задачи",
     icon: ClipboardList,
     visible: isStaff,
-  },
-  {
-    to: "/schedule/$eventSlug/workload",
-    label: "Заетост",
-    icon: Gauge,
-    visible: canEditSchedule,
   },
   {
     to: "/schedule/$eventSlug/locations",

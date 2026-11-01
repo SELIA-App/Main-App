@@ -5,7 +5,7 @@ import {
   type ScheduleEntryHistoryItem,
 } from "../../core";
 import { ScheduleAccessDeniedError, ScheduleEntryNotFoundError } from "./errors";
-import type { ScheduleDependencies } from "./scheduleFns";
+import { seesScheduleNotes, type ScheduleDependencies } from "./scheduleFns";
 import { personNameMap } from "../shared/personNames";
 
 type HistoryValue = ScheduleEntryHistoryItem["changes"][number]["from"];
@@ -51,7 +51,8 @@ function toHistoryItem(
 
 /**
  * Every write to an entry, newest first: who, when, what, and the fields it
- * changed. Staff only. Writes from before the history existed are not in it.
+ * changed. Staff only; changes to the notes only for those who see them.
+ * Writes from before the history existed are not in it.
  */
 export async function getEntryHistoryFn(
   payload: { eventId: string; entryId: string; principal: Principal },
@@ -61,6 +62,7 @@ export async function getEntryHistoryFn(
     | "scheduleEntryRepository"
     | "scheduleEntryChangeRepository"
     | "participantDirectory"
+    | "eventTeamRepository"
   >,
 ): Promise<ScheduleEntryHistoryItem[]> {
   if (!isStaff(payload.principal)) throw new ScheduleAccessDeniedError();
@@ -71,8 +73,21 @@ export async function getEntryHistoryFn(
   if (!schedule || !entry || entry.scheduleId !== schedule.id) {
     throw new ScheduleEntryNotFoundError();
   }
-  const changes =
-    await dependencies.scheduleEntryChangeRepository.listByEntry(entry.id);
+  const notes = await seesScheduleNotes(
+    payload.principal,
+    payload.eventId,
+    dependencies,
+  );
+  const changes = (
+    await dependencies.scheduleEntryChangeRepository.listByEntry(entry.id)
+  )
+    .map((change) =>
+      notes
+        ? change
+        : { ...change, changes: change.changes.filter(({ field }) => field !== "notes") },
+    )
+    // A write that only changed the notes says nothing to them.
+    .filter((change) => notes || change.action !== "updated" || change.changes.length > 0);
   const names = await personNameMap(dependencies.participantDirectory, [
     ...changes.map((change) => change.actorSubject),
     ...changes.flatMap((change) =>
