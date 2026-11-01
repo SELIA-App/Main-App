@@ -47,7 +47,8 @@ export interface AuditNameDependencies {
   transportOptionGroupRepository: ById<TransportOptionGroup>;
 }
 
-type ObjectRef = { kind: AuditObjectKind; id: string } | { text: string };
+/** Usually one id; a write that adds several rows at once names them all. */
+type ObjectRef = { kind: AuditObjectKind; ids: string[] } | { text: string };
 
 const asString = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -63,16 +64,22 @@ function objectRefOf(entry: AuditEntry): ObjectRef | null {
   // the entry was tied to a registration.
   if (!spec) {
     return entry.registrationId
-      ? { kind: "participant", id: entry.registrationId }
+      ? { kind: "participant", ids: [entry.registrationId] }
       : null;
   }
   if ("bodyName" in spec) {
     const text = asString(body[spec.bodyName]);
     return text ? { text } : null;
   }
-  const id =
-    "param" in spec ? entry.params[spec.param] : asString(body[spec.bodyId]);
-  return id ? { kind: spec.kind, id } : null;
+  const listed = "bodyIds" in spec ? body[spec.bodyIds] : undefined;
+  const ids =
+    "param" in spec
+      ? [entry.params[spec.param]]
+      : "bodyIds" in spec
+        ? (Array.isArray(listed) ? listed : []).map(asString)
+        : [asString(body[spec.bodyId])];
+  const present = ids.filter((id): id is string => !!id);
+  return present.length > 0 ? { kind: spec.kind, ids: present } : null;
 }
 
 /** All rows of one repository with these ids — one query, however many entries. */
@@ -106,7 +113,7 @@ export async function resolveAuditNames(
   const refs = new Map(entries.map((entry) => [entry.id, objectRefOf(entry)]));
   const idsOf = (kind: AuditObjectKind) =>
     [...refs.values()].flatMap((ref) =>
-      ref && "kind" in ref && ref.kind === kind ? [ref.id] : [],
+      ref && "kind" in ref && ref.kind === kind ? ref.ids : [],
     );
 
   const [rooms, directEventHotels, registrations, juries] = await Promise.all([
@@ -212,12 +219,16 @@ export async function resolveAuditNames(
     account: (id) => accountNames.get(id) ?? undefined,
   };
 
+  /** The names that still resolve, comma-separated; null when none does. */
+  const namesOf = (kind: AuditObjectKind, ids: string[]) =>
+    ids.flatMap((id) => nameOf[kind](id) ?? []).join(", ") || null;
+
   return {
     eventNames: new Map([...events].map(([id, event]) => [id, event.shortName])),
     objectNames: new Map(
       [...refs].map(([entryId, ref]) => [
         entryId,
-        !ref ? null : "text" in ref ? ref.text : (nameOf[ref.kind](ref.id) ?? null),
+        !ref ? null : "text" in ref ? ref.text : namesOf(ref.kind, ref.ids),
       ]),
     ),
   };

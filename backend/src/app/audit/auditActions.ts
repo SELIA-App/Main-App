@@ -33,12 +33,14 @@ export type AuditObjectKind =
 
 /**
  * Where an entry's object is named: by a path parameter, by an id in the
- * request body (a create that names an existing row), or by a name typed into
- * the body (a create — the row's id isn't in the entry).
+ * request body (a create that names an existing row; a list of ids names them
+ * all), or by a name typed into the body (a create — the row's id isn't in the
+ * entry).
  */
 export type AuditObjectSpec =
   | { kind: AuditObjectKind; param: string }
   | { kind: AuditObjectKind; bodyId: string }
+  | { kind: AuditObjectKind; bodyIds: string }
   | { bodyName: string };
 
 interface AuditAction {
@@ -54,6 +56,10 @@ const param = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
 const bodyId = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
   kind,
   bodyId: name,
+});
+const bodyIds = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
+  kind,
+  bodyIds: name,
 });
 const bodyName = (name: string): AuditObjectSpec => ({ bodyName: name });
 
@@ -88,7 +94,11 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "PATCH /events/:id": { module: "events", object: param("event", "id") },
   "DELETE /events/:id": { module: "events", object: param("event", "id") },
   // The Event team: who was added is in the body; who was removed is the object.
-  "POST /events/:eventId/team": { module: "events" },
+  "POST /events/:eventId/team": {
+    module: "events",
+    object: bodyIds("account", "subjects"),
+  },
+  // Its body (names, e-mail, phone) isn't kept, so it has no object to show.
   "POST /events/:eventId/team/accounts": { module: "events" },
   "DELETE /events/:eventId/team/:subject": {
     module: "events",

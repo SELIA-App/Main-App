@@ -311,7 +311,8 @@ entry): the actor's name (from Logto), `eventName`, `module` and `objectName`.
 The catalog `app/audit/auditActions.ts` is the one place that maps every
 audited `METHOD route` to its module and to what it changed: a path parameter
 (`/schools/:id` → the school), an id in the body (`POST /events/:eventId/hotels`
-→ the catalog hotel), or a name typed into a create's body (`POST /schools` →
+→ the catalog hotel; a list of ids, like the accounts added by
+`POST /events/:eventId/team`, names them all, comma-separated), or a name typed into a create's body (`POST /schools` →
 `fullName`). A participant is shown as `code · name`, a room as `hotel · label`.
 A row deleted since (or a write with no single object, like an export or an
 import) has no `objectName`. A test fails when a mutating route is missing

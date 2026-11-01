@@ -257,6 +257,23 @@ describe("audit object names, one per kind", () => {
     ).toBe("Name carol");
   });
 
+  test("team: every added account, by name", async () => {
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/events/:eventId/team",
+        body: { subjects: ["alice", "nameless", "bob"] },
+      }),
+    ).toBe("Name alice, Name bob");
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/events/:eventId/team",
+        body: { subjects: ["nameless"] },
+      }),
+    ).toBeNull();
+  });
+
   test("scoring config: its category", async () => {
     expect(
       await objectNameOf({
