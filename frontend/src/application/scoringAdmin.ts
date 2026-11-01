@@ -3,6 +3,7 @@ import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
   ImportAutomaticScoresInput,
+  NewAccountInput,
   ScoreCriterion,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
@@ -17,6 +18,15 @@ export function useJudges(enabled = true) {
     queryKey: qk.judges,
     queryFn: () => gateways.scoringAdmin.listJudges(),
     enabled,
+  });
+}
+
+/** A new juror's account; errors are shown by the dialog. */
+export function useCreateJudge() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewAccountInput) => gateways.scoringAdmin.createJudge(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.judges }),
   });
 }
 

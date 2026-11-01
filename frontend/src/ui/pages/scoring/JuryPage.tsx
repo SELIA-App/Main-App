@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
 import {
   useAssignJury,
+  useCreateJudge,
   useJudges,
   useJuryAssignments,
   usePhases,
   useRemoveJury,
 } from "@/application/scoringAdmin";
 import type { JuryAssignmentDto } from "@/core/entities";
+import { accountDraftFrom } from "@/lib/newAccount";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
@@ -45,6 +48,9 @@ export function JuryPage() {
   const remove = useRemoveJury(eventId);
 
   const [judge, setJudge] = useState("");
+  /** The new juror's form, started from what the search was; null when closed. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const createJudge = useCreateJudge();
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
   const [phaseId, setPhaseId] = useState(ALL);
@@ -127,6 +133,21 @@ export function JuryPage() {
               placeholder={judges.isLoading ? "Зареждане…" : "Изберете жури"}
               searchPlaceholder="Търсене на член на журито…"
               options={judgeOptions}
+              emptyText="Няма такъв член на журито."
+              footer={(search, close) => (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    close();
+                    setCreating(search);
+                  }}
+                >
+                  <UserPlus /> Няма го? Създай профил
+                </Button>
+              )}
             />
           </Field>
 
@@ -225,6 +246,30 @@ export function JuryPage() {
           )}
         </CardContent>
       </Card>
+
+      <NewAccountDialog
+        open={creating !== null}
+        onOpenChange={(open) => !open && setCreating(null)}
+        title="Нов профил за жури"
+        description="За член на журито, който още няма профил. Получава роля „Жури“ и може да бъде разпределен веднага."
+        initial={accountDraftFrom(creating ?? "")}
+        create={async (input) => {
+          const credentials = await createJudge.mutateAsync(input);
+          setJudge(credentials.subject);
+          return credentials;
+        }}
+        existingAction={(account) =>
+          judges.data?.some((j) => j.subject === account.subject)
+            ? {
+                label: "Избери него",
+                run: () => {
+                  setJudge(account.subject);
+                  setCreating(null);
+                },
+              }
+            : null
+        }
+      />
     </div>
   );
 }

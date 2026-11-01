@@ -4,12 +4,15 @@ import { toast } from "sonner";
 import { useAdminEvents } from "@/application/events";
 import {
   useAddTeamMembers,
+  useCreateTeamAccount,
   useEventTeam,
   useRemoveTeamMember,
   useTeamCandidates,
 } from "@/application/team";
 import { teamMemberName, type TeamMember } from "@/core/entities";
+import { accountDraftFrom } from "@/lib/newAccount";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
+import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -67,6 +70,10 @@ export function EventTeamPage() {
   const team = useEventTeam(eventId || undefined);
   const remove = useRemoveTeamMember(eventId);
   const [adding, setAdding] = useState(false);
+  /** The new account's form, started from what the search was; null when closed. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const createAccount = useCreateTeamAccount(eventId);
+  const addMembers = useAddTeamMembers(eventId);
   const [copying, setCopying] = useState(false);
   const [toRemove, setToRemove] = useState<TeamMember | null>(null);
 
@@ -173,7 +180,38 @@ export function EventTeamPage() {
         </div>
       )}
 
-      {adding ? <AddMembersDialog eventId={eventId} onClose={() => setAdding(false)} /> : null}
+      {adding ? (
+        <AddMembersDialog
+          eventId={eventId}
+          onClose={() => setAdding(false)}
+          onCreateAccount={(search) => {
+            setAdding(false);
+            setCreating(search);
+          }}
+        />
+      ) : null}
+      <NewAccountDialog
+        open={creating !== null}
+        onOpenChange={(open) => !open && setCreating(null)}
+        title="Нов профил в екипа"
+        description="За човек, който още няма профил. Добавя се в екипа без роля; роля се дава отделно, ако е нужна."
+        initial={accountDraftFrom(creating ?? "")}
+        create={(input) => createAccount.mutateAsync(input)}
+        existingAction={(account) =>
+          team.data?.some((m) => m.subject === account.subject)
+            ? null
+            : {
+                label: "Добави него",
+                run: () =>
+                  addMembers.mutate([account.subject], {
+                    onSuccess: () => {
+                      toast.success("Добавен в екипа");
+                      setCreating(null);
+                    },
+                  }),
+              }
+        }
+      />
       {copying ? (
         <CopyTeamDialog
           eventId={eventId}
@@ -204,7 +242,16 @@ export function EventTeamPage() {
 }
 
 /** Search accounts by name, e-mail or phone and add the chosen ones. */
-function AddMembersDialog({ eventId, onClose }: { eventId: string; onClose: () => void }) {
+function AddMembersDialog({
+  eventId,
+  onClose,
+  onCreateAccount,
+}: {
+  eventId: string;
+  onClose: () => void;
+  /** Someone with no account: make one, starting from the search. */
+  onCreateAccount: (search: string) => void;
+}) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Map<string, string>>(() => new Map());
@@ -275,6 +322,16 @@ function AddMembersDialog({ eventId, onClose }: { eventId: string; onClose: () =
             Избрани: {[...chosen.values()].join(", ")}
           </p>
         ) : null}
+        <p className="text-sm text-muted-foreground">
+          Няма го?{" "}
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            onClick={() => onCreateAccount(text)}
+          >
+            Създай профил
+          </Button>
+        </p>
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             Отказ

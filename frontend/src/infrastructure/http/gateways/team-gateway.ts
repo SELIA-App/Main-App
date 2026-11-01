@@ -25,6 +25,12 @@ export function createTeamGateway(api: ApiClient): TeamGateway {
       );
       return members;
     },
+    async createAccount(eventId, input) {
+      const { credentials } = await unwrap(
+        api.events[":eventId"].team.accounts.$post({ ...team(eventId), json: input }),
+      );
+      return credentials;
+    },
     async remove(eventId, subject) {
       await unwrap(
         api.events[":eventId"].team[":subject"].$delete({

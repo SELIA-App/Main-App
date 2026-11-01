@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { NewAccountInput } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
@@ -41,6 +42,15 @@ export function useAddTeamMembers(eventId: string) {
     mutationFn: (subjects: string[]) => gateways.team.add(eventId, subjects),
     onSuccess: (members) => qc.setQueryData(qk.team(eventId), members),
     onError: reportTeamError,
+  });
+}
+
+/** A new account put on the team; errors are shown by the dialog. */
+export function useCreateTeamAccount(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewAccountInput) => gateways.team.createAccount(eventId, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.team(eventId) }),
   });
 }
 
