@@ -190,7 +190,7 @@ export function SchoolsTab() {
         search={{
           value: searchInput,
           onChange: setSearchInput,
-          placeholder: "Търсене по име, кратко име, град, код, ЕИК...",
+          placeholder: "Търсене по име, кратко име, град, код, ЕИК, ID...",
         }}
         onClear={hasFilters ? clearFilters : undefined}
       >
