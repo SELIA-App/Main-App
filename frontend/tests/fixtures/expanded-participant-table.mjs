@@ -13,7 +13,7 @@ import {
   expandedTableOptions,
   readExpandedTable,
 } from '../../src/ui/lib/expandedParticipantTable.ts';
-import { availableColumns, formatColumnValue } from '../../src/ui/lib/participantColumns.ts';
+import { availableColumns, cellAside, cellLines } from '../../src/ui/lib/participantColumns.ts';
 import {
   displayLines,
   groupParticipantRows,
@@ -179,7 +179,11 @@ export function renderExpandedTable(param, list) {
     headers: columns.map((column) => column.columnDef.header),
     widths: Object.fromEntries(columns.map((column) => [column.id, column.getSize()])),
     rows: table.getRowModel().rows.map((row) =>
-      row.getVisibleCells().map((cell) => formatColumnValue(cell.column.columnDef.meta.participantColumn, cell.getValue())),
+      // A cell's lines as the table stacks them, its side label first.
+      row.getVisibleCells().map((cell) => {
+        const column = cell.column.columnDef.meta.participantColumn;
+        return [cellAside(column, row.original, context), ...cellLines(column, row.original, context)].filter(Boolean).join('\n');
+      }),
     ),
     codes: table.getRowModel().rows.map((row) => row.original.basics.code),
     ...groupedView(options.data, settings, available),

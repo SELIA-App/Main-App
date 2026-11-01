@@ -15,6 +15,7 @@ import {
   COLUMN_OPERATORS,
   PARTICIPANT_COLUMNS,
   availableColumns,
+  cellAside,
   cellLines,
   exportCell,
   exportColumnValue,
@@ -300,4 +301,17 @@ test('an accompanying parent shows as the guardian', () => {
   assert.equal(byId.guardianPhoneNumber.value(parent, context), '0888999999');
   const teacher = withPersonal({ guardianType: 'teacher', parentName: 'Петя Петрова' });
   assert.equal(byId.guardianName.value(teacher, context), null);
+});
+
+test('the guardian cell shows the kind beside the name and phone', () => {
+  const byId = Object.fromEntries(PARTICIPANT_COLUMNS.map((column) => [column.id, column]));
+  const withPersonal = (personal) => ({ ...rows[0], personal: { ...rows[0].personal, ...personal } });
+  const teacher = withPersonal({ guardianType: 'teacher', guardianName: 'Елена Димитрова', guardianPhoneNumber: '0888333333' });
+  assert.equal(cellAside(byId.companion, teacher, context), 'Учител');
+  assert.deepEqual(cellLines(byId.companion, teacher, context), ['Елена Димитрова', '0888333333']);
+  assert.equal(exportCell(byId.companion, teacher, context), 'Учител\nЕлена Димитрова\n0888333333');
+
+  const alone = withPersonal({ guardianType: 'standalone' });
+  assert.equal(cellAside(byId.companion, alone, context), null);
+  assert.deepEqual(cellLines(byId.companion, alone, context), ['Самостоятелно']);
 });

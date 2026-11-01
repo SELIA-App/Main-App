@@ -6,7 +6,7 @@ import {
   openExpandedTable,
 } from '../src/ui/lib/expandedParticipantTable.ts';
 import { availableColumns } from '../src/ui/lib/participantColumns.ts';
-import { pinnedGroupLines, toggleCollapsed } from '../src/ui/lib/participantGrouping.ts';
+import { pinnedGroupLines, pinnedPushes, toggleCollapsed } from '../src/ui/lib/participantGrouping.ts';
 import {
   GROUPS,
   PARTICIPANTS_PATH,
@@ -38,7 +38,7 @@ const shown = (router, list = organizer) => renderExpandedTable(searchOf(router)
 test('participants are grouped by a field, with counts and „Да“ totals per group and overall', () => {
   const table = view({ grouping: ['school'], columns: WITH_ARRIVED });
   assert.deepEqual(table.lines, [
-    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0',
+    '- Училище: ПМГ Враца, Враца · 2 · Дошъл на място: 0',
     '  A02',
     '  A04',
     '- Училище: СМГ, София · 2 · Дошъл на място: 1',
@@ -56,7 +56,7 @@ test('participants are grouped by a field, with counts and „Да“ totals per
 test('nested levels group within their parent groups, and reordering the levels regroups', () => {
   // A group with a single inner group shares one heading with it.
   assert.deepEqual(view({ grouping: ['school', 'role'] }).lines, [
-    '- Училище: ПМГ Враца · Роля: Ученик · 2',
+    '- Училище: ПМГ Враца, Враца · Роля: Ученик · 2',
     '  A02',
     '  A04',
     '- Училище: СМГ, София · 2',
@@ -69,7 +69,7 @@ test('nested levels group within their parent groups, and reordering the levels 
   ]);
   assert.deepEqual(view({ grouping: ['role', 'school'] }).lines, [
     '- Роля: Ученик · 3',
-    '  - Училище: ПМГ Враца · 2',
+    '  - Училище: ПМГ Враца, Враца · 2',
     '    A02',
     '    A04',
     '  - Училище: СМГ, София · 1',
@@ -87,13 +87,13 @@ test('nested levels group within their parent groups, and reordering the levels 
 
 test('sorting orders the rows within groups, and the groups when it sorts by the grouping field', () => {
   assert.deepEqual(view({ grouping: ['school'], sorting: [{ id: 'grade' }] }).lines, [
-    '- Училище: ПМГ Враца · 2', '  A04', '  A02',
+    '- Училище: ПМГ Враца, Враца · 2', '  A04', '  A02',
     '- Училище: СМГ, София · 2', '  A01', '  A03',
     '- Училище: не е попълнено · 1', '  A05',
   ]);
   assert.deepEqual(view({ grouping: ['school'], sorting: [{ id: 'school', desc: true }, { id: 'grade', desc: true }] }).lines, [
     '- Училище: СМГ, София · 2', '  A01', '  A03',
-    '- Училище: ПМГ Враца · 2', '  A02', '  A04',
+    '- Училище: ПМГ Враца, Враца · 2', '  A02', '  A04',
     '- Училище: не е попълнено · 1', '  A05',
   ]);
 });
@@ -105,11 +105,11 @@ test('search and filters decide group membership and totals', () => {
     filters: { join: 'and', items: [{ field: 'grade', op: 'notEmpty' }] },
   });
   assert.deepEqual(filtered.lines, [
-    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0', '  A02', '  A04',
+    '- Училище: ПМГ Враца, Враца · 2 · Дошъл на място: 0', '  A02', '  A04',
     '- Училище: СМГ, София · 1 · Дошъл на място: 1', '  A01',
   ]);
   assert.equal(filtered.total, 'Общо: 3 · Дошъл на място: 1');
-  assert.deepEqual(view({ grouping: ['school'], search: 'Враца' }).lines, ['- Училище: ПМГ Враца · 2', '  A02', '  A04']);
+  assert.deepEqual(view({ grouping: ['school'], search: 'Враца' }).lines, ['- Училище: ПМГ Враца, Враца · 2', '  A02', '  A04']);
   assert.deepEqual(view({ grouping: ['status'], includeCancelled: true }).lines.filter((line) => line.startsWith('-')), [
     '- Статус: Потвърдена · 4',
     '- Статус: В изчакване · 1',
@@ -121,7 +121,7 @@ test('search and filters decide group membership and totals', () => {
 test('collapsing hides a group\'s rows but not its count, the totals or the listed participants', () => {
   const table = view({ grouping: ['school', 'role'], collapsed: [['school-smg'], ['school-pmg', 'student']], columns: WITH_ARRIVED });
   assert.deepEqual(table.lines, [
-    '+ Училище: ПМГ Враца · Роля: Ученик · 2 · Дошъл на място: 0',
+    '+ Училище: ПМГ Враца, Враца · Роля: Ученик · 2 · Дошъл на място: 0',
     '+ Училище: СМГ, София · 2 · Дошъл на място: 1',
     '- Училище: не е попълнено · Роля: Придружител · 1 · Дошъл на място: 0',
     '  A05',
@@ -141,14 +141,14 @@ test('grouping and collapsed groups survive sharing, refresh and Back/Forward; r
   const expected = shown(router).lines;
   assert.deepEqual(searchOf(router).expanded, { v: 1, grouping: ['school', 'role'], collapsed: [['school-smg'], [null]] });
   assert.deepEqual(expected.filter((line) => !line.startsWith(' ')), [
-    '- Училище: ПМГ Враца · Роля: Ученик · 2', '+ Училище: СМГ, София · 2', '+ Училище: не е попълнено · Роля: Придружител · 1',
+    '- Училище: ПМГ Враца, Враца · Роля: Ученик · 2', '+ Училище: СМГ, София · 2', '+ Училище: не е попълнено · Роля: Придружител · 1',
   ]);
   assert.deepEqual(shown(await participantsRouter(router.state.location.href)).lines, expected);
 
   await go(router, 'back');
   assert.deepEqual(shown(router).settings.collapsed, [['school-smg']]);
   await go(router, 'back');
-  assert.deepEqual(shown(router).lines, ['- Училище: ПМГ Враца · 2', '  A02', '  A04', '+ Училище: СМГ, София · 2', '- Училище: не е попълнено · 1', '  A05']);
+  assert.deepEqual(shown(router).lines, ['- Училище: ПМГ Враца, Враца · 2', '  A02', '  A04', '+ Училище: СМГ, София · 2', '- Училище: не е попълнено · 1', '  A05']);
   await go(router, 'back');
   await go(router, 'back');
   assert.deepEqual(shown(router).lines, ['A01', 'A02', 'A03', 'A04', 'A05']);
@@ -242,4 +242,17 @@ test('a shared heading takes the slot of its outermost group, and the next level
   const starts = lines.map((_, index) => index * 40);
   assert.deepEqual(pinnedGroupLines(lines, starts, 10, 40), [0, 1]);
   assert.deepEqual(pinnedGroupLines(lines, starts, 90, 40), [0, 3]);
+});
+
+test('an arriving heading pushes the pinned one it replaces up, inner headings first', () => {
+  const group = (depth) => ({ kind: 'group', group: { depth }, chain: [{ depth }], collapsed: false });
+  const row = { kind: 'row' };
+  const lines = [group(0), group(1), row, row, group(0), row];
+  const starts = lines.map((_, index) => index * 40);
+  const pushes = (offset) => pinnedPushes(lines, starts, offset, 40, pinnedGroupLines(lines, starts, offset, 40));
+  assert.deepEqual(pushes(50), [0, 0]);
+  // The next outer heading (at 160) reaches the inner slot's bottom: the inner heading goes first…
+  assert.deepEqual(pushes(100), [0, -20]);
+  // …then the outer one, with the inner one still under it.
+  assert.deepEqual(pushes(140), [-20, -60]);
 });

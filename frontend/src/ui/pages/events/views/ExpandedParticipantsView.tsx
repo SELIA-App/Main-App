@@ -59,6 +59,7 @@ import {
   COLUMN_OPERATORS,
   FIELD_GROUP_LABELS,
   availableColumns,
+  cellAside,
   cellLines,
   fieldGroupOf,
   formatColumnValue,
@@ -92,6 +93,7 @@ import {
   headingLabel,
   participantCount,
   pinnedGroupLines,
+  pinnedPushes,
   summarize,
   toggleHeading,
   type DisplayLine,
@@ -1129,11 +1131,16 @@ function ParticipantGrid({
   const cells = useMemo(() => {
     const shown = settings.columns.flatMap((id) => options.columns.find((column) => column.id === id)?.meta?.participantColumn ?? []);
     return lines.map((line) =>
-      line.kind === "row" ? new Map(shown.map((column) => [column.id, cellLines(column, line.row, context)])) : null,
+      line.kind === "row"
+        ? new Map(shown.map((column) => [column.id, {
+          aside: cellAside(column, line.row, context),
+          lines: cellLines(column, line.row, context),
+        }]))
+        : null,
     );
   }, [lines, settings.columns, options.columns, context]);
   const heights = useMemo(
-    () => cells.map((row) => (row ? Math.max(1, ...[...row.values()].map((text) => text.length)) : 1) * LINE_HEIGHT + ROW_HEIGHT - LINE_HEIGHT),
+    () => cells.map((row) => (row ? Math.max(1, ...[...row.values()].map((cell) => cell.lines.length)) : 1) * LINE_HEIGHT + ROW_HEIGHT - LINE_HEIGHT),
     [cells],
   );
   const scrollElement = useRef<HTMLDivElement | null>(null);
@@ -1154,10 +1161,11 @@ function ParticipantGrid({
   }, [heights]);
   // Followed on every scroll: the virtualizer re-renders only when its rendered range changes.
   const [scrollTop, setScrollTop] = useState(0);
-  const pinned = useMemo(
-    () => (settings.grouping.length ? pinnedGroupLines(lines, starts, scrollTop, ROW_HEIGHT) : []),
-    [settings.grouping.length, lines, starts, scrollTop],
-  );
+  const pinned = useMemo(() => {
+    const at = settings.grouping.length ? pinnedGroupLines(lines, starts, scrollTop, ROW_HEIGHT) : [];
+    const pushes = pinnedPushes(lines, starts, scrollTop, ROW_HEIGHT, at);
+    return at.map((index, slot) => ({ index, push: pushes[slot]! }));
+  }, [settings.grouping.length, lines, starts, scrollTop]);
   const columns = table.getVisibleLeafColumns();
   const gridTemplateColumns = `${columns.map((column) => `${column.getSize()}px`).join(" ")} minmax(0, 1fr)`;
   const resizing = table.getState().columnSizingInfo;
@@ -1237,7 +1245,7 @@ function ParticipantGrid({
         <div
           role="row"
           aria-rowindex={1}
-          className="grid border-b bg-muted"
+          className="relative z-10 grid border-b bg-muted"
           style={{ gridTemplateColumns }}
         >
           {table.getHeaderGroups()[0]?.headers.map((header, index) => {
@@ -1313,15 +1321,25 @@ function ParticipantGrid({
             );
           })}
         </div>
-        {/* The headings of the groups being scrolled through, kept under the header; the rows themselves carry them for assistive tech. */}
+        {/*
+          The headings of the groups being scrolled through, kept under the header, each pushed
+          up by the next heading as it arrives (outer headings above inner ones, the header above
+          all); the rows themselves carry them for assistive tech.
+        */}
         <div aria-hidden="true" className="absolute inset-x-0 top-full">
-          {pinned.map((index) => {
+          {pinned.map(({ index, push }, slot) => {
             const line = lines[index];
             return line?.kind === "group" ? (
               <div
                 key={`pinned:${groupKey(line.group.path)}`}
-                className="grid items-center border-b bg-muted font-medium shadow-sm"
-                style={{ height: ROW_HEIGHT, gridTemplateColumns }}
+                className="absolute inset-x-0 grid items-center border-b bg-muted font-medium shadow-sm"
+                style={{
+                  height: ROW_HEIGHT,
+                  top: slot * ROW_HEIGHT,
+                  transform: `translateY(${push}px)`,
+                  zIndex: pinned.length - slot,
+                  gridTemplateColumns,
+                }}
                 data-ph-mask
               >
                 {groupHeading(line, false)}
@@ -1361,15 +1379,25 @@ function ParticipantGrid({
               >
                 {row.getVisibleCells().map((cell, index) => {
                   const column = cell.column.columnDef.meta!.participantColumn!;
-                  const [text = "—", ...more] = cells[item.index]?.get(column.id)
+                  const content = cells[item.index]?.get(column.id);
+                  const aside = content?.aside ?? null;
+                  const [text = "—", ...more] = content?.lines
                     ?? [formatColumnValue(column, cell.getValue<ReturnType<ParticipantColumn["value"]>>())];
+                  const stacked = more.length ? (
+                    <>
+                      <span className="block truncate">{text}</span>
+                      {more.map((extra, at) => (
+                        <span key={at} className="block truncate text-muted-foreground">{extra}</span>
+                      ))}
+                    </>
+                  ) : text;
                   return (
                     <div
                       key={cell.id}
                       role="cell"
                       aria-colindex={index + 1}
-                      title={[text, ...more].join("\n")}
-                      className="truncate px-3"
+                      title={[aside, text, ...more].filter(Boolean).join("\n")}
+                      className={cn("truncate px-3", aside && "flex items-center gap-3")}
                     >
                       {column.id === "name" ? (
                         <button
@@ -1380,14 +1408,12 @@ function ParticipantGrid({
                         >
                           {text}
                         </button>
-                      ) : more.length ? (
+                      ) : aside ? (
                         <>
-                          <span className="block truncate">{text}</span>
-                          {more.map((extra, at) => (
-                            <span key={at} className="block truncate text-muted-foreground">{extra}</span>
-                          ))}
+                          <span className="shrink-0">{aside}</span>
+                          <span className="min-w-0 truncate">{stacked}</span>
                         </>
-                      ) : text}
+                      ) : stacked}
                     </div>
                   );
                 })}

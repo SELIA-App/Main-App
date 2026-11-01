@@ -33,10 +33,10 @@ test('the CSV holds the shown columns in their order and the listed participants
   assert.deepEqual(table.codes, ['A02', 'A04', 'A01', 'A03']);
   assert.deepEqual(csvRows(table.csv), [
     ['Код', 'Клас', 'Име', 'Училище', 'Дошъл на място'],
-    ['A02', '11', 'Иван Георгиев', 'ПМГ Враца', 'Не'],
-    ['A04', '9', 'Петър Стоянов', 'ПМГ Враца', 'Не'],
-    ['A01', '6', 'Мария Петрова', 'СМГ', 'Да'],
-    ['A03', '', 'Елена Димитрова', 'СМГ', 'Не'],
+    ['A02', '11', 'Иван Георгиев', 'ПМГ Враца\nВраца', 'Не'],
+    ['A04', '9', 'Петър Стоянов', 'ПМГ Враца\nВраца', 'Не'],
+    ['A01', '6', 'Мария Петрова', 'СМГ\nСофия', 'Да'],
+    ['A03', '', 'Елена Димитрова', 'СМГ\nСофия', 'Не'],
   ]);
   // The cells the table shows, with its „—“ for an empty value left blank.
   assert.deepEqual(csvRows(table.csv).slice(1), table.rows.map((row) => row.map((cell) => (cell === '—' ? '' : cell))));
@@ -49,7 +49,7 @@ test('a grouped table exports collapsed groups in full: CSV as plain rows, Excel
     collapsed: [['school-smg']],
   });
   assert.deepEqual(table.lines, [
-    '- Училище: ПМГ Враца · 2 · Дошъл на място: 0',
+    '- Училище: ПМГ Враца, Враца · 2 · Дошъл на място: 0',
     '  A02',
     '  A04',
     '+ Училище: СМГ, София · 2 · Дошъл на място: 1',
@@ -64,7 +64,7 @@ test('a grouped table exports collapsed groups in full: CSV as plain rows, Excel
       { label: 'Дошъл на място', summable: true },
     ],
     lines: [
-      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца', count: 2, sums: [null, null, 0] },
+      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца, Враца', count: 2, sums: [null, null, 0] },
       { kind: 'row', depth: 1, cells: ['A02', 'Иван Георгиев', 'Не'] },
       { kind: 'row', depth: 1, cells: ['A04', 'Петър Стоянов', 'Не'] },
       { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 2, sums: [null, null, 1] },
@@ -83,7 +83,7 @@ test('nested groups keep their levels in the Excel export', () => {
     report.lines.slice(0, 4),
     [
       // A school with only students shares one heading with its single inner group.
-      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца · Роля: Ученик', count: 2, sums: [null, null] },
+      { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца, Враца · Роля: Ученик', count: 2, sums: [null, null] },
       { kind: 'row', depth: 1, cells: ['A02', 11] },
       { kind: 'row', depth: 1, cells: ['A04', 9] },
       { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 2, sums: [null, null] },
@@ -130,16 +130,16 @@ test('a saved view, configured step by step and reloaded, exports the same CSV a
   assert.deepEqual(after.report, before.report);
   assert.deepEqual(csvRows(after.csv), [
     ['Код', 'Име', 'Училище', 'Клас', 'Дошъл на място'],
-    ['A02', 'Иван Георгиев', 'ПМГ Враца', '11', 'Не'],
-    ['A04', 'Петър Стоянов', 'ПМГ Враца', '9', 'Не'],
-    ['A01', 'Мария Петрова', 'СМГ', '6', 'Да'],
+    ['A02', 'Иван Георгиев', 'ПМГ Враца\nВраца', '11', 'Не'],
+    ['A04', 'Петър Стоянов', 'ПМГ Враца\nВраца', '9', 'Не'],
+    ['A01', 'Мария Петрова', 'СМГ\nСофия', '6', 'Да'],
   ]);
   assert.deepEqual(after.report.lines, [
-    { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца', count: 2, sums: [null, null, null, null, 0] },
-    { kind: 'row', depth: 1, cells: ['A02', 'Иван Георгиев', 'ПМГ Враца', 11, 'Не'] },
-    { kind: 'row', depth: 1, cells: ['A04', 'Петър Стоянов', 'ПМГ Враца', 9, 'Не'] },
+    { kind: 'group', depth: 0, label: 'Училище: ПМГ Враца, Враца', count: 2, sums: [null, null, null, null, 0] },
+    { kind: 'row', depth: 1, cells: ['A02', 'Иван Георгиев', 'ПМГ Враца\nВраца', 11, 'Не'] },
+    { kind: 'row', depth: 1, cells: ['A04', 'Петър Стоянов', 'ПМГ Враца\nВраца', 9, 'Не'] },
     { kind: 'group', depth: 0, label: 'Училище: СМГ, София', count: 1, sums: [null, null, null, null, 1] },
-    { kind: 'row', depth: 1, cells: ['A01', 'Мария Петрова', 'СМГ', 6, 'Да'] },
+    { kind: 'row', depth: 1, cells: ['A01', 'Мария Петрова', 'СМГ\nСофия', 6, 'Да'] },
   ]);
   assert.deepEqual(after.report.total, { count: 3, sums: [null, null, null, null, 1] });
 });

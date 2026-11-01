@@ -27,8 +27,10 @@ same configuration over the opener's own list.
   decides its filter operators, and a `value` for filtering, sorting and
   grouping. A column may also show extra display `lines` (e.g. the route under
   „Организиран“). Search and export read these lines; the other operations do
-  not. A `rank` can put values ahead of their type's order (e.g. own transport
-  last).
+  not. It may also show an `aside` label beside those lines (e.g. the kind of
+  guardian). A `rank` can put values ahead of their type's order (e.g. own
+  transport last). A `groupBy` lets a column group by a key instead of its value
+  (schools by id, so two schools with the same name are not merged).
 - **Everything runs in the browser.** The list endpoint already returns the
   whole event, so filtering, sorting, grouping and totals run client-side. No
   query endpoint was added.

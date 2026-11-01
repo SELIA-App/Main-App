@@ -74,6 +74,8 @@ export interface ParticipantColumn {
    * grouping keep to the value. Not consulted for an empty value.
    */
   lines?: (row: ParticipantRowDto, context: ParticipantColumnContext) => string[] | null;
+  /** A label the table shows left of the lines, centred beside them (e.g. the kind of guardian). */
+  aside?: (row: ParticipantRowDto, context: ParticipantColumnContext) => string | null;
   /**
    * What rows are grouped by when one value can name different things (two
    * schools of the same name): a key, and the heading that tells them apart.
@@ -127,6 +129,13 @@ function guardianOrParent(
   const personal = row.personal;
   if (!personal) return null;
   return nonEmpty(personal[guardian]) ?? (personal.guardianType === "parent" ? nonEmpty(personal[parent]) : null);
+}
+
+/** The accompanying adult's name and phone, beside the kind of guardian. */
+function companionLines(row: ParticipantRowDto): string[] | null {
+  const name = guardianOrParent(row, "guardianName", "parentName");
+  const phone = guardianOrParent(row, "guardianPhoneNumber", "parentPhoneNumber");
+  return name || phone ? [name ?? "—", ...(phone ? [phone] : [])] : null;
 }
 
 /** Own transport or accommodation after the organised kinds. */
@@ -217,11 +226,10 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({
     id: "school", label: "Училище", groups: BASICS, size: 220, groupable: true,
     value: (row) => row.basics.school?.name ?? null,
+    lines: ({ basics: { school } }) => (school?.settlement ? [school.name, school.settlement] : null),
     groupBy: ({ basics: { school } }) => school && {
       key: school.id,
-      label: !school.settlement || school.name.toLocaleLowerCase("bg").includes(school.settlement.toLocaleLowerCase("bg"))
-        ? school.name
-        : `${school.name}, ${school.settlement}`,
+      label: school.settlement ? `${school.name}, ${school.settlement}` : school.name,
     },
   }),
   text({
@@ -303,6 +311,12 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   choice({ id: "tshirtSize", label: "Размер на тениска", groups: PERSONAL, size: 110, options: TSHIRT_LABELS, value: (row) => row.personal?.tshirtSize ?? null }),
   choice({ id: "tshirtGender", label: "Модел на тениска", groups: PERSONAL, size: 110, options: GENDER_LABELS, value: (row) => row.personal?.tshirtGender ?? null }),
   choice({ id: "guardianType", label: "Придружаване", groups: PERSONAL, options: GUARDIAN_TYPE_LABELS, value: (row) => row.personal?.guardianType ?? null }),
+  choice({
+    id: "companion", label: "Придружител", groups: PERSONAL, size: 240, options: GUARDIAN_TYPE_LABELS,
+    value: (row) => row.personal?.guardianType ?? null,
+    lines: companionLines,
+    aside: (row) => (companionLines(row) && row.personal?.guardianType ? GUARDIAN_TYPE_LABELS[row.personal.guardianType] : null),
+  }),
   text({ id: "guardianName", label: "Име на придружител", groups: PERSONAL, value: (row) => guardianOrParent(row, "guardianName", "parentName") }),
   text({
     id: "guardianPhoneNumber", label: "Телефон на придружител", groups: PERSONAL, size: 150,
@@ -392,5 +406,10 @@ export function cellLines(column: ParticipantColumn, row: ParticipantRowDto, con
 export function exportCell(column: ParticipantColumn, row: ParticipantRowDto, context: ParticipantColumnContext): string | number {
   const value = column.value(row, context);
   const lines = !isEmpty(value) && column.lines?.(row, context);
-  return lines ? lines.join("\n") : exportColumnValue(column, value);
+  return lines ? [cellAside(column, row, context), ...lines].filter(Boolean).join("\n") : exportColumnValue(column, value);
+}
+
+/** The label a row's cell shows beside its lines, if any. */
+export function cellAside(column: ParticipantColumn, row: ParticipantRowDto, context: ParticipantColumnContext): string | null {
+  return isEmpty(column.value(row, context)) ? null : (column.aside?.(row, context) ?? null);
 }

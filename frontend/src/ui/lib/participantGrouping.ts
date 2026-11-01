@@ -188,6 +188,33 @@ export function pinnedGroupLines(
   }
 }
 
+/**
+ * How far each pinned heading is pushed up, in px (zero or less): the next
+ * heading that takes its slot, or one above it, pushes it out as it arrives,
+ * and a heading moves with the ones it is pinned under.
+ */
+export function pinnedPushes(
+  lines: readonly DisplayLine[],
+  starts: readonly number[],
+  offset: number,
+  headingHeight: number,
+  pinned: readonly number[],
+): number[] {
+  let push = 0;
+  return pinned.map((index, slot) => {
+    const level = headingDepth(lines[index] as Extract<DisplayLine, { kind: "group" }>);
+    let next = index + 1;
+    while (next < lines.length) {
+      const line = lines[next]!;
+      if (line.kind === "group" && headingDepth(line) <= level) break;
+      next++;
+    }
+    const end = starts[next] ?? Infinity;
+    push = Math.min(push, end - (offset + (slot + 1) * headingHeight));
+    return push;
+  });
+}
+
 /** A group's heading text, e.g. `Училище: СМГ, София`. */
 export function groupLabel(group: ParticipantTableGroup): string {
   return `${group.column.label}: ${group.label ?? "не е попълнено"}`;

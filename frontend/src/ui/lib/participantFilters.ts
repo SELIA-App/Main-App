@@ -3,6 +3,7 @@ import { formatSofiaDate, sofiaDayKey } from "../../lib/datetime.ts";
 import {
   COLUMN_OPERATORS,
   PARTICIPANT_COLUMNS,
+  cellAside,
   cellLines,
   type ColumnValue,
   type FilterOperator,
@@ -256,7 +257,7 @@ export function filterParticipantRows(
     if (!matches(row, filter)) return false;
     if (!words.length) return true;
     const haystack = normalizeSearchText(shown.flatMap((column) =>
-      isEmptyValue(column.value(row, context)) ? [] : cellLines(column, row, context),
+      isEmptyValue(column.value(row, context)) ? [] : [cellAside(column, row, context) ?? "", ...cellLines(column, row, context)],
     ).join(" "));
     return words.every((word) => haystack.includes(word));
   });
