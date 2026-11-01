@@ -756,7 +756,8 @@ shows Програма and Моите задачи to Staff, and Места and 
     (`memberLoad` / `barRange` in `lib/scheduleTeam.ts`). Members with an
     Overlap that day are on top and painted yellow; then the chosen order
     („Брой задачи“ by default, „Заето време“, „Име“; remembered in
-    `localStorage`). Clicking a card sets the Team member filter; clicking it
+    `localStorage`), picked in a dropdown beside the „Екип (N)“ heading on
+    desktop and at the top of the opened block below `lg`. Clicking a card sets the Team member filter; clicking it
     again clears it.
   - Overlaps (`schedule:admin` only, since only they get `overlapsWith`): an
     entry with one is painted yellow, in the cards and on the timeline (with
@@ -793,7 +794,7 @@ shows Програма and Моите задачи to Staff, and Места and 
     entries in its tooltip. The Owners are sent with the entry, so one
     „Добави“ / „Запази“ saves both. When editing, „Последна промяна: <име> · преди 5 мин“
     (relative, the exact time on hover; `RelativeTime`) sits right above the
-    footer, and the footer holds История, „Отмени записа“ (or Върни), Скрий/Покажи
+    footer, and the footer holds История (an icon button, its label on hover), „Отмени записа“ (or Върни), Скрий/Покажи
     (confirmed in a dialog; it saves only the hidden flag and closes the
     form), Отказ and Запази.
   - `EntryHistorySheet`: the entry's writes newest first, each with the action,

@@ -173,28 +173,28 @@ export function TeamPanel({
     </ul>
   );
 
-  const header = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Select value={sort} onValueChange={(value) => setSort(value as TeamSort)}>
-        <SelectTrigger aria-label="Подредба" className="h-11 w-full sm:h-9">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {(Object.keys(SORTS) as TeamSort[]).map((key) => (
-            <SelectItem key={key} value={key}>
-              {SORTS[key]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {rows.length > 0 ? (
-        <p className="text-xs tabular-nums text-muted-foreground">
-          Лентите са от {String(range.from).padStart(2, "0")}:00 до{" "}
-          {String(range.to).padStart(2, "0")}:00.
-        </p>
-      ) : null}
-    </div>
+  const sortSelect = (
+    <Select value={sort} onValueChange={(value) => setSort(value as TeamSort)}>
+      <SelectTrigger aria-label="Подредба" className="h-11 w-full sm:h-9 lg:w-auto">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(SORTS) as TeamSort[]).map((key) => (
+          <SelectItem key={key} value={key}>
+            {SORTS[key]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
+
+  const rangeNote =
+    rows.length > 0 ? (
+      <p className="text-xs tabular-nums text-muted-foreground">
+        Лентите са от {String(range.from).padStart(2, "0")}:00 до{" "}
+        {String(range.to).padStart(2, "0")}:00.
+      </p>
+    ) : null;
 
   return (
     <>
@@ -214,15 +214,24 @@ export function TeamPanel({
             aria-hidden
           />
         </button>
-        {open ? <div className="space-y-3 px-4 pb-4">{header}{body}</div> : null}
+        {open ? (
+          <div className="space-y-3 px-4 pb-4">
+            {sortSelect}
+            {rangeNote}
+            {body}
+          </div>
+        ) : null}
       </section>
 
       {/* Desktop: a column on the right. */}
       <aside aria-label="Екип" className="hidden space-y-3 lg:block">
-        <h2 className="flex items-center gap-2 font-bold">
-          <Users className="size-4" aria-hidden /> Екип ({team.data?.length ?? 0})
-        </h2>
-        {header}
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 font-bold">
+            <Users className="size-4" aria-hidden /> Екип ({team.data?.length ?? 0})
+          </h2>
+          {sortSelect}
+        </div>
+        {rangeNote}
         {body}
       </aside>
     </>

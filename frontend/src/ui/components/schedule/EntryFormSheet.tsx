@@ -44,6 +44,7 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { Textarea } from "@/ui/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 
 const NO_LOCATION = "none";
 
@@ -458,14 +459,21 @@ export function EntryFormSheet({
             )}
           >
             {entry ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-11 sm:h-9"
-                onClick={() => setShowHistory(true)}
-              >
-                <History /> История
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="История"
+                    className="size-11 sm:size-9"
+                    onClick={() => setShowHistory(true)}
+                  >
+                    <History />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>История</TooltipContent>
+              </Tooltip>
             ) : null}
             {entry && !entry.withdrawnAt ? (
               <Button
