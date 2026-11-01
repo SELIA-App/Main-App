@@ -151,6 +151,11 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --sidebar-ring: #c0405f;
   --sidebar-accent-foreground: #c0405f;
 }
+/* No module's: the History badge of participants' own writes. */
+[data-accent="fuchsia"] {
+  --primary: #a3368f;
+  --ring: #a3368f;
+}
 [data-accent="graphite"] {
   --primary: #4b5563;
   --ring: #4b5563;
@@ -1543,6 +1548,10 @@ html body[data-scroll-locked] {
 .dark[data-accent="rose"], .dark [data-accent="rose"] {
   --primary: #e8708a;
   --ring: #e8708a;
+}
+.dark[data-accent="fuchsia"], .dark [data-accent="fuchsia"] {
+  --primary: #d977c4;
+  --ring: #d977c4;
 }
 .dark[data-accent="graphite"], .dark [data-accent="graphite"] {
   --primary: #b8bdc7;

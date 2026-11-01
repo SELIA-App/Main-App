@@ -5,7 +5,11 @@ import { useAdminEvents } from "@/application/events";
 import { canAdministerSystem, useMe } from "@/application/me";
 import { useEventParticipants } from "@/application/registrations";
 import type { AuditEntryDto, AuditModule } from "@/core/entities";
-import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
+import {
+  formatSofiaDateTime,
+  formatSofiaRelativeDateTime,
+  sofiaDayStart,
+} from "@/lib/datetime";
 import {
   canManageRegistrations,
   canReadAudit,
@@ -59,9 +63,10 @@ export type AuditHistoryScope =
 function matchesAuditSearch(entry: AuditEntryDto, term: string): boolean {
   if (!term) return true;
 
-  // 1. Date & time (formatted as Sofia time)
+  // 1. Date & time (formatted as Sofia time), exact or as shown („вчера 14:32“)
   const dateStr = formatSofiaDateTime(entry.createdAt).toLowerCase();
   if (dateStr.includes(term)) return true;
+  if (formatSofiaRelativeDateTime(entry.createdAt).includes(term)) return true;
 
   // 2. Actor (name, subject, or service)
   const actor = (entry.actorName ?? entry.actorSubject ?? "").toLowerCase();
@@ -445,7 +450,7 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                   {isGlobal ? <TableHead>Събитие</TableHead> : null}
                   <TableHead>Модул</TableHead>
                   <TableHead>Извършил</TableHead>
-                  <TableHead>Действие</TableHead>
+                  <TableHead className="w-[32ch] min-w-[32ch]">Действие</TableHead>
                   <TableHead>Обект</TableHead>
                   <TableHead>Резултат</TableHead>
                 </TableRow>
@@ -473,8 +478,11 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                             <span className="sr-only">Детайли</span>
                           </Button>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap tabular-nums">
-                          {formatSofiaDateTime(entry.createdAt)}
+                        <TableCell
+                          className="whitespace-nowrap tabular-nums"
+                          title={formatSofiaDateTime(entry.createdAt)}
+                        >
+                          {formatSofiaRelativeDateTime(entry.createdAt)}
                         </TableCell>
                         {isGlobal ? (
                           <TableCell>
@@ -505,7 +513,10 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                             ) : null}
                           </span>
                         </TableCell>
-                        <TableCell>{actionLabel(entry)}</TableCell>
+                        {/* 32 characters wide; longer labels wrap between words. */}
+                        <TableCell className="w-[32ch] min-w-[32ch] max-w-[32ch] whitespace-normal break-normal">
+                          {actionLabel(entry)}
+                        </TableCell>
                         <TableCell>{entry.objectName ?? "—"}</TableCell>
                         <TableCell>
                           <Badge

@@ -3,9 +3,12 @@ import { getBackofficeModule } from "@/ui/lib/backofficeModules";
 import { Badge } from "@/ui/components/ui/badge";
 import { MODULE_LABELS } from "./auditLabels";
 
-/** Participants' own registrations live under Събития, so they share its colour;. */
+/**
+ * Participants' own writes belong to no backoffice module, so they get a
+ * colour no module uses.
+ */
 const accentOf = (module: AuditModule) =>
-  getBackofficeModule(module === "self_service" ? "events" : module).accent;
+  module === "self_service" ? "fuchsia" : getBackofficeModule(module).accent;
 
 /** A history entry's module as a chip in that module's colour. */
 export function ModuleBadge({ module }: { module: AuditModule }) {
