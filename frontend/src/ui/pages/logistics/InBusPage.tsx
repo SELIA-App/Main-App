@@ -231,6 +231,11 @@ export function InBusPage() {
   };
   type RowInfo = ReturnType<typeof describeRow>;
 
+  // The table stays white: only a substitution keeps its amber edge (the
+  // status column already says who boarded). Phone cards keep `tone`.
+  const tableRowTone = (row: RowInfo) =>
+    row.isSubstituted ? "border-l-4 border-l-amber-500 hover:bg-muted/40" : "hover:bg-muted/40";
+
   const groupHeader = (section: InBusGroupSection) => (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {collapsedGroups.has(section.id) ? (
@@ -523,8 +528,9 @@ export function InBusPage() {
           ))}
         </div>
       ) : (
-        /* Table grouped by Travel Group */
-        <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
+        /* Table grouped by Travel Group; scrolls on its own so the header
+           can stick, like the other tables. */
+        <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-card shadow-2xs">
           <table className="min-w-full divide-y divide-border text-sm">
             <colgroup>
               <col className="w-36 min-w-[135px]" />
@@ -534,7 +540,7 @@ export function InBusPage() {
               <col className="w-28 min-w-[105px]" />
               <col className="w-48 min-w-[180px]" />
             </colgroup>
-            <thead className="bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
+            <thead className="sticky top-0 z-10 bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
               <tr>
                 <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
                   Плащане транспорт
@@ -591,9 +597,7 @@ export function InBusPage() {
                               contentVisibility: "auto",
                               containIntrinsicSize: "0 44px",
                             }}
-                            className={`group transition-colors ${
-                              row.tone || "hover:bg-muted/40"
-                            } ${row.isLeader ? "font-medium" : ""}`}
+                            className={`group transition-colors ${tableRowTone(row)} ${row.isLeader ? "font-medium" : ""}`}
                           >
                             {/* 1. СТАТУС НА ПЛАЩАНЕ */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
