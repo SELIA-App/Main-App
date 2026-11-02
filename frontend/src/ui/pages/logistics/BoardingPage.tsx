@@ -1,4 +1,44 @@
-import { Fragment, useMemo, useState } from "react";
+import {
+  useOperationalParticipants,
+  useSetBoarding,
+} from "@/application/accommodation";
+import { useMe } from "@/application/me";
+import { useOperationalEvent } from "@/application/useOperationalEvent";
+import type {
+  OperationalParticipantDto,
+  PaymentStatus,
+} from "@/core/entities/accommodation";
+import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
+import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
+import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
+import { FilterBar } from "@/ui/components/accommodation/FilterBar";
+import { KpiChips } from "@/ui/components/accommodation/KpiChips";
+import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
+import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
+import {
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_UNSET_LABEL,
+} from "@/ui/components/accommodation/labels";
+import {
+  canEditRegistrations,
+  canManageBoarding,
+  canSubstituteParticipant,
+  canWritePayment,
+} from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
+import { Button } from "@/ui/components/ui/button";
+import { Skeleton } from "@/ui/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/ui/components/ui/tooltip";
+import { PageTitle } from "@/ui/components/ui/typography";
+import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { downloadCsv, toCsv } from "@/ui/lib/csv";
+import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
+import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -8,48 +48,8 @@ import {
   Phone,
   Users,
 } from "lucide-react";
-import {
-  useOperationalParticipants,
-  useSetBoarding,
-} from "@/application/accommodation";
-import { useMe } from "@/application/me";
-import { useOperationalEvent } from "@/application/useOperationalEvent";
+import { Fragment, useMemo, useState } from "react";
 import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
-import type {
-  OperationalParticipantDto,
-  PaymentStatus,
-} from "@/core/entities/accommodation";
-import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
-import { FilterBar } from "@/ui/components/accommodation/FilterBar";
-import { KpiChips } from "@/ui/components/accommodation/KpiChips";
-import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
-import {
-  PAYMENT_STATUS_LABELS,
-  PAYMENT_UNSET_LABEL,
-} from "@/ui/components/accommodation/labels";
-import {
-  canManageBoarding,
-  canEditRegistrations,
-  canSubstituteParticipant,
-  canWritePayment,
-} from "@/ui/components/accommodation/scopes";
-import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
-import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
-import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
-import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
-import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
-import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
-import { Button } from "@/ui/components/ui/button";
-import { PageTitle } from "@/ui/components/ui/typography";
-import { Skeleton } from "@/ui/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/ui/components/ui/tooltip";
-import { useIsMobile } from "@/ui/hooks/use-mobile";
-import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
 interface BusGroupSection {
   id: string;
@@ -306,11 +306,10 @@ export function BoardingPage() {
       type="button"
       disabled={!mayWrite || row.isPending}
       onClick={() => handleToggleBoarding(row.regId, !row.isBoarded)}
-      className={`inline-flex items-center rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${sizing} ${
-        row.isBoarded
+      className={`inline-flex items-center rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${sizing} ${row.isBoarded
           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200"
           : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200"
-      }`}
+        }`}
     >
       {row.isPending ? "..." : row.isBoarded ? "✓ Качил се" : "Не се е качил"}
     </button>
@@ -367,8 +366,13 @@ export function BoardingPage() {
       "—"
     );
 
-  const paymentSelect = (p: OperationalParticipantDto, row: RowInfo) => (
+  const paymentSelect = (
+    p: OperationalParticipantDto,
+    row: RowInfo,
+    unsetLabel?: string,
+  ) => (
     <PaymentSelect
+      unsetLabel={unsetLabel}
       eventId={eventId}
       registrationId={row.regId}
       field="transportOnBusStatus"
@@ -387,12 +391,12 @@ export function BoardingPage() {
     const substitute =
       maySubstitute && row.role === "student"
         ? [
-            {
-              label: "Замени",
-              icon: <ArrowLeftRight className="text-amber-600 dark:text-amber-400" />,
-              onClick: () => handleStartSubstitute(p),
-            },
-          ]
+          {
+            label: "Замени",
+            icon: <ArrowLeftRight className="text-amber-600 dark:text-amber-400" />,
+            onClick: () => handleStartSubstitute(p),
+          },
+        ]
         : [];
     // On a phone Замени sits between Детайли and Редактирай.
     const items =
@@ -624,34 +628,29 @@ export function BoardingPage() {
               {!collapsedGroups.has(section.id) ? (
                 <div className="space-y-2 border-t border-border p-2">
                   {section.activeParticipants.map((p) => {
-                      const row = describeRow(p);
-                      return (
-                        <article
-                          key={row.regId}
-                          className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            {nameBlock(p, row)}
-                            <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                              {p.registration.code}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                            <span className="text-muted-foreground">
-                              Клас: {p.registration.grade ?? "—"}
-                            </span>
-                            {phoneLink(row)}
-                          </div>
-                          {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
-                          <label className="block space-y-1">
-                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                              Плащане транспорт
-                            </span>
-                            {paymentSelect(p, row)}
-                          </label>
-                          {actions(p, row, "card")}
-                        </article>
-                      );
+                    const row = describeRow(p);
+                    return (
+                      <article
+                        key={row.regId}
+                        className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          {nameBlock(p, row)}
+                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                            {p.registration.code}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                          <span className="text-muted-foreground">
+                            Клас: {p.registration.grade ?? "—"}
+                          </span>
+                          {phoneLink(row)}
+                        </div>
+                        {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
+                        {paymentSelect(p, row, "Изберете статус плащане транспорт")}
+                        {actions(p, row, "card")}
+                      </article>
+                    );
                   })}
                 </div>
               ) : null}
@@ -713,9 +712,8 @@ export function BoardingPage() {
                         }
                       }}
                       aria-expanded={!collapsedGroups.has(section.id)}
-                      className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
-                        sectionIdx > 0 ? "border-t-4 border-t-border" : ""
-                      }`}
+                      className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${sectionIdx > 0 ? "border-t-4 border-t-border" : ""
+                        }`}
                     >
                       <td colSpan={COLUMN_COUNT} className="px-3 py-1.5">
                         {groupHeader(section)}
@@ -725,52 +723,51 @@ export function BoardingPage() {
                     {/* Active participant rows */}
                     {!collapsedGroups.has(section.id)
                       ? section.activeParticipants.map((p) => {
-                          const row = describeRow(p);
-                          return (
-                            <tr
-                              key={row.regId}
-                              style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
-                              className={`group transition-colors ${tableRowTone(row)} ${
-                                row.isLeader ? "font-medium" : ""
+                        const row = describeRow(p);
+                        return (
+                          <tr
+                            key={row.regId}
+                            style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
+                            className={`group transition-colors ${tableRowTone(row)} ${row.isLeader ? "font-medium" : ""
                               }`}
-                            >
-                              {/* 1. СТАТУС */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap">
-                                {boardingToggle(row, "px-2.5 py-1 text-xs")}
-                              </td>
+                          >
+                            {/* 1. СТАТУС */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">
+                              {boardingToggle(row, "px-2.5 py-1 text-xs")}
+                            </td>
 
-                              {/* 2. ПЛАЩАНЕ ТРАНСПОРТ */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap">
-                                {paymentSelect(p, row)}
-                              </td>
+                            {/* 2. ПЛАЩАНЕ ТРАНСПОРТ */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">
+                              {paymentSelect(p, row)}
+                            </td>
 
-                              {/* 3. ID */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
-                                {p.registration.code}
-                              </td>
+                            {/* 3. ID */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
+                              {p.registration.code}
+                            </td>
 
-                              {/* 4. ИМЕНА */}
-                              <td className="px-2.5 py-1.5 whitespace-normal">
-                                {nameBlock(p, row)}
-                              </td>
+                            {/* 4. ИМЕНА */}
+                            <td className="px-2.5 py-1.5 whitespace-normal">
+                              {nameBlock(p, row)}
+                            </td>
 
-                              {/* 5. КЛАС */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
-                                {p.registration.grade ?? "—"}
-                              </td>
+                            {/* 5. КЛАС */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                              {p.registration.grade ?? "—"}
+                            </td>
 
-                              {/* 6. ТЕЛЕФОН */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap">
-                                {phoneLink(row)}
-                              </td>
+                            {/* 6. ТЕЛЕФОН */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">
+                              {phoneLink(row)}
+                            </td>
 
-                              {/* 7. ДЕЙСТВИЯ */}
-                              <td className="px-2.5 py-1.5 whitespace-nowrap">
-                                {actions(p, row, "icons")}
-                              </td>
-                            </tr>
-                          );
-                        })
+                            {/* 7. ДЕЙСТВИЯ */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">
+                              {actions(p, row, "icons")}
+                            </td>
+                          </tr>
+                        );
+                      })
                       : null}
                   </Fragment>
                 ))}

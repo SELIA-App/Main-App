@@ -54,12 +54,15 @@ export function PaymentSelect({
   field,
   value,
   scopeDisabled,
+  unsetLabel = PAYMENT_UNSET_LABEL,
 }: {
   eventId: string;
   registrationId: string;
   field: PaymentField;
   value: PaymentStatus | null;
   scopeDisabled?: boolean;
+  /** The "no status" item; a phone card, with no column header, names the field. */
+  unsetLabel?: string;
 }) {
   const setPayment = useSetPayment(eventId);
   const options = paymentStatusesFor(field);
@@ -79,7 +82,7 @@ export function PaymentSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={UNSET}>{PAYMENT_UNSET_LABEL}</SelectItem>
+        <SelectItem value={UNSET}>{unsetLabel}</SelectItem>
         {options.map((p) => (
           <SelectItem key={p} value={p}>
             {PAYMENT_STATUS_LABELS[p]}
