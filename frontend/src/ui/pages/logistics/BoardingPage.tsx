@@ -321,18 +321,16 @@ export function BoardingPage() {
     </span>
   );
 
-  // `withRole: false` on the phone cards, which show the role under the ID.
-  const nameBlock = (p: OperationalParticipantDto, row: RowInfo, withRole = true) => (
+  // The role badge is shown apart: under the ID on a phone card, in the Клас
+  // column of the table.
+  const nameBlock = (p: OperationalParticipantDto, row: RowInfo) => (
     <div className="flex flex-col min-w-0 max-w-full">
       {row.isSubstituted && (
         <span className="text-muted-foreground line-through text-xs font-normal">
           {row.oldName}
         </span>
       )}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="font-semibold text-foreground text-sm">{row.newName}</span>
-        {withRole && row.isLeader && roleBadge(row)}
-      </div>
+      <span className="font-semibold text-foreground text-sm">{row.newName}</span>
       {p.bus?.name && (
         <span className="text-[11px] text-muted-foreground font-normal">
           🚌 {p.bus.name}
@@ -402,11 +400,12 @@ export function BoardingPage() {
           },
         ]
         : [];
-    // On a phone Замени sits between Детайли and Редактирай.
+    // On a phone Замени sits between Детайли and Редактирай; in the table it
+    // leads.
     const items =
       layout === "card"
         ? [view, ...substitute, ...edit]
-        : [view, ...edit, ...substitute];
+        : [...substitute, view, ...edit];
     if (layout === "card") {
       // Equal columns on one line. Where the labels no longer fit (a narrow
       // phone), only the icons stay; screen readers still get the label.
@@ -639,7 +638,7 @@ export function BoardingPage() {
                         className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          {nameBlock(p, row, false)}
+                          {nameBlock(p, row)}
                           <div className="flex shrink-0 flex-col items-end gap-1">
                             <span className="font-mono text-xs text-muted-foreground">
                               {p.registration.code}
@@ -742,7 +741,7 @@ export function BoardingPage() {
                           >
                             {/* 1. СТАТУС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
-                              {boardingToggle(row, "px-2.5 py-1 text-xs")}
+                              {boardingToggle(row, "h-8 px-2.5 text-xs")}
                             </td>
 
                             {/* 2. ПЛАЩАНЕ ТРАНСПОРТ */}
@@ -762,7 +761,7 @@ export function BoardingPage() {
 
                             {/* 5. КЛАС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
-                              {p.registration.grade ?? "—"}
+                              {row.isLeader ? roleBadge(row) : (p.registration.grade ?? "—")}
                             </td>
 
                             {/* 6. ТЕЛЕФОН */}
