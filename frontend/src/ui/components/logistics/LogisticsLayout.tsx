@@ -6,7 +6,7 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { ArrowLeftRight, Bus, BusFront, Wallet } from "lucide-react";
+import { ArrowLeftRight, Bus, BusFront } from "lucide-react";
 import { useMe } from "@/application/me";
 import type { Principal } from "@/core/entities";
 import {
@@ -27,8 +27,7 @@ import { useAuth } from "@/ui/hooks/useAuth";
 type LogisticsPath =
   | "/logistics/$eventSlug/buses"
   | "/logistics/$eventSlug/assignment"
-  | "/logistics/$eventSlug/boarding"
-  | "/logistics/$eventSlug/in-bus";
+  | "/logistics/$eventSlug/boarding";
 
 /** The Logistics pages (plan §5), each hidden without its permission. */
 const NAV: {
@@ -48,12 +47,6 @@ const NAV: {
     to: "/logistics/$eventSlug/boarding",
     label: "Качване в автобус",
     icon: BusFront,
-    visible: canManageBoarding,
-  },
-  {
-    to: "/logistics/$eventSlug/in-bus",
-    label: "В автобуса",
-    icon: Wallet,
     visible: canManageBoarding,
   },
 ];

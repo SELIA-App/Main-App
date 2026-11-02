@@ -15,14 +15,23 @@ import {
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import type {
+  OperationalParticipantDto,
+  PaymentStatus,
+} from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
+import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
+import {
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_UNSET_LABEL,
+} from "@/ui/components/accommodation/labels";
 import {
   canManageBoarding,
   canEditRegistrations,
   canSubstituteParticipant,
+  canWritePayment,
 } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
@@ -48,17 +57,20 @@ interface BusGroupSection {
   isUnassigned: boolean;
   activeParticipants: OperationalParticipantDto[];
   boardedCount: number;
+  paidCount: number;
   totalCount: number;
 }
 
-// Статус, ID, Имена, Клас, Телефон, Действия — group, school, city and
-// guardian live in the participant card.
-const COLUMN_COUNT = 6;
+// Статус, Плащане транспорт, ID, Имена, Клас, Телефон, Действия — group,
+// school, city and guardian live in the participant card.
+const COLUMN_COUNT = 7;
+const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 const bgCollator = new Intl.Collator("bg");
 
 /**
- * `Качване в автобус` — marking who boarded (`logistics:boarding` for their
- * coach, `logistics:admin` for every coach).
+ * `Качване в автобус` — the escort marks who boarded and records transport
+ * paid on the bus (`logistics:boarding` for their coach, `logistics:admin` for
+ * every coach). `/in-bus`, once a separate payment screen, redirects here.
  *
  * - A table on wider screens, one card per passenger on a phone.
  * - Grouped sections per travel group with boarded / total count banner.
@@ -76,6 +88,7 @@ export function BoardingPage() {
   const isMobile = useIsMobile();
 
   const mayWrite = canManageBoarding(me.data);
+  const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
   const mayManageRegs = canEditRegistrations(me.data);
   const maySubstitute = canSubstituteParticipant(me.data);
 
@@ -132,7 +145,10 @@ export function BoardingPage() {
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
     [view.data],
   );
-  const activeRows = useMemo(() => applyFilters(onCoach, filters), [onCoach, filters]);
+  const activeRows = useMemo(
+    () => applyFilters(onCoach, filters, { substitutionByReplacementId }),
+    [onCoach, filters, substitutionByReplacementId],
+  );
 
   // Grouped structure for table sections constructed from active rows
   const groupedSections = useMemo<BusGroupSection[]>(() => {
@@ -151,6 +167,7 @@ export function BoardingPage() {
           isUnassigned,
           activeParticipants: [],
           boardedCount: 0,
+          paidCount: 0,
           totalCount: 0,
         };
         map.set(groupId, section);
@@ -160,6 +177,9 @@ export function BoardingPage() {
       section.totalCount += 1;
       if (p.logistics.boardedAt !== null) {
         section.boardedCount += 1;
+      }
+      if (p.payment.transportOnBusStatus !== null) {
+        section.paidCount += 1;
       }
     }
 
@@ -187,6 +207,7 @@ export function BoardingPage() {
 
   const boardedCount = activeRows.filter((p) => p.logistics.boardedAt !== null).length;
   const notBoardedCount = activeRows.length - boardedCount;
+  const paidCount = activeRows.filter((p) => p.payment.transportOnBusStatus !== null).length;
 
   const handleToggleBoarding = (registrationId: string, boarded: boolean) => {
     setPendingRowIds((prev) => new Set(prev).add(registrationId));
@@ -267,6 +288,9 @@ export function BoardingPage() {
       <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-muted-foreground border shrink-0">
         {section.boardedCount}/{section.totalCount} качени
       </span>
+      <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 border shrink-0">
+        {section.paidCount}/{section.totalCount} платени
+      </span>
     </span>
   );
 
@@ -336,15 +360,25 @@ export function BoardingPage() {
       "—"
     );
 
+  const paymentSelect = (p: OperationalParticipantDto, row: RowInfo) => (
+    <PaymentSelect
+      eventId={eventId}
+      registrationId={row.regId}
+      field="transportOnBusStatus"
+      value={p.payment.transportOnBusStatus}
+      scopeDisabled={!mayWritePayment}
+    />
+  );
+
   // Phone cards: labelled buttons sharing the card's width evenly. Table:
   // icons that name themselves on hover.
   const actions = (p: OperationalParticipantDto, row: RowInfo, layout: "card" | "icons") => {
-    const items = [
-      { label: "Детайли", icon: <Eye />, onClick: () => openCard(p) },
-      ...(mayManageRegs
-        ? [{ label: "Редактирай", icon: <Pencil />, onClick: () => openEdit(p) }]
-        : []),
-      ...(maySubstitute && row.role === "student"
+    const view = { label: "Детайли", icon: <Eye />, onClick: () => openCard(p) };
+    const edit = mayManageRegs
+      ? [{ label: "Редактирай", icon: <Pencil />, onClick: () => openEdit(p) }]
+      : [];
+    const substitute =
+      maySubstitute && row.role === "student"
         ? [
             {
               label: "Замени",
@@ -352,8 +386,12 @@ export function BoardingPage() {
               onClick: () => handleStartSubstitute(p),
             },
           ]
-        : []),
-    ];
+        : [];
+    // On a phone Замени sits between Детайли and Редактирай.
+    const items =
+      layout === "card"
+        ? [view, ...substitute, ...edit]
+        : [view, ...edit, ...substitute];
     if (layout === "card") {
       return (
         <div className="grid auto-cols-fr grid-flow-col gap-2">
@@ -440,6 +478,7 @@ export function BoardingPage() {
                   "ТЕЛЕФОН",
                   "АВТОБУС",
                   "КАЧИЛ СЕ",
+                  "ПЛАЩАНЕ ТРАНСПОРТ",
                 ],
                 activeRows.map((r) => [
                   r.registration.code,
@@ -452,6 +491,9 @@ export function BoardingPage() {
                   r.participant?.phone ?? "",
                   r.bus?.name ?? "",
                   r.logistics.boardedAt !== null ? "Да" : "Не",
+                  r.payment.transportOnBusStatus
+                    ? PAYMENT_STATUS_LABELS[r.payment.transportOnBusStatus]
+                    : PAYMENT_UNSET_LABEL,
                 ]),
               ),
             )
@@ -473,6 +515,16 @@ export function BoardingPage() {
             {
               count: notBoardedCount,
               label: "не са се качили",
+              tone: "bg-destructive/15 text-destructive",
+            },
+            {
+              count: paidCount,
+              label: "платили транспорт",
+              tone: "bg-success/15 text-success",
+            },
+            {
+              count: activeRows.length - paidCount,
+              label: "неплатили",
               tone: "bg-destructive/15 text-destructive",
             },
           ]}
@@ -514,6 +566,24 @@ export function BoardingPage() {
           <option value="">Всички</option>
           <option value="boarded">Качили се</option>
           <option value="not_boarded">Не са се качили</option>
+        </select>
+
+        <select
+          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+          value={filters.transportPayment ?? ""}
+          onChange={(e) =>
+            setFilters((f) => ({
+              ...f,
+              transportPayment: e.target.value || undefined,
+            }))
+          }
+        >
+          <option value="">Всички статуси на плащане</option>
+          {PAYMENTS.map((p) => (
+            <option key={p} value={p}>
+              {PAYMENT_STATUS_LABELS[p]}
+            </option>
+          ))}
         </select>
       </FilterBar>
 
@@ -559,6 +629,12 @@ export function BoardingPage() {
                             {phoneLink(row)}
                           </div>
                           {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
+                          <label className="block space-y-1">
+                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                              Плащане транспорт
+                            </span>
+                            {paymentSelect(p, row)}
+                          </label>
                           {actions(p, row, "card")}
                         </article>
                       );
@@ -576,6 +652,7 @@ export function BoardingPage() {
             <table className="min-w-full divide-y divide-border text-sm">
               <colgroup>
                 <col className="w-28 min-w-[105px]" />
+                <col className="w-36 min-w-[135px]" />
                 <col className="w-16 min-w-[60px]" />
                 <col className="min-w-[180px]" />
                 <col className="w-20 min-w-[65px]" />
@@ -586,6 +663,9 @@ export function BoardingPage() {
                 <tr>
                   <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
                     Статус
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Плащане транспорт
                   </th>
                   <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
                     ID
@@ -645,27 +725,32 @@ export function BoardingPage() {
                                 {boardingToggle(row, "px-2.5 py-1 text-xs")}
                               </td>
 
-                              {/* 2. ID */}
+                              {/* 2. ПЛАЩАНЕ ТРАНСПОРТ */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {paymentSelect(p, row)}
+                              </td>
+
+                              {/* 3. ID */}
                               <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
                                 {p.registration.code}
                               </td>
 
-                              {/* 3. ИМЕНА */}
+                              {/* 4. ИМЕНА */}
                               <td className="px-2.5 py-1.5 whitespace-normal">
                                 {nameBlock(p, row)}
                               </td>
 
-                              {/* 4. КЛАС */}
+                              {/* 5. КЛАС */}
                               <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
                                 {p.registration.grade ?? "—"}
                               </td>
 
-                              {/* 5. ТЕЛЕФОН */}
+                              {/* 6. ТЕЛЕФОН */}
                               <td className="px-2.5 py-1.5 whitespace-nowrap">
                                 {phoneLink(row)}
                               </td>
 
-                              {/* 6. ДЕЙСТВИЯ */}
+                              {/* 7. ДЕЙСТВИЯ */}
                               <td className="px-2.5 py-1.5 whitespace-nowrap">
                                 {actions(p, row, "icons")}
                               </td>

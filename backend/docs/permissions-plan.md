@@ -208,8 +208,7 @@ screens with **no ДЕЙСТВИЯ column** (logistics never edits a registratio
 |---|---|---|
 | Автобуси | `logistics:admin` | Coaches (name, route, operator, capacity, departure, seats taken) and each coach's escorts, picked from accounts holding `logistics:boarding` |
 | Разпределение | `logistics:admin` | Everyone wanting organised transport with their coach; move one person or a selection by hand (pinned); "without a coach" filter; a link to the accommodation placement run, which makes the automatic proposal |
-| Качване в автобус | `logistics:boarding`, `logistics:admin` | Mark aboard; escort sees only their coach (no coach filter), admin filters by coach |
-| В автобуса | `logistics:boarding`, `logistics:admin` | Transport paid on the bus; same coach scoping |
+| Качване в автобус | `logistics:boarding`, `logistics:admin` | Mark aboard and record transport paid on the bus (the former В автобуса, whose `/in-bus` now redirects here); escort sees only their coach (no coach filter), admin filters by coach |
 
 An escort with no coach for the selected event sees "Не сте разпределени в
 автобус за това събитие" on both screens.

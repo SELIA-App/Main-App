@@ -67,7 +67,6 @@ import { LogisticsLayout } from "./components/logistics/LogisticsLayout";
 import { AssignmentPage } from "./pages/logistics/AssignmentPage";
 import { BoardingPage } from "./pages/logistics/BoardingPage";
 import { BusesPage } from "./pages/logistics/BusesPage";
-import { InBusPage } from "./pages/logistics/InBusPage";
 // Aliased to avoid colliding with the admin console's own ParticipantsPage import.
 import { ParticipantsPage as AccommodationParticipantsPage } from "./pages/accommodation/ParticipantsPage";
 
@@ -714,7 +713,7 @@ const accommodationInBusRoute = createRoute({
   path: "in-bus",
   beforeLoad: ({ params }) => {
     throw redirect({
-      to: "/logistics/$eventSlug/in-bus",
+      to: "/logistics/$eventSlug/boarding",
       params: { eventSlug: params.eventSlug },
       replace: true,
     });
@@ -810,10 +809,17 @@ const logisticsBoardingRoute = createRoute({
   component: BoardingPage,
 });
 
+// В автобуса merged into Качване в автобус; old links land there.
 const logisticsInBusRoute = createRoute({
   getParentRoute: () => logisticsEventRoute,
   path: "in-bus",
-  component: InBusPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/logistics/$eventSlug/boarding",
+      params: { eventSlug: params.eventSlug },
+      replace: true,
+    });
+  },
 });
 
 const routeTree = rootRoute.addChildren([

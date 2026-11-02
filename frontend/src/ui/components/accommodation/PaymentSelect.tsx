@@ -8,7 +8,7 @@ import {
 
 /**
  * One participant's payment-status dropdown for ONE field — extracted from
- * three call sites (ParticipantsPage's two payment columns, InBusPage's one)
+ * three call sites (ParticipantsPage's two payment columns, BoardingPage's one)
  * that each re-derived the same behaviour, not just the same markup:
  *
  * - **Field isolation**: sends ONLY the field named by `field`
