@@ -22,7 +22,6 @@ import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/Co
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
-import { PhoneCell } from "@/ui/components/accommodation/PhoneCell";
 import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
 import {
   PAYMENT_STATUS_LABELS,
@@ -51,6 +50,9 @@ interface InBusGroupSection {
   totalCount: number;
 }
 
+// Плащане, ID, Имена, Клас, Телефон, Действия — group, school, city and
+// guardian live in the participant card.
+const COLUMN_COUNT = 6;
 const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 const bgCollator = new Intl.Collator("bg");
 
@@ -334,13 +336,9 @@ export function InBusPage() {
             <col className="w-36 min-w-[135px]" />
             <col className="w-16 min-w-[60px]" />
             <col className="min-w-[180px]" />
-            <col className="w-32 min-w-[110px]" />
-            <col className="min-w-[150px]" />
             <col className="w-20 min-w-[65px]" />
-            <col className="w-24 min-w-[80px]" />
             <col className="w-28 min-w-[105px]" />
-            <col className="min-w-[140px]" />
-            <col className="w-24 min-w-[90px]" />
+            <col className="w-48 min-w-[180px]" />
           </colgroup>
           <thead className="bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
             <tr>
@@ -354,35 +352,20 @@ export function InBusPage() {
                 Имена
               </th>
               <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                Група
-              </th>
-              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                Училище
-              </th>
-              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
                 Клас
-              </th>
-              <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                Град
               </th>
               <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
                 Телефон
               </th>
               <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                Придружител
-              </th>
-              <th
-                scope="col"
-                className="px-2.5 py-2.5 text-center whitespace-nowrap"
-              >
                 Действия
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60 bg-background">
+          <tbody className="divide-y divide-border/60 bg-card">
             {groupedSections.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={COLUMN_COUNT} className="px-4 py-8 text-center text-muted-foreground">
                   Няма намерени пътници.
                 </td>
               </tr>
@@ -405,7 +388,7 @@ export function InBusPage() {
                       sectionIdx > 0 ? "border-t-4 border-t-border" : ""
                     }`}
                   >
-                    <td colSpan={10} className="px-3 py-1.5">
+                    <td colSpan={COLUMN_COUNT} className="px-3 py-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 min-w-0 truncate">
                           {collapsedGroups.has(section.id) ? (
@@ -498,6 +481,11 @@ export function InBusPage() {
                                 </span>
                               )}
                             </div>
+                            {!filters.busId && p.bus?.name && (
+                              <span className="text-[11px] text-muted-foreground font-normal">
+                                🚌 {p.bus.name}
+                              </span>
+                            )}
                             {isIncomplete && (
                               <button
                                 type="button"
@@ -516,32 +504,12 @@ export function InBusPage() {
                           </div>
                         </td>
 
-                        {/* 4. ГРУПА */}
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
-                          <div>{p.travelGroup?.name ?? "—"}</div>
-                          {!filters.busId && p.bus?.name && (
-                            <div className="text-[11px] text-muted-foreground font-normal">
-                              🚌 {p.bus.name}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* 5. УЧИЛИЩЕ */}
-                        <td className="px-2.5 py-1.5 whitespace-normal text-muted-foreground max-w-[200px]">
-                          {p.school?.name ?? "—"}
-                        </td>
-
-                        {/* 6. КЛАС */}
+                        {/* 4. КЛАС */}
                         <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
                           {p.registration.grade ?? "—"}
                         </td>
 
-                        {/* 7. ГРАД */}
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
-                          {p.school?.settlement ?? "—"}
-                        </td>
-
-                        {/* 8. ТЕЛЕФОН */}
+                        {/* 5. ТЕЛЕФОН */}
                         <td className="px-2.5 py-1.5 whitespace-nowrap">
                           {replacement?.replacementPhone || p.participant?.phone ? (
                             <a
@@ -556,70 +524,37 @@ export function InBusPage() {
                           )}
                         </td>
 
-                        {/* 9. ПРИДРУЖИТЕЛ */}
-                        <td className="px-2.5 py-1.5 whitespace-normal text-muted-foreground">
-                          {(() => {
-                            const isStandalone =
-                              p.registration.guardianType === "standalone";
-                            const guardianName =
-                              p.guardian?.name ||
-                              (!isStandalone
-                                ? p.registration.guardianName ||
-                                  p.registration.parentName
-                                : null);
-                            const guardianPhone =
-                              p.guardian?.phone ||
-                              (!isStandalone
-                                ? p.registration.guardianPhoneNumber ||
-                                  p.registration.parentPhoneNumber
-                                : null);
-                            return guardianName ? (
-                              <div>
-                                <span>{guardianName}</span>
-                                {guardianPhone && (
-                                  <span className="block text-xs">
-                                    <PhoneCell phone={guardianPhone} />
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              "—"
-                            );
-                          })()}
-                        </td>
-
-                        {/* 10. ДЕЙСТВИЯ */}
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            {maySubstitute && role === "student" && (
-                              <button
-                                type="button"
-                                onClick={() => handleStartSubstitute(p)}
-                                className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                title="Замени участник на терен (⇄)"
-                              >
-                                <ArrowLeftRight className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                              </button>
-                            )}
+                        {/* 6. ДЕЙСТВИЯ */}
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => openCard(p)}
+                            >
+                              <Eye /> Детайли
+                            </Button>
                             {mayManageRegs && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openCard(p)}
-                                  className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                  title="Преглед на картон"
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openEdit(p)}
-                                  className="inline-flex items-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                  title="Редактирай"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                              </>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => openEdit(p)}
+                              >
+                                <Pencil /> Редактирай
+                              </Button>
+                            )}
+                            {maySubstitute && role === "student" && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => handleStartSubstitute(p)}
+                              >
+                                <ArrowLeftRight className="text-amber-600 dark:text-amber-400" />
+                                Замени
+                              </Button>
                             )}
                           </div>
                         </td>

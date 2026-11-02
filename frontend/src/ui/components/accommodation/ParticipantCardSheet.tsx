@@ -21,6 +21,7 @@ import {
   payerSummary,
   paymentLabel,
 } from "./labels";
+import { PhoneCell } from "./PhoneCell";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -96,6 +97,28 @@ export function ParticipantCardSheet({
       "—"
     );
 
+  // The linked guardian, else the one named on the form (a standalone
+  // participant has none), with their phone.
+  const standalone = row?.registration.guardianType === "standalone";
+  const guardianName =
+    row?.guardian?.name ||
+    (!standalone
+      ? row?.registration.guardianName || row?.registration.parentName
+      : null);
+  const guardianPhone =
+    row?.guardian?.phone ||
+    (!standalone
+      ? row?.registration.guardianPhoneNumber || row?.registration.parentPhoneNumber
+      : null);
+  const guardian: ReactNode = guardianName ? (
+    <>
+      <span className="block">{guardianName}</span>
+      {guardianPhone ? <PhoneCell phone={guardianPhone} /> : null}
+    </>
+  ) : (
+    "—"
+  );
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -124,6 +147,7 @@ export function ParticipantCardSheet({
                     value={categoryName(registration?.categoryId ?? null)}
                   />
                   <DefItem label="Група" value={dash(row.travelGroup?.name)} />
+                  <DefItem label="Автобус" value={dash(row.bus?.name)} />
                 </div>
                 <div className="space-y-3">
                   <DefItem label="Телефон" value={dash(participant?.phone)} />
@@ -147,7 +171,7 @@ export function ParticipantCardSheet({
                         : "—"
                     }
                   />
-                  <DefItem label="Придружител" value={dash(row.guardian?.name)} />
+                  <DefItem label="Придружител" value={guardian} />
                 </div>
                 <div className="space-y-3">
                   <DefItem
