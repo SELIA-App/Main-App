@@ -55,6 +55,7 @@ export function PaymentSelect({
   value,
   scopeDisabled,
   unsetLabel = PAYMENT_UNSET_LABEL,
+  tall = false,
 }: {
   eventId: string;
   registrationId: string;
@@ -63,6 +64,8 @@ export function PaymentSelect({
   scopeDisabled?: boolean;
   /** The "no status" item; a phone card, with no column header, names the field. */
   unsetLabel?: string;
+  /** 44px, a finger's target — to line up with the phone screens' buttons. */
+  tall?: boolean;
 }) {
   const setPayment = useSetPayment(eventId);
   const options = paymentStatusesFor(field);
@@ -78,7 +81,10 @@ export function PaymentSelect({
         });
       }}
     >
-      <SelectTrigger size="sm" className="w-full bg-background">
+      <SelectTrigger
+        size="sm"
+        className={`w-full bg-background ${tall ? "data-[size=sm]:h-11" : ""}`}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

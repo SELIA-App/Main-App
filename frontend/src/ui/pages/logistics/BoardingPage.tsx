@@ -369,10 +369,11 @@ export function BoardingPage() {
   const paymentSelect = (
     p: OperationalParticipantDto,
     row: RowInfo,
-    unsetLabel?: string,
+    card = false,
   ) => (
     <PaymentSelect
-      unsetLabel={unsetLabel}
+      unsetLabel={card ? "Изберете статус плащане транспорт" : undefined}
+      tall={card}
       eventId={eventId}
       registrationId={row.regId}
       field="transportOnBusStatus"
@@ -647,7 +648,7 @@ export function BoardingPage() {
                           {phoneLink(row)}
                         </div>
                         {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
-                        {paymentSelect(p, row, "Изберете статус плащане транспорт")}
+                        {paymentSelect(p, row, true)}
                         {actions(p, row, "card")}
                       </article>
                     );
