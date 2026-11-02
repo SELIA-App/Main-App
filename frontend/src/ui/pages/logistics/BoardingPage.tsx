@@ -64,6 +64,13 @@ interface BusGroupSection {
 // Статус, Плащане транспорт, ID, Имена, Клас, Телефон, Действия — group,
 // school, city and guardian live in the participant card.
 const COLUMN_COUNT = 7;
+// The card width (by button count) from which the action labels fit beside
+// their icons — about 8rem a button, as „Редактирай“ needs.
+const LABEL_FITS: Record<number, string> = {
+  1: "",
+  2: "sr-only @[17rem]:not-sr-only",
+  3: "sr-only @[25rem]:not-sr-only",
+};
 const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 const bgCollator = new Intl.Collator("bg");
 
@@ -393,22 +400,27 @@ export function BoardingPage() {
         ? [view, ...substitute, ...edit]
         : [view, ...edit, ...substitute];
     if (layout === "card") {
+      // Equal columns on one line. Where the labels no longer fit (a narrow
+      // phone), only the icons stay; screen readers still get the label.
+      const labelClass = LABEL_FITS[items.length] ?? LABEL_FITS[3];
       return (
-        // Even widths while they fit on one line; on a narrow phone the
-        // last ones wrap and stretch to fill their own line.
-        <div className="flex flex-wrap gap-2">
-          {items.map((item) => (
-            <Button
-              key={item.label}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="flex-1 basis-24"
-              onClick={item.onClick}
-            >
-              {item.icon} {item.label}
-            </Button>
-          ))}
+        <div className="@container">
+          <div className="grid auto-cols-fr grid-flow-col gap-2">
+            {items.map((item) => (
+              <Button
+                key={item.label}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                title={item.label}
+                onClick={item.onClick}
+              >
+                {item.icon}
+                <span className={labelClass}>{item.label}</span>
+              </Button>
+            ))}
+          </div>
         </div>
       );
     }
