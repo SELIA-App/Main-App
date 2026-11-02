@@ -264,7 +264,7 @@ export function InBusPage() {
           </span>
         )}
       </div>
-      {!filters.busId && p.bus?.name && (
+      {p.bus?.name && (
         <span className="text-[11px] text-muted-foreground font-normal">
           🚌 {p.bus.name}
         </span>
