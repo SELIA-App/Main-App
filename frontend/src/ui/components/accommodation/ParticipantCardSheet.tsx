@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { EventParticipant } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { GUARDIAN_TYPE_LABELS } from "@/core/entities/registration";
 import {
   Sheet,
   SheetContent,
@@ -168,6 +169,14 @@ export function ParticipantCardSheet({
                     value={
                       registration?.tshirtSize
                         ? TSHIRT_LABELS[registration.tshirtSize]
+                        : "—"
+                    }
+                  />
+                  <DefItem
+                    label="Вид придружител"
+                    value={
+                      row.registration.guardianType
+                        ? GUARDIAN_TYPE_LABELS[row.registration.guardianType]
                         : "—"
                     }
                   />
