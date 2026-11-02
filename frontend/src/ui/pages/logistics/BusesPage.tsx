@@ -18,6 +18,7 @@ import type { BusDto } from "@/core/entities/accommodation";
 import { formatDateTime } from "@/lib/datetime";
 import { BusFormDialog } from "@/ui/components/admin/BusFormDialog";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
+import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
@@ -100,13 +101,12 @@ export function BusesPage() {
           ще превозва участниците.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Име</TableHead>
                 <TableHead>Маршрут</TableHead>
-                <TableHead>Превозвач</TableHead>
                 <TableHead className="text-right">Места</TableHead>
                 <TableHead>Отпътуване</TableHead>
                 <TableHead>Придружители</TableHead>
@@ -122,7 +122,6 @@ export function BusesPage() {
                       ? "—"
                       : TRANSPORT_ROUTE_LABELS[bus.transportationType]}
                   </TableCell>
-                  <TableCell>{bus.operator ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {seatsTaken.get(bus.id) ?? 0}
                     {bus.capacity ? ` / ${bus.capacity}` : ""}
@@ -136,15 +135,30 @@ export function BusesPage() {
                       .join(" · ") || "—"}
                   </TableCell>
                   <TableCell>
-                    <button
-                      type="button"
-                      className="text-left text-sm underline-offset-2 hover:underline"
-                      onClick={() => setEscortsOf(bus)}
-                    >
-                      {bus.escortSubjects.length
-                        ? bus.escortSubjects.map(nameOf).join(", ")
-                        : "Няма — добави"}
-                    </button>
+                    {bus.escortSubjects.length ? (
+                      <button
+                        type="button"
+                        className="text-left text-sm underline-offset-2 hover:underline"
+                        onClick={() => setEscortsOf(bus)}
+                      >
+                        {bus.escortSubjects.map((subject) => (
+                          <span key={subject} className="block">
+                            {nameOf(subject)}
+                          </span>
+                        ))}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        <Badge variant="yellow">Няма</Badge>
+                        <button
+                          type="button"
+                          className="underline underline-offset-2 hover:text-primary"
+                          onClick={() => setEscortsOf(bus)}
+                        >
+                          добави
+                        </button>
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
