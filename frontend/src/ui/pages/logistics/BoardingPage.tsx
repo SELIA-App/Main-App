@@ -33,6 +33,12 @@ import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filt
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/ui/components/ui/tooltip";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { toCsv, downloadCsv } from "@/ui/lib/csv";
 
@@ -325,30 +331,63 @@ export function BoardingPage() {
       "—"
     );
 
-  // `sm` on the phone cards: a finger needs a bigger target than a cursor.
-  const actions = (p: OperationalParticipantDto, row: RowInfo, size: "xs" | "sm") => (
-    <div className="flex flex-wrap items-center gap-1">
-      <Button type="button" variant="outline" size={size} onClick={() => openCard(p)}>
-        <Eye /> Детайли
-      </Button>
-      {mayManageRegs && (
-        <Button type="button" variant="outline" size={size} onClick={() => openEdit(p)}>
-          <Pencil /> Редактирай
-        </Button>
-      )}
-      {maySubstitute && row.role === "student" && (
-        <Button
-          type="button"
-          variant="outline"
-          size={size}
-          onClick={() => handleStartSubstitute(p)}
-        >
-          <ArrowLeftRight className="text-amber-600 dark:text-amber-400" />
-          Замени
-        </Button>
-      )}
-    </div>
-  );
+  // Phone cards: labelled buttons sharing the card's width evenly. Table:
+  // icons that name themselves on hover.
+  const actions = (p: OperationalParticipantDto, row: RowInfo, layout: "card" | "icons") => {
+    const items = [
+      { label: "Детайли", icon: <Eye />, onClick: () => openCard(p) },
+      ...(mayManageRegs
+        ? [{ label: "Редактирай", icon: <Pencil />, onClick: () => openEdit(p) }]
+        : []),
+      ...(maySubstitute && row.role === "student"
+        ? [
+            {
+              label: "Замени",
+              icon: <ArrowLeftRight className="text-amber-600 dark:text-amber-400" />,
+              onClick: () => handleStartSubstitute(p),
+            },
+          ]
+        : []),
+    ];
+    if (layout === "card") {
+      return (
+        <div className="grid auto-cols-fr grid-flow-col gap-2">
+          {items.map((item) => (
+            <Button
+              key={item.label}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={item.onClick}
+            >
+              {item.icon} {item.label}
+            </Button>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center gap-1">
+        {items.map((item) => (
+          <Tooltip key={item.label}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={item.label}
+                onClick={item.onClick}
+              >
+                {item.icon}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{item.label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+    );
+  };
 
   if (view.isLoading || buses.isLoading) return <Skeleton className="h-96 w-full" />;
   if (notAssigned) {
@@ -481,152 +520,159 @@ export function BoardingPage() {
         /* Phone: one card per passenger, grouped by travel group */
         <div className="space-y-4">
           {groupedSections.map((section) => (
-            <section key={`section-${section.id}`} className="space-y-2">
+            <section
+              key={`section-${section.id}`}
+              className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
+            >
               <button
                 type="button"
                 onClick={() => toggleGroupCollapse(section.id)}
                 aria-expanded={!collapsedGroups.has(section.id)}
-                className="flex min-h-11 w-full items-center rounded-lg border border-border bg-muted/70 px-3 py-2 text-left text-sm font-semibold"
+                className="flex min-h-11 w-full items-center bg-muted/70 px-3 py-2 text-left text-sm font-semibold"
               >
                 {groupHeader(section)}
               </button>
-              {!collapsedGroups.has(section.id)
-                ? section.activeParticipants.map((p) => {
-                    const row = describeRow(p);
-                    return (
-                      <article
-                        key={row.regId}
-                        className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          {nameBlock(p, row)}
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {p.registration.code}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                          <span className="text-muted-foreground">
-                            Клас: {p.registration.grade ?? "—"}
-                          </span>
-                          {phoneLink(row)}
-                        </div>
-                        {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
-                        {actions(p, row, "sm")}
-                      </article>
-                    );
-                  })
-                : null}
+              {!collapsedGroups.has(section.id) ? (
+                <div className="space-y-2 border-t border-border p-2">
+                  {section.activeParticipants.map((p) => {
+                      const row = describeRow(p);
+                      return (
+                        <article
+                          key={row.regId}
+                          className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            {nameBlock(p, row)}
+                            <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                              {p.registration.code}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                            <span className="text-muted-foreground">
+                              Клас: {p.registration.grade ?? "—"}
+                            </span>
+                            {phoneLink(row)}
+                          </div>
+                          {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
+                          {actions(p, row, "card")}
+                        </article>
+                      );
+                  })}
+                </div>
+              ) : null}
             </section>
           ))}
         </div>
       ) : (
         /* Table grouped by Travel Group */
-        <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
-          <table className="min-w-full divide-y divide-border text-sm">
-            <colgroup>
-              <col className="w-28 min-w-[105px]" />
-              <col className="w-16 min-w-[60px]" />
-              <col className="min-w-[180px]" />
-              <col className="w-20 min-w-[65px]" />
-              <col className="w-28 min-w-[105px]" />
-              <col className="w-48 min-w-[180px]" />
-            </colgroup>
-            <thead className="bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
-              <tr>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  Статус
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  ID
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  Имена
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  Клас
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  Телефон
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
-                  Действия
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60 bg-card">
-              {groupedSections.map((section, sectionIdx) => (
-                <Fragment key={`section-${section.id}`}>
-                  {/* Group header banner row */}
-                  <tr
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => toggleGroupCollapse(section.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggleGroupCollapse(section.id);
-                      }
-                    }}
-                    aria-expanded={!collapsedGroups.has(section.id)}
-                    className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
-                      sectionIdx > 0 ? "border-t-4 border-t-border" : ""
-                    }`}
-                  >
-                    <td colSpan={COLUMN_COUNT} className="px-3 py-1.5">
-                      {groupHeader(section)}
-                    </td>
-                  </tr>
+        <TooltipProvider>
+          <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-2xs">
+            <table className="min-w-full divide-y divide-border text-sm">
+              <colgroup>
+                <col className="w-28 min-w-[105px]" />
+                <col className="w-16 min-w-[60px]" />
+                <col className="min-w-[180px]" />
+                <col className="w-20 min-w-[65px]" />
+                <col className="w-28 min-w-[105px]" />
+                <col className="w-32 min-w-[120px]" />
+              </colgroup>
+              <thead className="bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
+                <tr>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Статус
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    ID
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Имена
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Клас
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Телефон
+                  </th>
+                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                    Действия
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60 bg-card">
+                {groupedSections.map((section, sectionIdx) => (
+                  <Fragment key={`section-${section.id}`}>
+                    {/* Group header banner row */}
+                    <tr
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleGroupCollapse(section.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleGroupCollapse(section.id);
+                        }
+                      }}
+                      aria-expanded={!collapsedGroups.has(section.id)}
+                      className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                        sectionIdx > 0 ? "border-t-4 border-t-border" : ""
+                      }`}
+                    >
+                      <td colSpan={COLUMN_COUNT} className="px-3 py-1.5">
+                        {groupHeader(section)}
+                      </td>
+                    </tr>
 
-                  {/* Active participant rows */}
-                  {!collapsedGroups.has(section.id)
-                    ? section.activeParticipants.map((p) => {
-                        const row = describeRow(p);
-                        return (
-                          <tr
-                            key={row.regId}
-                            style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
-                            className={`group transition-colors ${row.tone} ${
-                              row.isLeader ? "font-medium" : ""
-                            }`}
-                          >
-                            {/* 1. СТАТУС */}
-                            <td className="px-2.5 py-1.5 whitespace-nowrap">
-                              {boardingToggle(row, "px-2.5 py-1 text-xs")}
-                            </td>
+                    {/* Active participant rows */}
+                    {!collapsedGroups.has(section.id)
+                      ? section.activeParticipants.map((p) => {
+                          const row = describeRow(p);
+                          return (
+                            <tr
+                              key={row.regId}
+                              style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
+                              className={`group transition-colors ${row.tone} ${
+                                row.isLeader ? "font-medium" : ""
+                              }`}
+                            >
+                              {/* 1. СТАТУС */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {boardingToggle(row, "px-2.5 py-1 text-xs")}
+                              </td>
 
-                            {/* 2. ID */}
-                            <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
-                              {p.registration.code}
-                            </td>
+                              {/* 2. ID */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
+                                {p.registration.code}
+                              </td>
 
-                            {/* 3. ИМЕНА */}
-                            <td className="px-2.5 py-1.5 whitespace-normal">
-                              {nameBlock(p, row)}
-                            </td>
+                              {/* 3. ИМЕНА */}
+                              <td className="px-2.5 py-1.5 whitespace-normal">
+                                {nameBlock(p, row)}
+                              </td>
 
-                            {/* 4. КЛАС */}
-                            <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
-                              {p.registration.grade ?? "—"}
-                            </td>
+                              {/* 4. КЛАС */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                                {p.registration.grade ?? "—"}
+                              </td>
 
-                            {/* 5. ТЕЛЕФОН */}
-                            <td className="px-2.5 py-1.5 whitespace-nowrap">
-                              {phoneLink(row)}
-                            </td>
+                              {/* 5. ТЕЛЕФОН */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {phoneLink(row)}
+                              </td>
 
-                            {/* 6. ДЕЙСТВИЯ */}
-                            <td className="px-2.5 py-1.5 whitespace-nowrap">
-                              {actions(p, row, "xs")}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    : null}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                              {/* 6. ДЕЙСТВИЯ */}
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {actions(p, row, "icons")}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      : null}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </TooltipProvider>
       )}
 
       {/* Confirm Boarded Substitution Dialog */}
