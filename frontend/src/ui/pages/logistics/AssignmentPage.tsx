@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -15,8 +16,15 @@ import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/ui/components/ui/tooltip";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
@@ -89,6 +97,8 @@ export function AssignmentPage() {
       else next.delete(id);
       return next;
     });
+
+  const { sheets: participantSheets, openCard } = useParticipantActionsColumn(eventId);
 
   const columns: ColumnDef<OperationalParticipantDto>[] = [
     {
@@ -166,6 +176,28 @@ export function AssignmentPage() {
             </option>
           ))}
         </select>
+      ),
+    },
+    {
+      id: "actions",
+      header: "ДЕЙСТВИЯ",
+      size: 80,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Детайли"
+              onClick={() => openCard(row.original)}
+            >
+              <Eye />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Детайли</TooltipContent>
+        </Tooltip>
       ),
     },
   ];
@@ -267,12 +299,15 @@ export function AssignmentPage() {
         </div>
       ) : null}
 
-      <OpsTable
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.registration.id}
-        rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
-      />
+      <TooltipProvider>
+        <OpsTable
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.registration.id}
+          rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
+        />
+      </TooltipProvider>
+      {participantSheets}
     </div>
   );
 }
