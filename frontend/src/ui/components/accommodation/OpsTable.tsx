@@ -449,6 +449,28 @@ export function OpsTable<T>({
     scrollMargin: cardListElement.current?.offsetTop ?? 0,
   });
 
+  // The group heading kept under the header: the last one scrolled past, and
+  // how far the next one has pushed it up. Offsets are measured from the top
+  // of the body, which the sticky header's own height cancels out of.
+  const [scrollTop, setScrollTop] = useState(0);
+  const pinned = (() => {
+    if (!groups || isMobile) return null;
+    const measured = virtualizer.measurementsCache;
+    let found = -1;
+    for (let i = 0; i < items.length; i++) {
+      const start = measured[i]?.start;
+      if (start === undefined || start >= scrollTop) break;
+      if (items[i]!.kind === "group") found = i;
+    }
+    const item = items[found];
+    if (item?.kind !== "group") return null;
+    let next = found + 1;
+    while (next < items.length && items[next]!.kind !== "group") next++;
+    const nextStart = measured[next]?.start ?? Infinity;
+    const height = measured[found]?.size ?? GROUP_ROW_HEIGHT;
+    return { item, push: Math.min(0, nextStart - (scrollTop + height)) };
+  })();
+
   const gridTemplateColumns = columns.map((c) => widthTrack(c.size)).join(" ");
   const minWidth = minTableWidth(columns);
   // Where the frozen column ends, so the divider shadow can be drawn there.
@@ -569,6 +591,9 @@ export function OpsTable<T>({
           tabIndex={0}
           role="group"
           aria-label="Таблица с данни — превъртете хоризонтално за още колони"
+          onScroll={
+            groups ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined
+          }
           className="max-h-[70vh] overflow-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
         >
           {/* `+ 1` counts the header row, which carries aria-rowindex={1} and so
@@ -579,10 +604,11 @@ export function OpsTable<T>({
             className="w-full text-sm"
             style={{ minWidth }}
           >
+            <div className="sticky top-0 z-10">
             <div
               role="row"
               aria-rowindex={1}
-              className="sticky top-0 z-10 grid bg-muted"
+              className="relative z-10 grid bg-muted"
               style={{ gridTemplateColumns }}
             >
               {headerGroup?.headers.map((header, i) => {
@@ -633,6 +659,19 @@ export function OpsTable<T>({
                   </div>
                 );
               })}
+            </div>
+            {/* The heading of the group being scrolled through stays under
+                the header, pushed up by the next heading as it arrives. */}
+            {pinned ? (
+              <div
+                className="absolute inset-x-0 top-full border-b border-border bg-muted shadow-sm"
+                style={{ transform: `translateY(${pinned.push}px)` }}
+              >
+                <div className="flex w-fit flex-wrap items-center gap-2 px-3 py-2 text-xs sm:sticky sm:left-0">
+                  {groupHeading(pinned.item)}
+                </div>
+              </div>
+            ) : null}
             </div>
             <div
               style={{
