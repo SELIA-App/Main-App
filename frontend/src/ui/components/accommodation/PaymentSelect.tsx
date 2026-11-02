@@ -1,10 +1,20 @@
 import { useSetPayment } from "@/application/accommodation";
 import type { PaymentField, PaymentStatus } from "@/core/entities/accommodation";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
+import {
   PAYMENT_STATUS_LABELS,
   PAYMENT_UNSET_LABEL,
   paymentStatusesFor,
 } from "./labels";
+
+/** The item for "no status" — a Select item cannot have an empty value. */
+const UNSET = "unset";
 
 /**
  * One participant's payment-status dropdown for ONE field — extracted from
@@ -17,7 +27,7 @@ import {
  *   this control can never clobber the sibling payment field on the same row
  *   (the hotel desk and the coach conductor own different fields and must
  *   not race each other; see `useSetPayment`'s doc in
- *   `application/accommodation.ts`). The empty option sends `null` (clears
+ *   `application/accommodation.ts`). The "no status" item sends `null` (clears
  *   the field), never an omitted key.
  * - **Pending state**: owns its own `useSetPayment` mutation instance rather
  *   than sharing one hoisted to the page. Each call site previously had to
@@ -55,23 +65,27 @@ export function PaymentSelect({
   const options = paymentStatusesFor(field);
   if (value !== null && !options.includes(value)) options.push(value);
   return (
-    <select
-      className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-      value={value ?? ""}
+    <Select
+      value={value ?? UNSET}
       disabled={scopeDisabled || setPayment.isPending}
-      onChange={(e) => {
+      onValueChange={(next) => {
         setPayment.mutate({
           registrationId,
-          [field]: (e.target.value || null) as PaymentStatus | null,
+          [field]: next === UNSET ? null : (next as PaymentStatus),
         });
       }}
     >
-      <option value="">{PAYMENT_UNSET_LABEL}</option>
-      {options.map((p) => (
-        <option key={p} value={p}>
-          {PAYMENT_STATUS_LABELS[p]}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger size="sm" className="w-full bg-background">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={UNSET}>{PAYMENT_UNSET_LABEL}</SelectItem>
+        {options.map((p) => (
+          <SelectItem key={p} value={p}>
+            {PAYMENT_STATUS_LABELS[p]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
