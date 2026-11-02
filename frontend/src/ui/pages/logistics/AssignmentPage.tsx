@@ -177,14 +177,18 @@ export function AssignmentPage() {
     {
       header: "МАРШРУТ",
       accessorFn: (r) => r.registration.transportationType,
+      // The header and its sort arrow on one line.
+      size: 115,
       cell: ({ row }) => {
         const type = row.original.registration.transportationType;
         return type && type !== "personal" ? TRANSPORT_ROUTE_LABELS[type] : "—";
       },
     },
     {
-      header: "ИЗБОР ПРИ РЕГИСТРАЦИЯ",
+      // What they picked on the registration form.
+      header: "ИЗБОР",
       accessorFn: answersOf,
+      size: 130,
       cell: ({ getValue }) => getValue<string | null>() ?? "—",
     },
     {
