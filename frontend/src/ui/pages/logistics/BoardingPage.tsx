@@ -394,14 +394,16 @@ export function BoardingPage() {
         : [view, ...edit, ...substitute];
     if (layout === "card") {
       return (
-        <div className="grid auto-cols-fr grid-flow-col gap-2">
+        // Even widths while they fit on one line; on a narrow phone the
+        // last ones wrap and stretch to fill their own line.
+        <div className="flex flex-wrap gap-2">
           {items.map((item) => (
             <Button
               key={item.label}
               type="button"
               variant="outline"
               size="sm"
-              className="w-full"
+              className="flex-1 basis-24"
               onClick={item.onClick}
             >
               {item.icon} {item.label}

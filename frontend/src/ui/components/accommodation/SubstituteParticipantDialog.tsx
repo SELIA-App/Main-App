@@ -312,9 +312,10 @@ export function SubstituteParticipantDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ArrowLeftRight className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          <DialogHeader className="text-left">
+            {/* `pr-6` keeps the title clear of the close button. */}
+            <DialogTitle className="flex items-start gap-2 pr-6 leading-snug">
+              <ArrowLeftRight className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
               Замяна на участник на терен
             </DialogTitle>
             <DialogDescription>
@@ -336,7 +337,7 @@ export function SubstituteParticipantDialog({
             <div className="font-semibold text-amber-900 dark:text-amber-200">
               Отсъстващ ученик:
             </div>
-            <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground">
+            <div className="grid grid-cols-1 gap-x-2 gap-y-1 text-muted-foreground sm:grid-cols-2">
               <div>
                 Име: <strong className="text-foreground">{originalName}</strong>
               </div>
