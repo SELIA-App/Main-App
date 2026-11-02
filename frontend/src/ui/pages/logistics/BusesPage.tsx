@@ -127,12 +127,18 @@ export function BusesPage() {
                     {bus.capacity ? ` / ${bus.capacity}` : ""}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {[
-                      bus.departurePoint,
-                      bus.departsAt ? formatDateTime(bus.departsAt) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "—"}
+                    {bus.departurePoint || bus.departsAt ? (
+                      <>
+                        {bus.departurePoint ? (
+                          <span className="block">{bus.departurePoint}</span>
+                        ) : null}
+                        {bus.departsAt ? (
+                          <span className="block">{formatDateTime(bus.departsAt)}</span>
+                        ) : null}
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </TableCell>
                   <TableCell>
                     {bus.escortSubjects.length ? (
