@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Eye } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -17,6 +17,7 @@ import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
+import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
@@ -31,6 +32,17 @@ import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filt
 
 /** The `<select>` value for "no coach". */
 const NO_COACH = "none";
+
+/** How the travellers are split into tables; `missing` names the rest. */
+const GROUP_BY = {
+  route: { label: "Маршрут", missing: "Без маршрут" },
+  choice: { label: "Избор при регистрация", missing: "Без избор" },
+  school: { label: "Училище", missing: "Без училище" },
+  none: { label: "Без групиране", missing: "" },
+} as const;
+type GroupBy = keyof typeof GROUP_BY;
+
+const bgCollator = new Intl.Collator("bg");
 
 const selectClass =
   "rounded-md border border-input bg-background px-2 py-2 text-sm";
@@ -52,6 +64,8 @@ export function AssignmentPage() {
   const [withoutCoach, setWithoutCoach] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [target, setTarget] = useState("");
+  const [groupBy, setGroupBy] = useState<GroupBy>("route");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   const travelling = useMemo(
     () =>
@@ -100,17 +114,28 @@ export function AssignmentPage() {
 
   const { sheets: participantSheets, openCard } = useParticipantActionsColumn(eventId);
 
-  const columns: ColumnDef<OperationalParticipantDto>[] = [
+  // Columns for one group's table; its select-all covers just that group.
+  const columnsFor = (
+    groupRows: OperationalParticipantDto[],
+  ): ColumnDef<OperationalParticipantDto>[] => [
     {
       id: "select",
       header: () => (
         <Checkbox
           aria-label="Избери всички"
-          checked={rows.length > 0 && rows.every((r) => selected.has(r.registration.id))}
+          checked={
+            groupRows.length > 0 &&
+            groupRows.every((r) => selected.has(r.registration.id))
+          }
           onCheckedChange={(checked) =>
-            setSelected(
-              checked ? new Set(rows.map((r) => r.registration.id)) : new Set(),
-            )
+            setSelected((prev) => {
+              const next = new Set(prev);
+              for (const r of groupRows) {
+                if (checked) next.add(r.registration.id);
+                else next.delete(r.registration.id);
+              }
+              return next;
+            })
           }
         />
       ),
@@ -202,6 +227,52 @@ export function AssignmentPage() {
     },
   ];
 
+  // The tables shown under the chosen grouping.
+  const sections = (() => {
+    const keyOf = (r: OperationalParticipantDto): string | null => {
+      const type = r.registration.transportationType;
+      const route = type && type !== "personal" ? TRANSPORT_ROUTE_LABELS[type] : null;
+      switch (groupBy) {
+        case "route":
+          return route;
+        case "choice": {
+          const answer = answersOf(r);
+          return answer ? `${route ?? "—"} · ${answer}` : null;
+        }
+        case "school":
+          return r.school
+            ? [r.school.name, r.school.settlement].filter(Boolean).join(", ")
+            : null;
+        case "none":
+          return "";
+      }
+    };
+    const map = new Map<string | null, OperationalParticipantDto[]>();
+    for (const r of rows) {
+      const key = keyOf(r);
+      map.set(key, [...(map.get(key) ?? []), r]);
+    }
+    // Named groups alphabetically, the ungrouped ones last.
+    return [...map.entries()]
+      .toSorted(([a], [b]) =>
+        a === null ? 1 : b === null ? -1 : bgCollator.compare(a, b),
+      )
+      .map(([key, groupRows]) => ({
+        id: key ?? "__none",
+        name: key ?? GROUP_BY[groupBy].missing,
+        rows: groupRows,
+        unassigned: groupRows.filter((r) => !r.bus).length,
+      }));
+  })();
+
+  const toggleGroup = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   if (view.isLoading || buses.isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
@@ -265,6 +336,23 @@ export function AssignmentPage() {
           ))}
         </select>
         <label className="flex items-center gap-2 text-sm">
+          Групиране:
+          <select
+            className={selectClass}
+            value={groupBy}
+            onChange={(e) => {
+              setGroupBy(e.target.value as GroupBy);
+              setCollapsed(new Set());
+            }}
+          >
+            {(Object.keys(GROUP_BY) as GroupBy[]).map((key) => (
+              <option key={key} value={key}>
+                {GROUP_BY[key].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={withoutCoach}
             onCheckedChange={(checked) => setWithoutCoach(Boolean(checked))}
@@ -300,12 +388,48 @@ export function AssignmentPage() {
       ) : null}
 
       <TooltipProvider>
-        <OpsTable
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.registration.id}
-          rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
-        />
+        {groupBy === "none" || rows.length === 0 ? (
+          <OpsTable
+            columns={columnsFor(rows)}
+            rows={rows}
+            rowKey={(r) => r.registration.id}
+            rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
+          />
+        ) : (
+          <div className="space-y-4">
+            {sections.map((section) => (
+              <section key={section.id} className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(section.id)}
+                  aria-expanded={!collapsed.has(section.id)}
+                  className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/70 px-3 py-2 text-left text-sm font-semibold"
+                >
+                  {collapsed.has(section.id) ? (
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                  <span>{section.name}</span>
+                  <Badge variant="neutral">{section.rows.length}</Badge>
+                  {section.unassigned > 0 ? (
+                    <Badge variant="destructive-outline">
+                      {section.unassigned} без автобус
+                    </Badge>
+                  ) : null}
+                </button>
+                {collapsed.has(section.id) ? null : (
+                  <OpsTable
+                    columns={columnsFor(section.rows)}
+                    rows={section.rows}
+                    rowKey={(r) => r.registration.id}
+                    rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
+                  />
+                )}
+              </section>
+            ))}
+          </div>
+        )}
       </TooltipProvider>
       {participantSheets}
     </div>
