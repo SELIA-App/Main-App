@@ -315,7 +315,14 @@ export function BoardingPage() {
     </button>
   );
 
-  const nameBlock = (p: OperationalParticipantDto, row: RowInfo) => (
+  const roleBadge = (row: RowInfo) => (
+    <span className="rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-500/40">
+      {PARTICIPATION_ROLE_LABELS[row.role] ?? "Ръководител"}
+    </span>
+  );
+
+  // `withRole: false` on the phone cards, which show the role under the ID.
+  const nameBlock = (p: OperationalParticipantDto, row: RowInfo, withRole = true) => (
     <div className="flex flex-col min-w-0 max-w-full">
       {row.isSubstituted && (
         <span className="text-muted-foreground line-through text-xs font-normal">
@@ -324,11 +331,7 @@ export function BoardingPage() {
       )}
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="font-semibold text-foreground text-sm">{row.newName}</span>
-        {row.isLeader && (
-          <span className="rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-500/40">
-            {PARTICIPATION_ROLE_LABELS[row.role] ?? "Ръководител"}
-          </span>
-        )}
+        {withRole && row.isLeader && roleBadge(row)}
       </div>
       {p.bus?.name && (
         <span className="text-[11px] text-muted-foreground font-normal">
@@ -636,15 +639,20 @@ export function BoardingPage() {
                         className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          {nameBlock(p, row)}
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {p.registration.code}
-                          </span>
+                          {nameBlock(p, row, false)}
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {p.registration.code}
+                            </span>
+                            {row.isLeader && roleBadge(row)}
+                          </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                          <span className="text-muted-foreground">
-                            Клас: {p.registration.grade ?? "—"}
-                          </span>
+                          {row.isLeader ? null : (
+                            <span className="text-muted-foreground">
+                              Клас: {p.registration.grade ?? "—"}
+                            </span>
+                          )}
                           {phoneLink(row)}
                         </div>
                         {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
