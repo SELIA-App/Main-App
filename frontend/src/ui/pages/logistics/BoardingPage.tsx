@@ -48,7 +48,7 @@ import {
   Phone,
   Users,
 } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
 
 interface BusGroupSection {
@@ -682,32 +682,37 @@ export function BoardingPage() {
               </colgroup>
               <thead className="sticky top-0 z-10 bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
                 <tr>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Статус
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Плащане транспорт
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     ID
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Имена
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Клас
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Телефон
                   </th>
-                  <th scope="col" className="px-2.5 py-2.5 text-left whitespace-nowrap">
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Действия
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60 bg-card">
                 {groupedSections.map((section, sectionIdx) => (
-                  <Fragment key={`section-${section.id}`}>
+                  // A tbody per group: its sticky heading stays under the
+                  // header only while the group scrolls past, so the next
+                  // group's heading pushes it out.
+                  <tbody
+                    key={`section-${section.id}`}
+                    className="divide-y divide-border/60 bg-card"
+                  >
                     {/* Group header banner row */}
                     <tr
                       role="button"
@@ -723,7 +728,10 @@ export function BoardingPage() {
                       className={`bg-muted/70 hover:bg-muted text-foreground font-semibold text-xs border-y border-border cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${sectionIdx > 0 ? "border-t-4 border-t-border" : ""
                         }`}
                     >
-                      <td colSpan={COLUMN_COUNT} className="px-3 py-1.5">
+                      <td
+                        colSpan={COLUMN_COUNT}
+                        className="sticky top-10 z-[5] bg-muted px-3 py-1.5 shadow-[0_1px_0_var(--border)]"
+                      >
                         {groupHeader(section)}
                       </td>
                     </tr>
@@ -777,9 +785,8 @@ export function BoardingPage() {
                         );
                       })
                       : null}
-                  </Fragment>
+                  </tbody>
                 ))}
-              </tbody>
             </table>
           </div>
         </TooltipProvider>
