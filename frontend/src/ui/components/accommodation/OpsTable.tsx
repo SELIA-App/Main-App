@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -7,9 +7,15 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import type { ColumnDef, SortingState, Table } from "@tanstack/react-table";
+import type { ColumnDef, Row, SortingState, Table } from "@tanstack/react-table";
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 
 /**
  * Module augmentation (not a cast) for the one bit of per-column config this
@@ -51,7 +57,30 @@ interface OpsTableProps<T> {
    * heading, it does not reorder anything.
    */
   primaryColumnId?: string;
+  /**
+   * Splits the rows into collapsible groups shown inside the table, each
+   * under its own heading row. Rows keep the table's sort within a group.
+   */
+  groups?: OpsTableGroups<T>;
 }
+
+export interface OpsTableGroups<T> {
+  /** The group a row belongs to. */
+  keyOf: (row: T) => string;
+  /** Every group key, in display order. */
+  order: string[];
+  /** The heading's label. */
+  label: (key: string) => ReactNode;
+  /** Shown beside the label, outside the collapse toggle (counts, a checkbox). */
+  extra?: (key: string, rows: T[]) => ReactNode;
+}
+
+/** A virtualized line: a group heading or a data row. */
+type Item<T> =
+  | { kind: "group"; key: string; rows: T[] }
+  | { kind: "row"; row: Row<T> };
+
+const GROUP_ROW_HEIGHT = 40;
 
 const ROW_HEIGHT = 56;
 
@@ -311,6 +340,7 @@ export function OpsTable<T>({
   rowTint,
   emptyLabel = "Няма резултати",
   primaryColumnId,
+  groups,
 }: OpsTableProps<T>) {
   const scrollElement = useRef<HTMLDivElement | null>(null);
   const cardListElement = useRef<HTMLDivElement | null>(null);
@@ -329,19 +359,71 @@ export function OpsTable<T>({
   });
 
   const tableRows = table.getRowModel().rows;
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleGroup = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  // The sorted rows, each group's under its heading (a collapsed group keeps
+  // only the heading).
+  const items: Item<T>[] = (() => {
+    if (!groups) return tableRows.map((row) => ({ kind: "row", row }) as const);
+    const byGroup = new Map<string, Row<T>[]>();
+    for (const row of tableRows) {
+      const key = groups.keyOf(row.original);
+      byGroup.set(key, [...(byGroup.get(key) ?? []), row]);
+    }
+    return groups.order.flatMap((key): Item<T>[] => {
+      const rowsOf = byGroup.get(key);
+      if (!rowsOf) return [];
+      const heading: Item<T> = { kind: "group", key, rows: rowsOf.map((r) => r.original) };
+      return collapsed.has(key)
+        ? [heading]
+        : [heading, ...rowsOf.map((row) => ({ kind: "row", row }) as const)];
+    });
+  })();
+
   /**
    * Measured heights are cached per row, not per position. Rows vary in
    * height (two-line cells), and keyed by index a sort kept each position's
    * old height: a reused row element doesn't resize, so it was never
    * re-measured, and taller rows overlapped the next one's border.
    */
-  const getItemKey = (index: number) => tableRows[index]?.id ?? index;
+  const getItemKey = (index: number) => {
+    const item = items[index];
+    if (!item) return index;
+    return item.kind === "group" ? `group:${item.key}` : item.row.id;
+  };
+
+  const groupHeading = (item: Extract<Item<T>, { kind: "group" }>) => (
+    <>
+      <button
+        type="button"
+        onClick={() => toggleGroup(item.key)}
+        aria-expanded={!collapsed.has(item.key)}
+        className="inline-flex items-center gap-1.5 text-left font-semibold"
+      >
+        {collapsed.has(item.key) ? (
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+        )}
+        {groups?.label(item.key)}
+      </button>
+      {groups?.extra?.(item.key, item.rows)}
+    </>
+  );
 
   const virtualizer = useVirtualizer({
-    count: tableRows.length,
+    count: items.length,
     getScrollElement: () => scrollElement.current,
     getItemKey,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: (index) =>
+      items[index]?.kind === "group" ? GROUP_ROW_HEIGHT : ROW_HEIGHT,
     overscan: 12,
   });
 
@@ -357,10 +439,12 @@ export function OpsTable<T>({
    * height of everything above the table.
    */
   const cardVirtualizer = useWindowVirtualizer({
-    count: tableRows.length,
+    count: items.length,
     getItemKey,
-    estimateSize: () =>
-      CARD_CHROME + Math.max(0, columns.length - 1) * CARD_FIELD_HEIGHT,
+    estimateSize: (index) =>
+      items[index]?.kind === "group"
+        ? GROUP_ROW_HEIGHT + 12
+        : CARD_CHROME + Math.max(0, columns.length - 1) * CARD_FIELD_HEIGHT,
     overscan: 4,
     scrollMargin: cardListElement.current?.offsetTop ?? 0,
   });
@@ -399,7 +483,25 @@ export function OpsTable<T>({
           style={{ height: `${cardVirtualizer.getTotalSize()}px` }}
         >
           {cardVirtualizer.getVirtualItems().map((v) => {
-            const row = tableRows[v.index];
+            const item = items[v.index]!;
+            if (item.kind === "group") {
+              return (
+                <div
+                  key={`group:${item.key}`}
+                  data-index={v.index}
+                  ref={cardVirtualizer.measureElement}
+                  className="absolute top-0 left-0 w-full pb-3"
+                  style={{
+                    transform: `translateY(${v.start - cardVirtualizer.options.scrollMargin}px)`,
+                  }}
+                >
+                  <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/70 px-3 py-2 text-sm">
+                    {groupHeading(item)}
+                  </div>
+                </div>
+              );
+            }
+            const row = item.row;
             const cells = row.getVisibleCells();
             const primary = cells[primaryIndex];
             return (
@@ -473,7 +575,7 @@ export function OpsTable<T>({
             participates in the same index sequence as the data rows below. */}
           <div
             role="table"
-            aria-rowcount={rows.length + 1}
+            aria-rowcount={items.length + 1}
             className="w-full text-sm"
             style={{ minWidth }}
           >
@@ -539,7 +641,31 @@ export function OpsTable<T>({
               }}
             >
               {virtualizer.getVirtualItems().map((v) => {
-                const row = tableRows[v.index];
+                const item = items[v.index]!;
+                if (item.kind === "group") {
+                  return (
+                    <div
+                      role="row"
+                      key={`group:${item.key}`}
+                      data-index={v.index}
+                      ref={virtualizer.measureElement}
+                      aria-rowindex={v.index + 2}
+                      className="absolute left-0 w-full border-b border-border bg-muted/70"
+                      style={{ transform: `translateY(${v.start}px)` }}
+                    >
+                      {/* Sticks left so the heading stays in view while the
+                          columns scroll sideways. */}
+                      <div
+                        role="cell"
+                        aria-colspan={columns.length}
+                        className="flex w-fit flex-wrap items-center gap-2 px-3 py-2 text-xs sm:sticky sm:left-0"
+                      >
+                        {groupHeading(item)}
+                      </div>
+                    </div>
+                  );
+                }
+                const row = item.row;
                 const tint = rowTint?.(row.original) ?? "";
                 return (
                   <div
