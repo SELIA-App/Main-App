@@ -354,6 +354,8 @@ export function InBusPage() {
           type="button"
           variant="secondary"
           size="sm"
+          // A CSV is no use on a phone; the cards switch on at the same width.
+          className="hidden md:inline-flex"
           onClick={() =>
             downloadCsv(
               "in-bus-payments.csv",
