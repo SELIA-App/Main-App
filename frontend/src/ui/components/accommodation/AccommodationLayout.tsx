@@ -283,11 +283,10 @@ export function AccommodationLayout() {
           },
         ] satisfies NavEntry[])
       : []),
-    // GET /events/:eventId/accommodation/board is `accommodation:admin` only —
-    // admin, not `accommodation:rooms` (accommodation-routes.ts). Gating
-    // on `canManageRooms` here would hide the link from the admin account that
-    // can actually use it and show it to the hotel desk account that would 403.
-    ...(canManageAccommodation(p)
+    // GET /events/:eventId/accommodation/board is
+    // requireAnyScope("accommodation:rooms", "accommodation:admin")
+    // (accommodation-routes.ts), as is every change made on it.
+    ...(canManageRooms(p)
       ? ([
           {
             kind: "link",

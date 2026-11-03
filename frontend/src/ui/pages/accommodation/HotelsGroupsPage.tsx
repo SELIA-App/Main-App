@@ -1,7 +1,6 @@
 import { useMemo, useState, type ComponentProps } from "react";
 import {
   useBoard,
-  useEventHotels,
   useMovePlacement,
   useOperationalParticipants,
   useUnplaceGroup,
@@ -12,7 +11,7 @@ import type {
   HotelBoardDto,
   OperationalParticipantDto,
 } from "@/core/entities/accommodation";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
+import { canMoveTravelGroup } from "@/ui/components/accommodation/scopes";
 import { roleLabel } from "@/ui/components/accommodation/labels";
 import { ParticipantChip } from "@/ui/components/accommodation/ParticipantChip";
 import { MoveParticipantDialog } from "@/ui/components/accommodation/MoveParticipantDialog";
@@ -95,25 +94,21 @@ const NO_HOTEL_COLUMN = "Без настаняване";
  *
  * Unlike the module's row-oriented screens, this one is a board: the layout
  * itself carries no per-row facts, so every displayed fact is joined in here
- * from two other sources (Task 1 correction — see the brief's callout):
- * - Hotel display names come from `useEventHotels`, matched by the join row's
- *   own id (`HotelBoardDto.eventHotelId` and `EventHotelSummary.id` are the
- *   same underlying `event_hotels` row — confirmed in
- *   `backend/src/app/accommodation/travelGroupFns.ts`'s `listHotelGroupsFn`,
- *   which builds the board directly off `eventHotelRepository.listByEvent`
- *   and sets `eventHotelId: eventHotel.id`). Matching on that id, not on the
- *   catalog `hotelId`, is what's actually unambiguous if an event ever has
- *   more than one row for the same physical hotel.
- * - Everything about a member (name, phone, room, `willAttend`) comes from
- *   `useOperationalParticipants`, joined by `registrationId`.
+ * from the participants projection (Task 1 correction — see the brief's
+ * callout): everything about a member (name, phone, room, `willAttend`) comes
+ * from `useOperationalParticipants`, joined by `registrationId`.
  *
- * The move menu's hotel targets come from `useEventHotels`, not from the
- * board's own hotel list, so only real event hotels are offered. A placed
+ * Hotel names and the move menu's hotel targets come from the board itself:
+ * `listHotelGroupsFn` builds one column per `event_hotels` row, empty ones
+ * included, and names it from the catalog — so only real event hotels are
+ * offered, and the hotel desk (which cannot read the admin-only hotel lists
+ * behind `useEventHotels`) sees the same hotels as the admin. A placed
  * group's menu also offers `Без настаняване`, which takes it out of its hotel
  * (`useUnplaceGroup`) rather than moving it.
  *
- * Scope: accommodation:admin, both for viewing the board and for moving a
- * group — the move control is gated on the same predicate for that reason.
+ * Scope: accommodation:rooms or accommodation:admin, both for viewing the
+ * board and for every change on it — the controls are gated on the same
+ * predicate for that reason.
  *
  * Spec §4.3 requires a column per hotel PLUS `Без настаняване` — the backend's
  * `board` (`GET .../accommodation/board`) is built strictly from PLACED
@@ -128,7 +123,6 @@ const NO_HOTEL_COLUMN = "Без настаняване";
 export function HotelsGroupsPage() {
   const { eventId } = useOperationalEvent();
   const board = useBoard(eventId);
-  const eventHotels = useEventHotels(eventId);
   const participants = useOperationalParticipants(eventId);
   const me = useMe();
   const move = useMovePlacement(eventId);
@@ -138,18 +132,12 @@ export function HotelsGroupsPage() {
   const [movingRow, setMovingRow] = useState<OperationalParticipantDto | null>(
     null,
   );
-  const mayMove = canManageAccommodation(me.data);
+  const mayMove = canMoveTravelGroup(me.data);
   const participantSheets = useParticipantSheets(eventId);
   const chipActions: ChipActions = participantSheets.mayManage
     ? { onView: participantSheets.view, onEdit: participantSheets.edit }
     : undefined;
   const onMoveParticipant = mayMove ? setMovingRow : undefined;
-
-  const hotelNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const h of eventHotels.data ?? []) map.set(h.id, h.name);
-    return map;
-  }, [eventHotels.data]);
 
   const participantByRegistrationId = useMemo(() => {
     const map = new Map<string, OperationalParticipantDto>();
@@ -195,15 +183,15 @@ export function HotelsGroupsPage() {
     return { groups, noGroup };
   }, [participants.data]);
 
-  if (board.isLoading || eventHotels.isLoading || participants.isLoading) {
+  if (board.isLoading || participants.isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
 
   const hotels = board.data ?? [];
-  // Real hotels only, and shaped down to just what the move menu needs — see
-  // this component's doc comment for why this list, not `board`, backs it.
-  const moveTargets: MoveTarget[] = (eventHotels.data ?? []).map((h) => ({
-    id: h.id,
+  // Shaped down to just what the move menu needs — see this component's doc
+  // comment for why the board's own hotel list can back it.
+  const moveTargets: MoveTarget[] = hotels.map((h) => ({
+    id: h.eventHotelId,
     name: h.name,
   }));
 
@@ -216,7 +204,7 @@ export function HotelsGroupsPage() {
           <HotelColumn
             key={h.eventHotelId}
             hotel={h}
-            hotelName={hotelNameById.get(h.eventHotelId) ?? h.hotelId}
+            hotelName={h.name}
             moveTargets={moveTargets}
             participantByRegistrationId={participantByRegistrationId}
             mayMove={mayMove}

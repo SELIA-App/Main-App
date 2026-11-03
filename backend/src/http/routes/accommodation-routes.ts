@@ -596,7 +596,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Move a participant into a specific travel group",
           description:
-            "Requires `accommodation:admin`. Send `travelGroupId: null` to " +
+            "Requires `accommodation:rooms` or `accommodation:admin`. Send `travelGroupId: null` to " +
             "drop the override and fall back to the derived (school-based) group. " +
             "A room outside the new group's hotel is released, and a subgroup " +
             "left empty is deleted.",
@@ -613,7 +613,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Registration or travel group"),
           },
         }),
-        requireScopes("accommodation:admin"),
+        requireAnyScope("accommodation:rooms", "accommodation:admin"),
         validateJson(assignTravelGroupBodySchema, "Невалидно разпределение на група"),
         async (c) => {
           // Multi-write: the override and any room it invalidates.
@@ -638,7 +638,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Split members off a travel group into a subgroup",
           description:
-            "Requires `accommodation:admin`. Creates a subgroup named " +
+            "Requires `accommodation:rooms` or `accommodation:admin`. Creates a subgroup named " +
             "after the source (`<name> (2)`, `(3)`, …) and moves the given members " +
             "into it. It is placed in the source group's hotel unless " +
             "`eventHotelId` is given (`null` = no hotel); members lose a room " +
@@ -657,7 +657,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Travel group or hotel"),
           },
         }),
-        requireScopes("accommodation:admin"),
+        requireAnyScope("accommodation:rooms", "accommodation:admin"),
         validateJson(splitTravelGroupBodySchema, "Невалидно разделяне на група"),
         async (c) => {
           const body = c.req.valid("json");
@@ -686,7 +686,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Hotels with their placed groups and rooms",
           description:
-            "Requires `accommodation:admin`. Backs the admin " +
+            "Requires `accommodation:rooms` or `accommodation:admin`. Backs the " +
             "'hotels & groups' board.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
@@ -696,7 +696,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
           },
         }),
-        requireScopes("accommodation:admin"),
+        requireAnyScope("accommodation:rooms", "accommodation:admin"),
         async (c) =>
           c.json({
             board: await listHotelGroupsFn(
@@ -917,7 +917,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodation],
           summary: "Take a group out of its hotel",
           description:
-            "Requires `accommodation:admin`. Moves the group to the " +
+            "Requires `accommodation:rooms` or `accommodation:admin`. Moves the group to the " +
             "board's `Без настаняване` column: the placement is removed and the " +
             "members' room assignments are cleared. Nothing is pinned, so a later " +
             "placement run may place the group again. No-op for an unplaced group.",
@@ -933,7 +933,7 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Travel group"),
           },
         }),
-        requireScopes("accommodation:admin"),
+        requireAnyScope("accommodation:rooms", "accommodation:admin"),
         async (c) => {
           // Read-then-write across two tables (rooms cleared + placement removed).
           await dependencies.unitOfWork.run((scope) =>

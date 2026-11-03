@@ -115,8 +115,11 @@ export const canAddParticipant = canEditRegistrations;
 export const canMarkNewParticipantArrived = canManageArrivals;
 
 /**
- * `PATCH /events/:eventId/accommodation/placements/:travelGroupId` — moving a
- * travel group to another hotel is `accommodation:rooms|admin`.
+ * The `Хотели и групи` board's changes — moving a travel group to another hotel
+ * (`PATCH …/accommodation/placements/:travelGroupId`), taking it out of its
+ * hotel (`DELETE` there), splitting it (`POST …/travel-groups/:id/split`) and
+ * moving one participant (`PATCH …/participants/:registrationId/travel-group`)
+ * — are all `accommodation:rooms|admin`.
  */
 export const canMoveTravelGroup = canManageRooms;
 

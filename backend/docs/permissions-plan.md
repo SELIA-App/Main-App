@@ -113,9 +113,9 @@ authenticated principal".
 |---|---|---|
 | `/hotels/**` (global catalog) | `manage:accommodation` | `system:admin`; `GET /hotels` also `accommodation:admin` (to pick catalog hotels for an event) |
 | `/events/:eventId/hotels/**` (incl. `copy-from`) | `manage:accommodation` | `accommodation:admin` |
-| travel groups, `/accommodation/board`, placement preview/runs/commit/discard, `DELETE /accommodation/placements/**` | `manage:accommodation` | `accommodation:admin` |
-| `PATCH …/accommodation/placements/:travelGroupId` (move a group to another hotel) | `manage:accommodation` | `accommodation:rooms\|admin` (legacy hotel desk) |
-| `GET …/hotels/:eventHotelId/board`, `GET …/rooms` | `rooms` \| `accommodation` | `accommodation:rooms\|admin` |
+| `GET …/travel-groups`, placement preview/runs/commit/discard | `manage:accommodation` | `accommodation:admin` |
+| `PATCH`/`DELETE …/accommodation/placements/:travelGroupId` (move a group to another hotel / out of it), `POST …/travel-groups/:travelGroupId/split`, `PATCH …/participants/:registrationId/travel-group` | `manage:accommodation` | `accommodation:rooms\|admin` (legacy hotel desk) |
+| `GET …/accommodation/board`, `GET …/hotels/:eventHotelId/board`, `GET …/rooms` | `rooms` \| `accommodation` | `accommodation:rooms\|admin` |
 | `POST …/rooms`, `PATCH/DELETE /rooms/:id`, `PUT /rooms/:id/occupants` | `manage:accommodation:rooms` only | `accommodation:rooms\|admin` (module admin now included) |
 | `GET /events/:eventId/accommodation/participants` | all five ops scopes | **Removed** — folded into `GET /events/:eventId/participants` |
 | `POST …/arrival`, `POST …/badge` | `manage:arrivals` | `accommodation:arrivals\|admin` |

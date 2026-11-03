@@ -643,7 +643,7 @@ export function useSetPayment(eventId: string) {
   });
 }
 
-/** All hotels' board for `Хотели и групи` (admin scope: accommodation:admin). */
+/** All hotels' board for `Хотели и групи` (accommodation:rooms|admin). */
 export function useBoard(eventId: string) {
   return useQuery({
     queryKey: qk.accommodationBoard(eventId),
