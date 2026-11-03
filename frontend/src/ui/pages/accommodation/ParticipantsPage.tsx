@@ -113,6 +113,20 @@ export function ParticipantsPage() {
     };
   }, [all]);
 
+  // Participants with no transport type picked yet fall in neither chip.
+  const transportCounts = useMemo(
+    () => ({
+      personal: all.filter((r) => r.registration.transportationType === "personal")
+        .length,
+      organized: all.filter(
+        (r) =>
+          r.registration.transportationType !== null &&
+          r.registration.transportationType !== "personal",
+      ).length,
+    }),
+    [all],
+  );
+
   const awaitingPlacement = useMemo(
     () =>
       all.filter((r) => isAwaitingPlacement(r.registration.accommodationType, r.hotel))
@@ -344,6 +358,16 @@ export function ParticipantsPage() {
                 count: t.notComing,
                 label: "няма да дойдат",
                 tone: "bg-destructive/15 text-destructive",
+              },
+              {
+                count: transportCounts.personal,
+                label: "със собствен транспорт",
+                tone: "bg-brand-blue/15 text-brand-blue",
+              },
+              {
+                count: transportCounts.organized,
+                label: "с организиран транспорт",
+                tone: "bg-brand-purple/15 text-brand-purple",
               },
             ]}
           />
