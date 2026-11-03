@@ -7323,6 +7323,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 board: {
                     eventHotelId: string;
                     hotelId: string;
+                    name: string;
                     capacity: number | null;
                     groups: {
                         group: {
@@ -7933,6 +7934,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 board: {
                     eventHotelId: string;
                     hotelId: string;
+                    name: string;
                     capacity: number | null;
                     groups: {
                         group: {

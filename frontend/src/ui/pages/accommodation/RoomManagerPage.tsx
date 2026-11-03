@@ -69,8 +69,8 @@ interface GroupMember {
  *   would dereference `undefined` on every room. `useRooms` is still produced
  *   here (per this task's interface) but isn't the render source.
  * - The hotel's display name comes from `useEventHotels`, keyed by
- *   `eventHotelId` (== `EventHotelSummary.id`) — `HotelBoardDto` itself has no
- *   name field at all, only `eventHotelId`/`hotelId`.
+ *   `eventHotelId` (== `EventHotelSummary.id`), falling back to the board's
+ *   own `name` (the hotel desk's derived list lacks a hotel nobody is in).
  *
  * Room writes (create/delete/occupant changes) require `accommodation:rooms`
  * or `accommodation:admin`, the same set as the GETs. `mayWrite` still gates
@@ -192,7 +192,7 @@ export function RoomManagerPage() {
 
   const hotelName =
     hotels.data?.find((h) => h.id === resolvedEventHotelId)?.name ??
-    board.data?.hotelId ??
+    board.data?.name ??
     "";
 
   const participantByRegistrationId = useMemo(() => {

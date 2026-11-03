@@ -181,6 +181,8 @@ export interface TravelGroupDto {
 export interface HotelBoardDto {
   eventHotelId: string;
   hotelId: string;
+  /** The catalog hotel's name (its id if the catalog no longer has it). */
+  name: string;
   capacity: number | null;
   groups: {
     group: TravelGroupDto;

@@ -3,6 +3,7 @@ import {
   type EventHotelRepository,
   type GroupPlacement,
   type GroupPlacementRepository,
+  type HotelRepository,
   type Registration,
   type RegistrationRepository,
   type Room,
@@ -494,6 +495,8 @@ export async function splitTravelGroupFn(
 export interface HotelGroupsView {
   eventHotelId: string;
   hotelId: string;
+  /** The catalog hotel's name; its id if the catalog no longer has it. */
+  name: string;
   capacity: number | null;
   groups: {
     group: TravelGroup;
@@ -507,6 +510,7 @@ export async function listHotelGroupsFn(
   payload: { eventId: string; eventHotelId?: string },
   dependencies: GroupDeps & {
     eventHotelRepository: EventHotelRepository;
+    hotelRepository: HotelRepository;
     groupPlacementRepository: GroupPlacementRepository;
     roomRepository: RoomRepository;
     roomAssignmentRepository: RoomAssignmentRepository;
@@ -536,10 +540,17 @@ export async function listHotelGroupsFn(
   const assignments = await dependencies.roomAssignmentRepository.listByRooms(
     rooms.map((room) => room.id),
   );
+  const hotelNameById = new Map(
+    (await dependencies.hotelRepository.listAll()).map((hotel) => [
+      hotel.id,
+      hotel.name,
+    ]),
+  );
 
   return eventHotels.map((eventHotel) => ({
     eventHotelId: eventHotel.id,
     hotelId: eventHotel.hotelId,
+    name: hotelNameById.get(eventHotel.hotelId) ?? eventHotel.hotelId,
     capacity: eventHotel.capacity,
     groups: placements
       .filter((placement) => placement.eventHotelId === eventHotel.id)

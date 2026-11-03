@@ -345,6 +345,7 @@ export const travelGroupWithMembersSchema = z.object({
 export const hotelGroupsViewSchema = z.object({
   eventHotelId: z.string(),
   hotelId: z.string(),
+  name: z.string(),
   capacity: z.number().nullable(),
   groups: z.array(
     z.object({

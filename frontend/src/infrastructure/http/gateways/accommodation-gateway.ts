@@ -15,6 +15,7 @@ import { fetchParticipantList, toOperationalView } from "./participant-list";
 function toHotelBoardDto(raw: {
   eventHotelId: string;
   hotelId: string;
+  name: string;
   capacity: number | null;
   groups: {
     group: { id: string; name: string };
@@ -29,6 +30,7 @@ function toHotelBoardDto(raw: {
   return {
     eventHotelId: raw.eventHotelId,
     hotelId: raw.hotelId,
+    name: raw.name,
     capacity: raw.capacity,
     groups: raw.groups.map((entry) => {
       const mappedMembers = entry.members.map((member) => ({
