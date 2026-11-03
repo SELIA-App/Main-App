@@ -1,3 +1,5 @@
+import type { LogtoNotificationFilter } from "@/core/entities";
+
 export const qk = {
   events: ["events"] as const,
   event: (id: string) => ["events", id] as const,
@@ -114,8 +116,17 @@ export const qk = {
       filter.from ?? "all",
       filter.to ?? "all",
     ] as const,
-  logtoNotifications: (q: string | undefined) =>
-    ["logto-notifications", q ?? "latest"] as const,
+  logtoNotifications: (filter: LogtoNotificationFilter) =>
+    [
+      "logto-notifications",
+      filter.q ?? "all",
+      filter.surface ?? "all",
+      filter.handler?.join("|") ?? "all",
+      filter.trigger?.join("|") ?? "all",
+      filter.outcome?.join("|") ?? "all",
+      filter.from ?? "all",
+      filter.to ?? "all",
+    ] as const,
   auditActors: (eventId: string | undefined) =>
     ["audit-log", "actors", eventId ?? "all"] as const,
 };

@@ -1244,6 +1244,7 @@ declare const createAuditEntryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateAuditEntryInput = z.infer<typeof createAuditEntryInputSchema>;
 
+/** One page of the log, newest first. */
 declare const logtoNotificationPageSchema: z.ZodObject<{
     entries: z.ZodArray<z.ZodObject<{
         id: z.ZodNumber;
@@ -1253,7 +1254,7 @@ declare const logtoNotificationPageSchema: z.ZodObject<{
             hook: "hook";
         }>;
         handler: z.ZodString;
-        event: z.ZodNullable<z.ZodString>;
+        trigger: z.ZodNullable<z.ZodString>;
         subject: z.ZodNullable<z.ZodString>;
         logtoUserId: z.ZodNullable<z.ZodString>;
         outcome: z.ZodEnum<{
@@ -1268,9 +1269,42 @@ declare const logtoNotificationPageSchema: z.ZodObject<{
         statusCode: z.ZodNumber;
         appSha: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
-    truncated: z.ZodBoolean;
+    total: z.ZodNumber;
+    page: z.ZodNumber;
+    size: z.ZodNumber;
 }, z.core.$strip>;
 type LogtoNotificationPage = z.infer<typeof logtoNotificationPageSchema>;
+/**
+ * `GET /logto-notifications` filters. Every given filter must match; a
+ * repeated one matches any of its values. Newest first, paged by `page`.
+ */
+declare const listLogtoNotificationsQuerySchema: z.ZodObject<{
+    q: z.ZodOptional<z.ZodString>;
+    surface: z.ZodOptional<z.ZodEnum<{
+        connector: "connector";
+        hook: "hook";
+    }>>;
+    handler: z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>, z.ZodTransform<string[], string | string[]>>>;
+    trigger: z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>, z.ZodTransform<string[], string | string[]>>>;
+    outcome: z.ZodOptional<z.ZodPipe<z.ZodUnion<readonly [z.ZodEnum<{
+        success: "success";
+        no_op: "no_op";
+        skipped: "skipped";
+        failed: "failed";
+        rejected: "rejected";
+    }>, z.ZodArray<z.ZodEnum<{
+        success: "success";
+        no_op: "no_op";
+        skipped: "skipped";
+        failed: "failed";
+        rejected: "rejected";
+    }>>]>, z.ZodTransform<("success" | "no_op" | "skipped" | "failed" | "rejected")[], "success" | "no_op" | "skipped" | "failed" | "rejected" | ("success" | "no_op" | "skipped" | "failed" | "rejected")[]>>>;
+    from: z.ZodOptional<z.ZodISODateTime>;
+    to: z.ZodOptional<z.ZodISODateTime>;
+    page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    size: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+}, z.core.$strip>;
+type ListLogtoNotificationsQuery = z.infer<typeof listLogtoNotificationsQuerySchema>;
 
 /** Stage 1 requires the complete participant profile; only parent details wait. */
 declare const substitutionProfileSchema: z.ZodObject<{
@@ -1749,14 +1783,14 @@ interface AccountCenterDirectory {
  */
 interface LogtoNotificationLog {
     /**
-     * Without `query`: the latest 100 entries. With one (3+ characters): entries
-     * whose Logto user id equals it or whose subject contains it, up to 1000.
-     * Newest first.
+     * One page of the entries matching every given filter, newest first. `q`
+     * (3+ characters) matches entries whose Logto user id equals it or whose
+     * subject contains it.
      *
      * @throws LogtoNotificationsNotConfiguredError when the integration has no URL/token
      * @throws LogtoNotificationsUnavailableError when the service fails or is unreachable
      */
-    search(query?: string): Promise<LogtoNotificationPage>;
+    search(filter: ListLogtoNotificationsQuery): Promise<LogtoNotificationPage>;
 }
 
 interface SubstitutionInput {
@@ -8793,15 +8827,26 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 query: {
                     q?: string | undefined;
+                    surface?: "connector" | "hook" | undefined;
+                    handler?: string | string[] | undefined;
+                    trigger?: string | string[] | undefined;
+                    outcome?: "success" | "no_op" | "skipped" | "failed" | "rejected" | ("success" | "no_op" | "skipped" | "failed" | "rejected")[] | undefined;
+                    from?: string | undefined;
+                    to?: string | undefined;
+                    page?: string | string[] | undefined;
+                    size?: string | string[] | undefined;
                 };
             };
             output: {
+                total: number;
+                page: number;
+                size: number;
                 entries: {
                     id: number;
                     receivedAt: string;
                     surface: "connector" | "hook";
                     handler: string;
-                    event: string | null;
+                    trigger: string | null;
                     subject: string | null;
                     logtoUserId: string | null;
                     outcome: "success" | "no_op" | "skipped" | "failed" | "rejected";
@@ -8811,7 +8856,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     appSha: string | null;
                     userName: string | null;
                 }[];
-                truncated: boolean;
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

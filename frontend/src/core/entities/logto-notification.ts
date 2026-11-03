@@ -1,6 +1,6 @@
 /**
  * One Logto notification (`GET /logto-notifications`, `system:admin`): a code
- * Logto sent by e-mail or SMS, or a webhook about a user. `handler` and `event`
+ * Logto sent by e-mail or SMS, or a webhook about a user. `handler` and `trigger`
  * are open strings — the server passes through values it does not know.
  */
 export type LogtoNotificationOutcome =
@@ -16,7 +16,8 @@ export interface LogtoNotificationDto {
   receivedAt: string;
   surface: "connector" | "hook";
   handler: string;
-  event: string | null;
+  /** Why it was sent: SignIn, Register, … (e-mail/SMS); User.Created, … (webhooks). */
+  trigger: string | null;
   /** Connector: recipient e-mail or phone (digits); hook: Logto user id. */
   subject: string | null;
   logtoUserId: string | null;
@@ -29,8 +30,26 @@ export interface LogtoNotificationDto {
   userName: string | null;
 }
 
+/** One page of the log, newest first. */
 export interface LogtoNotificationPage {
   entries: LogtoNotificationDto[];
-  /** More matches exist than the 1000 returned. */
-  truncated: boolean;
+  /** How many entries match the filters, across all pages. */
+  total: number;
+  /** 1-based. */
+  page: number;
+  size: number;
+}
+
+/** Server-side filters; every given one must match, a list matches any of its values. */
+export interface LogtoNotificationFilter {
+  /** E-mail, phone or Logto ID, 3+ characters. */
+  q?: string;
+  surface?: "connector" | "hook";
+  handler?: string[];
+  trigger?: string[];
+  outcome?: LogtoNotificationOutcome[];
+  /** ISO instant, inclusive. */
+  from?: string;
+  /** ISO instant, exclusive. */
+  to?: string;
 }

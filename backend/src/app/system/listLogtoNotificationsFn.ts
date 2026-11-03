@@ -18,8 +18,8 @@ export function normalizeNotificationQuery(q: string | undefined) {
 }
 
 /**
- * The Logto notification log (latest 100, or the matches of a search), each
- * entry with its user's display name resolved from Logto (null when unknown).
+ * One page of the Logto notification log matching the filters, each entry
+ * with its user's display name resolved from Logto (null when unknown).
  */
 export async function listLogtoNotificationsFn(
   query: ListLogtoNotificationsQuery,
@@ -28,15 +28,16 @@ export async function listLogtoNotificationsFn(
     participantDirectory: ParticipantDirectory;
   },
 ): Promise<LogtoNotificationPageView> {
-  const page = await dependencies.logtoNotificationLog.search(
-    normalizeNotificationQuery(query.q),
-  );
+  const page = await dependencies.logtoNotificationLog.search({
+    ...query,
+    q: normalizeNotificationQuery(query.q),
+  });
   const names = await resolveActorNames(
     page.entries.flatMap((e) => (e.logtoUserId ? [e.logtoUserId] : [])),
     dependencies.participantDirectory,
   );
   return {
-    truncated: page.truncated,
+    ...page,
     entries: page.entries.map((entry) => ({
       ...entry,
       userName: entry.logtoUserId

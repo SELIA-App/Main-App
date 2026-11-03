@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, PlugZap } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, PlugZap } from "lucide-react";
 import type { LogtoNotificationDto } from "@/core/entities";
 import { canAdministerSystem, useMe } from "@/application/me";
 import { useLogtoNotifications } from "@/application/logtoNotifications";
 import { ApiError } from "@/infrastructure/http/apiClient";
-import { formatSofiaDateTime } from "@/lib/datetime";
+import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { FilterBar } from "@/ui/components/filters/FilterBar";
-import { FilterChip } from "@/ui/components/filters/ListFilters";
+import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
+import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
@@ -22,14 +22,14 @@ import {
   TableRow,
 } from "@/ui/components/ui/table";
 import {
-  eventLabel,
   isFailure,
-  KIND_FILTER_LABELS,
+  KIND_FILTERS,
   kindLabel,
-  notificationKind,
-  type NotificationKind,
   OUTCOME_BADGE,
+  OUTCOME_FILTERS,
   OUTCOME_LABELS,
+  TRIGGER_LABELS,
+  triggerLabel,
 } from "./logtoNotificationLabels";
 
 const MIN_QUERY_LENGTH = 3;
@@ -41,22 +41,28 @@ function isSearchable(value: string): boolean {
   const searched = PHONE_LIKE.test(value) ? value.replace(/\D/g, "") : value;
   return searched.length >= MIN_QUERY_LENGTH;
 }
-const KINDS: NotificationKind[] = ["email", "sms", "webhook"];
-const NO_ENTRIES: LogtoNotificationDto[] = [];
+/** Webhooks are left out until asked for. */
+const DEFAULT_KIND = "connector";
 
 /**
  * What Logto sent out (codes by e-mail/SMS and user webhooks), read from the
- * webhooks-handler service on every open and every search. Kind and outcome
- * filters work on the loaded entries.
+ * webhooks-handler service on every open and every filter change. Every
+ * filter runs on the service; older pages load as the table is scrolled to
+ * its end (or with Зареди още).
  */
 export function LogtoNotificationsPage() {
   const me = useMe();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [kinds, setKinds] = useState<ReadonlySet<NotificationKind>>(
-    () => new Set<NotificationKind>(["email", "sms"]),
-  );
-  const [onlyFailed, setOnlyFailed] = useState(false);
+  /** A {@link KIND_FILTERS} key; "" = every kind. */
+  const [kind, setKind] = useState(DEFAULT_KIND);
+  /** A {@link TRIGGER_LABELS} key; "" = every trigger. */
+  const [trigger, setTrigger] = useState("");
+  /** An {@link OUTCOME_FILTERS} key; "" = every outcome. */
+  const [outcome, setOutcome] = useState("");
+  /** `yyyy-MM-dd` Sofia calendar days, both inclusive; "" = open-ended. */
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
 
   useEffect(() => {
@@ -66,37 +72,65 @@ export function LogtoNotificationsPage() {
 
   const trimmed = debounced.trim();
   const q = isSearchable(trimmed) ? trimmed : undefined;
-  const query = useLogtoNotifications(q, canAdministerSystem(me.data));
-  const entries = query.data?.entries ?? NO_ENTRIES;
+  const query = useLogtoNotifications(
+    {
+      ...KIND_FILTERS[kind]?.filter,
+      q,
+      trigger: trigger ? [trigger] : undefined,
+      outcome: OUTCOME_FILTERS[outcome]?.outcomes,
+      from: fromDay ? sofiaDayStart(fromDay) : undefined,
+      to: toDay ? sofiaDayStart(toDay, 1) : undefined,
+    },
+    canAdministerSystem(me.data),
+  );
+  const hasFilters = Boolean(
+    kind !== DEFAULT_KIND || trigger || outcome || fromDay || toDay,
+  );
 
-  const kindCounts = useMemo(() => {
-    const counts: Record<NotificationKind, number> = {
-      email: 0,
-      sms: 0,
-      webhook: 0,
+  // New entries arriving between page loads shift later pages, so an entry
+  // can come twice.
+  const entries = useMemo(() => {
+    const byId = new Map<number, LogtoNotificationDto>();
+    for (const page of query.data?.pages ?? []) {
+      for (const entry of page.entries) {
+        if (!byId.has(entry.id)) byId.set(entry.id, entry);
+      }
+    }
+    return [...byId.values()];
+  }, [query.data]);
+  const total = query.data?.pages.at(-1)?.total ?? 0;
+
+  // Load the next page once the end of the table scrolls into view. A fresh
+  // observer after every load reports at once if the end is still visible.
+  const [end, setEnd] = useState<HTMLDivElement | null>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  useEffect(() => {
+    if (!end || !hasNextPage || isFetchingNextPage) return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([visible]) => {
+        if (visible?.isIntersecting) void fetchNextPage();
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [end, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  /** Applies a filter change and collapses any open details. */
+  const setFilter =
+    (set: (value: string) => void) => (value: string | undefined) => {
+      set(value ?? "");
+      setExpanded(new Set());
     };
-    for (const entry of entries) counts[notificationKind(entry)] += 1;
-    return counts;
-  }, [entries]);
-  const failedCount = useMemo(
-    () => entries.filter((e) => isFailure(e.outcome)).length,
-    [entries],
-  );
-  const visible = useMemo(
-    () =>
-      entries.filter(
-        (e) =>
-          kinds.has(notificationKind(e)) && (!onlyFailed || isFailure(e.outcome)),
-      ),
-    [entries, kinds, onlyFailed],
-  );
-
-  const toggleKind = (kind: NotificationKind) =>
-    setKinds((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(kind)) next.add(kind);
-      return next;
-    });
+  const clearFilters = () => {
+    setKind(DEFAULT_KIND);
+    setTrigger("");
+    setOutcome("");
+    setFromDay("");
+    setToDay("");
+    setExpanded(new Set());
+  };
   const toggleRow = (id: number) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -106,6 +140,7 @@ export function LogtoNotificationsPage() {
   const searchFor = (value: string) => {
     setSearch(value);
     setDebounced(value);
+    setExpanded(new Set());
   };
 
   const notConfigured =
@@ -124,26 +159,47 @@ export function LogtoNotificationsPage() {
           onChange: searchFor,
           placeholder: "Имейл, телефон или Logto ID",
         }}
+        aside={
+          /* Sofia calendar days */
+          <PeriodFilter
+            from={fromDay}
+            to={toDay}
+            onFromChange={setFilter(setFromDay)}
+            onToChange={setFilter(setToDay)}
+          />
+        }
+        onClear={hasFilters ? clearFilters : undefined}
       >
-        <div className="col-span-full flex flex-wrap items-center gap-2">
-          {KINDS.map((kind) => (
-            <FilterChip
-              key={kind}
-              active={kinds.has(kind)}
-              count={kindCounts[kind]}
-              onClick={() => toggleKind(kind)}
-            >
-              {KIND_FILTER_LABELS[kind]}
-            </FilterChip>
-          ))}
-          <FilterChip
-            active={onlyFailed}
-            count={failedCount}
-            onClick={() => setOnlyFailed((v) => !v)}
-          >
-            Само неуспешни
-          </FilterChip>
-        </div>
+        <FilterSelect
+          label="Вид"
+          allLabel="Всички видове"
+          value={kind || undefined}
+          onChange={setFilter(setKind)}
+          options={Object.entries(KIND_FILTERS).map(([value, { label }]) => ({
+            value,
+            label,
+          }))}
+        />
+        <FilterSelect
+          label="Повод"
+          allLabel="Всички поводи"
+          value={trigger || undefined}
+          onChange={setFilter(setTrigger)}
+          options={Object.entries(TRIGGER_LABELS).map(([value, label]) => ({
+            value,
+            label,
+          }))}
+        />
+        <FilterSelect
+          label="Резултат"
+          allLabel="Всички резултати"
+          value={outcome || undefined}
+          onChange={setFilter(setOutcome)}
+          options={Object.entries(OUTCOME_FILTERS).map(([value, { label }]) => ({
+            value,
+            label,
+          }))}
+        />
       </FilterBar>
 
       <div className="mt-4">
@@ -159,11 +215,11 @@ export function LogtoNotificationsPage() {
           <p className="text-sm text-destructive">
             Известията от Logto не можаха да бъдат заредени.
           </p>
-        ) : visible.length === 0 ? (
+        ) : entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {entries.length === 0
-              ? "Няма намерени известия."
-              : "Няма известия за избраните филтри."}
+            {hasFilters || q !== undefined
+              ? "Няма известия за избраните филтри."
+              : "Няма намерени известия."}
           </p>
         ) : (
           <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -179,7 +235,7 @@ export function LogtoNotificationsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((entry) => {
+                {entries.map((entry) => {
                   const isOpen = expanded.has(entry.id);
                   return (
                     <Fragment key={entry.id}>
@@ -211,7 +267,7 @@ export function LogtoNotificationsPage() {
                         </TableCell>
                         <TableCell data-ph-unmask>{kindLabel(entry)}</TableCell>
                         <TableCell data-ph-unmask>
-                          {eventLabel(entry.event)}
+                          {triggerLabel(entry.trigger)}
                         </TableCell>
                         <TableCell data-ph-mask>
                           <PersonCell entry={entry} onSearch={searchFor} />
@@ -269,14 +325,24 @@ export function LogtoNotificationsPage() {
           </div>
         )}
 
-        {query.data ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {q === undefined
-              ? "Показани са последните 100 записа."
-              : query.data.truncated
-                ? "Показани са първите 1000 съвпадения — уточнете търсенето."
-                : null}
-          </p>
+        {entries.length > 0 ? (
+          <div className="mt-3 flex flex-col items-center gap-2">
+            <p className="text-sm text-muted-foreground">
+              Показани са {entries.length} от {total} записа.
+            </p>
+            {/* Seen by the scroll observer above. */}
+            <div ref={setEnd} />
+            {isFetchingNextPage ? (
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                Зареждане…
+              </span>
+            ) : hasNextPage ? (
+              <Button variant="outline" onClick={() => void fetchNextPage()}>
+                Зареди още
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

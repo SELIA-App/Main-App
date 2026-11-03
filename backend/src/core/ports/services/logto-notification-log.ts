@@ -1,4 +1,7 @@
-import type { LogtoNotificationPage } from "../../entities/logto-notification";
+import type {
+  ListLogtoNotificationsQuery,
+  LogtoNotificationPage,
+} from "../../entities/logto-notification";
 
 /**
  * Read access to the Logto notification log kept by the webhooks-handler
@@ -7,12 +10,12 @@ import type { LogtoNotificationPage } from "../../entities/logto-notification";
  */
 export interface LogtoNotificationLog {
   /**
-   * Without `query`: the latest 100 entries. With one (3+ characters): entries
-   * whose Logto user id equals it or whose subject contains it, up to 1000.
-   * Newest first.
+   * One page of the entries matching every given filter, newest first. `q`
+   * (3+ characters) matches entries whose Logto user id equals it or whose
+   * subject contains it.
    *
    * @throws LogtoNotificationsNotConfiguredError when the integration has no URL/token
    * @throws LogtoNotificationsUnavailableError when the service fails or is unreachable
    */
-  search(query?: string): Promise<LogtoNotificationPage>;
+  search(filter: ListLogtoNotificationsQuery): Promise<LogtoNotificationPage>;
 }

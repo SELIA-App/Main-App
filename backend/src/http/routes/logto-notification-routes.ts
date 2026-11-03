@@ -25,16 +25,19 @@ export function logtoNotificationRoutes(dependencies: ServerDependencies) {
       summary: "Browse the e-mails, SMS and webhooks Logto sent through us",
       description:
         "Requires `system:admin`. Proxies the webhooks-handler service's " +
-        "`/audit-log`. Without `q`: the latest 100 entries, newest first. " +
-        "With `q` (3+ characters; an e-mail, a phone or a Logto user id): the " +
-        "entries of that user or whose recipient contains `q`, up to 1000 " +
-        "(`truncated` is true when capped). A phone-like `q` is reduced to " +
-        "its digits. Each entry carries the Logto display name of its user " +
-        "(`userName`), null when unknown. 503 when `LOGTO_CONNECTORS_URL` / " +
-        "`LOGTO_CONNECTORS_TOKEN` are not set; 502 when the service fails.",
+        "`/audit-log`: one page (`page`, 1-based; `size`, up to 100, default " +
+        "50) of the entries matching every given filter, newest first, with " +
+        "`total` matches across all pages. `handler`, `trigger` and `outcome` " +
+        "can be repeated to match any of their values. `q` (3+ characters; an " +
+        "e-mail, a phone or a Logto user id) matches that user's entries or " +
+        "those whose recipient contains it; a phone-like `q` is reduced to its " +
+        "digits. `from` is inclusive, `to` exclusive. Each entry carries the " +
+        "Logto display name of its user (`userName`), null when unknown. 503 " +
+        "when `LOGTO_CONNECTORS_URL` / `LOGTO_CONNECTORS_TOKEN` are not set; " +
+        "502 when the service fails.",
       security: bearer,
       responses: {
-        200: jsonResponse("The entries", logtoNotificationPageViewSchema),
+        200: jsonResponse("One page of entries", logtoNotificationPageViewSchema),
         400: errors[400]("Invalid query parameters"),
         401: errors[401](),
         403: errors[403]("Missing the `system:admin` scope"),

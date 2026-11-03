@@ -3,6 +3,7 @@ import {
   LogtoNotificationsNotConfiguredError,
   LogtoNotificationsUnavailableError,
   logtoNotificationOutcomeSchema,
+  type ListLogtoNotificationsQuery,
   type LogtoNotificationLog,
   type LogtoNotificationPage,
 } from "../../core";
@@ -24,7 +25,7 @@ const upstreamResponseSchema = z.object({
       received_at: z.string(),
       surface: z.enum(["connector", "hook"]),
       handler: z.string(),
-      event: z.string().nullable(),
+      trigger: z.string().nullable(),
       subject: z.string().nullable(),
       logto_user_id: z.string().nullable(),
       outcome: logtoNotificationOutcomeSchema,
@@ -34,13 +35,30 @@ const upstreamResponseSchema = z.object({
       app_sha: z.string().nullable(),
     }),
   ),
-  truncated: z.boolean(),
+  total: z.number().int(),
+  page: z.number().int(),
+  size: z.number().int(),
 });
+
+/** The filter as upstream query parameters; repeated ones go once per value. */
+function upstreamParams(filter: ListLogtoNotificationsQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filter.q) params.set("q", filter.q);
+  if (filter.surface) params.set("surface", filter.surface);
+  for (const handler of filter.handler ?? []) params.append("handler", handler);
+  for (const trigger of filter.trigger ?? []) params.append("trigger", trigger);
+  for (const outcome of filter.outcome ?? []) params.append("outcome", outcome);
+  if (filter.from) params.set("from", filter.from);
+  if (filter.to) params.set("to", filter.to);
+  params.set("page", String(filter.page));
+  params.set("size", String(filter.size));
+  return params;
+}
 
 /**
  * LogtoNotificationLog backed by the webhooks-handler service's
  * `GET /audit-log` (bearer token). Upstream snake_case is mapped to camelCase;
- * handler/event values pass through as plain strings.
+ * handler/trigger values pass through as plain strings.
  */
 export function createHttpLogtoNotificationLog(
   config: HttpLogtoNotificationLogConfig,
@@ -48,12 +66,14 @@ export function createHttpLogtoNotificationLog(
   const timeoutMs = config.timeoutMs ?? 10_000;
 
   return {
-    async search(query?: string): Promise<LogtoNotificationPage> {
+    async search(
+      filter: ListLogtoNotificationsQuery,
+    ): Promise<LogtoNotificationPage> {
       if (!config.baseUrl || !config.token) {
         throw new LogtoNotificationsNotConfiguredError();
       }
       const url = new URL(`${config.baseUrl.replace(/\/+$/, "")}/audit-log`);
-      if (query) url.searchParams.set("q", query);
+      url.search = upstreamParams(filter).toString();
 
       let body: unknown;
       try {
@@ -81,13 +101,15 @@ export function createHttpLogtoNotificationLog(
         );
       }
       return {
-        truncated: parsed.data.truncated,
+        total: parsed.data.total,
+        page: parsed.data.page,
+        size: parsed.data.size,
         entries: parsed.data.entries.map((e) => ({
           id: e.id,
           receivedAt: e.received_at,
           surface: e.surface,
           handler: e.handler,
-          event: e.event,
+          trigger: e.trigger,
           subject: e.subject,
           logtoUserId: e.logto_user_id,
           outcome: e.outcome,

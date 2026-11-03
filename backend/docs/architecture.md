@@ -202,12 +202,16 @@ client-side in the admin SPA and access requires `system:admin`.
 `GET /logto-notifications` (`system:admin`) is the System screen „Известия от
 Logto“: a read-only proxy to the webhooks-handler service's `GET /audit-log`
 (port `LogtoNotificationLog`, adapter `infrastructure/logto/notification-log.ts`,
-configured by `LOGTO_CONNECTORS_URL` + `LOGTO_CONNECTORS_TOKEN`). Without `q` it returns the
-latest 100 entries; with `q` (3+ characters: e-mail, phone or Logto user id) up to
-1000 matches, `truncated` flagging the cap. A phone-like `q` is reduced to digits
-(the service stores phones as digits). Each entry gets the user's Logto display
-name (`userName`, null if unresolvable). Not configured → 503; service failure
-or malformed answer → 502.
+configured by `LOGTO_CONNECTORS_URL` + `LOGTO_CONNECTORS_TOKEN`). It returns one
+page (`page`, 1-based; `size`, up to 100, default 50) of the entries matching every
+given filter, newest first, with `total` matches across all pages. The filters are
+passed through to the service: `surface`, `handler`, `trigger`, `outcome`
+(the last three repeatable, matching any value), `from` (inclusive) / `to`
+(exclusive), and `q` (3+ characters: e-mail, phone or Logto user id). A phone-like
+`q` is reduced to digits (the service stores phones as digits). Each entry gets
+the user's Logto display name (`userName`, null if unresolvable). The SPA loads
+further pages as the table is scrolled. Not configured → 503; service failure or
+malformed answer → 502.
 
 Every screen that lists an event's participants reads one endpoint,
 `GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
