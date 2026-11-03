@@ -10,7 +10,7 @@ export interface GenerateWorkbookOptions {
  * Sanitizes a string for use as an Excel worksheet title (max 31 chars, no forbidden chars).
  */
 export function sanitizeSheetName(name: string): string {
-  const cleaned = name.replace(/[:\\/?*\[\]]/g, "_").trim();
+  const cleaned = name.replace(/[:\\/?*[\]]/g, "_").trim();
   return cleaned.slice(0, 31) || "Export";
 }
 

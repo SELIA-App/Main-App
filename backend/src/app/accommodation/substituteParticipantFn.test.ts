@@ -439,7 +439,7 @@ describe("substituteParticipantFn", () => {
       registrationId: sourceRegId,
       status: 500,
     });
-    expect((auditEntries[0]?.body as Record<string, unknown>).failureReason).toBe(
+    expect((auditEntries[0]!.body as Record<string, unknown>).failureReason).toBe(
       "Simulated database constraint failure",
     );
   });

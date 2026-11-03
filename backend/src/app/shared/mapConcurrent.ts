@@ -8,7 +8,7 @@ export async function mapConcurrent<T, R>(
     throw new RangeError("Concurrency limit must be a positive integer");
   }
 
-  const results = new Array<R>(items.length);
+  const results: R[] = Array.from({ length: items.length });
   let nextIndex = 0;
   let failed = false;
 
