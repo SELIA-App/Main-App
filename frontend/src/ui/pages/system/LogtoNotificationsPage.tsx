@@ -4,7 +4,11 @@ import type { LogtoNotificationDto } from "@/core/entities";
 import { canAdministerSystem, useMe } from "@/application/me";
 import { useLogtoNotifications } from "@/application/logtoNotifications";
 import { ApiError } from "@/infrastructure/http/apiClient";
-import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
+import {
+  formatSofiaDateTime,
+  formatSofiaRelativeDateTime,
+  sofiaDayStart,
+} from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
@@ -227,7 +231,7 @@ export function LogtoNotificationsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8" />
-                  <TableHead>Час</TableHead>
+                  <TableHead>Дата и час</TableHead>
                   <TableHead>Вид</TableHead>
                   <TableHead>Повод</TableHead>
                   <TableHead>Човек</TableHead>
@@ -262,8 +266,9 @@ export function LogtoNotificationsPage() {
                         <TableCell
                           data-ph-unmask
                           className="whitespace-nowrap tabular-nums"
+                          title={formatSofiaDateTime(entry.receivedAt)}
                         >
-                          {formatSofiaDateTime(entry.receivedAt)}
+                          {formatSofiaRelativeDateTime(entry.receivedAt)}
                         </TableCell>
                         <TableCell data-ph-unmask>{kindLabel(entry)}</TableCell>
                         <TableCell data-ph-unmask>
