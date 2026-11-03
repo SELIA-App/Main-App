@@ -1,5 +1,12 @@
 # Agent rules — SELIA registration service
 
+## No "SELIA" on screen
+
+"SELIA" is an internal name. It must never appear in anything users see on
+screen: labels, headings, descriptions, messages, page titles, guide articles.
+Technical identifiers that stay out of sight (storage keys, protocol names,
+env vars, code comments) may keep it.
+
 ## User-facing guide articles
 
 Articles in Ръководство are for ordinary staff. Write natural Bulgarian about

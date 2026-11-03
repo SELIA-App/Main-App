@@ -140,7 +140,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     label: "Ръководство",
     shortLabel: "Ръководство",
     description:
-      "Практически насоки за задачите в SELIA — кога, как и с какви възможности.",
+      "Практически насоки за задачите — кога, как и с какви възможности.",
     icon: BookOpen,
     accent: "graphite",
     eventBound: false,
