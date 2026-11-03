@@ -4,9 +4,13 @@ on:
   # Push only: every branch push already runs here (and deploys to staging), so
   # a pull_request trigger would build and deploy the same commit twice.
   push:
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
+    # Later patterns win: Markdown and docs are skipped, except the staff guide
+    # articles, which ship with the frontend and are checked by its tests.
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "frontend/content/**"
   workflow_dispatch:
 
 # A newer push to the same branch cancels the run still going for an older one.
@@ -14,13 +18,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Group of jobs that must all pass before a deploy is allowed.
 # Deploy workflows gate on this workflow completing successfully (workflow_run).
+#
+# One job, not one per app: every job is billed rounded up to a whole minute
+# and repeats checkout, Bun setup and cache restore. A part that has not
+# changed since the branch's last successful run is skipped.
 jobs:
-  build-backend:
-    name: Build and test backend
+  build:
+    name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # to find the branch's last successful run
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -28,57 +38,90 @@ jobs:
       - name: Inject Build Metadata
         uses: ./.github/actions/inject-build-metadata
 
+      # backend / frontend = true unless every file changed since the last
+      # successful run of this workflow on this branch lies outside that part.
+      # No previous success (new branch), a manual run or any lookup failure
+      # checks both. The frontend's generated API types are checked by the
+      # backend, so a change there runs the backend too.
+      - name: Detect changed parts
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          backend=true
+          frontend=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/build-and-test.yml/runs?branch=$BRANCH&status=success&per_page=1" \
+              | jq -r '.workflow_runs[0].head_sha // empty') || base=
+            if [ -n "$base" ] && git fetch --quiet --depth=1 origin "$base" \
+              && files=$(git diff --name-only "$base" HEAD); then
+              echo "Changed since $base:"; echo "$files"
+              echo "$files" | grep -qvE '^frontend/' \
+                || echo "$files" | grep -qE '^frontend/src/generated/' \
+                || backend=false
+              echo "$files" | grep -qvE '^backend/' || frontend=false
+            fi
+          fi
+          echo "backend=$backend frontend=$frontend"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
       - name: Setup Bun
+        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.frontend == 'true'
         uses: oven-sh/setup-bun@v2
 
+      # One cache for both apps' packages: a single restore and save per run.
       - name: Cache Bun packages
+        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.frontend == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
-          key: bun-backend-${{ runner.os }}-${{ hashFiles('backend/bun.lock') }}
-          restore-keys: bun-backend-${{ runner.os }}-
+          key: bun-${{ runner.os }}-${{ hashFiles('backend/bun.lock', 'frontend/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
-      - name: Install dependencies
+      # --- Backend ----------------------------------------------------------
+      - name: Install backend dependencies
+        if: steps.changes.outputs.backend == 'true'
         working-directory: backend
         run: bun install --frozen-lockfile
 
-      - name: Build (tsc --noEmit)
+      - name: Build backend (tsc --noEmit)
+        if: steps.changes.outputs.backend == 'true'
         working-directory: backend
         run: bun run build
 
       - name: Check generated API types freshness
+        if: steps.changes.outputs.backend == 'true'
         working-directory: backend
         run: bun run gen:api-types:check
 
-      - name: Test
+      - name: Test backend
+        if: steps.changes.outputs.backend == 'true'
         working-directory: backend
         run: bun run test
 
-  build-frontend:
-    name: Build frontend
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-
-      - name: Inject Build Metadata
-        uses: ./.github/actions/inject-build-metadata
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Cache Bun packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-frontend-${{ runner.os }}-${{ hashFiles('frontend/bun.lock') }}
-          restore-keys: bun-frontend-${{ runner.os }}-
-
-      - name: Install dependencies
+      # --- Frontend ---------------------------------------------------------
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.frontend == 'true'
         working-directory: frontend
         run: bun install --frozen-lockfile
 
-      - name: Build
+      # The tests run on `node --test` and import TypeScript directly, which
+      # needs Node 22.18+; the runner's default Node is older.
+      - name: Setup Node
+        if: steps.changes.outputs.frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test frontend
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: bun run test
+
+      - name: Build frontend
+        if: steps.changes.outputs.frontend == 'true'
         working-directory: frontend
         run: bun run build
