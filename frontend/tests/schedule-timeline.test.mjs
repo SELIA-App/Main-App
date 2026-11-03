@@ -39,12 +39,18 @@ test("overlapping blocks share columns, later ones start a new group", () => {
   assert.deepEqual(lanes.get("c"), { lane: 0, columns: 1 });
 });
 
-test("a short block counts as at least 36 minutes for overlap", () => {
-  const lanes = layoutLanes([
+test("a short block counts as at least 15 minutes for overlap", () => {
+  const overlapping = layoutLanes([
     block("a", "09:00", "09:05"),
-    block("b", "09:30", "10:00"),
+    block("b", "09:10", "10:00"),
   ]);
-  assert.equal(lanes.get("a").columns, 2);
+  assert.equal(overlapping.get("a").columns, 2);
+
+  const after = layoutLanes([
+    block("a", "09:00", "09:05"),
+    block("b", "09:15", "10:00"),
+  ]);
+  assert.equal(after.get("a").columns, 1);
 });
 
 test("the layout does not depend on input order", () => {
