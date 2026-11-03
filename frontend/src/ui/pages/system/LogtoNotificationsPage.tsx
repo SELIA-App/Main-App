@@ -12,7 +12,10 @@ import {
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
-import { FilterSelect } from "@/ui/components/filters/ListFilters";
+import {
+  FilterMultiSelect,
+  FilterSelect,
+} from "@/ui/components/filters/ListFilters";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
@@ -27,8 +30,10 @@ import {
 } from "@/ui/components/ui/table";
 import {
   isFailure,
-  KIND_FILTERS,
+  KIND_OPTIONS,
+  kindFilter,
   kindLabel,
+  type NotificationKind,
   OUTCOME_BADGE,
   OUTCOME_FILTERS,
   OUTCOME_LABELS,
@@ -46,7 +51,7 @@ function isSearchable(value: string): boolean {
   return searched.length >= MIN_QUERY_LENGTH;
 }
 /** Webhooks are left out until asked for. */
-const DEFAULT_KIND = "connector";
+const DEFAULT_KINDS: NotificationKind[] = ["email", "sms"];
 
 /**
  * What Logto sent out (codes by e-mail/SMS and user webhooks), read from the
@@ -58,10 +63,10 @@ export function LogtoNotificationsPage() {
   const me = useMe();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
-  /** A {@link KIND_FILTERS} key; "" = every kind. */
-  const [kind, setKind] = useState(DEFAULT_KIND);
-  /** A {@link TRIGGER_LABELS} key; "" = every trigger. */
-  const [trigger, setTrigger] = useState("");
+  /** None ticked = every kind. */
+  const [kinds, setKinds] = useState<NotificationKind[]>(DEFAULT_KINDS);
+  /** {@link TRIGGER_LABELS} keys; none = every trigger. */
+  const [triggers, setTriggers] = useState<string[]>([]);
   /** An {@link OUTCOME_FILTERS} key; "" = every outcome. */
   const [outcome, setOutcome] = useState("");
   /** `yyyy-MM-dd` Sofia calendar days, both inclusive; "" = open-ended. */
@@ -78,9 +83,9 @@ export function LogtoNotificationsPage() {
   const q = isSearchable(trimmed) ? trimmed : undefined;
   const query = useLogtoNotifications(
     {
-      ...KIND_FILTERS[kind]?.filter,
+      ...kindFilter(kinds),
       q,
-      trigger: trigger ? [trigger] : undefined,
+      trigger: triggers.length > 0 ? triggers : undefined,
       outcome: OUTCOME_FILTERS[outcome]?.outcomes,
       from: fromDay ? sofiaDayStart(fromDay) : undefined,
       to: toDay ? sofiaDayStart(toDay, 1) : undefined,
@@ -88,7 +93,11 @@ export function LogtoNotificationsPage() {
     canAdministerSystem(me.data),
   );
   const hasFilters = Boolean(
-    kind !== DEFAULT_KIND || trigger || outcome || fromDay || toDay,
+    kinds.join() !== DEFAULT_KINDS.join() ||
+      triggers.length > 0 ||
+      outcome ||
+      fromDay ||
+      toDay,
   );
 
   // New entries arriving between page loads shift later pages, so an entry
@@ -127,9 +136,15 @@ export function LogtoNotificationsPage() {
       set(value ?? "");
       setExpanded(new Set());
     };
+  const setListFilter =
+    <T,>(set: (values: T[]) => void) =>
+    (values: T[]) => {
+      set(values);
+      setExpanded(new Set());
+    };
   const clearFilters = () => {
-    setKind(DEFAULT_KIND);
-    setTrigger("");
+    setKinds(DEFAULT_KINDS);
+    setTriggers([]);
     setOutcome("");
     setFromDay("");
     setToDay("");
@@ -174,21 +189,18 @@ export function LogtoNotificationsPage() {
         }
         onClear={hasFilters ? clearFilters : undefined}
       >
-        <FilterSelect
+        <FilterMultiSelect
           label="Вид"
           allLabel="Всички видове"
-          value={kind || undefined}
-          onChange={setFilter(setKind)}
-          options={Object.entries(KIND_FILTERS).map(([value, { label }]) => ({
-            value,
-            label,
-          }))}
+          values={kinds}
+          onChange={setListFilter(setKinds)}
+          options={KIND_OPTIONS}
         />
-        <FilterSelect
+        <FilterMultiSelect
           label="Повод"
           allLabel="Всички поводи"
-          value={trigger || undefined}
-          onChange={setFilter(setTrigger)}
+          values={triggers}
+          onChange={setListFilter(setTriggers)}
           options={Object.entries(TRIGGER_LABELS).map(([value, label]) => ({
             value,
             label,

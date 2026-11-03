@@ -21,16 +21,35 @@ export const KIND_FILTER_LABELS: Record<NotificationKind, string> = {
   webhook: "Webhook",
 };
 
-/** The „Вид“ filter's options, each as the server-side filter it applies. */
-export const KIND_FILTERS: Record<
-  string,
-  { label: string; filter: LogtoNotificationFilter }
-> = {
-  connector: { label: "Имейл и SMS", filter: { surface: "connector" } },
-  email: { label: KIND_FILTER_LABELS.email, filter: { handler: ["email"] } },
-  sms: { label: KIND_FILTER_LABELS.sms, filter: { handler: ["sms"] } },
-  hook: { label: KIND_FILTER_LABELS.webhook, filter: { surface: "hook" } },
-};
+/** The „Вид“ filter's options. */
+export const KIND_OPTIONS = (["email", "sms", "webhook"] as const).map(
+  (kind) => ({ value: kind, label: KIND_FILTER_LABELS[kind] }),
+);
+
+/** The known webhooks' handlers; `user-name-sync` is `user-identity-sync`'s former name. */
+const HOOK_HANDLERS = ["user-identity-sync", "user-backup", "user-name-sync"];
+
+/**
+ * The server-side filter for the ticked kinds; none or all ticked is no
+ * filter. Kinds of one surface filter by it, so a new webhook is still a
+ * webhook. E-mail or SMS together with webhooks can only be named handler by
+ * handler, which covers the known webhooks alone.
+ */
+export function kindFilter(
+  kinds: readonly NotificationKind[],
+): LogtoNotificationFilter {
+  const email = kinds.includes("email");
+  const sms = kinds.includes("sms");
+  const webhook = kinds.includes("webhook");
+  if (email === sms && sms === webhook) return {};
+  if (!webhook) {
+    return email && sms
+      ? { surface: "connector" }
+      : { handler: [email ? "email" : "sms"] };
+  }
+  if (!email && !sms) return { surface: "hook" };
+  return { handler: [email ? "email" : "sms", ...HOOK_HANDLERS] };
+}
 
 const HOOK_HANDLER_LABELS: Record<string, string> = {
   "user-identity-sync": "Webhook: синхронизация",
