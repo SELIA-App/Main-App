@@ -27,7 +27,9 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
           tabIndex={-1}
           onMouseEnter={() => setOpen(true)}
           onMouseLeave={() => setOpen(false)}
-          className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted ${failed ? "text-destructive" : "text-primary"}`}
+          // Not in the Tab order, so no focus ring either: a tap or click
+          // focuses it, and the browser's ring would stay drawn round it.
+          className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-muted ${failed ? "text-destructive" : "text-primary"}`}
         >
           {loading ? (
             <span className="dot-chase" aria-hidden>
