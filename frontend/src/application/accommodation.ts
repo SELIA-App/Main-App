@@ -654,6 +654,24 @@ export function useSetBoarding(eventId: string) {
   });
 }
 
+/** `Разпределение`: a selection not aboard, as one change. */
+export function useMarkNotBoardedMany(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationIds: string[] }) =>
+      gateways.accommodation.markNotBoardedMany(eventId, vars.registrationIds),
+    // The states come back in the order of the (distinct) ids sent.
+    onSuccess: (states, vars) =>
+      states.forEach((raw, i) =>
+        patchRow(qc, eventId, vars.registrationIds[i]!, (row) => ({
+          ...row,
+          logistics: foldLogistics(raw),
+        })),
+      ),
+    onError: reportMutationError,
+  });
+}
+
 export function useSetAttendanceIntent(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -1133,11 +1151,8 @@ export function useSetBusEscorts(eventId: string) {
 export function useAssignBus(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (vars: { registrationIds: string[]; busId: string | null }) => {
-      for (const registrationId of vars.registrationIds) {
-        await gateways.accommodation.assignBus(eventId, registrationId, vars.busId);
-      }
-    },
+    mutationFn: (vars: { registrationIds: string[]; busId: string | null }) =>
+      gateways.accommodation.assignBusMany(eventId, vars.registrationIds, vars.busId),
     onSettled: () =>
       qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
     onError: reportMutationError,

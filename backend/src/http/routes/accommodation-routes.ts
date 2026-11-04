@@ -23,6 +23,7 @@ import {
 } from "../../app/accommodation/escortFns";
 import {
   assignBusFn,
+  assignBusManyFn,
   commitPlacementRunFn,
   discardPlacementRunFn,
   listPlacementRunsFn,
@@ -40,6 +41,7 @@ import {
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   assignBusBodySchema,
+  assignBusManyBodySchema,
   assignTravelGroupBodySchema,
   busSchema,
   createBusBodySchema,
@@ -553,6 +555,45 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
               pinned: body.pinned,
             },
             dependencies,
+          );
+          return c.body(null, 204);
+        },
+      )
+      .patch(
+        "/events/:eventId/bus-assignments",
+        describeRoute({
+          tags: [Tags.accommodation],
+          summary: "Put a selection on a coach by hand (or take it off), as one change",
+          description:
+            "Requires `logistics:admin` (`Разпределение`). As " +
+            "`PATCH …/participants/:registrationId/bus`, for every registration listed. " +
+            "All or nothing: a registration outside the event, or a coach of another, " +
+            "fails the whole change (404). One entry in the change history names every " +
+            "participant.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            204: noContent,
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration or bus"),
+          },
+        }),
+        requireScopes("logistics:admin"),
+        validateJson(assignBusManyBodySchema, "Невалидно разпределение по автобус"),
+        async (c) => {
+          const body = c.req.valid("json");
+          await dependencies.unitOfWork.run((scope) =>
+            assignBusManyFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationIds: body.registrationIds,
+                busId: body.busId,
+                pinned: body.pinned,
+              },
+              scope,
+            ),
           );
           return c.body(null, 204);
         },

@@ -170,6 +170,29 @@ export function setBoardingFn(
   );
 }
 
+/**
+ * `Разпределение` marking a selection not aboard, as one change. Only this
+ * way: boarding is marked one by one, by whoever sees them get on. Run it in
+ * one unit of work: a registration outside the event fails the whole change.
+ */
+export async function markNotBoardedManyFn(
+  payload: {
+    eventId: string;
+    registrationIds: string[];
+    actor: string | null;
+    at: Date;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics[]> {
+  const out: ParticipantLogistics[] = [];
+  for (const registrationId of new Set(payload.registrationIds)) {
+    out.push(
+      await setBoardingFn({ ...payload, registrationId, boarded: false }, dependencies),
+    );
+  }
+  return out;
+}
+
 /** The hotel view's "ЩЕ ДОЙДЕ?" toggle. Not a registration cancellation. */
 export function setAttendanceIntentFn(
   payload: {

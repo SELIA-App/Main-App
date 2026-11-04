@@ -186,11 +186,11 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         )
       ).bus;
     },
-    async assignBus(eventId, registrationId, busId) {
+    async assignBusMany(eventId, registrationIds, busId) {
       await unwrap(
-        api.events[":eventId"].participants[":registrationId"].bus.$patch({
-          param: { eventId, registrationId },
-          json: { busId, pinned: true },
+        api.events[":eventId"]["bus-assignments"].$patch({
+          param: { eventId },
+          json: { registrationIds, busId, pinned: true },
         }),
       );
     },
@@ -274,6 +274,16 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           api.events[":eventId"].participants[":registrationId"].boarding.$post({
             param: { eventId, registrationId },
             json: { boarded },
+          }),
+        )
+      ).logistics;
+    },
+    async markNotBoardedMany(eventId, registrationIds) {
+      return (
+        await unwrap(
+          api.events[":eventId"].boarding["not-boarded"].$post({
+            param: { eventId },
+            json: { registrationIds },
           }),
         )
       ).logistics;

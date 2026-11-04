@@ -7249,6 +7249,25 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/bus-assignments": {
+        $patch: {
+            input: {
+                json: {
+                    busId: string | null;
+                    registrationIds: string[];
+                    pinned?: boolean | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
     "/events/:eventId/travel-groups": {
         $get: {
             input: {
@@ -8419,6 +8438,40 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     callStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/boarding/not-boarded": {
+        $post: {
+            input: {
+                json: {
+                    registrationIds: string[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

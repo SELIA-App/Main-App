@@ -21,6 +21,7 @@ import {
   setArrivalStatusFn,
   setAttendanceIntentFn,
   setBoardingFn,
+  markNotBoardedManyFn,
   setCallStatusFn,
   setParticipantPaymentFn,
   setStaffNoteFn,
@@ -46,6 +47,7 @@ import {
   setArrivalStatusBodySchema,
   setAttendanceIntentBodySchema,
   setBoardingBodySchema,
+  markNotBoardedManyBodySchema,
   setCallStatusBodySchema,
   setParticipantPaymentBodySchema,
   setStaffNoteBodySchema,
@@ -54,7 +56,7 @@ import {
   travelGroupSchema,
   type Principal,
 } from "../../core";
-import { requireAnyScope } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import { z } from "zod";
 import {
   bearer,
@@ -301,6 +303,44 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
               at: new Date(),
             },
             dependencies,
+          );
+          return c.json({ logistics });
+        },
+      )
+      .post(
+        "/events/:eventId/boarding/not-boarded",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Mark a selection not aboard, as one change",
+          description:
+            "Requires `logistics:admin` (`Разпределение`). Only this way: boarding is " +
+            "marked one by one. All or nothing: a registration " +
+            "outside the event fails the whole change (404). One entry in the change " +
+            "history names every participant. Only touches the boarding stamps.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("States", "logistics", z.array(participantLogisticsSchema)),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+          },
+        }),
+        requireScopes("logistics:admin"),
+        validateJson(markNotBoardedManyBodySchema, "Невалидна промяна на качване"),
+        async (c) => {
+          const body = c.req.valid("json");
+          const logistics = await dependencies.unitOfWork.run((scope) =>
+            markNotBoardedManyFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationIds: body.registrationIds,
+                actor: c.get("principal").subject,
+                at: new Date(),
+              },
+              scope,
+            ),
           );
           return c.json({ logistics });
         },

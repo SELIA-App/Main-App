@@ -108,7 +108,12 @@ export interface AccommodationGateway {
     grantRole: boolean,
   ): Promise<BusDto>;
   /** Put a participant on a coach by hand (pinned), or take them off (`null`). */
-  assignBus(eventId: string, registrationId: string, busId: string | null): Promise<void>;
+  /** `PATCH /events/:eventId/bus-assignments`: a selection at once, as one change. */
+  assignBusMany(
+    eventId: string,
+    registrationIds: string[],
+    busId: string | null,
+  ): Promise<void>;
   listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
 
   /** All hotels' board in one call (admin scope). */
@@ -139,6 +144,11 @@ export interface AccommodationGateway {
     registrationId: string,
     boarded: boolean,
   ): Promise<OperationalParticipantLogistics>;
+  /** `POST /events/:eventId/boarding/not-boarded`: a selection not aboard, as one change. */
+  markNotBoardedMany(
+    eventId: string,
+    registrationIds: string[],
+  ): Promise<OperationalParticipantLogistics[]>;
   /** `GET /events/:eventId/boarding/changes?since=`: only the changed rows. */
   boardingChanges(
     eventId: string,

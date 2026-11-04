@@ -303,9 +303,17 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "logistics",
     object: participant,
   },
+  "PATCH /events/:eventId/bus-assignments": {
+    module: "logistics",
+    object: bodyIds("participant", "registrationIds"),
+  },
   "POST /events/:eventId/participants/:registrationId/boarding": {
     module: "logistics",
     object: participant,
+  },
+  "POST /events/:eventId/boarding/not-boarded": {
+    module: "logistics",
+    object: bodyIds("participant", "registrationIds"),
   },
 
   // --- Scoring ---
