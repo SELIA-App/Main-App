@@ -1,5 +1,6 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { TABLE_MIN_HEIGHT, useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import { Button } from "@/ui/components/ui/button";
 import {
   flexRender,
@@ -68,6 +69,11 @@ interface OpsTableProps<T> {
    * under its own heading row. Rows keep the table's sort within a group.
    */
   groups?: OpsTableGroups<T>;
+  /**
+   * The table ends at the window's bottom (at least `TABLE_MIN_HEIGHT`)
+   * instead of at 70% of it, so the page does not scroll as well.
+   */
+  fitToViewport?: boolean;
 }
 
 export interface OpsTableGroups<T> {
@@ -348,10 +354,24 @@ export function OpsTable<T>({
   emptyLabel = "Няма резултати",
   primaryColumnId,
   groups,
+  fitToViewport = false,
 }: OpsTableProps<T>) {
   const scrollElement = useRef<HTMLDivElement | null>(null);
   const cardListElement = useRef<HTMLDivElement | null>(null);
   const { scrollRef, edges } = useEdgeOverflow(scrollElement);
+  const fit = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
+  const setFitElement = fit.ref;
+  const scrollBoxRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      const cleanup = scrollRef(el);
+      if (fitToViewport) setFitElement(el);
+      return () => {
+        cleanup?.();
+        setFitElement(null);
+      };
+    },
+    [scrollRef, setFitElement, fitToViewport],
+  );
   const [sorting, setSorting] = useState<SortingState>([]);
   const isMobile = useIsMobile();
 
@@ -600,14 +620,15 @@ export function OpsTable<T>({
           to be reachable by keyboard (WCAG 2.1.1) — without it the columns
           past the right edge are mouse/trackpad-only. */}
         <div
-          ref={scrollRef}
+          ref={scrollBoxRef}
           tabIndex={0}
           role="group"
           aria-label="Таблица с данни — превъртете хоризонтално за още колони"
           onScroll={
             groups ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined
           }
-          className="max-h-[70vh] overflow-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
+          style={fitToViewport ? { maxHeight: fit.height } : undefined}
+          className={`${fitToViewport ? "overscroll-contain" : "max-h-[70vh] overscroll-x-contain"} overflow-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none`}
         >
           {/* `+ 1` counts the header row, which carries aria-rowindex={1} and so
             participates in the same index sequence as the data rows below. */}

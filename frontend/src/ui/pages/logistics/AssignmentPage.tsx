@@ -1,13 +1,11 @@
 import { useMemo, useState } from "react";
 import { Eye } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   useAssignBus,
   useEventBuses,
   useOperationalParticipants,
 } from "@/application/accommodation";
-import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import { useTransportOptions } from "@/application/transportOptions";
 import { TRANSPORT_ROUTE_LABELS } from "@/core/entities";
@@ -18,7 +16,6 @@ import {
   OpsTable,
   type OpsTableGroups,
 } from "@/ui/components/accommodation/OpsTable";
-import { canManageAccommodation } from "@/ui/components/accommodation/scopes";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -61,11 +58,10 @@ const selectClass =
  * the accommodation placement run.
  */
 export function AssignmentPage() {
-  const { eventId, eventSlug } = useOperationalEvent();
+  const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
   const buses = useEventBuses(eventId);
   const assign = useAssignBus(eventId);
-  const me = useMe();
   const transportOptions = useTransportOptions(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
   const [withoutCoach, setWithoutCoach] = useState(false);
@@ -297,24 +293,7 @@ export function AssignmentPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>Разпределение</PageTitle>
-        {canManageAccommodation(me.data) ? (
-          <Button asChild variant="secondary">
-            <Link
-              to="/accommodation/$eventSlug/hotels-groups"
-              params={{ eventSlug }}
-            >
-              Автоматично разпределение (настаняване)
-            </Link>
-          </Button>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Автоматичното предложение се прави от разпределението в
-            настаняването.
-          </p>
-        )}
-      </div>
+      <PageTitle>Разпределение</PageTitle>
 
       <div className="mt-3">
         <KpiChips
@@ -411,6 +390,7 @@ export function AssignmentPage() {
           rowKey={(r) => r.registration.id}
           rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
           groups={groups}
+          fitToViewport
         />
       </TooltipProvider>
       {participantSheets}
