@@ -116,6 +116,10 @@ _Avoid_: Draft, pending registration, stage 2
 A person who scores participants, only in the categories they are assigned to.
 _Avoid_: Judge (in UI copy), evaluator
 
+**Jury assignment**:
+One category a Juror may score in an event, optionally narrowed to one subcategory and/or one Phase. A juror may hold several; giving the same one twice changes nothing. In the UI: „Разпределение“.
+_Avoid_: Role (that is a Logto role), allocation
+
 **Coordinator**:
 A scoring staff member who oversees every category's scores and ranking, arranges subcategories and participant groups and records turned-in work, but never scores.
 _Avoid_: Team, observer

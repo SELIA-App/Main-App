@@ -255,10 +255,62 @@ describe("audit object names, one per kind", () => {
     expect(
       await objectNameOf({
         method: "POST",
-        route: "/events/:eventId/jury",
-        body: { jurySubject: "carol", categoryId: "cat-1" },
+        route: "/events/:eventId/jury/assignments",
+        body: {
+          assignments: [
+            { jurySubject: "carol", categoryId: "cat-1" },
+            { jurySubject: "bob", categoryId: "cat-1" },
+            { jurySubject: "carol", categoryId: "cat-1", phaseId: "ph-1" },
+          ],
+        },
       }),
-    ).toBe("Name carol");
+    ).toBe("Name carol, Name bob");
+  });
+
+  test("jury assignments: one line per assignment, by name", async () => {
+    const entry = auditEntry({
+      method: "POST",
+      route: "/events/:eventId/jury/assignments",
+      body: {
+        assignments: [
+          { jurySubject: "carol", categoryId: "cat-1", subcategoryId: null, phaseId: null },
+          { jurySubject: "bob", categoryId: "cat-1", subcategoryId: "sub-1", phaseId: "ph-1" },
+          { jurySubject: "bob", categoryId: "gone", subcategoryId: null, phaseId: null },
+        ],
+      },
+    });
+    const { dependencies } = auditNameDependencies(rows);
+    const { objectDetails } = await resolveAuditNames([entry], dependencies);
+    expect(objectDetails.get(entry.id)).toEqual([
+      "Name carol → Програмиране · Всички възрастови групи · Всички етапи",
+      "Name bob → Програмиране · 8-9 клас · Финал",
+      "Name bob → изтрита категория · Всички възрастови групи · Всички етапи",
+    ]);
+  });
+
+  test("jurors added from a CSV: everyone, new and existing", async () => {
+    const entry = auditEntry({
+      method: "POST",
+      route: "/judges/import",
+      body: {
+        create: [{ givenName: "Ана", familyName: "Петрова" }],
+        existing: ["bob"],
+      },
+    });
+    const { dependencies } = auditNameDependencies(rows);
+    const { objectNames, objectDetails } = await resolveAuditNames([entry], dependencies);
+    expect(objectNames.get(entry.id)).toBe("Ана Петрова, Name bob");
+    expect(objectDetails.get(entry.id)).toEqual([
+      "Нов профил: Ана Петрова",
+      "Съществуващ профил: Name bob",
+    ]);
+  });
+
+  test("other writes have no details", async () => {
+    const entry = auditEntry({ method: "PATCH", route: "/schools/:id", params: { id: "sch-1" } });
+    const { dependencies } = auditNameDependencies(rows);
+    const { objectDetails } = await resolveAuditNames([entry], dependencies);
+    expect(objectDetails.has(entry.id)).toBe(false);
   });
 
   test("team: every added account, by name", async () => {

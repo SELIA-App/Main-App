@@ -86,6 +86,7 @@ function matchesAuditSearch(entry: AuditEntryDto, term: string): boolean {
     return true;
   }
   if (entry.objectName?.toLowerCase().includes(term)) return true;
+  if (entry.objectDetails?.some((line) => line.toLowerCase().includes(term))) return true;
 
   // 5. Result status code
   if (String(entry.status).includes(term)) return true;
@@ -531,6 +532,13 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                           <TableCell />
                           <TableCell colSpan={isGlobal ? 7 : 6}>
                             <div className="space-y-1 text-xs">
+                              {entry.objectDetails?.length ? (
+                                <ul className="space-y-0.5 text-sm">
+                                  {entry.objectDetails.map((line, i) => (
+                                    <li key={i}>{line}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
                               <div className="font-mono text-muted-foreground">
                                 {entry.method} {entry.route}
                               </div>

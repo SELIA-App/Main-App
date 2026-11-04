@@ -3,8 +3,12 @@ export interface ParsedCsv {
   rows: string[][];
 }
 
-/** Small RFC-4180-style parser used before any score data leaves the browser. */
-export function parseCsv(text: string): ParsedCsv {
+/**
+ * Small RFC-4180-style parser used before any score data leaves the browser.
+ * `"auto"` takes `;` when the first line has more of them than commas, as
+ * Excel writes CSV with a Bulgarian locale.
+ */
+export function parseCsv(text: string, delimiter: "," | ";" | "auto" = ","): ParsedCsv {
   const records: string[][] = [];
   let record: string[] = [];
   let field = "";
@@ -21,6 +25,7 @@ export function parseCsv(text: string): ParsedCsv {
   };
 
   const input = text.replace(/^\uFEFF/, "");
+  const separator = delimiter === "auto" ? detectDelimiter(input) : delimiter;
   for (let index = 0; index < input.length; index += 1) {
     const character = input[index];
     if (quoted) {
@@ -35,7 +40,7 @@ export function parseCsv(text: string): ParsedCsv {
       continue;
     }
     if (character === '"') quoted = true;
-    else if (character === ",") pushField();
+    else if (character === separator) pushField();
     else if (character === "\n") pushRecord();
     else if (character !== "\r") field += character;
   }
@@ -46,4 +51,10 @@ export function parseCsv(text: string): ParsedCsv {
     headers: header.map((value) => value.trim()),
     rows,
   };
+}
+
+function detectDelimiter(input: string): "," | ";" {
+  const firstLine = input.split("\n", 1)[0] ?? "";
+  const count = (character: string) => firstLine.split(character).length - 1;
+  return count(";") > count(",") ? ";" : ",";
 }

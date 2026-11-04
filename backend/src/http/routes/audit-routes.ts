@@ -38,7 +38,9 @@ export function auditRoutes(dependencies: ServerDependencies) {
           "(entries that belong to no event: schools, event types, the hotel " +
           "catalog) and by the `from` (inclusive) / `to` (exclusive) instants. " +
           "Each entry carries its `eventName`, its `module` and the " +
-          "server-resolved display name of what it changed (`objectName`).",
+          "server-resolved display name of what it changed (`objectName`); a " +
+          "write listing several things (jury assignments, jurors added from " +
+          "a CSV) also has one readable line per thing (`objectDetails`).",
         security: bearer,
         responses: {
           200: jsonResponse("A page of entries", auditLogPageSchema),

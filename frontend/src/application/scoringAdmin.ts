@@ -3,6 +3,8 @@ import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
   ImportAutomaticScoresInput,
+  ImportJurorsInput,
+  JurorImportRow,
   NewAccountInput,
   ScoreCriterion,
   UpdatePhaseInput,
@@ -30,6 +32,22 @@ export function useCreateJudge() {
   });
 }
 
+/** What each row of a juror CSV would do; nothing is changed. */
+export function usePreviewJurorImport() {
+  return useMutation({
+    mutationFn: (rows: JurorImportRow[]) => gateways.scoringAdmin.previewJurorImport(rows),
+  });
+}
+
+/** Many jurors at once; errors are shown by the dialog. */
+export function useImportJurors() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ImportJurorsInput) => gateways.scoringAdmin.importJurors(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.judges }),
+  });
+}
+
 // ---- Jury assignments ----
 
 export function useJuryAssignments(eventId: string | undefined) {
@@ -43,8 +61,8 @@ export function useJuryAssignments(eventId: string | undefined) {
 export function useAssignJury(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateJuryAssignmentInput) =>
-      gateways.scoringAdmin.assignJury(eventId, input),
+    mutationFn: (assignments: CreateJuryAssignmentInput[]) =>
+      gateways.scoringAdmin.assignJury(eventId, assignments),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.jury(eventId) }),
   });
 }

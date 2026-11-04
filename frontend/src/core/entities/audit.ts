@@ -33,6 +33,11 @@ export interface AuditEntryDto {
    * had no single object or the row has since been deleted.
    */
   objectName: string | null;
+  /**
+   * One line per thing the write listed (each jury assignment, each juror
+   * added from a CSV); null for other writes.
+   */
+  objectDetails: string[] | null;
   method: string;
   /** The route PATTERN, e.g. `/events/:eventId/participants/:registrationId/payment`. */
   route: string;

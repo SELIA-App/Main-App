@@ -37,3 +37,9 @@ export const createJuryAssignmentBodySchema =
 export type CreateJuryAssignmentBody = z.infer<
   typeof createJuryAssignmentBodySchema
 >;
+
+/** One or many assignments in one write; eventId comes from the path. */
+export const assignJuryBodySchema = z.object({
+  assignments: z.array(createJuryAssignmentBodySchema).min(1).max(1000),
+});
+export type AssignJuryBody = z.infer<typeof assignJuryBodySchema>;

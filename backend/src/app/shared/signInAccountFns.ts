@@ -51,7 +51,7 @@ export function generatePassword(): string {
   return chars.join("");
 }
 
-const existing = (profile: ParticipantProfile): ExistingAccount => ({
+export const existingAccountOf = (profile: ParticipantProfile): ExistingAccount => ({
   subject: profile.id,
   name: profile.name,
   email: profile.email,
@@ -77,7 +77,7 @@ export async function createSignInAccountFn(
     email: input.email,
     phone,
   });
-  if (taken.length > 0) throw new AccountExistsError({ accounts: taken.map(existing) });
+  if (taken.length > 0) throw new AccountExistsError({ accounts: taken.map(existingAccountOf) });
 
   const password = generatePassword();
   const profile = await participantDirectory.createSignInAccount({
@@ -87,5 +87,5 @@ export async function createSignInAccountFn(
     familyName: input.familyName,
     password,
   });
-  return { ...existing(profile), password };
+  return { ...existingAccountOf(profile), password };
 }

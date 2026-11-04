@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { FileUp, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
@@ -15,6 +15,7 @@ import { accountDraftFrom } from "@/lib/newAccount";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
+import { ImportJurorsDialog } from "@/ui/components/scoring/ImportJurorsDialog";
 import {
   JuryAssignmentsTable,
   JuryGroupingToggle,
@@ -58,6 +59,7 @@ export function JuryPage() {
   const [judge, setJudge] = useState("");
   /** The new juror's form, started from what the search was; null when closed. */
   const [creating, setCreating] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const createJudge = useCreateJudge();
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
@@ -95,12 +97,14 @@ export function JuryPage() {
 
   const onAdd = () => {
     assign.mutate(
-      {
-        jurySubject: judge,
-        categoryId,
-        subcategoryId: subcategoryId === ALL ? null : subcategoryId,
-        phaseId: phaseId === ALL ? null : phaseId,
-      },
+      [
+        {
+          jurySubject: judge,
+          categoryId,
+          subcategoryId: subcategoryId === ALL ? null : subcategoryId,
+          phaseId: phaseId === ALL ? null : phaseId,
+        },
+      ],
       {
         onSuccess: () => {
           toast.success("Членът на журито е разпределен");
@@ -120,6 +124,11 @@ export function JuryPage() {
         eyebrow="Оценяване"
         title="Жури"
         description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
+        actions={
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <FileUp /> Добави много от CSV
+          </Button>
+        }
       />
 
       <Card>
@@ -257,6 +266,15 @@ export function JuryPage() {
             onSettled: () => setToRemove(null),
           });
         }}
+      />
+
+      <ImportJurorsDialog
+        open={importing}
+        onOpenChange={setImporting}
+        eventId={eventId}
+        categories={categories.data ?? []}
+        phases={phases.data ?? []}
+        assignments={assignments.data ?? []}
       />
 
       <NewAccountDialog

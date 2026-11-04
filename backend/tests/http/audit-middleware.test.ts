@@ -122,6 +122,14 @@ function buildApp(options: { failRecord?: boolean; withStaticCatchAll?: boolean 
       await c.req.json();
       return c.json({}, 201);
     })
+    .post("/judges/import/preview", async (c) => {
+      await c.req.json();
+      return c.json({ rows: [] });
+    })
+    .post("/judges/import", async (c) => {
+      await c.req.json();
+      return c.json({ result: {} }, 201);
+    })
     .post("/events/:eventId/export/participant-table", async (c) => {
       await c.req.json();
       return c.body("xlsx");
@@ -246,6 +254,19 @@ describe("audit middleware", () => {
     });
     expect(recorded.map((entry) => entry.body)).toEqual([
       { givenName: "Мария", familyName: "Иванова" },
+    ]);
+  });
+
+  test("jurors added from a CSV are recorded with the new names and the existing ids only", async () => {
+    const { app, recorded } = buildApp();
+    const rows = [{ givenName: "Мария", familyName: "Иванова", email: "maria@example.com", phone: "0888" }];
+    await send(app, "POST", "/judges/import/preview", { rows });
+    await send(app, "POST", "/judges/import", { create: rows, existing: ["bob"] });
+    expect(recorded.map((entry) => [entry.route, entry.body])).toEqual([
+      [
+        "/judges/import",
+        { create: [{ givenName: "Мария", familyName: "Иванова" }], existing: ["bob"] },
+      ],
     ]);
   });
 

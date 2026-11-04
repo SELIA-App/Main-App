@@ -57,6 +57,12 @@ const BODY_FIELDS_RETAINED: { method: string; path: RegExp; fields: string[] }[]
     fields: ["givenName", "familyName"],
   },
   { method: "POST", path: /^\/judges$/, fields: ["givenName", "familyName"] },
+  // Jurors added from a CSV: the new accounts' names and the existing ids.
+  {
+    method: "POST",
+    path: /^\/judges\/import$/,
+    fields: ["create[].givenName", "create[].familyName", "existing"],
+  },
   { method: "POST", path: /^\/accounts$/, fields: ["givenName", "familyName"] },
 ];
 
@@ -69,6 +75,8 @@ const NOT_AUDITED: { method: string; path: RegExp }[] = [
     method: "POST",
     path: /^\/events\/:eventId\/accommodation\/placement-preview$/,
   },
+  // The check of a juror CSV before anything is made.
+  { method: "POST", path: /^\/judges\/import\/preview$/ },
   // A read-only account lookup by e-mail or phone.
   {
     method: "POST",
@@ -93,6 +101,28 @@ function matches(
   );
 }
 
+/**
+ * Only the named fields of a body; `list[].field` keeps that field of each
+ * item of a list.
+ */
+function pick(record: Record<string, unknown>, fields: string[]): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  const nested = new Map<string, string[]>();
+  for (const field of fields) {
+    const [list, inner] = field.split("[].");
+    if (inner) nested.set(list!, [...(nested.get(list!) ?? []), inner]);
+    else if (field in record) kept[field] = record[field];
+  }
+  for (const [list, inner] of nested) {
+    const items = record[list];
+    if (!Array.isArray(items)) continue;
+    kept[list] = items.map((item) =>
+      item && typeof item === "object" ? pick(item as Record<string, unknown>, inner) : null,
+    );
+  }
+  return kept;
+}
+
 async function readBody(
   c: { req: { json: () => Promise<unknown> } },
   fields?: string[],
@@ -101,13 +131,7 @@ async function readBody(
   // parsed rather than consuming the stream a second time.
   const body = await c.req.json().catch(() => null);
   if (body === null || body === undefined) return null;
-  if (fields) {
-    if (typeof body !== "object") return null;
-    const record = body as Record<string, unknown>;
-    return Object.fromEntries(
-      fields.filter((field) => field in record).map((field) => [field, record[field]]),
-    );
-  }
+  if (fields) return typeof body === "object" ? pick(body as Record<string, unknown>, fields) : null;
   const bytes = JSON.stringify(body).length;
   return bytes > MAX_BODY_BYTES ? { truncated: true, bytes } : body;
 }
