@@ -1,4 +1,8 @@
-import type { ScheduleEntryView, ScheduleOverlapRef } from "@/core/entities";
+import type {
+  ScheduleDayView,
+  ScheduleEntryView,
+  ScheduleOverlapRef,
+} from "@/core/entities";
 
 /** "петък, 13 ноември" for a `YYYY-MM-DD` date (calendar date, no time zone). */
 export function formatDay(date: string): string {
@@ -32,6 +36,22 @@ export function dayTabLabelOf(
 export function timeRangeOf(start: string | null, end: string | null): string {
   if (!start) return "Без час";
   return end ? `${start}–${end}` : start;
+}
+
+/** An entry for a confirmation: „Title“, its day, time and Location. */
+export function entrySummaryOf(
+  entry: ScheduleEntryView,
+  days: readonly ScheduleDayView[],
+): string {
+  const day = days.find((d) => d.date === entry.date);
+  return [
+    `„${entry.title}“`,
+    dayHeadingOf(entry.date, day?.label ?? null),
+    timeRangeOf(entry.startTime, entry.endTime).toLowerCase(),
+    entry.locationName,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Display name of an Owner, with the fallback for an unresolved account. */

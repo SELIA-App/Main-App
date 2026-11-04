@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Ban, Eye, EyeOff, History, RotateCcw } from "lucide-react";
+import { Ban, Eye, EyeOff, History, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ENTRY_CONFLICT_MESSAGE,
   issueMessages,
+  usePurgeEntry,
   useRestoreEntry,
   useSetEntryHidden,
   useSaveEntry,
@@ -19,6 +20,7 @@ import {
   type ScheduleOwnerInput,
   type ScheduleView,
 } from "@/core/entities";
+import { entrySummaryOf } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
@@ -178,6 +180,8 @@ export function EntryFormSheet({
   const withdraw = useWithdrawEntry(eventId);
   const restore = useRestoreEntry(eventId);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const purge = usePurgeEntry(eventId);
+  const [confirmPurge, setConfirmPurge] = useState(false);
   const setHidden = useSetEntryHidden(eventId);
   const [confirmHidden, setConfirmHidden] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -506,7 +510,7 @@ export function EntryFormSheet({
               <Button
                 type="button"
                 variant="outline"
-                className="mr-auto h-11 sm:h-9"
+                className="h-11 sm:h-9"
                 disabled={restore.isPending}
                 onClick={() =>
                   restore.mutate(
@@ -521,6 +525,16 @@ export function EntryFormSheet({
                 }
               >
                 <RotateCcw /> Върни
+              </Button>
+            ) : null}
+            {entry?.withdrawnAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto h-11 text-destructive hover:text-destructive sm:h-9"
+                onClick={() => setConfirmPurge(true)}
+              >
+                <Trash2 /> Махни окончателно
               </Button>
             ) : null}
             <Button
@@ -558,6 +572,28 @@ export function EntryFormSheet({
                     onOpenChange(false);
                   },
                   onSettled: () => setConfirmWithdraw(false),
+                },
+              )
+            }
+          />
+        ) : null}
+        {entry ? (
+          <ConfirmDialog
+            open={confirmPurge}
+            onOpenChange={setConfirmPurge}
+            title="Да се махне ли окончателно?"
+            description={`${entrySummaryOf(entry, schedule.days)}. Записът се изтрива завинаги и не може да бъде върнат.`}
+            confirmLabel="Махни окончателно"
+            loading={purge.isPending}
+            onConfirm={() =>
+              purge.mutate(
+                { entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+                {
+                  onSuccess: () => {
+                    toast.success("Записът е махнат");
+                    onOpenChange(false);
+                  },
+                  onSettled: () => setConfirmPurge(false),
                 },
               )
             }

@@ -35,6 +35,7 @@ import {
 import { entryMatches, type ScheduleFilter, type ScheduleSearch } from "@/lib/scheduleTeam";
 import {
   dayHeadingOf,
+  entrySummaryOf,
   ownerName,
   overlapRefs,
   timeRangeOf,
@@ -607,7 +608,11 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
               if (!open) setToPurge(null);
             }}
             title="Да се махне ли окончателно?"
-            description="Записът се изтрива завинаги и не може да бъде върнат."
+            description={
+              toPurge
+                ? `${entrySummaryOf(toPurge, schedule.days)}. Записът се изтрива завинаги и не може да бъде върнат.`
+                : undefined
+            }
             confirmLabel="Махни окончателно"
             loading={purge.isPending}
             onConfirm={() => {
