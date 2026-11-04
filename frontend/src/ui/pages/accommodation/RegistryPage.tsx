@@ -109,6 +109,12 @@ const HEADERS = [
 
 const bgCollator = new Intl.Collator("bg");
 
+/**
+ * The status column has a fixed width: the names, pinned beside it, start
+ * exactly where it ends (`left-44`).
+ */
+const STATUS_WIDTH = "w-44 min-w-44 max-w-44";
+
 /** The edge a pinned column casts over what scrolls beneath it. */
 const PINNED_LEFT = "shadow-[1px_0_0_var(--border)]";
 const PINNED_RIGHT = "shadow-[-1px_0_0_var(--border)]";
@@ -462,12 +468,12 @@ export function RegistryPage() {
       </FilterBar>
 
       {/* Scrolls on its own, at most the window's height, so the header stays
-          in view; when the window is too narrow the names stay on the left and
-          the actions on the right. */}
+          in view; when the window is too narrow the status and the names stay
+          on the left and the actions on the right. */}
       <div className="max-h-[calc(100dvh-8rem)] overflow-auto overscroll-x-contain rounded-lg border border-border bg-card shadow-2xs">
         <table className="min-w-full border-separate border-spacing-0 text-xs sm:text-sm">
           <colgroup>
-            <col className="w-44 min-w-[160px]" />
+            <col className={STATUS_WIDTH} />
             <col className="min-w-[180px]" />
             <col className="w-24 min-w-[80px]" />
             <col className="w-48 min-w-48" />
@@ -486,8 +492,10 @@ export function RegistryPage() {
                   key={header}
                   scope="col"
                   className={`sticky top-0 z-20 whitespace-nowrap border-b border-border bg-muted px-2.5 py-2.5 text-left ${
-                    header === "Имена"
-                      ? `left-0 z-30 ${PINNED_LEFT}`
+                    header === "Статус"
+                      ? `${STATUS_WIDTH} left-0 z-30`
+                      : header === "Имена"
+                      ? `left-44 z-30 ${PINNED_LEFT}`
                       : header === "Действия"
                         ? `right-0 z-30 ${PINNED_RIGHT}`
                         : ""
@@ -605,7 +613,8 @@ export function RegistryPage() {
                           isLeader ? "font-medium" : ""
                         } ${live.isHighlighted(registrationId) ? "live-highlight-row" : ""}`}
                       >
-                        <td className="whitespace-nowrap px-2.5 py-1.5 w-44 min-w-[160px]">
+                        <td data-pinned className={`sticky left-0 z-10 whitespace-nowrap bg-background px-2.5 py-1.5 ${STATUS_WIDTH}`}>
+                          {pinnedTint}
                           <select
                             className={`w-full min-w-[140px] rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${SELECT_TONE[status]}`}
                             value={status}
@@ -624,7 +633,7 @@ export function RegistryPage() {
                             ))}
                           </select>
                         </td>
-                        <td data-pinned className={`sticky left-0 z-10 bg-background px-2.5 py-1.5 ${PINNED_LEFT}`}>
+                        <td data-pinned className={`sticky left-44 z-10 bg-background px-2.5 py-1.5 ${PINNED_LEFT}`}>
                           {pinnedTint}
                           <div className="flex flex-col min-w-0 max-w-full">
                             {isSubstituted && (
