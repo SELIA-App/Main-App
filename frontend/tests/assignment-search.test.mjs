@@ -13,6 +13,8 @@ test("the URL keeps only what is not at its default", () => {
     withoutCoach: undefined,
     groupBy: undefined,
     mixedBuses: undefined,
+    sortBy: undefined,
+    sortDesc: undefined,
   });
   const search = patchAssignmentSearch(
     {},
@@ -24,6 +26,14 @@ test("the URL keeps only what is not at its default", () => {
   assert.equal(search.mixedBuses, true);
   assert.equal(patchAssignmentSearch({}, { groupBy: "school" }).groupBy, "school");
   assert.equal(validateAssignmentSearch({ groupBy: "nonsense" }).groupBy, undefined);
+});
+
+test("the sort keeps a known column other than the default name", () => {
+  assert.equal(validateAssignmentSearch({ sortBy: "bus", sortDesc: "true" }).sortBy, "bus");
+  assert.equal(validateAssignmentSearch({ sortBy: "bus", sortDesc: "true" }).sortDesc, true);
+  assert.equal(validateAssignmentSearch({ sortBy: "name" }).sortBy, undefined);
+  assert.equal(validateAssignmentSearch({ sortBy: "nonsense" }).sortBy, undefined);
+  assert.equal(validateAssignmentSearch({ sortDesc: true }).sortDesc, true);
 });
 
 const bg = new Intl.Collator("bg");

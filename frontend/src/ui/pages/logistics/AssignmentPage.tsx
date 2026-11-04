@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Eye } from "lucide-react";
-import type { ColumnDef } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, Eye } from "lucide-react";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   useAssignBus,
   useEventBuses,
@@ -34,10 +34,13 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import {
   GROUP_BY_KEYS,
+  DEFAULT_SORT_BY,
+  SORT_KEYS,
   inOtherCoach,
   patchAssignmentSearch,
   type AssignmentSearch,
   type GroupBy,
+  type SortKey,
 } from "@/ui/lib/assignmentSearch";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 
@@ -66,6 +69,17 @@ const GROUP_BY: Record<GroupBy, { label: string; missing: string }> = {
   none: { label: "Без групиране", missing: "" },
 };
 
+/** The sort's choices; each key is also its column's id. */
+const SORT_LABELS: Record<SortKey, string> = {
+  code: "ID",
+  name: "Имена",
+  school: "Училище",
+  city: "Град",
+  route: "Маршрут",
+  status: "Статус",
+  bus: "Автобус",
+};
+
 const bgCollator = new Intl.Collator("bg");
 
 const selectClass =
@@ -77,7 +91,8 @@ const selectClass =
  * assignment the next placement run keeps); the automatic proposal is made by
  * the accommodation placement run. The boarding status („Качил се“ / „Не се е
  * качил“) is set here too, one by one or for the whole selection. The filters
- * and the grouping live in the URL, so a view can be shared.
+ * the grouping and the sort (within each group) live in the URL, so a view
+ * can be shared.
  */
 export function AssignmentPage() {
   const { eventId } = useOperationalEvent();
@@ -101,6 +116,8 @@ export function AssignmentPage() {
   const groupBy = search.groupBy ?? "routeChoice";
   // Only a grouping has a majority coach to tell the others from.
   const mixedBuses = groupBy !== "none" && (search.mixedBuses ?? false);
+  const sortBy = search.sortBy ?? DEFAULT_SORT_BY;
+  const sorting: SortingState = [{ id: sortBy, desc: search.sortDesc ?? false }];
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [target, setTarget] = useState("");
   const setBoarding = useSetBoarding(eventId);
@@ -211,26 +228,31 @@ export function AssignmentPage() {
       ),
     },
     {
+      id: "code",
       header: "ID",
       accessorFn: (r) => r.registration.code,
       size: 80,
     },
     {
+      id: "name",
       header: "ИМЕНА",
       accessorFn: (r) => r.participant?.name ?? null,
       cell: ({ row }) => row.original.participant?.name ?? "—",
     },
     {
+      id: "school",
       header: "УЧИЛИЩЕ",
       accessorFn: (r) => r.school?.name ?? null,
       cell: ({ row }) => row.original.school?.name ?? "—",
     },
     {
+      id: "city",
       header: "ГРАД",
       accessorFn: (r) => r.school?.settlement ?? null,
       cell: ({ row }) => row.original.school?.settlement ?? "—",
     },
     {
+      id: "route",
       header: "МАРШРУТ",
       accessorFn: (r) => r.registration.transportationType,
       // The header and its sort arrow on one line.
@@ -250,6 +272,7 @@ export function AssignmentPage() {
       },
     },
     {
+      id: "status",
       header: "СТАТУС",
       accessorFn: (r) => r.logistics.boardedAt !== null,
       size: 150,
@@ -275,6 +298,7 @@ export function AssignmentPage() {
       },
     },
     {
+      id: "bus",
       header: "АВТОБУС",
       accessorFn: (r) => r.bus?.name ?? null,
       size: 200,
@@ -411,6 +435,16 @@ export function AssignmentPage() {
               label: "без автобус",
               tone: "bg-destructive/15 text-destructive",
             },
+            // Of those shown, how many „Оцвети различните по група“ colours.
+            ...(mixedBuses
+              ? [
+                  {
+                    count: inOtherCoachIds.size,
+                    label: "различни по група",
+                    tone: "bg-yellow-400/20 text-yellow-900 dark:bg-yellow-400/15 dark:text-yellow-300",
+                  },
+                ]
+              : []),
           ]}
         />
       </div>
@@ -450,6 +484,37 @@ export function AssignmentPage() {
             ))}
           </select>
         </label>
+        <div className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            Сортиране:
+            <select
+              className={selectClass}
+              value={sortBy}
+              onChange={(e) =>
+                updateSearch({
+                  sortBy: e.target.value as SortKey,
+                  // Another column starts ascending.
+                  sortDesc: undefined,
+                })
+              }
+            >
+              {SORT_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {SORT_LABELS[key]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={search.sortDesc ? "Сортирай възходящо" : "Сортирай низходящо"}
+            onClick={() => updateSearch({ sortDesc: !search.sortDesc })}
+          >
+            {search.sortDesc ? <ArrowDown /> : <ArrowUp />}
+          </Button>
+        </div>
         {/* One cell of the bar's grid, so the two ticks sit side by side. */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <label className="flex items-center gap-2 text-sm">
@@ -467,7 +532,7 @@ export function AssignmentPage() {
               disabled={groupBy === "none"}
               onCheckedChange={(checked) => updateSearch({ mixedBuses: Boolean(checked) })}
             />
-            Оцвети различния по група
+            Оцвети различните по група
           </label>
         </div>
       </FilterBar>
@@ -526,7 +591,7 @@ export function AssignmentPage() {
           columns={columns}
           rows={rows}
           rowKey={(r) => r.registration.id}
-          // „Оцвети различния по група“ shows only its own colour.
+          // „Оцвети различните по група“ shows only its own colour.
           rowTint={(r) =>
             mixedBuses
               ? inOtherCoachIds.has(r.registration.id)
@@ -537,6 +602,15 @@ export function AssignmentPage() {
                 : "bg-destructive/10"
           }
           groups={groups}
+          // The headers sort too; the URL keeps one column, and a cleared
+          // sort is the default by name again.
+          sorting={sorting}
+          onSortingChange={([first]) =>
+            updateSearch({
+              sortBy: SORT_KEYS.find((key) => key === first?.id),
+              sortDesc: first?.desc,
+            })
+          }
           fitToViewport
         />
       </TooltipProvider>

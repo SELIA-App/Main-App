@@ -7,6 +7,11 @@ export const GROUP_BY_KEYS = ["route", "choice", "routeChoice", "school", "none"
 export type GroupBy = (typeof GROUP_BY_KEYS)[number];
 export const DEFAULT_GROUP_BY: GroupBy = "routeChoice";
 
+/** The columns the table can be sorted by; the sort applies within each group. */
+export const SORT_KEYS = ["code", "name", "school", "city", "route", "status", "bus"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+export const DEFAULT_SORT_BY: SortKey = "name";
+
 export interface AssignmentSearch {
   search?: string;
   busId?: string;
@@ -14,8 +19,12 @@ export interface AssignmentSearch {
   withoutCoach?: boolean;
   /** Absent: {@link DEFAULT_GROUP_BY}. */
   groupBy?: GroupBy;
-  /** „Оцвети различния по група“; only with a grouping. */
+  /** „Оцвети различните по група“; only with a grouping. */
   mixedBuses?: boolean;
+  /** Absent: {@link DEFAULT_SORT_BY}. */
+  sortBy?: SortKey;
+  /** Descending. */
+  sortDesc?: boolean;
 }
 
 const text = (value: unknown) =>
@@ -24,12 +33,15 @@ const flag = (value: unknown) => (value === true || value === "true" ? true : un
 
 export function validateAssignmentSearch(search: Record<string, unknown>): AssignmentSearch {
   const groupBy = GROUP_BY_KEYS.find((key) => key === search.groupBy);
+  const sortBy = SORT_KEYS.find((key) => key === search.sortBy);
   return {
     search: text(search.search),
     busId: text(search.busId),
     withoutCoach: flag(search.withoutCoach),
     groupBy: groupBy === DEFAULT_GROUP_BY ? undefined : groupBy,
     mixedBuses: flag(search.mixedBuses),
+    sortBy: sortBy === DEFAULT_SORT_BY ? undefined : sortBy,
+    sortDesc: flag(search.sortDesc),
   };
 }
 

@@ -70,6 +70,13 @@ interface OpsTableProps<T> {
    */
   groups?: OpsTableGroups<T>;
   /**
+   * The sort, when the screen keeps it (e.g. in the URL); with it, the
+   * headers and the phone's sort control report changes to `onSortingChange`.
+   * Absent: the table keeps its own.
+   */
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
+  /**
    * The table ends at the window's bottom (at least `TABLE_MIN_HEIGHT`)
    * instead of at 70% of it, so the page does not scroll as well.
    */
@@ -354,6 +361,8 @@ export function OpsTable<T>({
   emptyLabel = "Няма резултати",
   primaryColumnId,
   groups,
+  sorting: sortingProp,
+  onSortingChange,
   fitToViewport = false,
 }: OpsTableProps<T>) {
   const scrollElement = useRef<HTMLDivElement | null>(null);
@@ -372,14 +381,18 @@ export function OpsTable<T>({
     },
     [scrollRef, setFitElement, fitToViewport],
   );
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [ownSorting, setOwnSorting] = useState<SortingState>([]);
+  const sorting = sortingProp ?? ownSorting;
   const isMobile = useIsMobile();
 
   const table = useReactTable({
     data: rows,
     columns,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      const next = typeof updater === "function" ? updater(sorting) : updater;
+      (onSortingChange ?? setOwnSorting)(next);
+    },
     getRowId: rowKey,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
