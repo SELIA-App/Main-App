@@ -1204,7 +1204,7 @@ function EventSummary({
         />
         <ChartDataBlock
           title="Транспорт"
-          chart={<PieStat slices={colorize(transportParts(rows, fullById, transportGroups))} />}
+          chart={<PieStat donut slices={colorize(transportParts(rows, fullById, transportGroups))} />}
           data={
             <TransportSummaryList
               routeItems={[
@@ -1231,7 +1231,7 @@ function EventSummary({
         />
         <ChartDataBlock
           title="Храна"
-          chart={<PieStat slices={colorize(dietItems)} />}
+          chart={<PieStat donut slices={colorize(dietItems)} />}
           data={<SummaryList items={dietItems} />}
         />
         <ChartDataBlock
