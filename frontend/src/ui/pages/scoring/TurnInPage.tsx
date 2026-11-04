@@ -6,7 +6,11 @@ import { useSubcategoryNames } from "@/application/events";
 import { useMe, canManageTurnIn } from "@/application/me";
 import { useAccessibleCategories } from "@/application/scoring";
 import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
-import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
+import {
+  useSetTurnedIn,
+  useTurnInLiveChanges,
+  useTurnInParticipants,
+} from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
@@ -131,6 +135,8 @@ export function TurnInPage() {
   // another without waiting.
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const isSaving = (r: Row) => saving.has(r.p.registrationId);
+  // What the other desks mark shows within seconds, without reloading the list.
+  useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), saving);
 
   async function toggle(r: Row, turnedIn: boolean) {
     const id = r.p.registrationId;

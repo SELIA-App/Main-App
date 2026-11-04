@@ -39,6 +39,14 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
         )
       ).registration;
     },
+    async turnInChanges(eventId, since) {
+      return unwrap(
+        api.events[":eventId"]["turn-ins"].changes.$get({
+          param: { eventId },
+          query: since ? { since } : {},
+        }),
+      );
+    },
     async setCertificate(id, input) {
       return (
         await unwrap(

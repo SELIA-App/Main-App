@@ -1,4 +1,5 @@
 import {
+  useBoardingLiveChanges,
   useOperationalParticipants,
   useSetBoarding,
 } from "@/application/accommodation";
@@ -89,6 +90,8 @@ const bgCollator = new Intl.Collator("bg");
 export function BoardingPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
+  // Who the other escorts mark shows within seconds, without reloading the list.
+  useBoardingLiveChanges(eventId, Boolean(view.data));
   const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();

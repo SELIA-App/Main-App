@@ -272,6 +272,14 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         )
       ).logistics;
     },
+    async boardingChanges(eventId, since) {
+      return unwrap(
+        api.events[":eventId"].boarding.changes.$get({
+          param: { eventId },
+          query: since ? { since } : {},
+        }),
+      );
+    },
     async setAttendanceIntent(eventId, registrationId, willAttend) {
       return (
         await unwrap(

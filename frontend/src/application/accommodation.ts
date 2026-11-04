@@ -10,7 +10,11 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
-import type { AccommodationType, TransportationType } from "@/core/entities";
+import type {
+  AccommodationType,
+  BoardingChangeDto,
+  TransportationType,
+} from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
@@ -24,6 +28,7 @@ import type {
 } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
+import { useLiveChanges } from "./liveChanges";
 import { useMe } from "./me";
 import {
   canManageAccommodation,
@@ -484,6 +489,54 @@ export function useCreateParticipant(eventId: string) {
         qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) }),
       ]),
     onError: reportMutationError,
+  });
+}
+
+/**
+ * Who others mark aboard and what was paid on the bus, polled while the
+ * boarding page is open. A passenger the list does not have, one cancelled
+ * since, or one moved to another coach reloads the list instead.
+ */
+export function useBoardingLiveChanges(eventId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  const key = qk.accommodationParticipants(eventId);
+  useLiveChanges<BoardingChangeDto>({
+    key,
+    enabled,
+    fetch: (since) => gateways.accommodation.boardingChanges(eventId, since),
+    apply: (changes) => {
+      const view = qc.getQueryData<OperationalViewDto>(key);
+      if (!view) return;
+      const byId = new Map(view.participants.map((row) => [row.registration.id, row]));
+      const reshaped = changes.some((c) => {
+        const row = byId.get(c.registrationId);
+        if (!row) return c.active;
+        return !c.active || (row.bus?.id ?? null) !== c.busId;
+      });
+      if (reshaped) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        return;
+      }
+      for (const c of changes) {
+        const row = byId.get(c.registrationId);
+        if (
+          !row ||
+          (row.logistics.boardedAt === c.boardedAt &&
+            row.payment.transportOnBusStatus === c.transportOnBusStatus)
+        ) {
+          continue;
+        }
+        patchRow(qc, eventId, c.registrationId, (prev) => ({
+          ...prev,
+          logistics: {
+            ...prev.logistics,
+            boardedAt: c.boardedAt,
+            status: deriveArrivalStatus({ ...prev.logistics, boardedAt: c.boardedAt }),
+          },
+          payment: { ...prev.payment, transportOnBusStatus: c.transportOnBusStatus },
+        }));
+      }
+    },
   });
 }
 

@@ -15,5 +15,6 @@ export * from "./participant-list";
 export * from "./schedule";
 export * from "./team";
 export * from "./account-roles";
+export * from "./live-changes";
 export * from "./signInAccount";
 export * from "./portal-schedule";

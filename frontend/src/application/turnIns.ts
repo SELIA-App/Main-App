@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { TurnInParticipantDto } from "@/core/entities";
+import type { TurnInChangeDto, TurnInParticipantDto } from "@/core/entities";
 import { gateways } from "@/services/container";
+import { useLiveChanges } from "./liveChanges";
 import { qk } from "./queryKeys";
 
 export function useTurnInParticipants(
@@ -11,6 +12,52 @@ export function useTurnInParticipants(
     queryKey: qk.turnIns(eventId ?? ""),
     queryFn: () => gateways.registrations.listTurnIns(eventId!),
     enabled: Boolean(eventId) && enabled,
+  });
+}
+
+/**
+ * What other desks mark, polled while the page is open. Rows in `saving` are
+ * left alone: the desk's own click shows already and its answer follows. A
+ * registration the list does not have yet, or one cancelled since, reloads the
+ * list instead.
+ */
+export function useTurnInLiveChanges(
+  eventId: string,
+  enabled: boolean,
+  saving: ReadonlySet<string>,
+) {
+  const queryClient = useQueryClient();
+  const key = qk.turnIns(eventId);
+  useLiveChanges<TurnInChangeDto>({
+    key,
+    enabled,
+    fetch: (since) => gateways.registrations.turnInChanges(eventId, since),
+    apply: (changes) => {
+      const rows = queryClient.getQueryData<TurnInParticipantDto[]>(key);
+      if (!rows) return;
+      const byId = new Map(rows.map((row) => [row.registrationId, row]));
+      if (changes.some((c) => byId.has(c.registrationId) !== c.active)) {
+        void queryClient.invalidateQueries({ queryKey: key, exact: true });
+        return;
+      }
+      const turnedInAt = new Map(
+        changes
+          .filter((c) => c.active && !saving.has(c.registrationId))
+          .map((c) => [c.registrationId, c.turnedInAt]),
+      );
+      if (
+        ![...turnedInAt].some(([id, at]) => byId.get(id)?.turnedInAt !== at)
+      ) {
+        return;
+      }
+      queryClient.setQueryData<TurnInParticipantDto[]>(key, (prev) =>
+        prev?.map((row) =>
+          turnedInAt.has(row.registrationId)
+            ? { ...row, turnedInAt: turnedInAt.get(row.registrationId)! }
+            : row,
+        ),
+      );
+    },
   });
 }
 
