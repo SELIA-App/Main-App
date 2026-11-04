@@ -1256,12 +1256,11 @@ function EventSummary({
           chart={
             <div className="space-y-5">
               <PieStat
-                caption="Общо"
                 slices={colorize(tshirtRows.map((row) => ({ label: row.label, value: row.total })))}
               />
               <div className="grid gap-5 sm:grid-cols-2">
-                <PieStat caption="Мъжки" donut size={132} slices={shirtSlices(maleSizes, "blue")} />
-                <PieStat caption="Дамски" donut size={132} slices={shirtSlices(femaleSizes, "red")} />
+                <PieStat caption="Мъжки" donut size={180} slices={shirtSlices(maleSizes, "blue")} />
+                <PieStat caption="Дамски" donut size={180} slices={shirtSlices(femaleSizes, "red")} />
               </div>
             </div>
           }

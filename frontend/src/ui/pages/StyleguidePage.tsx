@@ -241,6 +241,7 @@ export function StyleguidePage() {
                     { label: "10. клас", value: 30 },
                     { label: "11. клас", value: 22 },
                     { label: "12. клас", value: 17 },
+                    { label: "13. клас", value: 2 },
                     { label: "Без клас", value: 9, unknown: true },
                   ])}
                 />
@@ -270,7 +271,7 @@ export function StyleguidePage() {
                       key={hue}
                       caption={hue === "blue" ? "Мъжки" : "Дамски"}
                       donut
-                      size={132}
+                      size={180}
                       slices={["XS", "S", "M", "L", "XL", "XXL"].map((label, i) => ({
                         label,
                         value: [6, 18, 30, 24, 12, 4][i]!,

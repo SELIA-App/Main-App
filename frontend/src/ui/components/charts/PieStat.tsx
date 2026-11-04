@@ -1,25 +1,40 @@
-import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { useState } from "react";
+import { Cell, Pie, PieChart, Sector, Tooltip, type SectorProps } from "recharts";
 import type { PieSlice } from "@/ui/lib/chartColors";
 
+/** How far the hovered slice grows outwards, in px. */
+const HOVER_GROWTH = 6;
 /**
- * A part-to-whole chart with its legend: every part with a count and share,
- * so a part is never told by colour alone. A donut shows the total inside.
+ * The narrowest a slice is drawn, in degrees (≈3%), so a small part can still
+ * be seen and hovered; the tooltip and „Данни“ keep its true count.
+ */
+const MIN_SLICE_ANGLE = 11;
+
+/**
+ * A part-to-whole chart. Hovering a slice enlarges it and shows its name, count
+ * and share beside the pointer; the numbers themselves are the block's „Данни“
+ * view. `legend` adds the parts listed beside the chart. A donut shows the
+ * total inside.
  */
 export function PieStat({
   slices,
   donut = false,
-  size = 168,
+  size = 216,
   caption,
+  legend = false,
 }: {
   slices: PieSlice[];
   donut?: boolean;
   size?: number;
   /** Names the chart when a card holds several. */
   caption?: string;
+  legend?: boolean;
 }) {
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const total = slices.reduce((n, s) => n + s.value, 0);
   const visible = slices.filter((s) => s.value > 0);
-  const radius = size / 2 - 2;
+  const radius = size / 2 - HOVER_GROWTH - 2;
+  const share = (value: number) => Math.round((value / total) * 100);
 
   return (
     <figure className="space-y-2">
@@ -32,7 +47,15 @@ export function PieStat({
         <p className="text-sm text-muted-foreground">Няма данни.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-4">
-          <div className="relative shrink-0" style={{ width: size, height: size }}>
+          <div
+            className="relative shrink-0"
+            style={{ width: size, height: size }}
+            onMouseMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              setPointer({ x: e.clientX - box.left, y: e.clientY - box.top });
+            }}
+            onMouseLeave={() => setPointer(null)}
+          >
             <PieChart width={size} height={size} aria-hidden>
               <Pie
                 data={visible}
@@ -42,29 +65,43 @@ export function PieStat({
                 outerRadius={radius}
                 startAngle={90}
                 endAngle={-270}
+                minAngle={MIN_SLICE_ANGLE}
                 // A 2px surface gap between neighbouring slices.
                 stroke="var(--card)"
                 strokeWidth={2}
                 isAnimationActive={false}
+                activeShape={(props: SectorProps) => (
+                  <Sector {...props} outerRadius={(props.outerRadius ?? radius) + HOVER_GROWTH} />
+                )}
               >
                 {visible.map((s) => (
                   <Cell key={s.label} fill={s.color} />
                 ))}
               </Pie>
               <Tooltip
-                wrapperStyle={{ zIndex: 10, whiteSpace: "nowrap" }}
-                formatter={(value: number, label: string) => [
-                  `${value} (${Math.round((value / total) * 100)}%)`,
-                  label,
-                ]}
-                contentStyle={{
-                  background: "var(--popover)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 6,
-                  color: "var(--popover-foreground)",
-                  fontSize: 12,
+                // Beside the pointer, not at the slice's middle.
+                position={pointer ? { x: pointer.x + 12, y: pointer.y + 12 } : undefined}
+                allowEscapeViewBox={{ x: true, y: true }}
+                isAnimationActive={false}
+                wrapperStyle={{ zIndex: 10, pointerEvents: "none" }}
+                content={({ active, payload }) => {
+                  const slice = payload?.[0]?.payload as PieSlice | undefined;
+                  if (!active || !slice) return null;
+                  return (
+                    <div className="flex items-center gap-2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">
+                      <span
+                        aria-hidden
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ background: slice.color }}
+                      />
+                      <span>{slice.label}</span>
+                      <span className="font-semibold tabular-nums">{slice.value}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {share(slice.value)}%
+                      </span>
+                    </div>
+                  );
                 }}
-                itemStyle={{ color: "var(--popover-foreground)" }}
               />
             </PieChart>
             {donut ? (
@@ -73,26 +110,26 @@ export function PieStat({
               </div>
             ) : null}
           </div>
-          <dl className="min-w-40 flex-1 space-y-1 text-sm">
-            {visible.map((s) => (
-              <div key={s.label} className="flex items-center justify-between gap-3">
-                <dt className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <span
-                    aria-hidden
-                    className="size-2.5 shrink-0 rounded-sm"
-                    style={{ background: s.color }}
-                  />
-                  <span className="break-words">{s.label}</span>
-                </dt>
-                <dd className="shrink-0 tabular-nums">
-                  <span className="font-semibold">{s.value}</span>{" "}
-                  <span className="text-xs text-muted-foreground">
-                    {Math.round((s.value / total) * 100)}%
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {legend ? (
+            <dl className="min-w-40 flex-1 space-y-1 text-sm">
+              {visible.map((s) => (
+                <div key={s.label} className="flex items-center justify-between gap-3">
+                  <dt className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                    <span
+                      aria-hidden
+                      className="size-2.5 shrink-0 rounded-sm"
+                      style={{ background: s.color }}
+                    />
+                    <span className="break-words">{s.label}</span>
+                  </dt>
+                  <dd className="shrink-0 tabular-nums">
+                    <span className="font-semibold">{s.value}</span>{" "}
+                    <span className="text-xs text-muted-foreground">{share(s.value)}%</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
       )}
     </figure>
