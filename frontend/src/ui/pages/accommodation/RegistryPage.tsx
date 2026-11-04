@@ -109,8 +109,8 @@ const HEADERS = [
 
 const bgCollator = new Intl.Collator("bg");
 
-/** `main`'s bottom padding: the table ends that far above the window's edge. */
-const TABLE_BOTTOM_GAP = 24;
+/** Below this the table stops shrinking with the window and the page scrolls. */
+const TABLE_MIN_HEIGHT = 565;
 
 /**
  * `Регистратура` — the arrivals desk (`accommodation:arrivals`, and the
@@ -138,7 +138,7 @@ export function RegistryPage() {
   const mayGroupNote = canWriteGroupNote(me.data);
   const [noteGroup, setNoteGroup] = useState<NoteGroup | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const tableBox = useFitToViewport<HTMLDivElement>(TABLE_BOTTOM_GAP);
+  const tableBox = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
   const toggleGroup = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -496,7 +496,7 @@ export function RegistryPage() {
                   key={header}
                   scope="col"
                   // `h-10`: each group's title sticks right under it (`top-10`).
-                  className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-border bg-muted px-2.5 py-0 text-left"
+                  className={`sticky top-0 z-20 h-10 whitespace-nowrap border-b border-border bg-muted px-2.5 py-0 ${header === "Действия" ? "text-right" : "text-left"}`}
                 >
                   {header}
                 </th>
@@ -745,7 +745,7 @@ export function RegistryPage() {
                           )}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center justify-end gap-1">
                             {maySubstitute && role === "student" && (
                               <button
                                 type="button"
