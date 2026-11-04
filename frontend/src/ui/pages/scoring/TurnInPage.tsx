@@ -127,28 +127,36 @@ export function TurnInPage() {
     ([key, value]) => key !== "categoryId" && value !== undefined && value !== "",
   );
 
-  function toggle(r: Row, turnedIn: boolean) {
-    update.mutate(
-      { registrationId: r.p.registrationId, turnedIn },
-      {
-        onSuccess: () => {
-          toast.success(
-            turnedIn
-              ? "Работата е отбелязана като предадена"
-              : "Отбелязването е премахнато",
-          );
-          if (turnedIn && !r.p.attended) {
-            toast.warning(
-              `${r.p.fullName || r.p.code} не е отбелязан като пристигнал в Регистратурата. Проверете там дали е дошъл той или някой на негово място.`,
-            );
-          }
-        },
-        onError: (error) =>
-          toast.error(
-            error instanceof Error ? error.message : "Промяната не бе запазена",
-          ),
-      },
-    );
+  // Rows being saved. Others stay clickable, so the desk can mark one after
+  // another without waiting.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const isSaving = (r: Row) => saving.has(r.p.registrationId);
+
+  async function toggle(r: Row, turnedIn: boolean) {
+    const id = r.p.registrationId;
+    setSaving((prev) => new Set(prev).add(id));
+    try {
+      // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
+      await update.mutateAsync({ registrationId: id, turnedIn });
+      toast.success(
+        turnedIn
+          ? "Работата е отбелязана като предадена"
+          : "Отбелязването е премахнато",
+      );
+      if (turnedIn && !r.p.attended) {
+        toast.warning(
+          `${r.p.fullName || r.p.code} не е отбелязан като пристигнал в Регистратурата. Проверете там дали е дошъл той или някой на негово място.`,
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Промяната не бе запазена");
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
   const columns: ColumnDef<Row>[] = [
@@ -224,11 +232,11 @@ export function TurnInPage() {
             <Checkbox
               className="size-5"
               checked={checked}
-              disabled={update.isPending}
+              disabled={isSaving(row.original)}
               aria-label={`${checked ? "Отбележи като непредадена" : "Отбележи като предадена"}: ${row.original.p.fullName || row.original.p.code}`}
               onCheckedChange={(value) => {
                 if (value === "indeterminate") return;
-                toggle(row.original, value);
+                void toggle(row.original, value);
               }}
             />
             <div className="text-sm leading-tight text-muted-foreground">
@@ -383,8 +391,8 @@ export function TurnInPage() {
             <TurnInCards
               rows={rows}
               showCategory={!categoryId}
-              disabled={update.isPending}
-              onToggle={toggle}
+              isSaving={isSaving}
+              onToggle={(r, turnedIn) => void toggle(r, turnedIn)}
             />
           ) : (
             <OpsTable
@@ -406,13 +414,13 @@ export function TurnInPage() {
 function TurnInCards({
   rows,
   showCategory,
-  disabled,
+  isSaving,
   onToggle,
 }: {
   rows: Row[];
   /** On the „Всички“ tab; within a category only its subcategory is shown. */
   showCategory: boolean;
-  disabled: boolean;
+  isSaving: (r: Row) => boolean;
   onToggle: (r: Row, turnedIn: boolean) => void;
 }) {
   if (rows.length === 0) {
@@ -473,7 +481,7 @@ function TurnInCards({
               type="button"
               variant={turnedIn ? "secondary" : "default"}
               className="min-h-11 w-full"
-              disabled={disabled}
+              disabled={isSaving(r)}
               aria-pressed={turnedIn}
               onClick={() => onToggle(r, !turnedIn)}
             >
