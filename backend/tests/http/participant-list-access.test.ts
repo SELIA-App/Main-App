@@ -87,6 +87,8 @@ function buildApp() {
     subcategoryRepository: { get: async () => null },
     eventRepository: { get: async () => ({ currentPhaseId: null }) },
     phaseRepository: { get: async () => null, listByEvent: async () => [] },
+    eventTeamRepository: { listByEvent: async () => [] },
+    juryAssignmentRepository: { listByEvent: async () => [] },
   } as never;
 
   return new Hono<AppEnv>()

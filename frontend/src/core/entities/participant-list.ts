@@ -94,6 +94,8 @@ export interface ParticipantRowDto {
     laureate: boolean;
     /** Came to the competition (the Registry recorded the arrival). */
     attended: boolean;
+    /** The account is on the event's team or its jury. */
+    teamOrJury: boolean;
   };
   turnIn?: { turnedInAt: string | null; attended: boolean };
   admin?: {

@@ -424,7 +424,10 @@ by hand). Both are set through their own endpoint,
 `scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
 reads the flags, rank, laureate and attendance from the Certificates group of
 the participant list, where the server computes rank and laureate from the
-category results and derives attendance from the Registry's arrival.
+category results and derives attendance from the Registry's arrival, and marks
+`teamOrJury` when the account is on the event's team or has a jury assignment
+in it. Besides the category tabs (students with a category), the page has
+„Не ученици“: every other registration except those marked `teamOrJury`.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 

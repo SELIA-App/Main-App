@@ -4929,6 +4929,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                         laureate: boolean;
                         attended: boolean;
+                        teamOrJury: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
@@ -5072,6 +5073,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                         laureate: boolean;
                         attended: boolean;
+                        teamOrJury: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;

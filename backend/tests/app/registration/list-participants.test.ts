@@ -101,6 +101,8 @@ function setup() {
     subcategoryRepository: { get: async () => null },
     eventRepository: { get: async () => ({ currentPhaseId: null }) },
     phaseRepository: { get: async () => null, listByEvent: async () => [] },
+    eventTeamRepository: { listByEvent: async () => [{ memberSubject: "sub-r2" }] },
+    juryAssignmentRepository: { listByEvent: async () => [{ jurySubject: "j1" }] },
   } as never;
 }
 
@@ -182,6 +184,13 @@ describe("listParticipantsFn", () => {
     expect(byId.get("r1")?.attended).toBe(true);
     expect(byId.get("r2")?.attended).toBe(false);
     expect(historicalSubstitutions).toBeUndefined();
+  });
+
+  test("certificates mark the registrations of team members and jurors", async () => {
+    const { participants } = await list(["scoring:certificates"]);
+    const byId = new Map(participants.map((row) => [row.id, row.certificates]));
+    expect(byId.get("r1")?.teamOrJury).toBe(false);
+    expect(byId.get("r2")?.teamOrJury).toBe(true);
   });
 
   test("active registrations only by default", async () => {
