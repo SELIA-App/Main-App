@@ -1,15 +1,19 @@
 import { useMemo, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Eye } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   useAssignBus,
   useEventBuses,
   useOperationalParticipants,
+  useSetBoarding,
+  useMarkNotBoardedMany,
 } from "@/application/accommodation";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import { useTransportOptions } from "@/application/transportOptions";
 import { TRANSPORT_ROUTE_LABELS } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import {
@@ -28,6 +32,13 @@ import {
 } from "@/ui/components/ui/tooltip";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
+import {
+  GROUP_BY_KEYS,
+  inOtherCoach,
+  patchAssignmentSearch,
+  type AssignmentSearch,
+  type GroupBy,
+} from "@/ui/lib/assignmentSearch";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 
 /** The group key of travellers with nothing to group by. */
@@ -36,15 +47,24 @@ const MISSING = "__none";
 /** The `<select>` value for "no coach". */
 const NO_COACH = "none";
 
+/**
+ * The most a selection may change at once: the backend's limit, which keeps
+ * the whole list in the change history.
+ */
+const MAX_SELECTION = 400;
+
+/** The `<select>` values of the boarding status. */
+const BOARDED = "boarded";
+const NOT_BOARDED = "notBoarded";
+
 /** How the travellers are grouped in the table; `missing` names the rest. */
-const GROUP_BY = {
+const GROUP_BY: Record<GroupBy, { label: string; missing: string }> = {
   route: { label: "Маршрут", missing: "Без маршрут" },
   choice: { label: "Избор при регистрация", missing: "Без избор" },
-  routeChoice: { label: "Маршрут + избор", missing: "Без избор" },
+  routeChoice: { label: "Маршрут + избор", missing: "Без маршрут" },
   school: { label: "Училище", missing: "Без училище" },
   none: { label: "Без групиране", missing: "" },
-} as const;
-type GroupBy = keyof typeof GROUP_BY;
+};
 
 const bgCollator = new Intl.Collator("bg");
 
@@ -55,7 +75,9 @@ const selectClass =
  * `Разпределение` (`logistics:admin`): everyone wanting organised transport
  * with their coach. One person or a selection is moved by hand (a pinned
  * assignment the next placement run keeps); the automatic proposal is made by
- * the accommodation placement run.
+ * the accommodation placement run. The boarding status („Качил се“ / „Не се е
+ * качил“) is set here too, one by one or for the whole selection. The filters
+ * and the grouping live in the URL, so a view can be shared.
  */
 export function AssignmentPage() {
   const { eventId } = useOperationalEvent();
@@ -63,11 +85,30 @@ export function AssignmentPage() {
   const buses = useEventBuses(eventId);
   const assign = useAssignBus(eventId);
   const transportOptions = useTransportOptions(eventId);
-  const [filters, setFilters] = useState<OpsFilters>({});
-  const [withoutCoach, setWithoutCoach] = useState(false);
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as AssignmentSearch;
+  const updateSearch = (patch: Partial<AssignmentSearch>) =>
+    void navigate({
+      to: ".",
+      search: patchAssignmentSearch(search, patch),
+      replace: true,
+    });
+  const filters = useMemo<OpsFilters>(
+    () => ({ search: search.search, busId: search.busId }),
+    [search.search, search.busId],
+  );
+  const withoutCoach = search.withoutCoach ?? false;
+  const groupBy = search.groupBy ?? "routeChoice";
+  // Only a grouping has a majority coach to tell the others from.
+  const mixedBuses = groupBy !== "none" && (search.mixedBuses ?? false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [target, setTarget] = useState("");
-  const [groupBy, setGroupBy] = useState<GroupBy>("route");
+  const setBoarding = useSetBoarding(eventId);
+  const markNotBoardedMany = useMarkNotBoardedMany(eventId);
+  const [pendingBoarding, setPendingBoarding] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [confirmUnboard, setConfirmUnboard] = useState(false);
 
   const travelling = useMemo(
     () =>
@@ -105,6 +146,25 @@ export function AssignmentPage() {
       { registrationIds, busId: value === NO_COACH ? null : value },
       { onSuccess: () => setSelected(new Set()) },
     );
+
+  // One person's status goes through the selection's request too; only
+  // „Качил се“ has none (a selection is never marked aboard at once).
+  const setBoardedOne = (registrationId: string, boarded: boolean) => {
+    setPendingBoarding((prev) => new Set(prev).add(registrationId));
+    const onSettled = () =>
+      setPendingBoarding((prev) => {
+        const next = new Set(prev);
+        next.delete(registrationId);
+        return next;
+      });
+    if (boarded) setBoarding.mutate({ registrationId, boarded }, { onSettled });
+    else markNotBoardedMany.mutate({ registrationIds: [registrationId] }, { onSettled });
+  };
+
+  // Of the selection, those marked aboard: the only ones „Не се е качил“ changes.
+  const selectedBoarded = travelling.filter(
+    (p) => selected.has(p.registration.id) && p.logistics.boardedAt !== null,
+  );
 
   const toggle = (id: string, on: boolean) =>
     setSelected((prev) => {
@@ -175,17 +235,44 @@ export function AssignmentPage() {
       accessorFn: (r) => r.registration.transportationType,
       // The header and its sort arrow on one line.
       size: 115,
+      // The route, and below it what they picked on the registration form.
       cell: ({ row }) => {
         const type = row.original.registration.transportationType;
-        return type && type !== "personal" ? TRANSPORT_ROUTE_LABELS[type] : "—";
+        const answers = answersOf(row.original);
+        return (
+          <div>
+            <div>{type && type !== "personal" ? TRANSPORT_ROUTE_LABELS[type] : "—"}</div>
+            {answers ? (
+              <div className="text-xs text-muted-foreground">{answers}</div>
+            ) : null}
+          </div>
+        );
       },
     },
     {
-      // What they picked on the registration form.
-      header: "ИЗБОР",
-      accessorFn: answersOf,
-      size: 130,
-      cell: ({ getValue }) => getValue<string | null>() ?? "—",
+      header: "СТАТУС",
+      accessorFn: (r) => r.logistics.boardedAt !== null,
+      size: 150,
+      cell: ({ row }) => {
+        const boarded = row.original.logistics.boardedAt !== null;
+        return (
+          <select
+            aria-label="Статус"
+            className={selectClass}
+            value={boarded ? BOARDED : NOT_BOARDED}
+            disabled={
+              markNotBoardedMany.isPending ||
+              pendingBoarding.has(row.original.registration.id)
+            }
+            onChange={(e) =>
+              setBoardedOne(row.original.registration.id, e.target.value === BOARDED)
+            }
+          >
+            <option value={BOARDED}>Качил се</option>
+            <option value={NOT_BOARDED}>Не се е качил</option>
+          </select>
+        );
+      },
     },
     {
       header: "АВТОБУС",
@@ -242,7 +329,9 @@ export function AssignmentPage() {
         return answersOf(r) ?? MISSING;
       case "routeChoice": {
         const answer = answersOf(r);
-        return answer ? `${route ?? "—"} · ${answer}` : MISSING;
+        // Without a choice the group is the route alone.
+        if (!route) return MISSING;
+        return answer ? `${route} · ${answer}` : route;
       }
       case "school":
         return r.school
@@ -256,6 +345,16 @@ export function AssignmentPage() {
   const groupOrder = [...new Set(rows.map(groupKeyOf))].toSorted((a, b) =>
     a === MISSING ? 1 : b === MISSING ? -1 : bgCollator.compare(a, b),
   );
+  // In each group, those in another coach than most of the group.
+  const inOtherCoachIds = new Set<string>();
+  if (mixedBuses) {
+    for (const key of groupOrder) {
+      const groupRows = rows.filter((r) => groupKeyOf(r) === key);
+      for (const r of inOtherCoach(groupRows, (p) => p.bus, bgCollator)) {
+        inOtherCoachIds.add(r.registration.id);
+      }
+    }
+  }
   const groups: OpsTableGroups<OperationalParticipantDto> | undefined =
     groupBy === "none"
       ? undefined
@@ -265,12 +364,20 @@ export function AssignmentPage() {
           label: (key) => (key === MISSING ? GROUP_BY[groupBy].missing : key),
           extra: (_key, groupRows) => {
             const unassignedInGroup = groupRows.filter((r) => !r.bus).length;
+            const otherCoachInGroup = groupRows.filter((r) =>
+              inOtherCoachIds.has(r.registration.id),
+            ).length;
             return (
               <>
                 <Badge variant="neutral">{groupRows.length}</Badge>
                 {unassignedInGroup > 0 ? (
                   <Badge variant="destructive-outline">
                     {unassignedInGroup} без автобус
+                  </Badge>
+                ) : null}
+                {otherCoachInGroup > 0 ? (
+                  <Badge variant="yellow">
+                    {otherCoachInGroup} различни
                   </Badge>
                 ) : null}
                 <label className="ml-2 inline-flex items-center gap-1.5 font-normal text-muted-foreground">
@@ -312,18 +419,15 @@ export function AssignmentPage() {
         activeFilterCount={countActiveFilters(filters) + (withoutCoach ? 1 : 0)}
         search={filters.search ?? ""}
         searchPlaceholder="Търси..."
-        onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
-        onClear={() => {
-          setFilters({});
-          setWithoutCoach(false);
-        }}
+        onSearchChange={(text) => updateSearch({ search: text })}
+        onClear={() =>
+          updateSearch({ search: undefined, busId: undefined, withoutCoach: undefined })
+        }
       >
         <select
           className={selectClass}
           value={filters.busId ?? ""}
-          onChange={(e) =>
-            setFilters((f) => ({ ...f, busId: e.target.value || undefined }))
-          }
+          onChange={(e) => updateSearch({ busId: e.target.value || undefined })}
         >
           <option value="">Всички автобуси</option>
           {(buses.data ?? []).map((b) => (
@@ -337,29 +441,42 @@ export function AssignmentPage() {
           <select
             className={selectClass}
             value={groupBy}
-            onChange={(e) => setGroupBy(e.target.value as GroupBy)}
+            onChange={(e) => updateSearch({ groupBy: e.target.value as GroupBy })}
           >
-            {(Object.keys(GROUP_BY) as GroupBy[]).map((key) => (
+            {GROUP_BY_KEYS.map((key) => (
               <option key={key} value={key}>
                 {GROUP_BY[key].label}
               </option>
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={withoutCoach}
-            onCheckedChange={(checked) => setWithoutCoach(Boolean(checked))}
-          />
-          Само без автобус
-        </label>
+        {/* One cell of the bar's grid, so the two ticks sit side by side. */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={withoutCoach}
+              onCheckedChange={(checked) => updateSearch({ withoutCoach: Boolean(checked) })}
+            />
+            Само без автобус
+          </label>
+          <label
+            className={`flex items-center gap-2 text-sm ${groupBy === "none" ? "text-muted-foreground" : ""}`}
+          >
+            <Checkbox
+              checked={mixedBuses}
+              disabled={groupBy === "none"}
+              onCheckedChange={(checked) => updateSearch({ mixedBuses: Boolean(checked) })}
+            />
+            Оцвети различния по група
+          </label>
+        </div>
       </FilterBar>
 
       {selected.size > 0 ? (
         <div className="my-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2 text-sm">
           <span>Избрани: {selected.size}</span>
           <select
-            className={selectClass}
+            className={`${selectClass} min-w-72 shrink-0`}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           >
@@ -373,10 +490,31 @@ export function AssignmentPage() {
           </select>
           <Button
             size="sm"
-            disabled={!target || assign.isPending}
+            disabled={!target || assign.isPending || selected.size > MAX_SELECTION}
             onClick={() => move([...selected], target)}
           >
             Премести
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setSelected(new Set())}>
+            Изчисти избраните
+          </Button>
+          {selected.size > MAX_SELECTION ? (
+            <span className="text-destructive">
+              Изберете най-много {MAX_SELECTION} участници наведнъж.
+            </span>
+          ) : null}
+          <Button
+            size="sm"
+            variant="destructive"
+            className="ml-auto"
+            disabled={
+              selectedBoarded.length === 0 ||
+              selected.size > MAX_SELECTION ||
+              markNotBoardedMany.isPending
+            }
+            onClick={() => setConfirmUnboard(true)}
+          >
+            Отбележи като некачени
           </Button>
         </div>
       ) : null}
@@ -388,12 +526,42 @@ export function AssignmentPage() {
           columns={columns}
           rows={rows}
           rowKey={(r) => r.registration.id}
-          rowTint={(r) => (r.bus ? "" : "bg-destructive/10")}
+          // „Оцвети различния по група“ shows only its own colour.
+          rowTint={(r) =>
+            mixedBuses
+              ? inOtherCoachIds.has(r.registration.id)
+                ? "bg-yellow-400/20 dark:bg-yellow-400/15"
+                : ""
+              : r.bus
+                ? ""
+                : "bg-destructive/10"
+          }
           groups={groups}
           fitToViewport
         />
       </TooltipProvider>
       {participantSheets}
+      <ConfirmDialog
+        open={confirmUnboard}
+        onOpenChange={setConfirmUnboard}
+        title="Да се отбележат ли като некачени?"
+        description={`${selectedBoarded.length} от избраните ${selected.size} са отбелязани като качени. Те ще бъдат отбелязани като „Не се е качил“; автобусът им остава същият.`}
+        confirmLabel="Отбележи като некачени"
+        loading={markNotBoardedMany.isPending}
+        onConfirm={() =>
+          markNotBoardedMany.mutate(
+            {
+              registrationIds: selectedBoarded.map((p) => p.registration.id),
+            },
+            {
+              onSuccess: () => {
+                setConfirmUnboard(false);
+                setSelected(new Set());
+              },
+            },
+          )
+        }
+      />
     </div>
   );
 }
