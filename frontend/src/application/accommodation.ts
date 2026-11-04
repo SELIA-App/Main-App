@@ -28,7 +28,11 @@ import type {
 } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
-import { useLiveChanges, type LiveChangeOptions } from "./liveChanges";
+import {
+  useLiveChanges,
+  type LiveChangeOptions,
+  type LiveStatus,
+} from "./liveChanges";
 import { useMe } from "./me";
 import {
   canManageAccommodation,
@@ -502,10 +506,10 @@ export function useBoardingLiveChanges(
   eventId: string,
   enabled: boolean,
   { saving, onChanged }: LiveChangeOptions,
-) {
+): LiveStatus {
   const qc = useQueryClient();
   const key = qk.accommodationParticipants(eventId);
-  useLiveChanges<BoardingChangeDto>({
+  return useLiveChanges<BoardingChangeDto>({
     key,
     enabled,
     fetch: (since) => gateways.accommodation.boardingChanges(eventId, since),

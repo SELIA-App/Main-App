@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Banknote, Inbox, Landmark } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { PieStat } from "@/ui/components/charts/PieStat";
 import { MEAT_COLOR, VEGETARIAN_COLOR, colorize, rampColor } from "@/ui/lib/chartColors";
 import { Stepper } from "@/ui/components/registration/Stepper";
@@ -37,6 +38,7 @@ export function StyleguidePage() {
   const [accent, setAccent] = useState<Accent>("blue");
   const [pay, setPay] = useState("bank");
   const [school, setSchool] = useState("");
+  const [demoNow] = useState(() => Date.now());
 
   function pickAccent(a: Accent) {
     setAccent(a);
@@ -224,6 +226,20 @@ export function StyleguidePage() {
             <Stepper
               current={1}
               steps={["Акаунт", "Профил", "Логистика", "Преглед"]}
+            />
+          </div>
+        </Demo>
+
+        <Demo title="Обновяване на живо">
+          <div className="flex items-center gap-6" data-demo="live">
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow - 3_000, fetching: false, failed: false, intervalMs: 10_000 }}
+            />
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow, fetching: true, failed: false, intervalMs: 10_000 }}
+            />
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow - 6_000, fetching: false, failed: true, intervalMs: 10_000 }}
             />
           </div>
         </Demo>

@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TurnInChangeDto, TurnInParticipantDto } from "@/core/entities";
 import { gateways } from "@/services/container";
-import { useLiveChanges, type LiveChangeOptions } from "./liveChanges";
+import {
+  useLiveChanges,
+  type LiveChangeOptions,
+  type LiveStatus,
+} from "./liveChanges";
 import { qk } from "./queryKeys";
 
 export function useTurnInParticipants(
@@ -25,10 +29,10 @@ export function useTurnInLiveChanges(
   eventId: string,
   enabled: boolean,
   { saving, onChanged }: LiveChangeOptions,
-) {
+): LiveStatus {
   const queryClient = useQueryClient();
   const key = qk.turnIns(eventId);
-  useLiveChanges<TurnInChangeDto>({
+  return useLiveChanges<TurnInChangeDto>({
     key,
     enabled,
     fetch: (since) => gateways.registrations.turnInChanges(eventId, since),

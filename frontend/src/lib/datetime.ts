@@ -59,6 +59,13 @@ export function formatSofiaDateTime(iso: string | null | undefined): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
 }
 
+/** `HH:mm:ss` in Europe/Sofia; `—` when absent. */
+export function formatSofiaTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const p = partsInSofia(iso);
+  return `${p.hour}:${p.minute}:${p.second}`;
+}
+
 /**
  * `HH:mm` in Europe/Sofia, with the day only when it is not today:
  * „14:32“, „вчера 14:32“, „03.05.2026 14:32“; `—` when absent.

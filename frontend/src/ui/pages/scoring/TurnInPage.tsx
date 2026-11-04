@@ -13,6 +13,7 @@ import {
 } from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
@@ -140,7 +141,7 @@ export function TurnInPage() {
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const isSaving = (r: Row) => saving.has(r.p.registrationId);
   // What the other desks mark shows within seconds, without reloading the list.
-  useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), {
+  const liveStatus = useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), {
     saving,
     onChanged: live.highlight,
   });
@@ -290,9 +291,12 @@ export function TurnInPage() {
         title="Предадени работи"
         description="Отбележете кои участници са предали работата си. Само предадени работи се допускат до оценяване."
         actions={
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {turnedInCount} / {inCategory.length} предадени
-          </span>
+          <div className="flex items-center gap-2">
+            <LiveRefreshIndicator status={liveStatus} />
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
+              {turnedInCount} / {inCategory.length} предадени
+            </span>
+          </div>
         }
       />
 

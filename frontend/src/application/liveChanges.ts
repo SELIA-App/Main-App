@@ -13,6 +13,17 @@ export interface LiveChangeOptions {
 /** How often a desk asks what others changed, while its page is visible. */
 export const LIVE_POLL_MS = 10_000;
 
+/** Where the polling stands, for the page's refresh indicator. */
+export interface LiveStatus {
+  /** When the data was last brought up to date (ms); 0 before the first poll. */
+  updatedAt: number;
+  /** A poll is under way. */
+  fetching: boolean;
+  /** The last poll failed; the data is as of `updatedAt`. */
+  failed: boolean;
+  intervalMs: number;
+}
+
 /**
  * Keeps a desk's list current with what others mark, for the phones these
  * desks run on over a poor connection: instead of reloading the list it polls
@@ -31,7 +42,7 @@ export function useLiveChanges<T>({
   enabled: boolean;
   fetch: (since: string | undefined) => Promise<LiveChangesDto<T>>;
   apply: (changes: T[]) => void;
-}) {
+}): LiveStatus {
   const qc = useQueryClient();
   const queryKey = [...key, "changes"];
   // The latest `apply`, so the poll never runs a stale one.
@@ -39,7 +50,7 @@ export function useLiveChanges<T>({
   useEffect(() => {
     applyRef.current = apply;
   });
-  useQuery({
+  const poll = useQuery({
     queryKey,
     enabled,
     refetchInterval: LIVE_POLL_MS,
@@ -52,4 +63,10 @@ export function useLiveChanges<T>({
       return cursor;
     },
   });
+  return {
+    updatedAt: poll.dataUpdatedAt,
+    fetching: poll.isFetching,
+    failed: poll.errorUpdatedAt > poll.dataUpdatedAt,
+    intervalMs: LIVE_POLL_MS,
+  };
 }

@@ -577,7 +577,10 @@ applies them idempotently. A row the list does not have, one cancelled since or
 one on another coach makes the client reload the list instead. A row another
 desk changed is highlighted for 5 s (`useLiveHighlight`); one that was on
 screen stays there while highlighted even if it no longer matches the page's
-filters, then the filters apply; one that newly matches shows at once. A coach
+filters, then the filters apply; one that newly matches shows at once. Beside
+the page title, `LiveRefreshIndicator` shows the polling without numbers: a
+ring emptying until the next poll, chasing dots during one, red after a failed
+one; hovering or tapping it gives the data's time and the next poll's. A coach
 assignment that is deleted leaves no stamp, so that shows only on reload. See
 `docs/logto-setup.md` for the permission table.
 

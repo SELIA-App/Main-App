@@ -38,6 +38,7 @@ import {
 import { PageTitle } from "@/ui/components/ui/typography";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { downloadCsv, toCsv } from "@/ui/lib/csv";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
@@ -164,7 +165,7 @@ export function BoardingPage() {
     (p) => live.isKept(p.registration.id) || matching.has(p),
   );
   // Who the other escorts mark shows within seconds, without reloading the list.
-  useBoardingLiveChanges(eventId, Boolean(view.data), {
+  const liveStatus = useBoardingLiveChanges(eventId, Boolean(view.data), {
     saving: pendingRowIds,
     onChanged: live.highlight,
   });
@@ -481,7 +482,10 @@ export function BoardingPage() {
       {/* Title & CSV Export */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <PageTitle>Качване в автобус</PageTitle>
+          <div className="flex items-center gap-2">
+            <PageTitle>Качване в автобус</PageTitle>
+            <LiveRefreshIndicator status={liveStatus} />
+          </div>
           <p className="text-xs text-muted-foreground mt-0.5">
             Автобус:{" "}
             <strong className="text-foreground">
