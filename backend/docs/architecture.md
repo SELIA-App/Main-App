@@ -272,6 +272,30 @@ export column and `attended` filter). Migration `0025` backfills `arrived_at` fo
 every registration that had `attended = true` and no arrival (idempotent, never
 overwrites an arrival), then `0026` drops `registrations.attended`.
 
+A **Substitution** ([ADR 0011](../../docs/adr/0011-coach-substitution-is-recorded-first-completed-later.md))
+puts a newcomer in an absent student's place with
+`POST /events/:eventId/participants/:registrationId/substitute`
+(`substituteParticipantFn`; `logistics:boarding` on the coach they escort,
+`logistics:admin`, `accommodation:arrivals|admin`, `events:admin`). The newcomer is
+found first by one exact e-mail, phone, 5-digit participant code or Logto ID
+(`POST /events/:eventId/substitution/lookup`, read-only, never a partial match),
+or added with only an e-mail, a phone and two names; a found account without
+its two names gets them in the same request. `at: "coach"` needs the coach
+the screen saw (409 otherwise) and the newcomer counts as boarded; the rest of the
+registration waits. `at: "registry"` (only `accommodation:arrivals|admin` and
+`events:admin`) carries the completion, works without a coach, and the newcomer
+counts as arrived. The source is cancelled (`cancelled_by_admin`) with the snapshot
+metadata (`bus:none|none` when there was no coach); the newcomer keeps its payments,
+transport, accommodation, invoice details, travel group and coach (pinned), never
+its T-shirt, diet or parent. The completion
+(`GET|PUT /events/:eventId/participants/:registrationId/completion`, same
+permissions, an escort only for their coach) asks the profile's middle name,
+birthdate and gender only where Logto has none and never overwrites them, then
+the category and grade (the subcategory follows from the grade), T-shirt, diet
+(with Organised accommodation), parent and companion, with the Portal's rules.
+The participant list's `travel.incomplete` marks an Incomplete registration (or
+any student with no parent phone) as „Недовършена регистрация“.
+
 Organisers (`events:admin`) and the accommodation desks may correct a registered participant's
 given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto
@@ -302,8 +326,8 @@ value, so a field's previous value is the previous entry for the same target.
   (`PATCH /registrations/:id/profile`) retain the request body with the changed fields.
 - **A participant registered at a desk** (`POST /events/:eventId/participants`)
   is recorded without its body — names, birthdate, e-mail and phone go to Logto,
-  not into the audit table. The account lookup (`…/participants/lookup`) is
-  read-only and not recorded.
+  not into the audit table. The account lookups (`…/participants/lookup`,
+  `…/substitution/lookup`) are read-only and not recorded.
 - **A new account for a Team member or a juror** (`POST …/team/accounts`,
   `POST /judges`) keeps only `givenName` and `familyName` of its body, so the
   history can name it; the e-mail and phone go to Logto only.

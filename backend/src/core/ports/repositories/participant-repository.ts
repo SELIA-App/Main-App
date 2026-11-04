@@ -28,6 +28,8 @@ export interface ParticipantRepository
   ensure(logtoSubject: string): Promise<void>;
   exists(logtoSubject: string): Promise<boolean>;
   findBySubject(logtoSubject: string): Promise<ParticipantReference | null>;
+  /** The participant holding this 5-digit code, if any. */
+  findByCode(code: string): Promise<ParticipantReference | null>;
   /**
    * Return the participant's global 5-digit code, allocating a unique one on
    * first call (idempotent thereafter). The participant row must already exist

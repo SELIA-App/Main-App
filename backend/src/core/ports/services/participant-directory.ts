@@ -76,7 +76,8 @@ export interface CreateSignInAccountInput {
 export interface CreateParticipantAccountInput {
   email: string;
   phone: string;
-  profile: Required<PatchParticipantProfileFields>;
+  /** The two names at least; a coach Substitution has only those (ADR 0011). */
+  profile: PatchParticipantProfileFields & { givenName: string; familyName: string };
 }
 
 /**

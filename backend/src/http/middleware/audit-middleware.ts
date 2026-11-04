@@ -74,6 +74,11 @@ const NOT_AUDITED: { method: string; path: RegExp }[] = [
     method: "POST",
     path: /^\/events\/:eventId\/participants\/lookup$/,
   },
+  // The exact search for whoever takes a place (ADR 0011).
+  {
+    method: "POST",
+    path: /^\/events\/:eventId\/substitution\/lookup$/,
+  },
 ];
 
 function matches(

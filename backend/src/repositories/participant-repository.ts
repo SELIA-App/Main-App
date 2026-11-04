@@ -43,6 +43,9 @@ export function getParticipantRepository(
       return (await findBySubject(logtoSubject)) !== null;
     },
     findBySubject,
+    findByCode(code: string) {
+      return base.findOne([{ field: "code", operator: "eq", value: code }]);
+    },
     async ensureCode(logtoSubject: string) {
       const existing = await findBySubject(logtoSubject);
       if (existing?.code) return existing.code;

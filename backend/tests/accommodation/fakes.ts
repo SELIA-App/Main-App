@@ -374,6 +374,8 @@ export function makeAccommodationDeps(
           ) ?? null
         );
       },
+      findByCode: async (code: string) =>
+        [...participants.rows.values()].find((p) => p.code === code) ?? null,
     },
     auditLogRepository: {
       ...auditLogs,
@@ -418,22 +420,35 @@ export function makeAccommodationDeps(
       findById: async () => null,
       findByIdFresh: async () => null,
       lookupByExactIdentifier: async () => null,
-      createUser: async (input: { email: string; phone: string }) => {
+      createUser: async (input: {
+        email: string;
+        phone: string;
+        profile?: Record<string, string | undefined>;
+      }) => {
         if (!input.email || !input.phone) {
           throw new Error("Fake createUser requires email and phone");
         }
+        const given = input.profile ?? {
+          givenName: "Иван",
+          middleName: "Петров",
+          familyName: "Иванов",
+          birthdate: "2010-01-01",
+          gender: "male",
+        };
         return {
           profile: {
             id: "new-user",
             username: null,
             email: input.email,
             phone: input.phone,
-            name: "Иван Иванов",
-            givenName: "Иван",
-            middleName: "Петров",
-            familyName: "Иванов",
-            birthdate: "2010-01-01",
-            gender: "male",
+            name: [given.givenName, given.middleName, given.familyName]
+              .filter(Boolean)
+              .join(" "),
+            givenName: given.givenName ?? null,
+            middleName: given.middleName ?? null,
+            familyName: given.familyName ?? null,
+            birthdate: given.birthdate ?? null,
+            gender: given.gender ?? null,
             githubUsername: null,
             discordId: null,
             avatar: null,
@@ -442,7 +457,9 @@ export function makeAccommodationDeps(
           created: true,
         };
       },
+      findByIdentifiers: async () => [],
       patchById: async () => true,
+      renameById: async () => true,
       mergeCustomData: async () => true,
       listByScope: async () => [],
       listAccounts: async () => [],

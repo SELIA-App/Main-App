@@ -1,6 +1,8 @@
 import {
   DomainError,
   fieldGroupsFor,
+  isIncompleteRegistration,
+  replacementIdsOf,
   type EventTeamRepository,
   type JuryAssignmentRepository,
   isBoardingOnly,
@@ -106,6 +108,11 @@ export async function listParticipantsFn(
     ? (operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [])
     : [];
 
+  // Who came by a Substitution: their registration may still be incomplete.
+  const replacementIds = replacementIdsOf(
+    (operationalView?.historicalSubstitutions ?? []).map((row) => row.registration),
+  );
+
   const registrationsToLoad = [...registrations, ...historicalRegistrations];
   const profiles = await loadProfiles(registrationsToLoad, dependencies);
   const schools = await loadSchools(registrationsToLoad, dependencies);
@@ -160,6 +167,11 @@ export async function listParticipantsFn(
         transportAdvanceStatus: view?.payment.transportAdvanceStatus ?? null,
         transportOnBusStatus: view?.payment.transportOnBusStatus ?? null,
         cancellationReason: registration.cancellationReason,
+        incomplete: isIncompleteRegistration(
+          registration,
+          profile,
+          replacementIds.has(registration.id),
+        ),
       };
     }
     if (has("accommodation")) {

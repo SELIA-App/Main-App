@@ -1,31 +1,25 @@
-import type { Category } from "../../entities/category";
 import type {
   Registration,
   RegistrationData,
 } from "../../entities/registration";
-import type { Subcategory } from "../../entities/subcategory";
-import type {
-  SubstitutionProfile,
-  SubstitutionSelection,
-} from "../../entities/substitution";
 
 export interface SubstitutionInput {
   source: Registration;
   replacementSubject: string;
   participantCode: string;
-  profile: SubstitutionProfile;
-  selection: SubstitutionSelection;
-  category: Category;
-  subcategories: Subcategory[];
-  today?: Date;
 }
 
 /** Pure policy: no directory calls or database writes. */
 export interface SubstitutionStrategy {
+  /**
+   * The newcomer's registration: what belongs to the place they take. What
+   * is theirs (category, grade, T-shirt, diet, parent) is left empty for the
+   * completion (ADR 0011).
+   */
   createRegistration(input: SubstitutionInput): RegistrationData;
   resolveRoom(
     sourceGender: string | null,
-    replacementGender: SubstitutionProfile["gender"],
+    replacementGender: "male" | "female" | null,
     sourceRoomId: string | null,
   ): {
     removeSourceAssignment: boolean;

@@ -225,6 +225,11 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "accommodation",
     object: participant,
   },
+  "POST /events/:eventId/substitution/lookup": { module: "accommodation" },
+  "PUT /events/:eventId/participants/:registrationId/completion": {
+    module: "accommodation",
+    object: participant,
+  },
   "POST /events/:eventId/participants/:registrationId/badge": {
     module: "accommodation",
     object: participant,
