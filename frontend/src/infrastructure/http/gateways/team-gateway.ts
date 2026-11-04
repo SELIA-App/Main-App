@@ -37,11 +37,11 @@ export function createTeamGateway(api: ApiClient): TeamGateway {
       );
       return roles;
     },
-    async setRoles(eventId, subject, roleIds) {
+    async changeRoles(eventId, subject, change) {
       const { members } = await unwrap(
-        api.events[":eventId"].team[":subject"].roles.$put({
+        api.events[":eventId"].team[":subject"].roles.$patch({
           param: { eventId, subject },
-          json: { roleIds },
+          json: change,
         }),
       );
       return members;

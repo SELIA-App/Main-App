@@ -57,6 +57,7 @@ const BODY_FIELDS_RETAINED: { method: string; path: RegExp; fields: string[] }[]
     fields: ["givenName", "familyName"],
   },
   { method: "POST", path: /^\/judges$/, fields: ["givenName", "familyName"] },
+  { method: "POST", path: /^\/accounts$/, fields: ["givenName", "familyName"] },
 ];
 
 /**

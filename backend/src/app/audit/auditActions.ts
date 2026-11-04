@@ -74,6 +74,16 @@ const scheduleEntry = param("scheduleEntry", "entryId");
 export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   // --- System ---
   "POST /schools": { module: "system", object: bodyName("fullName") },
+  // „Потребители с роли“: only the names of a new account's body are kept.
+  "POST /accounts": {
+    module: "system",
+    object: bodyName("givenName", "familyName"),
+  },
+  // The roles given and taken are in the body.
+  "PATCH /accounts/:subject/roles": {
+    module: "system",
+    object: param("account", "subject"),
+  },
   "PATCH /schools/:id": { module: "system", object: param("school", "id") },
   "POST /event-types": { module: "system", object: bodyName("name") },
   "PATCH /event-types/:id": {
@@ -112,8 +122,8 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "events",
     object: param("account", "subject"),
   },
-  // The roles it got are in the body.
-  "PUT /events/:eventId/team/:subject/roles": {
+  // The roles given and taken are in the body.
+  "PATCH /events/:eventId/team/:subject/roles": {
     module: "events",
     object: param("account", "subject"),
   },

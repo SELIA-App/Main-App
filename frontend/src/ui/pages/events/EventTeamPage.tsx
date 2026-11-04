@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminEvents } from "@/application/events";
+import { useMe } from "@/application/me";
 import {
   useAddTeamMembers,
   useCreateTeamAccount,
   useEventTeam,
   useRemoveTeamMember,
-  useSetTeamMemberRoles,
+  useChangeTeamMemberRoles,
   useTeamCandidates,
   useTeamRoles,
 } from "@/application/team";
@@ -15,6 +16,8 @@ import { teamMemberName, type TeamMember } from "@/core/entities";
 import { accountDraftFrom } from "@/lib/newAccount";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
+import { RoleBadge } from "@/ui/components/roles/RoleBadge";
+import { RolesSheet } from "@/ui/components/roles/RolesSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -34,14 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/ui/components/ui/sheet";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   Table,
@@ -51,7 +46,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/ui/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -87,6 +81,14 @@ export function EventTeamPage() {
   const [copying, setCopying] = useState(false);
   const [toRemove, setToRemove] = useState<TeamMember | null>(null);
   const [editing, setEditing] = useState<TeamMember | null>(null);
+  const me = useMe();
+  const roles = useTeamRoles(eventId || undefined, editing !== null);
+  const changeRoles = useChangeTeamMemberRoles(eventId);
+  // The bus escort's role: the one whose only permission is `logistics:boarding`.
+  const escortRole = roles.data?.find(
+    (role) =>
+      role.permissions.length === 1 && role.permissions[0] === "logistics:boarding",
+  );
 
   return (
     <div className="space-y-4">
@@ -161,14 +163,7 @@ export function EventTeamPage() {
                         </Badge>
                       ) : (
                         member.roles.map((role) => (
-                          <Tooltip key={role.name}>
-                            <TooltipTrigger asChild>
-                              <Badge variant="secondary" tabIndex={0}>
-                                {role.name}
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>{role.permissions.join(", ")}</TooltipContent>
-                          </Tooltip>
+                          <RoleBadge key={role.id} role={role} />
                         ))
                       )}
                     </div>
@@ -234,10 +229,39 @@ export function EventTeamPage() {
               }
         }
       />
-      <MemberRolesSheet
-        eventId={eventId}
-        member={editing}
+      <RolesSheet
+        person={
+          editing && {
+            subject: editing.subject,
+            name: teamMemberName(editing),
+            roles: editing.roles,
+          }
+        }
+        roles={roles}
+        own={editing?.subject === me.data?.subject}
+        saving={changeRoles.isPending}
+        onSave={(change) =>
+          editing &&
+          changeRoles.mutate(
+            { subject: editing.subject, change },
+            {
+              onSuccess: () => {
+                toast.success("Ролите са запазени");
+                setEditing(null);
+              },
+            },
+          )
+        }
         onClose={() => setEditing(null)}
+        notice={(chosen) =>
+          editing?.escortOf && escortRole && !chosen.has(escortRole.id) &&
+          editing.roles.some((r) => r.id === escortRole.id) ? (
+            <p className="text-sm text-warning">
+              Придружител е в „{editing.escortOf}“. Без тази роля няма да може
+              да отбелязва качването в автобуса.
+            </p>
+          ) : null
+        }
       />
       {copying ? (
         <CopyTeamDialog
@@ -520,148 +544,5 @@ function CopyTeamDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * Gives and takes a member's roles of ours. The roles are the account's, so
- * they apply in every event; those the caller may not change are disabled.
- */
-function MemberRolesSheet({
-  eventId,
-  member,
-  onClose,
-}: {
-  eventId: string;
-  member: TeamMember | null;
-  onClose: () => void;
-}) {
-  return (
-    <Sheet open={member !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        {member ? (
-          <MemberRolesForm
-            key={member.subject}
-            eventId={eventId}
-            member={member}
-            onClose={onClose}
-          />
-        ) : null}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function MemberRolesForm({
-  eventId,
-  member,
-  onClose,
-}: {
-  eventId: string;
-  member: TeamMember;
-  onClose: () => void;
-}) {
-  const roles = useTeamRoles(eventId);
-  const save = useSetTeamMemberRoles(eventId);
-  const initial = useMemo(() => new Set(member.roles.map((r) => r.id)), [member]);
-  const [chosen, setChosen] = useState<Set<string>>(initial);
-  // Roles the caller may not change are listed only when the member has them.
-  const shown = (roles.data ?? []).filter(
-    (role) => role.grantable || initial.has(role.id),
-  );
-  const changed =
-    chosen.size !== initial.size || [...chosen].some((id) => !initial.has(id));
-  const escortRole = shown.find(
-    (role) =>
-      role.permissions.length === 1 && role.permissions[0] === "logistics:boarding",
-  );
-  const losesEscortRole =
-    member.escortOf !== null &&
-    escortRole !== undefined &&
-    initial.has(escortRole.id) &&
-    !chosen.has(escortRole.id);
-
-  const toggle = (id: string, checked: boolean) =>
-    setChosen((prev) => {
-      const next = new Set(prev);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-
-  return (
-    <>
-      <SheetHeader>
-        <SheetTitle>Роли на {teamMemberName(member)}</SheetTitle>
-        <SheetDescription>
-          Ролите важат за всички събития, не само за това. Промяната започва да
-          действа, след като човекът излезе от профила си и влезе отново.
-        </SheetDescription>
-      </SheetHeader>
-      <div className="flex flex-1 flex-col gap-3 px-4">
-        {roles.isLoading ? (
-          <Skeleton className="h-48 w-full" />
-        ) : roles.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            Ролите не могат да се заредят.{" "}
-            <button type="button" className="underline" onClick={() => void roles.refetch()}>
-              Опитай отново
-            </button>
-          </p>
-        ) : (
-          <ul className="space-y-1">
-            {shown.map((role) => (
-              <li key={role.id}>
-                <label
-                  className={`flex min-h-11 items-start gap-2 rounded-md px-1 py-1.5 text-sm ${role.grantable ? "cursor-pointer" : "opacity-60"}`}
-                >
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={chosen.has(role.id)}
-                    disabled={!role.grantable || save.isPending}
-                    onCheckedChange={(checked) => toggle(role.id, checked === true)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">{role.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {role.grantable
-                        ? role.permissions.join(", ")
-                        : "Нямате право да променяте тази роля"}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-        {losesEscortRole ? (
-          <p className="text-sm text-warning">
-            Придружител е в „{member.escortOf}“. Без тази роля няма да може да
-            отбелязва качването в автобуса.
-          </p>
-        ) : null}
-      </div>
-      <SheetFooter className="flex-row justify-end gap-2 border-t bg-background">
-        <Button variant="secondary" onClick={onClose}>
-          Отказ
-        </Button>
-        <Button
-          disabled={!changed || save.isPending || !roles.data}
-          onClick={() =>
-            save.mutate(
-              { subject: member.subject, roleIds: [...chosen] },
-              {
-                onSuccess: () => {
-                  toast.success("Ролите са запазени");
-                  onClose();
-                },
-              },
-            )
-          }
-        >
-          Запази
-        </Button>
-      </SheetFooter>
-    </>
   );
 }

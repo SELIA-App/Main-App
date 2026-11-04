@@ -3,19 +3,19 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import {
   addTeamMembersFn,
+  changeTeamMemberRolesFn,
   createTeamAccountFn,
   listTeamFn,
   listTeamRolesFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
-  setTeamMemberRolesFn,
 } from "../../app/team/teamFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   addTeamMembersBodySchema,
   createSignInAccountBodySchema,
   grantableRoleSchema,
-  setTeamMemberRolesBodySchema,
+  roleChangeBodySchema,
   signInCredentialsSchema,
   teamCandidateSchema,
   teamCandidatesQuerySchema,
@@ -136,31 +136,35 @@ export function teamRoutes(dependencies: ServerDependencies) {
       },
     )
 
-    .put(
+    .patch(
       "/events/:eventId/team/:subject/roles",
       describeRoute({
         tags: [T],
-        summary: "Set a member's roles",
-        description: `Sets the member's roles of ours in Logto to \`roleIds\`: the missing ones are given, the others taken. The roles belong to the account, so they apply in every event; they take effect at the member's next sign-in. 403 when a role that would change is not \`grantable\` for the caller (see \`GET /events/:eventId/team/roles\`). Returns the whole team. ${adminScope}`,
+        summary: "Give and take a member's roles",
+        description: `Gives the member the roles of ours in \`add\` they lack and takes those in \`remove\` they hold; each role is named by id and name, so the audit trail shows what changed. The roles belong to the account, so they apply in every event; they take effect at the member's next sign-in. 400 for a role that is not ours (or whose name is not that role's), 403 when a role that would change is not \`grantable\` for the caller (see \`GET /events/:eventId/team/roles\`) or for one's own account. Returns the whole team. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, subjectParam],
         responses: {
           200: envelope("Team", "members", z.array(teamMemberViewSchema)),
           400: errors[400]("Invalid body, or a role is not one of ours"),
-          ...authErrors,
+          401: errors[401](),
+          403: errors[403]("Missing permission, a role the caller may not change, or one's own account"),
           404: errors[404]("Event, or the account is not on its team"),
         },
       }),
       admin,
       validateParam(memberParams),
-      validateJson(setTeamMemberRolesBodySchema, "Невалидни роли"),
+      validateJson(roleChangeBodySchema, "Невалидни роли"),
       async (c) => {
         const { eventId, subject } = c.req.valid("param");
-        await setTeamMemberRolesFn(
+        const { add, remove } = c.req.valid("json");
+        await changeTeamMemberRolesFn(
           {
             eventId,
             subject,
-            roleIds: c.req.valid("json").roleIds,
+            add,
+            remove,
+            actor: c.get("principal").subject,
             scopes: c.get("principal").scopes,
           },
           dependencies,

@@ -1,20 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import {
   addTeamMembersFn,
+  changeTeamMemberRolesFn,
   findEscortRole,
   listTeamFn,
   listTeamRolesFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
-  setTeamMemberRolesFn,
   TeamAccountNotFoundError,
   TeamEventNotFoundError,
   TeamMemberInUseError,
   TeamMemberNotFoundError,
-  TeamRoleNotFoundError,
-  TeamRoleNotGrantableError,
   type TeamDependencies,
 } from "../../src/app/team/teamFns";
+import {
+  OwnRolesError,
+  RoleNotFoundError,
+  RoleNotGrantableError,
+} from "../../src/app/shared/roleFns";
 import { canGrantPermission, type DirectoryRole, type EventTeamMember } from "../../src/core";
 
 const EVENT = "event-1";
@@ -258,48 +261,57 @@ describe("team member roles", () => {
     ]);
   });
 
-  test("gives the missing roles and takes the rest", async () => {
-    const { dependencies, calls } = rolesWorld(["juror"]);
-    await setTeamMemberRolesFn(
-      { eventId: EVENT, subject: "juror", roleIds: ["r-org"], scopes: SCOPES },
+  const ref = (id: string) => ({ id, name: ROLES.find((r) => r.id === id)!.name });
+  const change = (
+    dependencies: Parameters<typeof changeTeamMemberRolesFn>[1],
+    subject: string,
+    add: string[],
+    remove: string[],
+    actor = "org",
+  ) =>
+    changeTeamMemberRolesFn(
+      { eventId: EVENT, subject, add: add.map(ref), remove: remove.map(ref), actor, scopes: SCOPES },
       dependencies,
     );
+
+  test("gives the roles to add and takes those to remove", async () => {
+    const { dependencies, calls } = rolesWorld(["juror"]);
+    await change(dependencies, "juror", ["r-org"], ["r-jury"]);
     expect(calls).toEqual(["+r-org", "-r-jury"]);
+  });
+
+  test("skips a role already given or not held", async () => {
+    const { dependencies, calls } = rolesWorld(["juror"]);
+    await change(dependencies, "juror", ["r-jury"], ["r-org"]);
+    expect(calls).toEqual([]);
   });
 
   test("refuses a change to a role the caller may not give, changing nothing", async () => {
     const { dependencies, calls } = rolesWorld(["juror"]);
-    await expect(
-      setTeamMemberRolesFn(
-        { eventId: EVENT, subject: "juror", roleIds: ["r-jury", "r-escort"], scopes: SCOPES },
-        dependencies,
-      ),
-    ).rejects.toThrow(TeamRoleNotGrantableError);
+    await expect(change(dependencies, "juror", ["r-org", "r-escort"], [])).rejects.toThrow(
+      RoleNotGrantableError,
+    );
     expect(calls).toEqual([]);
   });
 
-  test("leaves a role the caller may not give alone when it does not change", async () => {
-    const { dependencies, calls } = rolesWorld(["escort"]);
-    await setTeamMemberRolesFn(
-      { eventId: EVENT, subject: "escort", roleIds: ["r-escort", "r-jury"], scopes: SCOPES },
-      dependencies,
+  test("refuses someone off the team, one's own account and a role that is not ours", async () => {
+    const { dependencies } = rolesWorld(["juror", "org"]);
+    await expect(change(dependencies, "volunteer", [], [])).rejects.toThrow(
+      TeamMemberNotFoundError,
     );
-    expect(calls).toEqual(["+r-jury"]);
-  });
-
-  test("refuses someone off the team and a role that is not ours", async () => {
-    const { dependencies } = rolesWorld(["juror"]);
+    await expect(change(dependencies, "org", [], ["r-org"])).rejects.toThrow(OwnRolesError);
     await expect(
-      setTeamMemberRolesFn(
-        { eventId: EVENT, subject: "volunteer", roleIds: [], scopes: SCOPES },
+      changeTeamMemberRolesFn(
+        {
+          eventId: EVENT,
+          subject: "juror",
+          add: [{ id: "r-jury", name: "Друго име" }],
+          remove: [],
+          actor: "org",
+          scopes: SCOPES,
+        },
         dependencies,
       ),
-    ).rejects.toThrow(TeamMemberNotFoundError);
-    await expect(
-      setTeamMemberRolesFn(
-        { eventId: EVENT, subject: "juror", roleIds: ["r-other"], scopes: SCOPES },
-        dependencies,
-      ),
-    ).rejects.toThrow(TeamRoleNotFoundError);
+    ).rejects.toThrow(RoleNotFoundError);
   });
 });

@@ -13,10 +13,12 @@ import {
   type ScheduleRepository,
   type CreateSignInAccountBody,
   type GrantableRole,
+  type RoleChangeBody,
   type SignInCredentials,
   type TeamCandidate,
   type TeamMemberView,
 } from "../../core";
+import { changeRolesFn } from "../shared/roleFns";
 import { createSignInAccountFn } from "../shared/signInAccountFns";
 
 /**
@@ -52,22 +54,6 @@ export class TeamMemberNotFoundError extends DomainError {
   readonly status = 404 as const;
   constructor() {
     super("Човекът не е в екипа на събитието");
-  }
-}
-
-/** A role id that is not one of our roles. */
-export class TeamRoleNotFoundError extends DomainError {
-  readonly status = 400 as const;
-  constructor() {
-    super("Ролята не е намерена");
-  }
-}
-
-/** A role the caller may not give or take. */
-export class TeamRoleNotGrantableError extends DomainError {
-  readonly status = 403 as const;
-  constructor(name: string) {
-    super(`Нямате право да давате или отнемате ролята „${name}“`);
   }
 }
 
@@ -227,15 +213,15 @@ export async function listTeamRolesFn(
 }
 
 /**
- * Sets a member's roles of ours to `roleIds`: gives the missing ones and takes
- * the rest. Every role that changes must be one the caller may give or take;
- * the roles are the account's, so they apply in every event.
+ * Gives and takes a member's roles of ours. Only roles the caller may give
+ * (see `canGrantPermission`) may change; the roles are the account's, so they
+ * apply in every event.
  */
-export async function setTeamMemberRolesFn(
-  payload: {
+export async function changeTeamMemberRolesFn(
+  payload: RoleChangeBody & {
     eventId: string;
     subject: string;
-    roleIds: string[];
+    actor: string;
     scopes: readonly string[];
   },
   dependencies: Pick<
@@ -252,23 +238,16 @@ export async function setTeamMemberRolesFn(
   if (!(await teamSubjects(payload.eventId, dependencies)).has(payload.subject)) {
     throw new TeamMemberNotFoundError();
   }
-  const roles = await dependencies.participantDirectory.listRoles();
-  const wanted = new Set(payload.roleIds);
-  const known = new Set(roles.map((role) => role.id));
-  if ([...wanted].some((id) => !known.has(id))) throw new TeamRoleNotFoundError();
-
-  const changes = roles.filter(
-    (role) => wanted.has(role.id) !== role.subjects.includes(payload.subject),
+  await changeRolesFn(
+    {
+      subject: payload.subject,
+      actor: payload.actor,
+      add: payload.add,
+      remove: payload.remove,
+      mayChange: (role) => isGrantable(payload.scopes, role),
+    },
+    dependencies,
   );
-  const refused = changes.find((role) => !isGrantable(payload.scopes, role));
-  if (refused) throw new TeamRoleNotGrantableError(refused.name);
-  for (const role of changes) {
-    if (wanted.has(role.id)) {
-      await dependencies.participantDirectory.assignRole(payload.subject, role.id);
-    } else {
-      await dependencies.participantDirectory.removeRole(payload.subject, role.id);
-    }
-  }
 }
 
 /**

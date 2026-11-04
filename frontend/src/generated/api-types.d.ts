@@ -8825,6 +8825,131 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
+} & {
+    "/accounts/with-roles": {
+        $get: {
+            input: {};
+            output: {
+                accounts: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/roles": {
+        $get: {
+            input: {};
+            output: {
+                roles: {
+                    id: string;
+                    name: string;
+                    permissions: string[];
+                    grantable: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/search": {
+        $get: {
+            input: {
+                query: {
+                    q: string;
+                };
+            };
+            output: {
+                accounts: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts": {
+        $post: {
+            input: {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/accounts/:subject/roles": {
+        $patch: {
+            input: {
+                param: {
+                    subject: string;
+                };
+            } & {
+                json: {
+                    add: {
+                        id: string;
+                        name: string;
+                    }[];
+                    remove: {
+                        id: string;
+                        name: string;
+                    }[];
+                };
+            };
+            output: {
+                account: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
 }, "/"> | hono_types.MergeSchemaPath<{
     "/logto-notifications": {
         $get: {
@@ -9670,7 +9795,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     };
 } & {
     "/events/:eventId/team/:subject/roles": {
-        $put: {
+        $patch: {
             input: {
                 param: {
                     eventId: string;
@@ -9678,7 +9803,14 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
             } & {
                 json: {
-                    roleIds: string[];
+                    add: {
+                        id: string;
+                        name: string;
+                    }[];
+                    remove: {
+                        id: string;
+                        name: string;
+                    }[];
                 };
             };
             output: {

@@ -67,12 +67,6 @@ export const teamCandidatesQuerySchema = z.object({
   q: z.string().trim().min(3, "Въведете поне 3 знака").max(100),
 });
 
-/** The member's roles of ours after the change; the others are left as they are. */
-export const setTeamMemberRolesBodySchema = z.object({
-  roleIds: z.array(z.string().min(1)).max(50),
-});
-export type SetTeamMemberRolesBody = z.infer<typeof setTeamMemberRolesBodySchema>;
-
 export const addTeamMembersBodySchema = z.object({
   subjects: z.array(z.string().min(1)).min(1).max(200),
 });
