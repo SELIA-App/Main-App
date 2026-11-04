@@ -180,11 +180,12 @@ and a 10–500 character deletion reason. The use case re-checks the confirmatio
 against the stored event inside a serializable transaction before deleting.
 
 `GET /events/:idOrSlug/statistics` is public and is the only endpoint that
-exposes registration rows without a token. It projects all registrations
-(including waitlisted and cancelled ones, marked with `isConfirmed: false`),
-counts bus drivers as chaperones, and marks each row with `isConfirmed`. A
-participant who cancelled and registered again appears once: only their most
-recently created registration is counted and listed.
+exposes registration rows without a token. Its counts (summary, by role, by
+settlement, by category) include only confirmed registrations; its participant
+rows list all registrations (including waitlisted and cancelled ones, marked
+with `isConfirmed: false`). It counts bus drivers as chaperones. A participant
+who cancelled and registered again appears once: only their most recently
+created registration is counted and listed.
 
 `GET /events/:idOrSlug/confirmed-count` is the public, aggregate-only
 counterpart: it returns just `{ confirmedCount }` (registrations with status

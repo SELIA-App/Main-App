@@ -46,7 +46,7 @@ export interface EventStatisticsParticipant {
   grade: number | null;
   /** Category name for students; participation role name for everyone else. */
   category: string | null;
-  /** False for waitlisted and cancelled registrations. */
+  /** False for waitlisted and cancelled registrations, which no count includes. */
   isConfirmed: boolean;
 }
 
@@ -129,9 +129,9 @@ function latestPerSubject(registrations: Registration[]): Registration[] {
 }
 
 /**
- * Statistics for one event. Every count and participant row comes from each
- * participant's latest registration, whatever its status: `confirmed`,
- * `waitlisted`, or cancelled.
+ * Statistics for one event, from each participant's latest registration. The
+ * counts include only confirmed registrations; the participant rows list every
+ * status (`confirmed`, `waitlisted`, or cancelled), flagged with `isConfirmed`.
  */
 export async function getEventStatisticsFn(
   payload: Payload,
@@ -156,6 +156,9 @@ export async function getEventStatisticsFn(
   const registrations = latestPerSubject(
     await registrationRepository.listByEvent(event.id),
   );
+  const confirmed = registrations.filter(
+    (registration) => registration.status === "confirmed",
+  );
 
   const categories = await categoryRepository.listByEvent(event.id);
   const categoryConfigurations = await Promise.all(
@@ -172,7 +175,7 @@ export async function getEventStatisticsFn(
     roles.map((role) => [role, 0]),
   );
   const settlementCounts = new Map<string, number>();
-  for (const registration of registrations) {
+  for (const registration of confirmed) {
     const role: ParticipationRole =
       registration.participationRole === "driver"
         ? "chaperone"
@@ -189,7 +192,7 @@ export async function getEventStatisticsFn(
 
   const categoryTotals = new Map<string, number>();
   const subcategoryCounts = new Map<string, number>();
-  for (const registration of registrations) {
+  for (const registration of confirmed) {
     if (
       registration.participationRole === "student" &&
       registration.categoryId
@@ -242,9 +245,9 @@ export async function getEventStatisticsFn(
   return {
     event: { name: event.name, slug: event.slug },
     summary: {
-      totalParticipants: registrations.length,
+      totalParticipants: confirmed.length,
       schoolCount: new Set(
-        registrations
+        confirmed
           .map((registration) => registration.schoolId)
           .filter(
             (schoolId): schoolId is string =>
@@ -252,7 +255,7 @@ export async function getEventStatisticsFn(
           ),
       ).size,
       settlementCount: new Set(
-        registrations
+        confirmed
           .map((registration) => registration.settlement)
           .filter(
             (settlement): settlement is string =>

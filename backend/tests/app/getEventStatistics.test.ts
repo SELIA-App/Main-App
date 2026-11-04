@@ -185,7 +185,7 @@ function fixture(options: FixtureOptions = {}) {
 }
 
 describe("getEventStatisticsFn", () => {
-  test("derives every statistic and row from all registrations including cancelled", async () => {
+  test("counts only confirmed registrations and lists every row including cancelled", async () => {
     const programming = category("category-programming", "Програмиране");
     const art = category("category-art", "Изкуство");
     const registrations = [
@@ -263,24 +263,24 @@ describe("getEventStatisticsFn", () => {
       name: "Състезание",
       slug: "sastezanie",
     });
+    // The waitlisted chaperone and the cancelled student are left out of
+    // every count.
     expect(result.summary).toEqual({
-      totalParticipants: 6,
-      schoolCount: 4,
-      settlementCount: 5,
+      totalParticipants: 4,
+      schoolCount: 2,
+      settlementCount: 3,
     });
     expect(result.byRole).toEqual([
-      { role: "student", count: 2 },
+      { role: "student", count: 1 },
       { role: "teacher", count: 1 },
       { role: "director", count: 1 },
       { role: "parent", count: 1 },
-      { role: "chaperone", count: 1 },
+      { role: "chaperone", count: 0 },
     ]);
     expect(result.bySettlement).toEqual([
       { settlement: "София", count: 2 },
       { settlement: "Асеновград", count: 1 },
       { settlement: "Бургас", count: 1 },
-      { settlement: "Варна", count: 1 },
-      { settlement: "Пловдив", count: 1 },
     ]);
     expect(result.categories).toEqual([
       {
@@ -293,8 +293,8 @@ describe("getEventStatisticsFn", () => {
       },
       {
         name: "Изкуство",
-        total: 1,
-        gradeGroups: [{ name: "Всички класове", count: 1 }],
+        total: 0,
+        gradeGroups: [{ name: "Всички класове", count: 0 }],
       },
     ]);
     expect(
@@ -318,7 +318,7 @@ describe("getEventStatisticsFn", () => {
       category: "Учител",
       isConfirmed: true,
     });
-    // The waitlisted chaperone is counted, but marked as not confirmed.
+    // The waitlisted chaperone is listed, but marked as not confirmed.
     expect(
       result.participants.find((row) => row.familyName === "Тодорова"),
     ).toEqual({
@@ -330,7 +330,7 @@ describe("getEventStatisticsFn", () => {
       category: "Придружител",
       isConfirmed: false,
     });
-    // The cancelled student is counted, but marked as not confirmed.
+    // The cancelled student is listed, but marked as not confirmed.
     expect(
       result.participants.find((row) => row.familyName === "Димитров"),
     ).toEqual({
@@ -373,7 +373,7 @@ describe("getEventStatisticsFn", () => {
     }
   });
 
-  test("counts a waitlisted registration like a confirmed one but flags it", async () => {
+  test("leaves a waitlisted registration out of the counts but lists it flagged", async () => {
     const programming = category("category-programming", "Програмиране");
     const confirmed = registration("confirmed", "student", {
       categoryId: programming.id,
@@ -410,23 +410,23 @@ describe("getEventStatisticsFn", () => {
     );
 
     expect(result.summary).toEqual({
-      totalParticipants: 2,
+      totalParticipants: 1,
       schoolCount: 1,
       settlementCount: 1,
     });
     expect(result.byRole).toEqual([
-      { role: "student", count: 2 },
+      { role: "student", count: 1 },
       { role: "teacher", count: 0 },
       { role: "director", count: 0 },
       { role: "parent", count: 0 },
       { role: "chaperone", count: 0 },
     ]);
-    expect(result.bySettlement).toEqual([{ settlement: "София", count: 2 }]);
+    expect(result.bySettlement).toEqual([{ settlement: "София", count: 1 }]);
     expect(result.categories).toEqual([
       {
         name: "Програмиране",
-        total: 2,
-        gradeGroups: [{ name: "8–9 клас", count: 2 }],
+        total: 1,
+        gradeGroups: [{ name: "8–9 клас", count: 1 }],
       },
     ]);
     expect(
@@ -645,7 +645,7 @@ describe("getEventStatisticsFn", () => {
       dependencies,
     );
 
-    expect(result.summary.totalParticipants).toBe(402);
+    expect(result.summary.totalParticipants).toBe(400);
     expect(result.participants).toHaveLength(402);
     expect(lookedUpSubjects).toHaveLength(402);
     expect(new Set(lookedUpSubjects).size).toBe(402);
@@ -725,14 +725,15 @@ describe("getEventStatisticsFn", () => {
       dependencies,
     );
 
-    expect(result.summary.totalParticipants).toBe(4);
+    // Only the confirmed driver and chaperone are counted.
+    expect(result.summary.totalParticipants).toBe(2);
     // driver is not returned in byRole, but counted under chaperone
     expect(result.byRole).toEqual([
       { role: "student", count: 0 },
       { role: "teacher", count: 0 },
       { role: "director", count: 0 },
       { role: "parent", count: 0 },
-      { role: "chaperone", count: 4 },
+      { role: "chaperone", count: 2 },
     ]);
     expect(result.byRole.some((r) => (r.role as string) === "driver")).toBe(false);
 
