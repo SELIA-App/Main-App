@@ -47,7 +47,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
-import { useFitToViewport } from "@/ui/hooks/useFitToViewport";
+import { TABLE_MIN_HEIGHT, useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import {
   AWAITING_PLACEMENT,
@@ -108,9 +108,6 @@ const HEADERS = [
 ];
 
 const bgCollator = new Intl.Collator("bg");
-
-/** Below this the table stops shrinking with the window and the page scrolls. */
-const TABLE_MIN_HEIGHT = 565;
 
 /**
  * `Регистратура` — the arrivals desk (`accommodation:arrivals`, and the

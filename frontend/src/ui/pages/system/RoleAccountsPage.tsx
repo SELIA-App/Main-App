@@ -13,6 +13,7 @@ import {
 import { teamMemberName, type RoleHolder } from "@/core/entities";
 import { accountDraftFrom } from "@/lib/newAccount";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ViewportTable } from "@/ui/components/admin/ViewportTable";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
@@ -175,7 +176,7 @@ export function RoleAccountsPage() {
               Няма потребители по тези филтри.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ViewportTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -235,7 +236,7 @@ export function RoleAccountsPage() {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+            </ViewportTable>
           )}
         </>
       )}
