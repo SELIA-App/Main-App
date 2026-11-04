@@ -274,24 +274,24 @@ export function TurnInPage() {
         }
       />
 
-      <Tabs
-        value={categoryId ?? ALL}
-        onValueChange={(id) =>
-          set({ categoryId: id === ALL ? null : id, subcategoryId: undefined })
-        }
-      >
-        {/* On a phone the tabs scroll sideways instead of stacking up. */}
-        <ModuleTabsList className="w-full max-sm:flex-nowrap max-sm:overflow-x-auto sm:w-fit">
-          <ModuleTabsTrigger value={ALL} className="max-sm:min-h-10">
-            Всички
-          </ModuleTabsTrigger>
-          {categoryOptions.map((c) => (
-            <ModuleTabsTrigger key={c.id} value={c.id} className="max-sm:min-h-10">
-              {c.name}
-            </ModuleTabsTrigger>
-          ))}
-        </ModuleTabsList>
-      </Tabs>
+      {/* On a phone the category is a dropdown in the filters instead. */}
+      {isMobile ? null : (
+        <Tabs
+          value={categoryId ?? ALL}
+          onValueChange={(id) =>
+            set({ categoryId: id === ALL ? null : id, subcategoryId: undefined })
+          }
+        >
+          <ModuleTabsList>
+            <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
+            {categoryOptions.map((c) => (
+              <ModuleTabsTrigger key={c.id} value={c.id}>
+                {c.name}
+              </ModuleTabsTrigger>
+            ))}
+          </ModuleTabsList>
+        </Tabs>
+      )}
 
       <FilterBar
         search={{
@@ -300,6 +300,15 @@ export function TurnInPage() {
           placeholder: "Търсене по код, име…",
         }}
       >
+        {isMobile ? (
+          <FilterSelect
+            label="Категория"
+            allLabel="Всички категории"
+            value={categoryId}
+            onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
+            options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        ) : null}
         {subcategoryOptions.length > 0 ? (
           <FilterSelect
             label="Подкатегория"

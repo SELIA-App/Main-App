@@ -387,7 +387,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    `PATCH /registrations/:id/turn-in`; the server records the current time when
    it is enabled. Neither `events:admin` nor `scoring:jury` grants this
    write. The SPA's „Предадени работи“ (`TurnInPage`) lists only registrations
-   with a category, a tab per category plus „Всички“, as cards on a phone. Until it is set, a
+   with a category, a tab per category plus „Всички“ (on a phone a „Категория“
+   dropdown instead, and cards instead of the table). Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
    The category and subcategory results are open to `scoring:admin`,
