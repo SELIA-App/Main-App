@@ -73,6 +73,12 @@ function timeRange(entry: ScheduleEntryView): string {
   return timeRangeOf(entry.startTime, entry.endTime);
 }
 
+/** When an entry happens, for a confirmation: its day and time. */
+function entryWhen(entry: ScheduleEntryView, days: readonly ScheduleDayView[]): string {
+  const day = days.find((d) => d.date === entry.date);
+  return `${dayHeadingOf(entry.date, day?.label ?? null)}, ${timeRange(entry).toLowerCase()}`;
+}
+
 /** Wide enough tap targets on a phone (44px), regular buttons from `sm`. */
 const ACTION = "h-11 sm:h-9";
 
@@ -555,7 +561,11 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
               if (!open) setToWithdraw(null);
             }}
             title="Да се отмени ли записът?"
-            description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
+            description={
+              toWithdraw
+                ? `„${toWithdraw.title}“, ${entryWhen(toWithdraw, schedule.days)}. Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне.`
+                : undefined
+            }
             confirmLabel="Отмени записа"
             loading={withdraw.isPending}
             onConfirm={() => {
