@@ -305,7 +305,11 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
     return result;
   }, [all]);
 
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  // One section open at a time, so the numbers on screen are never mixed up;
+  // the event's own summary first.
+  const [openSection, setOpenSection] = useState<string | null>(EVENT_SECTION);
+  const toggle = (key: string) => () =>
+    setOpenSection((current) => (current === key ? null : key));
 
   const BOTTOM_HOTEL_SECTION_NAMES = useMemo(
     () => [NO_HOTEL_SECTION, OWN_ACCOMMODATION_SECTION] as const,
@@ -358,130 +362,165 @@ export function StatisticsPage({ eventId: propEventId }: { eventId?: string } = 
 
   return (
     <div className="space-y-8">
-      <EventSummary
-        rows={all}
-        fullById={fullById}
-        hotelGroups={hotelGroups}
-        categories={categories.data ?? []}
-        subcategoriesByCategory={subcategoriesByCategory}
-        transportGroups={transportOptions.data ?? []}
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-6">
+        <div>
+          <PageTitle>Статистика</PageTitle>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Най-важните оперативни данни на едно място
+          </p>
+        </div>
+        <div className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-5 py-4 text-right shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.08em] text-primary">Общо участници</div>
+          <div className="mt-1 text-5xl font-black leading-none text-primary tabular-nums sm:text-6xl">{all.length}</div>
+        </div>
+      </div>
 
-      {totalHotelGroup && (
-        <HotelSection
-          key={totalHotelGroup[0]}
-          name={totalHotelGroup[0]}
-          rows={totalHotelGroup[1]}
+      <StatSection
+        title="Общо за състезанието"
+        count={all.length}
+        open={openSection === EVENT_SECTION}
+        onToggle={toggle(EVENT_SECTION)}
+      >
+        <EventSummary
+          rows={all}
           fullById={fullById}
+          hotelGroups={hotelGroups}
           categories={categories.data ?? []}
           subcategoriesByCategory={subcategoriesByCategory}
+          transportGroups={transportOptions.data ?? []}
         />
+      </StatSection>
+
+      {[...(totalHotelGroup ? [totalHotelGroup] : []), ...regularHotelGroups, ...bottomHotelGroups].map(
+        ([name, rows]) => (
+          <HotelSection
+            key={name}
+            name={name}
+            rows={rows}
+            open={openSection === name}
+            onToggle={toggle(name)}
+            fullById={fullById}
+            categories={categories.data ?? []}
+            subcategoriesByCategory={subcategoriesByCategory}
+          />
+        ),
       )}
 
-      {regularHotelGroups.map(([name, rows]) => (
-        <HotelSection
-          key={name}
-          name={name}
-          rows={rows}
-          fullById={fullById}
-          categories={categories.data ?? []}
-          subcategoriesByCategory={subcategoriesByCategory}
-        />
-      ))}
-
-      {bottomHotelGroups.map(([name, rows]) => (
-        <HotelSection
-          key={name}
-          name={name}
-          rows={rows}
-          fullById={fullById}
-          categories={categories.data ?? []}
-          subcategoriesByCategory={subcategoriesByCategory}
-        />
-      ))}
-
-      <section className="overflow-hidden rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border">
-        <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-          <button
-            type="button"
-            onClick={() => setIsDetailsOpen((prev) => !prev)}
-            aria-expanded={isDetailsOpen}
-            className="group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-          >
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="text-foreground transition-colors group-hover:text-primary">
-                Детайли
-              </span>
-            </span>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-xs transition-colors group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary">
-              <ChevronDown
-                className={`size-4.5 transition-transform duration-200 ${
-                  isDetailsOpen ? "rotate-180 text-primary" : ""
-                }`}
-              />
-            </span>
-          </button>
-        </SectionLabel>
-
-        {isDetailsOpen && (
-          <div className="space-y-6 border-t border-border/60 p-4 sm:p-5">
-            <div className="grid gap-6 lg:grid-cols-2">
-              <div className="space-y-2">
-                <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
-                  <span>Населени места</span>
-                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-                    ({cities.length})
-                  </span>
-                </h3>
-                <CityStatsTable data={cities} />
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
-                  <span>Училища</span>
-                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-                    ({schools.length})
-                  </span>
-                </h3>
-                <SchoolStatsTable data={schools} />
-              </div>
+      <StatSection
+        title="Детайли"
+        open={openSection === DETAILS_SECTION}
+        onToggle={toggle(DETAILS_SECTION)}
+      >
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-2">
+              <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
+                <span>Населени места</span>
+                <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                  ({cities.length})
+                </span>
+              </h3>
+              <CityStatsTable data={cities} />
             </div>
 
             <div className="space-y-2">
               <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
-                <span>Регистрации по дни</span>
+                <span>Училища</span>
                 <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-                  ({timeline.length})
+                  ({schools.length})
                 </span>
               </h3>
-              <RegistrationTimeline data={timeline} />
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold">По начин на плащане</h3>
-              <PaymentStatsTable rows={all} />
+              <SchoolStatsTable data={schools} />
             </div>
           </div>
-        )}
-      </section>
+
+          <div className="space-y-2">
+            <h3 className="inline-flex items-baseline gap-2 text-lg font-bold">
+              <span>Регистрации по дни</span>
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                ({timeline.length})
+              </span>
+            </h3>
+            <RegistrationTimeline data={timeline} />
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-lg font-bold">По начин на плащане</h3>
+            <PaymentStatsTable rows={all} />
+          </div>
+        </div>
+      </StatSection>
     </div>
+  );
+}
+
+/** Keys of the sections that are not a hotel's (hotel sections use its name). */
+const EVENT_SECTION = "__event__";
+const DETAILS_SECTION = "__details__";
+
+/** A collapsible block of the page, its heading the toggle. */
+function StatSection({
+  title,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  /** Participants in it, as a chip beside the heading. */
+  count?: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border">
+      <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+        >
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="text-foreground transition-colors group-hover:text-primary">{title}</span>
+            {count !== undefined ? (
+              <span className="inline-flex items-center rounded-full border border-border/80 bg-muted/80 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground shadow-xs">
+                {count} {count === 1 ? "участник" : "участника"}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-xs transition-colors group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary">
+            <ChevronDown
+              className={`size-4.5 transition-transform duration-200 ${
+                open ? "rotate-180 text-primary" : ""
+              }`}
+            />
+          </span>
+        </button>
+      </SectionLabel>
+      {open ? <div className="border-t border-border/60 p-4 sm:p-5">{children}</div> : null}
+    </section>
   );
 }
 
 function HotelSection({
   name,
   rows,
+  open,
+  onToggle,
   fullById,
   categories,
   subcategoriesByCategory,
 }: {
   name: string;
   rows: OperationalParticipantDto[];
+  open: boolean;
+  onToggle: () => void;
   fullById: Map<string, EventParticipant>;
   categories: CategoryDto[];
   subcategoriesByCategory: Map<string, SubcategoryDto[]>;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
   const male = rows.filter((r) => r.participant?.gender === "male").length;
   const female = rows.filter((r) => r.participant?.gender === "female").length;
 
@@ -495,85 +534,60 @@ function HotelSection({
   const diets = dietBreakdown(rows, fullById);
 
   return (
-    <section key={name} className="overflow-hidden rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border">
-      <SectionLabel className="normal-case text-2xl font-extrabold tracking-tight sm:text-3xl">
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          className="group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-        >
-          <span className="flex flex-wrap items-center gap-3">
-            <span className="text-foreground transition-colors group-hover:text-primary">{name}</span>
-            <span className="inline-flex items-center rounded-full border border-border/80 bg-muted/80 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground shadow-xs">
-              {rows.length} {rows.length === 1 ? "участник" : "участника"}
-            </span>
-          </span>
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-xs transition-colors group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary">
-            <ChevronDown
-              className={`size-4.5 transition-transform duration-200 ${
-                isOpen ? "rotate-180 text-primary" : ""
-              }`}
-            />
-          </span>
-        </button>
-      </SectionLabel>
+    <StatSection title={name} count={rows.length} open={open} onToggle={onToggle}>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Общо">
+          <p className="text-3xl font-semibold">{rows.length}</p>
+        </StatCard>
 
-      {isOpen && (
-        <div className="grid gap-4 border-t border-border/60 p-4 md:grid-cols-2 xl:grid-cols-4 sm:p-5">
-            <StatCard title="Общо">
-              <p className="text-3xl font-semibold">{rows.length}</p>
-            </StatCard>
+        <StatCard title="По пол">
+          <DonutStat
+            slices={[
+              { label: GENDER_LABELS.male, value: male, color: "var(--chart-1)" },
+              { label: GENDER_LABELS.female, value: female, color: "var(--chart-2)" },
+            ]}
+          />
+        </StatCard>
 
-            <StatCard title="По пол">
-              <DonutStat
-                slices={[
-                  { label: GENDER_LABELS.male, value: male, color: "var(--chart-1)" },
-                  { label: GENDER_LABELS.female, value: female, color: "var(--chart-2)" },
-                ]}
-              />
-            </StatCard>
+        <StatCard title="По размери">
+          <dl className="space-y-1 text-sm">
+            {TSHIRT_SIZES.map((size) => (
+              <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
+            ))}
+          </dl>
+        </StatCard>
 
-            <StatCard title="По размери">
-              <dl className="space-y-1 text-sm">
-                {TSHIRT_SIZES.map((size) => (
-                  <SizeRow key={size} label={TSHIRT_LABELS[size]} bucket={sizes[size]} />
-                ))}
-              </dl>
-            </StatCard>
+        <StatCard title="Храна">
+          <DonutStat
+            slices={[
+              {
+                label: "Месо",
+                value: diets.omnivore + diets.no_pork,
+                color: MEAT_COLOR,
+              },
+              { label: "Вегетарианско", value: diets.vegetarian, color: VEGETARIAN_COLOR },
+              { label: NO_DIET, value: diets.unspecified, color: UNKNOWN_SLICE_COLOR },
+            ]}
+          />
+        </StatCard>
 
-            <StatCard title="Храна">
-              <DonutStat
-                slices={[
-                  {
-                    label: "Месо",
-                    value: diets.omnivore + diets.no_pork,
-                    color: MEAT_COLOR,
-                  },
-                  { label: "Вегетарианско", value: diets.vegetarian, color: VEGETARIAN_COLOR },
-                  { label: NO_DIET, value: diets.unspecified, color: UNKNOWN_SLICE_COLOR },
-                ]}
-              />
-            </StatCard>
+        <StatCard title="Разпределение по автобус">
+          <dl className="space-y-1 text-sm">
+            {[...buses].map(([k, v]) => (
+              <Row key={k} label={k} value={v} />
+            ))}
+          </dl>
+        </StatCard>
 
-            <StatCard title="Разпределение по автобус">
-              <dl className="space-y-1 text-sm">
-                {[...buses].map(([k, v]) => (
-                  <Row key={k} label={k} value={v} />
-                ))}
-              </dl>
-            </StatCard>
-
-            <StatCard title="Категории и класове" className="md:col-span-2 xl:col-span-4">
-              <CategoryGradeTable
-                rows={rows}
-                categories={categories}
-                subcategoriesByCategory={subcategoriesByCategory}
-              />
-            </StatCard>
-          </div>
-      )}
-    </section>
+        <StatCard title="Категории и класове" className="md:col-span-2 xl:col-span-4">
+          <CategoryGradeTable
+            rows={rows}
+            categories={categories}
+            subcategoriesByCategory={subcategoriesByCategory}
+          />
+        </StatCard>
+      </div>
+    </StatSection>
   );
 }
 
@@ -1182,28 +1196,17 @@ function EventSummary({
   ];
 
   return (
-    <section className="space-y-6 border-b border-border pb-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <PageTitle>Статистика</PageTitle>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Най-важните оперативни данни на едно място
-          </p>
-        </div>
-        <div className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-5 py-4 text-right shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.08em] text-primary">Общо участници</div>
-          <div className="mt-1 text-5xl font-black leading-none text-primary tabular-nums sm:text-6xl">{rows.length}</div>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       <div className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
         <ChartDataBlock
           title="Класове"
+          info="Всички участници по класа от регистрацията. „Без клас“ са тези без посочен клас, например възрастните."
           chart={<PieStat slices={colorize(gradeCounts)} />}
           data={<SummaryList items={gradeCounts} />}
         />
         <ChartDataBlock
           title="Транспорт"
+          info="Всички участници. За София и Пловдив броят е по отговора на допълнителните въпроси; „без отговор“ са тези, които не са отговорили. „Собствен транспорт“ са пътуващите сами, „Неуточнен“ — без отговор за транспорта."
           chart={<PieStat donut slices={colorize(transportParts(rows, fullById, transportGroups))} />}
           data={
             <TransportSummaryList
@@ -1221,6 +1224,7 @@ function EventSummary({
         />
         <ChartDataBlock
           title="Настаняване"
+          info="Всички участници по хотела, в който са настанени. „За настаняване“ са поискалите настаняване, които още нямат хотел; „Без настаняване“ са се погрижили сами."
           chart={<PieStat slices={colorize([...regularHotels, ...statusAccommodationItems])} />}
           data={
             <AccommodationSummaryList
@@ -1231,16 +1235,19 @@ function EventSummary({
         />
         <ChartDataBlock
           title="Храна"
+          info="Само участниците с настаняване от организаторите. „Без свинско“ се брои към „Месо“."
           chart={<PieStat donut slices={colorize(dietItems)} />}
           data={<SummaryList items={dietItems} />}
         />
         <ChartDataBlock
           title="Пол"
+          info="Всички участници по пола в профила им."
           chart={<PieStat slices={colorize(genderItems)} />}
           data={<SummaryList items={genderItems} />}
         />
         <ChartDataBlock
           title="Тениски"
+          info="Участниците, избрали мъжка или дамска тениска, по размер. Без избрана тениска не се броят."
           aside={
             <span className="text-sm font-semibold text-muted-foreground">
               Общо {shirtTotal}
@@ -1263,6 +1270,7 @@ function EventSummary({
       </div>
       <ChartDataBlock
         title="Категории и класове"
+        info="Всички участници по категорията им; в „Данни“ — и по клас."
         className="self-auto"
         aside={
           <span className="text-sm font-semibold text-muted-foreground">
@@ -1280,7 +1288,7 @@ function EventSummary({
           </div>
         }
       />
-    </section>
+    </div>
   );
 }
 
