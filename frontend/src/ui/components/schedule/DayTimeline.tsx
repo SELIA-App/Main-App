@@ -339,6 +339,7 @@ export function DayTimeline({
         id: e.id,
         start: toMinutes(e.startTime!),
         end: e.endTime ? toMinutes(e.endTime) : null,
+        place: e.locationId ?? e.locationName,
       };
     }
     const list = Object.values(blocks);

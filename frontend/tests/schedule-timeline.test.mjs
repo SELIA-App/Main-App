@@ -58,6 +58,106 @@ test("the layout does not depend on input order", () => {
   assert.deepEqual(layoutLanes(blocks), layoutLanes([...blocks].reverse()));
 });
 
+test("consecutive blocks at one place keep one column", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    at("a1", "09:00", "09:55", "A"),
+    at("b1", "09:00", "09:55", "B"),
+    at("a2", "10:00", "13:00", "A"),
+    at("b2", "10:00", "13:00", "B"),
+  ]);
+  assert.equal(lanes.get("a1").lane, 0);
+  assert.equal(lanes.get("a2").lane, 0);
+  assert.equal(lanes.get("b1").lane, 1);
+  assert.equal(lanes.get("b2").lane, 1);
+  // Ids sorted the other way round do not swap the columns.
+  const swapped = layoutLanes([
+    at("z", "09:00", "09:55", "A"),
+    at("y", "09:00", "09:55", "B"),
+    at("b", "10:00", "13:00", "A"),
+    at("a", "10:00", "13:00", "B"),
+  ]);
+  assert.equal(swapped.get("b").lane, swapped.get("z").lane);
+  assert.equal(swapped.get("a").lane, swapped.get("y").lane);
+  // Alone, a block at a place still gets the full width.
+  const alone = layoutLanes([
+    at("a1", "09:00", "09:55", "A"),
+    at("b1", "09:00", "09:55", "B"),
+    at("b2", "10:00", "11:00", "B"),
+  ]);
+  assert.deepEqual(alone.get("b2"), { lane: 0, columns: 1 });
+});
+
+test("an entry goes under the full-width one just before it at its place", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    at("1", "13:30", "14:30", "A"),
+    at("2", "14:30", "15:30", "B"),
+    at("3", "14:45", "15:45", "A"),
+    at("4", "16:00", "17:00", "A"),
+  ]);
+  assert.deepEqual(lanes.get("1"), { lane: 0, columns: 1 });
+  assert.deepEqual(lanes.get("2"), { lane: 1, columns: 2 });
+  assert.deepEqual(lanes.get("3"), { lane: 0, columns: 2 });
+  assert.deepEqual(lanes.get("4"), { lane: 0, columns: 1 });
+});
+
+test("lining up places adds no column to a group", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    at("a", "09:00", "10:00", "A"),
+    at("b", "09:00", "10:00", "B"),
+    at("e", "11:00", "13:00", "E"),
+    at("c", "11:00", "12:00", "C"),
+    at("d", "12:00", "13:00", "D"),
+  ]);
+  assert.equal(lanes.get("e").columns, 2);
+  assert.equal(lanes.get("d").lane, lanes.get("c").lane);
+});
+
+test("a group follows the columns of the group just before it", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    at("a1", "09:00", "10:00", "A"),
+    at("b1", "09:00", "10:00", "B"),
+    at("c", "11:00", "12:00", "C"),
+    at("b2", "11:00", "12:00", "B"),
+  ]);
+  assert.equal(lanes.get("c").lane, 0);
+  assert.equal(lanes.get("b2").lane, 1);
+});
+
+test("an entry far earlier at the same place does not count", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    at("0", "11:00", "12:00", "B"),
+    at("1", "13:30", "14:30", "A"),
+    at("2", "14:30", "15:30", "B"),
+    at("3", "14:45", "15:45", "A"),
+    at("4", "16:00", "17:00", "A"),
+  ]);
+  assert.deepEqual(lanes.get("0"), { lane: 0, columns: 1 });
+  assert.deepEqual(lanes.get("3"), { lane: 0, columns: 2 });
+  assert.deepEqual(lanes.get("2"), { lane: 1, columns: 2 });
+});
+
+test("an earlier group moves for a later one", () => {
+  const at = (id, start, end, place) => ({ ...block(id, start, end), place });
+  const lanes = layoutLanes([
+    // In time order B1 would be on the left.
+    at("1", "09:00", "10:00", "B"),
+    at("2", "09:00", "10:00", "A"),
+    // C2 goes left, over the full-width C3, so B2 and B1 go right.
+    at("3", "10:05", "11:00", "B"),
+    at("4", "10:05", "11:00", "C"),
+    at("5", "11:05", "12:00", "C"),
+  ]);
+  assert.equal(lanes.get("4").lane, 0);
+  assert.equal(lanes.get("3").lane, 1);
+  assert.equal(lanes.get("1").lane, 1);
+  assert.equal(lanes.get("2").lane, 0);
+});
+
 test("the axis covers 08-20 and grows to fit", () => {
   assert.deepEqual(axisRange([]), { from: 8, to: 20 });
   assert.deepEqual(
