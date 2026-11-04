@@ -249,8 +249,10 @@ export function StyleguidePage() {
             />
             <ChartDataBlock
               title="Храна"
+              info="Само участниците с настаняване от организаторите."
               chart={
                 <PieStat
+                  donut
                   slices={colorize([
                     { label: "Месо", value: 160, color: MEAT_COLOR },
                     { label: "Вегетарианско", value: 24, color: VEGETARIAN_COLOR },
