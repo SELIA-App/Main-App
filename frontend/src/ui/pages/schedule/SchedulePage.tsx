@@ -492,9 +492,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                   canEdit={canEdit}
                   locked={schedule.timelineLocked}
                   overlaps={overlapping}
-                  onOpen={(entry) => {
-                    if (canEdit) setForm({ entry, date: entry.date });
-                  }}
+                  onOpen={
+                    canEdit ? (entry) => setForm({ entry, date: entry.date }) : undefined
+                  }
                 />
               ) : (
                 <ul className="space-y-3">
