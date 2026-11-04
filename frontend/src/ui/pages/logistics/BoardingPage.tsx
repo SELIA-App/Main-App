@@ -608,7 +608,7 @@ export function BoardingPage() {
             setFilters((f) => ({ ...f, boarding: e.target.value || undefined }))
           }
         >
-          <option value="">Всички</option>
+          <option value="">Всички статуси на качване</option>
           <option value="boarded">Качили се</option>
           <option value="not_boarded">Не са се качили</option>
         </select>
