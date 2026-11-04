@@ -25,6 +25,8 @@ import type {
 import {
   TSHIRT_SIZES,
   type Diet,
+  type OrganizedTransportationType,
+  type TransportationType,
   type TshirtGender,
   type TshirtSize,
 } from "@/core/entities/registration";
@@ -37,6 +39,14 @@ import {
 import { canManageRegistrations } from "@/ui/components/accommodation/scopes";
 import { formatSofiaDate, sofiaDayKey } from "@/lib/datetime";
 import { DonutStat, UNKNOWN_SLICE_COLOR } from "@/ui/components/accommodation/DonutStat";
+import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
+import { PieStat } from "@/ui/components/charts/PieStat";
+import {
+  MEAT_COLOR,
+  VEGETARIAN_COLOR,
+  colorize,
+  rampColor,
+} from "@/ui/lib/chartColors";
 import { RegistrationTimelineChart } from "@/ui/components/accommodation/RegistrationTimelineChart";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -538,9 +548,9 @@ function HotelSection({
                   {
                     label: "Месо",
                     value: diets.omnivore + diets.no_pork,
-                    color: "var(--chart-1)",
+                    color: MEAT_COLOR,
                   },
-                  { label: "Вегетарианско", value: diets.vegetarian, color: "var(--chart-4)" },
+                  { label: "Вегетарианско", value: diets.vegetarian, color: VEGETARIAN_COLOR },
                   { label: NO_DIET, value: diets.unspecified, color: UNKNOWN_SLICE_COLOR },
                 ]}
               />
@@ -959,10 +969,78 @@ function StatCard({
   );
 }
 
+const TRANSPORT_CITY: Record<OrganizedTransportationType, string> = {
+  organized_sofia: "София",
+  organized_plovdiv: "Пловдив",
+};
+
+/**
+ * Every transport answer as one part: per organized city, each combination of
+ * the answers to its extra questions („София — 10:00“), those who answered none
+ * of them, then own transport and those with no transport recorded.
+ */
+function transportParts(
+  rows: OperationalParticipantDto[],
+  fullById: Map<string, EventParticipant>,
+  transportGroups: TransportOptionGroupDto[],
+): { label: string; value: number; unknown?: boolean }[] {
+  const groups = [...transportGroups].sort((a, b) => a.sortOrder - b.sortOrder);
+  const parts: { label: string; value: number; unknown?: boolean }[] = [];
+  for (const type of ["organized_sofia", "organized_plovdiv"] as const) {
+    const city = TRANSPORT_CITY[type];
+    const cityRows = rows.filter((r) => r.registration.transportationType === type);
+    const cityGroups = groups.filter((g) => g.transportationType === type);
+    if (cityGroups.length === 0) {
+      parts.push({ label: `От ${city}`, value: cityRows.length });
+      continue;
+    }
+    // Every combination of the choices, in the configured order, zeros too.
+    let combos: string[][] = [[]];
+    for (const group of cityGroups) {
+      combos = combos.flatMap((combo) => group.choices.map((choice) => [...combo, choice]));
+    }
+    const counts = new Map<string, number>();
+    let unanswered = 0;
+    for (const r of cityRows) {
+      const options = fullById.get(r.registration.id)?.registration.transportationOptions;
+      const answers = cityGroups.map((g) => options?.[g.id]);
+      if (answers.some((a) => !a)) unanswered += 1;
+      else {
+        const key = answers.join(" · ");
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    for (const combo of combos) {
+      const key = combo.join(" · ");
+      parts.push({ label: `${city} — ${key}`, value: counts.get(key) ?? 0 });
+    }
+    if (unanswered > 0) {
+      parts.push({ label: `${city} — без отговор`, value: unanswered });
+    }
+  }
+  parts.push({
+    label: "Собствен транспорт",
+    value: rows.filter((r) => r.registration.transportationType === "personal").length,
+  });
+  const unrecorded = rows.filter((r) => r.registration.transportationType === null).length;
+  if (unrecorded > 0) parts.push({ label: "Неуточнен", value: unrecorded, unknown: true });
+  return parts;
+}
+
+/** Shirt sizes in their order, blue shades for men's and red for women's. */
+function shirtSlices(sizes: Map<TshirtSize | "unspecified", number>, hue: "blue" | "red") {
+  return TSHIRT_SIZES.map((size, i) => ({
+    label: TSHIRT_LABELS[size],
+    value: sizes.get(size) ?? 0,
+    color: rampColor(hue, i, TSHIRT_SIZES.length),
+  }));
+}
+
 /**
  * A compact event-wide overview. It sits above, and does not replace, the
  * existing hotel-by-hotel cards below. That keeps the current detail intact
- * while giving operations the counts they need most often in one place.
+ * while giving operations the counts they need most often in one place. Each
+ * block shows a chart by default, or its numbers.
  */
 function EventSummary({
   rows,
@@ -980,12 +1058,14 @@ function EventSummary({
   transportGroups: TransportOptionGroupDto[];
 }) {
   const grades = gradeCountMap();
-  const transport = new Map<"sofia" | "plovdiv" | "none", number>();
+  const transport = new Map<TransportationType | "none", number>();
   const transportOptionCounts = new Map<string, number>();
   const shirtTotals = new Map<TshirtGender | "unspecified", number>();
   const shirtSizes = new Map<TshirtGender | "unspecified", Map<TshirtSize | "unspecified", number>>();
 
-  for (const key of ["sofia", "plovdiv", "none"] as const) transport.set(key, 0);
+  for (const key of ["organized_sofia", "organized_plovdiv", "personal", "none"] as const) {
+    transport.set(key, 0);
+  }
   for (const key of ["male", "female", "unspecified"] as const) {
     shirtTotals.set(key, 0);
     shirtSizes.set(key, new Map());
@@ -995,12 +1075,7 @@ function EventSummary({
     const grade = row.registration.grade;
     grades.set(grade, (grades.get(grade) ?? 0) + 1);
 
-    const transportKey =
-      row.registration.transportationType === "organized_sofia"
-        ? "sofia"
-        : row.registration.transportationType === "organized_plovdiv"
-          ? "plovdiv"
-          : "none";
+    const transportKey = row.registration.transportationType ?? "none";
     transport.set(transportKey, (transport.get(transportKey) ?? 0) + 1);
 
     const registration = fullById.get(row.registration.id)?.registration;
@@ -1051,19 +1126,22 @@ function EventSummary({
     .map(([grade, value]) => ({
       label: grade === null ? "Без клас" : `${grade}. клас`,
       value,
+      unknown: grade === null,
     }));
 
   const transportOptionItems = [...transportGroups]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .flatMap((group) =>
       group.choices.map((choice) => ({
-        label: `${group.transportationType === "organized_sofia" ? "София" : "Пловдив"} — ${choice}`,
+        label: `${TRANSPORT_CITY[group.transportationType]} — ${choice}`,
         value: transportOptionCounts.get(`${group.id}:${choice}`) ?? 0,
       })),
     );
+  const unrecordedTransport = transport.get("none") ?? 0;
 
   const maleSizes = shirtSizes.get("male")!;
   const femaleSizes = shirtSizes.get("female")!;
+  const shirtTotal = (shirtTotals.get("male") ?? 0) + (shirtTotals.get("female") ?? 0);
 
   const tshirtRows = TSHIRT_SIZES.map((size) => {
     const male = maleSizes.get(size) ?? 0;
@@ -1075,6 +1153,33 @@ function EventSummary({
       female,
     };
   });
+
+  const sortedCategories = [...categories].sort((a, b) => a.name.localeCompare(b.name, "bg"));
+  const uncategorized = rows.filter((r) => !r.registration.categoryId).length;
+  const categoryParts = [
+    ...sortedCategories.map((category) => ({
+      label: category.name,
+      value: rows.filter((r) => r.registration.categoryId === category.id).length,
+    })),
+    ...(uncategorized > 0
+      ? [{ label: "Без категория", value: uncategorized, unknown: true }]
+      : []),
+  ];
+
+  const dietItems = [
+    { label: "Месо", value: diets.omnivore + diets.no_pork, color: MEAT_COLOR },
+    { label: "Вегетарианско", value: diets.vegetarian, color: VEGETARIAN_COLOR },
+    ...(diets.unspecified > 0
+      ? [{ label: NO_DIET, value: diets.unspecified, unknown: true }]
+      : []),
+  ];
+  const genderItems = [
+    { label: "Мъже", value: male, color: "var(--series-1)" },
+    { label: "Жени", value: female, color: "var(--series-8)" },
+    ...(rows.length - male - female > 0
+      ? [{ label: "Неуточнен", value: rows.length - male - female, unknown: true }]
+      : []),
+  ];
 
   return (
     <section className="space-y-6 border-b border-border pb-6">
@@ -1092,126 +1197,149 @@ function EventSummary({
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-        <SummaryCard title="Класове" items={gradeCounts} />
-        <TransportSummaryCard
-          routeItems={[
-            { label: "От София", value: transport.get("sofia") ?? 0 },
-            { label: "От Пловдив", value: transport.get("plovdiv") ?? 0 },
-            { label: "Без транспорт", value: transport.get("none") ?? 0 },
-          ]}
-          optionItems={transportOptionItems}
+        <ChartDataBlock
+          title="Класове"
+          chart={<PieStat slices={colorize(gradeCounts)} />}
+          data={<SummaryList items={gradeCounts} />}
         />
-        <AccommodationSummaryCard
-          hotelItems={regularHotels}
-          statusItems={statusAccommodationItems}
+        <ChartDataBlock
+          title="Транспорт"
+          chart={<PieStat slices={colorize(transportParts(rows, fullById, transportGroups))} />}
+          data={
+            <TransportSummaryList
+              routeItems={[
+                { label: "От София", value: transport.get("organized_sofia") ?? 0 },
+                { label: "От Пловдив", value: transport.get("organized_plovdiv") ?? 0 },
+                { label: "Собствен транспорт", value: transport.get("personal") ?? 0 },
+                ...(unrecordedTransport > 0
+                  ? [{ label: "Неуточнен", value: unrecordedTransport }]
+                  : []),
+              ]}
+              optionItems={transportOptionItems}
+            />
+          }
         />
-        <SummaryCard
+        <ChartDataBlock
+          title="Настаняване"
+          chart={<PieStat slices={colorize([...regularHotels, ...statusAccommodationItems])} />}
+          data={
+            <AccommodationSummaryList
+              hotelItems={regularHotels}
+              statusItems={statusAccommodationItems}
+            />
+          }
+        />
+        <ChartDataBlock
           title="Храна"
-          items={[
-            { label: "Месо", value: diets.omnivore + diets.no_pork },
-            { label: "Вегетарианско", value: diets.vegetarian },
-            ...(diets.unspecified > 0
-              ? [{ label: NO_DIET, value: diets.unspecified }]
-              : []),
-          ]}
+          chart={<PieStat slices={colorize(dietItems)} />}
+          data={<SummaryList items={dietItems} />}
         />
-        <SummaryCard
+        <ChartDataBlock
           title="Пол"
-          items={[
-            { label: "Мъже", value: male },
-            { label: "Жени", value: female },
-          ]}
+          chart={<PieStat slices={colorize(genderItems)} />}
+          data={<SummaryList items={genderItems} />}
         />
-        <div className="self-start border-l-2 border-primary/70 pl-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Тениски</h3>
+        <ChartDataBlock
+          title="Тениски"
+          aside={
             <span className="text-sm font-semibold text-muted-foreground">
-              Общо {(shirtTotals.get("male") ?? 0) + (shirtTotals.get("female") ?? 0)}
+              Общо {shirtTotal}
             </span>
-          </div>
-          <div className="mt-2 overflow-hidden rounded-r-lg border border-l-0 border-border bg-card">
-            <table className="w-full text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-3.5 py-2 text-left text-xs font-semibold text-muted-foreground">
-                    Размер
-                  </th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    Общо
-                  </th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    Мъжки
-                  </th>
-                  <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    Дамски
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {tshirtRows.map((row) => (
-                  <tr key={row.label} className="transition-colors hover:bg-muted/50">
-                    <td className="px-3.5 py-1.5 font-medium text-muted-foreground">
-                      {row.label}
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                      {row.total}
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
-                      {row.male}
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
-                      {row.female}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          }
+          chart={
+            <div className="space-y-5">
+              <PieStat
+                caption="Общо"
+                slices={colorize(tshirtRows.map((row) => ({ label: row.label, value: row.total })))}
+              />
+              <div className="grid gap-5 sm:grid-cols-2">
+                <PieStat caption="Мъжки" donut size={132} slices={shirtSlices(maleSizes, "blue")} />
+                <PieStat caption="Дамски" donut size={132} slices={shirtSlices(femaleSizes, "red")} />
+              </div>
+            </div>
+          }
+          data={<TshirtTable rows={tshirtRows} />}
+        />
       </div>
-      <div className="border-l-2 border-primary/70 pl-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Категории и класове</h3>
+      <ChartDataBlock
+        title="Категории и класове"
+        className="self-auto"
+        aside={
           <span className="text-sm font-semibold text-muted-foreground">
             Общо {rows.length}
           </span>
-        </div>
-        <div className="mt-3 overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card">
-          <CategoryGradeTable
-            rows={rows}
-            categories={categories}
-            subcategoriesByCategory={subcategoriesByCategory}
-          />
-        </div>
-      </div>
+        }
+        chart={<PieStat slices={colorize(categoryParts)} />}
+        data={
+          <div className="overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card">
+            <CategoryGradeTable
+              rows={rows}
+              categories={categories}
+              subcategoriesByCategory={subcategoriesByCategory}
+            />
+          </div>
+        }
+      />
     </section>
   );
 }
 
-function SummaryCard({
-  title,
-  items,
+function SummaryList({ items }: { items: { label: string; value: number }[] }) {
+  return items.length ? (
+    <dl className="divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
+      {items.map(({ label, value }, index) => (
+        <SummaryRow key={`${label}-${index}`} label={label} value={value} />
+      ))}
+    </dl>
+  ) : (
+    <p className="text-sm text-muted-foreground">Няма данни.</p>
+  );
+}
+
+function TshirtTable({
+  rows,
 }: {
-  title: string;
-  items: { label: string; value: number }[];
+  rows: { label: string; total: number; male: number; female: number }[];
 }) {
   return (
-    <div className="self-start border-l-2 border-primary/70 pl-4">
-      <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h3>
-      {items.length ? (
-        <dl className="mt-2 divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
-          {items.map(({ label, value }, index) => (
-            <SummaryRow key={`${label}-${index}`} label={label} value={value} />
+    <div className="overflow-hidden rounded-r-lg border border-l-0 border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-muted">
+          <tr>
+            <th className="px-3.5 py-2 text-left text-xs font-semibold text-muted-foreground">
+              Размер
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Общо
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Мъжки
+            </th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+              Дамски
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/70">
+          {rows.map((row) => (
+            <tr key={row.label} className="transition-colors hover:bg-muted/50">
+              <td className="px-3.5 py-1.5 font-medium text-muted-foreground">{row.label}</td>
+              <td className="px-3 py-1.5 text-right font-bold tabular-nums">{row.total}</td>
+              <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
+                {row.male}
+              </td>
+              <td className="px-3 py-1.5 text-right font-medium tabular-nums text-muted-foreground">
+                {row.female}
+              </td>
+            </tr>
           ))}
-        </dl>
-      ) : (
-        <p className="text-sm text-muted-foreground">Няма данни.</p>
-      )}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function AccommodationSummaryCard({
+function AccommodationSummaryList({
   hotelItems,
   statusItems,
 }: {
@@ -1219,9 +1347,8 @@ function AccommodationSummaryCard({
   statusItems: { label: string; value: number }[];
 }) {
   return (
-    <div className="self-start border-l-2 border-primary/70 pl-4">
-      <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Настаняване</h3>
-      <dl className="mt-2 divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
+    <>
+      <dl className="divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
         {hotelItems.length ? (
           hotelItems.map(({ label, value }) => (
             <SummaryRow key={label} label={label} value={value} />
@@ -1239,13 +1366,13 @@ function AccommodationSummaryCard({
           </dl>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
 /** Keeps the high-level routes visually separate from the configured choices
  * (such as arrival windows), which are only meaningful within their city. */
-function TransportSummaryCard({
+function TransportSummaryList({
   routeItems,
   optionItems,
 }: {
@@ -1253,9 +1380,8 @@ function TransportSummaryCard({
   optionItems: { label: string; value: number }[];
 }) {
   return (
-    <div className="self-start border-l-2 border-primary/70 pl-4">
-      <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Транспорт</h3>
-      <dl className="mt-2 divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
+    <>
+      <dl className="divide-y divide-border/70 rounded-r-lg border border-l-0 border-border bg-card px-4">
         {routeItems.map(({ label, value }) => (
           <SummaryRow key={label} label={label} value={value} />
         ))}
@@ -1272,7 +1398,7 @@ function TransportSummaryCard({
           </dl>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
