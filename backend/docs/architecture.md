@@ -388,7 +388,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    it is enabled. Neither `events:admin` nor `scoring:jury` grants this
    write. The SPA's „Предадени работи“ (`TurnInPage`) lists only registrations
    with a category, a tab per category plus „Всички“ (on a phone a „Категория“
-   dropdown instead, and cards instead of the table). Until it is set, a
+   dropdown instead, and cards instead of the table). A mark shows at once
+   (optimistic) and the list is not reloaded after it; what other desks mark
+   comes from polling `GET /events/:eventId/turn-ins/changes` (see "Live
+   changes on the desks"). Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
    The category and subcategory results are open to `scoring:admin`,
@@ -557,7 +560,22 @@ from the event's team (see "The Event team" below); `PUT …/buses/:busId/escort
 refuses one who is not on it (400) and, with `grantRole: true`, first gives the
 role whose only permission is `logistics:boarding` („Придружител автобус“) to
 escorts who lack it (without it, 409 naming them). The coach list
-(`GET /events/:eventId/buses`) names each coach's `escorts`. See
+(`GET /events/:eventId/buses`) names each coach's `escorts`.
+
+**Live changes on the desks.** The turn-in and boarding desks run mostly on
+phones over a poor connection, so after loading the participant list once they
+poll, every 5 s while the page is visible (`useLiveChanges`), a small endpoint
+for only the rows changed since their last poll
+(`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
+`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`; the turn-in
+permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
+`boardedAt`, `transportOnBusStatus`; `logistics:boarding|admin`, an escort only
+for their coach). `since` is the previous answer's `cursor` (the server's time);
+rows whose registration, boarding, payment or coach row was stamped after
+`since` less a 10 s overlap come back (every row without `since`), and a client
+applies them idempotently. A row the list does not have, one cancelled since or
+one on another coach makes the client reload the list instead. A coach
+assignment that is deleted leaves no stamp, so that shows only on reload. See
 `docs/logto-setup.md` for the permission table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global

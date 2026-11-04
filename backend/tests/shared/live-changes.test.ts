@@ -1,0 +1,88 @@
+import { describe, expect, test } from "bun:test";
+import {
+  OVERLAP_MS,
+  listBoardingChangesFn,
+  listTurnInChangesFn,
+} from "../../src/app/shared/liveChangesFns";
+
+const EVENT = "event-1";
+const at = (s: number) => new Date(Date.UTC(2026, 10, 4, 10, 0, s));
+const registration = (id: string, updatedAt: Date, extra: object = {}) =>
+  ({ id, status: "confirmed", turnedInAt: null, updatedAt, ...extra }) as never;
+
+describe("listTurnInChangesFn", () => {
+  const registrations = [
+    registration("r1", at(0)),
+    registration("r2", at(30), { turnedInAt: at(30) }),
+    registration("r3", at(40), { status: "cancelled_by_admin" }),
+  ];
+  const deps = { registrationRepository: { listByEvent: async () => registrations } };
+
+  test("every registration without `since`, the cursor being now", async () => {
+    const result = await listTurnInChangesFn({ eventId: EVENT, now: at(50) }, deps);
+    expect(result.cursor).toEqual(at(50));
+    expect(result.changes.map((c) => c.registrationId)).toEqual(["r1", "r2", "r3"]);
+  });
+
+  test("only the ones changed since, with an overlap, cancelled ones inactive", async () => {
+    const since = new Date(at(25).getTime() + OVERLAP_MS);
+    const { changes } = await listTurnInChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
+    expect(changes).toEqual([
+      { registrationId: "r2", active: true, turnedInAt: at(30) },
+      { registrationId: "r3", active: false, turnedInAt: null },
+    ]);
+  });
+});
+
+describe("listBoardingChangesFn", () => {
+  const deps = {
+    registrationRepository: {
+      listByEvent: async () => [registration("r1", at(0)), registration("r2", at(0))],
+    },
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        [{ registrationId: "r1", boardedAt: at(30), updatedAt: at(30) }] as never,
+    },
+    participantPaymentRepository: {
+      listByEvent: async () =>
+        [{ registrationId: "r2", transportOnBusStatus: "paid", updatedAt: at(1) }] as never,
+    },
+    busAssignmentRepository: {
+      listByEvent: async () =>
+        [
+          { registrationId: "r1", busId: "b1", updatedAt: at(0) },
+          { registrationId: "r2", busId: "b2", updatedAt: at(0) },
+        ] as never,
+    },
+    busRepository: {
+      listByEvent: async () => [
+        { id: "b1", escortSubjects: ["escort"] },
+        { id: "b2", escortSubjects: [] },
+      ],
+    } as never,
+  };
+  const admin = { type: "user" as const, subject: "admin", scopes: ["logistics:admin"] };
+
+  test("a change to any of the passenger's rows counts", async () => {
+    const since = new Date(at(20).getTime() + OVERLAP_MS);
+    const { changes } = await listBoardingChangesFn(
+      { eventId: EVENT, since, now: at(50), principal: admin },
+      deps,
+    );
+    expect(changes).toEqual([
+      { registrationId: "r1", active: true, busId: "b1", boardedAt: at(30), transportOnBusStatus: null },
+    ]);
+  });
+
+  test("an escort gets only the passengers of their coach", async () => {
+    const { changes } = await listBoardingChangesFn(
+      {
+        eventId: EVENT,
+        now: at(50),
+        principal: { type: "user", subject: "escort", scopes: ["logistics:boarding"] },
+      },
+      deps,
+    );
+    expect(changes.map((c) => c.registrationId)).toEqual(["r1"]);
+  });
+});

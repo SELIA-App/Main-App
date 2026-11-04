@@ -6620,6 +6620,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/turn-ins/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    turnedInAt: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/registrations/:id/turn-in": {
         $patch: {
             input: {
@@ -8277,6 +8301,32 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     callStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/boarding/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    busId: string | null;
+                    boardedAt: string | null;
+                    transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
