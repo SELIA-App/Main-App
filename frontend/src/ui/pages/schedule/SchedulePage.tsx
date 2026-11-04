@@ -324,6 +324,11 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const view = useScheduleViewMode();
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
+  const [dayToggle, setDayToggle] = useState<{
+    date: string;
+    heading: string;
+    hidden: boolean;
+  } | null>(null);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const historyEntry =
     schedule.days.flatMap((d) => d.entries).find((e) => e.id === historyOf) ?? null;
@@ -454,8 +459,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                         className={ACTION}
                         disabled={setDayHidden.isPending}
                         onClick={() =>
-                          setDayHidden.mutate({
+                          setDayToggle({
                             date: activeDay.date,
+                            heading: dayHeading(activeDay),
                             hidden: dayHasVisibleEntries(activeDay),
                           })
                         }
@@ -557,6 +563,30 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
               withdraw.mutate(target(toWithdraw), {
                 onSettled: () => setToWithdraw(null),
               });
+            }}
+          />
+          <ConfirmDialog
+            open={dayToggle !== null}
+            onOpenChange={(open) => {
+              if (!open) setDayToggle(null);
+            }}
+            title={dayToggle?.hidden ? "Да се скрие ли денят?" : "Да се покаже ли денят?"}
+            description={
+              dayToggle
+                ? dayToggle.hidden
+                  ? `Всички записи за ${dayToggle.heading} се скриват: Порталът и журито няма да ги виждат.`
+                  : `Всички скрити записи за ${dayToggle.heading} стават видими в Портала и за журито, без надпис „ново“.`
+                : undefined
+            }
+            confirmLabel={dayToggle?.hidden ? "Скрий деня" : "Покажи деня"}
+            destructive={false}
+            loading={setDayHidden.isPending}
+            onConfirm={() => {
+              if (!dayToggle) return;
+              setDayHidden.mutate(
+                { date: dayToggle.date, hidden: dayToggle.hidden },
+                { onSettled: () => setDayToggle(null) },
+              );
             }}
           />
           <ConfirmDialog
