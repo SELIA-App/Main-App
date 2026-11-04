@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type { LiveChangesDto } from "@/core/entities";
 
 /** How often a desk asks what others changed, while its page is visible. */
-export const LIVE_POLL_MS = 5_000;
+export const LIVE_POLL_MS = 10_000;
 
 /**
  * Keeps a desk's list current with what others mark, for the phones these

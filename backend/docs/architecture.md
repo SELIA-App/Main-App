@@ -564,7 +564,7 @@ escorts who lack it (without it, 409 naming them). The coach list
 
 **Live changes on the desks.** The turn-in and boarding desks run mostly on
 phones over a poor connection, so after loading the participant list once they
-poll, every 5 s while the page is visible (`useLiveChanges`), a small endpoint
+poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
 `GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`; the turn-in
