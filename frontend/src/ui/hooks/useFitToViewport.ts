@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 /**
  * The space the page keeps under `el`: what follows it and the bottom
@@ -39,11 +39,12 @@ function spaceBelow(el: HTMLElement): number {
  * the window and whatever above it grows or shrinks.
  */
 export function useFitToViewport<T extends HTMLElement>(minHeight: number) {
-  const ref = useRef<T>(null);
+  // A callback ref, so measuring starts whenever the element mounts — also
+  // when the page first shows a placeholder and the element only later.
+  const [el, ref] = useState<T | null>(null);
   const [height, setHeight] = useState<number>();
 
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measure = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
@@ -60,7 +61,7 @@ export function useFitToViewport<T extends HTMLElement>(minHeight: number) {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [minHeight]);
+  }, [el, minHeight]);
 
   return { ref, height };
 }
