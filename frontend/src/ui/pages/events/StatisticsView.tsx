@@ -42,7 +42,10 @@ import { DonutStat, UNKNOWN_SLICE_COLOR } from "@/ui/components/accommodation/Do
 import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
 import { PieStat } from "@/ui/components/charts/PieStat";
 import {
+  HOTEL_COLORS,
   MEAT_COLOR,
+  OWN_ACCOMMODATION_COLOR,
+  UNPLACED_COLOR,
   VEGETARIAN_COLOR,
   colorize,
   rampColor,
@@ -1041,6 +1044,24 @@ function transportParts(
   return parts;
 }
 
+/**
+ * Hotels in their own colours, then own accommodation (brown) and those still
+ * to be placed (red), so red wraps round next to the first hotel's blue.
+ */
+function accommodationParts(
+  hotels: { label: string; value: number }[],
+  statuses: { label: string; value: number }[],
+): { label: string; value: number; color?: string }[] {
+  const status = (label: string) => statuses.find((item) => item.label === label);
+  const own = status(OWN_ACCOMMODATION_SECTION);
+  const unplaced = status(NO_HOTEL_SECTION);
+  return [
+    ...hotels.map((hotel, i) => ({ ...hotel, color: HOTEL_COLORS[i] })),
+    ...(own ? [{ ...own, color: OWN_ACCOMMODATION_COLOR }] : []),
+    ...(unplaced ? [{ ...unplaced, color: UNPLACED_COLOR }] : []),
+  ];
+}
+
 /** Shirt sizes in their order, blue shades for men's and red for women's. */
 function shirtSlices(sizes: Map<TshirtSize | "unspecified", number>, hue: "blue" | "red") {
   return TSHIRT_SIZES.map((size, i) => ({
@@ -1225,7 +1246,7 @@ function EventSummary({
         <ChartDataBlock
           title="Настаняване"
           info="Всички участници по хотела, в който са настанени. „За настаняване“ са поискалите настаняване, които още нямат хотел; „Без настаняване“ са се погрижили сами."
-          chart={<PieStat slices={colorize([...regularHotels, ...statusAccommodationItems])} />}
+          chart={<PieStat slices={colorize(accommodationParts(regularHotels, statusAccommodationItems))} />}
           data={
             <AccommodationSummaryList
               hotelItems={regularHotels}
@@ -1276,7 +1297,7 @@ function EventSummary({
             Общо {rows.length}
           </span>
         }
-        chart={<PieStat slices={colorize(categoryParts)} />}
+        chart={<PieStat legend slices={colorize(categoryParts)} />}
         data={
           <div className="overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card">
             <CategoryGradeTable

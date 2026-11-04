@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Cell, Pie, PieChart, Sector, Tooltip, type SectorProps } from "recharts";
 import type { PieSlice } from "@/ui/lib/chartColors";
 
@@ -12,7 +13,8 @@ const MIN_SLICE_ANGLE = 11;
 
 /**
  * A part-to-whole chart. Hovering a slice enlarges it and shows its name, count
- * and share beside the pointer; the numbers themselves are the block's „Данни“
+ * and share beside the pointer, in the page's top layer so no card clips it;
+ * the numbers themselves are the block's „Данни“
  * view. `legend` adds the parts listed beside the chart. A donut shows the
  * total inside.
  */
@@ -30,7 +32,9 @@ export function PieStat({
   caption?: string;
   legend?: boolean;
 }) {
+  /** The pointer in the viewport, while over the chart. */
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [hovered, setHovered] = useState<PieSlice | null>(null);
   const total = slices.reduce((n, s) => n + s.value, 0);
   const visible = slices.filter((s) => s.value > 0);
   const radius = size / 2 - HOVER_GROWTH - 2;
@@ -50,11 +54,11 @@ export function PieStat({
           <div
             className="relative shrink-0"
             style={{ width: size, height: size }}
-            onMouseMove={(e) => {
-              const box = e.currentTarget.getBoundingClientRect();
-              setPointer({ x: e.clientX - box.left, y: e.clientY - box.top });
+            onMouseMove={(e) => setPointer({ x: e.clientX, y: e.clientY })}
+            onMouseLeave={() => {
+              setPointer(null);
+              setHovered(null);
             }}
-            onMouseLeave={() => setPointer(null)}
           >
             <PieChart width={size} height={size} aria-hidden>
               <Pie
@@ -70,6 +74,8 @@ export function PieStat({
                 stroke="var(--card)"
                 strokeWidth={2}
                 isAnimationActive={false}
+                onMouseEnter={(_, index) => setHovered(visible[index] ?? null)}
+                onMouseLeave={() => setHovered(null)}
                 activeShape={(props: SectorProps) => (
                   <Sector {...props} outerRadius={(props.outerRadius ?? radius) + HOVER_GROWTH} />
                 )}
@@ -78,32 +84,20 @@ export function PieStat({
                   <Cell key={s.label} fill={s.color} />
                 ))}
               </Pie>
-              <Tooltip
-                // Beside the pointer, not at the slice's middle.
-                position={pointer ? { x: pointer.x + 12, y: pointer.y + 12 } : undefined}
-                allowEscapeViewBox={{ x: true, y: true }}
-                isAnimationActive={false}
-                wrapperStyle={{ zIndex: 10, pointerEvents: "none" }}
-                content={({ active, payload }) => {
-                  const slice = payload?.[0]?.payload as PieSlice | undefined;
-                  if (!active || !slice) return null;
-                  return (
-                    <div className="flex items-center gap-2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">
-                      <span
-                        aria-hidden
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{ background: slice.color }}
-                      />
-                      <span>{slice.label}</span>
-                      <span className="font-semibold tabular-nums">{slice.value}</span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {share(slice.value)}%
-                      </span>
-                    </div>
-                  );
-                }}
-              />
+              {/* Drives the hovered slice's growth; the tooltip itself is ours. */}
+              <Tooltip content={() => null} isAnimationActive={false} />
             </PieChart>
+            {hovered && pointer
+              ? // In the page's top layer, so no card around the chart clips it.
+                createPortal(
+                  <PointerTooltip
+                    slice={hovered}
+                    share={share(hovered.value)}
+                    pointer={pointer}
+                  />,
+                  document.body,
+                )
+              : null}
             {donut ? (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xl font-bold tabular-nums">
                 {total}
@@ -133,5 +127,39 @@ export function PieStat({
         </div>
       )}
     </figure>
+  );
+}
+
+/** A slice's name, count and share beside the pointer, kept inside the window. */
+function PointerTooltip({
+  slice,
+  share,
+  pointer,
+}: {
+  slice: PieSlice;
+  share: number;
+  pointer: { x: number; y: number };
+}) {
+  // Past the window's right half it opens to the left of the pointer.
+  const flip = pointer.x > window.innerWidth / 2;
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none fixed z-50 flex items-center gap-2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md"
+      style={{
+        left: pointer.x + (flip ? -12 : 12),
+        top: pointer.y + 12,
+        transform: flip ? "translateX(-100%)" : undefined,
+      }}
+    >
+      <span
+        aria-hidden
+        className="size-2.5 shrink-0 rounded-full"
+        style={{ background: slice.color }}
+      />
+      <span>{slice.label}</span>
+      <span className="font-semibold tabular-nums">{slice.value}</span>
+      <span className="tabular-nums text-muted-foreground">{share}%</span>
+    </div>
   );
 }

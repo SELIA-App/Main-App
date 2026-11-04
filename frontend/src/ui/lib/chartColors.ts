@@ -9,6 +9,15 @@ export const SERIES = Array.from({ length: 8 }, (_, i) => `var(--series-${i + 1}
 export const MEAT_COLOR = "var(--series-8)";
 export const VEGETARIAN_COLOR = "var(--series-6)";
 
+/**
+ * Accommodation keeps its meaning in colour: still to be placed red, own
+ * accommodation brown. Hotels then take the slots that are neither red nor
+ * near it (orange, magenta), so no hotel is mistaken for either.
+ */
+export const UNPLACED_COLOR = "var(--series-8)";
+export const OWN_ACCOMMODATION_COLOR = "var(--series-brown)";
+export const HOTEL_COLORS = [0, 2, 3, 5, 6].map((slot) => SERIES[slot]!);
+
 /** The fill of the parts folded together past the eighth slot. */
 const OTHER_SLICE_COLOR = "var(--border)";
 

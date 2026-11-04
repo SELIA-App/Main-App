@@ -115,6 +115,8 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --series-6: #008300;
   --series-7: #6250d6;
   --series-8: #e34948;
+  /* Not a slot: own accommodation in the accommodation chart. */
+  --series-brown: #7a4a24;
 
   /* One-hue ordinal ramps, light→dark, for ordered parts (sizes) split by a
      second dimension: blue for men's, red for women's. */
@@ -1558,6 +1560,7 @@ html body[data-scroll-locked] {
   --series-6: #008300;
   --series-7: #9085e9;
   --series-8: #e66767;
+  --series-brown: #85582f;
 
   --ramp-blue-1: #cde2fb;
   --ramp-blue-2: #9ec5f4;
