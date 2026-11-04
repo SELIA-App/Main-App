@@ -43,6 +43,7 @@ import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { downloadCsv, toCsv } from "@/ui/lib/csv";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
+import { TABLE_MIN_HEIGHT, useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -97,6 +98,7 @@ export function BoardingPage() {
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();
   const isMobile = useIsMobile();
+  const tableBox = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
 
   const mayWrite = canManageBoarding(me.data);
   const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
@@ -485,7 +487,7 @@ export function BoardingPage() {
   }
 
   return (
-    <div className="space-y-3 pb-8">
+    <div className="space-y-3">
       {/* Title & CSV Export */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -692,8 +694,13 @@ export function BoardingPage() {
       ) : (
         /* Table grouped by Travel Group */
         <TooltipProvider>
-          {/* Scrolls on its own so the header can stick, like the other tables. */}
-          <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-card shadow-2xs">
+          {/* Scrolls on its own so the header can stick, and ends at the
+              window's bottom so the page does not scroll as well. */}
+          <div
+            ref={tableBox.ref}
+            style={{ maxHeight: tableBox.height }}
+            className="overflow-auto overscroll-contain rounded-lg border border-border bg-card shadow-2xs"
+          >
             <table className="min-w-full divide-y divide-border text-sm">
               <colgroup>
                 <col className="w-28 min-w-[105px]" />
