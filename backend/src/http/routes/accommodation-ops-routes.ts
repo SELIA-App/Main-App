@@ -199,7 +199,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Registry changes since the last poll",
           description:
-            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt` and the staff `note`, for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -233,7 +233,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Boarding changes since the last poll",
           description:
-            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt` and `transportOnBusStatus`, for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `transportOnBusStatus` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {

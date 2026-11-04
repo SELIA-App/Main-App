@@ -57,6 +57,8 @@ export const registryChangeSchema = z.object({
   boardedAt: z.date().nullable(),
   arrivedAt: z.date().nullable(),
   note: z.string().nullable(),
+  /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
+  incomplete: z.boolean(),
 });
 export type RegistryChange = z.infer<typeof registryChangeSchema>;
 
@@ -73,6 +75,8 @@ export const boardingChangeSchema = z.object({
   busId: z.uuid().nullable(),
   boardedAt: z.date().nullable(),
   transportOnBusStatus: paymentStatusSchema.nullable(),
+  /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
+  incomplete: z.boolean(),
 });
 export type BoardingChange = z.infer<typeof boardingChangeSchema>;
 
