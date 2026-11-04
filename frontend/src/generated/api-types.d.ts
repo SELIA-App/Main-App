@@ -5769,6 +5769,85 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/judges/import/preview": {
+        $post: {
+            input: {
+                json: {
+                    rows: {
+                        givenName?: string | undefined;
+                        familyName?: string | undefined;
+                        email?: string | undefined;
+                        phone?: string | undefined;
+                    }[];
+                };
+            };
+            output: {
+                rows: ({
+                    status: "new";
+                    account: {
+                        givenName: string;
+                        familyName: string;
+                        email: string;
+                        phone: string;
+                    };
+                } | {
+                    status: "existing";
+                    account: {
+                        subject: string;
+                        name: string | null;
+                        email: string | null;
+                        phone: string | null;
+                    };
+                    isJuror: boolean;
+                } | {
+                    status: "error";
+                    message: string;
+                })[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/judges/import": {
+        $post: {
+            input: {
+                json: {
+                    create: {
+                        givenName: string;
+                        familyName: string;
+                        email: string;
+                        phone: string;
+                    }[];
+                    existing: string[];
+                };
+            };
+            output: {
+                result: {
+                    created: {
+                        subject: string;
+                        name: string | null;
+                        email: string | null;
+                        phone: string | null;
+                        password: string;
+                    }[];
+                    existing: {
+                        subject: string;
+                        name: string | null;
+                        email: string | null;
+                        phone: string | null;
+                    }[];
+                    failed: {
+                        who: string;
+                        message: string;
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
     "/events/:eventId/phases": {
         $get: {
             input: {
@@ -6180,14 +6259,16 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/jury": {
+    "/events/:eventId/jury/assignments": {
         $post: {
             input: {
                 json: {
-                    categoryId: string;
-                    jurySubject: string;
-                    phaseId?: string | null | undefined;
-                    subcategoryId?: string | null | undefined;
+                    assignments: {
+                        categoryId: string;
+                        jurySubject: string;
+                        phaseId?: string | null | undefined;
+                        subcategoryId?: string | null | undefined;
+                    }[];
                 };
             } & {
                 param: {
@@ -6195,7 +6276,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
             };
             output: {
-                assignment: {
+                assignments: {
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -6204,7 +6285,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryId: string | null;
                     phaseId: string | null;
                     jurySubject: string;
-                };
+                }[];
             };
             outputFormat: "json";
             status: 201;
@@ -9113,6 +9194,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventName: string | null;
                     module: AuditModule | null;
                     objectName: string | null;
+                    objectDetails: string[] | null;
                     id: string;
                     seq: number;
                     eventId: string | null;

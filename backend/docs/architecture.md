@@ -331,7 +331,10 @@ value, so a field's previous value is the previous entry for the same target.
   `…/substitution/lookup`) are read-only and not recorded.
 - **A new account for a Team member or a juror** (`POST …/team/accounts`,
   `POST /judges`) keeps only `givenName` and `familyName` of its body, so the
-  history can name it; the e-mail and phone go to Logto only.
+  history can name it; the e-mail and phone go to Logto only. Jurors added
+  from a CSV (`POST /judges/import`) keep only each new account's two names
+  and the ids of the existing ones; the check before it
+  (`POST /judges/import/preview`) is not recorded.
 - **The expanded table's Excel export** (`POST …/export/participant-table`)
   is recorded without its body, which holds the exported participants' data.
 - Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
@@ -358,12 +361,17 @@ shares its component.
 
 Everything a viewer needs to read an entry is resolved by the server at read
 time, never stored, and in batches per page (one query per kind of row, not per
-entry): the actor's name (from Logto), `eventName`, `module` and `objectName`.
+entry): the actor's name (from Logto), `eventName`, `module` and `objectName`,
+and for a write whose body lists several things one readable line per thing
+(`objectDetails`: each jury assignment as „juror → category · subcategory ·
+phase“, each juror added from a CSV as a new or existing account).
 The catalog `app/audit/auditActions.ts` is the one place that maps every
 audited `METHOD route` to its module and to what it changed: a path parameter
 (`/schools/:id` → the school), an id in the body (`POST /events/:eventId/hotels`
 → the catalog hotel; a list of ids, like the accounts added by
-`POST /events/:eventId/team`, names them all, comma-separated), or a name typed into a create's body (`POST /schools` →
+`POST /events/:eventId/team`, names them all, comma-separated, as does an id
+taken from each item of a list, like the jurors of
+`POST /events/:eventId/jury/assignments`), or a name typed into a create's body (`POST /schools` →
 `fullName`; a new account's given and family name). A participant is shown as
 `code · name`, a room as `hotel · label`, a Schedule entry as
 `12.11.2026 · 09:30 · title` and a Schedule day as its date. The history labels
@@ -998,6 +1006,34 @@ accounts with „Добави него“ (team) or „Избери него“ 
 that already have the juror's role). On „Оценяване“ → „Жури“ the action sits at
 the foot of the „Член на журито“ dropdown („Няма го? Създай профил“), and the
 new juror is then selected in it.
+
+**Many jurors at once** (`app/scoring/jurorImportFns.ts`, `scoring:admin`). The
+SPA reads a CSV (`Име, Фамилия, Имейл, Телефон`; `,` or `;`; at most 200 rows)
+and sends the rows as typed to `POST /judges/import/preview`, which changes
+nothing and is not recorded. For each row it answers `new` (no account has
+the e-mail or the phone, and all four fields are there), `existing` (the one
+account holding the e-mail or the phone, with `isJuror`) or `error` with a
+message: an invalid e-mail or phone, neither of them, the two belonging to
+different accounts, missing fields for a new account, or a repeat of an
+earlier row's e-mail, phone or account („Повтаря ред N“). `POST /judges/import`
+`{ create, existing }` then takes the rows the preview let through: it makes
+each new account with `createSignInAccountFn` and gives every account the
+juror's role if it lacks it. Both refuse at once with 409
+`JurorRoleNotFoundError` when there is no such role. Logto is not
+transactional, so each row stands alone: the response lists `created` (with
+the passwords, returned once), `existing` and `failed` (`who` and `message`);
+an account made whose role could not be given is in both `created` and
+`failed`. The history keeps only the new accounts' names and the existing ids.
+The SPA's dialog (`ImportJurorsDialog`) then offers the passwords as a CSV
+(`Име, Фамилия, Имейл, Парола`, made in the browser) and the jury assignments
+of everyone added.
+
+**Jury assignments** are made by `POST /events/:eventId/jury/assignments`
+`{ assignments: [{ jurySubject, categoryId, subcategoryId?, phaseId? }] }`
+(`assignJuryFn`, one transaction): one from the „Разпредели“ form, many from
+the import dialog. An assignment that already exists is not made twice. The
+history shows one line per assignment (`objectDetails`: „juror → category ·
+subcategory · phase“).
 
 ## Adding an external satellite (M2M contract)
 

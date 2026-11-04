@@ -452,6 +452,7 @@ export const auditLogPageSchema = z.object({
       eventName: z.string().nullable(),
       module: auditModuleSchema.nullable(),
       objectName: z.string().nullable(),
+      objectDetails: z.array(z.string()).nullable(),
     }),
   ),
   nextBefore: z.number().int().nullable(),

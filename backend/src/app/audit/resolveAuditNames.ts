@@ -21,7 +21,11 @@ import type {
   TransportOptionGroup,
   TravelGroup,
 } from "../../core";
-import { auditObjectSpecOf, type AuditObjectKind } from "./auditActions";
+import {
+  auditDetailsKindOf,
+  auditObjectSpecOf,
+  type AuditObjectKind,
+} from "./auditActions";
 import { resolveActorNames } from "./resolveActorNames";
 
 /** Batch reads by id; every repository already has them. */
@@ -55,13 +59,20 @@ type ObjectRef = { kind: AuditObjectKind; ids: string[] } | { text: string };
 const asString = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
+const bodyOf = (entry: AuditEntry): Record<string, unknown> =>
+  entry.body && typeof entry.body === "object"
+    ? (entry.body as Record<string, unknown>)
+    : {};
+
+const listOf = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    : [];
+
 /** What the entry changed, by id (to look up) or by the name typed into its body. */
 function objectRefOf(entry: AuditEntry): ObjectRef | null {
   const spec = auditObjectSpecOf(entry.method, entry.route);
-  const body =
-    entry.body && typeof entry.body === "object"
-      ? (entry.body as Record<string, unknown>)
-      : {};
+  const body = bodyOf(entry);
   // Routes with no single object of their own still name a participant when
   // the entry was tied to a registration.
   if (!spec) {
@@ -80,10 +91,56 @@ function objectRefOf(entry: AuditEntry): ObjectRef | null {
     "param" in spec
       ? [entry.params[spec.param]]
       : "bodyIds" in spec
-        ? (Array.isArray(listed) ? listed : []).map(asString)
+        ? spec.field
+          ? listOf(listed).map((item) => asString(item[spec.field!]))
+          : (Array.isArray(listed) ? listed : []).map(asString)
         : [asString(body[spec.bodyId])];
-  const present = ids.filter((id): id is string => !!id);
+  const present = [...new Set(ids.filter((id): id is string => !!id))];
   return present.length > 0 ? { kind: spec.kind, ids: present } : null;
+}
+
+/** The lines of an entry whose body lists several things (see `AuditDetailsKind`). */
+type DetailsRef =
+  | {
+      kind: "juryAssignments";
+      assignments: {
+        jurySubject?: string;
+        categoryId?: string;
+        subcategoryId?: string;
+        phaseId?: string;
+      }[];
+    }
+  | { kind: "jurorImport"; created: string[]; existing: string[] };
+
+function detailsRefOf(entry: AuditEntry): DetailsRef | null {
+  const body = bodyOf(entry);
+  switch (auditDetailsKindOf(entry.method, entry.route)) {
+    case "juryAssignments":
+      return {
+        kind: "juryAssignments",
+        assignments: listOf(body.assignments).map((item) => ({
+          jurySubject: asString(item.jurySubject),
+          categoryId: asString(item.categoryId),
+          subcategoryId: asString(item.subcategoryId),
+          phaseId: asString(item.phaseId),
+        })),
+      };
+    case "jurorImport":
+      return {
+        kind: "jurorImport",
+        created: listOf(body.create).flatMap(
+          (item) =>
+            [asString(item.givenName), asString(item.familyName)]
+              .filter(Boolean)
+              .join(" ") || [],
+        ),
+        existing: (Array.isArray(body.existing) ? body.existing : []).flatMap(
+          (id) => asString(id) ?? [],
+        ),
+      };
+    default:
+      return null;
+  }
 }
 
 /** `2026-11-12` as `12.11.2026`; anything else as it is. */
@@ -119,8 +176,24 @@ export async function resolveAuditNames(
 ): Promise<{
   eventNames: Map<string, string>;
   objectNames: Map<string, string | null>;
+  /** One line per thing an entry's body lists; only for the writes that have them. */
+  objectDetails: Map<string, string[]>;
 }> {
   const refs = new Map(entries.map((entry) => [entry.id, objectRefOf(entry)]));
+  const details = new Map(
+    entries.flatMap((entry) => {
+      const ref = detailsRefOf(entry);
+      return ref ? [[entry.id, ref] as const] : [];
+    }),
+  );
+  const assignmentsInDetails = [...details.values()].flatMap((ref) =>
+    ref.kind === "juryAssignments" ? ref.assignments : [],
+  );
+  const accountsInDetails = [...details.values()].flatMap((ref) =>
+    ref.kind === "juryAssignments"
+      ? ref.assignments.map((a) => a.jurySubject)
+      : ref.existing,
+  );
   const idsOf = (kind: AuditObjectKind) =>
     [...refs.values()].flatMap((ref) =>
       ref && "kind" in ref && ref.kind === kind ? ref.ids : [],
@@ -169,10 +242,19 @@ export async function resolveAuditNames(
     byId(dependencies.busRepository, idsOf("bus")),
     byId(dependencies.travelGroupRepository, idsOf("travelGroup")),
     byId(dependencies.placementRunRepository, idsOf("placementRun")),
-    byId(dependencies.categoryRepository, idsOf("category")),
-    byId(dependencies.subcategoryRepository, idsOf("subcategory")),
+    byId(dependencies.categoryRepository, [
+      ...idsOf("category"),
+      ...assignmentsInDetails.map((a) => a.categoryId),
+    ]),
+    byId(dependencies.subcategoryRepository, [
+      ...idsOf("subcategory"),
+      ...assignmentsInDetails.map((a) => a.subcategoryId),
+    ]),
     byId(dependencies.eventTypeRepository, idsOf("eventType")),
-    byId(dependencies.phaseRepository, idsOf("phase")),
+    byId(dependencies.phaseRepository, [
+      ...idsOf("phase"),
+      ...assignmentsInDetails.map((a) => a.phaseId),
+    ]),
     byId(dependencies.criterionRepository, idsOf("criterion")),
     byId(dependencies.participantGroupRepository, idsOf("participantGroup")),
     byId(dependencies.transportOptionGroupRepository, idsOf("transportOption")),
@@ -180,6 +262,7 @@ export async function resolveAuditNames(
     resolveActorNames(
       [
         ...idsOf("account"),
+        ...accountsInDetails.filter((id): id is string => !!id),
         ...[...registrations.values()].map((row) => row.logtoSubject),
         ...[...juries.values()].map((row) => row.jurySubject),
       ],
@@ -242,13 +325,44 @@ export async function resolveAuditNames(
   const namesOf = (kind: AuditObjectKind, ids: string[]) =>
     ids.flatMap((id) => nameOf[kind](id) ?? []).join(", ") || null;
 
+  const accountName = (id: string) => accountNames.get(id) ?? id;
+  const linesOf = (ref: DetailsRef): string[] =>
+    ref.kind === "juryAssignments"
+      ? ref.assignments.map((a) =>
+          [
+            `${a.jurySubject ? accountName(a.jurySubject) : "—"} → ${
+              (a.categoryId && categories.get(a.categoryId)?.name) ?? "изтрита категория"
+            }`,
+            a.subcategoryId
+              ? (subcategories.get(a.subcategoryId)?.name ?? "изтрита възрастова група")
+              : "Всички възрастови групи",
+            a.phaseId ? (phases.get(a.phaseId)?.name ?? "изтрит етап") : "Всички етапи",
+          ].join(" · "),
+        )
+      : [
+          ...ref.created.map((name) => `Нов профил: ${name}`),
+          ...ref.existing.map((id) => `Съществуващ профил: ${accountName(id)}`),
+        ];
+  /** A juror import has no object spec: everyone it added is named. */
+  const detailsName = (ref: DetailsRef | undefined) =>
+    ref?.kind === "jurorImport"
+      ? [...ref.created, ...ref.existing.map(accountName)].join(", ") || null
+      : null;
+
   return {
     eventNames: new Map([...events].map(([id, event]) => [id, event.shortName])),
     objectNames: new Map(
       [...refs].map(([entryId, ref]) => [
         entryId,
-        !ref ? null : "text" in ref ? ref.text : namesOf(ref.kind, ref.ids),
+        !ref
+          ? detailsName(details.get(entryId))
+          : "text" in ref
+            ? ref.text
+            : namesOf(ref.kind, ref.ids),
       ]),
+    ),
+    objectDetails: new Map(
+      [...details].map(([entryId, ref]) => [entryId, linesOf(ref)]),
     ),
   };
 }

@@ -26,6 +26,7 @@ import {
 import { copyScoringConfigFn } from "../../app/scoring/copyScoringConfigFn";
 import { setEventCategoryCriteriaFn } from "../../app/scoring/syncCriteria";
 import { createJurorAccountFn, listJudgesFn } from "../../app/scoring/listJudgesFn";
+import { importJurorsFn, previewJurorImportFn } from "../../app/scoring/jurorImportFns";
 import {
   assignRegistrationToGroupFn,
   createParticipantGroupFn,
@@ -36,7 +37,11 @@ import type { ServerDependencies } from "../../bootstrap/create-server-dependenc
 import {
   assignParticipantGroupBodySchema,
   createCriterionBodySchema,
-  createJuryAssignmentBodySchema,
+  assignJuryBodySchema,
+  importJurorsBodySchema,
+  jurorImportPreviewRowSchema,
+  jurorImportResultSchema,
+  previewJurorImportBodySchema,
   createSignInAccountBodySchema,
   createParticipantGroupBodySchema,
   createPhaseBodySchema,
@@ -139,6 +144,55 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             participantDirectory: dependencies.participantDirectory,
           });
           return c.json({ credentials }, 201);
+        },
+      )
+
+      .post(
+        "/judges/import/preview",
+        describeRoute({
+          tags: [T],
+          summary: "Preview adding many jurors from a CSV",
+          description: `Changes nothing. For every row (given and family name, e-mail, phone, as typed) says whether it would make a new account (all four needed), use the existing account its e-mail or phone belongs to (\`isJuror\`: whether it already holds the juror's role), or be skipped with a message (invalid e-mail or phone, the two belonging to different accounts, a repeat of an earlier row, missing fields for a new account). 409 when there is no role whose only permission is \`scoring:jury\`. Not recorded in the history. ${adminScope}`,
+          security: bearer,
+          responses: {
+            200: envelope("One verdict per row, in order", "rows", z.array(jurorImportPreviewRowSchema)),
+            400: errors[400]("Invalid body"),
+            ...authErrors,
+            409: errors[409]("There is no juror role"),
+          },
+        }),
+        admin,
+        validateJson(previewJurorImportBodySchema, "Невалиден файл"),
+        async (c) => {
+          const rows = await previewJurorImportFn(c.req.valid("json"), {
+            participantDirectory: dependencies.participantDirectory,
+          });
+          return c.json({ rows });
+        },
+      )
+
+      .post(
+        "/judges/import",
+        describeRoute({
+          tags: [T],
+          summary: "Add many jurors at once",
+          description: `The rows a preview let through: \`create\` makes Logto accounts with generated 12-character passwords, \`existing\` names accounts by id. Every account gets the juror's role (the one whose only permission is \`scoring:jury\`) if it lacks it. Each row stands alone: one that fails is listed in \`failed\` and the rest go on. The passwords of \`created\` are returned once and kept nowhere. 409 when there is no juror role (nothing is done). The history keeps only the new accounts' names and the existing ids. ${adminScope}`,
+          security: bearer,
+          responses: {
+            201: envelope("What was done", "result", jurorImportResultSchema),
+            400: errors[400]("Invalid body"),
+            ...authErrors,
+            409: errors[409]("There is no juror role"),
+          },
+        }),
+        admin,
+        validateJson(importJurorsBodySchema, "Невалидни данни"),
+        async (c) => {
+          const result = await importJurorsFn(c.req.valid("json"), {
+            participantDirectory: dependencies.participantDirectory,
+            loggerService: dependencies.loggerService,
+          });
+          return c.json({ result }, 201);
         },
       )
 
@@ -519,27 +573,28 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
       )
 
       .post(
-        "/events/:eventId/jury",
+        "/events/:eventId/jury/assignments",
         describeRoute({
           tags: [T],
-          summary: "Assign a jury member to a scope",
-          description: adminScope,
+          summary: "Assign jury members to scopes",
+          description: `One or many assignments in one transaction (all or none). An assignment that already exists is not made twice; the response lists every requested one, in order. ${adminScope}`,
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            201: envelope("Assignment", "assignment", juryAssignmentSchema),
+            201: envelope("Assignments", "assignments", z.array(juryAssignmentSchema)),
             400: errors[400](),
             ...authErrors,
           },
         }),
         admin,
-        validateJson(createJuryAssignmentBodySchema, "Невалидна заявка"),
+        validateJson(assignJuryBodySchema, "Невалидна заявка"),
         async (c) => {
-          const assignment = await assignJuryFn(
-            { ...c.req.valid("json"), eventId: c.req.param("eventId") },
-            { juryAssignmentRepository: dependencies.juryAssignmentRepository },
+          const { assignments } = c.req.valid("json");
+          const eventId = c.req.param("eventId");
+          const result = await dependencies.unitOfWork.run((scope) =>
+            assignJuryFn({ eventId, assignments }, scope),
           );
-          return c.json({ assignment }, 201);
+          return c.json({ assignments: result }, 201);
         },
       )
 

@@ -25,6 +25,11 @@ export interface AuditLogEntryView extends AuditEntry {
    * object, or the row has since been deleted.
    */
   objectName: string | null;
+  /**
+   * One line per thing the write's body lists (each jury assignment, each
+   * juror added from a CSV), resolved to names; null for other writes.
+   */
+  objectDetails: string[] | null;
 }
 
 export interface AuditLogPage {
@@ -71,7 +76,7 @@ export async function listAuditLogFn(
     dependencies.participantDirectory,
   );
 
-  const { eventNames, objectNames } = await resolveAuditNames(
+  const { eventNames, objectNames, objectDetails } = await resolveAuditNames(
     entries,
     dependencies,
   );
@@ -84,6 +89,7 @@ export async function listAuditLogFn(
       eventName: (entry.eventId && eventNames.get(entry.eventId)) || null,
       module: auditModuleOf(entry.method, entry.route),
       objectName: objectNames.get(entry.id) ?? null,
+      objectDetails: objectDetails.get(entry.id) ?? null,
     })),
     nextBefore: last && entries.length === query.limit ? last.seq : null,
   };

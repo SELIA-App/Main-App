@@ -25,7 +25,6 @@ export type AuditObjectKind =
   | "phase"
   | "criterion"
   | "jury"
-  | "jury"
   | "participantGroup"
   | "transportOption"
   /** A Logto account, shown by its display name. */
@@ -38,19 +37,28 @@ export type AuditObjectKind =
 /**
  * Where an entry's object is named: by a path parameter, by an id in the
  * request body (a create that names an existing row; a list of ids names them
- * all), or by a name typed into the body (a create — the row's id isn't in the
- * entry; several fields are joined with spaces).
+ * all; `field` takes the id from each item of a list), or by a name typed into
+ * the body (a create — the row's id isn't in the entry; several fields are
+ * joined with spaces).
  */
 export type AuditObjectSpec =
   | { kind: AuditObjectKind; param: string }
   | { kind: AuditObjectKind; bodyId: string }
-  | { kind: AuditObjectKind; bodyIds: string }
+  | { kind: AuditObjectKind; bodyIds: string; field?: string }
   | { bodyName: string[] };
+
+/**
+ * A write whose body lists several things worth reading one per line in the
+ * history, resolved to names: jury assignments (who → category · subcategory ·
+ * phase), or the jurors added from a CSV (new and existing accounts).
+ */
+export type AuditDetailsKind = "juryAssignments" | "jurorImport";
 
 interface AuditAction {
   module: AuditModule;
   /** Absent: the write changes no single object (an import, an export, …). */
   object?: AuditObjectSpec;
+  details?: AuditDetailsKind;
 }
 
 const param = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
@@ -61,10 +69,11 @@ const bodyId = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
   kind,
   bodyId: name,
 });
-const bodyIds = (kind: AuditObjectKind, name: string): AuditObjectSpec => ({
-  kind,
-  bodyIds: name,
-});
+const bodyIds = (
+  kind: AuditObjectKind,
+  name: string,
+  field?: string,
+): AuditObjectSpec => ({ kind, bodyIds: name, ...(field && { field }) });
 const bodyName = (...names: string[]): AuditObjectSpec => ({ bodyName: names });
 
 const participant = param("participant", "registrationId");
@@ -342,13 +351,19 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("event", "sourceEventId"),
   },
+  // A read-only check of the rows (not recorded, see the audit middleware).
+  "POST /judges/import/preview": { module: "scoring" },
+  // Only the new accounts' names and the existing ids are kept; the object
+  // is everyone added, named from the details.
+  "POST /judges/import": { module: "scoring", details: "jurorImport" },
   "POST /judges": {
     module: "scoring",
     object: bodyName("givenName", "familyName"),
   },
-  "POST /events/:eventId/jury": {
+  "POST /events/:eventId/jury/assignments": {
     module: "scoring",
-    object: bodyId("account", "jurySubject"),
+    object: bodyIds("account", "assignments", "jurySubject"),
+    details: "juryAssignments",
   },
   "DELETE /jury/:id": { module: "scoring", object: param("jury", "id") },
   "POST /events/:eventId/categories/:categoryId/participant-groups": {
@@ -445,6 +460,13 @@ export function auditActionsOfModule(module: AuditModule): string[] {
   return Object.entries(AUDIT_ACTIONS)
     .filter(([, action]) => action.module === module)
     .map(([key]) => key);
+}
+
+export function auditDetailsKindOf(
+  method: string,
+  route: string,
+): AuditDetailsKind | null {
+  return AUDIT_ACTIONS[`${method} ${route}`]?.details ?? null;
 }
 
 export function auditObjectSpecOf(
