@@ -40,7 +40,5 @@ automatically: roles are global and may still be needed for another event.
 - Owners and escorts chosen before the team existed stay. They are marked
   „не е в екипа“, and the server refuses new ones who are not members.
 - A member cannot be removed while they are an Owner or an escort in the event.
-- Later the team page also lets the Organizer give and take a member's roles
-  by hand (only roles whose permissions they hold or administer). This is an
-  explicit edit, not a consequence of being on the team, so the team still
-  grants nothing.
+- Roles are now also given and taken by hand from the backoffice, the team
+  page included: see [ADR 0010](./0010-roles-are-given-from-the-backoffice.md).

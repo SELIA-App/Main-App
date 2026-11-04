@@ -28,7 +28,6 @@ test("replacement guide follows effective permissions, including combined roles"
 test("unrelated staff, machine accounts and anonymous callers cannot resolve the guide", () => {
   for (const scopes of [
     [],
-    ["system:admin"],
     ["scoring:jury"],
     ["service:read"],
   ]) {
@@ -40,6 +39,13 @@ test("unrelated staff, machine accounts and anonymous callers cannot resolve the
     );
   }
   assert.equal(canReadGuide(["logistics:admin"], []), false);
+});
+
+test("the System's administrators read only the guide to its pages", () => {
+  assert.deepEqual(
+    readableGuideArticles(["system:admin"]).map((article) => article.slug),
+    ["role-accounts"],
+  );
 });
 
 test("registry and event staff can read the replacement guide", () => {

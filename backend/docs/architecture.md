@@ -199,6 +199,24 @@ holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `system:admin`.
 
+„Потребители с роли“ (`/system/users`, `RoleAccountsPage`;
+[ADR 0010](../../docs/adr/0010-roles-are-given-from-the-backoffice.md)) gives
+and takes any of our roles, all `system:admin` (`http/routes/account-routes.ts`,
+`app/shared/roleFns.ts`):
+
+| Route | |
+|---|---|
+| `GET /accounts/with-roles` | Every holder of a role of ours (from `listRoles`), with their roles; by name; `{ accounts }` |
+| `GET /accounts/roles` | Our roles by name, all `grantable`; `{ roles }` |
+| `GET /accounts/search?q=` (≥ 3 characters) | Any accounts by name, username, e-mail or phone, at most 20, each with its roles of ours |
+| `POST /accounts` | `createSignInAccountFn` (see "New sign-in accounts"), no role; 201 `{ credentials }`; only the names of the body are kept in the audit trail |
+| `PATCH /accounts/:subject/roles` `{ add, remove }` | `changeRolesFn` with every role allowed (still not one's own account); returns `{ account }` with its roles |
+
+The SPA lists the holders (search, „Роля“ filter, `RoleBadge` chips, the
+pencil opening `RolesSheet`). „Добави“ searches any account and opens its
+roles; „Създай профил“ there opens `NewAccountDialog`, and once its password is
+handed over the new account's roles open.
+
 `GET /logto-notifications` (`system:admin`) is the System screen „Известия от
 Logto“: a read-only proxy to the webhooks-handler service's `GET /audit-log`
 (port `LogtoNotificationLog`, adapter `infrastructure/logto/notification-log.ts`,
@@ -865,7 +883,16 @@ Organizer edits a member's roles: a role is `grantable` for the caller when
 each of its permissions is one they hold or a function of a module they
 administer (`<module>:admin`); `events:delete` and `service:*` only their
 holders pass on (`canGrantPermission` in `core/permissions.ts`). Roles are the
-account's, so a change applies in every event.
+account's, so a change applies in every event. The change itself is
+`changeRolesFn` (`app/shared/roleFns.ts`, shared with „Потребители с роли“
+below; [ADR 0010](../../docs/adr/0010-roles-are-given-from-the-backoffice.md)):
+the body `{ add, remove }` names each role by `id` and `name`
+(`roleChangeBodySchema`; a role in both is a 400), so the request kept in the
+audit trail says what changed. Every role is checked before anything is
+written: 400 `RoleNotFoundError` for an id that is not ours or a name that is
+not that role's, 403 `RoleNotGrantableError` for a role the caller may not
+change, 403 `OwnRolesError` for one's own account. Roles already given or not
+held are skipped.
 
 | Route | Who |
 |---|---|
@@ -874,7 +901,7 @@ account's, so a change applies in every event.
 | `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
 | `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. Only the names of the body are kept in the audit trail | `events:admin` |
 | `GET …/team/roles`: our roles (`id`, name, permissions), each with `grantable` for the caller; by name; body `{ roles }` | `events:admin` |
-| `PUT …/team/:subject/roles` `{ roleIds }`: sets the member's roles of ours to exactly these, giving the missing and taking the rest; 404 `TeamMemberNotFoundError` when the account is not on the team, 400 `TeamRoleNotFoundError` for an id that is not ours, 403 `TeamRoleNotGrantableError` when a role that would change is not grantable. Returns the whole team | `events:admin` |
+| `PATCH …/team/:subject/roles` `{ add, remove }`: `changeRolesFn` with the team page's rule; 404 `TeamMemberNotFoundError` when the account is not on the team. Returns the whole team | `events:admin` |
 | `DELETE …/team/:subject`: 409 `TeamMemberInUseError` while they are an Owner of a live entry or escort a coach, naming both; serializable | `events:admin` |
 
 **SPA.** „Събития“ → „Екип“ (`EventTeamPage`): the table (roles as chips with
@@ -882,9 +909,13 @@ their permissions on hover, „Без роля“, „има регистрац�
 member's assignments), „Добави“ (search) and „Копирай от друго събитие“
 (another event's team with checkboxes; copying only adds). Under the search,
 „Няма го? Създай профил“ opens `NewAccountDialog` (see below), started from
-the search text. The pencil by a member opens „Роли“ in the side panel: our
-roles as checkboxes, those the caller may not give or take disabled (shown
-only when the member holds them); saving calls `PUT …/team/:subject/roles`.
+the search text. The pencil by a member opens `RolesSheet` (shared with
+„Потребители с роли“): our roles as checkboxes with their module's colour,
+those the caller may not give or take disabled (shown only when the member
+holds them), read-only for one's own account, a confirmation before taking
+every role; saving calls `PATCH …/team/:subject/roles`. Role chips
+(`RoleBadge`, `ui/lib/roleAccent.ts`) take the colour of the module of their
+permissions, solid graphite when they span several modules.
 
 **New sign-in accounts** (`app/shared/signInAccountFns.ts`). For a Team member
 or a juror who has no account: `createSignInAccountFn` first looks up every
