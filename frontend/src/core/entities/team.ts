@@ -5,8 +5,16 @@
 
 /** One of our Logto roles with the permissions it carries. */
 export interface TeamRole {
+  /** The Logto role id. */
+  id: string;
   name: string;
   permissions: string[];
+}
+
+/** One of our roles in the role editor (`GET /events/:eventId/team/roles`). */
+export interface GrantableRole extends TeamRole {
+  /** The caller may give and take it. */
+  grantable: boolean;
 }
 
 export interface TeamMember {

@@ -199,6 +199,24 @@ holding at least one Logto user role are excluded as staff. The result includes
 the account's Logto creation time and basic contact/name fields; filtering is
 client-side in the admin SPA and access requires `system:admin`.
 
+„Потребители с роли“ (`/system/users`, `RoleAccountsPage`;
+[ADR 0010](../../docs/adr/0010-roles-are-given-from-the-backoffice.md)) gives
+and takes any of our roles, all `system:admin` (`http/routes/account-routes.ts`,
+`app/shared/roleFns.ts`):
+
+| Route | |
+|---|---|
+| `GET /accounts/with-roles` | Every holder of a role of ours (from `listRoles`), with their roles; by name; `{ accounts }` |
+| `GET /accounts/roles` | Our roles by name, all `grantable`; `{ roles }` |
+| `GET /accounts/search?q=` (≥ 3 characters) | Any accounts by name, username, e-mail or phone, at most 20, each with its roles of ours |
+| `POST /accounts` | `createSignInAccountFn` (see "New sign-in accounts"), no role; 201 `{ credentials }`; only the names of the body are kept in the audit trail |
+| `PATCH /accounts/:subject/roles` `{ add, remove }` | `changeRolesFn` with every role allowed (still not one's own account); returns `{ account }` with its roles |
+
+The SPA lists the holders (search, „Роля“ filter, `RoleBadge` chips, the
+pencil opening `RolesSheet`). „Добави“ searches any account and opens its
+roles; „Създай профил“ there opens `NewAccountDialog`, and once its password is
+handed over the new account's roles open.
+
 `GET /logto-notifications` (`system:admin`) is the System screen „Известия от
 Logto“: a read-only proxy to the webhooks-handler service's `GET /audit-log`
 (port `LogtoNotificationLog`, adapter `infrastructure/logto/notification-log.ts`,
@@ -368,7 +386,12 @@ throw domain errors mapped to HTTP `409 Conflict`:
    (`GET /events/:eventId/participants`) and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
    it is enabled. Neither `events:admin` nor `scoring:jury` grants this
-   write. Until it is set, a
+   write. The SPA's „Предадени работи“ (`TurnInPage`) lists only registrations
+   with a category, a tab per category plus „Всички“ (on a phone a „Категория“
+   dropdown instead, and cards instead of the table). A mark shows at once
+   (optimistic) and the list is not reloaded after it; what other desks mark
+   comes from polling `GET /events/:eventId/turn-ins/changes` (see "Live
+   changes on the desks"). Until it is set, a
    registration is excluded from judge queues, direct jury and automatic
    scoring, Top-N qualification, and results.
    The category and subcategory results are open to `scoring:admin`,
@@ -424,7 +447,10 @@ by hand). Both are set through their own endpoint,
 `scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
 reads the flags, rank, laureate and attendance from the Certificates group of
 the participant list, where the server computes rank and laureate from the
-category results and derives attendance from the Registry's arrival.
+category results and derives attendance from the Registry's arrival, and marks
+`teamOrJury` when the account is on the event's team or has a jury assignment
+in it. Besides the category tabs (students with a category), the page has
+„Не ученици“: every other registration except those marked `teamOrJury`.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -534,7 +560,33 @@ from the event's team (see "The Event team" below); `PUT …/buses/:busId/escort
 refuses one who is not on it (400) and, with `grantRole: true`, first gives the
 role whose only permission is `logistics:boarding` („Придружител автобус“) to
 escorts who lack it (without it, 409 naming them). The coach list
-(`GET /events/:eventId/buses`) names each coach's `escorts`. See
+(`GET /events/:eventId/buses`) names each coach's `escorts`.
+
+**Live changes on the desks.** The turn-in, boarding, certificates and
+Registry desks run mostly on phones over a poor connection, so after loading the participant list once they
+poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
+for only the rows changed since their last poll
+(`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
+`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
+the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
+`boardedAt`, `transportOnBusStatus`; `logistics:boarding|admin`, an escort only
+for their coach) and `GET /events/:eventId/certificates/changes`
+(`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
+`scoring:certificates|admin`; rank and laureate come only with the list) and
+`GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
+`boardedAt`, `arrivedAt`, the staff `note`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
+rows whose registration, boarding, payment or coach row was stamped after
+`since` less a 10 s overlap come back (every row without `since`), and a client
+applies them idempotently. A row the list does not have, one cancelled since or
+one on another coach makes the client reload the list instead. A row another
+desk changed is highlighted for half the poll, 5 s (`useLiveHighlight`); one
+that was on screen stays there while highlighted even if it no longer matches
+the page's filters, with a ring beside its name counting down to its going
+(`LeavingRing`), then the filters apply; one that newly matches shows at once. Beside
+the page title, `LiveRefreshIndicator` shows the polling without numbers: a
+ring emptying until the next poll, chasing dots during one, red after a failed
+one; hovering or tapping it gives the data's time and the next poll's. A coach
+assignment that is deleted leaves no stamp, so that shows only on reload. See
 `docs/logto-setup.md` for the permission table.
 
 Accommodation has no separate template tables. `hotels` is the reusable global
@@ -854,15 +906,32 @@ migration `0030_event_team`.
 **Roles.** `ParticipantDirectory.listRoles()` reads our roles from Logto: User
 roles that carry at least one permission of `LOGTO_API_RESOURCE` (only those
 permissions are kept), each with its holders, cached for a minute.
-`assignRole` gives one more role (`POST /api/users/:id/roles`). The bus escort's
-role is found by its permissions, not its name (`findEscortRole`).
+`assignRole` gives one more role (`POST /api/users/:id/roles`), `removeRole`
+takes one (`DELETE /api/users/:id/roles/:roleId`). The bus escort's role is
+found by its permissions, not its name (`findEscortRole`). On the team page the
+Organizer edits a member's roles: a role is `grantable` for the caller when
+each of its permissions is one they hold or a function of a module they
+administer (`<module>:admin`); `events:delete` and `service:*` only their
+holders pass on (`canGrantPermission` in `core/permissions.ts`). Roles are the
+account's, so a change applies in every event. The change itself is
+`changeRolesFn` (`app/shared/roleFns.ts`, shared with „Потребители с роли“
+below; [ADR 0010](../../docs/adr/0010-roles-are-given-from-the-backoffice.md)):
+the body `{ add, remove }` names each role by `id` and `name`
+(`roleChangeBodySchema`; a role in both is a 400), so the request kept in the
+audit trail says what changed. Every role is checked before anything is
+written: 400 `RoleNotFoundError` for an id that is not ours or a name that is
+not that role's, 403 `RoleNotGrantableError` for a role the caller may not
+change, 403 `OwnRolesError` for one's own account. Roles already given or not
+held are skipped.
 
 | Route | Who |
 |---|---|
-| `GET /events/:eventId/team`: each member with name, contacts, our `roles` (name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
+| `GET /events/:eventId/team`: each member with name, contacts, our `roles` (id, name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
 | `GET …/team/candidates?q=` (≥ 3 characters): up to 20 accounts whose name, username, e-mail or phone contains `q`, without those registered for the event (non-cancelled), each with `inTeam` | `events:admin` |
 | `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
 | `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. Only the names of the body are kept in the audit trail | `events:admin` |
+| `GET …/team/roles`: our roles (`id`, name, permissions), each with `grantable` for the caller; by name; body `{ roles }` | `events:admin` |
+| `PATCH …/team/:subject/roles` `{ add, remove }`: `changeRolesFn` with the team page's rule; 404 `TeamMemberNotFoundError` when the account is not on the team. Returns the whole team | `events:admin` |
 | `DELETE …/team/:subject`: 409 `TeamMemberInUseError` while they are an Owner of a live entry or escort a coach, naming both; serializable | `events:admin` |
 
 **SPA.** „Събития“ → „Екип“ (`EventTeamPage`): the table (roles as chips with
@@ -870,7 +939,13 @@ their permissions on hover, „Без роля“, „има регистрац�
 member's assignments), „Добави“ (search) and „Копирай от друго събитие“
 (another event's team with checkboxes; copying only adds). Under the search,
 „Няма го? Създай профил“ opens `NewAccountDialog` (see below), started from
-the search text.
+the search text. The pencil by a member opens `RolesSheet` (shared with
+„Потребители с роли“): our roles as checkboxes with their module's colour,
+those the caller may not give or take disabled (shown only when the member
+holds them), read-only for one's own account, a confirmation before taking
+every role; saving calls `PATCH …/team/:subject/roles`. Role chips
+(`RoleBadge`, `ui/lib/roleAccent.ts`) take the colour of the module of their
+permissions, solid graphite when they span several modules.
 
 **New sign-in accounts** (`app/shared/signInAccountFns.ts`). For a Team member
 or a juror who has no account: `createSignInAccountFn` first looks up every

@@ -10,7 +10,12 @@ import {
   type OperationalViewDto,
   type PaymentStatus,
 } from "@/core/entities/accommodation";
-import type { AccommodationType, TransportationType } from "@/core/entities";
+import type {
+  AccommodationType,
+  BoardingChangeDto,
+  RegistryChangeDto,
+  TransportationType,
+} from "@/core/entities";
 import type {
   BusInput,
   EventHotelInput,
@@ -24,6 +29,11 @@ import type {
 } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
+import {
+  useLiveChanges,
+  type LiveChangeOptions,
+  type LiveStatus,
+} from "./liveChanges";
 import { useMe } from "./me";
 import {
   canManageAccommodation,
@@ -484,6 +494,129 @@ export function useCreateParticipant(eventId: string) {
         qc.invalidateQueries({ queryKey: qk.travelGroups(eventId) }),
       ]),
     onError: reportMutationError,
+  });
+}
+
+/**
+ * Who others mark aboard and what was paid on the bus, polled while the
+ * boarding page is open. Rows in `saving` are left alone; `onChanged` gets
+ * the rows another desk changed. A passenger the list does not have, one
+ * cancelled since, or one moved to another coach reloads the list instead.
+ */
+export function useBoardingLiveChanges(
+  eventId: string,
+  enabled: boolean,
+  { saving, onChanged }: LiveChangeOptions,
+): LiveStatus {
+  const qc = useQueryClient();
+  const key = qk.accommodationParticipants(eventId);
+  return useLiveChanges<BoardingChangeDto>({
+    key,
+    enabled,
+    fetch: (since) => gateways.accommodation.boardingChanges(eventId, since),
+    apply: (changes) => {
+      const view = qc.getQueryData<OperationalViewDto>(key);
+      if (!view) return;
+      const byId = new Map(view.participants.map((row) => [row.registration.id, row]));
+      const reshaped = changes.some((c) => {
+        const row = byId.get(c.registrationId);
+        if (!row) return c.active;
+        return !c.active || (row.bus?.id ?? null) !== c.busId;
+      });
+      if (reshaped) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        return;
+      }
+      const changed: string[] = [];
+      for (const c of changes) {
+        const row = byId.get(c.registrationId);
+        if (
+          !row ||
+          saving.has(c.registrationId) ||
+          (row.logistics.boardedAt === c.boardedAt &&
+            row.payment.transportOnBusStatus === c.transportOnBusStatus)
+        ) {
+          continue;
+        }
+        patchRow(qc, eventId, c.registrationId, (prev) => ({
+          ...prev,
+          logistics: {
+            ...prev.logistics,
+            boardedAt: c.boardedAt,
+            status: deriveArrivalStatus({ ...prev.logistics, boardedAt: c.boardedAt }),
+          },
+          payment: { ...prev.payment, transportOnBusStatus: c.transportOnBusStatus },
+        }));
+        changed.push(c.registrationId);
+      }
+      if (changed.length > 0) onChanged?.(changed);
+    },
+  });
+}
+
+/**
+ * Who others register, mark aboard or not coming, and their notes, polled
+ * while the Registry is open. Rows in `saving` are left alone; `onChanged`
+ * gets the rows another desk changed. A participant the list does not have,
+ * one cancelled since, or one moved to another coach reloads the list instead.
+ */
+export function useRegistryLiveChanges(
+  eventId: string,
+  enabled: boolean,
+  { saving, onChanged }: LiveChangeOptions,
+): LiveStatus {
+  const qc = useQueryClient();
+  const key = qk.accommodationParticipants(eventId);
+  return useLiveChanges<RegistryChangeDto>({
+    key,
+    enabled,
+    fetch: (since) => gateways.accommodation.registryChanges(eventId, since),
+    apply: (changes) => {
+      const view = qc.getQueryData<OperationalViewDto>(key);
+      if (!view) return;
+      const byId = new Map(view.participants.map((row) => [row.registration.id, row]));
+      const reshaped = changes.some((c) => {
+        const row = byId.get(c.registrationId);
+        if (!row) return c.active;
+        return !c.active || (row.bus?.id ?? null) !== c.busId;
+      });
+      if (reshaped) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        return;
+      }
+      const changed: string[] = [];
+      for (const c of changes) {
+        const row = byId.get(c.registrationId);
+        if (
+          !row ||
+          saving.has(c.registrationId) ||
+          (row.logistics.willAttend === c.willAttend &&
+            row.logistics.boardedAt === c.boardedAt &&
+            row.logistics.arrivedAt === c.arrivedAt &&
+            row.logistics.note === c.note)
+        ) {
+          continue;
+        }
+        patchRow(qc, eventId, c.registrationId, (prev) => {
+          const facts = {
+            willAttend: c.willAttend,
+            boardedAt: c.boardedAt,
+            arrivedAt: c.arrivedAt,
+          };
+          return {
+            ...prev,
+            logistics: {
+              ...prev.logistics,
+              ...facts,
+              note: c.note,
+              status: deriveArrivalStatus(facts),
+            },
+          };
+        });
+        changed.push(c.registrationId);
+      }
+      if (changed.length > 0) onChanged?.(changed);
+    },
   });
 }
 

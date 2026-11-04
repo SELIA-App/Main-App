@@ -103,6 +103,35 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --chart-3: #2d9746;
   --chart-4: #e0a11a;
   --chart-5: #7e5ea4;
+
+  /* Categorical slots for part-to-whole charts with more parts than the five
+     brand colors (Статистика). Fixed order, validated together for colour
+     vision deficiency on the card surface; past eight, parts fold into „Други“. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  /* Not a slot: own accommodation in the accommodation chart. */
+  --series-brown: #7a4a24;
+
+  /* One-hue ordinal ramps, light→dark, for ordered parts (sizes) split by a
+     second dimension: blue for men's, red for women's. */
+  --ramp-blue-1: #86b6ef;
+  --ramp-blue-2: #5598e7;
+  --ramp-blue-3: #2a78d6;
+  --ramp-blue-4: #1c5cab;
+  --ramp-blue-5: #104281;
+  --ramp-blue-6: #06264d;
+  --ramp-red-1: #ef948f;
+  --ramp-red-2: #e8706b;
+  --ramp-red-3: #d9403f;
+  --ramp-red-4: #b52e2d;
+  --ramp-red-5: #8f2120;
+  --ramp-red-6: #661514;
 }
 
 /* Accent switch — re-scopes the accent for any subtree it is set on. Blue is
@@ -1522,6 +1551,29 @@ html body[data-scroll-locked] {
   --chart-3: #3fae67;
   --chart-4: #d8a53a;
   --chart-5: #a688c9;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  --series-brown: #85582f;
+
+  --ramp-blue-1: #cde2fb;
+  --ramp-blue-2: #9ec5f4;
+  --ramp-blue-3: #6da7ec;
+  --ramp-blue-4: #3987e5;
+  --ramp-blue-5: #2a6cc4;
+  --ramp-blue-6: #184f95;
+  --ramp-red-1: #f7b9b6;
+  --ramp-red-2: #f08c88;
+  --ramp-red-3: #e66767;
+  --ramp-red-4: #d43d3c;
+  --ramp-red-5: #b52e2d;
+  --ramp-red-6: #962524;
 }
 
 /* Dark accent overrides (lifted for contrast on dark surfaces). */
@@ -1865,4 +1917,193 @@ html body[data-scroll-locked] {
 .registration-shell .registration-nav-brand:hover {
   background: transparent !important;
   color: inherit !important;
+}
+
+/* A row another desk just changed (useLiveHighlight): lit, then fading back to
+   its own tint over the highlight's 5 s. */
+@keyframes live-highlight-bg {
+  0%,
+  50% {
+    background-color: color-mix(in oklab, var(--warning) 28%, transparent);
+  }
+}
+@keyframes live-highlight-ring {
+  0%,
+  50% {
+    box-shadow: inset 0 0 0 2px var(--warning);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+/* 5s = LIVE_HIGHLIGHT_MS, half the poll. A card: both on the one element. */
+.live-highlight {
+  animation:
+    live-highlight-bg 5s ease-out both,
+    live-highlight-ring 5s ease-out both;
+}
+/* A table row (OpsTable): the tint on the row and its frozen cell, the ring
+   on one layer over the whole row, so the frozen cell gets no ring of its own. */
+.live-highlight-bg {
+  animation: live-highlight-bg 5s ease-out both;
+}
+.live-highlight-ring {
+  animation: live-highlight-ring 5s ease-out both;
+}
+/* A <tr>: a row has no box to ring, and pinned (sticky) cells paint over
+   anything drawn on it, so each cell takes the tint and its share of the ring. */
+@keyframes live-highlight-cell {
+  0%,
+  50% {
+    box-shadow:
+      inset 0 2px 0 var(--warning),
+      inset 0 -2px 0 var(--warning);
+  }
+  100% {
+    box-shadow:
+      inset 0 2px 0 transparent,
+      inset 0 -2px 0 transparent;
+  }
+}
+@keyframes live-highlight-cell-first {
+  0%,
+  50% {
+    box-shadow:
+      inset 2px 0 0 var(--warning),
+      inset 0 2px 0 var(--warning),
+      inset 0 -2px 0 var(--warning);
+  }
+  100% {
+    box-shadow:
+      inset 2px 0 0 transparent,
+      inset 0 2px 0 transparent,
+      inset 0 -2px 0 transparent;
+  }
+}
+@keyframes live-highlight-cell-last {
+  0%,
+  50% {
+    box-shadow:
+      inset -2px 0 0 var(--warning),
+      inset 0 2px 0 var(--warning),
+      inset 0 -2px 0 var(--warning);
+  }
+  100% {
+    box-shadow:
+      inset -2px 0 0 transparent,
+      inset 0 2px 0 transparent,
+      inset 0 -2px 0 transparent;
+  }
+}
+.live-highlight-row > td {
+  animation:
+    live-highlight-bg 5s ease-out both,
+    live-highlight-cell 5s ease-out both;
+}
+.live-highlight-row > td:first-child {
+  animation:
+    live-highlight-bg 5s ease-out both,
+    live-highlight-cell-first 5s ease-out both;
+}
+.live-highlight-row > td:last-child {
+  animation:
+    live-highlight-bg 5s ease-out both,
+    live-highlight-cell-last 5s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-highlight-row > td {
+    animation: none;
+    box-shadow:
+      inset 0 2px 0 var(--warning),
+      inset 0 -2px 0 var(--warning);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-highlight,
+  .live-highlight-ring {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--warning);
+  }
+  .live-highlight-bg {
+    animation: none;
+  }
+}
+
+/* LiveRefreshIndicator: a ring emptying clockwise until the next refresh
+   (a negative offset eats the arc from its start)… */
+@keyframes timer-ring {
+  from {
+    stroke-dashoffset: 0px;
+  }
+  /* In px on both ends, or the browser cannot interpolate and jumps. */
+  to {
+    stroke-dashoffset: calc(-1px * var(--ring));
+  }
+}
+.timer-ring {
+  animation-name: timer-ring;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+/* …and six dots chasing round while it runs. */
+.dot-chase {
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  animation: dot-chase 2.5s linear infinite both;
+}
+.dot-chase > span {
+  position: absolute;
+  inset: 0;
+  animation: dot-chase-dot 2s ease-in-out infinite both;
+}
+.dot-chase > span::before {
+  content: "";
+  display: block;
+  width: 25%;
+  height: 25%;
+  border-radius: 9999px;
+  background-color: currentColor;
+  animation: dot-chase-dot-before 2s ease-in-out infinite both;
+}
+.dot-chase > span:nth-child(1),
+.dot-chase > span:nth-child(1)::before { animation-delay: -1.1s; }
+.dot-chase > span:nth-child(2),
+.dot-chase > span:nth-child(2)::before { animation-delay: -1s; }
+.dot-chase > span:nth-child(3),
+.dot-chase > span:nth-child(3)::before { animation-delay: -0.9s; }
+.dot-chase > span:nth-child(4),
+.dot-chase > span:nth-child(4)::before { animation-delay: -0.8s; }
+.dot-chase > span:nth-child(5),
+.dot-chase > span:nth-child(5)::before { animation-delay: -0.7s; }
+.dot-chase > span:nth-child(6),
+.dot-chase > span:nth-child(6)::before { animation-delay: -0.6s; }
+@keyframes dot-chase {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dot-chase-dot {
+  80%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dot-chase-dot-before {
+  50% {
+    transform: scale(0.4);
+  }
+  0%,
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-chase,
+  .dot-chase > span,
+  .dot-chase > span::before {
+    animation-duration: 6s;
+  }
 }

@@ -103,6 +103,8 @@ export interface ParticipantDirectory {
   listRoles(): Promise<DirectoryRole[]>;
   /** Gives the account one more role; the roles it already has are kept. */
   assignRole(subject: string, roleId: string): Promise<void>;
+  /** Takes one role from the account; its other roles are kept. */
+  removeRole(subject: string, roleId: string): Promise<void>;
   /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
   searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
   /** Every Logto user account, with creation time and whether it holds any user role. */

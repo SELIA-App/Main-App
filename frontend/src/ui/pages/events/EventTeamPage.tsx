@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminEvents } from "@/application/events";
+import { useMe } from "@/application/me";
 import {
   useAddTeamMembers,
   useCreateTeamAccount,
   useEventTeam,
   useRemoveTeamMember,
+  useChangeTeamMemberRoles,
   useTeamCandidates,
+  useTeamRoles,
 } from "@/application/team";
 import { teamMemberName, type TeamMember } from "@/core/entities";
 import { accountDraftFrom } from "@/lib/newAccount";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
+import { RoleBadge } from "@/ui/components/roles/RoleBadge";
+import { RolesSheet } from "@/ui/components/roles/RolesSheet";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -41,7 +46,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/ui/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -76,6 +80,15 @@ export function EventTeamPage() {
   const addMembers = useAddTeamMembers(eventId);
   const [copying, setCopying] = useState(false);
   const [toRemove, setToRemove] = useState<TeamMember | null>(null);
+  const [editing, setEditing] = useState<TeamMember | null>(null);
+  const me = useMe();
+  const roles = useTeamRoles(eventId || undefined, editing !== null);
+  const changeRoles = useChangeTeamMemberRoles(eventId);
+  // The bus escort's role: the one whose only permission is `logistics:boarding`.
+  const escortRole = roles.data?.find(
+    (role) =>
+      role.permissions.length === 1 && role.permissions[0] === "logistics:boarding",
+  );
 
   return (
     <div className="space-y-4">
@@ -123,7 +136,7 @@ export function EventTeamPage() {
                 <TableHead>Име</TableHead>
                 <TableHead>Роли</TableHead>
                 <TableHead>В събитието</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -150,28 +163,32 @@ export function EventTeamPage() {
                         </Badge>
                       ) : (
                         member.roles.map((role) => (
-                          <Tooltip key={role.name}>
-                            <TooltipTrigger asChild>
-                              <Badge variant="secondary" tabIndex={0}>
-                                {role.name}
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>{role.permissions.join(", ")}</TooltipContent>
-                          </Tooltip>
+                          <RoleBadge key={role.id} role={role} />
                         ))
                       )}
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">{assignmentsOf(member)}</TableCell>
                   <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Махни ${teamMemberName(member)} от екипа`}
-                      onClick={() => setToRemove(member)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Роли на ${teamMemberName(member)}`}
+                        title="Роли"
+                        onClick={() => setEditing(member)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Махни ${teamMemberName(member)} от екипа`}
+                        onClick={() => setToRemove(member)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -210,6 +227,40 @@ export function EventTeamPage() {
                     },
                   }),
               }
+        }
+      />
+      <RolesSheet
+        person={
+          editing && {
+            subject: editing.subject,
+            name: teamMemberName(editing),
+            roles: editing.roles,
+          }
+        }
+        roles={roles}
+        own={editing?.subject === me.data?.subject}
+        saving={changeRoles.isPending}
+        onSave={(change) =>
+          editing &&
+          changeRoles.mutate(
+            { subject: editing.subject, change },
+            {
+              onSuccess: () => {
+                toast.success("Ролите са запазени");
+                setEditing(null);
+              },
+            },
+          )
+        }
+        onClose={() => setEditing(null)}
+        notice={(chosen) =>
+          editing?.escortOf && escortRole && !chosen.has(escortRole.id) &&
+          editing.roles.some((r) => r.id === escortRole.id) ? (
+            <p className="text-sm text-warning">
+              Придружител е в „{editing.escortOf}“. Без тази роля няма да може
+              да отбелязва качването в автобуса.
+            </p>
+          ) : null
         }
       />
       {copying ? (

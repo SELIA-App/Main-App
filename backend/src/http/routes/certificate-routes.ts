@@ -1,21 +1,62 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { setRegistrationCertificateFn } from "../../app/registration/certificateFns";
+import { listCertificateChangesFn } from "../../app/shared/liveChangesFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema, setCertificateSchema } from "../../core";
+import {
+  certificateChangesSchema,
+  liveChangesQuerySchema,
+  registrationSchema,
+  setCertificateSchema,
+} from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
 export function certificateRoutes(dependencies: ServerDependencies) {
-  return new Hono<AppEnv>().patch(
+  return new Hono<AppEnv>()
+    .get(
+      "/events/:eventId/certificates/changes",
+      describeRoute({
+        tags: [Tags.scoring],
+        summary: "Certificate changes since the last poll",
+        description:
+          "What the certificates page polls instead of reloading the participant list: per registration only `active`, `certificateWritten`, `handwrittenCertificate` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:certificates` or `scoring:admin`.",
+        security: bearer,
+        parameters: [pathParam("eventId", "Event id.")],
+        responses: {
+          200: jsonResponse("Changes", certificateChangesSchema),
+          400: errors[400]("Invalid query"),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireAnyScope("scoring:certificates", "scoring:admin"),
+      validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+      async (c) => {
+        const { since } = c.req.valid("query");
+        return c.json(
+          await listCertificateChangesFn(
+            {
+              eventId: c.req.param("eventId"),
+              since: since ? new Date(since) : undefined,
+              now: new Date(),
+            },
+            dependencies,
+          ),
+        );
+      },
+    )
+    .patch(
     "/registrations/:id/certificate",
     describeRoute({
       tags: [Tags.scoring],

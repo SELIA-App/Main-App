@@ -1,4 +1,8 @@
 import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
+import {
+  listBoardingChangesFn,
+  listRegistryChangesFn,
+} from "../../app/shared/liveChangesFns";
 import { substituteParticipantFn } from "../../app/accommodation/substituteParticipantFn";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
@@ -20,7 +24,10 @@ import {
   substituteParticipantResponseSchema,
 } from "../openapi/schemas";
 import {
+  boardingChangesSchema,
+  registryChangesSchema,
   deskParticipantBodySchema,
+  liveChangesQuerySchema,
   issueBadgeBodySchema,
   lookupAccountBodySchema,
   registrationSchema,
@@ -44,6 +51,7 @@ import {
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
@@ -147,7 +155,73 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
         },
       )
 
+      .get(
+        "/events/:eventId/registry/changes",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Registry changes since the last poll",
+          description:
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt` and the staff `note`, for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Changes", registryChangesSchema),
+            400: errors[400]("Invalid query"),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireAnyScope("accommodation:arrivals", "accommodation:admin"),
+        validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+        async (c) => {
+          const { since } = c.req.valid("query");
+          return c.json(
+            await listRegistryChangesFn(
+              {
+                eventId: c.req.param("eventId"),
+                since: since ? new Date(since) : undefined,
+                now: new Date(),
+              },
+              dependencies,
+            ),
+          );
+        },
+      )
+
       // --- Bus -------------------------------------------------------------
+      .get(
+        "/events/:eventId/boarding/changes",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Boarding changes since the last poll",
+          description:
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt` and `transportOnBusStatus`, for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Changes", boardingChangesSchema),
+            400: errors[400]("Invalid query"),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireAnyScope("logistics:boarding", "logistics:admin"),
+        validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+        async (c) => {
+          const { since } = c.req.valid("query");
+          return c.json(
+            await listBoardingChangesFn(
+              {
+                eventId: c.req.param("eventId"),
+                since: since ? new Date(since) : undefined,
+                now: new Date(),
+                principal: c.get("principal"),
+              },
+              dependencies,
+            ),
+          );
+        },
+      )
       .post(
         "/events/:eventId/participants/:registrationId/boarding",
         describeRoute({

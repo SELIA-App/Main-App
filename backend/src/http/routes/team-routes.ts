@@ -3,8 +3,10 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import {
   addTeamMembersFn,
+  changeTeamMemberRolesFn,
   createTeamAccountFn,
   listTeamFn,
+  listTeamRolesFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
 } from "../../app/team/teamFns";
@@ -12,6 +14,8 @@ import type { ServerDependencies } from "../../bootstrap/create-server-dependenc
 import {
   addTeamMembersBodySchema,
   createSignInAccountBodySchema,
+  grantableRoleSchema,
+  roleChangeBodySchema,
   signInCredentialsSchema,
   teamCandidateSchema,
   teamCandidatesQuerySchema,
@@ -102,6 +106,71 @@ export function teamRoutes(dependencies: ServerDependencies) {
           dependencies,
         );
         return c.json({ candidates });
+      },
+    )
+
+    .get(
+      "/events/:eventId/team/roles",
+      describeRoute({
+        tags: [T],
+        summary: "List the roles a member can be given",
+        description: `Our roles (User roles carrying a permission of this API), sorted by name, each with \`grantable\`: whether the caller may give and take it — every permission of the role is one the caller holds or a function of a module they administer (\`<module>:admin\`); \`events:delete\` and \`service:*\` only their holders pass on. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: envelope("Roles", "roles", z.array(grantableRoleSchema)),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const roles = await listTeamRolesFn(
+          { eventId, scopes: c.get("principal").scopes },
+          dependencies,
+        );
+        return c.json({ roles });
+      },
+    )
+
+    .patch(
+      "/events/:eventId/team/:subject/roles",
+      describeRoute({
+        tags: [T],
+        summary: "Give and take a member's roles",
+        description: `Gives the member the roles of ours in \`add\` they lack and takes those in \`remove\` they hold; each role is named by id and name, so the audit trail shows what changed. The roles belong to the account, so they apply in every event; they take effect at the member's next sign-in. 400 for a role that is not ours (or whose name is not that role's), 403 when a role that would change is not \`grantable\` for the caller (see \`GET /events/:eventId/team/roles\`) or for one's own account. Returns the whole team. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam, subjectParam],
+        responses: {
+          200: envelope("Team", "members", z.array(teamMemberViewSchema)),
+          400: errors[400]("Invalid body, or a role is not one of ours"),
+          401: errors[401](),
+          403: errors[403]("Missing permission, a role the caller may not change, or one's own account"),
+          404: errors[404]("Event, or the account is not on its team"),
+        },
+      }),
+      admin,
+      validateParam(memberParams),
+      validateJson(roleChangeBodySchema, "Невалидни роли"),
+      async (c) => {
+        const { eventId, subject } = c.req.valid("param");
+        const { add, remove } = c.req.valid("json");
+        await changeTeamMemberRolesFn(
+          {
+            eventId,
+            subject,
+            add,
+            remove,
+            actor: c.get("principal").subject,
+            scopes: c.get("principal").scopes,
+          },
+          dependencies,
+        );
+        const members = await listTeamFn({ eventId }, dependencies);
+        return c.json({ members });
       },
     )
 

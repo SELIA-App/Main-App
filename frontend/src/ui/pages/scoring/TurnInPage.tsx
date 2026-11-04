@@ -1,17 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategoryNames } from "@/application/events";
 import { useMe, canManageTurnIn } from "@/application/me";
 import { useAccessibleCategories } from "@/application/scoring";
 import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
-import { useSetTurnedIn, useTurnInParticipants } from "@/application/turnIns";
+import {
+  useSetTurnedIn,
+  useTurnInLiveChanges,
+  useTurnInParticipants,
+} from "@/application/turnIns";
 import type { TurnInParticipantDto } from "@/core/entities";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
+import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Button } from "@/ui/components/ui/button";
 import {
   Card,
@@ -21,6 +27,10 @@ import {
 } from "@/ui/components/ui/card";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { Tabs } from "@/ui/components/ui/tabs";
+import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { LeavingRing } from "@/ui/components/LeavingRing";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 interface Row {
@@ -29,16 +39,24 @@ interface Row {
   subcategory: string;
 }
 
+/** The tab with every category. */
+const ALL = "__all__";
+
 interface Filters {
   search?: string;
-  /** `null` once "all categories" is chosen over the single-category default. */
+  /** `null` once the „Всички“ tab is chosen over the single-category default. */
   categoryId?: string | null;
   subcategoryId?: string;
   /** `yes` | `no` | `unarrived` (turned in, but no arrival recorded) */
   turnedIn?: string;
 }
 
+/**
+ * `Предадени работи`: the desk marks who turned in their work, mostly from a
+ * phone, so on a narrow screen each participant is a card with a big toggle.
+ */
 export function TurnInPage() {
+  const isMobile = useIsMobile();
   const me = useMe();
   const allowed = canManageTurnIn(me.data);
   const { eventId, isLoading: eventLoading } = useScopedEvent();
@@ -69,7 +87,9 @@ export function TurnInPage() {
         : `${categoryName.get(s.categoryId) ?? ""} · ${s.name}`,
     }));
 
+  // Only those competing in a category turn in work.
   const all: Row[] = (participants.data ?? [])
+    .filter((p) => p.categoryId)
     .map((p) => ({
       p,
       category: p.categoryId ? (categoryName.get(p.categoryId) ?? "") : "",
@@ -94,7 +114,8 @@ export function TurnInPage() {
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
-  const rows = inCategory.filter((r) => {
+  const live = useLiveHighlight();
+  const matchesFilters = (r: Row) => {
     if (filters.turnedIn === "unarrived") {
       if (r.p.turnedInAt === null || r.p.attended) return false;
     } else if (
@@ -108,31 +129,59 @@ export function TurnInPage() {
       .join(" ")
       .toLowerCase();
     return tokens.every((token) => haystack.includes(token));
-  });
-  const hasFilters = Object.values(filters).some((v) => v !== undefined && v !== "");
+  };
+  // Changed by another desk while on screen: stays while highlighted.
+  const rows = inCategory.filter(
+    (r) => live.isKept(r.p.registrationId) || matchesFilters(r),
+  );
+  /** Kept on screen only while highlighted: a ring counts down to its going. */
+  const leaving = (r: Row) =>
+    live.isKept(r.p.registrationId) && !matchesFilters(r);
+  const leavingRing = (r: Row) =>
+    leaving(r) ? (
+      <LeavingRing startedAt={live.startedAt(r.p.registrationId)} />
+    ) : null;
+  // The category tab is not a filter to clear.
+  const hasFilters = Object.entries(filters).some(
+    ([key, value]) => key !== "categoryId" && value !== undefined && value !== "",
+  );
 
-  function toggle(r: Row, turnedIn: boolean) {
-    update.mutate(
-      { registrationId: r.p.registrationId, turnedIn },
-      {
-        onSuccess: () => {
-          toast.success(
-            turnedIn
-              ? "Работата е отбелязана като предадена"
-              : "Отбелязването е премахнато",
-          );
-          if (turnedIn && !r.p.attended) {
-            toast.warning(
-              `${r.p.fullName || r.p.code} не е отбелязан като пристигнал в Регистратурата. Проверете там дали е дошъл той или някой на негово място.`,
-            );
-          }
-        },
-        onError: (error) =>
-          toast.error(
-            error instanceof Error ? error.message : "Промяната не бе запазена",
-          ),
-      },
-    );
+  // Rows being saved. Others stay clickable, so the desk can mark one after
+  // another without waiting.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const isSaving = (r: Row) => saving.has(r.p.registrationId);
+  // What the other desks mark shows within seconds, without reloading the list.
+  const liveStatus = useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), {
+    saving,
+    onChanged: live.highlight,
+  });
+  useEffect(() => live.setVisible(rows.map((r) => r.p.registrationId)));
+
+  async function toggle(r: Row, turnedIn: boolean) {
+    const id = r.p.registrationId;
+    setSaving((prev) => new Set(prev).add(id));
+    try {
+      // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
+      await update.mutateAsync({ registrationId: id, turnedIn });
+      toast.success(
+        turnedIn
+          ? "Работата е отбелязана като предадена"
+          : "Отбелязването е премахнато",
+      );
+      if (turnedIn && !r.p.attended) {
+        toast.warning(
+          `${r.p.fullName || r.p.code} не е отбелязан като пристигнал в Регистратурата. Проверете там дали е дошъл той или някой на негово място.`,
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Промяната не бе запазена");
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
   const columns: ColumnDef<Row>[] = [
@@ -155,12 +204,16 @@ export function TurnInPage() {
       id: "name",
       header: "ИМЕ",
       accessorFn: (r) => r.p.fullName,
-      cell: ({ row }) =>
-        row.original.p.fullName ? (
-          <span className="font-medium">{row.original.p.fullName}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-1.5">
+          {row.original.p.fullName ? (
+            <span className="font-medium">{row.original.p.fullName}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          {leavingRing(row.original)}
+        </span>
+      ),
     },
     {
       id: "category",
@@ -184,15 +237,7 @@ export function TurnInPage() {
         row.original.p.attended ? (
           <span className="text-sm text-muted-foreground">Пристигнал</span>
         ) : (
-          <span
-            className={
-              row.original.p.turnedInAt !== null
-                ? "text-sm font-medium text-[var(--warning)]"
-                : "text-sm text-muted-foreground"
-            }
-          >
-            Не е пристигнал
-          </span>
+          <NotArrivedChip />
         ),
     },
     {
@@ -208,11 +253,11 @@ export function TurnInPage() {
             <Checkbox
               className="size-5"
               checked={checked}
-              disabled={update.isPending}
+              disabled={isSaving(row.original)}
               aria-label={`${checked ? "Отбележи като непредадена" : "Отбележи като предадена"}: ${row.original.p.fullName || row.original.p.code}`}
               onCheckedChange={(value) => {
                 if (value === "indeterminate") return;
-                toggle(row.original, value);
+                void toggle(row.original, value);
               }}
             />
             <div className="text-sm leading-tight text-muted-foreground">
@@ -250,35 +295,63 @@ export function TurnInPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Предадени работи"
+        // On a phone beside the title; on a computer beside the count.
+        badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
         description="Отбележете кои участници са предали работата си. Само предадени работи се допускат до оценяване."
         actions={
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {turnedInCount} / {inCategory.length} предадени
-          </span>
+          <div className="flex items-center gap-2">
+            {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
+              {turnedInCount} / {inCategory.length} предадени
+            </span>
+          </div>
         }
       />
+
+      {/* On a phone the category is a dropdown in the filters instead. */}
+      {isMobile ? null : (
+        <Tabs
+          value={categoryId ?? ALL}
+          onValueChange={(id) =>
+            set({ categoryId: id === ALL ? null : id, subcategoryId: undefined })
+          }
+        >
+          <ModuleTabsList>
+            <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
+            {categoryOptions.map((c) => (
+              <ModuleTabsTrigger key={c.id} value={c.id}>
+                {c.name}
+              </ModuleTabsTrigger>
+            ))}
+          </ModuleTabsList>
+        </Tabs>
+      )}
 
       <FilterBar
         search={{
           value: filters.search ?? "",
           onChange: (search) => set({ search }),
-          placeholder: "Търсене по код, име, категория…",
+          placeholder: "Търсене по код, име…",
         }}
       >
-        <FilterSelect
-          label="Категория"
-          allLabel="Всички категории"
-          value={categoryId}
-          onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
-          options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
-        />
-        <FilterSelect
-          label="Подкатегория"
-          allLabel="Всички подкатегории"
-          value={filters.subcategoryId}
-          onChange={(subcategoryId) => set({ subcategoryId })}
-          options={subcategoryOptions}
-        />
+        {isMobile ? (
+          <FilterSelect
+            label="Категория"
+            allLabel="Всички категории"
+            value={categoryId}
+            onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
+            options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        ) : null}
+        {subcategoryOptions.length > 0 ? (
+          <FilterSelect
+            label="Подкатегория"
+            allLabel="Всички подкатегории"
+            value={filters.subcategoryId}
+            onChange={(subcategoryId) => set({ subcategoryId })}
+            options={subcategoryOptions}
+          />
+        ) : null}
       </FilterBar>
 
       {me.isLoading || eventLoading || participants.isLoading || categories.isLoading ? (
@@ -328,24 +401,143 @@ export function TurnInPage() {
               Предали, без пристигане
             </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
-              Показани {rows.length} от {all.length}
+              Показани {rows.length} от {inCategory.length}
               {hasFilters ? (
-                <Button variant="ghost" size="sm" onClick={() => setFilters({})}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFilters({ categoryId: filters.categoryId })}
+                >
                   <X /> Изчисти
                 </Button>
               ) : null}
             </span>
           </div>
-          <OpsTable
-            columns={columns}
-            rows={rows}
-            rowKey={(r) => r.p.registrationId}
-            rowTint={(r) => (r.p.turnedInAt !== null ? "bg-success/10" : "")}
-            primaryColumnId="name"
-            emptyLabel="Няма участници по тези филтри."
-          />
+          {isMobile ? (
+            <TurnInCards
+              rows={rows}
+              isSaving={isSaving}
+              isHighlighted={(r) => live.isHighlighted(r.p.registrationId)}
+              leavingRing={leavingRing}
+              onToggle={(r, turnedIn) => void toggle(r, turnedIn)}
+            />
+          ) : (
+            <OpsTable
+              columns={columns}
+              rows={rows}
+              rowKey={(r) => r.p.registrationId}
+              rowTint={(r) =>
+              [
+                r.p.turnedInAt !== null ? "bg-success/10" : "",
+                live.isHighlighted(r.p.registrationId) ? "live-highlight-bg" : "",
+              ].join(" ")
+            }
+            rowOverlay={(r) =>
+              live.isHighlighted(r.p.registrationId) ? "live-highlight-ring" : ""
+            }
+              primaryColumnId="name"
+              emptyLabel="Няма участници по тези филтри."
+            />
+          )}
         </>
       )}
     </div>
+  );
+}
+
+/** No arrival recorded at the Registry. */
+function NotArrivedChip() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive">
+      Не е пристигнал
+    </span>
+  );
+}
+
+/** Phone: one card per participant, the toggle a full-width tap target. */
+function TurnInCards({
+  rows,
+  isSaving,
+  isHighlighted,
+  leavingRing,
+  onToggle,
+}: {
+  rows: Row[];
+  isSaving: (r: Row) => boolean;
+  /** Changed by another desk a moment ago. */
+  isHighlighted: (r: Row) => boolean;
+  /** The countdown beside the name of a row about to leave the filters. */
+  leavingRing: (r: Row) => ReactNode;
+  onToggle: (r: Row, turnedIn: boolean) => void;
+}) {
+  if (rows.length === 0) {
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        Няма участници по тези филтри.
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {rows.map((r) => {
+        const { turnedInAt, attended } = r.p;
+        const turnedIn = turnedInAt !== null;
+        const where = [r.category, r.subcategory]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <li
+            key={r.p.registrationId}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${turnedIn ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold break-words">
+                  {r.p.fullName || "—"}
+                  {leavingRing(r)}
+                </div>
+                {where ? (
+                  <div className="text-xs text-muted-foreground">{where}</div>
+                ) : null}
+              </div>
+              <span className="shrink-0 font-mono text-sm font-medium tabular-nums">
+                {r.p.code}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              {attended ? (
+                <span className="text-muted-foreground">Пристигнал</span>
+              ) : (
+                <NotArrivedChip />
+              )}
+              {turnedInAt ? (
+                <span
+                  className="tabular-nums text-muted-foreground"
+                  title={formatSofiaDateTime(turnedInAt)}
+                >
+                  Предадена {formatSofiaRelativeDateTime(turnedInAt)}
+                </span>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant={turnedIn ? "secondary" : "default"}
+              className="min-h-11 w-full"
+              disabled={isSaving(r)}
+              aria-pressed={turnedIn}
+              onClick={() => onToggle(r, !turnedIn)}
+            >
+              {turnedIn ? (
+                <>
+                  <Check /> Предадена
+                </>
+              ) : (
+                "Отбележи като предадена"
+              )}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -1,6 +1,8 @@
 import {
   DomainError,
   fieldGroupsFor,
+  type EventTeamRepository,
+  type JuryAssignmentRepository,
   isBoardingOnly,
   type FieldGroup,
   type ParticipantList,
@@ -26,7 +28,10 @@ export class CancelledParticipantsAccessError extends DomainError {
 }
 
 type Dependencies = Parameters<typeof listOperationalParticipantsFn>[1] &
-  Parameters<typeof getCategoryResultsFn>[1];
+  Parameters<typeof getCategoryResultsFn>[1] & {
+    eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
+    juryAssignmentRepository: Pick<JuryAssignmentRepository, "listByEvent">;
+  };
 
 interface Payload {
   eventId: string;
@@ -107,6 +112,9 @@ export async function listParticipantsFn(
   const ranks = has("certificates")
     ? await loadRanks(payload.eventId, registrations, dependencies)
     : new Map<string, { rank: number | null; laureate: boolean }>();
+  const teamOrJury = has("certificates")
+    ? await loadTeamOrJury(payload.eventId, dependencies)
+    : new Set<string>();
 
   const buildParticipantRow = (registration: Registration): ParticipantRow => {
     const profile = profiles.get(registration.logtoSubject) ?? null;
@@ -201,6 +209,7 @@ export async function listParticipantsFn(
         rank: rank?.rank ?? null,
         laureate: rank?.laureate ?? false,
         attended: view?.logistics.arrivedAt != null,
+        teamOrJury: teamOrJury.has(registration.logtoSubject),
       };
     }
     if (has("turnIn")) {
@@ -266,6 +275,21 @@ async function restrictToEscortedCoach(
     ),
   );
   return rows.filter((row) => passengers.has(row.id));
+}
+
+/** Subjects on the event's team or with a jury assignment in it. */
+async function loadTeamOrJury(
+  eventId: string,
+  dependencies: Dependencies,
+): Promise<Set<string>> {
+  const [team, jury] = await Promise.all([
+    dependencies.eventTeamRepository.listByEvent(eventId),
+    dependencies.juryAssignmentRepository.listByEvent(eventId),
+  ]);
+  return new Set([
+    ...team.map((member) => member.memberSubject),
+    ...jury.map((assignment) => assignment.jurySubject),
+  ]);
 }
 
 /** Profiles of participants, guardians and cancelling admins, one per subject. */

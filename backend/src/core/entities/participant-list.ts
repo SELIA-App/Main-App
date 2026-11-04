@@ -183,6 +183,8 @@ export const participantCertificatesSchema = z.object({
   laureate: z.boolean(),
   /** Came to the competition: the Registry recorded the arrival. */
   attended: z.boolean(),
+  /** The account is on the event's team or its jury. */
+  teamOrJury: z.boolean(),
 });
 
 export const participantTurnInSchema = z.object({

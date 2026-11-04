@@ -1,4 +1,10 @@
-import type { ParticipationRole, RegistrationDto } from "@/core/entities";
+import type {
+  BoardingChangeDto,
+  RegistryChangeDto,
+  LiveChangesDto,
+  ParticipationRole,
+  RegistrationDto,
+} from "@/core/entities";
 import type { RegistrationUpdate } from "./registration-gateway";
 import type {
   BusDto,
@@ -130,6 +136,16 @@ export interface AccommodationGateway {
     registrationId: string,
     boarded: boolean,
   ): Promise<OperationalParticipantLogistics>;
+  /** `GET /events/:eventId/boarding/changes?since=`: only the changed rows. */
+  boardingChanges(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<BoardingChangeDto>>;
+  /** `GET /events/:eventId/registry/changes?since=`: only the changed rows. */
+  registryChanges(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<RegistryChangeDto>>;
   setAttendanceIntent(
     eventId: string,
     registrationId: string,

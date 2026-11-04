@@ -1,21 +1,61 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { setRegistrationTurnedInFn } from "../../app/registration/turnInFns";
+import { listTurnInChangesFn } from "../../app/shared/liveChangesFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { registrationSchema, setTurnedInSchema } from "../../core";
+import {
+  liveChangesQuerySchema,
+  registrationSchema,
+  setTurnedInSchema,
+  turnInChangesSchema,
+} from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
 export function turnInRoutes(dependencies: ServerDependencies) {
   return new Hono<AppEnv>()
+    .get(
+      "/events/:eventId/turn-ins/changes",
+      describeRoute({
+        tags: [Tags.scoring],
+        summary: "Work submission changes since the last poll",
+        description:
+          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+        security: bearer,
+        parameters: [pathParam("eventId", "Event id.")],
+        responses: {
+          200: jsonResponse("Changes", turnInChangesSchema),
+          400: errors[400]("Invalid query"),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
+      validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+      async (c) => {
+        const { since } = c.req.valid("query");
+        return c.json(
+          await listTurnInChangesFn(
+            {
+              eventId: c.req.param("eventId"),
+              since: since ? new Date(since) : undefined,
+              now: new Date(),
+            },
+            dependencies,
+          ),
+        );
+      },
+    )
     .patch(
       "/registrations/:id/turn-in",
       describeRoute({

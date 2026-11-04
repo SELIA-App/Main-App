@@ -1,16 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import {
   addTeamMembersFn,
+  changeTeamMemberRolesFn,
   findEscortRole,
   listTeamFn,
+  listTeamRolesFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
   TeamAccountNotFoundError,
   TeamEventNotFoundError,
   TeamMemberInUseError,
+  TeamMemberNotFoundError,
   type TeamDependencies,
 } from "../../src/app/team/teamFns";
-import type { DirectoryRole, EventTeamMember } from "../../src/core";
+import {
+  OwnRolesError,
+  RoleNotFoundError,
+  RoleNotGrantableError,
+} from "../../src/app/shared/roleFns";
+import { canGrantPermission, type DirectoryRole, type EventTeamMember } from "../../src/core";
 
 const EVENT = "event-1";
 
@@ -104,7 +112,7 @@ describe("listTeamFn", () => {
 
     expect(team.map((m) => m.subject)).toEqual(["escort", "juror", "org", "volunteer"]);
     expect(by.org).toMatchObject({
-      roles: [{ name: "Организатор", permissions: ["events:admin", "schedule:admin"] }],
+      roles: [{ id: "r-org", name: "Организатор", permissions: ["events:admin", "schedule:admin"] }],
       staff: true,
       escortRole: false,
       ownerOf: 2,
@@ -201,5 +209,109 @@ describe("findEscortRole", () => {
     expect(
       findEscortRole([{ ...ROLES[2]!, permissions: ["logistics:boarding", "logistics:admin"] }]),
     ).toBeNull();
+  });
+});
+
+describe("canGrantPermission", () => {
+  const organizer = ["events:admin", "system:admin", "scoring:admin", "logistics:admin"];
+  test("covers what one holds and the functions of the modules one administers", () => {
+    expect(canGrantPermission(organizer, "events:admin")).toBe(true);
+    expect(canGrantPermission(organizer, "scoring:jury")).toBe(true);
+    expect(canGrantPermission(organizer, "logistics:boarding")).toBe(true);
+    expect(canGrantPermission(organizer, "accommodation:rooms")).toBe(false);
+  });
+
+  test("events:delete and service permissions only their holders pass on", () => {
+    expect(canGrantPermission(organizer, "events:delete")).toBe(false);
+    expect(canGrantPermission([...organizer, "events:delete"], "events:delete")).toBe(true);
+    expect(canGrantPermission(organizer, "service:read-scores")).toBe(false);
+  });
+});
+
+describe("team member roles", () => {
+  const SCOPES = ["events:admin", "schedule:admin", "scoring:admin"];
+
+  function rolesWorld(team: string[]) {
+    const { dependencies } = teamWorld({ team });
+    const roles = ROLES.map((role) => ({ ...role, subjects: [...role.subjects] }));
+    const calls: string[] = [];
+    const participantDirectory = {
+      ...dependencies.participantDirectory,
+      listRoles: async () => roles,
+      assignRole: async (subject: string, roleId: string) => {
+        calls.push(`+${roleId}`);
+        roles.find((role) => role.id === roleId)!.subjects.push(subject);
+      },
+      removeRole: async (subject: string, roleId: string) => {
+        calls.push(`-${roleId}`);
+        const role = roles.find((r) => r.id === roleId)!;
+        role.subjects = role.subjects.filter((s) => s !== subject);
+      },
+    };
+    return { dependencies: { ...dependencies, participantDirectory }, calls };
+  }
+
+  test("lists our roles by name, marking the ones the caller may give", async () => {
+    const { dependencies } = rolesWorld([]);
+    const roles = await listTeamRolesFn({ eventId: EVENT, scopes: SCOPES }, dependencies);
+    expect(roles.map((role) => [role.name, role.grantable])).toEqual([
+      ["Жури", true],
+      ["Организатор", true],
+      ["Придружител автобус", false],
+    ]);
+  });
+
+  const ref = (id: string) => ({ id, name: ROLES.find((r) => r.id === id)!.name });
+  const change = (
+    dependencies: Parameters<typeof changeTeamMemberRolesFn>[1],
+    subject: string,
+    add: string[],
+    remove: string[],
+    actor = "org",
+  ) =>
+    changeTeamMemberRolesFn(
+      { eventId: EVENT, subject, add: add.map(ref), remove: remove.map(ref), actor, scopes: SCOPES },
+      dependencies,
+    );
+
+  test("gives the roles to add and takes those to remove", async () => {
+    const { dependencies, calls } = rolesWorld(["juror"]);
+    await change(dependencies, "juror", ["r-org"], ["r-jury"]);
+    expect(calls).toEqual(["+r-org", "-r-jury"]);
+  });
+
+  test("skips a role already given or not held", async () => {
+    const { dependencies, calls } = rolesWorld(["juror"]);
+    await change(dependencies, "juror", ["r-jury"], ["r-org"]);
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses a change to a role the caller may not give, changing nothing", async () => {
+    const { dependencies, calls } = rolesWorld(["juror"]);
+    await expect(change(dependencies, "juror", ["r-org", "r-escort"], [])).rejects.toThrow(
+      RoleNotGrantableError,
+    );
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses someone off the team, one's own account and a role that is not ours", async () => {
+    const { dependencies } = rolesWorld(["juror", "org"]);
+    await expect(change(dependencies, "volunteer", [], [])).rejects.toThrow(
+      TeamMemberNotFoundError,
+    );
+    await expect(change(dependencies, "org", [], ["r-org"])).rejects.toThrow(OwnRolesError);
+    await expect(
+      changeTeamMemberRolesFn(
+        {
+          eventId: EVENT,
+          subject: "juror",
+          add: [{ id: "r-jury", name: "Друго име" }],
+          remove: [],
+          actor: "org",
+          scopes: SCOPES,
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(RoleNotFoundError);
   });
 });

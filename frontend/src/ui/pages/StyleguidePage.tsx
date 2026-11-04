@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { Banknote, Inbox, Landmark } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
+import { LeavingRing } from "@/ui/components/LeavingRing";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
+import { PieStat } from "@/ui/components/charts/PieStat";
+import { MEAT_COLOR, VEGETARIAN_COLOR, colorize, rampColor } from "@/ui/lib/chartColors";
 import { Stepper } from "@/ui/components/registration/Stepper";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -34,6 +40,7 @@ export function StyleguidePage() {
   const [accent, setAccent] = useState<Accent>("blue");
   const [pay, setPay] = useState("bank");
   const [school, setSchool] = useState("");
+  const [demoNow] = useState(() => Date.now());
 
   function pickAccent(a: Accent) {
     setAccent(a);
@@ -221,6 +228,103 @@ export function StyleguidePage() {
             <Stepper
               current={1}
               steps={["Акаунт", "Профил", "Логистика", "Преглед"]}
+            />
+          </div>
+        </Demo>
+
+        <Demo title="Обновяване на живо">
+          <div className="flex items-center gap-6" data-demo="live">
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow, fetching: false, failed: false, intervalMs: 10_000 }}
+            />
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow, fetching: true, failed: false, intervalMs: 10_000 }}
+            />
+            <LiveRefreshIndicator
+              status={{ updatedAt: demoNow - 6_000, fetching: false, failed: true, intervalMs: 10_000 }}
+            />
+          </div>
+          <div className="mt-6">
+            <OpsTable
+              columns={[
+                { id: "code", header: "КОД", accessorFn: (r: { code: string; name: string }) => r.code },
+                {
+                  id: "name",
+                  header: "ИМЕ",
+                  accessorFn: (r: { code: string; name: string }) => r.name,
+                  cell: ({ row }) => (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="font-medium">{row.original.name}</span>
+                      {row.original.code === "11741" ? <LeavingRing startedAt={demoNow} /> : null}
+                    </span>
+                  ),
+                },
+              ]}
+              rows={[
+                { code: "11740", name: "Мария" },
+                { code: "11741", name: "Иван (вече не отговаря на филтъра)" },
+              ]}
+              rowKey={(r) => r.code}
+              rowTint={(r) => (r.code === "11741" ? "bg-success/10 live-highlight-bg" : "")}
+              rowOverlay={(r) => (r.code === "11741" ? "live-highlight-ring" : "")}
+            />
+          </div>
+        </Demo>
+
+        <Demo title="Графики">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <ChartDataBlock
+              title="Класове"
+              chart={
+                <PieStat
+                  slices={colorize([
+                    { label: "7. клас", value: 41 },
+                    { label: "8. клас", value: 55 },
+                    { label: "9. клас", value: 38 },
+                    { label: "10. клас", value: 30 },
+                    { label: "11. клас", value: 22 },
+                    { label: "12. клас", value: 17 },
+                    { label: "13. клас", value: 2 },
+                    { label: "Без клас", value: 9, unknown: true },
+                  ])}
+                />
+              }
+              data={<p className="text-sm">Числата</p>}
+            />
+            <ChartDataBlock
+              title="Храна"
+              info="Само участниците с настаняване от организаторите."
+              chart={
+                <PieStat
+                  donut
+                  slices={colorize([
+                    { label: "Месо", value: 160, color: MEAT_COLOR },
+                    { label: "Вегетарианско", value: 24, color: VEGETARIAN_COLOR },
+                  ])}
+                />
+              }
+              data={<p className="text-sm">Числата</p>}
+            />
+            <ChartDataBlock
+              title="Тениски"
+              chart={
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {(["blue", "red"] as const).map((hue) => (
+                    <PieStat
+                      key={hue}
+                      caption={hue === "blue" ? "Мъжки" : "Дамски"}
+                      donut
+                      size={180}
+                      slices={["XS", "S", "M", "L", "XL", "XXL"].map((label, i) => ({
+                        label,
+                        value: [6, 18, 30, 24, 12, 4][i]!,
+                        color: rampColor(hue, i, 6),
+                      }))}
+                    />
+                  ))}
+                </div>
+              }
+              data={<p className="text-sm">Числата</p>}
             />
           </div>
         </Demo>

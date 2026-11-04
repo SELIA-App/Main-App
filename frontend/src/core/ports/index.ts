@@ -17,3 +17,4 @@ export * from "./gateways/empty-accounts-gateway";
 export * from "./gateways/system-gateway";
 export * from "./gateways/schedule-gateway";
 export * from "./gateways/team-gateway";
+export * from "./gateways/role-accounts-gateway";

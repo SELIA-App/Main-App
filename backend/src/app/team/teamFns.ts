@@ -1,6 +1,7 @@
 import {
   DomainError,
   STAFF_MAKING_PERMISSIONS,
+  canGrantPermission,
   type BusRepository,
   type DirectoryRole,
   type EventRepository,
@@ -11,10 +12,13 @@ import {
   type ScheduleEntryRepository,
   type ScheduleRepository,
   type CreateSignInAccountBody,
+  type GrantableRole,
+  type RoleChangeBody,
   type SignInCredentials,
   type TeamCandidate,
   type TeamMemberView,
 } from "../../core";
+import { changeRolesFn } from "../shared/roleFns";
 import { createSignInAccountFn } from "../shared/signInAccountFns";
 
 /**
@@ -42,6 +46,14 @@ export class TeamMemberInUseError extends DomainError {
   readonly status = 409 as const;
   constructor(uses: string[]) {
     super(`Членът не може да бъде махнат от екипа: ${uses.join("; ")}`);
+  }
+}
+
+/** The account to change is not on the event's team. */
+export class TeamMemberNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor() {
+    super("Човекът не е в екипа на събитието");
   }
 }
 
@@ -168,7 +180,7 @@ export async function listTeamFn(
         email: profile?.email ?? null,
         phone: profile?.phone ?? null,
         username: profile?.username ?? null,
-        roles: held.map(({ name, permissions }) => ({ name, permissions })),
+        roles: held.map(({ id, name, permissions }) => ({ id, name, permissions })),
         staff: held.some((role) => role.permissions.some((p) => STAFF.has(p))),
         escortRole: escortRole ? escortRole.subjects.includes(subject) : false,
         registered: registered.has(subject),
@@ -178,6 +190,64 @@ export async function listTeamFn(
     }),
   );
   return views.sort(byName);
+}
+
+const isGrantable = (scopes: readonly string[], role: Pick<DirectoryRole, "permissions">) =>
+  role.permissions.every((permission) => canGrantPermission(scopes, permission));
+
+/** Our roles, each marked whether the caller may give and take it; by name. */
+export async function listTeamRolesFn(
+  payload: { eventId: string; scopes: readonly string[] },
+  dependencies: Pick<TeamDependencies, "eventRepository" | "participantDirectory">,
+): Promise<GrantableRole[]> {
+  await requireEvent(payload.eventId, dependencies);
+  const roles = await dependencies.participantDirectory.listRoles();
+  return roles
+    .map(({ id, name, permissions }) => ({
+      id,
+      name,
+      permissions,
+      grantable: isGrantable(payload.scopes, { permissions }),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "bg"));
+}
+
+/**
+ * Gives and takes a member's roles of ours. Only roles the caller may give
+ * (see `canGrantPermission`) may change; the roles are the account's, so they
+ * apply in every event.
+ */
+export async function changeTeamMemberRolesFn(
+  payload: RoleChangeBody & {
+    eventId: string;
+    subject: string;
+    actor: string;
+    scopes: readonly string[];
+  },
+  dependencies: Pick<
+    TeamDependencies,
+    "eventRepository" | "eventTeamRepository"
+  > & {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "listRoles" | "assignRole" | "removeRole"
+    >;
+  },
+): Promise<void> {
+  await requireEvent(payload.eventId, dependencies);
+  if (!(await teamSubjects(payload.eventId, dependencies)).has(payload.subject)) {
+    throw new TeamMemberNotFoundError();
+  }
+  await changeRolesFn(
+    {
+      subject: payload.subject,
+      actor: payload.actor,
+      add: payload.add,
+      remove: payload.remove,
+      mayChange: (role) => isGrantable(payload.scopes, role),
+    },
+    dependencies,
+  );
 }
 
 /**

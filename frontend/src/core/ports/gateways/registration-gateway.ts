@@ -1,5 +1,8 @@
 import type {
+  CertificateChangeDto,
   EventParticipant,
+  LiveChangesDto,
+  TurnInChangeDto,
   RegistrationWithAttendanceDto,
   RegistrationDto,
   RegistrationForm,
@@ -96,7 +99,14 @@ export interface RegistrationGateway {
   /** The list in the former turn-in roster shape. */
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
   setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
+  /** `GET /events/:eventId/turn-ins/changes?since=`: only the changed rows. */
+  turnInChanges(eventId: string, since?: string): Promise<LiveChangesDto<TurnInChangeDto>>;
   setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;
+  /** `GET /events/:eventId/certificates/changes?since=`: only the changed rows. */
+  certificateChanges(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<CertificateChangeDto>>;
   getMine(eventId: string): Promise<RegistrationWithAttendanceDto | null>;
   listMine(): Promise<RegistrationWithAttendanceDto[]>;
   updateMine(

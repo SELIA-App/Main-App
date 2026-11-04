@@ -15,3 +15,4 @@ export * from "./empty-accounts-gateway";
 export * from "./system-gateway";
 export * from "./schedule-gateway";
 export * from "./team-gateway";
+export * from "./role-accounts-gateway";

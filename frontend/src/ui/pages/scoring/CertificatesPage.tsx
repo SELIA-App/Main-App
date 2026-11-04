@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
@@ -6,10 +6,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { qk } from "@/application/queryKeys";
 import {
+  useCertificateLiveChanges,
   useParticipantRows,
   useSetCertificateFlags,
 } from "@/application/registrations";
-import type { ParticipantRowDto } from "@/core/entities";
+import { PARTICIPATION_ROLE_LABELS, type ParticipantRowDto } from "@/core/entities";
 import type { CertificateUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
@@ -21,11 +22,16 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { LeavingRing } from "@/ui/components/LeavingRing";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
+import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 interface Row {
   p: ParticipantRowDto;
   name: string;
+  role: string;
   grade: number | null;
   city: string;
   school: string;
@@ -42,6 +48,9 @@ interface Row {
 
 interface Filters {
   search?: string;
+  /** Set on the „Не ученици“ tab. */
+  others?: boolean;
+  role?: string;
   categoryId?: string;
   subcategoryId?: string;
   grade?: string;
@@ -62,6 +71,7 @@ function haystack(r: Row): string {
   return [
     r.p.basics.code,
     r.name,
+    r.p.basics.participationRole === "student" ? null : r.role,
     r.grade === null ? null : String(r.grade),
     r.city,
     r.school,
@@ -78,6 +88,7 @@ function matches(r: Row, f: Filters): boolean {
   const yesNo = (v: string | undefined, actual: boolean) =>
     !v || actual === (v === "yes");
   if (f.categoryId && r.categoryId !== f.categoryId) return false;
+  if (f.role && r.p.basics.participationRole !== f.role) return false;
   if (f.subcategoryId && r.subcategoryId !== f.subcategoryId) return false;
   if (f.grade && String(r.grade) !== f.grade) return false;
   if (f.ranking === "top" && !r.top) return false;
@@ -95,6 +106,14 @@ function matches(r: Row, f: Filters): boolean {
 
 /** The category tab that shows every category. */
 const ALL = "__all__";
+/** The tab of the adults who came with the students. */
+const OTHERS = "__others__";
+
+/** The filters that the tab sets, not ones to clear. */
+const TAB_FILTERS: (keyof Filters)[] = ["categoryId", "others"];
+
+/** Columns only competing students have. */
+const STUDENT_COLUMNS = ["grade", "category", "rank"];
 
 const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 
@@ -112,10 +131,12 @@ function fullName(basics: ParticipantRowDto["basics"]): string {
 /**
  * Worklist for the people writing certificates: every competing student with
  * their school, city and rank, plus the two flags they flip while working
- * (certificate written / must be handwritten). Flags, rank and laureate come
- * from the participant list's Certificates group.
+ * (certificate written / must be handwritten). „Не ученици“ lists the other
+ * registrations, except those of the event's team and jury. Flags, rank and
+ * laureate come from the participant list's Certificates group.
  */
 export function CertificatesPage() {
+  const isMobile = useIsMobile();
   const { eventId } = useScopedEvent();
   const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
@@ -134,27 +155,32 @@ export function CertificatesPage() {
     (categories.data ?? []).map((c) => [c.id, c.name]),
   );
   const subcategoryName = new Map(subcategories.map((s) => [s.id, s.name]));
-  const all: Row[] = (participants.data?.participants ?? [])
+  const toRow = (p: ParticipantRowDto): Row => {
+    const { basics } = p;
+    return {
+      p,
+      name: fullName(basics),
+      role: PARTICIPATION_ROLE_LABELS[basics.participationRole],
+      grade: basics.grade,
+      city: basics.settlement ?? basics.school?.settlement ?? "",
+      school: basics.school?.name ?? "",
+      categoryId: basics.categoryId ?? "",
+      category: basics.categoryId
+        ? (categoryName.get(basics.categoryId) ?? "")
+        : "",
+      subcategoryId: basics.subcategoryId,
+      subcategory: basics.subcategoryId
+        ? (subcategoryName.get(basics.subcategoryId) ?? "")
+        : "",
+      rank: p.certificates?.rank ?? null,
+      top: p.certificates?.laureate ?? false,
+      attended: p.certificates?.attended ?? false,
+    };
+  };
+  const list = participants.data?.participants ?? [];
+  const students: Row[] = list
     .filter((p) => p.basics.categoryId)
-    .map((p) => {
-      const { basics } = p;
-      return {
-        p,
-        name: fullName(basics),
-        grade: basics.grade,
-        city: basics.settlement ?? basics.school?.settlement ?? "",
-        school: basics.school?.name ?? "",
-        categoryId: basics.categoryId!,
-        category: categoryName.get(basics.categoryId!) ?? "",
-        subcategoryId: basics.subcategoryId,
-        subcategory: basics.subcategoryId
-          ? (subcategoryName.get(basics.subcategoryId) ?? "")
-          : "",
-        rank: p.certificates?.rank ?? null,
-        top: p.certificates?.laureate ?? false,
-        attended: p.certificates?.attended ?? false,
-      };
-    })
+    .map(toRow)
     // Default order for writing: category, then best rank first.
     .sort(
       (a, b) =>
@@ -162,43 +188,76 @@ export function CertificatesPage() {
         (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
         byBg(a.name, b.name),
     );
+  // Everyone else who registered; the event's team and jury get none.
+  const others: Row[] = list
+    .filter(
+      (p) =>
+        p.basics.participationRole !== "student" && !p.certificates?.teamOrJury,
+    )
+    .map(toRow)
+    .sort((a, b) => byBg(a.role, b.role) || byBg(a.name, b.name));
 
-  const rows = all.filter((r) => matches(r, filters));
-  const tab = filters.categoryId ?? ALL;
-  // Counts follow the category tab.
-  const inTab = filters.categoryId
-    ? all.filter((r) => r.categoryId === filters.categoryId)
-    : all;
+  const tab = filters.others ? OTHERS : (filters.categoryId ?? ALL);
+  // Counts follow the tab.
+  const inTab = filters.others
+    ? others
+    : filters.categoryId
+      ? students.filter((r) => r.categoryId === filters.categoryId)
+      : students;
+  const live = useLiveHighlight();
+  // Changed by another desk while on screen: stays while highlighted.
+  const rows = inTab.filter((r) => live.isKept(r.p.id) || matches(r, filters));
+  useEffect(() => live.setVisible(rows.map((r) => r.p.id)));
+  /** Kept on screen only while highlighted: a ring counts down to its going. */
+  const leavingRing = (r: Row) =>
+    live.isKept(r.p.id) && !matches(r, filters) ? (
+      <LeavingRing startedAt={live.startedAt(r.p.id)} />
+    ) : null;
   const writtenCount = inTab.filter(
     (r) => r.p.certificates?.certificateWritten,
   ).length;
   const handwrittenCount = inTab.filter(
     (r) => r.p.certificates?.handwrittenCertificate,
   ).length;
-  // The category tab is not a filter to clear.
   const hasFilters = Object.entries(filters).some(
-    ([key, value]) => key !== "categoryId" && Boolean(value),
+    ([key, value]) => !TAB_FILTERS.includes(key as keyof Filters) && Boolean(value),
   );
 
   // Filter options come from the people actually on the list, not catalogs.
   const grades = [
-    ...new Set(all.map((r) => r.grade).filter((g) => g !== null)),
+    ...new Set(students.map((r) => r.grade).filter((g) => g !== null)),
   ].sort((a, b) => a - b);
+  const roles = [
+    ...new Set(others.map((r) => r.p.basics.participationRole)),
+  ].map((role) => ({ value: role, label: PARTICIPATION_ROLE_LABELS[role] }));
   const subcategoryOptions = filters.categoryId
     ? subcategories.filter((s) => s.categoryId === filters.categoryId)
     : [];
 
-  function toggle(id: string, input: CertificateUpdate) {
-    setFlags.mutate(
-      { id, input },
-      {
-        onError: (e) =>
-          toast.error(e instanceof Error ? e.message : "Неуспешна промяна"),
-      },
-    );
+  // Rows being saved; what the other desks tick shows within seconds.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const liveStatus = useCertificateLiveChanges(eventId, Boolean(participants.data), {
+    saving,
+    onChanged: live.highlight,
+  });
+
+  async function toggle(id: string, input: CertificateUpdate) {
+    setSaving((prev) => new Set(prev).add(id));
+    try {
+      // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
+      await setFlags.mutateAsync({ id, input });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
-  const columns: ColumnDef<Row>[] = [
+  const allColumns: ColumnDef<Row>[] = [
     {
       id: "code",
       header: "ИД",
@@ -214,12 +273,22 @@ export function CertificatesPage() {
       id: "name",
       header: "ИМЕ",
       accessorFn: (r) => r.name,
-      cell: ({ row }) =>
-        row.original.name ? (
-          <span className="font-medium">{row.original.name}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-1.5">
+          {row.original.name ? (
+            <span className="font-medium">{row.original.name}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          {leavingRing(row.original)}
+        </span>
+      ),
+    },
+    {
+      id: "role",
+      header: "РОЛЯ",
+      size: 160,
+      accessorFn: (r) => r.role,
     },
     {
       id: "grade",
@@ -308,7 +377,7 @@ export function CertificatesPage() {
             aria-label={`Ръкописен сертификат за ${row.original.name}`}
             checked={p.certificates?.handwrittenCertificate ?? false}
             onCheckedChange={(checked) =>
-              toggle(p.id, { handwrittenCertificate: checked === true })
+              void toggle(p.id, { handwrittenCertificate: checked === true })
             }
           />
         );
@@ -327,31 +396,54 @@ export function CertificatesPage() {
             aria-label={`Написан сертификат за ${row.original.name}`}
             checked={p.certificates?.certificateWritten ?? false}
             onCheckedChange={(checked) =>
-              toggle(p.id, { certificateWritten: checked === true })
+              void toggle(p.id, { certificateWritten: checked === true })
             }
           />
         );
       },
     },
   ];
+  const columns = allColumns.filter((column) =>
+    filters.others
+      ? !STUDENT_COLUMNS.includes(column.id!)
+      : column.id !== "role",
+  );
 
   return (
     <div className="space-y-4">
       <PageHeader
         eyebrow="Оценяване"
         title="Сертификати"
-        description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат."
+        // On a phone beside the title; on a computer beside the count.
+        badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
+        description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат. В „Не ученици“ са останалите регистрирани без екипа и журито."
         actions={
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {writtenCount} / {inTab.length} написани
-          </span>
+          <div className="flex items-center gap-2">
+            {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
+              {writtenCount} / {inTab.length} написани
+            </span>
+          </div>
         }
       />
 
       <Tabs
         value={tab}
         onValueChange={(id) =>
-          set({ categoryId: id === ALL ? undefined : id, subcategoryId: undefined })
+          // Each tab keeps only the filters that apply to its people.
+          setFilters((f) => ({
+            search: f.search,
+            attended: f.attended,
+            written: f.written,
+            handwritten: f.handwritten,
+            ...(id === OTHERS
+              ? { others: true, role: f.role }
+              : {
+                  categoryId: id === ALL ? undefined : id,
+                  grade: f.grade,
+                  ranking: f.ranking,
+                }),
+          }))
         }
       >
         <ModuleTabsList>
@@ -361,6 +453,7 @@ export function CertificatesPage() {
               {c.name}
             </ModuleTabsTrigger>
           ))}
+          <ModuleTabsTrigger value={OTHERS}>Не ученици</ModuleTabsTrigger>
         </ModuleTabsList>
       </Tabs>
 
@@ -384,24 +477,36 @@ export function CertificatesPage() {
             }))}
           />
         ) : null}
-        <FilterSelect
-          label="Клас"
-          allLabel="Всички класове"
-          value={filters.grade}
-          onChange={(grade) => set({ grade })}
-          options={grades.map((g) => ({ value: String(g), label: `${g} клас` }))}
-        />
-        <FilterSelect
-          label="Класиране"
-          allLabel="Всяко класиране"
-          value={filters.ranking}
-          onChange={(ranking) => set({ ranking })}
-          options={[
-            { value: "top", label: "Отличени" },
-            { value: "ranked", label: "С класиране" },
-            { value: "unranked", label: "Без класиране" },
-          ]}
-        />
+        {filters.others ? (
+          <FilterSelect
+            label="Роля"
+            allLabel="Всички роли"
+            value={filters.role}
+            onChange={(role) => set({ role })}
+            options={roles}
+          />
+        ) : (
+          <>
+            <FilterSelect
+              label="Клас"
+              allLabel="Всички класове"
+              value={filters.grade}
+              onChange={(grade) => set({ grade })}
+              options={grades.map((g) => ({ value: String(g), label: `${g} клас` }))}
+            />
+            <FilterSelect
+              label="Класиране"
+              allLabel="Всяко класиране"
+              value={filters.ranking}
+              onChange={(ranking) => set({ ranking })}
+              options={[
+                { value: "top", label: "Отличени" },
+                { value: "ranked", label: "С класиране" },
+                { value: "unranked", label: "Без класиране" },
+              ]}
+            />
+          </>
+        )}
         <FilterSelect
           label="Присъствие"
           allLabel="Дошли и недошли"
@@ -466,7 +571,12 @@ export function CertificatesPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setFilters({ categoryId: filters.categoryId })}
+                  onClick={() =>
+                    setFilters({
+                      categoryId: filters.categoryId,
+                      others: filters.others,
+                    })
+                  }
                 >
                   <X /> Изчисти
                 </Button>
@@ -478,10 +588,18 @@ export function CertificatesPage() {
             rows={rows}
             rowKey={(r) => r.p.id}
             rowTint={(r) =>
-              r.p.certificates?.certificateWritten ? "bg-success/10" : ""
+              [
+                r.p.certificates?.certificateWritten ? "bg-success/10" : "",
+                live.isHighlighted(r.p.id) ? "live-highlight-bg" : "",
+              ].join(" ")
             }
+            rowOverlay={(r) => (live.isHighlighted(r.p.id) ? "live-highlight-ring" : "")}
             primaryColumnId="name"
-            emptyLabel="Няма участници по тези филтри."
+            emptyLabel={
+              filters.others
+                ? "Няма регистрирани по тези филтри."
+                : "Няма участници по тези филтри."
+            }
           />
         </>
       )}

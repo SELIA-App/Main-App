@@ -76,6 +76,7 @@ export const qk = {
   account: ["account"] as const,
   accountLinking: ["account", "linking-options"] as const,
   emptyAccounts: ["accounts", "empty"] as const,
+  roleAccounts: ["accounts", "with-roles"] as const,
   hotelCatalog: ["hotels"] as const,
   accommodationParticipants: (eventId: string) =>
     ["events", eventId, "accommodation", "participants"] as const,

@@ -33,6 +33,8 @@ export * from "./entities/substitution";
 export * from "./entities/schedule";
 export * from "./entities/event-team";
 export * from "./entities/sign-in-account";
+export * from "./entities/account-roles";
+export * from "./entities/live-changes";
 
 // Service Ports
 export * from "./ports/services/database-service";

@@ -42,6 +42,24 @@ export const STAFF_MAKING_PERMISSIONS = STAFF_PERMISSIONS.filter(
   (permission) => permission !== "scoring:jury",
 );
 
+/**
+ * Whether someone holding `scopes` may give or take a role carrying
+ * `permission`: one they hold, or a function inside a module they administer
+ * (`scoring:admin` covers `scoring:jury`). `events:delete` and the `service:*`
+ * permissions only their own holders pass on.
+ */
+export function canGrantPermission(
+  scopes: readonly string[],
+  permission: string,
+): boolean {
+  if (scopes.includes(permission)) return true;
+  if (permission === "events:delete" || permission.startsWith("service:")) {
+    return false;
+  }
+  const module = permission.split(":")[0];
+  return scopes.includes(`${module}:admin`);
+}
+
 /** A principal's granted scopes — all `isStaff`/`isJuror` need. */
 interface HasScopes {
   scopes: readonly string[];

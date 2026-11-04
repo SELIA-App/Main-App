@@ -31,6 +31,21 @@ export function createTeamGateway(api: ApiClient): TeamGateway {
       );
       return credentials;
     },
+    async listRoles(eventId) {
+      const { roles } = await unwrap(
+        api.events[":eventId"].team.roles.$get(team(eventId)),
+      );
+      return roles;
+    },
+    async changeRoles(eventId, subject, change) {
+      const { members } = await unwrap(
+        api.events[":eventId"].team[":subject"].roles.$patch({
+          param: { eventId, subject },
+          json: change,
+        }),
+      );
+      return members;
+    },
     async remove(eventId, subject) {
       await unwrap(
         api.events[":eventId"].team[":subject"].$delete({

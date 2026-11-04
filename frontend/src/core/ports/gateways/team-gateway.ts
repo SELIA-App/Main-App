@@ -1,5 +1,6 @@
 import type { NewAccountInput, SignInCredentials } from "../../entities/signInAccount";
-import type { TeamCandidate, TeamMember } from "../../entities/team";
+import type { RoleChange } from "../../entities/account-roles";
+import type { GrantableRole, TeamCandidate, TeamMember } from "../../entities/team";
 
 export interface TeamGateway {
   /** `GET /events/:eventId/team` (`events:admin`, `schedule:admin` or `logistics:admin`). */
@@ -10,6 +11,10 @@ export interface TeamGateway {
   add(eventId: string, subjects: string[]): Promise<TeamMember[]>;
   /** `POST /events/:eventId/team/accounts`, `events:admin`: a new account, put on the team. */
   createAccount(eventId: string, input: NewAccountInput): Promise<SignInCredentials>;
+  /** `GET /events/:eventId/team/roles`, `events:admin`: our roles, which the caller may give. */
+  listRoles(eventId: string): Promise<GrantableRole[]>;
+  /** `PATCH /events/:eventId/team/:subject/roles`, `events:admin`; returns the whole team. */
+  changeRoles(eventId: string, subject: string, change: RoleChange): Promise<TeamMember[]>;
   /** `DELETE /events/:eventId/team/:subject`, `events:admin`. */
   remove(eventId: string, subject: string): Promise<void>;
 }

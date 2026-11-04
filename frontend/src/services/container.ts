@@ -19,6 +19,7 @@ import {
   createScoringResultsGateway,
   createSystemGateway,
   createTeamGateway,
+  createRoleAccountsGateway,
 } from "@/infrastructure/http/gateways";
 import { createInvoiceGateway } from "../infrastructure/http/gateways/invoice-gateway";
 
@@ -49,4 +50,5 @@ export const gateways = {
   schedule: createScheduleGateway(apiClient),
   system: createSystemGateway(apiClient),
   team: createTeamGateway(apiClient),
+  roleAccounts: createRoleAccountsGateway(apiClient),
 };

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { NewAccountInput } from "@/core/entities";
+import type { NewAccountInput, RoleChange } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
@@ -51,6 +51,28 @@ export function useCreateTeamAccount(eventId: string) {
   return useMutation({
     mutationFn: (input: NewAccountInput) => gateways.team.createAccount(eventId, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.team(eventId) }),
+  });
+}
+
+/** Our roles for the role editor, each marked whether the caller may give it. */
+export function useTeamRoles(eventId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...qk.team(eventId ?? ""), "roles"] as const,
+    queryFn: () => gateways.team.listRoles(eventId!),
+    enabled: Boolean(eventId) && enabled,
+  });
+}
+
+export function useChangeTeamMemberRoles(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { subject: string; change: RoleChange }) =>
+      gateways.team.changeRoles(eventId, vars.subject, vars.change),
+    onSuccess: (members) => {
+      qc.setQueryData(qk.team(eventId), members);
+      void qc.invalidateQueries({ queryKey: qk.roleAccounts });
+    },
+    onError: reportTeamError,
   });
 }
 

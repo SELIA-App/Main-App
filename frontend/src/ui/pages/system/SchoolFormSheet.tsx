@@ -7,14 +7,6 @@ import type {
   UpdateSchoolDto,
 } from "@/core/entities";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/ui/components/ui/dialog";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
 import { Textarea } from "@/ui/components/ui/textarea";
@@ -25,9 +17,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/ui/components/ui/sheet";
 import { schoolErrorMessage } from "./schoolErrors";
 
-interface SchoolFormDialogProps {
+interface SchoolFormSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   school?: SchoolDto | null;
@@ -44,13 +44,14 @@ const OWNERSHIP_OPTIONS: { value: SchoolOwnership; label: string }[] = [
   { value: "international_contract", label: "Международен договор" },
 ];
 
-export function SchoolFormDialog({
+/** Adds a school or edits one, in the side panel. */
+export function SchoolFormSheet({
   open,
   onOpenChange,
   school,
   types,
   onSubmit,
-}: SchoolFormDialogProps) {
+}: SchoolFormSheetProps) {
   const isEdit = Boolean(school);
 
   const [instid, setInstid] = useState("");
@@ -150,23 +151,35 @@ export function SchoolFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>
             {isEdit ? "Редакция на училище" : "Добавяне на училище"}
-          </DialogTitle>
-          <DialogDescription>
+          </SheetTitle>
+          <SheetDescription>
             {isEdit
               ? "Актуализирайте данните за училището. Промените са видими в целия справочник."
               : "Въведете информацията за новото училище в общия справочник."}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-1 flex-col gap-4 px-4"
+        >
           {error && (
             <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
               {error}
+            </div>
+          )}
+
+          {school && (
+            <div className="space-y-1.5">
+              <div className="text-sm font-medium">ID</div>
+              <p className="select-all break-all font-mono text-sm text-muted-foreground">
+                {school.id}
+              </p>
             </div>
           )}
 
@@ -347,7 +360,7 @@ export function SchoolFormDialog({
             </div>
           )}
 
-          <DialogFooter className="pt-2">
+          <SheetFooter className="-mx-4 flex-row justify-end gap-2 border-t bg-background">
             <Button
               type="button"
               variant="outline"
@@ -363,9 +376,9 @@ export function SchoolFormDialog({
                   ? "Запази промените"
                   : "Създай училище"}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

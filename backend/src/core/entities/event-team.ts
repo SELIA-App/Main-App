@@ -15,10 +15,19 @@ export type EventTeamMember = z.infer<typeof eventTeamMemberSchema>;
 
 /** One of our Logto roles (a User role carrying a permission of our API resource). */
 export const teamRoleSchema = z.object({
+  /** The Logto role id. */
+  id: z.string(),
   name: z.string(),
   permissions: z.array(z.string()),
 });
 export type TeamRole = z.infer<typeof teamRoleSchema>;
+
+/** One of our roles as the team's role editor offers it to the caller. */
+export const grantableRoleSchema = teamRoleSchema.extend({
+  /** The caller may give and take it (see `canGrantPermission`). */
+  grantable: z.boolean(),
+});
+export type GrantableRole = z.infer<typeof grantableRoleSchema>;
 
 /** A Team member as the pickers and the team page see them. */
 export const teamMemberViewSchema = z.object({

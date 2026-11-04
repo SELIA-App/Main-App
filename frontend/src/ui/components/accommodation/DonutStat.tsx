@@ -7,8 +7,7 @@ export type DonutSlice = {
   color: string;
 };
 
-/** The neutral fill for "not specified" buckets — never a categorical hue. */
-export const UNKNOWN_SLICE_COLOR = "var(--muted-foreground)";
+export { UNKNOWN_SLICE_COLOR } from "@/ui/lib/chartColors";
 
 /**
  * Legacy's small Chart.js doughnut beside a stat card's counts (По пол,

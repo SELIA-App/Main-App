@@ -1691,6 +1691,8 @@ interface ParticipantDirectory {
     listRoles(): Promise<DirectoryRole[]>;
     /** Gives the account one more role; the roles it already has are kept. */
     assignRole(subject: string, roleId: string): Promise<void>;
+    /** Takes one role from the account; its other roles are kept. */
+    removeRole(subject: string, roleId: string): Promise<void>;
     /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
     searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
     /** Every Logto user account, with creation time and whether it holds any user role. */
@@ -4929,6 +4931,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                         laureate: boolean;
                         attended: boolean;
+                        teamOrJury: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
@@ -5072,6 +5075,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         rank: number | null;
                         laureate: boolean;
                         attended: boolean;
+                        teamOrJury: boolean;
                     } | undefined;
                     turnIn?: {
                         turnedInAt: string | null;
@@ -6616,6 +6620,31 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/turn-ins/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    turnedInAt: string | null;
+                    attended: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/registrations/:id/turn-in": {
         $patch: {
             input: {
@@ -6724,6 +6753,32 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/certificates/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
+                    attended: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/registrations/:id/certificate": {
         $patch: {
             input: {
@@ -8279,6 +8334,60 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/registry/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    busId: string | null;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    arrivedAt: string | null;
+                    note: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/boarding/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    busId: string | null;
+                    boardedAt: string | null;
+                    transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/participants/:registrationId/boarding": {
         $post: {
             input: {
@@ -8816,6 +8925,131 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     familyName: string | null;
                     createdAt: string;
                 }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/with-roles": {
+        $get: {
+            input: {};
+            output: {
+                accounts: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/roles": {
+        $get: {
+            input: {};
+            output: {
+                roles: {
+                    id: string;
+                    name: string;
+                    permissions: string[];
+                    grantable: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/search": {
+        $get: {
+            input: {
+                query: {
+                    q: string;
+                };
+            };
+            output: {
+                accounts: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts": {
+        $post: {
+            input: {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                    email: string;
+                    phone: string;
+                };
+            };
+            output: {
+                credentials: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    password: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/accounts/:subject/roles": {
+        $patch: {
+            input: {
+                param: {
+                    subject: string;
+                };
+            } & {
+                json: {
+                    add: {
+                        id: string;
+                        name: string;
+                    }[];
+                    remove: {
+                        id: string;
+                        name: string;
+                    }[];
+                };
+            };
+            output: {
+                account: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                };
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -9603,6 +9837,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     phone: string | null;
                     username: string | null;
                     roles: {
+                        id: string;
                         name: string;
                         permissions: string[];
                     }[];
@@ -9644,6 +9879,69 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/team/roles": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                roles: {
+                    id: string;
+                    name: string;
+                    permissions: string[];
+                    grantable: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/:subject/roles": {
+        $patch: {
+            input: {
+                param: {
+                    eventId: string;
+                    subject: string;
+                };
+            } & {
+                json: {
+                    add: {
+                        id: string;
+                        name: string;
+                    }[];
+                    remove: {
+                        id: string;
+                        name: string;
+                    }[];
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/team": {
         $post: {
             input: {
@@ -9663,6 +9961,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     phone: string | null;
                     username: string | null;
                     roles: {
+                        id: string;
                         name: string;
                         permissions: string[];
                     }[];
