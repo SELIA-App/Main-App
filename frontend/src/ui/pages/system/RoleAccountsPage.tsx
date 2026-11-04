@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useMe } from "@/application/me";
 import {
@@ -70,7 +70,13 @@ export function RoleAccountsPage() {
   const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = all.filter((account) => {
     if (roleId && !account.roles.some((r) => r.id === roleId)) return false;
-    const haystack = [account.name, account.username, account.email, account.phone]
+    const haystack = [
+      account.name,
+      account.username,
+      account.email,
+      account.phone,
+      account.subject,
+    ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -100,7 +106,7 @@ export function RoleAccountsPage() {
         search={{
           value: search,
           onChange: setSearch,
-          placeholder: "Търсене по име, имейл или телефон",
+          placeholder: "Търсене по име, имейл, телефон или Logto ID",
         }}
         onClear={
           hasFilters
@@ -144,19 +150,27 @@ export function RoleAccountsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Име</TableHead>
-                    <TableHead>Имейл / телефон</TableHead>
+                    <TableHead>Имейл</TableHead>
                     <TableHead>Роли</TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="text-right">Действия</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((account) => (
                     <TableRow key={account.subject}>
-                      <TableCell className="font-medium">
-                        {teamMemberName(account)}
+                      <TableCell>
+                        <div className="font-medium">{teamMemberName(account)}</div>
+                        {account.phone ? (
+                          <a
+                            href={`tel:${account.phone}`}
+                            className="text-xs text-muted-foreground hover:underline"
+                          >
+                            {account.phone}
+                          </a>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {contactOf(account) || "—"}
+                        {account.email ?? "—"}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
@@ -166,15 +180,17 @@ export function RoleAccountsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Роли на ${teamMemberName(account)}`}
-                          title="Роли"
-                          onClick={() => setEditing(asPerson(account))}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Детайли за ${teamMemberName(account)}`}
+                            title="Детайли"
+                            onClick={() => setEditing(asPerson(account))}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -236,6 +252,7 @@ export function RoleAccountsPage() {
       <RolesSheet
         person={editing}
         roles={roles}
+        showSubject
         own={editing?.subject === me.data?.subject}
         saving={change.isPending}
         onSave={(roleChange) =>

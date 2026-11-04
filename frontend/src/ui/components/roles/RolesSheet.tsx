@@ -35,6 +35,7 @@ export function RolesSheet({
   onSave,
   onClose,
   notice,
+  showSubject,
 }: {
   person: RolesSheetPerson | null;
   roles: {
@@ -50,6 +51,8 @@ export function RolesSheet({
   onClose: () => void;
   /** A page's own warning about the chosen roles. */
   notice?: (chosen: ReadonlySet<string>) => ReactNode;
+  /** Shows the person's Logto ID under the heading. */
+  showSubject?: boolean;
 }) {
   return (
     <Sheet open={person !== null} onOpenChange={(open) => !open && onClose()}>
@@ -64,6 +67,7 @@ export function RolesSheet({
             onSave={onSave}
             onClose={onClose}
             notice={notice}
+            showSubject={showSubject}
           />
         ) : null}
       </SheetContent>
@@ -79,6 +83,7 @@ function RolesForm({
   onSave,
   onClose,
   notice,
+  showSubject,
 }: Omit<Parameters<typeof RolesSheet>[0], "person"> & { person: RolesSheetPerson }) {
   const initial = useMemo(() => new Set(person.roles.map((r) => r.id)), [person]);
   const [chosen, setChosen] = useState<Set<string>>(initial);
@@ -111,6 +116,12 @@ function RolesForm({
             ? "Собствените си роли не можете да променяте. Помолете друг организатор."
             : "Ролите важат за всички събития, не само за това. Промяната започва да действа, след като човекът излезе от профила си и влезе отново."}
         </SheetDescription>
+        {showSubject ? (
+          <p className="text-xs text-muted-foreground">
+            Logto ID:{" "}
+            <span className="select-all font-mono text-foreground">{person.subject}</span>
+          </p>
+        ) : null}
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-3 px-4">
         {roles.isLoading ? (
