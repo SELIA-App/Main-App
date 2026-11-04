@@ -5,6 +5,8 @@ import type { ScheduleEntry, ScheduleMark } from "../../core";
  * timestamps, not from a diff: `shownAt` (the entry became visible) and
  * `changedAt` (a visible field last changed). Only changes people can see move
  * them, so notes, owners, tasks and edits made while the entry is hidden do not.
+ * Hiding or showing a whole day moves neither: only one entry shown on its own
+ * becomes "ново".
  */
 
 /** A mark is shown for this long after `changedAt`. */
@@ -36,17 +38,29 @@ export function stampsOnShow(now: Date): {
 }
 
 /**
+ * Stamps for an entry shown with its whole day: the marks it had stay. One
+ * never shown before counts as shown from now, without a mark.
+ */
+export function stampsOnDayShow(
+  entry: Pick<ScheduleEntry, "shownAt">,
+  now: Date,
+): { shownAt?: Date } {
+  return entry.shownAt ? {} : { shownAt: now };
+}
+
+/**
  * Stamps for a visible field changing on a currently visible entry: within the
- * grace period both stamps are set again (still "ново"), later only
- * `changedAt` moves (-> "променено").
+ * grace period of a "ново" entry both stamps are set again (still "ново"),
+ * otherwise only `changedAt` moves (-> "променено").
  */
 export function stampsOnVisibleChange(
-  entry: Pick<ScheduleEntry, "shownAt">,
+  entry: Pick<ScheduleEntry, "shownAt" | "changedAt">,
   now: Date,
 ): { shownAt?: Date; changedAt: Date } {
   if (
     !entry.shownAt ||
-    now.getTime() - entry.shownAt.getTime() <= MARK_GRACE_MS
+    (entry.changedAt?.getTime() === entry.shownAt.getTime() &&
+      now.getTime() - entry.shownAt.getTime() <= MARK_GRACE_MS)
   ) {
     return stampsOnShow(now);
   }
