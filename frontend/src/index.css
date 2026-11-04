@@ -1941,13 +1941,15 @@ html body[data-scroll-locked] {
   }
 }
 
-/* LiveRefreshIndicator: a ring emptying until the next refresh… */
+/* LiveRefreshIndicator: a ring emptying clockwise until the next refresh
+   (a negative offset eats the arc from its start)… */
 @keyframes timer-ring {
   from {
-    stroke-dashoffset: 0;
+    stroke-dashoffset: 0px;
   }
+  /* In px on both ends, or the browser cannot interpolate and jumps. */
   to {
-    stroke-dashoffset: var(--ring);
+    stroke-dashoffset: calc(-1px * var(--ring));
   }
 }
 .timer-ring {

@@ -23,6 +23,8 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
         <button
           type="button"
           aria-label="Обновяване на данните"
+          // A glance aid, not a control: kept out of the Tab order.
+          tabIndex={-1}
           onMouseEnter={() => setOpen(true)}
           onMouseLeave={() => setOpen(false)}
           className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted ${failed ? "text-destructive" : "text-primary"}`}
@@ -34,27 +36,8 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
               ))}
             </span>
           ) : (
-            <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden>
-              <circle cx="10" cy="10" r="8" fill="none" stroke="var(--border)" strokeWidth="2.5" />
-              <circle
-                // A new ring per refresh, started as far in as the time already gone.
-                key={updatedAt}
-                cx="10"
-                cy="10"
-                r="8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray={RING}
-                className="timer-ring"
-                style={{
-                  ["--ring" as string]: RING,
-                  animationDuration: `${intervalMs}ms`,
-                  animationDelay: `${updatedAt - Date.now()}ms`,
-                }}
-              />
-            </svg>
+            // A new ring per refresh.
+            <TimerRing key={updatedAt} updatedAt={updatedAt} intervalMs={intervalMs} />
           )}
         </button>
       </PopoverTrigger>
@@ -90,5 +73,35 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * Empties clockwise from the top over `intervalMs`, started as far in as the
+ * time already gone. That point is fixed when the ring mounts: recomputing it
+ * on a re-render (opening the popover) would push a running animation ahead.
+ */
+function TimerRing({ updatedAt, intervalMs }: { updatedAt: number; intervalMs: number }) {
+  const [delay] = useState(() => updatedAt - Date.now());
+  return (
+    <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="var(--border)" strokeWidth="2.5" />
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeDasharray={RING}
+        className="timer-ring"
+        style={{
+          ["--ring" as string]: RING,
+          animationDuration: `${intervalMs}ms`,
+          animationDelay: `${delay}ms`,
+        }}
+      />
+    </svg>
   );
 }

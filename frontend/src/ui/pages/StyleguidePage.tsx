@@ -233,7 +233,7 @@ export function StyleguidePage() {
         <Demo title="Обновяване на живо">
           <div className="flex items-center gap-6" data-demo="live">
             <LiveRefreshIndicator
-              status={{ updatedAt: demoNow - 3_000, fetching: false, failed: false, intervalMs: 10_000 }}
+              status={{ updatedAt: demoNow, fetching: false, failed: false, intervalMs: 10_000 }}
             />
             <LiveRefreshIndicator
               status={{ updatedAt: demoNow, fetching: true, failed: false, intervalMs: 10_000 }}
