@@ -510,8 +510,8 @@ export function useCreateParticipant(eventId: string) {
 }
 
 /**
- * Who others mark aboard and what was paid on the bus, polled while the
- * boarding page is open. Rows in `saving` are left alone; `onChanged` gets
+ * Who others mark aboard, what was paid on the bus and whose registration is
+ * still incomplete, polled while the boarding page is open. Rows in `saving` are left alone; `onChanged` gets
  * the rows another desk changed. A passenger the list does not have, one
  * cancelled since, or one moved to another coach reloads the list instead.
  */
@@ -546,12 +546,14 @@ export function useBoardingLiveChanges(
           !row ||
           saving.has(c.registrationId) ||
           (row.logistics.boardedAt === c.boardedAt &&
-            row.payment.transportOnBusStatus === c.transportOnBusStatus)
+            row.payment.transportOnBusStatus === c.transportOnBusStatus &&
+            row.incomplete === c.incomplete)
         ) {
           continue;
         }
         patchRow(qc, eventId, c.registrationId, (prev) => ({
           ...prev,
+          incomplete: c.incomplete,
           logistics: {
             ...prev.logistics,
             boardedAt: c.boardedAt,
@@ -567,8 +569,8 @@ export function useBoardingLiveChanges(
 }
 
 /**
- * Who others register, mark aboard or not coming, and their notes, polled
- * while the Registry is open. Rows in `saving` are left alone; `onChanged`
+ * Who others register, mark aboard or not coming, their notes and whose
+ * registration is still incomplete, polled while the Registry is open. Rows in `saving` are left alone; `onChanged`
  * gets the rows another desk changed. A participant the list does not have,
  * one cancelled since, or one moved to another coach reloads the list instead.
  */
@@ -605,7 +607,8 @@ export function useRegistryLiveChanges(
           (row.logistics.willAttend === c.willAttend &&
             row.logistics.boardedAt === c.boardedAt &&
             row.logistics.arrivedAt === c.arrivedAt &&
-            row.logistics.note === c.note)
+            row.logistics.note === c.note &&
+            row.incomplete === c.incomplete)
         ) {
           continue;
         }
@@ -617,6 +620,7 @@ export function useRegistryLiveChanges(
           };
           return {
             ...prev,
+            incomplete: c.incomplete,
             logistics: {
               ...prev.logistics,
               ...facts,
