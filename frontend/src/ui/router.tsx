@@ -21,6 +21,7 @@ import { SystemLayout } from "./components/SystemLayout";
 import { GuideLayout, GuideIndexPage, GuideArticlePage } from "./pages/guide/GuidePages";
 import { EventTypesPage } from "./pages/system/EventTypesPage";
 import { EmptyAccountsPage } from "./pages/system/EmptyAccountsPage";
+import { RoleAccountsPage } from "./pages/system/RoleAccountsPage";
 import { SchoolsPage } from "./pages/system/SchoolsPage";
 import { HotelsPage } from "./pages/system/HotelsPage";
 import { HistoryPage } from "./pages/system/HistoryPage";
@@ -381,6 +382,13 @@ const systemHotelsRoute = createRoute({
   getParentRoute: () => systemRoute,
   path: "hotels",
   component: HotelsPage,
+});
+
+// Everyone holding a role of ours, and where the roles are given (ADR 0010).
+const systemUsersRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "users",
+  component: RoleAccountsPage,
 });
 
 const systemEmptyAccountsRoute = createRoute({
@@ -868,6 +876,7 @@ const routeTree = rootRoute.addChildren([
     systemSchoolsRoute,
     systemEventTypesRoute,
     systemHotelsRoute,
+    systemUsersRoute,
     systemEmptyAccountsRoute,
     systemHistoryRoute,
     systemLogtoNotificationsRoute,

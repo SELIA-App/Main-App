@@ -6,6 +6,7 @@ import {
   Hotel,
   Layers,
   MailCheck,
+  UserCog,
   UserX,
 } from "lucide-react";
 import { canAdministerSystem, useMe } from "@/application/me";
@@ -24,6 +25,7 @@ const NAV: {
     | "/system/schools"
     | "/system/event-types"
     | "/system/hotels"
+    | "/system/users"
     | "/system/empty-accounts"
     | "/system/history"
     | "/system/logto-notifications";
@@ -33,6 +35,7 @@ const NAV: {
   { to: "/system/schools", label: "Училища", icon: GraduationCap },
   { to: "/system/event-types", label: "Типове събития", icon: Layers },
   { to: "/system/hotels", label: "Хотели", icon: Hotel },
+  { to: "/system/users", label: "Потребители с роли", icon: UserCog },
   {
     to: "/system/empty-accounts",
     label: "Акаунти без регистрации",
