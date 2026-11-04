@@ -1691,6 +1691,8 @@ interface ParticipantDirectory {
     listRoles(): Promise<DirectoryRole[]>;
     /** Gives the account one more role; the roles it already has are kept. */
     assignRole(subject: string, roleId: string): Promise<void>;
+    /** Takes one role from the account; its other roles are kept. */
+    removeRole(subject: string, roleId: string): Promise<void>;
     /** Accounts whose name, username, e-mail or phone contains `query`, at most `limit`. */
     searchAccounts(query: string, limit: number): Promise<ParticipantProfile[]>;
     /** Every Logto user account, with creation time and whether it holds any user role. */
@@ -9605,6 +9607,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     phone: string | null;
                     username: string | null;
                     roles: {
+                        id: string;
                         name: string;
                         permissions: string[];
                     }[];
@@ -9646,6 +9649,62 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/team/roles": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                roles: {
+                    id: string;
+                    name: string;
+                    permissions: string[];
+                    grantable: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/team/:subject/roles": {
+        $put: {
+            input: {
+                param: {
+                    eventId: string;
+                    subject: string;
+                };
+            } & {
+                json: {
+                    roleIds: string[];
+                };
+            };
+            output: {
+                members: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                    staff: boolean;
+                    escortRole: boolean;
+                    registered: boolean;
+                    ownerOf: number;
+                    escortOf: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/team": {
         $post: {
             input: {
@@ -9665,6 +9724,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     phone: string | null;
                     username: string | null;
                     roles: {
+                        id: string;
                         name: string;
                         permissions: string[];
                     }[];

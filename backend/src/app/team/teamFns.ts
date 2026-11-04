@@ -1,6 +1,7 @@
 import {
   DomainError,
   STAFF_MAKING_PERMISSIONS,
+  canGrantPermission,
   type BusRepository,
   type DirectoryRole,
   type EventRepository,
@@ -11,6 +12,7 @@ import {
   type ScheduleEntryRepository,
   type ScheduleRepository,
   type CreateSignInAccountBody,
+  type GrantableRole,
   type SignInCredentials,
   type TeamCandidate,
   type TeamMemberView,
@@ -42,6 +44,30 @@ export class TeamMemberInUseError extends DomainError {
   readonly status = 409 as const;
   constructor(uses: string[]) {
     super(`Членът не може да бъде махнат от екипа: ${uses.join("; ")}`);
+  }
+}
+
+/** The account to change is not on the event's team. */
+export class TeamMemberNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor() {
+    super("Човекът не е в екипа на събитието");
+  }
+}
+
+/** A role id that is not one of our roles. */
+export class TeamRoleNotFoundError extends DomainError {
+  readonly status = 400 as const;
+  constructor() {
+    super("Ролята не е намерена");
+  }
+}
+
+/** A role the caller may not give or take. */
+export class TeamRoleNotGrantableError extends DomainError {
+  readonly status = 403 as const;
+  constructor(name: string) {
+    super(`Нямате право да давате или отнемате ролята „${name}“`);
   }
 }
 
@@ -168,7 +194,7 @@ export async function listTeamFn(
         email: profile?.email ?? null,
         phone: profile?.phone ?? null,
         username: profile?.username ?? null,
-        roles: held.map(({ name, permissions }) => ({ name, permissions })),
+        roles: held.map(({ id, name, permissions }) => ({ id, name, permissions })),
         staff: held.some((role) => role.permissions.some((p) => STAFF.has(p))),
         escortRole: escortRole ? escortRole.subjects.includes(subject) : false,
         registered: registered.has(subject),
@@ -178,6 +204,71 @@ export async function listTeamFn(
     }),
   );
   return views.sort(byName);
+}
+
+const isGrantable = (scopes: readonly string[], role: Pick<DirectoryRole, "permissions">) =>
+  role.permissions.every((permission) => canGrantPermission(scopes, permission));
+
+/** Our roles, each marked whether the caller may give and take it; by name. */
+export async function listTeamRolesFn(
+  payload: { eventId: string; scopes: readonly string[] },
+  dependencies: Pick<TeamDependencies, "eventRepository" | "participantDirectory">,
+): Promise<GrantableRole[]> {
+  await requireEvent(payload.eventId, dependencies);
+  const roles = await dependencies.participantDirectory.listRoles();
+  return roles
+    .map(({ id, name, permissions }) => ({
+      id,
+      name,
+      permissions,
+      grantable: isGrantable(payload.scopes, { permissions }),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "bg"));
+}
+
+/**
+ * Sets a member's roles of ours to `roleIds`: gives the missing ones and takes
+ * the rest. Every role that changes must be one the caller may give or take;
+ * the roles are the account's, so they apply in every event.
+ */
+export async function setTeamMemberRolesFn(
+  payload: {
+    eventId: string;
+    subject: string;
+    roleIds: string[];
+    scopes: readonly string[];
+  },
+  dependencies: Pick<
+    TeamDependencies,
+    "eventRepository" | "eventTeamRepository"
+  > & {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "listRoles" | "assignRole" | "removeRole"
+    >;
+  },
+): Promise<void> {
+  await requireEvent(payload.eventId, dependencies);
+  if (!(await teamSubjects(payload.eventId, dependencies)).has(payload.subject)) {
+    throw new TeamMemberNotFoundError();
+  }
+  const roles = await dependencies.participantDirectory.listRoles();
+  const wanted = new Set(payload.roleIds);
+  const known = new Set(roles.map((role) => role.id));
+  if ([...wanted].some((id) => !known.has(id))) throw new TeamRoleNotFoundError();
+
+  const changes = roles.filter(
+    (role) => wanted.has(role.id) !== role.subjects.includes(payload.subject),
+  );
+  const refused = changes.find((role) => !isGrantable(payload.scopes, role));
+  if (refused) throw new TeamRoleNotGrantableError(refused.name);
+  for (const role of changes) {
+    if (wanted.has(role.id)) {
+      await dependencies.participantDirectory.assignRole(payload.subject, role.id);
+    } else {
+      await dependencies.participantDirectory.removeRole(payload.subject, role.id);
+    }
+  }
 }
 
 /**

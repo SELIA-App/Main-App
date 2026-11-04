@@ -373,6 +373,25 @@ export function createLogtoParticipantDirectory(
     clearCaches();
   }
 
+  async function removeRole(subject: string, roleId: string): Promise<void> {
+    const token = await config.tokenProvider.getToken();
+    const response = await fetch(
+      `${usersEndpoint}/${encodeURIComponent(subject)}/roles/${encodeURIComponent(roleId)}`,
+      {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${token}` },
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(
+        `Logto Management API error (${response.status}): ${detail}`,
+      );
+    }
+    await response.text();
+    clearCaches();
+  }
+
   async function searchAccounts(
     query: string,
     limit: number,
@@ -548,6 +567,7 @@ export function createLogtoParticipantDirectory(
       return rolesCache.resolve("all", fetchRoles);
     },
     assignRole,
+    removeRole,
     searchAccounts,
     listAccounts(): Promise<DirectoryAccount[]> {
       return accountsCache.resolve("all", fetchAccounts);

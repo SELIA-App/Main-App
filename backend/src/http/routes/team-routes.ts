@@ -5,13 +5,17 @@ import {
   addTeamMembersFn,
   createTeamAccountFn,
   listTeamFn,
+  listTeamRolesFn,
   removeTeamMemberFn,
   searchTeamCandidatesFn,
+  setTeamMemberRolesFn,
 } from "../../app/team/teamFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   addTeamMembersBodySchema,
   createSignInAccountBodySchema,
+  grantableRoleSchema,
+  setTeamMemberRolesBodySchema,
   signInCredentialsSchema,
   teamCandidateSchema,
   teamCandidatesQuerySchema,
@@ -102,6 +106,67 @@ export function teamRoutes(dependencies: ServerDependencies) {
           dependencies,
         );
         return c.json({ candidates });
+      },
+    )
+
+    .get(
+      "/events/:eventId/team/roles",
+      describeRoute({
+        tags: [T],
+        summary: "List the roles a member can be given",
+        description: `Our roles (User roles carrying a permission of this API), sorted by name, each with \`grantable\`: whether the caller may give and take it — every permission of the role is one the caller holds or a function of a module they administer (\`<module>:admin\`); \`events:delete\` and \`service:*\` only their holders pass on. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam],
+        responses: {
+          200: envelope("Roles", "roles", z.array(grantableRoleSchema)),
+          400: errors[400]("Invalid route parameters"),
+          ...authErrors,
+          404: errors[404]("Event"),
+        },
+      }),
+      admin,
+      validateParam(eventParams),
+      async (c) => {
+        const { eventId } = c.req.valid("param");
+        const roles = await listTeamRolesFn(
+          { eventId, scopes: c.get("principal").scopes },
+          dependencies,
+        );
+        return c.json({ roles });
+      },
+    )
+
+    .put(
+      "/events/:eventId/team/:subject/roles",
+      describeRoute({
+        tags: [T],
+        summary: "Set a member's roles",
+        description: `Sets the member's roles of ours in Logto to \`roleIds\`: the missing ones are given, the others taken. The roles belong to the account, so they apply in every event; they take effect at the member's next sign-in. 403 when a role that would change is not \`grantable\` for the caller (see \`GET /events/:eventId/team/roles\`). Returns the whole team. ${adminScope}`,
+        security: bearer,
+        parameters: [eventIdParam, subjectParam],
+        responses: {
+          200: envelope("Team", "members", z.array(teamMemberViewSchema)),
+          400: errors[400]("Invalid body, or a role is not one of ours"),
+          ...authErrors,
+          404: errors[404]("Event, or the account is not on its team"),
+        },
+      }),
+      admin,
+      validateParam(memberParams),
+      validateJson(setTeamMemberRolesBodySchema, "Невалидни роли"),
+      async (c) => {
+        const { eventId, subject } = c.req.valid("param");
+        await setTeamMemberRolesFn(
+          {
+            eventId,
+            subject,
+            roleIds: c.req.valid("json").roleIds,
+            scopes: c.get("principal").scopes,
+          },
+          dependencies,
+        );
+        const members = await listTeamFn({ eventId }, dependencies);
+        return c.json({ members });
       },
     )
 

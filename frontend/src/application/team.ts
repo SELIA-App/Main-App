@@ -54,6 +54,25 @@ export function useCreateTeamAccount(eventId: string) {
   });
 }
 
+/** Our roles for the role editor, each marked whether the caller may give it. */
+export function useTeamRoles(eventId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...qk.team(eventId ?? ""), "roles"] as const,
+    queryFn: () => gateways.team.listRoles(eventId!),
+    enabled: Boolean(eventId) && enabled,
+  });
+}
+
+export function useSetTeamMemberRoles(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { subject: string; roleIds: string[] }) =>
+      gateways.team.setRoles(eventId, vars.subject, vars.roleIds),
+    onSuccess: (members) => qc.setQueryData(qk.team(eventId), members),
+    onError: reportTeamError,
+  });
+}
+
 export function useRemoveTeamMember(eventId: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -220,6 +220,10 @@ describe("Logto participant directory roles", () => {
         posted.push({ url, body: JSON.parse(String(init.body)) });
         return new Response(null, { status: 201 });
       }
+      if (init?.method === "DELETE") {
+        posted.push({ url, body: "DELETE" });
+        return new Response(null, { status: 204 });
+      }
       const path = new URL(url).pathname;
       if (path === "/api/roles") {
         return Response.json([
@@ -273,6 +277,15 @@ describe("Logto participant directory roles", () => {
     await directory().assignRole("u2", "r1");
     expect(posted).toEqual([
       { url: "https://logto.example.com/api/users/u2/roles", body: { roleIds: ["r1"] } },
+    ]);
+  });
+
+  test("takes a role by id", async () => {
+    const posted: { url: string; body: unknown }[] = [];
+    serve(posted);
+    await directory().removeRole("u2", "r1");
+    expect(posted).toEqual([
+      { url: "https://logto.example.com/api/users/u2/roles/r1", body: "DELETE" },
     ]);
   });
 });

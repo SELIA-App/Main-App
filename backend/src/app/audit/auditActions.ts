@@ -112,6 +112,11 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "events",
     object: param("account", "subject"),
   },
+  // The roles it got are in the body.
+  "PUT /events/:eventId/team/:subject/roles": {
+    module: "events",
+    object: param("account", "subject"),
+  },
   "POST /events/:eventId/categories": {
     module: "events",
     object: bodyName("name"),
