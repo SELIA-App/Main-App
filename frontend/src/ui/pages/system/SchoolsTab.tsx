@@ -36,7 +36,7 @@ import {
   TableRow,
 } from "@/ui/components/ui/table";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
-import { SchoolFormDialog } from "./SchoolFormDialog";
+import { SchoolFormSheet } from "./SchoolFormSheet";
 import { schoolErrorMessage } from "./schoolErrors";
 import type { SchoolOperationStatus } from "@/core/entities";
 
@@ -463,7 +463,7 @@ export function SchoolsTab() {
         )}
       </div>
 
-      <SchoolFormDialog
+      <SchoolFormSheet
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         school={editingSchool}
