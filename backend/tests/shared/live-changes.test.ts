@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   OVERLAP_MS,
   listBoardingChangesFn,
+  listCertificateChangesFn,
   listTurnInChangesFn,
 } from "../../src/app/shared/liveChangesFns";
 
@@ -84,5 +85,29 @@ describe("listBoardingChangesFn", () => {
       deps,
     );
     expect(changes.map((c) => c.registrationId)).toEqual(["r1"]);
+  });
+});
+
+describe("listCertificateChangesFn", () => {
+  const deps = {
+    registrationRepository: {
+      listByEvent: async () => [
+        registration("r1", at(0), { certificateWritten: true, handwrittenCertificate: false }),
+        registration("r2", at(30), { certificateWritten: false, handwrittenCertificate: true }),
+      ],
+    },
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        [{ registrationId: "r1", arrivedAt: at(31), updatedAt: at(31) }] as never,
+    },
+  };
+
+  test("a new flag or a new arrival counts", async () => {
+    const since = new Date(at(20).getTime() + OVERLAP_MS);
+    const { changes } = await listCertificateChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
+    expect(changes).toEqual([
+      { registrationId: "r1", active: true, certificateWritten: true, handwrittenCertificate: false, attended: true },
+      { registrationId: "r2", active: true, certificateWritten: false, handwrittenCertificate: true, attended: false },
+    ]);
   });
 });

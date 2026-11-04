@@ -2,6 +2,7 @@ import type {
   BoardingChanges,
   BusAssignmentRepository,
   BusRepository,
+  CertificateChanges,
   ParticipantLogisticsRepository,
   ParticipantPaymentRepository,
   Principal,
@@ -12,7 +13,8 @@ import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 
 /**
  * The rows a desk polls for instead of reloading the participant list (the
- * Turn-in and boarding desks, mostly phones on a poor connection): only what
+ * Turn-in, boarding and certificates desks, mostly phones on a poor
+ * connection): only what
  * others change while it works, only for rows changed since `since`.
  *
  * A write stamps `updatedAt` just before it commits, so a row may become
@@ -48,6 +50,40 @@ export async function listTurnInChangesFn(
         registrationId: registration.id,
         active: isActive(registration.status),
         turnedInAt: registration.turnedInAt,
+      })),
+  };
+}
+
+/**
+ * Certificate flags of the event's registrations, and whether each came (the
+ * Registry's arrival), changed since `since`. Rank and laureate are left out:
+ * they come from the scores, and the list brings them when it loads.
+ */
+export async function listCertificateChangesFn(
+  payload: { eventId: string; since?: Date; now: Date },
+  dependencies: {
+    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
+    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
+  },
+): Promise<CertificateChanges> {
+  const changed = changedSince(payload.since);
+  const [registrations, logistics] = await Promise.all([
+    dependencies.registrationRepository.listByEvent(payload.eventId),
+    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
+  ]);
+  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
+  return {
+    cursor: payload.now,
+    changes: registrations
+      .filter((registration) =>
+        changed(registration.updatedAt, logisticsOf.get(registration.id)?.updatedAt),
+      )
+      .map((registration) => ({
+        registrationId: registration.id,
+        active: isActive(registration.status),
+        certificateWritten: registration.certificateWritten,
+        handwrittenCertificate: registration.handwrittenCertificate,
+        attended: logisticsOf.get(registration.id)?.arrivedAt != null,
       })),
   };
 }

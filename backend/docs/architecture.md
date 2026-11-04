@@ -562,15 +562,17 @@ role whose only permission is `logistics:boarding` („Придружител а
 escorts who lack it (without it, 409 naming them). The coach list
 (`GET /events/:eventId/buses`) names each coach's `escorts`.
 
-**Live changes on the desks.** The turn-in and boarding desks run mostly on
-phones over a poor connection, so after loading the participant list once they
+**Live changes on the desks.** The turn-in, boarding and certificates desks
+run mostly on phones over a poor connection, so after loading the participant list once they
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
 `GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`; the turn-in
 permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
 `boardedAt`, `transportOnBusStatus`; `logistics:boarding|admin`, an escort only
-for their coach). `since` is the previous answer's `cursor` (the server's time);
+for their coach) and `GET /events/:eventId/certificates/changes`
+(`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
+`scoring:certificates|admin`; rank and laureate come only with the list). `since` is the previous answer's `cursor` (the server's time);
 rows whose registration, boarding, payment or coach row was stamped after
 `since` less a 10 s overlap come back (every row without `since`), and a client
 applies them idempotently. A row the list does not have, one cancelled since or

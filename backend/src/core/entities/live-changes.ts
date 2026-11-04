@@ -25,6 +25,22 @@ export const turnInChangesSchema = z.object({
 });
 export type TurnInChanges = z.infer<typeof turnInChangesSchema>;
 
+/** One registration's certificate flags and whether they came (the Registry). */
+export const certificateChangeSchema = z.object({
+  registrationId: z.uuid(),
+  active: z.boolean(),
+  certificateWritten: z.boolean(),
+  handwrittenCertificate: z.boolean(),
+  attended: z.boolean(),
+});
+export type CertificateChange = z.infer<typeof certificateChangeSchema>;
+
+export const certificateChangesSchema = z.object({
+  cursor: z.date(),
+  changes: z.array(certificateChangeSchema),
+});
+export type CertificateChanges = z.infer<typeof certificateChangesSchema>;
+
 /** One passenger's boarding and transport paid on the bus, with their coach. */
 export const boardingChangeSchema = z.object({
   registrationId: z.uuid(),

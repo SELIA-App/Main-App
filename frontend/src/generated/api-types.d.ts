@@ -6752,6 +6752,32 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/certificates/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    certificateWritten: boolean;
+                    handwrittenCertificate: boolean;
+                    attended: boolean;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/registrations/:id/certificate": {
         $patch: {
             input: {
