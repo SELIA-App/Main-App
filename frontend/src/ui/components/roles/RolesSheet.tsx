@@ -35,7 +35,6 @@ export function RolesSheet({
   onSave,
   onClose,
   notice,
-  showSubject,
 }: {
   person: RolesSheetPerson | null;
   roles: {
@@ -51,8 +50,6 @@ export function RolesSheet({
   onClose: () => void;
   /** A page's own warning about the chosen roles. */
   notice?: (chosen: ReadonlySet<string>) => ReactNode;
-  /** Shows the person's Logto ID under the heading. */
-  showSubject?: boolean;
 }) {
   return (
     <Sheet open={person !== null} onOpenChange={(open) => !open && onClose()}>
@@ -67,7 +64,6 @@ export function RolesSheet({
             onSave={onSave}
             onClose={onClose}
             notice={notice}
-            showSubject={showSubject}
           />
         ) : null}
       </SheetContent>
@@ -83,7 +79,6 @@ function RolesForm({
   onSave,
   onClose,
   notice,
-  showSubject,
 }: Omit<Parameters<typeof RolesSheet>[0], "person"> & { person: RolesSheetPerson }) {
   const initial = useMemo(() => new Set(person.roles.map((r) => r.id)), [person]);
   const [chosen, setChosen] = useState<Set<string>>(initial);
@@ -116,60 +111,16 @@ function RolesForm({
             ? "Собствените си роли не можете да променяте. Помолете друг организатор."
             : "Ролите важат за всички събития, не само за това. Промяната започва да действа, след като човекът излезе от профила си и влезе отново."}
         </SheetDescription>
-        {showSubject ? (
-          <p className="text-xs text-muted-foreground">
-            Logto ID:{" "}
-            <span className="select-all font-mono text-foreground">{person.subject}</span>
-          </p>
-        ) : null}
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-3 px-4">
-        {roles.isLoading ? (
-          <Skeleton className="h-48 w-full" />
-        ) : roles.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            Ролите не могат да се заредят.{" "}
-            <button type="button" className="underline" onClick={() => void roles.refetch()}>
-              Опитай отново
-            </button>
-          </p>
-        ) : (
-          <ul className="space-y-1">
-            {shown.map((role) => {
-              const editable = role.grantable && !own;
-              const { accent, several } = roleAccent(role);
-              return (
-                <li key={role.id}>
-                  <label
-                    className={`flex min-h-11 items-start gap-2 rounded-md px-1 py-1.5 text-sm ${editable ? "cursor-pointer" : "opacity-60"}`}
-                  >
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={chosen.has(role.id)}
-                      disabled={!editable || saving}
-                      onCheckedChange={(checked) => toggle(role.id, checked === true)}
-                    />
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <span
-                          data-accent={accent}
-                          aria-hidden
-                          className={`size-2.5 shrink-0 rounded-full ${several ? "bg-primary" : "bg-primary/60"}`}
-                        />
-                        {role.name}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {role.grantable
-                          ? role.permissions.join(", ")
-                          : "Нямате право да променяте тази роля"}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <RoleChecklist
+          roles={roles}
+          shown={shown}
+          chosen={chosen}
+          readOnly={own}
+          saving={saving}
+          onToggle={toggle}
+        />
         {notice?.(chosen)}
       </div>
       <SheetFooter className="flex-row justify-end gap-2 border-t bg-background">
@@ -200,5 +151,76 @@ function RolesForm({
         }}
       />
     </>
+  );
+}
+
+/**
+ * Our roles as checkboxes, each with its permissions. A role the caller may
+ * not change stays greyed out.
+ */
+export function RoleChecklist({
+  roles,
+  shown,
+  chosen,
+  readOnly,
+  saving,
+  onToggle,
+}: {
+  roles: { isLoading: boolean; isError: boolean; refetch: () => unknown };
+  /** The roles to list. */
+  shown: GrantableRole[];
+  chosen: ReadonlySet<string>;
+  /** None may be changed: one's own account. */
+  readOnly: boolean;
+  saving: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  if (roles.isLoading) return <Skeleton className="h-48 w-full" />;
+  if (roles.isError) {
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        Ролите не могат да се заредят.{" "}
+        <button type="button" className="underline" onClick={() => void roles.refetch()}>
+          Опитай отново
+        </button>
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-1">
+      {shown.map((role) => {
+        const editable = role.grantable && !readOnly;
+        const { accent, several } = roleAccent(role);
+        return (
+          <li key={role.id}>
+            <label
+              className={`flex min-h-11 items-start gap-2 rounded-md px-1 py-1.5 text-sm ${editable ? "cursor-pointer" : "opacity-60"}`}
+            >
+              <Checkbox
+                className="mt-0.5"
+                checked={chosen.has(role.id)}
+                disabled={!editable || saving}
+                onCheckedChange={(checked) => onToggle(role.id, checked === true)}
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span
+                    data-accent={accent}
+                    aria-hidden
+                    className={`size-2.5 shrink-0 rounded-full ${several ? "bg-primary" : "bg-primary/60"}`}
+                  />
+                  {role.name}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {role.grantable
+                    ? role.permissions.join(", ")
+                    : "Нямате право да променяте тази роля"}
+                </span>
+              </span>
+            </label>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

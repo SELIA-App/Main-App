@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useMe } from "@/application/me";
 import {
   useAllRoles,
   useChangeAccountRoles,
   useCreateRoleAccount,
+  useRenameAccount,
   useRoleAccountSearch,
   useRoleAccounts,
 } from "@/application/roleAccounts";
@@ -16,7 +17,11 @@ import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
 import { RoleBadge } from "@/ui/components/roles/RoleBadge";
-import { RolesSheet, type RolesSheetPerson } from "@/ui/components/roles/RolesSheet";
+import {
+  AccountSheet,
+  type AccountEdit,
+  type AccountSheetMode,
+} from "@/ui/components/roles/AccountSheet";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -40,10 +45,20 @@ import {
 const contactOf = (person: { email: string | null; phone: string | null }) =>
   [person.email, person.phone].filter(Boolean).join(" · ");
 
-const asPerson = (account: RoleHolder): RolesSheetPerson => ({
-  subject: account.subject,
-  name: teamMemberName(account),
-  roles: account.roles,
+/** An account known only by what a lookup returned, with no role yet. */
+const roleless = (account: {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  givenName?: string | null;
+  familyName?: string | null;
+}): RoleHolder => ({
+  givenName: null,
+  familyName: null,
+  username: null,
+  roles: [],
+  ...account,
 });
 
 /**
@@ -56,15 +71,19 @@ export function RoleAccountsPage() {
   const accounts = useRoleAccounts();
   const roles = useAllRoles();
   const change = useChangeAccountRoles();
+  const rename = useRenameAccount();
   const createAccount = useCreateRoleAccount();
   const [search, setSearch] = useState("");
   const [roleId, setRoleId] = useState<string | undefined>();
-  const [editing, setEditing] = useState<RolesSheetPerson | null>(null);
+  /** The account in the side panel, to look at or to change. */
+  const [opened, setOpened] = useState<{ account: RoleHolder; mode: AccountSheetMode } | null>(
+    null,
+  );
   const [adding, setAdding] = useState(false);
   /** The new account's form, started from what the search was; null when closed. */
   const [creating, setCreating] = useState<string | null>(null);
   /** The account just made, whose roles open once its password is handed over. */
-  const [created, setCreated] = useState<RolesSheetPerson | null>(null);
+  const [created, setCreated] = useState<RoleHolder | null>(null);
 
   const all = accounts.data ?? [];
   const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -83,10 +102,21 @@ export function RoleAccountsPage() {
     return tokens.every((token) => haystack.includes(token));
   });
   const hasFilters = Boolean(search || roleId);
+  const show = (account: RoleHolder, mode: AccountSheetMode) => setOpened({ account, mode });
   // Someone who has no role is not on the list: open them with none.
-  const open = (subject: string, fallback: RolesSheetPerson) => {
-    const listed = all.find((a) => a.subject === subject);
-    setEditing(listed ? asPerson(listed) : fallback);
+  const open = (fallback: RoleHolder) =>
+    show(all.find((a) => a.subject === fallback.subject) ?? fallback, "edit");
+  const save = async ({ names, roles: roleChange }: AccountEdit) => {
+    if (!opened) return;
+    const { subject } = opened.account;
+    try {
+      if (names) await rename.mutateAsync({ subject, names });
+      if (roleChange) await change.mutateAsync({ subject, change: roleChange });
+    } catch {
+      return; // each mutation shows its own error
+    }
+    toast.success("Профилът е запазен");
+    setOpened(null);
   };
 
   return (
@@ -186,9 +216,18 @@ export function RoleAccountsPage() {
                             size="icon"
                             aria-label={`Детайли за ${teamMemberName(account)}`}
                             title="Детайли"
-                            onClick={() => setEditing(asPerson(account))}
+                            onClick={() => show(account, "view")}
                           >
                             <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Редакция на ${teamMemberName(account)}`}
+                            title="Редактирай"
+                            onClick={() => show(account, "edit")}
+                          >
+                            <Pencil className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
@@ -206,7 +245,7 @@ export function RoleAccountsPage() {
           onClose={() => setAdding(false)}
           onPick={(account) => {
             setAdding(false);
-            setEditing(asPerson(account));
+            open(account);
           }}
           onCreateAccount={(text) => {
             setAdding(false);
@@ -221,7 +260,7 @@ export function RoleAccountsPage() {
           setCreating(null);
           // Once the password is handed over, give the new account its roles.
           if (created) {
-            setEditing(created);
+            show(created, "edit");
             setCreated(null);
           }
         }}
@@ -230,44 +269,35 @@ export function RoleAccountsPage() {
         initial={accountDraftFrom(creating ?? "")}
         create={async (input) => {
           const credentials = await createAccount.mutateAsync(input);
-          setCreated({
-            subject: credentials.subject,
-            name: credentials.name ?? credentials.email ?? credentials.subject,
-            roles: [],
-          });
+          setCreated(
+            roleless({
+              subject: credentials.subject,
+              name: credentials.name,
+              email: credentials.email,
+              phone: input.phone,
+              givenName: input.givenName,
+              familyName: input.familyName,
+            }),
+          );
           return credentials;
         }}
         existingAction={(account) => ({
           label: "Избери него",
           run: () => {
             setCreating(null);
-            open(account.subject, {
-              subject: account.subject,
-              name: teamMemberName({ ...account, username: null }),
-              roles: [],
-            });
+            open(roleless(account));
           },
         })}
       />
-      <RolesSheet
-        person={editing}
+      <AccountSheet
+        account={opened?.account ?? null}
+        mode={opened?.mode ?? "view"}
+        onModeChange={(mode) => setOpened((prev) => prev && { ...prev, mode })}
         roles={roles}
-        showSubject
-        own={editing?.subject === me.data?.subject}
-        saving={change.isPending}
-        onSave={(roleChange) =>
-          editing &&
-          change.mutate(
-            { subject: editing.subject, change: roleChange },
-            {
-              onSuccess: () => {
-                toast.success("Ролите са запазени");
-                setEditing(null);
-              },
-            },
-          )
-        }
-        onClose={() => setEditing(null)}
+        own={opened?.account.subject === me.data?.subject}
+        saving={rename.isPending || change.isPending}
+        onSave={(edit) => void save(edit)}
+        onClose={() => setOpened(null)}
       />
     </div>
   );
