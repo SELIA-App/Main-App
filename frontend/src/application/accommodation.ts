@@ -28,7 +28,7 @@ import type {
 } from "@/core/ports";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
-import { useLiveChanges } from "./liveChanges";
+import { useLiveChanges, type LiveChangeOptions } from "./liveChanges";
 import { useMe } from "./me";
 import {
   canManageAccommodation,
@@ -494,10 +494,15 @@ export function useCreateParticipant(eventId: string) {
 
 /**
  * Who others mark aboard and what was paid on the bus, polled while the
- * boarding page is open. A passenger the list does not have, one cancelled
- * since, or one moved to another coach reloads the list instead.
+ * boarding page is open. Rows in `saving` are left alone; `onChanged` gets
+ * the rows another desk changed. A passenger the list does not have, one
+ * cancelled since, or one moved to another coach reloads the list instead.
  */
-export function useBoardingLiveChanges(eventId: string, enabled: boolean) {
+export function useBoardingLiveChanges(
+  eventId: string,
+  enabled: boolean,
+  { saving, onChanged }: LiveChangeOptions,
+) {
   const qc = useQueryClient();
   const key = qk.accommodationParticipants(eventId);
   useLiveChanges<BoardingChangeDto>({
@@ -517,10 +522,12 @@ export function useBoardingLiveChanges(eventId: string, enabled: boolean) {
         void qc.invalidateQueries({ queryKey: key, exact: true });
         return;
       }
+      const changed: string[] = [];
       for (const c of changes) {
         const row = byId.get(c.registrationId);
         if (
           !row ||
+          saving.has(c.registrationId) ||
           (row.logistics.boardedAt === c.boardedAt &&
             row.payment.transportOnBusStatus === c.transportOnBusStatus)
         ) {
@@ -535,7 +542,9 @@ export function useBoardingLiveChanges(eventId: string, enabled: boolean) {
           },
           payment: { ...prev.payment, transportOnBusStatus: c.transportOnBusStatus },
         }));
+        changed.push(c.registrationId);
       }
+      if (changed.length > 0) onChanged?.(changed);
     },
   });
 }

@@ -37,6 +37,7 @@ import {
 } from "@/ui/components/ui/tooltip";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { downloadCsv, toCsv } from "@/ui/lib/csv";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
 import { parseReplacementFromNote } from "@/ui/lib/participantReplacement";
@@ -49,7 +50,7 @@ import {
   Phone,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NOT_ASSIGNED_MESSAGE, useCoachScope } from "./useCoachScope";
 
 interface BusGroupSection {
@@ -90,8 +91,6 @@ const bgCollator = new Intl.Collator("bg");
 export function BoardingPage() {
   const { eventId } = useOperationalEvent();
   const view = useOperationalParticipants(eventId);
-  // Who the other escorts mark shows within seconds, without reloading the list.
-  useBoardingLiveChanges(eventId, Boolean(view.data));
   const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const setBoarding = useSetBoarding(eventId);
   const me = useMe();
@@ -155,10 +154,21 @@ export function BoardingPage() {
     () => (view.data?.participants ?? []).filter((p) => p.bus !== null),
     [view.data],
   );
-  const activeRows = useMemo(
-    () => applyFilters(onCoach, filters, { substitutionByReplacementId }),
+  const live = useLiveHighlight();
+  const matching = useMemo(
+    () => new Set(applyFilters(onCoach, filters, { substitutionByReplacementId })),
     [onCoach, filters, substitutionByReplacementId],
   );
+  // A row another escort changed while on screen stays while highlighted.
+  const activeRows = onCoach.filter(
+    (p) => live.isKept(p.registration.id) || matching.has(p),
+  );
+  // Who the other escorts mark shows within seconds, without reloading the list.
+  useBoardingLiveChanges(eventId, Boolean(view.data), {
+    saving: pendingRowIds,
+    onChanged: live.highlight,
+  });
+  useEffect(() => live.setVisible(activeRows.map((p) => p.registration.id)));
 
   // Grouped structure for table sections constructed from active rows
   const groupedSections = useMemo<BusGroupSection[]>(() => {
@@ -638,7 +648,7 @@ export function BoardingPage() {
                     return (
                       <article
                         key={row.regId}
-                        className={`space-y-3 rounded-lg border border-border p-3 ${row.tone}`}
+                        className={`space-y-3 rounded-lg border border-border p-3 ${row.tone} ${live.isHighlighted(row.regId) ? "live-highlight" : ""}`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           {nameBlock(p, row)}
@@ -748,7 +758,7 @@ export function BoardingPage() {
                             key={row.regId}
                             style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
                             className={`group transition-colors ${tableRowTone(row)} ${row.isLeader ? "font-medium" : ""
-                              }`}
+                              } ${live.isHighlighted(row.regId) ? "live-highlight" : ""}`}
                           >
                             {/* 1. СТАТУС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">

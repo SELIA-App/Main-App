@@ -2,6 +2,14 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type { LiveChangesDto } from "@/core/entities";
 
+/** What a desk's page tells the poll about itself. */
+export interface LiveChangeOptions {
+  /** Rows the desk is saving itself: their own answer is on its way. */
+  saving: ReadonlySet<string>;
+  /** The rows whose state another desk changed, after they are applied. */
+  onChanged?: (registrationIds: string[]) => void;
+}
+
 /** How often a desk asks what others changed, while its page is visible. */
 export const LIVE_POLL_MS = 10_000;
 

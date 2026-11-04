@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TurnInChangeDto, TurnInParticipantDto } from "@/core/entities";
 import { gateways } from "@/services/container";
-import { useLiveChanges } from "./liveChanges";
+import { useLiveChanges, type LiveChangeOptions } from "./liveChanges";
 import { qk } from "./queryKeys";
 
 export function useTurnInParticipants(
@@ -17,14 +17,14 @@ export function useTurnInParticipants(
 
 /**
  * What other desks mark, polled while the page is open. Rows in `saving` are
- * left alone: the desk's own click shows already and its answer follows. A
- * registration the list does not have yet, or one cancelled since, reloads the
- * list instead.
+ * left alone: the desk's own click shows already and its answer follows.
+ * `onChanged` gets the rows whose state another desk changed. A registration
+ * the list does not have yet, or one cancelled since, reloads the list instead.
  */
 export function useTurnInLiveChanges(
   eventId: string,
   enabled: boolean,
-  saving: ReadonlySet<string>,
+  { saving, onChanged }: LiveChangeOptions,
 ) {
   const queryClient = useQueryClient();
   const key = qk.turnIns(eventId);
@@ -45,11 +45,10 @@ export function useTurnInLiveChanges(
           .filter((c) => c.active && !saving.has(c.registrationId))
           .map((c) => [c.registrationId, c.turnedInAt]),
       );
-      if (
-        ![...turnedInAt].some(([id, at]) => byId.get(id)?.turnedInAt !== at)
-      ) {
-        return;
-      }
+      const changed = [...turnedInAt]
+        .filter(([id, at]) => byId.get(id)?.turnedInAt !== at)
+        .map(([id]) => id);
+      if (changed.length === 0) return;
       queryClient.setQueryData<TurnInParticipantDto[]>(key, (prev) =>
         prev?.map((row) =>
           turnedInAt.has(row.registrationId)
@@ -57,6 +56,7 @@ export function useTurnInLiveChanges(
             : row,
         ),
       );
+      onChanged?.(changed);
     },
   });
 }

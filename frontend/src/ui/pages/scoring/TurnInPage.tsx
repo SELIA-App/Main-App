@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 interface Row {
@@ -111,7 +112,10 @@ export function TurnInPage() {
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
+  const live = useLiveHighlight();
   const rows = inCategory.filter((r) => {
+    // Changed by another desk while on screen: stays while highlighted.
+    if (live.isKept(r.p.registrationId)) return true;
     if (filters.turnedIn === "unarrived") {
       if (r.p.turnedInAt === null || r.p.attended) return false;
     } else if (
@@ -136,7 +140,11 @@ export function TurnInPage() {
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const isSaving = (r: Row) => saving.has(r.p.registrationId);
   // What the other desks mark shows within seconds, without reloading the list.
-  useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), saving);
+  useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), {
+    saving,
+    onChanged: live.highlight,
+  });
+  useEffect(() => live.setVisible(rows.map((r) => r.p.registrationId)));
 
   async function toggle(r: Row, turnedIn: boolean) {
     const id = r.p.registrationId;
@@ -398,6 +406,7 @@ export function TurnInPage() {
               rows={rows}
               showCategory={!categoryId}
               isSaving={isSaving}
+              isHighlighted={(r) => live.isHighlighted(r.p.registrationId)}
               onToggle={(r, turnedIn) => void toggle(r, turnedIn)}
             />
           ) : (
@@ -405,7 +414,12 @@ export function TurnInPage() {
               columns={columns}
               rows={rows}
               rowKey={(r) => r.p.registrationId}
-              rowTint={(r) => (r.p.turnedInAt !== null ? "bg-success/10" : "")}
+              rowTint={(r) =>
+              [
+                r.p.turnedInAt !== null ? "bg-success/10" : "",
+                live.isHighlighted(r.p.registrationId) ? "live-highlight" : "",
+              ].join(" ")
+            }
               primaryColumnId="name"
               emptyLabel="Няма участници по тези филтри."
             />
@@ -421,12 +435,15 @@ function TurnInCards({
   rows,
   showCategory,
   isSaving,
+  isHighlighted,
   onToggle,
 }: {
   rows: Row[];
   /** On the „Всички“ tab; within a category only its subcategory is shown. */
   showCategory: boolean;
   isSaving: (r: Row) => boolean;
+  /** Changed by another desk a moment ago. */
+  isHighlighted: (r: Row) => boolean;
   onToggle: (r: Row, turnedIn: boolean) => void;
 }) {
   if (rows.length === 0) {
@@ -447,7 +464,7 @@ function TurnInCards({
         return (
           <li
             key={r.p.registrationId}
-            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${turnedIn ? "bg-success/10" : ""}`}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${turnedIn ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

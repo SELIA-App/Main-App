@@ -574,7 +574,10 @@ for their coach). `since` is the previous answer's `cursor` (the server's time);
 rows whose registration, boarding, payment or coach row was stamped after
 `since` less a 10 s overlap come back (every row without `since`), and a client
 applies them idempotently. A row the list does not have, one cancelled since or
-one on another coach makes the client reload the list instead. A coach
+one on another coach makes the client reload the list instead. A row another
+desk changed is highlighted for 5 s (`useLiveHighlight`); one that was on
+screen stays there while highlighted even if it no longer matches the page's
+filters, then the filters apply; one that newly matches shows at once. A coach
 assignment that is deleted leaves no stamp, so that shows only on reload. See
 `docs/logto-setup.md` for the permission table.
 
