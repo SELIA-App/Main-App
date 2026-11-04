@@ -120,6 +120,8 @@ function EntryCard({
         "rounded-xl border bg-card p-4",
         overlapping && !withdrawn && "border-warning bg-warning/10",
         entry.hidden && !withdrawn && "border-dashed opacity-60",
+        // Greyed like a withdrawn block on the timeline.
+        withdrawn && "bg-muted opacity-60",
       )}
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
