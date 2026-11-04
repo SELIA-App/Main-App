@@ -1,4 +1,5 @@
 import type {
+  CertificateChangeDto,
   EventParticipant,
   LiveChangesDto,
   TurnInChangeDto,
@@ -101,6 +102,11 @@ export interface RegistrationGateway {
   /** `GET /events/:eventId/turn-ins/changes?since=`: only the changed rows. */
   turnInChanges(eventId: string, since?: string): Promise<LiveChangesDto<TurnInChangeDto>>;
   setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;
+  /** `GET /events/:eventId/certificates/changes?since=`: only the changed rows. */
+  certificateChanges(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<CertificateChangeDto>>;
   getMine(eventId: string): Promise<RegistrationWithAttendanceDto | null>;
   listMine(): Promise<RegistrationWithAttendanceDto[]>;
   updateMine(

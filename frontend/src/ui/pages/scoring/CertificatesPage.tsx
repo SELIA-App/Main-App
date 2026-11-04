@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { qk } from "@/application/queryKeys";
 import {
+  useCertificateLiveChanges,
   useParticipantRows,
   useSetCertificateFlags,
 } from "@/application/registrations";
@@ -21,6 +22,10 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { LeavingRing } from "@/ui/components/LeavingRing";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
+import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
 interface Row {
@@ -131,6 +136,7 @@ function fullName(basics: ParticipantRowDto["basics"]): string {
  * laureate come from the participant list's Certificates group.
  */
 export function CertificatesPage() {
+  const isMobile = useIsMobile();
   const { eventId } = useScopedEvent();
   const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
@@ -198,7 +204,15 @@ export function CertificatesPage() {
     : filters.categoryId
       ? students.filter((r) => r.categoryId === filters.categoryId)
       : students;
-  const rows = inTab.filter((r) => matches(r, filters));
+  const live = useLiveHighlight();
+  // Changed by another desk while on screen: stays while highlighted.
+  const rows = inTab.filter((r) => live.isKept(r.p.id) || matches(r, filters));
+  useEffect(() => live.setVisible(rows.map((r) => r.p.id)));
+  /** Kept on screen only while highlighted: a ring counts down to its going. */
+  const leavingRing = (r: Row) =>
+    live.isKept(r.p.id) && !matches(r, filters) ? (
+      <LeavingRing startedAt={live.startedAt(r.p.id)} />
+    ) : null;
   const writtenCount = inTab.filter(
     (r) => r.p.certificates?.certificateWritten,
   ).length;
@@ -220,14 +234,27 @@ export function CertificatesPage() {
     ? subcategories.filter((s) => s.categoryId === filters.categoryId)
     : [];
 
-  function toggle(id: string, input: CertificateUpdate) {
-    setFlags.mutate(
-      { id, input },
-      {
-        onError: (e) =>
-          toast.error(e instanceof Error ? e.message : "Неуспешна промяна"),
-      },
-    );
+  // Rows being saved; what the other desks tick shows within seconds.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const liveStatus = useCertificateLiveChanges(eventId, Boolean(participants.data), {
+    saving,
+    onChanged: live.highlight,
+  });
+
+  async function toggle(id: string, input: CertificateUpdate) {
+    setSaving((prev) => new Set(prev).add(id));
+    try {
+      // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
+      await setFlags.mutateAsync({ id, input });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
   const allColumns: ColumnDef<Row>[] = [
@@ -246,12 +273,16 @@ export function CertificatesPage() {
       id: "name",
       header: "ИМЕ",
       accessorFn: (r) => r.name,
-      cell: ({ row }) =>
-        row.original.name ? (
-          <span className="font-medium">{row.original.name}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-1.5">
+          {row.original.name ? (
+            <span className="font-medium">{row.original.name}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          {leavingRing(row.original)}
+        </span>
+      ),
     },
     {
       id: "role",
@@ -346,7 +377,7 @@ export function CertificatesPage() {
             aria-label={`Ръкописен сертификат за ${row.original.name}`}
             checked={p.certificates?.handwrittenCertificate ?? false}
             onCheckedChange={(checked) =>
-              toggle(p.id, { handwrittenCertificate: checked === true })
+              void toggle(p.id, { handwrittenCertificate: checked === true })
             }
           />
         );
@@ -365,7 +396,7 @@ export function CertificatesPage() {
             aria-label={`Написан сертификат за ${row.original.name}`}
             checked={p.certificates?.certificateWritten ?? false}
             onCheckedChange={(checked) =>
-              toggle(p.id, { certificateWritten: checked === true })
+              void toggle(p.id, { certificateWritten: checked === true })
             }
           />
         );
@@ -383,11 +414,16 @@ export function CertificatesPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Сертификати"
+        // On a phone beside the title; on a computer beside the count.
+        badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
         description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат. В „Не ученици“ са останалите регистрирани без екипа и журито."
         actions={
-          <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-            {writtenCount} / {inTab.length} написани
-          </span>
+          <div className="flex items-center gap-2">
+            {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
+            <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
+              {writtenCount} / {inTab.length} написани
+            </span>
+          </div>
         }
       />
 
@@ -552,8 +588,12 @@ export function CertificatesPage() {
             rows={rows}
             rowKey={(r) => r.p.id}
             rowTint={(r) =>
-              r.p.certificates?.certificateWritten ? "bg-success/10" : ""
+              [
+                r.p.certificates?.certificateWritten ? "bg-success/10" : "",
+                live.isHighlighted(r.p.id) ? "live-highlight-bg" : "",
+              ].join(" ")
             }
+            rowOverlay={(r) => (live.isHighlighted(r.p.id) ? "live-highlight-ring" : "")}
             primaryColumnId="name"
             emptyLabel={
               filters.others

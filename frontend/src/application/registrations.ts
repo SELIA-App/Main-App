@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  CertificateChangeDto,
   EventDto,
   ParticipantListDto,
   ParticipantTableReport,
@@ -15,6 +16,11 @@ import type {
 } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { useEvents } from "./events";
+import {
+  useLiveChanges,
+  type LiveChangeOptions,
+  type LiveStatus,
+} from "./liveChanges";
 import { qk } from "./queryKeys";
 
 type CertificateFlags = NonNullable<
@@ -206,6 +212,71 @@ export function useSetCertificateFlags(eventId: string) {
     },
     onError: (_error, { id }, context) => {
       if (context?.previous) patch(id, () => context.previous!);
+    },
+  });
+}
+
+/**
+ * What other desks tick on the certificates page, polled while it is open.
+ * Rows in `saving` are left alone; `onChanged` gets the rows another desk
+ * changed. A registration the list does not have, or one cancelled since,
+ * reloads the list instead.
+ */
+export function useCertificateLiveChanges(
+  eventId: string,
+  enabled: boolean,
+  { saving, onChanged }: LiveChangeOptions,
+): LiveStatus {
+  const qc = useQueryClient();
+  const key = qk.participantRows(eventId);
+  return useLiveChanges<CertificateChangeDto>({
+    key,
+    enabled,
+    fetch: (since) => gateways.registrations.certificateChanges(eventId, since),
+    apply: (changes) => {
+      const list = qc.getQueryData<ParticipantListDto>(key);
+      if (!list) return;
+      const byId = new Map(list.participants.map((row) => [row.id, row]));
+      if (changes.some((c) => byId.has(c.registrationId) !== c.active)) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        return;
+      }
+      const updates = new Map(
+        changes
+          .filter((c) => {
+            const flags = byId.get(c.registrationId)?.certificates;
+            return (
+              c.active &&
+              flags !== undefined &&
+              !saving.has(c.registrationId) &&
+              (flags.certificateWritten !== c.certificateWritten ||
+                flags.handwrittenCertificate !== c.handwrittenCertificate ||
+                flags.attended !== c.attended)
+            );
+          })
+          .map((c) => [c.registrationId, c]),
+      );
+      if (updates.size === 0) return;
+      qc.setQueryData<ParticipantListDto>(key, (prev) =>
+        prev && {
+          ...prev,
+          participants: prev.participants.map((row) => {
+            const c = updates.get(row.id);
+            return c && row.certificates
+              ? {
+                  ...row,
+                  certificates: {
+                    ...row.certificates,
+                    certificateWritten: c.certificateWritten,
+                    handwrittenCertificate: c.handwrittenCertificate,
+                    attended: c.attended,
+                  },
+                }
+              : row;
+          }),
+        },
+      );
+      onChanged?.([...updates.keys()]);
     },
   });
 }

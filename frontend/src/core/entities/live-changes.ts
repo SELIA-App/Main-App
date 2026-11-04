@@ -17,6 +17,15 @@ export interface TurnInChangeDto {
   turnedInAt: string | null;
 }
 
+/** One registration's certificate flags and whether they came (the Registry). */
+export interface CertificateChangeDto {
+  registrationId: string;
+  active: boolean;
+  certificateWritten: boolean;
+  handwrittenCertificate: boolean;
+  attended: boolean;
+}
+
 /** One passenger's boarding and transport paid on the bus, with their coach. */
 export interface BoardingChangeDto {
   registrationId: string;
