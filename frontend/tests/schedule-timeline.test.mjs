@@ -88,7 +88,7 @@ test("consecutive blocks at one place keep one column", () => {
   assert.deepEqual(alone.get("b2"), { lane: 0, columns: 1 });
 });
 
-test("an entry goes under the full-width one just before it at its place", () => {
+test("the first place takes the left column", () => {
   const at = (id, start, end, place) => ({ ...block(id, start, end), place });
   const lanes = layoutLanes([
     at("1", "13:30", "14:30", "A"),
@@ -127,7 +127,7 @@ test("a group follows the columns of the group just before it", () => {
   assert.equal(lanes.get("b2").lane, 1);
 });
 
-test("an entry far earlier at the same place does not count", () => {
+test("a place keeps its column, even after a long gap", () => {
   const at = (id, start, end, place) => ({ ...block(id, start, end), place });
   const lanes = layoutLanes([
     at("0", "11:00", "12:00", "B"),
@@ -136,26 +136,65 @@ test("an entry far earlier at the same place does not count", () => {
     at("3", "14:45", "15:45", "A"),
     at("4", "16:00", "17:00", "A"),
   ]);
+  // B came first and took the left column; A, which meets B, the right one.
   assert.deepEqual(lanes.get("0"), { lane: 0, columns: 1 });
-  assert.deepEqual(lanes.get("3"), { lane: 0, columns: 2 });
-  assert.deepEqual(lanes.get("2"), { lane: 1, columns: 2 });
+  assert.deepEqual(lanes.get("2"), { lane: 0, columns: 2 });
+  assert.deepEqual(lanes.get("3"), { lane: 1, columns: 2 });
 });
 
-test("an earlier group moves for a later one", () => {
+test("a block without a place is pushed out of a place's column", () => {
   const at = (id, start, end, place) => ({ ...block(id, start, end), place });
   const lanes = layoutLanes([
-    // In time order B1 would be on the left.
-    at("1", "09:00", "10:00", "B"),
-    at("2", "09:00", "10:00", "A"),
-    // C2 goes left, over the full-width C3, so B2 and B1 go right.
-    at("3", "10:05", "11:00", "B"),
-    at("4", "10:05", "11:00", "C"),
-    at("5", "11:05", "12:00", "C"),
+    at("a", "09:00", "12:00", "A"),
+    at("b", "09:00", "10:00", "B"),
+    at("free", "10:00", "11:00", null),
+    at("b2", "10:30", "11:30", "B"),
   ]);
-  assert.equal(lanes.get("4").lane, 0);
-  assert.equal(lanes.get("3").lane, 1);
-  assert.equal(lanes.get("1").lane, 1);
-  assert.equal(lanes.get("2").lane, 0);
+  assert.equal(lanes.get("b2").lane, lanes.get("b").lane);
+  assert.notEqual(lanes.get("free").lane, lanes.get("b").lane);
+});
+
+const DAY = [
+  ["program", "10:00", "10:20", null],
+  ["withdrawn", "10:00", "18:00", "hotels"],
+  ["sofia", "10:30", "11:30", "parking"],
+  ["plovdiv", "11:00", "12:00", "bus-station"],
+  ["arrival", "13:00", "17:20", "beta"],
+  ["slot1", "13:30", "14:30", "hall"],
+  ["arrival2", "14:00", "17:00", "alpha"],
+  ["bus2", "14:30", "15:30", "bus-station"],
+  ["slot2", "14:45", "15:45", "hall"],
+  ["slot3", "16:00", "17:00", "hall"],
+  ["opening", "17:30", "18:30", "beta"],
+  ["late-reg", "18:30", "19:00", "beta"],
+  ["check", "18:30", "22:00", "lobby"],
+  ["skip", "18:45", "19:15", null],
+  ["dinner", "19:00", "20:00", "hotels"],
+  ["program2", "20:00", "20:30", null],
+  ["stage1", "20:30", "21:30", "hotels"],
+  ["jury-ops", "20:30", "21:20", "tavern"],
+  ["lodging", "21:30", "23:00", "villa"],
+  ["ops", "22:00", "22:30", "lobby"],
+  ["gdbop-alpha", "22:30", "23:59", "alpha"],
+  ["gdbop-beta", "22:30", "23:59", "beta"],
+  ["results", "22:30", "23:00", null],
+  ["tva", "22:30", "23:59", "beta"],
+].map(([id, start, end, place]) => ({ ...block(id, start, end), place }));
+
+test("a whole day: entries at one place line up", () => {
+  const lanes = layoutLanes(DAY);
+  const lane = (id) => lanes.get(id).lane;
+  assert.equal(lane("slot2"), lane("slot1"));
+  assert.equal(lane("slot3"), lane("slot1"));
+  assert.equal(lane("plovdiv"), lane("bus2"));
+  assert.equal(lane("opening"), lane("arrival"));
+  assert.equal(lane("late-reg"), lane("opening"));
+  // One of the late Бета entries goes under the earlier ones, the other next to it.
+  assert.ok([lane("gdbop-beta"), lane("tva")].includes(lane("late-reg")));
+  assert.equal(Math.abs(lane("gdbop-beta") - lane("tva")), 1);
+  assert.equal(lane("gdbop-alpha"), lane("arrival2"));
+  assert.equal(lane("dinner"), lane("withdrawn"));
+  assert.equal(lanes.get("slot1").columns, 5);
 });
 
 test("the axis covers 08-20 and grows to fit", () => {
