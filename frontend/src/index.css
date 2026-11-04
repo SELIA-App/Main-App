@@ -2010,17 +2010,6 @@ html body[data-scroll-locked] {
     live-highlight-bg 5s ease-out both,
     live-highlight-cell-last 5s ease-out both;
 }
-/* A pinned cell is opaque: it keeps its background, and the tint goes on the
-   layer it carries under its text (with .live-highlight-bg). */
-.live-highlight-row > td[data-pinned] {
-  animation: live-highlight-cell 5s ease-out both;
-}
-.live-highlight-row > td[data-pinned]:first-child {
-  animation: live-highlight-cell-first 5s ease-out both;
-}
-.live-highlight-row > td[data-pinned]:last-child {
-  animation: live-highlight-cell-last 5s ease-out both;
-}
 @media (prefers-reduced-motion: reduce) {
   .live-highlight-row > td {
     animation: none;

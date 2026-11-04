@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, Eye, MessageSquare, Pencil, Phone, UserPlus, Users } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronRight, Eye, MessageSquare, Pencil, Phone, UserPlus, Users } from "lucide-react";
 import {
   useBuses,
   useEventHotels,
@@ -47,6 +47,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
+import { useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import {
   AWAITING_PLACEMENT,
@@ -95,11 +96,10 @@ const SELECT_TONE: Record<ArrivalStatus, string> = {
 
 const HEADERS = [
   "Статус",
+  "Код",
   "Имена",
   "Клас",
-  "Училище",
   "Град",
-  "Телефон",
   "Категория",
   "Настаняване",
   "Автобус",
@@ -109,15 +109,8 @@ const HEADERS = [
 
 const bgCollator = new Intl.Collator("bg");
 
-/**
- * The status column has a fixed width: the names, pinned beside it, start
- * exactly where it ends (`left-44`).
- */
-const STATUS_WIDTH = "w-44 min-w-44 max-w-44";
-
-/** The edge a pinned column casts over what scrolls beneath it. */
-const PINNED_LEFT = "shadow-[1px_0_0_var(--border)]";
-const PINNED_RIGHT = "shadow-[-1px_0_0_var(--border)]";
+/** `main`'s bottom padding: the table ends that far above the window's edge. */
+const TABLE_BOTTOM_GAP = 24;
 
 /**
  * `Регистратура` — the arrivals desk (`accommodation:arrivals`, and the
@@ -144,6 +137,14 @@ export function RegistryPage() {
   const mayNote = canWriteStaffNote(me.data);
   const mayGroupNote = canWriteGroupNote(me.data);
   const [noteGroup, setNoteGroup] = useState<NoteGroup | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const tableBox = useFitToViewport<HTMLDivElement>(TABLE_BOTTOM_GAP);
+  const toggleGroup = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [filters, setFilters] = useState<OpsFilters>({});
   const [arrivalStatus, setArrivalStatus] = useState<ArrivalStatus | "">("");
   // `setStatus` is one mutation shared by every row, so in-flight writes are
@@ -291,7 +292,7 @@ export function RegistryPage() {
   const t = view.data?.totals;
 
   return (
-    <div className="space-y-3 pb-8">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <PageTitle>Регистратура</PageTitle>
@@ -299,7 +300,7 @@ export function RegistryPage() {
             Регистрация на участниците при пристигане
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <LiveRefreshIndicator status={liveStatus} />
           {canAddParticipant(me.data) ? (
             <Button size="sm" asChild>
@@ -467,18 +468,21 @@ export function RegistryPage() {
         </select>
       </FilterBar>
 
-      {/* Scrolls on its own, at most the window's height, so the header stays
-          in view; when the window is too narrow the status and the names stay
-          on the left and the actions on the right. */}
-      <div className="max-h-[calc(100dvh-8rem)] overflow-auto overscroll-x-contain rounded-lg border border-border bg-card shadow-2xs">
+      {/* Scrolls on its own and ends at the window's bottom edge, so the page
+          does not scroll as well; the header and each group's title stay in
+          view. */}
+      <div
+        ref={tableBox.ref}
+        style={{ maxHeight: tableBox.height }}
+        className="overflow-auto overscroll-contain rounded-lg border border-border bg-card shadow-2xs"
+      >
         <table className="min-w-full border-separate border-spacing-0 text-xs sm:text-sm">
           <colgroup>
-            <col className={STATUS_WIDTH} />
-            <col className="min-w-[180px]" />
+            <col className="w-44 min-w-[150px]" />
             <col className="w-24 min-w-[80px]" />
-            <col className="w-48 min-w-48" />
+            <col className="min-w-[200px]" />
             <col className="w-24 min-w-[80px]" />
-            <col className="w-28 min-w-[105px]" />
+            <col className="w-28 min-w-[90px]" />
             <col className="w-40 min-w-40" />
             <col className="w-32 min-w-[110px]" />
             <col className="w-28 min-w-[100px]" />
@@ -491,23 +495,16 @@ export function RegistryPage() {
                 <th
                   key={header}
                   scope="col"
-                  className={`sticky top-0 z-20 whitespace-nowrap border-b border-border bg-muted px-2.5 py-2.5 text-left ${
-                    header === "Статус"
-                      ? `${STATUS_WIDTH} left-0 z-30`
-                      : header === "Имена"
-                      ? `left-44 z-30 ${PINNED_LEFT}`
-                      : header === "Действия"
-                        ? `right-0 z-30 ${PINNED_RIGHT}`
-                        : ""
-                  }`}
+                  // `h-10`: each group's title sticks right under it (`top-10`).
+                  className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-border bg-muted px-2.5 py-0 text-left"
                 >
                   {header}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="bg-background [&>tr>td]:border-b [&>tr>td]:border-border/60">
-            {rows.length === 0 ? (
+          {rows.length === 0 ? (
+            <tbody className="bg-card">
               <tr>
                 <td
                   colSpan={HEADERS.length}
@@ -516,50 +513,82 @@ export function RegistryPage() {
                   Няма намерени участници.
                 </td>
               </tr>
-            ) : (
-              sections.map((section, index) => (
-                <Fragment key={section.id}>
-                  <tr className="text-xs font-semibold text-foreground">
+            </tbody>
+          ) : (
+            sections.map((section, index) => {
+              const isCollapsed = collapsed.has(section.id);
+              return (
+                <tbody
+                  key={section.id}
+                  className="bg-card [&>tr>td]:border-b [&>tr>td]:border-border/60"
+                >
+                  {/* Collapses on a click, like the groups at „Качване в автобус“. */}
+                  <tr
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleGroup(section.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleGroup(section.id);
+                      }
+                    }}
+                    aria-expanded={!isCollapsed}
+                    className="cursor-pointer select-none text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
                     <td
                       colSpan={HEADERS.length}
-                      className={`bg-muted/70 px-3 py-1.5 ${index > 0 ? "border-t-4 border-t-border" : ""}`}
+                      className={`sticky top-10 z-[5] bg-muted px-3 py-1.5 shadow-[0_1px_0_var(--border)] ${index > 0 ? "border-t-4 border-t-border" : ""}`}
                     >
                       {/* Stays at the left edge while the table scrolls sideways. */}
-                      <div className="sticky left-3 w-fit max-w-[calc(100vw-4rem)]">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <Users className="size-3.5 shrink-0 text-primary" />
-                          <span className="truncate">{section.name}</span>
-                          <span className="shrink-0 rounded-full border bg-background px-1.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-                            {section.arrivedCount}/{section.participants.length}{" "}
-                            регистрирани
-                          </span>
-                          {section.id !== "unassigned" && mayGroupNote ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNoteGroup({
-                                  id: section.id,
-                                  name: section.name,
-                                  note: section.note,
-                                })
-                              }
-                              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                              title={section.note ? "Коментар за групата (има)" : "Коментар за групата"}
-                            >
-                              <MessageSquare className="size-3.5" />
-                              {section.note ? null : "Коментар"}
-                            </button>
-                          ) : null}
+                      <span className="sticky left-3 flex w-fit min-w-0 max-w-[calc(100vw-4rem)] flex-wrap items-center gap-1.5">
+                        {isCollapsed ? (
+                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                        <Users className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">{section.name}</span>
+                        <span className="shrink-0 rounded-full border bg-background px-1.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                          {section.arrivedCount}/{section.participants.length}{" "}
+                          регистрирани
                         </span>
-                        {section.note ? (
-                          <span className="mt-0.5 block whitespace-pre-wrap break-words pl-5 text-[11px] font-normal italic text-muted-foreground">
-                            {section.note}
-                          </span>
+                        {section.id !== "unassigned" && mayGroupNote ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNoteGroup({
+                                id: section.id,
+                                name: section.name,
+                                note: section.note,
+                              });
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                            title={section.note ? "Коментар за групата (има)" : "Коментар за групата"}
+                          >
+                            <MessageSquare className="size-3.5" />
+                            {section.note ? null : "Коментар"}
+                          </button>
                         ) : null}
-                      </div>
+                      </span>
                     </td>
                   </tr>
-                  {section.participants.map((p) => {
+                  {/* Below the title, not in it: the title stays one line high. */}
+                  {section.note && !isCollapsed ? (
+                    <tr>
+                      <td
+                        colSpan={HEADERS.length}
+                        className="bg-muted/40 px-3 py-1"
+                      >
+                        <span className="sticky left-3 block w-fit max-w-[calc(100vw-4rem)] whitespace-pre-wrap break-words pl-10 text-[11px] italic text-muted-foreground">
+                          {section.note}
+                        </span>
+                      </td>
+                    </tr>
+                  ) : null}
+                  {isCollapsed ? null : section.participants.map((p) => {
                     const registrationId = p.registration.id;
                     const role = p.registration.participationRole;
                     const status = p.logistics.status;
@@ -595,16 +624,7 @@ export function RegistryPage() {
                     const rowBg = isSubstituted
                       ? "bg-amber-100/60 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border-l-4 border-l-amber-500"
                       : ROW_TONE[status];
-
-                    // A pinned cell is opaque; the row's tint goes back on as a layer under its text.
-                    const pinnedTint = (
-                      <span
-                        aria-hidden
-                        className={`pointer-events-none absolute inset-0 -z-10 ${rowBg} ${
-                          live.isHighlighted(registrationId) ? "live-highlight-bg" : ""
-                        }`}
-                      />
-                    );
+                    const phone = replacement?.replacementPhone ?? p.participant?.phone;
 
                     return (
                       <tr
@@ -613,8 +633,7 @@ export function RegistryPage() {
                           isLeader ? "font-medium" : ""
                         } ${live.isHighlighted(registrationId) ? "live-highlight-row" : ""}`}
                       >
-                        <td data-pinned className={`sticky left-0 z-10 whitespace-nowrap bg-background px-2.5 py-1.5 ${STATUS_WIDTH}`}>
-                          {pinnedTint}
+                        <td className="whitespace-nowrap px-2.5 py-1.5">
                           <select
                             className={`w-full min-w-[140px] rounded-md border px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${SELECT_TONE[status]}`}
                             value={status}
@@ -633,8 +652,10 @@ export function RegistryPage() {
                             ))}
                           </select>
                         </td>
-                        <td data-pinned className={`sticky left-44 z-10 bg-background px-2.5 py-1.5 ${PINNED_LEFT}`}>
-                          {pinnedTint}
+                        <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-xs font-normal text-muted-foreground">
+                          {p.registration.code}
+                        </td>
+                        <td className="px-2.5 py-1.5">
                           <div className="flex flex-col min-w-0 max-w-full">
                             {isSubstituted && (
                               <span className="text-muted-foreground line-through text-xs font-normal whitespace-nowrap">
@@ -650,9 +671,15 @@ export function RegistryPage() {
                                 <LeavingRing startedAt={live.startedAt(registrationId)} />
                               ) : null}
                             </div>
-                            <span className="font-mono text-xs font-normal text-muted-foreground">
-                              {p.registration.code}
-                            </span>
+                            {phone ? (
+                              <a
+                                href={`tel:${phone}`}
+                                className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                              >
+                                <Phone className="size-3 shrink-0" />
+                                <PhoneCell phone={phone} />
+                              </a>
+                            ) : null}
                             {isIncomplete ? (
                               <button
                                 type="button"
@@ -680,32 +707,8 @@ export function RegistryPage() {
                             (p.registration.grade ?? "—")
                           )}
                         </td>
-                        <td className="w-48 min-w-48 max-w-48 break-words px-2.5 py-1.5 text-muted-foreground">
-                          {p.school?.name ?? "—"}
-                        </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           {p.school?.settlement ?? "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-1.5">
-                          {replacement?.replacementPhone || p.participant?.phone ? (
-                            <a
-                              href={`tel:${
-                                replacement?.replacementPhone ??
-                                p.participant?.phone
-                              }`}
-                              className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
-                            >
-                              <Phone className="size-3 shrink-0" />
-                              <PhoneCell
-                                phone={
-                                  replacement?.replacementPhone ??
-                                  p.participant?.phone
-                                }
-                              />
-                            </a>
-                          ) : (
-                            "—"
-                          )}
                         </td>
                         <td className="w-40 min-w-40 max-w-40 break-words px-2.5 py-1.5 text-muted-foreground">
                           {p.registration.categoryId ? (
@@ -741,8 +744,7 @@ export function RegistryPage() {
                             "—"
                           )}
                         </td>
-                        <td data-pinned className={`sticky right-0 z-10 whitespace-nowrap bg-background px-2.5 py-1.5 text-muted-foreground ${PINNED_RIGHT}`}>
-                          {pinnedTint}
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           <div className="flex items-center gap-1">
                             {maySubstitute && role === "student" && (
                               <button
@@ -792,10 +794,10 @@ export function RegistryPage() {
                       </tr>
                     );
                   })}
-                </Fragment>
-              ))
-            )}
-          </tbody>
+                </tbody>
+              );
+            })
+          )}
         </table>
       </div>
 
