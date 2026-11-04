@@ -7,13 +7,14 @@ import type {
   ParticipantPaymentRepository,
   Principal,
   RegistrationRepository,
+  RegistryChanges,
   TurnInChanges,
 } from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 
 /**
  * The rows a desk polls for instead of reloading the participant list (the
- * Turn-in, boarding and certificates desks, mostly phones on a poor
+ * Turn-in, boarding, certificates and Registry desks, mostly phones on a poor
  * connection): only what
  * others change while it works, only for rows changed since `since`.
  *
@@ -100,6 +101,66 @@ export async function listCertificateChangesFn(
 }
 
 /**
+ * The Registry's view of each participant (coming, boarded, arrived, the staff
+ * note, the coach) changed since `since`.
+ */
+export async function listRegistryChangesFn(
+  payload: { eventId: string; since?: Date; now: Date },
+  dependencies: {
+    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
+    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
+    busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
+    busRepository: Pick<BusRepository, "listByEvent">;
+  },
+): Promise<RegistryChanges> {
+  const changed = changedSince(payload.since);
+  const [registrations, logistics, assignments, buses] = await Promise.all([
+    dependencies.registrationRepository.listByEvent(payload.eventId),
+    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
+    dependencies.busAssignmentRepository.listByEvent(payload.eventId),
+    dependencies.busRepository.listByEvent(payload.eventId),
+  ]);
+  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
+  const assignmentOf = new Map(assignments.map((row) => [row.registrationId, row]));
+  const busOf = coachOf(assignmentOf, buses);
+  return {
+    cursor: payload.now,
+    changes: registrations
+      .filter((registration) =>
+        changed(
+          registration.updatedAt,
+          logisticsOf.get(registration.id)?.updatedAt,
+          assignmentOf.get(registration.id)?.updatedAt,
+        ),
+      )
+      .map((registration) => {
+        const row = logisticsOf.get(registration.id);
+        return {
+          registrationId: registration.id,
+          active: isActive(registration.status),
+          busId: busOf(registration.id),
+          willAttend: row?.willAttend ?? true,
+          boardedAt: row?.boardedAt ?? null,
+          arrivedAt: row?.arrivedAt ?? null,
+          note: row?.note ?? null,
+        };
+      }),
+  };
+}
+
+/** The coach as the participant list has it: none when the coach is gone. */
+function coachOf(
+  assignmentOf: Map<string, { busId: string }>,
+  buses: { id: string }[],
+) {
+  const busIds = new Set(buses.map((bus) => bus.id));
+  return (registrationId: string) => {
+    const busId = assignmentOf.get(registrationId)?.busId;
+    return busId && busIds.has(busId) ? busId : null;
+  };
+}
+
+/**
  * Boarding and the transport paid on the bus, with each passenger's coach,
  * changed since `since`. An escort without `logistics:admin` gets only the
  * passengers of the coach they escort (none without one).
@@ -127,12 +188,7 @@ export async function listBoardingChangesFn(
   const logisticsOf = by(logistics);
   const paymentOf = by(payments);
   const assignmentOf = by(assignments);
-  // The coach as the participant list has it: none when the coach is gone.
-  const busIds = new Set(buses.map((bus) => bus.id));
-  const busOf = (registrationId: string) => {
-    const busId = assignmentOf.get(registrationId)?.busId;
-    return busId && busIds.has(busId) ? busId : null;
-  };
+  const busOf = coachOf(assignmentOf, buses);
 
   let onCoach: (registrationId: string) => boolean = () => true;
   if (isEscortOnly(payload.principal)) {

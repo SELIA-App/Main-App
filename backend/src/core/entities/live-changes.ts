@@ -45,6 +45,27 @@ export const certificateChangesSchema = z.object({
 });
 export type CertificateChanges = z.infer<typeof certificateChangesSchema>;
 
+/**
+ * One participant's presence as the Registry works with it: coming or not,
+ * boarded, arrived, the staff note, and their coach.
+ */
+export const registryChangeSchema = z.object({
+  registrationId: z.uuid(),
+  active: z.boolean(),
+  busId: z.uuid().nullable(),
+  willAttend: z.boolean(),
+  boardedAt: z.date().nullable(),
+  arrivedAt: z.date().nullable(),
+  note: z.string().nullable(),
+});
+export type RegistryChange = z.infer<typeof registryChangeSchema>;
+
+export const registryChangesSchema = z.object({
+  cursor: z.date(),
+  changes: z.array(registryChangeSchema),
+});
+export type RegistryChanges = z.infer<typeof registryChangesSchema>;
+
 /** One passenger's boarding and transport paid on the bus, with their coach. */
 export const boardingChangeSchema = z.object({
   registrationId: z.uuid(),

@@ -8334,6 +8334,34 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/registry/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    busId: string | null;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    arrivedAt: string | null;
+                    note: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/boarding/changes": {
         $get: {
             input: {

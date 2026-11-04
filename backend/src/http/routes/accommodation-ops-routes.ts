@@ -1,5 +1,8 @@
 import { assertEscortsPassengerFn } from "../../app/accommodation/escortFns";
-import { listBoardingChangesFn } from "../../app/shared/liveChangesFns";
+import {
+  listBoardingChangesFn,
+  listRegistryChangesFn,
+} from "../../app/shared/liveChangesFns";
 import { substituteParticipantFn } from "../../app/accommodation/substituteParticipantFn";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
@@ -22,6 +25,7 @@ import {
 } from "../openapi/schemas";
 import {
   boardingChangesSchema,
+  registryChangesSchema,
   deskParticipantBodySchema,
   liveChangesQuerySchema,
   issueBadgeBodySchema,
@@ -148,6 +152,39 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             dependencies,
           );
           return c.json({ logistics });
+        },
+      )
+
+      .get(
+        "/events/:eventId/registry/changes",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Registry changes since the last poll",
+          description:
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt` and the staff `note`, for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Changes", registryChangesSchema),
+            400: errors[400]("Invalid query"),
+            401: errors[401](),
+            403: errors[403](),
+          },
+        }),
+        requireAnyScope("accommodation:arrivals", "accommodation:admin"),
+        validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+        async (c) => {
+          const { since } = c.req.valid("query");
+          return c.json(
+            await listRegistryChangesFn(
+              {
+                eventId: c.req.param("eventId"),
+                since: since ? new Date(since) : undefined,
+                now: new Date(),
+              },
+              dependencies,
+            ),
+          );
         },
       )
 

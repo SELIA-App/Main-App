@@ -3,6 +3,7 @@ import {
   OVERLAP_MS,
   listBoardingChangesFn,
   listCertificateChangesFn,
+  listRegistryChangesFn,
   listTurnInChangesFn,
 } from "../../src/app/shared/liveChangesFns";
 
@@ -115,6 +116,60 @@ describe("listCertificateChangesFn", () => {
     expect(changes).toEqual([
       { registrationId: "r1", active: true, certificateWritten: true, handwrittenCertificate: false, attended: true },
       { registrationId: "r2", active: true, certificateWritten: false, handwrittenCertificate: true, attended: false },
+    ]);
+  });
+});
+
+describe("listRegistryChangesFn", () => {
+  const deps = {
+    registrationRepository: {
+      listByEvent: async () => [registration("r1", at(0)), registration("r2", at(0))],
+    },
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        [
+          {
+            registrationId: "r1",
+            willAttend: true,
+            boardedAt: at(5),
+            arrivedAt: at(40),
+            note: "с родител",
+            updatedAt: at(40),
+          },
+        ] as never,
+    },
+    busAssignmentRepository: {
+      listByEvent: async () =>
+        [
+          { registrationId: "r1", busId: "b1", updatedAt: at(0) },
+          { registrationId: "r2", busId: "gone", updatedAt: at(35) },
+        ] as never,
+    },
+    busRepository: { listByEvent: async () => [{ id: "b1" }] as never },
+  };
+
+  test("presence, the note and the coach of the rows changed since", async () => {
+    const since = new Date(at(30).getTime() + OVERLAP_MS);
+    const { changes } = await listRegistryChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
+    expect(changes).toEqual([
+      {
+        registrationId: "r1",
+        active: true,
+        busId: "b1",
+        willAttend: true,
+        boardedAt: at(5),
+        arrivedAt: at(40),
+        note: "с родител",
+      },
+      {
+        registrationId: "r2",
+        active: true,
+        busId: null,
+        willAttend: true,
+        boardedAt: null,
+        arrivedAt: null,
+        note: null,
+      },
     ]);
   });
 });
