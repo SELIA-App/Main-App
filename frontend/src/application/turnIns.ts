@@ -20,7 +20,8 @@ export function useTurnInParticipants(
 }
 
 /**
- * What other desks mark, polled while the page is open. Rows in `saving` are
+ * What other desks mark, and arrivals at the Registry, polled while the page
+ * is open. Rows in `saving` are
  * left alone: the desk's own click shows already and its answer follows.
  * `onChanged` gets the rows whose state another desk changed. A registration
  * the list does not have yet, or one cancelled since, reloads the list instead.
@@ -44,21 +45,26 @@ export function useTurnInLiveChanges(
         void queryClient.invalidateQueries({ queryKey: key, exact: true });
         return;
       }
-      const turnedInAt = new Map(
+      const updates = new Map(
         changes
-          .filter((c) => c.active && !saving.has(c.registrationId))
-          .map((c) => [c.registrationId, c.turnedInAt]),
+          .filter((c) => {
+            const row = byId.get(c.registrationId);
+            return (
+              c.active &&
+              row !== undefined &&
+              !saving.has(c.registrationId) &&
+              (row.turnedInAt !== c.turnedInAt || row.attended !== c.attended)
+            );
+          })
+          .map((c) => [c.registrationId, c]),
       );
-      const changed = [...turnedInAt]
-        .filter(([id, at]) => byId.get(id)?.turnedInAt !== at)
-        .map(([id]) => id);
+      const changed = [...updates.keys()];
       if (changed.length === 0) return;
       queryClient.setQueryData<TurnInParticipantDto[]>(key, (prev) =>
-        prev?.map((row) =>
-          turnedInAt.has(row.registrationId)
-            ? { ...row, turnedInAt: turnedInAt.get(row.registrationId)! }
-            : row,
-        ),
+        prev?.map((row) => {
+          const c = updates.get(row.registrationId);
+          return c ? { ...row, turnedInAt: c.turnedInAt, attended: c.attended } : row;
+        }),
       );
       onChanged?.(changed);
     },

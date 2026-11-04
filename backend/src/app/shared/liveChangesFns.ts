@@ -33,23 +33,34 @@ function changedSince(since: Date | undefined) {
     stamps.some((stamp) => stamp !== undefined && stamp.getTime() > from);
 }
 
-/** Work submission of the event's registrations changed since `since`. */
+/**
+ * Work submission of the event's registrations, and whether each came (the
+ * Registry's arrival), changed since `since`.
+ */
 export async function listTurnInChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
-  dependencies: { registrationRepository: Pick<RegistrationRepository, "listByEvent"> },
+  dependencies: {
+    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
+    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
+  },
 ): Promise<TurnInChanges> {
   const changed = changedSince(payload.since);
-  const registrations = await dependencies.registrationRepository.listByEvent(
-    payload.eventId,
-  );
+  const [registrations, logistics] = await Promise.all([
+    dependencies.registrationRepository.listByEvent(payload.eventId),
+    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
+  ]);
+  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
   return {
     cursor: payload.now,
     changes: registrations
-      .filter((registration) => changed(registration.updatedAt))
+      .filter((registration) =>
+        changed(registration.updatedAt, logisticsOf.get(registration.id)?.updatedAt),
+      )
       .map((registration) => ({
         registrationId: registration.id,
         active: isActive(registration.status),
         turnedInAt: registration.turnedInAt,
+        attended: logisticsOf.get(registration.id)?.arrivedAt != null,
       })),
   };
 }

@@ -567,8 +567,8 @@ run mostly on phones over a poor connection, so after loading the participant li
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
-`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`; the turn-in
-permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
+`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
+the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
 `boardedAt`, `transportOnBusStatus`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
 (`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;

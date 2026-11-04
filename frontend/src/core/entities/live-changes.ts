@@ -10,11 +10,13 @@ export interface LiveChangesDto<T> {
   changes: T[];
 }
 
-/** One registration's work submission; `active` false once cancelled. */
+/** One registration's work submission and arrival; `active` false once cancelled. */
 export interface TurnInChangeDto {
   registrationId: string;
   active: boolean;
   turnedInAt: string | null;
+  /** The Registry recorded the arrival. */
+  attended: boolean;
 }
 
 /** One registration's certificate flags and whether they came (the Registry). */

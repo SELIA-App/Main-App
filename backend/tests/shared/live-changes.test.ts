@@ -17,7 +17,13 @@ describe("listTurnInChangesFn", () => {
     registration("r2", at(30), { turnedInAt: at(30) }),
     registration("r3", at(40), { status: "cancelled_by_admin" }),
   ];
-  const deps = { registrationRepository: { listByEvent: async () => registrations } };
+  const deps = {
+    registrationRepository: { listByEvent: async () => registrations },
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        [{ registrationId: "r1", arrivedAt: at(32), updatedAt: at(32) }] as never,
+    },
+  };
 
   test("every registration without `since`, the cursor being now", async () => {
     const result = await listTurnInChangesFn({ eventId: EVENT, now: at(50) }, deps);
@@ -25,12 +31,13 @@ describe("listTurnInChangesFn", () => {
     expect(result.changes.map((c) => c.registrationId)).toEqual(["r1", "r2", "r3"]);
   });
 
-  test("only the ones changed since, with an overlap, cancelled ones inactive", async () => {
+  test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive", async () => {
     const since = new Date(at(25).getTime() + OVERLAP_MS);
     const { changes } = await listTurnInChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
     expect(changes).toEqual([
-      { registrationId: "r2", active: true, turnedInAt: at(30) },
-      { registrationId: "r3", active: false, turnedInAt: null },
+      { registrationId: "r1", active: true, turnedInAt: null, attended: true },
+      { registrationId: "r2", active: true, turnedInAt: at(30), attended: false },
+      { registrationId: "r3", active: false, turnedInAt: null, attended: false },
     ]);
   });
 });

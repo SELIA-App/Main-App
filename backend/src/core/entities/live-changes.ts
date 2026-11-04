@@ -11,11 +11,15 @@ export const liveChangesQuerySchema = z.object({
   since: z.iso.datetime({ offset: true }).optional(),
 });
 
-/** One registration's work submission. `active` false: cancelled since. */
+/**
+ * One registration's work submission, and whether they came (the Registry).
+ * `active` false: cancelled since.
+ */
 export const turnInChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
   turnedInAt: z.date().nullable(),
+  attended: z.boolean(),
 });
 export type TurnInChange = z.infer<typeof turnInChangeSchema>;
 

@@ -6637,6 +6637,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     registrationId: string;
                     active: boolean;
                     turnedInAt: string | null;
+                    attended: boolean;
                 }[];
             };
             outputFormat: "json";

@@ -30,7 +30,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.scoring],
         summary: "Work submission changes since the last poll",
         description:
-          "What the turn-in desk polls instead of reloading the participant list: per registration only `active` and `turnedInAt`, for the registrations changed since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
