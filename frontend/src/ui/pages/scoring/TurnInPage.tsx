@@ -237,15 +237,7 @@ export function TurnInPage() {
         row.original.p.attended ? (
           <span className="text-sm text-muted-foreground">Пристигнал</span>
         ) : (
-          <span
-            className={
-              row.original.p.turnedInAt !== null
-                ? "text-sm font-medium text-[var(--warning)]"
-                : "text-sm text-muted-foreground"
-            }
-          >
-            Не е пристигнал
-          </span>
+          <NotArrivedChip />
         ),
     },
     {
@@ -453,6 +445,15 @@ export function TurnInPage() {
   );
 }
 
+/** No arrival recorded at the Registry. */
+function NotArrivedChip() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive">
+      Не е пристигнал
+    </span>
+  );
+}
+
 /** Phone: one card per participant, the toggle a full-width tap target. */
 function TurnInCards({
   rows,
@@ -504,17 +505,11 @@ function TurnInCards({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span
-                className={
-                  attended
-                    ? "text-muted-foreground"
-                    : turnedIn
-                      ? "font-medium text-[var(--warning)]"
-                      : "text-muted-foreground"
-                }
-              >
-                {attended ? "Пристигнал" : "Не е пристигнал"}
-              </span>
+              {attended ? (
+                <span className="text-muted-foreground">Пристигнал</span>
+              ) : (
+                <NotArrivedChip />
+              )}
               {turnedInAt ? (
                 <span
                   className="tabular-nums text-muted-foreground"
