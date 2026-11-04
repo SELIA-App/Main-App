@@ -148,6 +148,12 @@ function FieldError({ message }: { message?: string }) {
   ) : null;
 }
 
+/** In the form only: which participation roles a group takes in. */
+const FORM_AUDIENCE_LABELS: Partial<Record<ScheduleAudience, string>> = {
+  teachers: "Учители и директори",
+  chaperones: "Придружител/Шофьор на групата",
+};
+
 /** Create or edit one Schedule entry (a right-hand sheet; full width on a phone). */
 export function EntryFormSheet({
   open,
@@ -387,7 +393,7 @@ export function EntryFormSheet({
                       toggleAudience(audience, checked === true)
                     }
                   />
-                  {SCHEDULE_AUDIENCE_LABELS[audience]}
+                  {FORM_AUDIENCE_LABELS[audience] ?? SCHEDULE_AUDIENCE_LABELS[audience]}
                 </label>
               ))}
             </div>
