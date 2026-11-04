@@ -24,6 +24,10 @@ export const ACTION_LABELS: Record<string, string> = {
   // --- Оперативно бюро и присъствие (Accommodation Ops) ---
   "POST /events/:eventId/participants/:registrationId/arrival":
     "Маркиране на присъствие",
+  "POST /events/:eventId/participants/:registrationId/substitute":
+    "Замяна на участник",
+  "PUT /events/:eventId/participants/:registrationId/completion":
+    "Довършване на регистрация",
   "POST /events/:eventId/participants/:registrationId/badge":
     "Издаване на бадж",
   "POST /events/:eventId/participants/:registrationId/boarding":

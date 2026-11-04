@@ -12,7 +12,13 @@
  * fields the wire genuinely doesn't carry).
  */
 
-import type { RegistrationWithAttendanceDto } from "./registration";
+import type {
+  Diet,
+  GuardianType,
+  RegistrationWithAttendanceDto,
+  TshirtGender,
+  TshirtSize,
+} from "./registration";
 import type { ParticipantProfileDto } from "./participant";
 
 /** The single status the admissioner's dropdown works in. */
@@ -54,6 +60,8 @@ export interface OperationalParticipantDto {
   /** Logto profile. Null when the directory lookup fails. */
   participant: ParticipantProfileDto | null;
   guardian: { subject: string; name: string | null; phone: string | null } | null;
+  /** „Недовършена регистрация“: an Incomplete registration, or no parent yet. */
+  incomplete: boolean;
   school: { id: string; name: string; settlement: string } | null;
   /**
    * `manual`: moved here by hand, so "back to the main group" applies. `note`:
@@ -308,35 +316,74 @@ export function deriveArrivalStatus(facts: {
   return "not_boarded";
 }
 
-export interface LookupLogtoUserResultDto {
-  found: boolean;
-  subject?: string;
-  profile?: {
-    givenName?: string | null;
-    middleName?: string | null;
-    familyName?: string | null;
-    birthdate?: string | null;
-    gender?: string | null;
-    email?: string | null;
-    phone?: string | null;
+/** Where a Substitution is recorded (ADR 0011). */
+export type SubstitutionPlace = "coach" | "registry";
+
+/** The profile fields a completion may fill in; null where the profile has none. */
+export interface CompletionProfileDto {
+  givenName: string | null;
+  middleName: string | null;
+  familyName: string | null;
+  birthdate: string | null;
+  gender: "male" | "female" | null;
+}
+
+/** `POST …/substitution/lookup`: the account behind one exact value. */
+export type SubstitutionLookupDto =
+  | { found: false }
+  | {
+      found: true;
+      subject: string;
+      profile: CompletionProfileDto & { email: string | null; phone: string | null };
+      /** Already registered for the event, so cannot take the place. */
+      alreadyRegistered: boolean;
+    };
+
+/** The rest of a registration (ADR 0011); profile fields only where the profile has none. */
+export interface RegistrationCompletionInput {
+  middleName?: string;
+  birthdate?: string;
+  gender?: "male" | "female";
+  categoryId: string;
+  grade: number;
+  tshirtSize: TshirtSize;
+  tshirtGender: TshirtGender;
+  diet?: Diet | null;
+  parentName: string;
+  parentPhoneNumber: string;
+  guardianType: GuardianType;
+  guardianName?: string | null;
+  guardianPhoneNumber?: string | null;
+}
+
+/** `GET …/completion`: what the completion form starts from. */
+export interface RegistrationCompletionViewDto {
+  profile: CompletionProfileDto;
+  registration: {
+    categoryId: string | null;
+    grade: number | null;
+    tshirtSize: TshirtSize | null;
+    tshirtGender: TshirtGender | null;
+    diet: Diet | null;
+    parentName: string | null;
+    parentPhoneNumber: string | null;
+    guardianType: GuardianType | null;
+    guardianName: string | null;
+    guardianPhoneNumber: string | null;
+    accommodationType: "personal" | "organized" | null;
   };
 }
 
 export interface SubstituteParticipantInput {
-  expectedBusId: string;
-  identifier: {
-    email?: string;
-    phone?: string;
-  };
-  profile: {
-    givenName: string;
-    middleName: string;
-    familyName: string;
-    birthdate: string;
-    gender: "male" | "female";
-  };
-  categoryId: string;
-  grade: number;
+  at: SubstitutionPlace;
+  /** The source's coach as the screen saw it; required on the coach. */
+  expectedBusId?: string | null;
+  /** A found account, or a new one with only what signing in needs. */
+  newcomer:
+    | { subject: string; givenName?: string; familyName?: string }
+    | { email: string; phone: string; givenName: string; familyName: string };
+  /** Required at the Registry. */
+  completion?: RegistrationCompletionInput;
   confirmBoarded?: boolean;
 }
 
@@ -344,5 +391,6 @@ export interface SubstituteParticipantResultDto {
   replacementRegistrationId: string;
   affectedEventHotelIds: string[];
   participantCode: string;
-  boardedAt: string;
+  boardedAt: string | null;
+  arrivedAt: string | null;
 }

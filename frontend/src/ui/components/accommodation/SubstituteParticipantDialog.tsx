@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, AlertTriangle, CheckCircle2, Loader2, Search, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, Loader2, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useCategories } from "@/application/events";
+import { useFindNewcomer, useSubstituteParticipant } from "@/application/accommodation";
+import type {
+  OperationalParticipantDto,
+  SubstituteParticipantInput,
+  SubstitutionLookupDto,
+  SubstitutionPlace,
+} from "@/core/entities/accommodation";
+import { RegistrationCompletionFields } from "@/ui/components/accommodation/RegistrationCompletionFields";
 import {
-  useLookupLogtoUser,
-  useSubstituteParticipant,
-} from "@/application/accommodation";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
-import {
-  validateBirthdateAndAge,
-  validateSingleCyrillicName,
-} from "@/ui/lib/participantValidation";
+  completionDraft,
+  completionInput,
+  type CompletionDraft,
+} from "@/ui/lib/registrationCompletion";
+import { validateSingleCyrillicName } from "@/ui/lib/participantValidation";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -33,284 +38,233 @@ import {
 } from "@/ui/components/ui/alert-dialog";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
 import { Badge } from "@/ui/components/ui/badge";
 
+interface NewAccount {
+  email: string;
+  phone: string;
+  givenName: string;
+  familyName: string;
+}
+
+const EMPTY_ACCOUNT: NewAccount = { email: "", phone: "", givenName: "", familyName: "" };
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A new account starts from what was searched: an e-mail or a phone. */
+function accountFrom(query: string): NewAccount {
+  const value = query.trim();
+  if (value.includes("@")) return { ...EMPTY_ACCOUNT, email: value };
+  if (/^\+?[\d\s\-()]{6,}$/.test(value)) return { ...EMPTY_ACCOUNT, phone: value };
+  return EMPTY_ACCOUNT;
+}
+
+function namesError(account: Pick<NewAccount, "givenName" | "familyName">): string | null {
+  return (
+    validateSingleCyrillicName(account.givenName, "Собствено име") ??
+    validateSingleCyrillicName(account.familyName, "Фамилия")
+  );
+}
+
+function newAccountError(account: NewAccount): string | null {
+  if (!EMAIL_PATTERN.test(account.email.trim())) return "Въведете валиден имейл";
+  if (account.phone.replace(/\D/g, "").length < 6) return "Въведете валиден телефон";
+  return namesError(account);
+}
+
+const clean = (value: string) => value.trim().replace(/[\s ]+/g, " ");
+
+/**
+ * „Замяна на участник на терен“ (ADR 0011). The newcomer is found by one
+ * exact e-mail, phone, participant code or Logto ID, or added with an
+ * e-mail, a phone and two names. On the coach that is all, and they board;
+ * the rest waits for „Недовършена регистрация“. At the Registry the whole
+ * registration is taken at once, and they arrive.
+ */
 export function SubstituteParticipantDialog({
   open,
   onOpenChange,
   participant,
-  expectedBusId,
   eventId,
+  at,
   initialConfirmBoarded = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   participant: OperationalParticipantDto | null;
-  expectedBusId: string;
   eventId: string;
+  at: SubstitutionPlace;
   initialConfirmBoarded?: boolean;
 }) {
-  const categoriesQuery = useCategories(eventId);
-  const lookupUser = useLookupLogtoUser(eventId);
+  const categories = useCategories(eventId);
+  const find = useFindNewcomer(eventId);
   const substitute = useSubstituteParticipant(eventId);
 
   const [confirmBoarded, setConfirmBoarded] = useState(initialConfirmBoarded);
   const [showBoardedConfirmDialog, setShowBoardedConfirmDialog] = useState(false);
-
-  const [searchEmail, setSearchEmail] = useState("");
-  const [searchPhone, setSearchPhone] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
-  const [accountFound, setAccountFound] = useState(false);
-  const [lastSearchedKey, setLastSearchedKey] = useState<string | null>(null);
-
-  const [givenName, setGivenName] = useState("");
-  const [middleName, setMiddleName] = useState("");
-  const [familyName, setFamilyName] = useState("");
-  const [birthdate, setBirthdate] = useState("");
-  const [gender, setGender] = useState<"male" | "female" | "">("");
-
-  const [categoryId, setCategoryId] = useState("");
-  const [grade, setGrade] = useState<number | "">("");
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<SubstitutionLookupDto | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [account, setAccount] = useState<NewAccount>(EMPTY_ACCOUNT);
+  const [draft, setDraft] = useState<CompletionDraft>(() => completionDraft({}));
 
   useEffect(() => {
-    if (participant && open) {
-      setConfirmBoarded(initialConfirmBoarded);
-      setShowBoardedConfirmDialog(false);
-      setSearchEmail("");
-      setSearchPhone("");
-      setHasSearched(false);
-      setAccountFound(false);
-      setLastSearchedKey(null);
-      setGivenName("");
-      setMiddleName("");
-      setFamilyName("");
-      setBirthdate("");
-      setGender("");
-      setCategoryId("");
-      setGrade("");
-    }
+    if (!participant || !open) return;
+    const source = participant.registration;
+    setConfirmBoarded(initialConfirmBoarded);
+    setShowBoardedConfirmDialog(false);
+    setQuery("");
+    setFound(null);
+    setAdding(false);
+    setAccount(EMPTY_ACCOUNT);
+    // The companion of the absent participant is a suggestion to check.
+    setDraft(
+      completionDraft({
+        guardianType: source.guardianType,
+        guardianName: source.guardianName,
+        guardianPhoneNumber: source.guardianPhoneNumber,
+      }),
+    );
   }, [participant, open, initialConfirmBoarded]);
 
   if (!participant) return null;
 
+  // The three names, not the display name: that may carry the code, shown apart.
+  const person = participant.participant;
   const originalName =
-    participant.participant?.name ?? participant.registration.code;
+    [person?.givenName, person?.middleName, person?.familyName].filter(Boolean).join(" ") ||
+    person?.name ||
+    participant.registration.code;
   const isStandalone = participant.registration.guardianType === "standalone";
+  const organised = participant.registration.accommodationType === "organized";
+  const atRegistry = at === "registry";
+  const chosen = found?.found && !found.alreadyRegistered ? found : null;
+  // A found account without its two names gets them here (ADR 0011).
+  const askGiven = Boolean(chosen && !chosen.profile.givenName);
+  const askFamily = Boolean(chosen && !chosen.profile.familyName);
+  // Someone who has arrived is not absent: the Registry corrects the status first.
+  const sourceArrived = participant.logistics.arrivedAt !== null;
+  const ready = (Boolean(chosen) || adding) && !sourceArrived;
+  const pending = substitute.isPending;
+  const newcomerName = chosen
+    ? [
+        chosen.profile.givenName || clean(account.givenName),
+        chosen.profile.familyName || clean(account.familyName),
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : `${clean(account.givenName)} ${clean(account.familyName)}`.trim();
 
-  const email = searchEmail.trim();
-  const phone = searchPhone.trim();
-
-  const isEmailFormatValid = Boolean(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const isPhoneFormatValid = Boolean(phone) && phone.replace(/\D/g, "").length >= 6;
-
-  const isIdentifierValid = isEmailFormatValid && isPhoneFormatValid;
-
-  const isGivenNameValid = validateSingleCyrillicName(givenName, "Име") === null;
-  const isMiddleNameValid = validateSingleCyrillicName(middleName, "Презиме") === null;
-  const isFamilyNameValid = validateSingleCyrillicName(familyName, "Фамилия") === null;
-
-  const isGenderValid = gender === "male" || gender === "female";
-
-  const isBirthdateValid =
-    Boolean(birthdate) &&
-    validateBirthdateAndAge(birthdate) === null;
-
-  const isGradeValid = typeof grade === "number" && grade >= 7 && grade <= 12;
-
-  const isCategoryValid = Boolean(categoryId && categoryId.trim());
-
-  const isFormValid =
-    isIdentifierValid &&
-    isGivenNameValid &&
-    isMiddleNameValid &&
-    isFamilyNameValid &&
-    isGenderValid &&
-    isBirthdateValid &&
-    isGradeValid &&
-    isCategoryValid;
-
-  const handleLookup = async () => {
-    const email = searchEmail.trim();
-    const phone = searchPhone.trim();
-
-    if (!email && !phone) {
-      toast.error("Въведете поне един идентификатор (имейл или телефон)");
-      return;
-    }
-
+  const search = async () => {
+    if (!query.trim()) return;
     try {
-      const result = await lookupUser.mutateAsync({
-        email: email || undefined,
-        phone: phone || undefined,
-      });
-
-      setHasSearched(true);
+      const result = await find.mutateAsync(query.trim());
+      setFound(result);
+      setAdding(false);
+      setAccount(EMPTY_ACCOUNT);
       if (result.found) {
-        setAccountFound(true);
-        if (result.profile) {
-          if (result.profile.givenName) setGivenName(result.profile.givenName);
-          if (result.profile.middleName) setMiddleName(result.profile.middleName);
-          if (result.profile.familyName) setFamilyName(result.profile.familyName);
-          if (result.profile.birthdate) setBirthdate(result.profile.birthdate);
-          if (result.profile.gender === "male" || result.profile.gender === "female") {
-            setGender(result.profile.gender);
-          }
-          if (result.profile.email) {
-            setSearchEmail(result.profile.email);
-          }
-          if (result.profile.phone) {
-            setSearchPhone(result.profile.phone);
-          }
-        }
-        const resolvedEmail = (result.profile?.email || email).trim();
-        const resolvedPhone = (result.profile?.phone || phone).trim();
-        setLastSearchedKey(`${resolvedEmail.toLowerCase()}|${resolvedPhone.replace(/\s+/g, "")}`);
-        toast.info(
-          "Намерен е съществуващ профил в Logto. Моля, проверете данните и допълнете липсващите полета.",
-        );
-      } else {
-        setAccountFound(false);
-        setLastSearchedKey(`${email.toLowerCase()}|${phone.replace(/\s+/g, "")}`);
-        toast.info(
-          "Няма намерен профил. Ще бъде създаден нов профил в Logto (имейлът и телефонът са задължителни).",
-        );
+        setDraft((prev) => ({
+          ...prev,
+          tshirtGender: prev.tshirtGender || result.profile.gender || "",
+        }));
       }
     } catch {
-      // Error handled by reportMutationError
+      // reported by the mutation
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!email) {
-      toast.error("Имейлът е задължителен");
-      return;
-    }
-    if (!isEmailFormatValid) {
-      toast.error("Моля, въведете валиден имейл адрес");
-      return;
-    }
-
-    if (!phone) {
-      toast.error("Телефонът е задължителен");
-      return;
-    }
-    if (!isPhoneFormatValid) {
-      toast.error("Моля, въведете валиден телефонен номер");
-      return;
-    }
-
-    const givenNameErr = validateSingleCyrillicName(givenName, "Име");
-    if (givenNameErr) {
-      toast.error(givenNameErr);
-      return;
-    }
-    const middleNameErr = validateSingleCyrillicName(middleName, "Презиме");
-    if (middleNameErr) {
-      toast.error(middleNameErr);
-      return;
-    }
-    const familyNameErr = validateSingleCyrillicName(familyName, "Фамилия");
-    if (familyNameErr) {
-      toast.error(familyNameErr);
-      return;
-    }
-
-    if (!gender) {
-      toast.error("Моля, изберете пол за новия участник");
-      return;
-    }
-
-    const birthdateErr = validateBirthdateAndAge(birthdate);
-    if (birthdateErr) {
-      toast.error(birthdateErr);
-      return;
-    }
-
-    if (!grade) {
-      toast.error("Моля, изберете клас за новия участник");
-      return;
-    }
-
-    if (!categoryId) {
-      toast.error("Моля, изберете категория за новия участник");
-      return;
-    }
-
-    const currentKey = `${email.toLowerCase()}|${phone.replace(/\s+/g, "")}`;
-    if (lastSearchedKey !== currentKey) {
-      try {
-        const result = await lookupUser.mutateAsync({
-          email: email || undefined,
-          phone: phone || undefined,
-        });
-        setHasSearched(true);
-        setLastSearchedKey(currentKey);
-        setAccountFound(result.found);
-      } catch {
-        return;
-      }
-    }
-
-    if (participant.logistics.boardedAt !== null && !confirmBoarded) {
-      setShowBoardedConfirmDialog(true);
-      return;
-    }
-
-    await executeSubstitution();
+  const startAdding = () => {
+    setAdding(true);
+    setAccount(accountFrom(query));
   };
 
-  const executeSubstitution = async (overrideConfirmBoarded?: boolean) => {
-    const isConfirmed = overrideConfirmBoarded ?? confirmBoarded;
+  /** The request, or the first thing to fix. */
+  const request = (): SubstituteParticipantInput | string => {
+    let newcomer: SubstituteParticipantInput["newcomer"];
+    if (chosen) {
+      const names = {
+        givenName: chosen.profile.givenName ?? account.givenName,
+        familyName: chosen.profile.familyName ?? account.familyName,
+      };
+      const error = namesError(names);
+      if (error) return error;
+      newcomer = {
+        subject: chosen.subject,
+        ...(askGiven ? { givenName: clean(account.givenName) } : {}),
+        ...(askFamily ? { familyName: clean(account.familyName) } : {}),
+      };
+    } else {
+      const error = newAccountError(account);
+      if (error) return error;
+      newcomer = {
+        email: account.email.trim().toLowerCase(),
+        phone: account.phone.trim(),
+        givenName: clean(account.givenName),
+        familyName: clean(account.familyName),
+      };
+    }
+    if (!atRegistry) {
+      return {
+        at,
+        expectedBusId: participant.bus?.id ?? null,
+        newcomer,
+        confirmBoarded: confirmBoarded || undefined,
+      };
+    }
+    const completion = completionInput(draft, {
+      profile: chosen?.profile ?? {},
+      organised,
+    });
+    if ("error" in completion) return completion.error;
+    return {
+      at,
+      expectedBusId: null,
+      newcomer,
+      completion: completion.input,
+      confirmBoarded: confirmBoarded || undefined,
+    };
+  };
+
+  const execute = async (overrideConfirmBoarded?: boolean) => {
+    const input = request();
+    if (typeof input === "string") {
+      toast.error(input);
+      return;
+    }
+    if (overrideConfirmBoarded) input.confirmBoarded = true;
     try {
       await substitute.mutateAsync({
         sourceRegistrationId: participant.registration.id,
-        input: {
-          expectedBusId,
-          identifier: {
-            email: email || undefined,
-            phone: phone || undefined,
-          },
-          profile: {
-            givenName: givenName.trim().replace(/[\s\u00A0]+/g, " "),
-            middleName: middleName.trim().replace(/[\s\u00A0]+/g, " "),
-            familyName: familyName.trim().replace(/[\s\u00A0]+/g, " "),
-            birthdate,
-            gender: gender as "male" | "female",
-          },
-          categoryId,
-          grade: Number(grade),
-          confirmBoarded: isConfirmed ? true : undefined,
-        },
+        input,
       });
-
-      toast.success(
-        `Участникът е заменен успешно с ${givenName.trim()} ${familyName.trim()}!`,
-      );
+      toast.success(`Участникът е заменен с ${newcomerName}`);
       onOpenChange(false);
-    } catch (error: any) {
-      const msg = error?.message || "";
-      if (
-        msg.includes("качен") ||
-        msg.includes("boarded") ||
-        error?.status === 409
-      ) {
+    } catch (error: unknown) {
+      const status = (error as { status?: number } | null)?.status;
+      const message = (error as { message?: string } | null)?.message ?? "";
+      if (status === 409 && message.includes("качен")) {
         setShowBoardedConfirmDialog(true);
       }
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    const input = request();
+    if (typeof input === "string") {
+      toast.error(input);
+      return;
+    }
+    if (participant.logistics.boardedAt !== null && !confirmBoarded) {
+      setShowBoardedConfirmDialog(true);
+      return;
+    }
+    await execute();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader className="text-left">
             {/* `pr-6` keeps the title clear of the close button. */}
@@ -319,7 +273,9 @@ export function SubstituteParticipantDialog({
               Замяна на участник на терен
             </DialogTitle>
             <DialogDescription>
-              Замествате отсъстващ участник на вратата на автобуса.
+              {atRegistry
+                ? "Записвате новия ученик с всички данни. Той се отбелязва като пристигнал."
+                : "Записвате новия ученик на мястото на отсъстващия и той се отбелязва като качен. Останалите данни попълвате после от „Недовършена регистрация“."}
             </DialogDescription>
             <Link
               to="/guide/$articleSlug"
@@ -333,7 +289,7 @@ export function SubstituteParticipantDialog({
           </DialogHeader>
 
           {/* Absent Participant Summary Banner */}
-          <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs space-y-1">
+          <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40">
             <div className="font-semibold text-amber-900 dark:text-amber-200">
               Отсъстващ ученик:
             </div>
@@ -362,250 +318,201 @@ export function SubstituteParticipantDialog({
             </div>
           </div>
 
-          {/* Boarded warning banner */}
-          {(participant.logistics.boardedAt !== null || confirmBoarded) && (
-            <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-500/10 p-2.5 text-xs flex items-start gap-2 text-amber-900 dark:text-amber-200">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          {sourceArrived ? (
+            <div
+              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive"
+              role="alert"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <strong>Внимание:</strong> Този участник вече е отбелязан като качен в автобуса. При потвърждение замяната ще го отпише и ще отбележи новия участник като качен.
+                <strong>{originalName}</strong> е отбелязан като дошъл на регистратурата
+                и не може да бъде заменен. Ако това е грешка, първо сменете статуса му.
+              </div>
+            </div>
+          ) : null}
+
+          {!sourceArrived && (participant.logistics.boardedAt !== null || confirmBoarded) && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <strong>Внимание:</strong> Отсъстващият ученик ({originalName}) вече е
+                отбелязан като качен в автобуса. При потвърждение замяната ще го отпише, а новият ще бъде
+                отбелязан като {atRegistry ? "пристигнал" : "качен"}.
               </div>
             </div>
           )}
 
-          {/* Step 1: Account Lookup */}
-          <div className="space-y-3 rounded-lg border p-3 bg-muted/20">
+          {/* Step 1: who takes the place */}
+          <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                1. Идентификация на заместника в Logto
+                1. Заместник
               </span>
-              {hasSearched && (
-                <Badge variant={accountFound ? "success" : "neutral"} className="text-xs">
-                  {accountFound ? (
-                    <span className="flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Намерен профил
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1">
-                      <UserPlus className="h-3 w-3" /> Нов профил
-                    </span>
-                  )}
+              {chosen ? (
+                <Badge variant="success" className="text-xs">
+                  <span className="flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Намерен профил
+                  </span>
                 </Badge>
-              )}
+              ) : adding ? (
+                <Badge variant="neutral" className="text-xs">
+                  <span className="flex items-center gap-1">
+                    <UserPlus className="h-3 w-3" /> Нов профил
+                  </span>
+                </Badge>
+              ) : null}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="search-email" className="text-xs">
-                  Имейл <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="search-email"
-                  type="email"
-                  placeholder="ivan@example.com"
-                  value={searchEmail}
-                  onChange={(e) => {
-                    setSearchEmail(e.target.value);
-                    if (accountFound) setAccountFound(false);
-                  }}
-                  disabled={substitute.isPending}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="search-phone" className="text-xs">
-                  Телефон <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="search-phone"
-                  type="tel"
-                  placeholder="0888123456"
-                  value={searchPhone}
-                  onChange={(e) => {
-                    setSearchPhone(e.target.value);
-                    if (accountFound) setAccountFound(false);
-                  }}
-                  disabled={substitute.isPending}
-                />
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleLookup}
-              disabled={lookupUser.isPending || (!searchEmail.trim() && !searchPhone.trim())}
-              className="w-full sm:w-auto"
-            >
-              {lookupUser.isPending ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Search className="mr-2 h-3.5 w-3.5" />
-              )}
-              Провери за профил
-            </Button>
-          </div>
-
-          {/* Step 2: Three Cyrillic Names, Birthdate and Gender */}
-          <div className="space-y-3 rounded-lg border p-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              2. Данни за заместника (Кирилица)
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="rep-givenName" className="text-xs">
-                  Име <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="rep-givenName"
-                  placeholder="Иван"
-                  value={givenName}
-                  onChange={(e) => setGivenName(e.target.value)}
-                  required
-                  disabled={substitute.isPending}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rep-middleName" className="text-xs">
-                  Презиме <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="rep-middleName"
-                  placeholder="Иванов"
-                  value={middleName}
-                  onChange={(e) => setMiddleName(e.target.value)}
-                  required
-                  disabled={substitute.isPending}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rep-familyName" className="text-xs">
-                  Фамилия <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="rep-familyName"
-                  placeholder="Петров"
-                  value={familyName}
-                  onChange={(e) => setFamilyName(e.target.value)}
-                  required
-                  disabled={substitute.isPending}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="rep-birthdate" className="text-xs">
-                  Рождена дата <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="rep-birthdate"
-                  type="date"
-                  value={birthdate}
-                  onChange={(e) => setBirthdate(e.target.value)}
-                  required
-                  disabled={substitute.isPending}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rep-gender" className="text-xs">
-                  Пол <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={gender}
-                  onValueChange={(val) => setGender(val as "male" | "female")}
-                  disabled={substitute.isPending}
-                >
-                  <SelectTrigger id="rep-gender" className="w-full">
-                    <SelectValue placeholder="Изберете пол" />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    <SelectItem value="male">Мъж</SelectItem>
-                    <SelectItem value="female">Жена</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-
-          {/* Step 3: Grade and Category */}
-          <div className="space-y-3 rounded-lg border p-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              3. Клас и Категория на заместника
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="rep-grade" className="text-xs">
-                  Клас (7-12) <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={grade ? String(grade) : ""}
-                  onValueChange={(v) => setGrade(Number(v))}
-                  disabled={substitute.isPending}
-                >
-                  <SelectTrigger id="rep-grade" className="w-full">
-                    <SelectValue placeholder="Изберете клас" />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    {[7, 8, 9, 10, 11, 12].map((g) => (
-                      <SelectItem key={g} value={String(g)}>
-                        {g} клас
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="rep-category" className="text-xs">
-                  Категория <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={categoryId}
-                  onValueChange={setCategoryId}
-                  disabled={substitute.isPending || categoriesQuery.isLoading}
-                >
-                  <SelectTrigger id="rep-category" className="w-full">
-                    <SelectValue placeholder="Изберете категория" />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    {(categoriesQuery.data ?? []).map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                aria-label="Търсене на заместника"
+                placeholder="Имейл, телефон, код или ID"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setFound(null);
+                  setAdding(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void search();
+                  }
+                }}
+                disabled={pending}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void search()}
+                disabled={find.isPending || !query.trim() || pending}
+              >
+                {find.isPending ? (
+                  <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Search className="mr-2 h-3.5 w-3.5" />
+                )}
+                Търси
+              </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              * Данните за родител се попълват на по-късен етап (по време на пътя).
+              Търси се само по цялата стойност: целия имейл, телефон, 5-цифрения код на
+              участника или ID на профила.
             </p>
+
+            {found?.found ? (
+              <div className="rounded-md border bg-background p-2.5 text-sm">
+                <div className="font-medium">
+                  {[found.profile.givenName, found.profile.middleName, found.profile.familyName]
+                    .filter(Boolean)
+                    .join(" ") || "—"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {[found.profile.email, found.profile.phone].filter(Boolean).join(" · ") || "—"}
+                </div>
+                {found.alreadyRegistered ? (
+                  <p className="mt-1.5 text-xs text-destructive" role="alert">
+                    Този човек вече е регистриран за състезанието и не може да замени друг.
+                  </p>
+                ) : null}
+                {askGiven || askFamily ? (
+                  <div className="mt-2.5 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      В профила липсват имена. Попълнете ги:
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {(
+                        [
+                          ["givenName", "Собствено име", askGiven],
+                          ["familyName", "Фамилия", askFamily],
+                        ] as const
+                      ).map(([key, label, ask]) =>
+                        ask ? (
+                          <div key={key} className="space-y-1">
+                            <Label htmlFor={`found-${key}`} className="text-xs">
+                              {label} <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              id={`found-${key}`}
+                              value={account[key]}
+                              onChange={(e) =>
+                                setAccount((prev) => ({ ...prev, [key]: e.target.value }))
+                              }
+                              disabled={pending}
+                            />
+                          </div>
+                        ) : null,
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : found && !adding ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2.5 text-sm">
+                <span className="text-muted-foreground">Няма профил с тази стойност.</span>
+                <Button type="button" size="sm" onClick={startAdding} disabled={pending}>
+                  <UserPlus className="mr-2 h-3.5 w-3.5" /> Добави
+                </Button>
+              </div>
+            ) : null}
+
+            {adding ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {(
+                  [
+                    ["email", "Имейл", "email"],
+                    ["phone", "Телефон", "tel"],
+                    ["givenName", "Собствено име", "text"],
+                    ["familyName", "Фамилия", "text"],
+                  ] as const
+                ).map(([key, label, type]) => (
+                  <div key={key} className="space-y-1">
+                    <Label htmlFor={`newcomer-${key}`} className="text-xs">
+                      {label} <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id={`newcomer-${key}`}
+                      type={type}
+                      value={account[key]}
+                      onChange={(e) => setAccount((prev) => ({ ...prev, [key]: e.target.value }))}
+                      disabled={pending}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
 
-          <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+          {atRegistry && ready ? (
+            <div className="space-y-3 rounded-lg border p-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                2. Регистрация
+              </span>
+              <RegistrationCompletionFields
+                draft={draft}
+                onChange={setDraft}
+                profile={chosen?.profile ?? {}}
+                organised={organised}
+                categories={categories.data ?? []}
+                disabled={pending}
+              />
+            </div>
+          ) : null}
+
+          <DialogFooter className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={substitute.isPending}
+              disabled={pending}
             >
               Отказ
             </Button>
-            <Button
-              type="submit"
-              disabled={!isFormValid || substitute.isPending || lookupUser.isPending}
-            >
-              {substitute.isPending ? (
+            <Button type="submit" disabled={!ready || pending}>
+              {pending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Изпълнение на замяна...
-                </>
-              ) : lookupUser.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Проверка на профил...
                 </>
               ) : (
                 "Потвърди замяната"
@@ -615,20 +522,18 @@ export function SubstituteParticipantDialog({
         </form>
       </DialogContent>
 
-      <AlertDialog
-        open={showBoardedConfirmDialog}
-        onOpenChange={setShowBoardedConfirmDialog}
-      >
+      <AlertDialog open={showBoardedConfirmDialog} onOpenChange={setShowBoardedConfirmDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Участникът вече е отбелязан като качен</AlertDialogTitle>
+            <AlertDialogTitle>Отсъстващият ученик вече е отбелязан като качен</AlertDialogTitle>
             <AlertDialogDescription className="space-y-2">
               <span>
-                Участникът <strong>{originalName}</strong> вече е отбелязан като качен в автобуса.
+                Отсъстващият ученик <strong>{originalName}</strong> вече е отбелязан като качен в автобуса.
               </span>
-              <span className="block text-muted-foreground text-xs">
-                Потвърждавате ли замяната му с <strong>{givenName.trim()} {familyName.trim()}</strong>?
-                Предишният участник ще бъде отписан, а новият ще бъде маркиран като качен.
+              <span className="block text-xs text-muted-foreground">
+                Потвърждавате ли замяната му с <strong>{newcomerName}</strong>? Предишният
+                участник ще бъде отписан, а новият ще бъде отбелязан като{" "}
+                {atRegistry ? "пристигнал" : "качен"}.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -640,9 +545,9 @@ export function SubstituteParticipantDialog({
               onClick={async () => {
                 setShowBoardedConfirmDialog(false);
                 setConfirmBoarded(true);
-                await executeSubstitution(true);
+                await execute(true);
               }}
-              className="bg-amber-600 hover:bg-amber-700 text-white dark:bg-amber-600 dark:hover:bg-amber-700"
+              className="bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-700"
             >
               Потвърди замяната
             </AlertDialogAction>

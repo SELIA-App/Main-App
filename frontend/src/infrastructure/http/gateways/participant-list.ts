@@ -140,6 +140,7 @@ export function toOperationalParticipant(
           phone: personal?.guardianPhone ?? null,
         }
       : null,
+    incomplete: travel?.incomplete ?? false,
     school: row.basics.school,
     travelGroup: accommodation?.travelGroup ?? null,
     hotel: travel?.hotel ?? null,

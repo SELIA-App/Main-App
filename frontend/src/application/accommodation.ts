@@ -20,10 +20,10 @@ import type {
   BusInput,
   EventHotelInput,
   HotelInput,
+  RegistrationCompletionInput,
   SubstituteParticipantInput,
 } from "@/core/entities/accommodation";
 import type {
-  RegistrationUpdate,
   DeskParticipantInput,
   OperationalParticipantLogistics,
 } from "@/core/ports";
@@ -441,32 +441,44 @@ export function useSetAccommodationType(eventId: string) {
   });
 }
 
-/**
- * The parent-details dialog: parent and companion fields through
- * `PATCH /registrations/:id` (no separate guardian route). The response is the
- * whole registration, so the cached row takes it as is.
- */
-export function useCompleteParentDetails(eventId: string) {
+/** What the completion form starts from; `registrationId` null = closed. */
+export function useRegistrationCompletion(
+  eventId: string,
+  registrationId: string | null,
+) {
+  return useQuery({
+    queryKey: ["registration-completion", eventId, registrationId],
+    queryFn: () => gateways.accommodation.getCompletion(eventId, registrationId!),
+    enabled: registrationId !== null,
+    // The profile may change in Logto at any time: never start from a stale copy.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Completes a student's registration (ADR 0011), then refreshes the lists. */
+export function useCompleteRegistration(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: {
-      registrationId: string;
-      input: Pick<
-        RegistrationUpdate,
-        | "parentName"
-        | "parentPhoneNumber"
-        | "guardianType"
-        | "guardianName"
-        | "guardianPhoneNumber"
-      >;
-    }) => gateways.registrations.adminUpdate(vars.registrationId, vars.input),
-    onSuccess: (registration) => {
-      patchRow(qc, eventId, registration.id, (row) => ({
-        ...row,
-        registration: { ...row.registration, ...registration },
-      }));
-      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
-    },
+    mutationFn: (vars: { registrationId: string; input: RegistrationCompletionInput }) =>
+      gateways.accommodation.completeRegistration(
+        eventId,
+        vars.registrationId,
+        vars.input,
+      ),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+      ]),
+    onError: reportMutationError,
+  });
+}
+
+/** The exact search for whoever takes a place: e-mail, phone, code or Logto ID. */
+export function useFindNewcomer(eventId: string) {
+  return useMutation({
+    mutationFn: (query: string) => gateways.accommodation.findNewcomer(eventId, query),
     onError: reportMutationError,
   });
 }
@@ -1178,9 +1190,6 @@ export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
     onError: reportMutationError,
   });
 }
-
-/** Lookup Logto account alias using canonical lookupAccount */
-export const useLookupLogtoUser = useLookupAccount;
 
 export function useSubstituteParticipant(eventId: string) {
   const qc = useQueryClient();

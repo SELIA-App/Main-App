@@ -124,7 +124,8 @@ export const canMarkNewParticipantArrived = canManageArrivals;
 export const canMoveTravelGroup = canManageRooms;
 
 /**
- * `POST …/participants/:registrationId/substitute` — requireAnyScope(
+ * `POST …/participants/:registrationId/substitute` and the completion
+ * (`GET|PUT …/participants/:registrationId/completion`) — requireAnyScope(
  *   "logistics:boarding",
  *   "logistics:admin",
  *   "accommodation:arrivals",
@@ -136,3 +137,10 @@ export const canMoveTravelGroup = canManageRooms;
  */
 export const canSubstituteParticipant = (p: Principal | undefined): boolean =>
   canManageBoarding(p) || canManageArrivals(p) || canManageRegistrations(p);
+
+/**
+ * A Substitution at the Registry (`at: "registry"`, ADR 0011): only those who
+ * mark arrivals — `accommodation:arrivals|admin` or `events:admin`.
+ */
+export const canSubstituteAtRegistry = (p: Principal | undefined): boolean =>
+  canManageArrivals(p) || canManageRegistrations(p);

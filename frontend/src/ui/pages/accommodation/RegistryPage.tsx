@@ -16,7 +16,7 @@ import type {
   OperationalParticipantDto,
 } from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
-import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
+import { CompleteRegistrationDialog } from "@/ui/components/accommodation/CompleteRegistrationDialog";
 import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
 import {
   GroupNoteDialog,
@@ -37,6 +37,7 @@ import {
   canAddParticipant,
   canEditRegistrations,
   canManageArrivals,
+  canSubstituteAtRegistry,
   canSubstituteParticipant,
   canWriteGroupNote,
   canWriteStaffNote,
@@ -130,7 +131,8 @@ export function RegistryPage() {
   // on it directly so a bookmarked URL renders it disabled, not live-and-403ing.
   const mayWrite = canManageArrivals(me.data);
   const mayEdit = canEditRegistrations(me.data);
-  const maySubstitute = canSubstituteParticipant(me.data);
+  const maySubstitute = canSubstituteAtRegistry(me.data);
+  const mayComplete = canSubstituteParticipant(me.data);
   const mayNote = canWriteStaffNote(me.data);
   const mayGroupNote = canWriteGroupNote(me.data);
   const [noteGroup, setNoteGroup] = useState<NoteGroup | null>(null);
@@ -149,9 +151,11 @@ export function RegistryPage() {
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [parentOf, setParentOf] = useState<OperationalParticipantDto | null>(
-    null,
-  );
+  /** „Недовършена регистрация“ open; `thenArrive` when „Пристигнал“ opened it. */
+  const [completing, setCompleting] = useState<{
+    participant: OperationalParticipantDto;
+    thenArrive: boolean;
+  } | null>(null);
   const [substitutingParticipant, setSubstitutingParticipant] =
     useState<OperationalParticipantDto | null>(null);
   const [pendingBoardedParticipant, setPendingBoardedParticipant] =
@@ -257,6 +261,18 @@ export function RegistryPage() {
   }, [rows]);
 
   function changeStatus(registrationId: string, status: ArrivalStatus) {
+    // An Incomplete registration is completed before the arrival (ADR 0011).
+    const participant = view.data?.participants.find(
+      (p) => p.registration.id === registrationId,
+    );
+    if (status === "arrived" && participant?.incomplete) {
+      setCompleting({ participant, thenArrive: true });
+      return;
+    }
+    markStatus(registrationId, status);
+  }
+
+  function markStatus(registrationId: string, status: ArrivalStatus) {
     setPendingRowIds((prev) => new Set(prev).add(registrationId));
     setStatus.mutate(
       { registrationId, status },
@@ -601,10 +617,7 @@ export function RegistryPage() {
                       : (replacement ? replacement.replacementName : (p.participant?.name ?? "—"));
                     const displayNote = replacement ? replacement.extraNote : p.logistics.note;
 
-                    const isIncomplete =
-                      role === "student" &&
-                      p.registration.guardianType !== "standalone" &&
-                      !p.registration.parentPhoneNumber;
+                    const isIncomplete = p.incomplete;
                     const guardianName =
                       p.guardian?.name ||
                       (p.registration.guardianType !== "standalone"
@@ -680,10 +693,10 @@ export function RegistryPage() {
                             {isIncomplete ? (
                               <button
                                 type="button"
-                                disabled={!mayEdit}
-                                onClick={() => setParentOf(p)}
+                                disabled={!mayComplete}
+                                onClick={() => setCompleting({ participant: p, thenArrive: false })}
                                 className="mt-1 inline-flex w-fit cursor-pointer items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-left text-[10px] font-bold text-amber-900 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-200 dark:hover:bg-amber-900/80"
-                                title="Липсват данни за родител. Натиснете за въвеждане."
+                                title="Регистрацията не е довършена. Натиснете за попълване."
                               >
                                 Недовършена регистрация
                               </button>
@@ -813,7 +826,7 @@ export function RegistryPage() {
         }}
       />
 
-      {/* Substitute Participant Dialog (Stage 1) */}
+      {/* „Замяна на участник на терен“ at the Registry (ADR 0011) */}
       <SubstituteParticipantDialog
         open={substitutingParticipant !== null}
         onOpenChange={(open) => {
@@ -823,19 +836,22 @@ export function RegistryPage() {
           }
         }}
         participant={substitutingParticipant}
-        expectedBusId={substitutingParticipant?.bus?.id ?? ""}
+        at="registry"
         eventId={eventId}
         initialConfirmBoarded={initialConfirmBoarded}
       />
 
-      {/* Complete Parent Details Dialog (Stage 2) */}
-      <CompleteParentDetailsDialog
-        open={parentOf !== null}
+      {/* „Недовършена регистрация“ (ADR 0011) */}
+      <CompleteRegistrationDialog
         onOpenChange={(open) => {
-          if (!open) setParentOf(null);
+          if (!open) setCompleting(null);
         }}
-        participant={parentOf}
+        participant={completing?.participant ?? null}
         eventId={eventId}
+        submitLabel={completing?.thenArrive ? "Запази и отбележи пристигане" : "Запази"}
+        onCompleted={(p) => {
+          if (completing?.thenArrive) markStatus(p.registration.id, "arrived");
+        }}
       />
 
       <GroupNoteDialog

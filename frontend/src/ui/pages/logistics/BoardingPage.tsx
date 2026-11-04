@@ -10,7 +10,7 @@ import type {
   PaymentStatus,
 } from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
-import { CompleteParentDetailsDialog } from "@/ui/components/accommodation/CompleteParentDetailsDialog";
+import { CompleteRegistrationDialog } from "@/ui/components/accommodation/CompleteRegistrationDialog";
 import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
@@ -130,7 +130,7 @@ export function BoardingPage() {
   const [pendingBoardedParticipant, setPendingBoardedParticipant] =
     useState<OperationalParticipantDto | null>(null);
   const [initialConfirmBoarded, setInitialConfirmBoarded] = useState(false);
-  const [completingParentParticipant, setCompletingParentParticipant] =
+  const [completingParticipant, setCompletingParticipant] =
     useState<OperationalParticipantDto | null>(null);
 
   const {
@@ -282,10 +282,7 @@ export function BoardingPage() {
           : (p.participant?.name ?? "—"),
       displayNote: replacement ? replacement.extraNote : p.logistics.note,
       phone: replacement?.replacementPhone || p.participant?.phone || null,
-      isIncomplete:
-        role === "student" &&
-        p.registration.guardianType !== "standalone" &&
-        !p.registration.parentPhoneNumber,
+      isIncomplete: p.incomplete,
       tone: isSubstituted
         ? "bg-amber-100/60 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border-l-4 border-l-amber-500"
         : isBoarded
@@ -362,9 +359,9 @@ export function BoardingPage() {
       {row.isIncomplete && (
         <button
           type="button"
-          onClick={() => setCompletingParentParticipant(p)}
+          onClick={() => setCompletingParticipant(p)}
           className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 dark:hover:bg-amber-900/80 transition-colors cursor-pointer text-left w-fit"
-          title="Липсват данни за родител. Натиснете за въвеждане."
+          title="Регистрацията не е довършена. Натиснете за попълване."
         >
           <span>Недовършена регистрация</span>
         </button>
@@ -838,7 +835,7 @@ export function BoardingPage() {
         }}
       />
 
-      {/* Stage 1 Substitution Modal */}
+      {/* „Замяна на участник на терен“ on the coach (ADR 0011) */}
       <SubstituteParticipantDialog
         open={substitutingParticipant !== null}
         onOpenChange={(open) => {
@@ -848,20 +845,17 @@ export function BoardingPage() {
           }
         }}
         participant={substitutingParticipant}
-        expectedBusId={
-          filters.busId ?? substitutingParticipant?.bus?.id ?? ""
-        }
+        at="coach"
         eventId={eventId}
         initialConfirmBoarded={initialConfirmBoarded}
       />
 
-      {/* Stage 2 Complete Parent Details Dialog */}
-      <CompleteParentDetailsDialog
-        open={completingParentParticipant !== null}
+      {/* „Недовършена регистрация“: the rest of the registration (ADR 0011) */}
+      <CompleteRegistrationDialog
         onOpenChange={(open) => {
-          if (!open) setCompletingParentParticipant(null);
+          if (!open) setCompletingParticipant(null);
         }}
-        participant={completingParentParticipant}
+        participant={completingParticipant}
         eventId={eventId}
       />
 

@@ -23,8 +23,11 @@ import type {
   ArrivalStatus,
   CallStatus,
   PaymentField,
+  RegistrationCompletionInput,
+  RegistrationCompletionViewDto,
   SubstituteParticipantInput,
   SubstituteParticipantResultDto,
+  SubstitutionLookupDto,
 } from "@/core/entities/accommodation";
 
 /** What the desk form shows of a sign-in account found by exact e-mail or phone. */
@@ -187,11 +190,25 @@ export interface AccommodationGateway {
     input: DeskParticipantInput,
   ): Promise<{ registration: RegistrationDto; accountCreated: boolean }>;
 
+  /** `POST …/substitution/lookup`: one exact e-mail, phone, code or Logto ID. */
+  findNewcomer(eventId: string, query: string): Promise<SubstitutionLookupDto>;
+  /** `POST …/participants/:registrationId/substitute` (ADR 0011). */
   substituteParticipant(
     eventId: string,
     sourceRegistrationId: string,
     input: SubstituteParticipantInput,
   ): Promise<SubstituteParticipantResultDto>;
+  /** `GET …/participants/:registrationId/completion`. */
+  getCompletion(
+    eventId: string,
+    registrationId: string,
+  ): Promise<RegistrationCompletionViewDto>;
+  /** `PUT …/participants/:registrationId/completion`. */
+  completeRegistration(
+    eventId: string,
+    registrationId: string,
+    input: RegistrationCompletionInput,
+  ): Promise<RegistrationDto>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(
