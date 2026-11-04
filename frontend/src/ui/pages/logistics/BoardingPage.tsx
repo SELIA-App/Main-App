@@ -769,7 +769,7 @@ export function BoardingPage() {
                             key={row.regId}
                             style={{ contentVisibility: "auto", containIntrinsicSize: "0 44px" }}
                             className={`group transition-colors ${tableRowTone(row)} ${row.isLeader ? "font-medium" : ""
-                              } ${live.isHighlighted(row.regId) ? "live-highlight" : ""}`}
+                              } ${live.isHighlighted(row.regId) ? "live-highlight-row" : ""}`}
                           >
                             {/* 1. СТАТУС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">

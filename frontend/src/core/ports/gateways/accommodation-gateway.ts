@@ -1,5 +1,6 @@
 import type {
   BoardingChangeDto,
+  RegistryChangeDto,
   LiveChangesDto,
   ParticipationRole,
   RegistrationDto,
@@ -140,6 +141,11 @@ export interface AccommodationGateway {
     eventId: string,
     since?: string,
   ): Promise<LiveChangesDto<BoardingChangeDto>>;
+  /** `GET /events/:eventId/registry/changes?since=`: only the changed rows. */
+  registryChanges(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<RegistryChangeDto>>;
   setAttendanceIntent(
     eventId: string,
     registrationId: string,

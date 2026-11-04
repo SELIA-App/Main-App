@@ -28,6 +28,17 @@ export interface CertificateChangeDto {
   attended: boolean;
 }
 
+/** One participant's presence as the Registry works with it, with their coach. */
+export interface RegistryChangeDto {
+  registrationId: string;
+  active: boolean;
+  busId: string | null;
+  willAttend: boolean;
+  boardedAt: string | null;
+  arrivedAt: string | null;
+  note: string | null;
+}
+
 /** One passenger's boarding and transport paid on the bus, with their coach. */
 export interface BoardingChangeDto {
   registrationId: string;
