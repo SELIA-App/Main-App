@@ -1,5 +1,8 @@
 import { useLayoutEffect, useState } from "react";
 
+/** The least height of a table fitted to the window; below it the page scrolls. */
+export const TABLE_MIN_HEIGHT = 565;
+
 /**
  * The space the page keeps under `el`: what follows it and the bottom
  * padding, border and margin of every box around it, up to `body`.

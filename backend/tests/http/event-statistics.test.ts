@@ -190,7 +190,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     ).toBe(404);
   });
 
-  test("returns waitlisted and cancelled registrations with isConfirmed: false", async () => {
+  test("lists waitlisted and cancelled registrations with isConfirmed: false but does not count them", async () => {
     const app = createTestApp(
       dependencies({
         registrationCount: 3,
@@ -204,7 +204,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     );
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.statistics.summary.totalParticipants).toBe(3);
+    expect(body.statistics.summary.totalParticipants).toBe(1);
     expect(
       body.statistics.participants.map(
         (participant: { isConfirmed: boolean }) => participant.isConfirmed,

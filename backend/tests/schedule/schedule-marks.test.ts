@@ -164,8 +164,8 @@ describe("schedule marks", () => {
     expect((await read(entry.id)).mark).toBe("new");
   });
 
-  test("showing a whole day makes its hidden entries new", async () => {
-    const { create, read, clock, dependencies } = setup();
+  test("showing a whole day marks nothing, and a later edit is a change", async () => {
+    const { create, edit, read, clock, dependencies } = setup();
     const a = await create({ hidden: true });
     const b = await create({ hidden: true, title: "Обяд" });
     clock.advance(5 * HOUR);
@@ -174,8 +174,27 @@ describe("schedule marks", () => {
       dependencies,
     );
     expect(result.updated).toBe(2);
-    expect((await read(a.id)).mark).toBe("new");
-    expect((await read(b.id)).mark).toBe("new");
+    expect((await read(a.id)).mark).toBeNull();
+    expect((await read(b.id)).mark).toBeNull();
+    clock.advance(5 * MINUTE);
+    await edit(await read(a.id), { title: "Откриване на конкурса" });
+    expect((await read(a.id)).mark).toBe("changed");
+  });
+
+  test("hiding and showing a whole day keeps the marks its entries had", async () => {
+    const { create, edit, read, clock, dependencies } = setup();
+    const changed = await create({ title: "Обяд" });
+    clock.advance(30 * MINUTE);
+    await edit(changed, { title: "Обяд на журито" });
+    const fresh = await create();
+    for (const hidden of [true, false]) {
+      await setDayHiddenFn(
+        { eventId: EVENT_ID, actor: "staff-1", date: "2026-10-10", hidden },
+        dependencies,
+      );
+    }
+    expect((await read(fresh.id)).mark).toBe("new");
+    expect((await read(changed.id)).mark).toBe("changed");
   });
 
   test("a withdrawn entry has no mark; restoring it counts as a change", async () => {

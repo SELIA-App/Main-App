@@ -20,10 +20,10 @@ import type {
   BusInput,
   EventHotelInput,
   HotelInput,
+  RegistrationCompletionInput,
   SubstituteParticipantInput,
 } from "@/core/entities/accommodation";
 import type {
-  RegistrationUpdate,
   DeskParticipantInput,
   OperationalParticipantLogistics,
 } from "@/core/ports";
@@ -441,32 +441,44 @@ export function useSetAccommodationType(eventId: string) {
   });
 }
 
-/**
- * The parent-details dialog: parent and companion fields through
- * `PATCH /registrations/:id` (no separate guardian route). The response is the
- * whole registration, so the cached row takes it as is.
- */
-export function useCompleteParentDetails(eventId: string) {
+/** What the completion form starts from; `registrationId` null = closed. */
+export function useRegistrationCompletion(
+  eventId: string,
+  registrationId: string | null,
+) {
+  return useQuery({
+    queryKey: ["registration-completion", eventId, registrationId],
+    queryFn: () => gateways.accommodation.getCompletion(eventId, registrationId!),
+    enabled: registrationId !== null,
+    // The profile may change in Logto at any time: never start from a stale copy.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Completes a student's registration (ADR 0011), then refreshes the lists. */
+export function useCompleteRegistration(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: {
-      registrationId: string;
-      input: Pick<
-        RegistrationUpdate,
-        | "parentName"
-        | "parentPhoneNumber"
-        | "guardianType"
-        | "guardianName"
-        | "guardianPhoneNumber"
-      >;
-    }) => gateways.registrations.adminUpdate(vars.registrationId, vars.input),
-    onSuccess: (registration) => {
-      patchRow(qc, eventId, registration.id, (row) => ({
-        ...row,
-        registration: { ...row.registration, ...registration },
-      }));
-      qc.invalidateQueries({ queryKey: qk.participants(eventId) });
-    },
+    mutationFn: (vars: { registrationId: string; input: RegistrationCompletionInput }) =>
+      gateways.accommodation.completeRegistration(
+        eventId,
+        vars.registrationId,
+        vars.input,
+      ),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
+        qc.invalidateQueries({ queryKey: qk.participants(eventId) }),
+      ]),
+    onError: reportMutationError,
+  });
+}
+
+/** The exact search for whoever takes a place: e-mail, phone, code or Logto ID. */
+export function useFindNewcomer(eventId: string) {
+  return useMutation({
+    mutationFn: (query: string) => gateways.accommodation.findNewcomer(eventId, query),
     onError: reportMutationError,
   });
 }
@@ -498,8 +510,8 @@ export function useCreateParticipant(eventId: string) {
 }
 
 /**
- * Who others mark aboard and what was paid on the bus, polled while the
- * boarding page is open. Rows in `saving` are left alone; `onChanged` gets
+ * Who others mark aboard, what was paid on the bus and whose registration is
+ * still incomplete, polled while the boarding page is open. Rows in `saving` are left alone; `onChanged` gets
  * the rows another desk changed. A passenger the list does not have, one
  * cancelled since, or one moved to another coach reloads the list instead.
  */
@@ -534,12 +546,14 @@ export function useBoardingLiveChanges(
           !row ||
           saving.has(c.registrationId) ||
           (row.logistics.boardedAt === c.boardedAt &&
-            row.payment.transportOnBusStatus === c.transportOnBusStatus)
+            row.payment.transportOnBusStatus === c.transportOnBusStatus &&
+            row.incomplete === c.incomplete)
         ) {
           continue;
         }
         patchRow(qc, eventId, c.registrationId, (prev) => ({
           ...prev,
+          incomplete: c.incomplete,
           logistics: {
             ...prev.logistics,
             boardedAt: c.boardedAt,
@@ -555,8 +569,8 @@ export function useBoardingLiveChanges(
 }
 
 /**
- * Who others register, mark aboard or not coming, and their notes, polled
- * while the Registry is open. Rows in `saving` are left alone; `onChanged`
+ * Who others register, mark aboard or not coming, their notes and whose
+ * registration is still incomplete, polled while the Registry is open. Rows in `saving` are left alone; `onChanged`
  * gets the rows another desk changed. A participant the list does not have,
  * one cancelled since, or one moved to another coach reloads the list instead.
  */
@@ -593,7 +607,8 @@ export function useRegistryLiveChanges(
           (row.logistics.willAttend === c.willAttend &&
             row.logistics.boardedAt === c.boardedAt &&
             row.logistics.arrivedAt === c.arrivedAt &&
-            row.logistics.note === c.note)
+            row.logistics.note === c.note &&
+            row.incomplete === c.incomplete)
         ) {
           continue;
         }
@@ -605,6 +620,7 @@ export function useRegistryLiveChanges(
           };
           return {
             ...prev,
+            incomplete: c.incomplete,
             logistics: {
               ...prev.logistics,
               ...facts,
@@ -634,6 +650,24 @@ export function useSetBoarding(eventId: string) {
         ...row,
         logistics: foldLogistics(raw),
       })),
+    onError: reportMutationError,
+  });
+}
+
+/** `Разпределение`: a selection not aboard, as one change. */
+export function useMarkNotBoardedMany(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationIds: string[] }) =>
+      gateways.accommodation.markNotBoardedMany(eventId, vars.registrationIds),
+    // The states come back in the order of the (distinct) ids sent.
+    onSuccess: (states, vars) =>
+      states.forEach((raw, i) =>
+        patchRow(qc, eventId, vars.registrationIds[i]!, (row) => ({
+          ...row,
+          logistics: foldLogistics(raw),
+        })),
+      ),
     onError: reportMutationError,
   });
 }
@@ -1117,11 +1151,8 @@ export function useSetBusEscorts(eventId: string) {
 export function useAssignBus(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (vars: { registrationIds: string[]; busId: string | null }) => {
-      for (const registrationId of vars.registrationIds) {
-        await gateways.accommodation.assignBus(eventId, registrationId, vars.busId);
-      }
-    },
+    mutationFn: (vars: { registrationIds: string[]; busId: string | null }) =>
+      gateways.accommodation.assignBusMany(eventId, vars.registrationIds, vars.busId),
     onSettled: () =>
       qc.invalidateQueries({ queryKey: qk.accommodationParticipants(eventId) }),
     onError: reportMutationError,
@@ -1178,9 +1209,6 @@ export function useSetRoomOccupants(eventId: string, eventHotelId: string) {
     onError: reportMutationError,
   });
 }
-
-/** Lookup Logto account alias using canonical lookupAccount */
-export const useLookupLogtoUser = useLookupAccount;
 
 export function useSubstituteParticipant(eventId: string) {
   const qc = useQueryClient();

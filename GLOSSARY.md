@@ -103,8 +103,12 @@ The fact that a participant has shown up at the event, recorded once at the Regi
 _Avoid_: Attended, check-in (as a separate fact)
 
 **Substitution**:
-One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry.
+One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived.
 _Avoid_: Replacement, swap
+
+**Incomplete registration**:
+The registration of someone who came by Substitution on the coach, while it still lacks data the Registry would have asked for at once. Completed later in one form, from the coach, or at the Registry before Arrival. In the UI: „Недовършена регистрация“.
+_Avoid_: Draft, pending registration, stage 2
 
 ## Scoring
 

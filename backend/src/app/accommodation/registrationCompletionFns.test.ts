@@ -1,0 +1,214 @@
+import { describe, expect, test } from "bun:test";
+import { makeAccommodationDeps, registration } from "../../../tests/accommodation/fakes";
+import type { ParticipantProfile, RegistrationCompletion } from "../../core";
+import {
+  completeRegistrationFn,
+  getRegistrationCompletionFn,
+  InvalidCompletionError,
+  resolveCompletion,
+} from "./registrationCompletionFns";
+import { CancelledOperationalRegistrationError } from "./logisticsFns";
+
+const eventId = "11111111-1111-4111-8111-111111111111";
+const categoryId = "22222222-2222-4222-8222-222222222222";
+const subcategoryId = "33333333-3333-4333-8333-333333333333";
+const today = new Date("2026-10-14T12:00:00Z");
+const category = { id: categoryId, eventId } as never;
+const subcategories = [
+  { id: subcategoryId, categoryId, minGrade: 10, maxGrade: 10 },
+] as never;
+
+const completion: RegistrationCompletion = {
+  middleName: "Петров",
+  birthdate: "2010-05-15",
+  gender: "male",
+  categoryId,
+  grade: 10,
+  tshirtSize: "m",
+  tshirtGender: "male",
+  diet: "omnivore",
+  parentName: "Георги Иванов",
+  parentPhoneNumber: "0888222222",
+  guardianType: "teacher",
+  guardianName: "Мария Иванова",
+  guardianPhoneNumber: "0888000000",
+};
+
+const target = {
+  eventId,
+  accommodationType: "organized" as const,
+  guardianType: "teacher" as const,
+  guardianSubject: "teacher-1",
+};
+const noProfile = { middleName: null, birthdate: null, gender: null };
+
+function resolve(
+  overrides: Partial<RegistrationCompletion> = {},
+  context: Partial<Parameters<typeof resolveCompletion>[1]> = {},
+) {
+  return resolveCompletion(
+    { ...completion, ...overrides },
+    {
+      registration: target,
+      profile: noProfile,
+      category,
+      subcategories,
+      today,
+      ...context,
+    },
+  );
+}
+
+describe("resolveCompletion", () => {
+  test("writes the registration's fields and the profile fields it lacked", () => {
+    expect(resolve()).toEqual({
+      profile: { middleName: "Петров", birthdate: "2010-05-15", gender: "male" },
+      registration: {
+        categoryId,
+        subcategoryId,
+        grade: 10,
+        tshirtSize: "m",
+        tshirtGender: "male",
+        diet: "omnivore",
+        parentName: "Георги Иванов",
+        parentPhoneNumber: "0888222222",
+        guardianType: "teacher",
+        guardianName: "Мария Иванова",
+        guardianPhoneNumber: "0888000000",
+        guardianSubject: "teacher-1",
+      },
+    });
+  });
+
+  test("never overwrites a profile field the profile has", () => {
+    const resolved = resolve(
+      { birthdate: "2011-01-01", gender: "female" },
+      { profile: { middleName: null, birthdate: "2010-01-01", gender: "male" } },
+    );
+    expect(resolved.profile).toEqual({ middleName: "Петров" });
+  });
+
+  test("asks for every profile field the profile lacks", () => {
+    expect(() => resolve({ birthdate: undefined })).toThrow(InvalidCompletionError);
+  });
+
+  test("keeps the Portal's rules: age, standalone, companion, subcategory, diet", () => {
+    expect(() => resolve({ birthdate: "2006-10-14" })).toThrow(/20/);
+    expect(() =>
+      resolve({ guardianType: "standalone", birthdate: "2008-10-15" }),
+    ).toThrow(/18/);
+    expect(
+      resolve({ guardianType: "standalone", birthdate: "2008-10-14" }).registration,
+    ).toMatchObject({ guardianType: "standalone", guardianName: null, guardianSubject: null });
+    expect(() => resolve({ guardianName: null })).toThrow(InvalidCompletionError);
+    expect(() => resolve({ grade: 9 })).toThrow(InvalidCompletionError);
+    expect(() =>
+      resolve({}, { category: { id: categoryId, eventId: "other" } as never }),
+    ).toThrow(InvalidCompletionError);
+    expect(() => resolve({ diet: null })).toThrow(InvalidCompletionError);
+    expect(
+      resolve(
+        { diet: "vegetarian" },
+        { registration: { ...target, accommodationType: "personal" } },
+      ).registration.diet,
+    ).toBeNull();
+  });
+});
+
+function setup() {
+  const student = registration({
+    id: "r1",
+    eventId,
+    logtoSubject: "student-1",
+    guardianType: "teacher",
+  });
+  const deps = makeAccommodationDeps({
+    registrations: [student],
+    categories: [{ id: categoryId, eventId, name: "Информатика", slug: "inf" }],
+    subcategories: [
+      { id: subcategoryId, categoryId, name: "10 клас", minGrade: 10, maxGrade: 10 },
+    ],
+  });
+  const profile: ParticipantProfile = {
+    id: "student-1",
+    email: "s@example.com",
+    phone: "359888123456",
+    name: "Иван Иванов",
+    givenName: "Иван",
+    middleName: null,
+    familyName: "Иванов",
+    birthdate: "2010-05-15",
+    gender: "other",
+    username: null,
+    githubUsername: null,
+    discordId: null,
+    avatar: null,
+    customData: {},
+  };
+  deps.dependencies.participantDirectory.findByIdFresh = async () => profile;
+  return { ...deps, student };
+}
+
+describe("completeRegistrationFn", () => {
+  test("fills in the profile's gaps, renames with the middle name and saves the registration", async () => {
+    const { dependencies, stores } = setup();
+    const patches: unknown[] = [];
+    const renames: unknown[] = [];
+    dependencies.participantDirectory.patchById = async (_: string, fields: unknown) => {
+      patches.push(fields);
+      return true;
+    };
+    dependencies.participantDirectory.renameById = async (_: string, names: unknown) => {
+      renames.push(names);
+      return true;
+    };
+
+    await completeRegistrationFn(
+      { eventId, registrationId: "r1", completion, now: today },
+      dependencies,
+    );
+
+    expect(patches).toEqual([{ middleName: "Петров", gender: "male" }]);
+    expect(renames).toEqual([
+      { name: "Иван Петров Иванов", givenName: "Иван", familyName: "Иванов" },
+    ]);
+    expect(await stores.registrations.get("r1")).toMatchObject({
+      categoryId,
+      subcategoryId,
+      grade: 10,
+      parentPhoneNumber: "0888222222",
+    });
+  });
+
+  test("refuses a cancelled registration", async () => {
+    const { dependencies, stores } = setup();
+    await stores.registrations.update("r1", { status: "cancelled_by_admin" });
+    await expect(
+      completeRegistrationFn(
+        { eventId, registrationId: "r1", completion, now: today },
+        dependencies,
+      ),
+    ).rejects.toThrow(CancelledOperationalRegistrationError);
+  });
+});
+
+describe("getRegistrationCompletionFn", () => {
+  test("shows the profile's own values, null where the form must ask", async () => {
+    const { dependencies } = setup();
+    const view = await getRegistrationCompletionFn(
+      { eventId, registrationId: "r1" },
+      dependencies,
+    );
+    expect(view.profile).toEqual({
+      givenName: "Иван",
+      middleName: null,
+      familyName: "Иванов",
+      birthdate: "2010-05-15",
+      gender: null,
+    });
+    expect(view.registration).toMatchObject({
+      guardianType: "teacher",
+      accommodationType: "organized",
+    });
+  });
+});

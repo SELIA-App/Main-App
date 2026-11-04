@@ -91,7 +91,7 @@ export type PayerType = z.infer<typeof payerTypeSchema>;
 export const transactionTypeSchema = z.enum(["bank-transfer", "cash"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 
-const bulgarianPhoneNumberSchema = z.string().regex(/^(?:08\d{8}|098\d{7})$/);
+export const bulgarianPhoneNumberSchema = z.string().regex(/^(?:08\d{8}|098\d{7})$/);
 
 const companyEikPattern = /^(?:\d{9}|\d{13})$/;
 const vatNumberPattern = /^(?:BG)?\d{9,10}$/i;

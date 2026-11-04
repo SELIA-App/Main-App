@@ -3,6 +3,7 @@ import type { EmptyAccountDto } from "@/core/entities";
 import { useEmptyAccounts } from "@/application/accounts";
 import { canAdministerSystem, useMe } from "@/application/me";
 import { formatSofiaDateTime, sofiaDayStart } from "@/lib/datetime";
+import { ViewportTable } from "@/ui/components/admin/ViewportTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar, PeriodFilter } from "@/ui/components/filters/FilterBar";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -99,7 +100,7 @@ export function EmptyAccountsPage() {
               Няма акаунти, отговарящи на филтрите.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <ViewportTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -137,7 +138,7 @@ export function EmptyAccountsPage() {
                   })}
                 </TableBody>
               </Table>
-            </div>
+            </ViewportTable>
           )}
         </>
       )}

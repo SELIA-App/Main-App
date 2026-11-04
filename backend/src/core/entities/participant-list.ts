@@ -127,6 +127,11 @@ export const participantTravelSchema = z.object({
   /** Transport paid on the bus. */
   transportOnBusStatus: paymentStatusSchema.nullable(),
   cancellationReason: z.string().nullable().optional(),
+  /**
+   * An Incomplete registration (ADR 0011), or a student with no parent yet:
+   * „Недовършена регистрация“.
+   */
+  incomplete: z.boolean(),
 });
 
 export const participantAccommodationSchema = z.object({

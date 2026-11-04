@@ -84,14 +84,21 @@ function EntryDetails({
       {entry.audiences.length > 0 || entry.owners?.length ? (
         <div className="flex flex-wrap gap-1">
           <AudienceBadges audiences={entry.audiences} className="text-xs" />
-          {entry.owners?.map((owner) => (
-            <OwnerBadge
-              key={owner.subject}
-              name={owner.task ? `${ownerName(owner)} — ${owner.task}` : ownerName(owner)}
-              className="text-xs"
-            />
-          ))}
         </div>
+      ) : null}
+      {entry.owners?.length ? (
+        // The task goes beside the chip and wraps; inside the chip it would not.
+        <ul className="space-y-1">
+          {entry.owners.map((owner) => (
+            <li
+              key={owner.subject}
+              className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words"
+            >
+              <OwnerBadge name={ownerName(owner)} className="text-xs" />
+              {owner.task ? <span className="min-w-0">{owner.task}</span> : null}
+            </li>
+          ))}
+        </ul>
       ) : null}
       {detail ? <p>{detail}</p> : null}
       {entry.description ? (
@@ -332,6 +339,7 @@ export function DayTimeline({
         id: e.id,
         start: toMinutes(e.startTime!),
         end: e.endTime ? toMinutes(e.endTime) : null,
+        place: e.locationId ?? e.locationName,
       };
     }
     const list = Object.values(blocks);

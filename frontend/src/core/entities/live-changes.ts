@@ -37,6 +37,8 @@ export interface RegistryChangeDto {
   boardedAt: string | null;
   arrivedAt: string | null;
   note: string | null;
+  /** „Недовършена регистрация“. */
+  incomplete: boolean;
 }
 
 /** One passenger's boarding and transport paid on the bus, with their coach. */
@@ -46,4 +48,6 @@ export interface BoardingChangeDto {
   busId: string | null;
   boardedAt: string | null;
   transportOnBusStatus: PaymentStatus | null;
+  /** „Недовършена регистрация“. */
+  incomplete: boolean;
 }

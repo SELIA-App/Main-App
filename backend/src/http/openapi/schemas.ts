@@ -9,7 +9,10 @@ import {
   participantGroupSchema,
   participationRoleSchema,
   registrationSchema,
+  registrationCompletionSchema,
   registrationStatusSchema,
+  substitutionNewcomerSchema,
+  substitutionPlaceSchema,
 } from "../../core";
 
 /**
@@ -527,34 +530,25 @@ export const exportParticipantsBodySchema = z.object({
     .optional(),
 });
 
-/** Substitute participant body schema */
-export const substituteParticipantBodySchema = z.object({
-  expectedBusId: z.uuid(),
-  identifier: z
-    .object({
-      email: z.string().optional(),
-      phone: z.string().optional(),
-    })
-    .refine(
-      (data) => Boolean(data.email?.trim() || data.phone?.trim()),
-      "Въведете поне един идентификатор (имейл или телефон)",
-    ),
-  profile: z.object({
-    givenName: singlePersonNameSchema,
-    middleName: singlePersonNameSchema,
-    familyName: singlePersonNameSchema,
-    birthdate: z.iso
-      .date()
-      .refine(
-        (v) => isBirthdateInRange(v),
-        "Birthdate must be within the last 100 years and not in the future",
-      ),
-    gender: z.enum(["male", "female"]),
-  }),
-  categoryId: z.uuid(),
-  grade: z.number().int().min(1).max(12),
-  confirmBoarded: z.boolean().optional(),
-});
+/** Substitute participant body schema (ADR 0011). */
+export const substituteParticipantBodySchema = z
+  .object({
+    at: substitutionPlaceSchema,
+    /** The source's coach as the screen saw it; required on the coach. */
+    expectedBusId: z.uuid().nullish(),
+    newcomer: substitutionNewcomerSchema,
+    /** The rest of the registration; required at the Registry. */
+    completion: registrationCompletionSchema.optional(),
+    confirmBoarded: z.boolean().optional(),
+  })
+  .refine((body) => body.at !== "coach" || Boolean(body.expectedBusId), {
+    path: ["expectedBusId"],
+    message: "Липсва автобусът",
+  })
+  .refine((body) => body.at !== "registry" || Boolean(body.completion), {
+    path: ["completion"],
+    message: "На регистратурата се попълва цялата регистрация",
+  });
 export type SubstituteParticipantBody = z.infer<
   typeof substituteParticipantBodySchema
 >;
@@ -564,7 +558,8 @@ export const substituteParticipantResponseSchema = z.object({
   replacementRegistrationId: z.string().uuid(),
   affectedEventHotelIds: z.array(z.string().uuid()),
   participantCode: z.string(),
-  boardedAt: z.coerce.date(),
+  boardedAt: z.coerce.date().nullable(),
+  arrivedAt: z.coerce.date().nullable(),
 });
 export type SubstituteParticipantResponse = z.infer<
   typeof substituteParticipantResponseSchema

@@ -2,15 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { makeAccommodationDeps, registration } from "../../../tests/accommodation/fakes";
 import {
   CoachMismatchError,
+  NewcomerAccountExistsError,
+  SourceAlreadyArrivedError,
   SourceAlreadyBoardedError,
+  findSubstitutionNewcomerFn,
   substituteParticipantFn,
+  type SubstituteParticipantPayload,
 } from "./substituteParticipantFn";
-import { CancelledOperationalRegistrationError } from "./logisticsFns";
+import { InvalidCompletionError } from "./registrationCompletionFns";
 import { RegistrationConflictError } from "../registration/createRegistrationFn";
 import {
   InvalidSubstitutionError,
   parseSubstitutionSnapshot,
   type ParticipantProfile,
+  type RegistrationCompletion,
 } from "../../core";
 
 const eventId = "11111111-1111-4111-8111-111111111111";
@@ -19,16 +24,24 @@ const subcategoryId = "33333333-3333-4333-8333-333333333333";
 const busId = "44444444-4444-4444-8444-444444444444";
 const otherBusId = "55555555-5555-4555-8555-555555555555";
 const sourceRegId = "66666666-6666-4666-8666-666666666666";
+const now = new Date("2026-10-14T12:00:00Z");
 
-function baseSetup() {
+function baseSetup({ onCoach = true } = {}) {
   const source = registration({
     id: sourceRegId,
     eventId,
     participationRole: "student",
     status: "confirmed",
     grade: 10,
+    categoryId,
     guardianType: "teacher",
+    guardianName: "Мария Иванова",
+    guardianPhoneNumber: "0888000000",
+    tshirtSize: "l",
     tshirtGender: "male",
+    diet: "vegetarian",
+    parentName: "Петър Петров",
+    parentPhoneNumber: "0888111111",
     logtoSubject: "source-user",
   });
 
@@ -38,9 +51,9 @@ function baseSetup() {
       { id: busId, eventId, name: "Автобус 1" },
       { id: otherBusId, eventId, name: "Автобус 2" },
     ],
-    busAssignments: [
-      { id: "ba-1", eventId, registrationId: sourceRegId, busId, source: "manual", pinned: false },
-    ],
+    busAssignments: onCoach
+      ? [{ id: "ba-1", eventId, registrationId: sourceRegId, busId, source: "manual", pinned: false }]
+      : [],
     categories: [{ id: categoryId, eventId, name: "Информатика", slug: "inf" }],
     subcategories: [
       { id: subcategoryId, categoryId, name: "10 клас", minGrade: 10, maxGrade: 10 },
@@ -50,388 +63,253 @@ function baseSetup() {
   return { stores, dependencies, source };
 }
 
-const defaultProfile = {
+function profile(overrides: Partial<ParticipantProfile> = {}): ParticipantProfile {
+  return {
+    id: "existing-user",
+    email: "existing@example.com",
+    phone: "359888777777",
+    name: "Иван Иванов",
+    givenName: "Иван",
+    middleName: null,
+    familyName: "Иванов",
+    birthdate: null,
+    gender: null,
+    username: null,
+    githubUsername: null,
+    discordId: null,
+    avatar: null,
+    customData: {},
+    ...overrides,
+  };
+}
+
+const newcomer = {
+  email: "new@example.com",
+  phone: "0888123456",
   givenName: "Иван",
-  middleName: "Петров",
   familyName: "Иванов",
-  birthdate: "2010-05-15",
-  gender: "male" as const,
 };
 
-describe("substituteParticipantFn", () => {
-  test("never-onboarded replacement provisions in local DB and claims global code (R1)", async () => {
+const completion: RegistrationCompletion = {
+  middleName: "Петров",
+  birthdate: "2010-05-15",
+  gender: "male",
+  categoryId,
+  grade: 10,
+  tshirtSize: "m",
+  tshirtGender: "male",
+  diet: "omnivore",
+  parentName: "Георги Иванов",
+  parentPhoneNumber: "0888222222",
+  guardianType: "teacher",
+  guardianName: "Мария Иванова",
+  guardianPhoneNumber: "0888000000",
+};
+
+const onCoach = (
+  overrides: Partial<SubstituteParticipantPayload> = {},
+): SubstituteParticipantPayload => ({
+  eventId,
+  sourceRegistrationId: sourceRegId,
+  actorSubject: "staff-1",
+  at: "coach",
+  expectedBusId: busId,
+  newcomer,
+  now,
+  ...overrides,
+});
+
+const atRegistry = (
+  overrides: Partial<SubstituteParticipantPayload> = {},
+): SubstituteParticipantPayload =>
+  onCoach({ at: "registry", expectedBusId: null, completion, ...overrides });
+
+describe("substituteParticipantFn on the coach", () => {
+  test("a new account gets only the two names; the newcomer boards and the rest waits", async () => {
     const { dependencies, stores } = baseSetup();
+    let createdWith: unknown;
+    const create = dependencies.participantDirectory.createUser;
+    dependencies.participantDirectory.createUser = async (input: Parameters<typeof create>[0]) => {
+      createdWith = input;
+      return create(input);
+    };
 
-    const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "new@example.com", phone: "0888123456" },
-        profile: defaultProfile,
-        categoryId,
-        grade: 10,
-      },
-      dependencies,
-    );
+    const result = await substituteParticipantFn(onCoach(), dependencies);
 
-    expect(result.replacementRegistrationId).toBeDefined();
-    expect(result.participantCode).toBeDefined();
-
-    // Verify replacement participant exists in participants table
+    expect(createdWith).toEqual({
+      email: "new@example.com",
+      phone: "359888123456",
+      profile: { givenName: "Иван", familyName: "Иванов" },
+    });
     const participants = await stores.participants.getAll();
-    expect(participants.length).toBe(1);
     expect(participants[0]?.code).toBe(result.participantCode);
+    expect(result.boardedAt).toEqual(now);
+    expect(result.arrivedAt).toBeNull();
 
-    // Verify replacement registration
     const replacement = await stores.registrations.get(result.replacementRegistrationId);
     expect(replacement).toMatchObject({
       code: result.participantCode,
       status: "confirmed",
-      participantGroupId: null,
+      categoryId: null,
+      subcategoryId: null,
+      grade: null,
+      tshirtSize: null,
+      tshirtGender: null,
+      diet: null,
       parentName: null,
       parentPhoneNumber: null,
+      guardianType: "teacher",
+      guardianName: "Мария Иванова",
     });
 
-    // Verify source registration cancelled with substitution metadata
     const source = await stores.registrations.get(sourceRegId);
     expect(source?.status).toBe("cancelled_by_admin");
-    expect(source?.cancellationReason).toContain(`[ref:${result.replacementRegistrationId};bus:${busId}|`);
+    expect(source?.cancellationReason).toContain(
+      `Заменен от Иван Иванов (${result.participantCode}) [ref:${result.replacementRegistrationId};bus:${busId}|`,
+    );
 
-    // Verify coach assignment
-    const busAssignment = await dependencies.busAssignmentRepository.findByRegistration(
+    expect(
+      await dependencies.busAssignmentRepository.findByRegistration(
+        result.replacementRegistrationId,
+      ),
+    ).toMatchObject({ busId, source: "manual", pinned: true });
+    const logistics = await dependencies.participantLogisticsRepository.findByRegistration(
       result.replacementRegistrationId,
     );
-    expect(busAssignment).toMatchObject({
-      busId,
-      source: "manual",
-      pinned: true,
-    });
+    expect(logistics?.boardedAt).toEqual(now);
   });
 
-  test("already-onboarded replacement reuses existing global code (R1)", async () => {
+  test("a found account keeps its code and its profile is not written", async () => {
     const { dependencies, stores } = baseSetup();
-
-    // Pre-provision participant with an existing code
     await stores.participants.create({
       id: "existing-user",
       logtoSubject: "existing-user",
       code: "77777",
     });
-
-    dependencies.participantDirectory.lookupByExactIdentifier = async () =>
-      ({
-        id: "existing-user",
-        email: "existing@example.com",
-        phone: "359888777777",
-        name: "Иван Иванов",
-        givenName: "Иван",
-        middleName: "Петров",
-        familyName: "Иванов",
-        birthdate: "2010-05-15",
-        gender: "male",
-        username: null,
-        githubUsername: null,
-        discordId: null,
-        avatar: null,
-        customData: {},
-      }) as ParticipantProfile;
+    dependencies.participantDirectory.findByIdFresh = async () => profile();
+    let writes = 0;
+    dependencies.participantDirectory.createUser = async () => {
+      writes += 1;
+      throw new Error("must not create");
+    };
+    dependencies.participantDirectory.patchById = async () => {
+      writes += 1;
+      return true;
+    };
 
     const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "existing@example.com" },
-        profile: defaultProfile,
-        categoryId,
-        grade: 10,
-      },
+      onCoach({ newcomer: { subject: "existing-user" } }),
       dependencies,
     );
 
     expect(result.participantCode).toBe("77777");
-    const replacement = await stores.registrations.get(result.replacementRegistrationId);
-    expect(replacement?.code).toBe("77777");
+    expect(writes).toBe(0);
   });
 
-  test("operator expected coach mismatch rejects with 409 (R6)", async () => {
+  test("another coach than the screen saw is refused", async () => {
     const { dependencies } = baseSetup();
-
     await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: otherBusId, // Operator expects otherBusId, but source is on busId
-          identifier: { email: "new@example.com", phone: "0888123456" },
-          profile: defaultProfile,
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
-      ),
-    ).rejects.toBeInstanceOf(CoachMismatchError);
+      substituteParticipantFn(onCoach({ expectedBusId: otherBusId }), dependencies),
+    ).rejects.toThrow(CoachMismatchError);
   });
 
-  test("concurrently changed source guardian mode (teacher to standalone) gracefully adapts under-18 replacement to teacher", async () => {
+  test("a new account whose e-mail or phone is taken is refused before any write", async () => {
     const { dependencies, stores } = baseSetup();
-
-    // In unitOfWork.run, simulate concurrent update to standalone
-    const originalRun = dependencies.unitOfWork.run;
-    dependencies.unitOfWork.run = async (work: any, options?: any) => {
-      await stores.registrations.update(sourceRegId, {
-        guardianType: "standalone",
-      });
-      return originalRun(work, options);
-    };
-
-    // Under-18 birthdate (16 years old in 2026)
-    const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "young@example.com", phone: "0888123456" },
-        profile: {
-          ...defaultProfile,
-          birthdate: "2010-05-15",
-        },
-        categoryId,
-        grade: 10,
-        now: new Date("2026-10-14"),
-      },
-      dependencies,
+    dependencies.participantDirectory.findByIdentifiers = async () => [profile()];
+    await expect(substituteParticipantFn(onCoach(), dependencies)).rejects.toThrow(
+      NewcomerAccountExistsError,
     );
-    expect(result.replacementRegistrationId).toBeDefined();
-    const replacement = await stores.registrations.get(
-      result.replacementRegistrationId,
-    );
-    expect(replacement?.guardianType).toBe("teacher");
+    expect((await stores.registrations.getAll()).length).toBe(1);
   });
 
-  test("replacement previously cancelled by administrator is rejected with 409 during preflight and commit (F3)", async () => {
+  test("the absent participant themselves, or someone already registered, cannot take the place", async () => {
     const { dependencies, stores } = baseSetup();
+    dependencies.participantDirectory.findByIdFresh = async () =>
+      profile({ id: "source-user" });
+    await expect(
+      substituteParticipantFn(onCoach({ newcomer: { subject: "source-user" } }), dependencies),
+    ).rejects.toThrow(InvalidSubstitutionError);
 
-    // Existing admin-cancelled registration for replacement user
-    await stores.registrations.create({
-      id: "cancelled-reg",
+    await stores.registrations.create(
+      registration({ id: "other", eventId, logtoSubject: "existing-user" }),
+    );
+    dependencies.participantDirectory.findByIdFresh = async () => profile();
+    await expect(
+      substituteParticipantFn(onCoach({ newcomer: { subject: "existing-user" } }), dependencies),
+    ).rejects.toThrow(RegistrationConflictError);
+  });
+
+  test("an already-boarded source needs confirmBoarded", async () => {
+    const { dependencies, stores } = baseSetup();
+    await dependencies.participantLogisticsRepository.upsertState({
       eventId,
-      logtoSubject: "cancelled-user",
-      status: "cancelled_by_admin",
-      cancellationReason: "Admin cancelled",
+      registrationId: sourceRegId,
+      boardedAt: now,
+      willAttend: true,
     });
-
-    dependencies.participantDirectory.lookupByExactIdentifier = async () =>
-      ({
-        id: "cancelled-user",
-        email: "cancelled@example.com",
-        phone: "359888999999",
-        name: "Петър Иванов",
-        givenName: "Петър",
-        middleName: "Иванов",
-        familyName: "Иванов",
-        birthdate: "2010-05-15",
-        gender: "male",
-        username: null,
-        githubUsername: null,
-        discordId: null,
-        avatar: null,
-        customData: {},
-      }) as ParticipantProfile;
-
-    await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "cancelled@example.com" },
-          profile: defaultProfile,
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
-      ),
-    ).rejects.toBeInstanceOf(RegistrationConflictError);
-  });
-
-  test("adopted conflict-recovered account profile completed and validated (F2)", async () => {
-    const { dependencies, stores } = baseSetup();
-
-    let patchCalled = false;
-    dependencies.participantDirectory.patchById = async () => {
-      patchCalled = true;
-      return true;
-    };
-
-    dependencies.participantDirectory.createUser = async () => {
-      // Simulate 422 recovery returning existing incomplete account
-      return {
-        profile: {
-          id: "recovered-user",
-          email: "rec@example.com",
-          phone: "359888111222",
-          name: "Иван Иванов",
-          givenName: "Иван",
-          middleName: "Петров",
-          familyName: "Иванов",
-          birthdate: "2010-05-15",
-          gender: "male",
-          username: null,
-          githubUsername: null,
-          discordId: null,
-          avatar: null,
-          customData: {},
-        },
-        created: false, // conflict-recovered
-      };
-    };
-
+    await expect(substituteParticipantFn(onCoach(), dependencies)).rejects.toThrow(
+      SourceAlreadyBoardedError,
+    );
     const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "rec@example.com", phone: "0888111222" },
-        profile: defaultProfile,
-        categoryId,
-        grade: 10,
-      },
+      onCoach({ confirmBoarded: true }),
       dependencies,
     );
-
-    expect(patchCalled).toBe(true);
-    expect(result.replacementRegistrationId).toBeDefined();
-
-    const replacement = await stores.registrations.get(result.replacementRegistrationId);
-    expect(replacement?.logtoSubject).toBe("recovered-user");
+    const source = await stores.registrations.get(sourceRegId);
+    expect(source?.cancellationReason).toContain(";boarded_override:true]");
+    const sourceLogistics =
+      await dependencies.participantLogisticsRepository.findByRegistration(sourceRegId);
+    expect(sourceLogistics?.boardedAt).toBeNull();
+    expect(sourceLogistics?.willAttend).toBe(false);
+    expect(result.boardedAt).toEqual(now);
   });
 
-  test("preflight rejection performs zero Logto writes and zero DB writes", async () => {
-    const { dependencies, stores } = baseSetup();
+  test("an absent participant who has arrived cannot be replaced, and the error says who", async () => {
+    const { dependencies } = baseSetup();
+    await dependencies.participantLogisticsRepository.upsertState({
+      eventId,
+      registrationId: sourceRegId,
+      arrivedAt: now,
+      willAttend: true,
+    });
+    const attempt = substituteParticipantFn(onCoach({ confirmBoarded: true }), dependencies);
+    await expect(attempt).rejects.toThrow(SourceAlreadyArrivedError);
+    await expect(attempt).rejects.toThrow(/Отсъстващият ученик/);
+  });
 
-    let logtoWrites = 0;
-    dependencies.participantDirectory.createUser = async () => {
-      logtoWrites++;
-      throw new Error("Should not be called");
-    };
-    dependencies.participantDirectory.patchById = async () => {
-      logtoWrites++;
+  test("a found account without its two names gets them; names it has are kept", async () => {
+    const { dependencies } = baseSetup();
+    dependencies.participantDirectory.findByIdFresh = async () =>
+      profile({ name: "user12345", givenName: null, familyName: "Иванов" });
+    const renames: unknown[] = [];
+    dependencies.participantDirectory.renameById = async (_: string, names: unknown) => {
+      renames.push(names);
       return true;
     };
-
-    const initialRegCount = (await stores.registrations.getAll()).length;
-
-    // Reject due to invalid age >= 20
     await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "old@example.com", phone: "0888123456" },
-          profile: {
-            ...defaultProfile,
-            birthdate: "2000-01-01",
-          },
-          categoryId,
-          grade: 10,
-          now: new Date("2026-10-14"),
-        },
-        dependencies,
-      ),
-    ).rejects.toBeInstanceOf(InvalidSubstitutionError);
+      substituteParticipantFn(onCoach({ newcomer: { subject: "existing-user" } }), dependencies),
+    ).rejects.toThrow(InvalidSubstitutionError);
+    expect(renames).toEqual([]);
 
-    expect(logtoWrites).toBe(0);
-    expect((await stores.registrations.getAll()).length).toBe(initialRegCount);
+    const result = await substituteParticipantFn(
+      onCoach({
+        newcomer: { subject: "existing-user", givenName: "Петър", familyName: "Петров" },
+      }),
+      dependencies,
+    );
+    expect(renames).toEqual([
+      { name: "Петър Иванов", givenName: "Петър", familyName: "Иванов" },
+    ]);
+    expect(result.boardedAt).toEqual(now);
   });
 
-  test("source registration race condition rejection (409)", async () => {
+  test("a failed transaction keeps the Logto account and records the failure (F7)", async () => {
     const { dependencies, stores } = baseSetup();
-
-    // Concurrently cancel source before substitution transaction
-    await stores.registrations.update(sourceRegId, {
-      status: "cancelled_by_admin",
-      cancellationReason: "Cancelled earlier",
-    });
-
-    await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "new@example.com", phone: "0888123456" },
-          profile: defaultProfile,
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
-      ),
-    ).rejects.toBeInstanceOf(CancelledOperationalRegistrationError);
-  });
-
-  test("permanent DB abort retains Logto user and records failure in audit repository outside transaction (F7)", async () => {
-    const { dependencies, stores } = baseSetup();
-
-    let createdUserRetained = false;
-    dependencies.participantDirectory.createUser = async () => {
-      createdUserRetained = true;
-      return {
-        profile: {
-          id: "retained-user",
-          email: "fail@example.com",
-          phone: "359888999000",
-          name: "Иван Иванов",
-          givenName: "Иван",
-          middleName: "Петров",
-          familyName: "Иванов",
-          birthdate: "2010-05-15",
-          gender: "male",
-          username: null,
-          githubUsername: null,
-          discordId: null,
-          avatar: null,
-          customData: {},
-        },
-        created: true,
-      };
-    };
-
-    // Inject a failure inside the database transaction
     dependencies.unitOfWork.run = async () => {
       throw new Error("Simulated database constraint failure");
     };
-
-    await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "fail@example.com", phone: "0888999000" },
-          profile: defaultProfile,
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
-      ),
-    ).rejects.toThrow("Simulated database constraint failure");
-
-    // Assert Logto user was retained (not deleted)
-    expect(createdUserRetained).toBe(true);
-
-    // Assert audit log entry recorded failure outside transaction
+    await expect(substituteParticipantFn(onCoach(), dependencies)).rejects.toThrow(
+      "Simulated database constraint failure",
+    );
     const auditEntries = await stores.auditLogs.getAll();
     expect(auditEntries.length).toBe(1);
     expect(auditEntries[0]).toMatchObject({
@@ -439,223 +317,144 @@ describe("substituteParticipantFn", () => {
       registrationId: sourceRegId,
       status: 500,
     });
-    expect((auditEntries[0]!.body as Record<string, unknown>).failureReason).toBe(
-      "Simulated database constraint failure",
-    );
+  });
+});
+
+describe("substituteParticipantFn at the Registry", () => {
+  test("needs the whole registration", async () => {
+    const { dependencies } = baseSetup();
+    await expect(
+      substituteParticipantFn(atRegistry({ completion: undefined }), dependencies),
+    ).rejects.toThrow(InvalidSubstitutionError);
   });
 
-  test("pinned coach assignment retained and source room assignment kept without auto-transfer", async () => {
-    const { dependencies, stores } = baseSetup();
+  test("a new account gets the full profile; the newcomer arrives, also without a coach", async () => {
+    const { dependencies, stores } = baseSetup({ onCoach: false });
+    const created: { profile?: unknown }[] = [];
+    const create = dependencies.participantDirectory.createUser;
+    dependencies.participantDirectory.createUser = async (input: Parameters<typeof create>[0]) => {
+      created.push(input as { profile?: unknown });
+      return create(input);
+    };
 
-    // Assign source to a room in hotel-1
-    await stores.eventHotels.create({ id: "eh-1", eventId, hotelId: "h-1" });
-    await stores.rooms.create({ id: "room-1", eventHotelId: "eh-1" });
-    await stores.roomAssignments.create({
-      id: "ra-source",
-      registrationId: sourceRegId,
-      roomId: "room-1",
+    const result = await substituteParticipantFn(atRegistry(), dependencies);
+
+    expect(created[0]?.profile).toEqual({
+      givenName: "Иван",
+      familyName: "Иванов",
+      middleName: "Петров",
+      birthdate: "2010-05-15",
+      gender: "male",
     });
-
-    const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "new@example.com", phone: "0888123456" },
-        profile: {
-          ...defaultProfile,
-          gender: "male",
-        },
-        categoryId,
-        grade: 10,
-      },
-      dependencies,
+    expect(result.arrivedAt).toEqual(now);
+    expect(result.boardedAt).toBeNull();
+    const replacement = await stores.registrations.get(result.replacementRegistrationId);
+    expect(replacement).toMatchObject({
+      categoryId,
+      subcategoryId,
+      grade: 10,
+      tshirtSize: "m",
+      tshirtGender: "male",
+      diet: "omnivore",
+      parentName: "Георги Иванов",
+      parentPhoneNumber: "0888222222",
+    });
+    const logistics = await dependencies.participantLogisticsRepository.findByRegistration(
+      result.replacementRegistrationId,
     );
-
-    expect(result.affectedEventHotelIds).toEqual(["eh-1"]);
-
-    // Verify replacement room is NOT automatically assigned (remains unassigned in hotel board)
-    const replacementRoomAssignment =
-      await dependencies.roomAssignmentRepository.findByRegistration(
-        result.replacementRegistrationId,
-      );
-    expect(replacementRoomAssignment).toBeNull();
-
-    // Verify source room assignment is kept
-    const sourceRoomAssignment =
-      await dependencies.roomAssignmentRepository.findByRegistration(sourceRegId);
-    expect(sourceRoomAssignment?.roomId).toBe("room-1");
-
-    // Verify bus assignment is pinned
-    const busAssignment =
+    expect(logistics?.arrivedAt).toEqual(now);
+    expect(
       await dependencies.busAssignmentRepository.findByRegistration(
         result.replacementRegistrationId,
-      );
-    expect(busAssignment?.pinned).toBe(true);
-    expect(busAssignment?.source).toBe("manual");
-  });
-
-  test("concurrent conflict-recovered account already enrolled in event is rejected with 409", async () => {
-    const { dependencies, stores } = baseSetup();
-
-    // The recovered user already has a registration in the same event
-    await stores.registrations.create(
-      registration({
-        id: "conflict-existing-reg",
-        eventId,
-        logtoSubject: "conflict-subject",
-        status: "confirmed",
-      }),
-    );
-
-    // Simulate 422 conflict recovery returning this user
-    dependencies.participantDirectory.createUser = async () => ({
-      profile: {
-        id: "conflict-subject",
-        email: "conflict@example.com",
-        phone: "359888999999",
-        name: "Иван Иванов",
-        givenName: "Иван",
-        middleName: "Петров",
-        familyName: "Иванов",
-        birthdate: "2010-05-15",
-        gender: "male",
-        username: null,
-        githubUsername: null,
-        discordId: null,
-        avatar: null,
-        customData: {},
-      },
-      created: false,
-    });
-
-    await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "conflict@example.com", phone: "0888999999" },
-          profile: defaultProfile,
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
       ),
-    ).rejects.toBeInstanceOf(RegistrationConflictError);
+    ).toBeNull();
+    const source = await stores.registrations.get(sourceRegId);
+    expect(source?.cancellationReason).toContain(";bus:none|none;");
   });
 
-  test("substitution succeeds when public registration is closed", async () => {
-    const { dependencies, stores } = baseSetup();
-
-    // Substitute participant even if current date is long past any registration deadline
-    const pastDeadlineDate = new Date("2026-12-31T23:59:59Z");
-
-    const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "closed-test@example.com", phone: "0888000111" },
-        profile: {
-          ...defaultProfile,
-          birthdate: "2010-05-15",
-        },
-        categoryId,
-        grade: 10,
-        now: pastDeadlineDate,
-      },
-      dependencies,
-    );
-
-    expect(result.replacementRegistrationId).toBeDefined();
-    const rep = await stores.registrations.get(result.replacementRegistrationId);
-    expect(rep).not.toBeNull();
-  });
-
-  test("already-boarded source rejected without confirmBoarded flag", async () => {
+  test("keeps the coach of the absent participant", async () => {
     const { dependencies } = baseSetup();
-
-    // Mark source as boarded
-    await dependencies.participantLogisticsRepository.upsertState({
-      eventId,
-      registrationId: sourceRegId,
-      boardedAt: new Date("2026-09-01T08:00:00Z"),
-      willAttend: true,
-    });
-
-    await expect(
-      substituteParticipantFn(
-        {
-          eventId,
-          sourceRegistrationId: sourceRegId,
-          actorSubject: "staff-1",
-          expectedBusId: busId,
-          identifier: { email: "boarded-test@example.com", phone: "0888111222" },
-          profile: {
-            ...defaultProfile,
-            birthdate: "2010-05-15",
-          },
-          categoryId,
-          grade: 10,
-        },
-        dependencies,
+    const result = await substituteParticipantFn(atRegistry(), dependencies);
+    expect(
+      await dependencies.busAssignmentRepository.findByRegistration(
+        result.replacementRegistrationId,
       ),
-    ).rejects.toBeInstanceOf(SourceAlreadyBoardedError);
+    ).toMatchObject({ busId, pinned: true });
   });
 
-  test("already-boarded source succeeds when confirmBoarded is true", async () => {
-    const { dependencies, stores } = baseSetup();
-
-    // Mark source as boarded
-    await dependencies.participantLogisticsRepository.upsertState({
-      eventId,
-      registrationId: sourceRegId,
-      boardedAt: new Date("2026-09-01T08:00:00Z"),
-      willAttend: true,
-    });
-
-    const result = await substituteParticipantFn(
-      {
-        eventId,
-        sourceRegistrationId: sourceRegId,
-        actorSubject: "staff-1",
-        expectedBusId: busId,
-        identifier: { email: "boarded-confirmed@example.com", phone: "0888111333" },
-        profile: {
-          ...defaultProfile,
-          birthdate: "2010-05-15",
-        },
-        categoryId,
-        grade: 10,
-        confirmBoarded: true,
-      },
+  test("a found account is given only the profile fields it lacks", async () => {
+    const { dependencies } = baseSetup();
+    dependencies.participantDirectory.findByIdFresh = async () =>
+      profile({ birthdate: "2010-01-01", gender: "male" });
+    const patches: unknown[] = [];
+    dependencies.participantDirectory.patchById = async (_subject: string, fields: unknown) => {
+      patches.push(fields);
+      return true;
+    };
+    await substituteParticipantFn(
+      atRegistry({ newcomer: { subject: "existing-user" } }),
       dependencies,
     );
-
-    expect(result.replacementRegistrationId).toBeDefined();
-    // Replacement is boarded
-    expect(result.boardedAt).toBeDefined();
-
-    // Source is cancelled with override in reason
-    const sourceReg = await stores.registrations.get(sourceRegId);
-    expect(sourceReg?.status).toBe("cancelled_by_admin");
-    expect(sourceReg?.cancellationReason).toContain("boarded_override:true");
-    const parsedSnapshot = parseSubstitutionSnapshot(
-      (sourceReg?.cancellationReason as string | null) ?? null,
-    );
-    expect(parsedSnapshot?.boardedOverride).toBe(true);
-
-    // Source logistics has cleared boardedAt
-    const sourceLogistics = await dependencies.participantLogisticsRepository.findByRegistration(sourceRegId);
-    expect(sourceLogistics?.boardedAt).toBeNull();
-    expect(sourceLogistics?.willAttend).toBe(false);
+    expect(patches).toEqual([{ middleName: "Петров" }]);
   });
 
-  test("parseSubstitutionSnapshot cleanly parses normal snapshots and snapshots with boarded_override without corrupting groupName", () => {
+  test("checks age and the grade's subcategory", async () => {
+    const { dependencies } = baseSetup();
+    await expect(
+      substituteParticipantFn(
+        atRegistry({ completion: { ...completion, birthdate: "2006-10-14" } }),
+        dependencies,
+      ),
+    ).rejects.toThrow(InvalidCompletionError);
+    await expect(
+      substituteParticipantFn(
+        atRegistry({ completion: { ...completion, grade: 9 } }),
+        dependencies,
+      ),
+    ).rejects.toThrow(InvalidCompletionError);
+  });
+});
+
+describe("findSubstitutionNewcomerFn", () => {
+  test("finds by an exact e-mail, phone, participant code or Logto ID", async () => {
+    const { dependencies, stores } = baseSetup();
+    await stores.participants.create({
+      id: "existing-user",
+      logtoSubject: "existing-user",
+      code: "54321",
+    });
+    const asked: unknown[] = [];
+    dependencies.participantDirectory.lookupByExactIdentifier = async (query: unknown) => {
+      asked.push(query);
+      return profile();
+    };
+    dependencies.participantDirectory.findById = async (subject: string) =>
+      subject === "existing-user" ? profile() : null;
+
+    for (const query of ["existing@example.com", "0888 777 777", "54321", "existing-user"]) {
+      const result = await findSubstitutionNewcomerFn({ eventId, query }, dependencies);
+      expect(result).toMatchObject({ found: true, subject: "existing-user", alreadyRegistered: false });
+    }
+    expect(asked).toEqual([{ email: "existing@example.com" }, { phone: "0888 777 777" }]);
+    expect(
+      await findSubstitutionNewcomerFn({ eventId, query: "12345" }, dependencies),
+    ).toEqual({ found: false });
+  });
+
+  test("says when the account already holds a registration for the event", async () => {
+    const { dependencies, stores } = baseSetup();
+    dependencies.participantDirectory.findById = async () => profile();
+    await stores.registrations.create(
+      registration({ id: "other", eventId, logtoSubject: "existing-user" }),
+    );
+    expect(
+      await findSubstitutionNewcomerFn({ eventId, query: "existing-user" }, dependencies),
+    ).toMatchObject({ found: true, alreadyRegistered: true });
+  });
+});
+
+describe("parseSubstitutionSnapshot", () => {
+  test("cleanly parses normal snapshots and snapshots with boarded_override without corrupting groupName", () => {
     const refId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const testBusId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const testGroupId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -696,5 +495,13 @@ describe("substituteParticipantFn", () => {
     expect(noneGroupParsed?.travelGroup).toBeNull();
     expect(noneGroupParsed?.boardedOverride).toBe(true);
   });
-});
 
+  test("a Registry substitution without a coach is a valid snapshot", () => {
+    const refId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const parsed = parseSubstitutionSnapshot(
+      `Заменен от Иван Иванов (12345) [ref:${refId};bus:none|none;group:none|none]`,
+    );
+    expect(parsed?.valid).toBe(true);
+    expect(parsed?.bus).toBeNull();
+  });
+});

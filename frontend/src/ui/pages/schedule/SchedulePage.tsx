@@ -35,6 +35,7 @@ import {
 import { entryMatches, type ScheduleFilter, type ScheduleSearch } from "@/lib/scheduleTeam";
 import {
   dayHeadingOf,
+  entrySummaryOf,
   ownerName,
   overlapRefs,
   timeRangeOf,
@@ -71,6 +72,12 @@ function dayHeading(day: ScheduleDayView): string {
 
 function timeRange(entry: ScheduleEntryView): string {
   return timeRangeOf(entry.startTime, entry.endTime);
+}
+
+/** When an entry happens, for a confirmation: its day and time. */
+function entryWhen(entry: ScheduleEntryView, days: readonly ScheduleDayView[]): string {
+  const day = days.find((d) => d.date === entry.date);
+  return `${dayHeadingOf(entry.date, day?.label ?? null)}, ${timeRange(entry).toLowerCase()}`;
 }
 
 /** Wide enough tap targets on a phone (44px), regular buttons from `sm`. */
@@ -114,6 +121,8 @@ function EntryCard({
         "rounded-xl border bg-card p-4",
         overlapping && !withdrawn && "border-warning bg-warning/10",
         entry.hidden && !withdrawn && "border-dashed opacity-60",
+        // Greyed like a withdrawn block on the timeline.
+        withdrawn && "bg-muted opacity-60",
       )}
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
@@ -324,6 +333,11 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
   const view = useScheduleViewMode();
   const [toWithdraw, setToWithdraw] = useState<ScheduleEntryView | null>(null);
   const [toPurge, setToPurge] = useState<ScheduleEntryView | null>(null);
+  const [dayToggle, setDayToggle] = useState<{
+    date: string;
+    heading: string;
+    hidden: boolean;
+  } | null>(null);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const historyEntry =
     schedule.days.flatMap((d) => d.entries).find((e) => e.id === historyOf) ?? null;
@@ -454,8 +468,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                         className={ACTION}
                         disabled={setDayHidden.isPending}
                         onClick={() =>
-                          setDayHidden.mutate({
+                          setDayToggle({
                             date: activeDay.date,
+                            heading: dayHeading(activeDay),
                             hidden: dayHasVisibleEntries(activeDay),
                           })
                         }
@@ -480,9 +495,9 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
                   canEdit={canEdit}
                   locked={schedule.timelineLocked}
                   overlaps={overlapping}
-                  onOpen={(entry) => {
-                    if (canEdit) setForm({ entry, date: entry.date });
-                  }}
+                  onOpen={
+                    canEdit ? (entry) => setForm({ entry, date: entry.date }) : undefined
+                  }
                 />
               ) : (
                 <ul className="space-y-3">
@@ -549,7 +564,11 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
               if (!open) setToWithdraw(null);
             }}
             title="Да се отмени ли записът?"
-            description="Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне."
+            description={
+              toWithdraw
+                ? `„${toWithdraw.title}“, ${entryWhen(toWithdraw, schedule.days)}. Записът остава в програмата зачертан като „отпада“, докато мине датата му. Може да се върне.`
+                : undefined
+            }
             confirmLabel="Отмени записа"
             loading={withdraw.isPending}
             onConfirm={() => {
@@ -560,12 +579,40 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             }}
           />
           <ConfirmDialog
+            open={dayToggle !== null}
+            onOpenChange={(open) => {
+              if (!open) setDayToggle(null);
+            }}
+            title={dayToggle?.hidden ? "Да се скрие ли денят?" : "Да се покаже ли денят?"}
+            description={
+              dayToggle
+                ? dayToggle.hidden
+                  ? `Всички записи за ${dayToggle.heading} се скриват: Порталът и журито няма да ги виждат.`
+                  : `Всички скрити записи за ${dayToggle.heading} стават видими в Портала и за журито, без надпис „ново“.`
+                : undefined
+            }
+            confirmLabel={dayToggle?.hidden ? "Скрий деня" : "Покажи деня"}
+            destructive={false}
+            loading={setDayHidden.isPending}
+            onConfirm={() => {
+              if (!dayToggle) return;
+              setDayHidden.mutate(
+                { date: dayToggle.date, hidden: dayToggle.hidden },
+                { onSettled: () => setDayToggle(null) },
+              );
+            }}
+          />
+          <ConfirmDialog
             open={toPurge !== null}
             onOpenChange={(open) => {
               if (!open) setToPurge(null);
             }}
             title="Да се махне ли окончателно?"
-            description="Записът се изтрива завинаги и не може да бъде върнат."
+            description={
+              toPurge
+                ? `${entrySummaryOf(toPurge, schedule.days)}. Записът се изтрива завинаги и не може да бъде върнат.`
+                : undefined
+            }
             confirmLabel="Махни окончателно"
             loading={purge.isPending}
             onConfirm={() => {

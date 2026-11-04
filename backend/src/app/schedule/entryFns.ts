@@ -19,7 +19,7 @@ import {
   ScheduleOwnerNotInTeamError,
   ScheduleTimelineLockedError,
 } from "./errors";
-import { stampsOnShow, stampsOnVisibleChange } from "./marks";
+import { stampsOnDayShow, stampsOnShow, stampsOnVisibleChange } from "./marks";
 import { ownerViewsByEntry, toEntryView, trimTime } from "./projection";
 import { ensureSchedule, type ScheduleDependencies } from "./scheduleFns";
 import { teamSubjects } from "../team/teamFns";
@@ -370,7 +370,10 @@ export async function setEntryHiddenFn(
   return staffView(updated ?? entry, dependencies);
 }
 
-/** Hides or shows every live entry of one date. Returns how many changed. */
+/**
+ * Hides or shows every live entry of one date, without "ново" marks. Returns
+ * how many changed.
+ */
 export async function setDayHiddenFn(
   payload: { eventId: string; date: string; actor: string; hidden: boolean },
   dependencies: Dependencies,
@@ -386,7 +389,7 @@ export async function setDayHiddenFn(
     if (entry.withdrawnAt || entry.hidden === payload.hidden) continue;
     await dependencies.scheduleEntryRepository.update(entry.id, {
       hidden: payload.hidden,
-      ...(payload.hidden ? {} : stampsOnShow(now)),
+      ...(payload.hidden ? {} : stampsOnDayShow(entry, now)),
       updatedBy: payload.actor,
     });
     await recordChange(

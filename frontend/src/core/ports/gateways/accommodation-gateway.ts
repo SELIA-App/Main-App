@@ -23,8 +23,11 @@ import type {
   ArrivalStatus,
   CallStatus,
   PaymentField,
+  RegistrationCompletionInput,
+  RegistrationCompletionViewDto,
   SubstituteParticipantInput,
   SubstituteParticipantResultDto,
+  SubstitutionLookupDto,
 } from "@/core/entities/accommodation";
 
 /** What the desk form shows of a sign-in account found by exact e-mail or phone. */
@@ -105,7 +108,12 @@ export interface AccommodationGateway {
     grantRole: boolean,
   ): Promise<BusDto>;
   /** Put a participant on a coach by hand (pinned), or take them off (`null`). */
-  assignBus(eventId: string, registrationId: string, busId: string | null): Promise<void>;
+  /** `PATCH /events/:eventId/bus-assignments`: a selection at once, as one change. */
+  assignBusMany(
+    eventId: string,
+    registrationIds: string[],
+    busId: string | null,
+  ): Promise<void>;
   listTravelGroups(eventId: string): Promise<TravelGroupDto[]>;
 
   /** All hotels' board in one call (admin scope). */
@@ -136,6 +144,11 @@ export interface AccommodationGateway {
     registrationId: string,
     boarded: boolean,
   ): Promise<OperationalParticipantLogistics>;
+  /** `POST /events/:eventId/boarding/not-boarded`: a selection not aboard, as one change. */
+  markNotBoardedMany(
+    eventId: string,
+    registrationIds: string[],
+  ): Promise<OperationalParticipantLogistics[]>;
   /** `GET /events/:eventId/boarding/changes?since=`: only the changed rows. */
   boardingChanges(
     eventId: string,
@@ -187,11 +200,25 @@ export interface AccommodationGateway {
     input: DeskParticipantInput,
   ): Promise<{ registration: RegistrationDto; accountCreated: boolean }>;
 
+  /** `POST …/substitution/lookup`: one exact e-mail, phone, code or Logto ID. */
+  findNewcomer(eventId: string, query: string): Promise<SubstitutionLookupDto>;
+  /** `POST …/participants/:registrationId/substitute` (ADR 0011). */
   substituteParticipant(
     eventId: string,
     sourceRegistrationId: string,
     input: SubstituteParticipantInput,
   ): Promise<SubstituteParticipantResultDto>;
+  /** `GET …/participants/:registrationId/completion`. */
+  getCompletion(
+    eventId: string,
+    registrationId: string,
+  ): Promise<RegistrationCompletionViewDto>;
+  /** `PUT …/participants/:registrationId/completion`. */
+  completeRegistration(
+    eventId: string,
+    registrationId: string,
+    input: RegistrationCompletionInput,
+  ): Promise<RegistrationDto>;
 
   /** Move a group to a hotel; `unplaceGroup` takes it out of one. */
   movePlacement(

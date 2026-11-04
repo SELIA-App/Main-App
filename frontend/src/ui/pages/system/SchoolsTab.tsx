@@ -22,6 +22,7 @@ import type {
   UpdateSchoolDto,
 } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ViewportTable } from "@/ui/components/admin/ViewportTable";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Badge } from "@/ui/components/ui/badge";
@@ -230,203 +231,205 @@ export function SchoolsTab() {
         />
       </FilterBar>
 
-      <div className="rounded-md border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[120px]">Код по НЕИСПУО / ЕИК</TableHead>
-              <TableHead className="min-w-[200px] max-w-[360px]">
-                Пълно наименование
-              </TableHead>
-              <TableHead className="min-w-[120px] max-w-[180px]">
-                Кратка форма
-              </TableHead>
-              <TableHead className="min-w-[120px] max-w-[180px]">
-                Град / Област
-              </TableHead>
-              <TableHead className="min-w-[120px] max-w-[200px]">
-                Тип / Собственост
-              </TableHead>
-              <TableHead className="w-[100px] text-center">Статус</TableHead>
-              <TableHead className="w-[100px] text-right">Действия</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, idx) => (
-                <TableRow key={idx}>
-                  <TableCell>
-                    <Skeleton className="h-5 w-16" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-48" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-24" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-32" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-28" />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Skeleton className="mx-auto h-5 w-16" />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Skeleton className="ml-auto h-8 w-16" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : schoolsError ? (
+      <div className="overflow-hidden rounded-md border bg-card">
+        <ViewportTable className="rounded-none border-0">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="h-32 text-center text-destructive"
-                >
-                  Училищата не можаха да бъдат заредени. Опитайте отново.
-                </TableCell>
+                <TableHead className="w-[120px]">Код по НЕИСПУО / ЕИК</TableHead>
+                <TableHead className="min-w-[200px] max-w-[360px]">
+                  Пълно наименование
+                </TableHead>
+                <TableHead className="min-w-[120px] max-w-[180px]">
+                  Кратка форма
+                </TableHead>
+                <TableHead className="min-w-[120px] max-w-[180px]">
+                  Град / Област
+                </TableHead>
+                <TableHead className="min-w-[120px] max-w-[200px]">
+                  Тип / Собственост
+                </TableHead>
+                <TableHead className="w-[100px] text-center">Статус</TableHead>
+                <TableHead className="w-[100px] text-right">Действия</TableHead>
               </TableRow>
-            ) : paginatedSchools.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="h-32 text-center text-muted-foreground"
-                >
-                  <Building2 className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  Няма намерени училища според избраните критерии.
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedSchools.map((school) => {
-                const isActive = school.operationStatus === "active";
-                const statusLabel: Record<SchoolOperationStatus, string> = {
-                  active: "Активно",
-                  temporarily_inactive: "Временно неактивно",
-                  inactive: "Деактивирано",
-                };
-                const ownershipName =
-                  OWNERSHIP_LABELS[school.ownership] ?? school.ownership;
-
-                return (
-                  <TableRow
-                    key={school.id}
-                    className={!isActive ? "opacity-60 bg-muted/30" : undefined}
-                  >
-                    <TableCell className="font-mono text-sm tabular-nums">
-                      <div>
-                        {school.instid ?? (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </div>
-                      {school.eik && (
-                        <div className="text-xs text-muted-foreground">
-                          {school.eik}
-                        </div>
-                      )}
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, idx) => (
+                  <TableRow key={idx}>
+                    <TableCell>
+                      <Skeleton className="h-5 w-16" />
                     </TableCell>
-                    <TableCell className="max-w-[360px] font-medium">
-                      <div className="truncate" title={school.fullName}>
-                        {school.fullName}
-                      </div>
-                      {!isActive && (
-                        <span className="text-xs text-muted-foreground">
-                          ({statusLabel[school.operationStatus]} – не се
-                          предлага при нови регистрации)
-                        </span>
-                      )}
+                    <TableCell>
+                      <Skeleton className="h-5 w-48" />
                     </TableCell>
-                    <TableCell className="max-w-[180px]">
-                      {school.shortName ? (
-                        <Badge
-                          variant="outline"
-                          className="max-w-full truncate font-semibold"
-                          title={school.shortName}
-                        >
-                          {school.shortName}
-                        </Badge>
-                      ) : (
-                        <span className="text-xs italic text-muted-foreground">
-                          Няма зададена
-                        </span>
-                      )}
+                    <TableCell>
+                      <Skeleton className="h-5 w-24" />
                     </TableCell>
-                    <TableCell className="max-w-[180px]">
-                      <div
-                        className="truncate text-sm font-medium"
-                        title={school.settlement}
-                      >
-                        {school.settlement}
-                      </div>
-                      <div
-                        className="truncate text-xs text-muted-foreground"
-                        title={school.region}
-                      >
-                        {school.region}
-                      </div>
+                    <TableCell>
+                      <Skeleton className="h-5 w-32" />
                     </TableCell>
-                    <TableCell className="max-w-[200px]">
-                      <div className="truncate text-sm" title={school.type}>
-                        {school.type}
-                      </div>
-                      <div
-                        className="truncate text-xs text-muted-foreground"
-                        title={ownershipName}
-                      >
-                        {ownershipName}
-                      </div>
+                    <TableCell>
+                      <Skeleton className="h-5 w-28" />
                     </TableCell>
                     <TableCell className="text-center">
-                      {isActive ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Активно
-                        </Badge>
-                      ) : (
-                        <Badge variant="neutral" className="gap-1">
-                          {statusLabel[school.operationStatus]}
-                        </Badge>
-                      )}
+                      <Skeleton className="mx-auto h-5 w-16" />
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEdit(school)}
-                          title="Редактирай училище"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                          <span className="sr-only">Редактирай</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleToggleClick(school)}
-                          title={isActive ? "Деактивирай" : "Активирай"}
-                          className={
-                            isActive
-                              ? "text-amber-600 hover:text-amber-700"
-                              : "text-emerald-600 hover:text-emerald-700"
-                          }
-                        >
-                          {isActive ? (
-                            <PowerOff className="h-4 w-4" />
-                          ) : (
-                            <Power className="h-4 w-4" />
-                          )}
-                          <span className="sr-only">
-                            {isActive ? "Деактивирай" : "Активирай"}
-                          </span>
-                        </Button>
-                      </div>
+                      <Skeleton className="ml-auto h-8 w-16" />
                     </TableCell>
                   </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
+                ))
+              ) : schoolsError ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={7}
+                    className="h-32 text-center text-destructive"
+                  >
+                    Училищата не можаха да бъдат заредени. Опитайте отново.
+                  </TableCell>
+                </TableRow>
+              ) : paginatedSchools.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={7}
+                    className="h-32 text-center text-muted-foreground"
+                  >
+                    <Building2 className="mx-auto mb-2 h-8 w-8 opacity-40" />
+                    Няма намерени училища според избраните критерии.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedSchools.map((school) => {
+                  const isActive = school.operationStatus === "active";
+                  const statusLabel: Record<SchoolOperationStatus, string> = {
+                    active: "Активно",
+                    temporarily_inactive: "Временно неактивно",
+                    inactive: "Деактивирано",
+                  };
+                  const ownershipName =
+                    OWNERSHIP_LABELS[school.ownership] ?? school.ownership;
+
+                  return (
+                    <TableRow
+                      key={school.id}
+                      className={!isActive ? "opacity-60 bg-muted/30" : undefined}
+                    >
+                      <TableCell className="font-mono text-sm tabular-nums">
+                        <div>
+                          {school.instid ?? (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </div>
+                        {school.eik && (
+                          <div className="text-xs text-muted-foreground">
+                            {school.eik}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[360px] font-medium">
+                        <div className="truncate" title={school.fullName}>
+                          {school.fullName}
+                        </div>
+                        {!isActive && (
+                          <span className="text-xs text-muted-foreground">
+                            ({statusLabel[school.operationStatus]} – не се
+                            предлага при нови регистрации)
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[180px]">
+                        {school.shortName ? (
+                          <Badge
+                            variant="outline"
+                            className="max-w-full truncate font-semibold"
+                            title={school.shortName}
+                          >
+                            {school.shortName}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs italic text-muted-foreground">
+                            Няма зададена
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[180px]">
+                        <div
+                          className="truncate text-sm font-medium"
+                          title={school.settlement}
+                        >
+                          {school.settlement}
+                        </div>
+                        <div
+                          className="truncate text-xs text-muted-foreground"
+                          title={school.region}
+                        >
+                          {school.region}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <div className="truncate text-sm" title={school.type}>
+                          {school.type}
+                        </div>
+                        <div
+                          className="truncate text-xs text-muted-foreground"
+                          title={ownershipName}
+                        >
+                          {ownershipName}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {isActive ? (
+                          <Badge variant="success" className="gap-1">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Активно
+                          </Badge>
+                        ) : (
+                          <Badge variant="neutral" className="gap-1">
+                            {statusLabel[school.operationStatus]}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEdit(school)}
+                            title="Редактирай училище"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                            <span className="sr-only">Редактирай</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleToggleClick(school)}
+                            title={isActive ? "Деактивирай" : "Активирай"}
+                            className={
+                              isActive
+                                ? "text-amber-600 hover:text-amber-700"
+                                : "text-emerald-600 hover:text-emerald-700"
+                            }
+                          >
+                            {isActive ? (
+                              <PowerOff className="h-4 w-4" />
+                            ) : (
+                              <Power className="h-4 w-4" />
+                            )}
+                            <span className="sr-only">
+                              {isActive ? "Деактивирай" : "Активирай"}
+                            </span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </ViewportTable>
 
         {/* Pagination controls */}
         {totalCount > PAGE_SIZE && (

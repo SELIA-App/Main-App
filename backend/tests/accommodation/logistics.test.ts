@@ -4,6 +4,7 @@ import {
   setArrivalStatusFn,
   setAttendanceIntentFn,
   setBoardingFn,
+  markNotBoardedManyFn,
   setCallStatusFn,
   PaymentFieldAccessError,
   setParticipantPaymentFn,
@@ -138,6 +139,46 @@ describe("setArrivalStatusFn", () => {
           registrationId: "r2",
           status: "arrived",
           actor: "desk",
+          at: AT,
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(/не е намерена в това състезание/);
+  });
+});
+
+describe("markNotBoardedManyFn", () => {
+  test("marks every one of a selection not aboard, once each", async () => {
+    const { dependencies } = makeAccommodationDeps({
+      registrations: [registration({ id: "r1" }), registration({ id: "r3" })],
+    });
+    for (const registrationId of ["r1", "r3"]) {
+      await setBoardingFn(
+        { eventId: EVENT, registrationId, boarded: true, actor: "bus", at: AT },
+        dependencies,
+      );
+    }
+    const states = await markNotBoardedManyFn(
+      {
+        eventId: EVENT,
+        registrationIds: ["r1", "r3", "r1"],
+        actor: "admin",
+        at: AT,
+      },
+      dependencies,
+    );
+    expect(states.map((s) => s.registrationId)).toEqual(["r1", "r3"]);
+    expect(states.every((s) => s.boardedAt === null && s.boardedBy === null)).toBe(true);
+  });
+
+  test("a registration of another event fails the change", async () => {
+    const { dependencies } = setup();
+    await expect(
+      markNotBoardedManyFn(
+        {
+          eventId: EVENT,
+          registrationIds: ["r1", "r2"],
+          actor: "admin",
           at: AT,
         },
         dependencies,

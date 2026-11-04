@@ -55,6 +55,8 @@ export interface ParticipantRowDto {
     transportAdvanceStatus: PaymentStatus | null;
     transportOnBusStatus: PaymentStatus | null;
     cancellationReason?: string | null;
+    /** „Недовършена регистрация“: an Incomplete registration, or no parent yet. */
+    incomplete: boolean;
   };
   accommodation?: {
     accommodationType: AccommodationType | null;

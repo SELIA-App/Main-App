@@ -113,6 +113,15 @@ export const setBoardingBodySchema = z.object({
 });
 export type SetBoardingBody = z.infer<typeof setBoardingBodySchema>;
 
+/**
+ * `Разпределение` marking a selection not aboard, as one change. At most 400
+ * ids, so the change history keeps the whole list (it cuts bodies over 16 KB).
+ */
+export const markNotBoardedManyBodySchema = z.object({
+  registrationIds: z.array(z.uuid()).min(1).max(400),
+});
+export type MarkNotBoardedManyBody = z.infer<typeof markNotBoardedManyBodySchema>;
+
 /** The hotel view's "ЩЕ ДОЙДЕ?" toggle. */
 export const setAttendanceIntentBodySchema = z.object({
   willAttend: z.boolean(),

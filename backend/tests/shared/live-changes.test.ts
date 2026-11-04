@@ -69,6 +69,7 @@ describe("listBoardingChangesFn", () => {
         { id: "b2", escortSubjects: [] },
       ],
     } as never,
+    participantDirectory: { findById: async () => null },
   };
   const admin = { type: "user" as const, subject: "admin", scopes: ["logistics:admin"] };
 
@@ -79,7 +80,7 @@ describe("listBoardingChangesFn", () => {
       deps,
     );
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, busId: "b1", boardedAt: at(30), transportOnBusStatus: null },
+      { registrationId: "r1", active: true, busId: "b1", boardedAt: at(30), transportOnBusStatus: null, incomplete: false },
     ]);
   });
 
@@ -146,6 +147,7 @@ describe("listRegistryChangesFn", () => {
         ] as never,
     },
     busRepository: { listByEvent: async () => [{ id: "b1" }] as never },
+    participantDirectory: { findById: async () => null },
   };
 
   test("presence, the note and the coach of the rows changed since", async () => {
@@ -160,6 +162,7 @@ describe("listRegistryChangesFn", () => {
         boardedAt: at(5),
         arrivedAt: at(40),
         note: "с родител",
+        incomplete: false,
       },
       {
         registrationId: "r2",
@@ -169,7 +172,51 @@ describe("listRegistryChangesFn", () => {
         boardedAt: null,
         arrivedAt: null,
         note: null,
+        incomplete: false,
       },
     ]);
+  });
+
+  test("says whether a replacement's registration is still incomplete", async () => {
+    const replacement = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const student = {
+      participationRole: "student",
+      logtoSubject: "new",
+      guardianType: "parent",
+      parentName: "Георги Иванов",
+      parentPhoneNumber: "0888222222",
+      categoryId: "c1",
+      grade: 10,
+      tshirtSize: "m",
+      tshirtGender: "male",
+      accommodationType: "personal",
+      cancellationReason: null,
+    };
+    const registrations = [
+      registration("source", at(0), {
+        status: "cancelled_by_admin",
+        cancellationReason: `Заменен от Иван Иванов (12345) [ref:${replacement};bus:none|none;group:none|none]`,
+      }),
+      registration(replacement, at(45), student),
+      registration("legacy", at(45), { ...student, parentPhoneNumber: null }),
+    ];
+    const profile = { middleName: null, birthdate: "2010-05-15", gender: "male" };
+    const run = (middleName: string | null) =>
+      listRegistryChangesFn(
+        { eventId: EVENT, since: new Date(at(40).getTime() + OVERLAP_MS), now: at(50) },
+        {
+          ...deps,
+          registrationRepository: { listByEvent: async () => registrations },
+          participantDirectory: {
+            findById: async () => ({ ...profile, middleName }) as never,
+          },
+        },
+      );
+    const incomplete = async (middleName: string | null) =>
+      Object.fromEntries(
+        (await run(middleName)).changes.map((c) => [c.registrationId, c.incomplete]),
+      );
+    expect(await incomplete(null)).toEqual({ [replacement]: true, legacy: true });
+    expect(await incomplete("Петров")).toEqual({ [replacement]: false, legacy: true });
   });
 });

@@ -399,6 +399,24 @@ export class BusNotFoundError extends DomainError {
  * hotel move this is recorded as `manual`/`pinned`, so the next incremental run
  * honours it instead of reshuffling them.
  */
+/**
+ * {@link assignBusFn} for a selection, as one change. Run it in one unit of
+ * work: a registration outside the event (or a coach of another) fails it all.
+ */
+export async function assignBusManyFn(
+  payload: {
+    eventId: string;
+    registrationIds: string[];
+    busId: string | null;
+    pinned: boolean;
+  },
+  dependencies: Parameters<typeof assignBusFn>[1],
+): Promise<void> {
+  for (const registrationId of new Set(payload.registrationIds)) {
+    await assignBusFn({ ...payload, registrationId }, dependencies);
+  }
+}
+
 export async function assignBusFn(
   payload: {
     eventId: string;

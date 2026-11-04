@@ -408,7 +408,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Hide or show a whole day",
-        description: `Applies to every live (non-withdrawn) entry of the date. ${adminScope}`,
+        description: `Applies to every live (non-withdrawn) entry of the date. Unlike showing one entry, it changes no "ново" / "променено" mark. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, pathParam("date", "Date, YYYY-MM-DD.")],
         responses: {

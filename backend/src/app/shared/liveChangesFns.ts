@@ -3,13 +3,16 @@ import type {
   BusAssignmentRepository,
   BusRepository,
   CertificateChanges,
+  ParticipantDirectory,
   ParticipantLogisticsRepository,
   ParticipantPaymentRepository,
   Principal,
   RegistrationRepository,
   RegistryChanges,
   TurnInChanges,
+  Registration,
 } from "../../core";
+import { isIncompleteRegistration, replacementIdsOf } from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 
 /**
@@ -111,6 +114,7 @@ export async function listRegistryChangesFn(
     participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
     busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
     busRepository: Pick<BusRepository, "listByEvent">;
+    participantDirectory: Pick<ParticipantDirectory, "findById">;
   },
 ): Promise<RegistryChanges> {
   const changed = changedSince(payload.since);
@@ -123,29 +127,62 @@ export async function listRegistryChangesFn(
   const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
   const assignmentOf = new Map(assignments.map((row) => [row.registrationId, row]));
   const busOf = coachOf(assignmentOf, buses);
+  const changedRows = registrations.filter((registration) =>
+    changed(
+      registration.updatedAt,
+      logisticsOf.get(registration.id)?.updatedAt,
+      assignmentOf.get(registration.id)?.updatedAt,
+    ),
+  );
+  const incomplete = await incompleteOf(
+    registrations,
+    changedRows,
+    dependencies.participantDirectory,
+  );
   return {
     cursor: payload.now,
-    changes: registrations
-      .filter((registration) =>
-        changed(
-          registration.updatedAt,
-          logisticsOf.get(registration.id)?.updatedAt,
-          assignmentOf.get(registration.id)?.updatedAt,
-        ),
-      )
-      .map((registration) => {
-        const row = logisticsOf.get(registration.id);
-        return {
-          registrationId: registration.id,
-          active: isActive(registration.status),
-          busId: busOf(registration.id),
-          willAttend: row?.willAttend ?? true,
-          boardedAt: row?.boardedAt ?? null,
-          arrivedAt: row?.arrivedAt ?? null,
-          note: row?.note ?? null,
-        };
-      }),
+    changes: changedRows.map((registration) => {
+      const row = logisticsOf.get(registration.id);
+      return {
+        registrationId: registration.id,
+        active: isActive(registration.status),
+        busId: busOf(registration.id),
+        willAttend: row?.willAttend ?? true,
+        boardedAt: row?.boardedAt ?? null,
+        arrivedAt: row?.arrivedAt ?? null,
+        note: row?.note ?? null,
+        incomplete: incomplete.get(registration.id) ?? false,
+      };
+    }),
   };
+}
+
+/**
+ * „Недовършена регистрация“ for the changed rows, so a completion made on
+ * another desk clears it. A replacement's profile is read from the directory
+ * (cached); a failed read leaves the profile out, as the list does.
+ */
+async function incompleteOf(
+  registrations: Registration[],
+  changedRows: Registration[],
+  participantDirectory: Pick<ParticipantDirectory, "findById">,
+): Promise<Map<string, boolean>> {
+  const replacementIds = replacementIdsOf(registrations);
+  const entries = await Promise.all(
+    changedRows.map(async (registration): Promise<[string, boolean]> => {
+      const isReplacement = replacementIds.has(registration.id);
+      const profile = isReplacement
+        ? await participantDirectory
+            .findById(registration.logtoSubject)
+            .catch(() => null)
+        : null;
+      return [
+        registration.id,
+        isIncompleteRegistration(registration, profile, isReplacement),
+      ];
+    }),
+  );
+  return new Map(entries);
 }
 
 /** The coach as the participant list has it: none when the coach is gone. */
@@ -173,6 +210,7 @@ export async function listBoardingChangesFn(
     participantPaymentRepository: Pick<ParticipantPaymentRepository, "listByEvent">;
     busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
     busRepository: BusRepository;
+    participantDirectory: Pick<ParticipantDirectory, "findById">;
   },
 ): Promise<BoardingChanges> {
   const changed = changedSince(payload.since);
@@ -200,25 +238,31 @@ export async function listBoardingChangesFn(
       bus !== null && assignmentOf.get(registrationId)?.busId === bus.id;
   }
 
+  const changedRows = registrations
+    .filter((registration) => onCoach(registration.id))
+    .filter((registration) =>
+      changed(
+        registration.updatedAt,
+        logisticsOf.get(registration.id)?.updatedAt,
+        paymentOf.get(registration.id)?.updatedAt,
+        assignmentOf.get(registration.id)?.updatedAt,
+      ),
+    );
+  const incomplete = await incompleteOf(
+    registrations,
+    changedRows,
+    dependencies.participantDirectory,
+  );
   return {
     cursor: payload.now,
-    changes: registrations
-      .filter((registration) => onCoach(registration.id))
-      .filter((registration) =>
-        changed(
-          registration.updatedAt,
-          logisticsOf.get(registration.id)?.updatedAt,
-          paymentOf.get(registration.id)?.updatedAt,
-          assignmentOf.get(registration.id)?.updatedAt,
-        ),
-      )
-      .map((registration) => ({
-        registrationId: registration.id,
-        active: isActive(registration.status),
-        busId: busOf(registration.id),
-        boardedAt: logisticsOf.get(registration.id)?.boardedAt ?? null,
-        transportOnBusStatus:
-          paymentOf.get(registration.id)?.transportOnBusStatus ?? null,
-      })),
+    changes: changedRows.map((registration) => ({
+      registrationId: registration.id,
+      active: isActive(registration.status),
+      busId: busOf(registration.id),
+      boardedAt: logisticsOf.get(registration.id)?.boardedAt ?? null,
+      transportOnBusStatus:
+        paymentOf.get(registration.id)?.transportOnBusStatus ?? null,
+      incomplete: incomplete.get(registration.id) ?? false,
+    })),
   };
 }

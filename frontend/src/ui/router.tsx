@@ -29,6 +29,7 @@ import { LogtoNotificationsPage } from "./pages/system/LogtoNotificationsPage";
 import { EventOverviewPage } from "./pages/events/EventOverviewPage";
 import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import { validateParticipantsSearch } from "./lib/participantsSearch";
+import { validateAssignmentSearch } from "./lib/assignmentSearch";
 import { EventHistoryPage } from "./pages/events/EventHistoryPage";
 import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
 import { AwardsPage } from "./pages/scoring/AwardsPage";
@@ -809,6 +810,7 @@ const logisticsAssignmentRoute = createRoute({
   getParentRoute: () => logisticsEventRoute,
   path: "assignment",
   component: AssignmentPage,
+  validateSearch: validateAssignmentSearch,
 });
 
 const logisticsBoardingRoute = createRoute({

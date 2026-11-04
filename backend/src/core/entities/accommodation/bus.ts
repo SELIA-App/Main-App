@@ -94,3 +94,12 @@ export const assignBusBodySchema = z.object({
   pinned: z.boolean().default(true),
 });
 export type AssignBusBody = z.infer<typeof assignBusBodySchema>;
+
+/**
+ * `Разпределение` putting a selection on a coach (or taking it off), as one
+ * change. At most 400 ids, so the change history keeps the whole list.
+ */
+export const assignBusManyBodySchema = assignBusBodySchema.extend({
+  registrationIds: z.array(z.uuid()).min(1).max(400),
+});
+export type AssignBusManyBody = z.infer<typeof assignBusManyBodySchema>;

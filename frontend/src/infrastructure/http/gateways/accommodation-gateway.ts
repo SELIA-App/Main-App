@@ -1,6 +1,12 @@
 import type { AccommodationGateway, AccountLookupDto } from "@/core/ports";
 import type { RegistrationDto } from "@/core/entities";
-import type { HotelBoardDto, HotelDto } from "@/core/entities/accommodation";
+import type {
+  HotelBoardDto,
+  HotelDto,
+  RegistrationCompletionViewDto,
+  SubstituteParticipantResultDto,
+  SubstitutionLookupDto,
+} from "@/core/entities/accommodation";
 import { type ApiClient, unwrap } from "../apiClient";
 import { fetchParticipantList, toOperationalView } from "./participant-list";
 
@@ -180,11 +186,11 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         )
       ).bus;
     },
-    async assignBus(eventId, registrationId, busId) {
+    async assignBusMany(eventId, registrationIds, busId) {
       await unwrap(
-        api.events[":eventId"].participants[":registrationId"].bus.$patch({
-          param: { eventId, registrationId },
-          json: { busId, pinned: true },
+        api.events[":eventId"]["bus-assignments"].$patch({
+          param: { eventId },
+          json: { registrationIds, busId, pinned: true },
         }),
       );
     },
@@ -268,6 +274,16 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
           api.events[":eventId"].participants[":registrationId"].boarding.$post({
             param: { eventId, registrationId },
             json: { boarded },
+          }),
+        )
+      ).logistics;
+    },
+    async markNotBoardedMany(eventId, registrationIds) {
+      return (
+        await unwrap(
+          api.events[":eventId"].boarding["not-boarded"].$post({
+            param: { eventId },
+            json: { registrationIds },
           }),
         )
       ).logistics;
@@ -356,13 +372,38 @@ export function createAccommodationGateway(api: ApiClient): AccommodationGateway
         }),
       )) as { registration: RegistrationDto; accountCreated: boolean };
     },
+    async findNewcomer(eventId, query) {
+      return (await unwrap(
+        api.events[":eventId"].substitution.lookup.$post({
+          param: { eventId },
+          json: { query },
+        }),
+      )) as SubstitutionLookupDto;
+    },
     async substituteParticipant(eventId, sourceRegistrationId, input) {
       return (await unwrap(
-        (api.events[":eventId"].participants[":registrationId"] as any).substitute.$post({
+        api.events[":eventId"].participants[":registrationId"].substitute.$post({
           param: { eventId, registrationId: sourceRegistrationId },
           json: input,
         }),
-      )) as any;
+      )) as SubstituteParticipantResultDto;
+    },
+    async getCompletion(eventId, registrationId) {
+      return (await unwrap(
+        api.events[":eventId"].participants[":registrationId"].completion.$get({
+          param: { eventId, registrationId },
+        }),
+      )) as RegistrationCompletionViewDto;
+    },
+    async completeRegistration(eventId, registrationId, input) {
+      return (
+        await unwrap(
+          api.events[":eventId"].participants[":registrationId"].completion.$put({
+            param: { eventId, registrationId },
+            json: input,
+          }),
+        )
+      ).registration as RegistrationDto;
     },
     async movePlacement(eventId, travelGroupId, input) {
       await unwrap(

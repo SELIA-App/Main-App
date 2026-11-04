@@ -3,7 +3,15 @@ import {
   listBoardingChangesFn,
   listRegistryChangesFn,
 } from "../../app/shared/liveChangesFns";
-import { substituteParticipantFn } from "../../app/accommodation/substituteParticipantFn";
+import {
+  RegistrySubstitutionAccessError,
+  findSubstitutionNewcomerFn,
+  substituteParticipantFn,
+} from "../../app/accommodation/substituteParticipantFn";
+import {
+  completeRegistrationFn,
+  getRegistrationCompletionFn,
+} from "../../app/accommodation/registrationCompletionFns";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
 import { createParticipantByStaffFn } from "../../app/registration/createParticipantByStaffFn";
 import { Hono } from "hono";
@@ -13,6 +21,7 @@ import {
   setArrivalStatusFn,
   setAttendanceIntentFn,
   setBoardingFn,
+  markNotBoardedManyFn,
   setCallStatusFn,
   setParticipantPaymentFn,
   setStaffNoteFn,
@@ -30,18 +39,24 @@ import {
   liveChangesQuerySchema,
   issueBadgeBodySchema,
   lookupAccountBodySchema,
+  registrationCompletionSchema,
+  registrationCompletionViewSchema,
   registrationSchema,
   participantLogisticsSchema,
   participantPaymentSchema,
   setArrivalStatusBodySchema,
   setAttendanceIntentBodySchema,
   setBoardingBodySchema,
+  markNotBoardedManyBodySchema,
   setCallStatusBodySchema,
   setParticipantPaymentBodySchema,
   setStaffNoteBodySchema,
+  substitutionLookupBodySchema,
+  substitutionLookupSchema,
   travelGroupSchema,
+  type Principal,
 } from "../../core";
-import { requireAnyScope } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import { z } from "zod";
 import {
   bearer,
@@ -72,6 +87,31 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
     "accommodation:rooms",
     "accommodation:arrivals",
   ] as const;
+  // Who substitutes (ADR 0011); at the Registry only those who mark arrivals.
+  const REGISTRY = [
+    "accommodation:arrivals",
+    "accommodation:admin",
+    "events:admin",
+  ] as const;
+  const SUBSTITUTE = ["logistics:boarding", "logistics:admin", ...REGISTRY] as const;
+  const SUBSTITUTE_LIST = SUBSTITUTE.map((scope) => `\`${scope}\``).join(", ");
+  /** An escort substitutes and completes only on the coach they escort. */
+  const assertOnEscortedCoach = async (
+    target: { eventId: string; registrationId: string },
+    principal: Principal,
+  ) => {
+    const escortOnly =
+      principal.scopes.includes("logistics:boarding") &&
+      !principal.scopes.some(
+        (s) =>
+          s === "logistics:admin" ||
+          s.startsWith("accommodation:") ||
+          s.startsWith("events:"),
+      );
+    if (escortOnly) {
+      await assertEscortsPassengerFn({ ...target, principal }, dependencies);
+    }
+  };
 
   return (
     new Hono<AppEnv>()
@@ -161,7 +201,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Registry changes since the last poll",
           description:
-            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt` and the staff `note`, for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -195,7 +235,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Boarding changes since the last poll",
           description:
-            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt` and `transportOnBusStatus`, for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `transportOnBusStatus` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -267,16 +307,88 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           return c.json({ logistics });
         },
       )
+      .post(
+        "/events/:eventId/boarding/not-boarded",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Mark a selection not aboard, as one change",
+          description:
+            "Requires `logistics:admin` (`Разпределение`). Only this way: boarding is " +
+            "marked one by one. All or nothing: a registration " +
+            "outside the event fails the whole change (404). One entry in the change " +
+            "history names every participant. Only touches the boarding stamps.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: envelope("States", "logistics", z.array(participantLogisticsSchema)),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+          },
+        }),
+        requireScopes("logistics:admin"),
+        validateJson(markNotBoardedManyBodySchema, "Невалидна промяна на качване"),
+        async (c) => {
+          const body = c.req.valid("json");
+          const logistics = await dependencies.unitOfWork.run((scope) =>
+            markNotBoardedManyFn(
+              {
+                eventId: c.req.param("eventId"),
+                registrationIds: body.registrationIds,
+                actor: c.get("principal").subject,
+                at: new Date(),
+              },
+              scope,
+            ),
+          );
+          return c.json({ logistics });
+        },
+      )
+
+      .post(
+        "/events/:eventId/substitution/lookup",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Find the account that takes a place, by an exact value",
+          description:
+            `Requires any of ${SUBSTITUTE_LIST}. Read-only: one exact e-mail, phone, ` +
+            "5-digit participant code or Logto ID, never a part of one (ADR 0011). " +
+            "Not written to the change history.",
+          security: bearer,
+          parameters: [pathParam("eventId", "Event id.")],
+          responses: {
+            200: jsonResponse("Lookup result", substitutionLookupSchema),
+            400: errors[400]("Invalid e-mail or phone"),
+            401: errors[401](),
+            403: errors[403](),
+            409: errors[409]("E-mail and phone belong to different accounts"),
+          },
+        }),
+        requireAnyScope(...SUBSTITUTE),
+        validateJson(substitutionLookupBodySchema, "Невалидно търсене"),
+        async (c) =>
+          c.json(
+            await findSubstitutionNewcomerFn(
+              { eventId: c.req.param("eventId"), query: c.req.valid("json").query },
+              dependencies,
+            ),
+          ),
+      )
 
       .post(
         "/events/:eventId/participants/:registrationId/substitute",
         describeRoute({
           tags: [Tags.accommodationOps],
-          summary: "Substitute a participant on the spot at the coach door or registry",
+          summary: "Substitute a participant on the coach or at the Registry",
           description:
-            "Requires any of `logistics:boarding`, `logistics:admin`, `accommodation:arrivals`, `accommodation:admin`, or `events:admin`. " +
-            "Performs an on-the-spot student-to-student substitution: creates or updates a Logto user, cancels source with metadata, " +
-            "and registers replacement with inherited transport/delegation and pinned coach.",
+            `Requires any of ${SUBSTITUTE_LIST}; \`at: "registry"\` only ` +
+            "`accommodation:arrivals`, `accommodation:admin` or `events:admin`. The newcomer " +
+            "is a found account (`subject`) or a new one (e-mail, phone, two names). The " +
+            "source is cancelled with metadata and the newcomer registered with its " +
+            "transport, payments and coach. On the coach they board and the rest waits for " +
+            "the completion; at the Registry the completion comes along and they arrive " +
+            "(ADR 0011).",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -287,22 +399,16 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
               "Substitution result",
               substituteParticipantResponseSchema,
             ),
-            400: errors[400]("Invalid profile, age limit or grade bracket"),
+            400: errors[400]("Invalid newcomer or completion, age limit or grade bracket"),
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Registration"),
             409: errors[409](
-              "Source already boarded, cancelled, or coach changed",
+              "Source already boarded, cancelled or on another coach, or the new account's e-mail or phone is taken",
             ),
           },
         }),
-        requireAnyScope(
-          "logistics:boarding",
-          "logistics:admin",
-          "accommodation:arrivals",
-          "accommodation:admin",
-          "events:admin",
-        ),
+        requireAnyScope(...SUBSTITUTE),
         validateJson(
           substituteParticipantBodySchema,
           "Невалидни данни за замяна на участник",
@@ -310,39 +416,106 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
         async (c) => {
           const body = c.req.valid("json");
           const principal = c.get("principal");
-          const isLogisticsOnly =
-            principal.scopes.includes("logistics:boarding") &&
-            !principal.scopes.some(
-              (s) =>
-                s === "logistics:admin" ||
-                s.startsWith("accommodation:") ||
-                s.startsWith("events:"),
-            );
-          if (isLogisticsOnly) {
-            await assertEscortsPassengerFn(
-              {
-                eventId: c.req.param("eventId"),
-                registrationId: c.req.param("registrationId"),
-                principal,
-              },
-              dependencies,
-            );
+          if (
+            body.at === "registry" &&
+            !REGISTRY.some((scope) => principal.scopes.includes(scope))
+          ) {
+            throw new RegistrySubstitutionAccessError();
           }
+          await assertOnEscortedCoach(
+            {
+              eventId: c.req.param("eventId"),
+              registrationId: c.req.param("registrationId"),
+            },
+            principal,
+          );
           const result = await substituteParticipantFn(
             {
               eventId: c.req.param("eventId"),
               sourceRegistrationId: c.req.param("registrationId"),
               actorSubject: principal.subject,
+              at: body.at,
               expectedBusId: body.expectedBusId,
-              identifier: body.identifier,
-              profile: body.profile,
-              categoryId: body.categoryId,
-              grade: body.grade,
+              newcomer: body.newcomer,
+              completion: body.completion,
               confirmBoarded: body.confirmBoarded,
             },
             dependencies,
           );
           return c.json(result);
+        },
+      )
+
+      .get(
+        "/events/:eventId/participants/:registrationId/completion",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "What completing a student's registration starts from",
+          description:
+            `Requires any of ${SUBSTITUTE_LIST}; an escort only for their coach. ` +
+            "The profile's three names, birthdate and gender (null where the form must ask) " +
+            "and the registration's own fields.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: jsonResponse("Completion view", registrationCompletionViewSchema),
+            400: errors[400]("Not a student"),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+            409: errors[409]("Cancelled registration"),
+          },
+        }),
+        requireAnyScope(...SUBSTITUTE),
+        async (c) => {
+          const target = {
+            eventId: c.req.param("eventId"),
+            registrationId: c.req.param("registrationId"),
+          };
+          await assertOnEscortedCoach(target, c.get("principal"));
+          return c.json(await getRegistrationCompletionFn(target, dependencies));
+        },
+      )
+
+      .put(
+        "/events/:eventId/participants/:registrationId/completion",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Complete a student's registration",
+          description:
+            `Requires any of ${SUBSTITUTE_LIST}; an escort only for their coach. ` +
+            "Profile fields go to Logto only where the profile has none; the category, " +
+            "grade, T-shirt, diet, parent and companion to the registration (ADR 0011).",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: envelope("Completed registration", "registration", registrationSchema),
+            400: errors[400]("Invalid completion, age limit or grade bracket"),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+            409: errors[409]("Cancelled registration"),
+          },
+        }),
+        requireAnyScope(...SUBSTITUTE),
+        validateJson(registrationCompletionSchema, "Невалидни данни за регистрацията"),
+        async (c) => {
+          const target = {
+            eventId: c.req.param("eventId"),
+            registrationId: c.req.param("registrationId"),
+          };
+          await assertOnEscortedCoach(target, c.get("principal"));
+          const registration = await completeRegistrationFn(
+            { ...target, completion: c.req.valid("json") },
+            dependencies,
+          );
+          return c.json({ registration });
         },
       )
 

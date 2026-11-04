@@ -2,14 +2,16 @@ import {
   DomainError,
   InvalidDirectoryInputError,
   InvalidSubstitutionError,
-  isAtLeastAge,
   normalizeLogtoPhone,
+  profileGender,
   type AuditLogRepository,
   type BusAssignmentRepository,
   type BusRepository,
   type CategoryRepository,
   type LoggerService,
   type ParticipantDirectory,
+  type ParticipantProfile,
+  type Registration,
   type ParticipantLogisticsRepository,
   type ParticipantPaymentRepository,
   type ParticipantRepository,
@@ -22,9 +24,11 @@ import {
   type TravelGroupRepository,
   type UnitOfWork,
 } from "../../core";
-import {
-  substitutionProfileSchema,
-  type SubstitutionProfile,
+import type {
+  RegistrationCompletion,
+  SubstitutionLookup,
+  SubstitutionNewcomer,
+  SubstitutionPlace,
 } from "../../core/entities/substitution";
 import {
   CancelledOperationalRegistrationError,
@@ -32,6 +36,11 @@ import {
 } from "./logisticsFns";
 import { RegistrationConflictError } from "../registration/createRegistrationFn";
 import { syncParticipantCodeFn } from "../participant/syncParticipantCodeFn";
+import {
+  resolveCompletion,
+  writeCompletedProfile,
+  type ResolvedCompletion,
+} from "./registrationCompletionFns";
 
 export class CoachMismatchError extends DomainError {
   readonly status = 409 as const;
@@ -42,10 +51,39 @@ export class CoachMismatchError extends DomainError {
   }
 }
 
+/** At the Registry only those who mark arrivals substitute. */
+export class RegistrySubstitutionAccessError extends DomainError {
+  readonly status = 403 as const;
+  constructor(message = "Нямате права за замяна на регистратурата") {
+    super(message);
+  }
+}
+
+/** A new account was asked for, but the e-mail or phone already has one. */
+export class NewcomerAccountExistsError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Вече има профил с този имейл или телефон. Потърсете го.",
+  ) {
+    super(message);
+  }
+}
+
+/** The absent participant is marked aboard: replacing them needs confirmBoarded. */
 export class SourceAlreadyBoardedError extends DomainError {
   readonly status = 409 as const;
   constructor(
-    message = "Участникът вече е отбелязан като качен или пристигнал",
+    message = "Отсъстващият ученик вече е отбелязан като качен в автобуса. Потвърдете, че го заменяте.",
+  ) {
+    super(message);
+  }
+}
+
+/** The absent participant has arrived at the Registry, so is not absent. */
+export class SourceAlreadyArrivedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Отсъстващият ученик вече е отбелязан като дошъл на регистратурата и не може да бъде заменен. Ако това е грешка, първо сменете статуса му.",
   ) {
     super(message);
   }
@@ -55,20 +93,13 @@ export interface SubstituteParticipantPayload {
   eventId: string;
   sourceRegistrationId: string;
   actorSubject: string;
-  expectedBusId: string;
-  identifier: {
-    email?: string;
-    phone?: string;
-  };
-  profile: {
-    givenName: string;
-    middleName: string;
-    familyName: string;
-    birthdate: string;
-    gender: "male" | "female";
-  };
-  categoryId: string;
-  grade: number;
+  /** On the coach the newcomer boards; at the Registry they arrive (ADR 0011). */
+  at: SubstitutionPlace;
+  /** The source's coach as the screen saw it; checked on the coach. */
+  expectedBusId?: string | null;
+  newcomer: SubstitutionNewcomer;
+  /** The rest of the registration; required at the Registry. */
+  completion?: RegistrationCompletion;
   confirmBoarded?: boolean;
   now?: Date;
 }
@@ -97,23 +128,139 @@ export interface SubstituteParticipantResult {
   replacementRegistrationId: string;
   affectedEventHotelIds: string[];
   participantCode: string;
-  boardedAt: Date;
+  /** Set on the coach. */
+  boardedAt: Date | null;
+  /** Set at the Registry. */
+  arrivedAt: Date | null;
 }
 
+/**
+ * The account behind one exact value (ADR 0011): an e-mail, a phone, a
+ * 5-digit participant code or a Logto ID. Never a part of one, so whoever
+ * substitutes sees only the person they already know a contact of.
+ */
+export async function findSubstitutionNewcomerFn(
+  payload: { eventId: string; query: string },
+  dependencies: {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "findById" | "lookupByExactIdentifier"
+    >;
+    participantRepository?: Pick<ParticipantRepository, "findByCode">;
+    registrationRepository: Pick<
+      RegistrationRepository,
+      "findBySubjectAndEvent" | "findAdminCancelledBySubjectAndEvent"
+    >;
+  },
+): Promise<SubstitutionLookup> {
+  const query = payload.query.trim();
+  const directory = dependencies.participantDirectory;
+  let profile: ParticipantProfile | null = null;
+  if (query.includes("@")) {
+    profile = await directory.lookupByExactIdentifier({ email: query });
+  } else if (/^\d{5}$/.test(query)) {
+    const participant =
+      await dependencies.participantRepository?.findByCode(query);
+    profile = participant
+      ? await directory.findById(participant.logtoSubject)
+      : null;
+  } else if (/^\+?[\d\s\-()]{6,}$/.test(query)) {
+    profile = await directory.lookupByExactIdentifier({ phone: query });
+  } else if (/^[A-Za-z0-9_-]{6,64}$/.test(query)) {
+    profile = await directory.findById(query);
+  }
+  if (!profile) return { found: false };
+
+  const registrations = dependencies.registrationRepository;
+  const alreadyRegistered = Boolean(
+    (await registrations.findBySubjectAndEvent(profile.id, payload.eventId)) ??
+      (await registrations.findAdminCancelledBySubjectAndEvent(
+        profile.id,
+        payload.eventId,
+      )),
+  );
+  return {
+    found: true,
+    subject: profile.id,
+    profile: {
+      givenName: profile.givenName || null,
+      middleName: profile.middleName || null,
+      familyName: profile.familyName || null,
+      birthdate: profile.birthdate || null,
+      gender: profileGender(profile.gender),
+      email: profile.email,
+      phone: profile.phone,
+    },
+    alreadyRegistered,
+  };
+}
+
+/**
+ * A found account gets the two names it lacks and, with a completion, the
+ * profile fields it lacks; what it has is never overwritten (ADR 0011).
+ */
+async function completeFoundAccount(
+  user: ParticipantProfile,
+  newcomer: { givenName?: string; familyName?: string },
+  completed: ResolvedCompletion | null,
+  directory: ParticipantDirectory,
+): Promise<ParticipantProfile> {
+  const givenName = user.givenName || newcomer.givenName!;
+  const familyName = user.familyName || newcomer.familyName!;
+  const middleName = user.middleName || completed?.profile.middleName || null;
+  if (givenName !== user.givenName || familyName !== user.familyName) {
+    await directory.renameById(user.id, {
+      name: [givenName, middleName, familyName].filter(Boolean).join(" "),
+      givenName,
+      familyName,
+    });
+  }
+  if (completed) {
+    await writeCompletedProfile(
+      user.id,
+      { givenName, familyName },
+      completed.profile,
+      directory,
+    );
+  }
+  return { ...user, givenName, familyName, ...completed?.profile };
+}
+
+const NO_PROFILE = { middleName: null, birthdate: null, gender: null };
+
+async function resolveCompletionFor(
+  completion: RegistrationCompletion,
+  source: Registration,
+  profile: { middleName: string | null; birthdate: string | null; gender: string | null },
+  repositories: Pick<
+    SubstituteParticipantDependencies,
+    "categoryRepository" | "subcategoryRepository"
+  >,
+  today: Date,
+): Promise<ResolvedCompletion> {
+  return resolveCompletion(completion, {
+    registration: source,
+    profile,
+    category: await repositories.categoryRepository.get(completion.categoryId),
+    subcategories: await repositories.subcategoryRepository.listByCategory(
+      completion.categoryId,
+    ),
+    today,
+  });
+}
+
+/**
+ * A Substitution (ADR 0011): the newcomer takes the source's place. On the
+ * coach only an account is needed and they count as boarded; the rest follows
+ * as an Incomplete registration. At the Registry the completion comes along
+ * and they count as arrived, with or without a coach.
+ */
 export async function substituteParticipantFn(
   payload: SubstituteParticipantPayload,
   dependencies: SubstituteParticipantDependencies,
 ): Promise<SubstituteParticipantResult> {
-  const {
-    eventId,
-    sourceRegistrationId,
-    actorSubject,
-    expectedBusId,
-    identifier,
-    profile,
-    categoryId,
-    grade,
-  } = payload;
+  const { eventId, sourceRegistrationId, actorSubject, at, newcomer } = payload;
+  const expectedBusId = payload.expectedBusId ?? null;
   const now = payload.now ?? new Date();
 
   // --- Phase 1: Pure Read-Only Pre-validation ---
@@ -130,6 +277,11 @@ export async function substituteParticipantFn(
   }
   if (source.participationRole !== "student") {
     throw new InvalidSubstitutionError("Могат да се заменят само ученици");
+  }
+  if (at === "registry" && !payload.completion) {
+    throw new InvalidSubstitutionError(
+      "На регистратурата се попълва цялата регистрация",
+    );
   }
 
   const sourceLogistics =
@@ -148,65 +300,50 @@ export async function substituteParticipantFn(
     sourceLogistics?.arrivedAt !== null &&
     sourceLogistics?.arrivedAt !== undefined
   ) {
-    throw new SourceAlreadyBoardedError();
+    throw new SourceAlreadyArrivedError();
   }
 
   const sourceBusAssignment =
     await dependencies.busAssignmentRepository.findByRegistration(source.id);
-  if (!sourceBusAssignment || sourceBusAssignment.busId !== expectedBusId) {
+  if (
+    at === "coach" &&
+    (!sourceBusAssignment || sourceBusAssignment.busId !== expectedBusId)
+  ) {
     throw new CoachMismatchError();
   }
 
-  const profileResult = substitutionProfileSchema.safeParse(profile);
-  if (!profileResult.success) {
-    throw new InvalidSubstitutionError(
-      "Попълнете валидни три имена на кирилица, рождена дата и пол",
-    );
-  }
-  if (isAtLeastAge(profile.birthdate, 20, now)) {
-    throw new InvalidSubstitutionError("Учениците трябва да са под 20 години");
-  }
-
-  const category = await dependencies.categoryRepository.get(categoryId);
-  if (!category || category.eventId !== eventId) {
-    throw new InvalidSubstitutionError(
-      "Категорията не принадлежи на състезанието",
-    );
-  }
-
-  const subcategories =
-    await dependencies.subcategoryRepository.listByCategory(categoryId);
-  const brackets = subcategories.filter(
-    (s) =>
-      s.categoryId === categoryId &&
-      (s.minGrade === null || grade >= s.minGrade) &&
-      (s.maxGrade === null || grade <= s.maxGrade),
-  );
-  if (brackets.length !== 1) {
-    throw new InvalidSubstitutionError(
-      "Няма еднозначна група за избрания клас",
-    );
-  }
-
-  const normalizedEmail = identifier.email?.trim().toLowerCase();
-  const normalizedPhone = identifier.phone?.trim()
-    ? normalizeLogtoPhone(identifier.phone)
-    : undefined;
-
-  const preMatch =
-    await dependencies.participantDirectory.lookupByExactIdentifier({
-      email: normalizedEmail,
-      phone: normalizedPhone,
+  let user: ParticipantProfile | null = null;
+  if ("subject" in newcomer) {
+    const directory = dependencies.participantDirectory;
+    user = directory.findByIdFresh
+      ? await directory.findByIdFresh(newcomer.subject)
+      : await directory.findById(newcomer.subject);
+    if (!user) throw new InvalidSubstitutionError("Профилът не е намерен");
+    if (
+      !(user.givenName || newcomer.givenName) ||
+      !(user.familyName || newcomer.familyName)
+    ) {
+      throw new InvalidSubstitutionError(
+        "Попълнете собственото име и фамилията на заместника",
+      );
+    }
+  } else {
+    const taken = await dependencies.participantDirectory.findByIdentifiers({
+      email: newcomer.email,
+      phone: newcomer.phone,
     });
-  if (preMatch) {
-    if (preMatch.id === source.logtoSubject) {
+    if (taken.length > 0) throw new NewcomerAccountExistsError();
+  }
+
+  if (user) {
+    if (user.id === source.logtoSubject) {
       throw new InvalidSubstitutionError(
         "Не може да замените участник със самия него",
       );
     }
     const existing =
       await dependencies.registrationRepository.findBySubjectAndEvent(
-        preMatch.id,
+        user.id,
         eventId,
       );
     if (existing) {
@@ -214,7 +351,7 @@ export async function substituteParticipantFn(
     }
     const adminCancelled =
       await dependencies.registrationRepository.findAdminCancelledBySubjectAndEvent(
-        preMatch.id,
+        user.id,
         eventId,
       );
     if (adminCancelled) {
@@ -224,57 +361,53 @@ export async function substituteParticipantFn(
     }
   }
 
-  // --- Phase 2: External Logto Calls & Authoritative Profile Completion ---
-  let user = preMatch;
-  let creationOutcome: "created" | "reused" = "reused";
+  const completed = payload.completion
+    ? await resolveCompletionFor(
+        payload.completion,
+        source,
+        user ?? NO_PROFILE,
+        dependencies,
+        now,
+      )
+    : null;
 
-  if (!user) {
-    if (!normalizedEmail || !normalizedPhone) {
+  // --- Phase 2: External Logto Calls ---
+  let creationOutcome: "created" | "reused" = "reused";
+  if (!user && !("subject" in newcomer)) {
+    if (!newcomer.email || !newcomer.phone) {
       throw new InvalidDirectoryInputError(
         "Имейлът и телефонът са задължителни за нов профил",
       );
     }
     const created = await dependencies.participantDirectory.createUser({
-      email: normalizedEmail,
-      phone: normalizedPhone,
-      profile,
+      email: newcomer.email.trim().toLowerCase(),
+      phone: normalizeLogtoPhone(newcomer.phone),
+      profile: {
+        givenName: newcomer.givenName,
+        familyName: newcomer.familyName,
+        ...completed?.profile,
+      },
     });
     user = created.profile;
     creationOutcome = created.created ? "created" : "reused";
-  }
-
-  if (creationOutcome === "reused") {
-    await dependencies.participantDirectory.patchById(user.id, profile);
-    const fresh = dependencies.participantDirectory.findByIdFresh
-      ? await dependencies.participantDirectory.findByIdFresh(user.id)
-      : await dependencies.participantDirectory.findById(user.id);
-    if (fresh) user = fresh;
-  }
-
-  const authoritativeParsed = substitutionProfileSchema.safeParse({
-    givenName: user.givenName,
-    middleName: user.middleName,
-    familyName: user.familyName,
-    birthdate: user.birthdate,
-    gender: user.gender,
-  });
-  if (!authoritativeParsed.success) {
-    throw new InvalidSubstitutionError(
-      "Профилът трябва да съдържа три имена, рождена дата и пол",
+  } else if (user && "subject" in newcomer) {
+    user = await completeFoundAccount(
+      user,
+      newcomer,
+      completed,
+      dependencies.participantDirectory,
     );
   }
-  const authoritativeProfile: SubstitutionProfile = authoritativeParsed.data;
-
-  if (user.id === source.logtoSubject) {
-    throw new InvalidSubstitutionError(
-      "Не може да замените участник със самия него",
-    );
-  }
-  if (isAtLeastAge(authoritativeProfile.birthdate, 20, now)) {
-    throw new InvalidSubstitutionError("Учениците трябва да са под 20 години");
-  }
+  if (!user) throw new InvalidSubstitutionError("Профилът не е намерен");
 
   const replacementSubject = user.id;
+  const newParticipantName = [
+    user.givenName,
+    user.middleName || completed?.profile.middleName,
+    user.familyName,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   // --- Phase 3 & Phase 4: Serializable DB Transaction & Truthful Error Persistence ---
   try {
@@ -311,17 +444,19 @@ export async function substituteParticipantFn(
           freshLogistics?.arrivedAt !== null &&
           freshLogistics?.arrivedAt !== undefined
         ) {
-          throw new SourceAlreadyBoardedError();
+          throw new SourceAlreadyArrivedError();
         }
 
         const freshBusAssignment =
           await scope.busAssignmentRepository.findByRegistration(source.id);
         if (
-          !freshBusAssignment ||
-          freshBusAssignment.busId !== expectedBusId
+          at === "coach" &&
+          (!freshBusAssignment || freshBusAssignment.busId !== expectedBusId)
         ) {
           throw new CoachMismatchError();
         }
+        const busId =
+          at === "coach" ? expectedBusId : (freshBusAssignment?.busId ?? null);
 
         const freshEnrolled =
           await scope.registrationRepository.findBySubjectAndEvent(
@@ -343,26 +478,21 @@ export async function substituteParticipantFn(
           );
         }
 
-        const freshCategory = await scope.categoryRepository.get(categoryId);
-        if (!freshCategory || freshCategory.eventId !== eventId) {
-          throw new InvalidSubstitutionError(
-            "Категорията не принадлежи на състезанието",
-          );
-        }
-
-        const freshSubcats =
-          await scope.subcategoryRepository.listByCategory(categoryId);
-        const freshBrackets = freshSubcats.filter(
-          (s) =>
-            s.categoryId === categoryId &&
-            (s.minGrade === null || grade >= s.minGrade) &&
-            (s.maxGrade === null || grade <= s.maxGrade),
-        );
-        if (freshBrackets.length !== 1) {
-          throw new InvalidSubstitutionError(
-            "Няма еднозначна група за избрания клас",
-          );
-        }
+        // The category may have changed since the pre-check.
+        const freshCompletion = payload.completion
+          ? await resolveCompletionFor(
+              payload.completion,
+              freshSource,
+              {
+                middleName:
+                  user.middleName || completed?.profile.middleName || null,
+                birthdate: user.birthdate || completed?.profile.birthdate || null,
+                gender: user.gender || completed?.profile.gender || null,
+              },
+              scope,
+              now,
+            )
+          : null;
 
         // Local DB provisioning & unique code allocation (R1)
         await scope.participantRepository.ensure(replacementSubject);
@@ -371,22 +501,20 @@ export async function substituteParticipantFn(
 
         // Build replacement registration using Strategy
         const strategy = dependencies.substitutionStrategy;
-        const registrationData = strategy.createRegistration({
-          source: freshSource,
-          replacementSubject,
-          participantCode,
-          profile: authoritativeProfile,
-          selection: { categoryId, grade },
-          category: freshCategory,
-          subcategories: freshSubcats,
-          today: now,
-        });
+        const registrationData = {
+          ...strategy.createRegistration({
+            source: freshSource,
+            replacementSubject,
+            participantCode,
+          }),
+          ...freshCompletion?.registration,
+        };
 
         const replacement =
           await scope.registrationRepository.create(registrationData);
 
         // Cancel source with snapshot metadata (R1, F6)
-        const bus = await scope.busRepository.get(expectedBusId);
+        const bus = busId ? await scope.busRepository.get(busId) : null;
         const sourceOverride =
           await scope.travelGroupOverrideRepository.findByRegistration(
             source.id,
@@ -422,15 +550,7 @@ export async function substituteParticipantFn(
           }
         }
 
-        const newParticipantName = [
-          authoritativeProfile.givenName,
-          authoritativeProfile.middleName,
-          authoritativeProfile.familyName,
-        ]
-          .filter(Boolean)
-          .join(" ");
-
-        const cancellationReason = `Заменен от ${newParticipantName} (${participantCode}) [ref:${replacement.id};bus:${expectedBusId}|${encodeURIComponent(bus?.name ?? "")};group:${sourceGroupId}|${encodeURIComponent(sourceGroupName)}${payload.confirmBoarded ? ";boarded_override:true" : ""}]`;
+        const cancellationReason = `Заменен от ${newParticipantName} (${participantCode}) [ref:${replacement.id};bus:${busId ?? "none"}|${busId ? encodeURIComponent(bus?.name ?? "") : "none"};group:${sourceGroupId}|${encodeURIComponent(sourceGroupName)}${payload.confirmBoarded ? ";boarded_override:true" : ""}]`;
 
         await scope.registrationRepository.cancelWithSubstitutionMetadata(
           source.id,
@@ -441,15 +561,17 @@ export async function substituteParticipantFn(
           },
         );
 
-        // Assign coach with pinned manual assignment
-        await scope.busAssignmentRepository.assign({
-          eventId,
-          registrationId: replacement.id,
-          busId: expectedBusId,
-          source: "manual",
-          pinned: true,
-          runId: null,
-        });
+        // The newcomer keeps the coach, pinned, so a re-run does not move them.
+        if (busId) {
+          await scope.busAssignmentRepository.assign({
+            eventId,
+            registrationId: replacement.id,
+            busId,
+            source: "manual",
+            pinned: true,
+            runId: null,
+          });
+        }
 
         // Copy travel group override
         if (sourceOverride) {
@@ -489,7 +611,7 @@ export async function substituteParticipantFn(
           const sourceGender = freshSource.tshirtGender;
           const roomRes = strategy.resolveRoom(
             sourceGender,
-            authoritativeProfile.gender,
+            profileGender(user.gender ?? completed?.profile.gender),
             sourceRoomAssignment.roomId,
           );
           if (roomRes.removeSourceAssignment) {
@@ -505,12 +627,14 @@ export async function substituteParticipantFn(
           }
         }
 
-        // Stamp logistics
+        // Stamp logistics: boarded on the coach, arrived at the Registry.
         await scope.participantLogisticsRepository.upsertState({
           eventId,
           registrationId: replacement.id,
-          boardedAt: now,
           willAttend: true,
+          ...(at === "coach"
+            ? { boardedAt: now, boardedBy: actorSubject }
+            : { arrivedAt: now, arrivedBy: actorSubject }),
         });
         await scope.participantLogisticsRepository.upsertState({
           eventId,
@@ -523,7 +647,8 @@ export async function substituteParticipantFn(
           replacementRegistrationId: replacement.id,
           affectedEventHotelIds,
           participantCode,
-          boardedAt: now,
+          boardedAt: at === "coach" ? now : null,
+          arrivedAt: at === "registry" ? now : null,
         };
       },
       { isolationLevel: "serializable" },

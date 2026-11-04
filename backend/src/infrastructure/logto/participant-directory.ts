@@ -498,11 +498,11 @@ export function createLogtoParticipantDirectory(
     const phone = normalizeLogtoPhone(input.phone);
     const parsed = participantRegistrationProfileSchema
       .omit({ customData: true })
+      .partial()
+      .required({ givenName: true, familyName: true })
       .safeParse(input.profile);
     if (!parsed.success) {
-      throw new InvalidDirectoryInputError(
-        "Попълнете трите имена, рождената дата и пола",
-      );
+      throw new InvalidDirectoryInputError("Попълнете валидни имена");
     }
     const fields = parsed.data;
     const token = await config.tokenProvider.getToken();
@@ -515,7 +515,9 @@ export function createLogtoParticipantDirectory(
       body: JSON.stringify({
         primaryEmail: email,
         primaryPhone: phone,
-        name: [fields.givenName, fields.middleName, fields.familyName].join(" "),
+        name: [fields.givenName, fields.middleName, fields.familyName]
+          .filter(Boolean)
+          .join(" "),
         profile: fields,
       }),
     });
