@@ -424,7 +424,6 @@ export function TurnInPage() {
           {isMobile ? (
             <TurnInCards
               rows={rows}
-              showCategory={!categoryId}
               isSaving={isSaving}
               isHighlighted={(r) => live.isHighlighted(r.p.registrationId)}
               leavingRing={leavingRing}
@@ -457,15 +456,12 @@ export function TurnInPage() {
 /** Phone: one card per participant, the toggle a full-width tap target. */
 function TurnInCards({
   rows,
-  showCategory,
   isSaving,
   isHighlighted,
   leavingRing,
   onToggle,
 }: {
   rows: Row[];
-  /** On the „Всички“ tab; within a category only its subcategory is shown. */
-  showCategory: boolean;
   isSaving: (r: Row) => boolean;
   /** Changed by another desk a moment ago. */
   isHighlighted: (r: Row) => boolean;
@@ -485,7 +481,7 @@ function TurnInCards({
       {rows.map((r) => {
         const { turnedInAt, attended } = r.p;
         const turnedIn = turnedInAt !== null;
-        const where = [showCategory ? r.category : "", r.subcategory]
+        const where = [r.category, r.subcategory]
           .filter(Boolean)
           .join(" · ");
         return (
