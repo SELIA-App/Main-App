@@ -107,7 +107,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "DELETE /criteria/:id": "Изтриване на критерий за оценяване",
   "PUT /events/:eventId/scoring-config": "Настройка на правила за оценяване",
   "POST /judges": "Нов профил за жури",
+  "POST /judges/import": "Добавяне на много членове на журито",
+  // The single-assignment route before many could be made at once; kept for old entries.
   "POST /events/:eventId/jury": "Разпределяне на член на журито",
+  "POST /events/:eventId/jury/assignments": "Разпределяне на журито",
   "DELETE /jury/:id": "Премахване на разпределение на жури",
   "POST /events/:eventId/scoring/copy-from/:sourceEventId":
     "Копиране на конфигурация за оценяване",

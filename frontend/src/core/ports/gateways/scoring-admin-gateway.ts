@@ -4,7 +4,11 @@ import type {
   EventScoringConfigDto,
   ImportAutomaticScoresInput,
   ImportAutomaticScoresResult,
+  ImportJurorsInput,
   Judge,
+  JurorImportPreviewRow,
+  JurorImportResult,
+  JurorImportRow,
   JuryAssignmentDto,
   NewAccountInput,
   ParticipantGroupDto,
@@ -21,12 +25,17 @@ export interface ScoringAdminGateway {
   listJudges(): Promise<Judge[]>;
   /** `POST /judges`: a new account with the juror's role. */
   createJudge(input: NewAccountInput): Promise<SignInCredentials>;
+  /** `POST /judges/import/preview`: what each CSV row would do; changes nothing. */
+  previewJurorImport(rows: JurorImportRow[]): Promise<JurorImportPreviewRow[]>;
+  /** `POST /judges/import`: new accounts made, every account given the juror's role. */
+  importJurors(input: ImportJurorsInput): Promise<JurorImportResult>;
 
   listJury(eventId: string): Promise<JuryAssignmentDto[]>;
+  /** One or many assignments in one write; existing ones are not made twice. */
   assignJury(
     eventId: string,
-    input: CreateJuryAssignmentInput,
-  ): Promise<JuryAssignmentDto>;
+    assignments: CreateJuryAssignmentInput[],
+  ): Promise<JuryAssignmentDto[]>;
   removeJury(id: string): Promise<void>;
 
   listConfigs(eventId: string): Promise<EventScoringConfigDto[]>;

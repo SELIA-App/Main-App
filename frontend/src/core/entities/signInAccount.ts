@@ -22,3 +22,36 @@ export interface ExistingAccount {
 export interface SignInCredentials extends ExistingAccount {
   password: string;
 }
+
+/**
+ * Many jurors added from a CSV. Mirrors `backend/src/core/entities/juror-import.ts`.
+ */
+
+/** One CSV row as typed: an existing account needs only its e-mail or phone. */
+export interface JurorImportRow {
+  givenName?: string;
+  familyName?: string;
+  email?: string;
+  phone?: string;
+}
+
+/** What one row would do, in the order of the rows. */
+export type JurorImportPreviewRow =
+  | { status: "new"; account: NewAccountInput }
+  | { status: "existing"; account: ExistingAccount; isJuror: boolean }
+  | { status: "error"; message: string };
+
+/** The rows a preview let through. */
+export interface ImportJurorsInput {
+  create: NewAccountInput[];
+  existing: string[];
+}
+
+export interface JurorImportResult {
+  /** The new accounts with their passwords, shown only this once. */
+  created: SignInCredentials[];
+  /** Existing accounts that are now jurors. */
+  existing: ExistingAccount[];
+  /** Rows that did not go through, named by `who`. */
+  failed: { who: string; message: string }[];
+}

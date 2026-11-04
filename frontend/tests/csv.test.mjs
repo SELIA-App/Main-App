@@ -20,3 +20,10 @@ test("supports quoted commas, escaped quotes, CRLF, and a UTF-8 BOM", () => {
   assert.deepEqual(parsed.headers, ["Id", "Label", "Score"]);
   assert.deepEqual(parsed.rows, [["12,34", 'A "quoted" label', "9.5"]]);
 });
+
+test("auto takes the semicolons Excel writes in a Bulgarian locale", () => {
+  const parsed = parseCsv("Име;Фамилия;Имейл\r\nАна;Петрова, Иванова;ana@example.com\r\n", "auto");
+  assert.deepEqual(parsed.headers, ["Име", "Фамилия", "Имейл"]);
+  assert.deepEqual(parsed.rows, [["Ана", "Петрова, Иванова", "ana@example.com"]]);
+  assert.deepEqual(parseCsv("a,b\n1,2", "auto").rows, [["1", "2"]]);
+});

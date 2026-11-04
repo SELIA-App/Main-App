@@ -9,21 +9,27 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
     async createJudge(input) {
       return (await unwrap(api.judges.$post({ json: input }))).credentials;
     },
+    async previewJurorImport(rows) {
+      return (await unwrap(api.judges.import.preview.$post({ json: { rows } }))).rows;
+    },
+    async importJurors(input) {
+      return (await unwrap(api.judges.import.$post({ json: input }))).result;
+    },
 
     async listJury(eventId) {
       return (
         await unwrap(api.events[":eventId"].jury.$get({ param: { eventId } }))
       ).assignments;
     },
-    async assignJury(eventId, input) {
+    async assignJury(eventId, assignments) {
       return (
         await unwrap(
-          api.events[":eventId"].jury.$post({
+          api.events[":eventId"].jury.assignments.$post({
             param: { eventId },
-            json: input,
+            json: { assignments },
           }),
         )
-      ).assignment;
+      ).assignments;
     },
     async removeJury(id) {
       await unwrap(api.jury[":id"].$delete({ param: { id } }));
