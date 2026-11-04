@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Banknote, Inbox, Landmark } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
+import { PieStat } from "@/ui/components/charts/PieStat";
+import { MEAT_COLOR, VEGETARIAN_COLOR, colorize, rampColor } from "@/ui/lib/chartColors";
 import { Stepper } from "@/ui/components/registration/Stepper";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -221,6 +224,61 @@ export function StyleguidePage() {
             <Stepper
               current={1}
               steps={["Акаунт", "Профил", "Логистика", "Преглед"]}
+            />
+          </div>
+        </Demo>
+
+        <Demo title="Графики">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <ChartDataBlock
+              title="Класове"
+              chart={
+                <PieStat
+                  slices={colorize([
+                    { label: "7. клас", value: 41 },
+                    { label: "8. клас", value: 55 },
+                    { label: "9. клас", value: 38 },
+                    { label: "10. клас", value: 30 },
+                    { label: "11. клас", value: 22 },
+                    { label: "12. клас", value: 17 },
+                    { label: "Без клас", value: 9, unknown: true },
+                  ])}
+                />
+              }
+              data={<p className="text-sm">Числата</p>}
+            />
+            <ChartDataBlock
+              title="Храна"
+              chart={
+                <PieStat
+                  slices={colorize([
+                    { label: "Месо", value: 160, color: MEAT_COLOR },
+                    { label: "Вегетарианско", value: 24, color: VEGETARIAN_COLOR },
+                  ])}
+                />
+              }
+              data={<p className="text-sm">Числата</p>}
+            />
+            <ChartDataBlock
+              title="Тениски"
+              chart={
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {(["blue", "red"] as const).map((hue) => (
+                    <PieStat
+                      key={hue}
+                      caption={hue === "blue" ? "Мъжки" : "Дамски"}
+                      donut
+                      size={132}
+                      slices={["XS", "S", "M", "L", "XL", "XXL"].map((label, i) => ({
+                        label,
+                        value: [6, 18, 30, 24, 12, 4][i]!,
+                        color: rampColor(hue, i, 6),
+                      }))}
+                    />
+                  ))}
+                </div>
+              }
+              data={<p className="text-sm">Числата</p>}
             />
           </div>
         </Demo>

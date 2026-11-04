@@ -103,6 +103,33 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --chart-3: #2d9746;
   --chart-4: #e0a11a;
   --chart-5: #7e5ea4;
+
+  /* Categorical slots for part-to-whole charts with more parts than the five
+     brand colors (Статистика). Fixed order, validated together for colour
+     vision deficiency on the card surface; past eight, parts fold into „Други“. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+
+  /* One-hue ordinal ramps, light→dark, for ordered parts (sizes) split by a
+     second dimension: blue for men's, red for women's. */
+  --ramp-blue-1: #86b6ef;
+  --ramp-blue-2: #5598e7;
+  --ramp-blue-3: #2a78d6;
+  --ramp-blue-4: #1c5cab;
+  --ramp-blue-5: #104281;
+  --ramp-blue-6: #06264d;
+  --ramp-red-1: #ef948f;
+  --ramp-red-2: #e8706b;
+  --ramp-red-3: #d9403f;
+  --ramp-red-4: #b52e2d;
+  --ramp-red-5: #8f2120;
+  --ramp-red-6: #661514;
 }
 
 /* Accent switch — re-scopes the accent for any subtree it is set on. Blue is
@@ -1522,6 +1549,28 @@ html body[data-scroll-locked] {
   --chart-3: #3fae67;
   --chart-4: #d8a53a;
   --chart-5: #a688c9;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+
+  --ramp-blue-1: #cde2fb;
+  --ramp-blue-2: #9ec5f4;
+  --ramp-blue-3: #6da7ec;
+  --ramp-blue-4: #3987e5;
+  --ramp-blue-5: #2a6cc4;
+  --ramp-blue-6: #184f95;
+  --ramp-red-1: #f7b9b6;
+  --ramp-red-2: #f08c88;
+  --ramp-red-3: #e66767;
+  --ramp-red-4: #d43d3c;
+  --ramp-red-5: #b52e2d;
+  --ramp-red-6: #962524;
 }
 
 /* Dark accent overrides (lifted for contrast on dark surfaces). */
