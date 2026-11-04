@@ -423,8 +423,11 @@ export function TurnInPage() {
               rowTint={(r) =>
               [
                 r.p.turnedInAt !== null ? "bg-success/10" : "",
-                live.isHighlighted(r.p.registrationId) ? "live-highlight" : "",
+                live.isHighlighted(r.p.registrationId) ? "live-highlight-bg" : "",
               ].join(" ")
+            }
+            rowOverlay={(r) =>
+              live.isHighlighted(r.p.registrationId) ? "live-highlight-ring" : ""
             }
               primaryColumnId="name"
               emptyLabel="Няма участници по тези филтри."

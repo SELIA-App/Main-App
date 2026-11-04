@@ -43,6 +43,12 @@ interface OpsTableProps<T> {
   rowKey: (row: T) => string;
   /** Tailwind classes tinting the row, e.g. from ARRIVAL_ROW_TINT. */
   rowTint?: (row: T) => string;
+  /**
+   * Classes of a layer drawn over the whole row, above the frozen column, e.g.
+   * a highlight ring. Unlike `rowTint` it is not repeated on the frozen cell,
+   * so the row gets one outline, not two.
+   */
+  rowOverlay?: (row: T) => string;
   /** Shown when `rows` is empty after filtering. */
   emptyLabel?: string;
   /**
@@ -338,6 +344,7 @@ export function OpsTable<T>({
   rows,
   rowKey,
   rowTint,
+  rowOverlay,
   emptyLabel = "Няма резултати",
   primaryColumnId,
   groups,
@@ -537,8 +544,14 @@ export function OpsTable<T>({
                 }}
               >
                 <article
-                  className={`rounded-lg border border-border bg-card p-4 ${rowTint?.(row.original) ?? ""}`}
+                  className={`relative rounded-lg border border-border bg-card p-4 ${rowTint?.(row.original) ?? ""}`}
                 >
+                  {rowOverlay?.(row.original) ? (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 rounded-lg ${rowOverlay(row.original)}`}
+                    />
+                  ) : null}
                   {primary ? (
                     <h3 className="text-base font-semibold break-words">
                       {flexRender(
@@ -755,6 +768,12 @@ export function OpsTable<T>({
                         )}
                       </div>
                     ))}
+                    {rowOverlay?.(row.original) ? (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 z-20 ${rowOverlay(row.original)}`}
+                      />
+                    ) : null}
                   </div>
                 );
               })}

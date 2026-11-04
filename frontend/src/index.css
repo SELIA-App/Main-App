@@ -1921,23 +1921,43 @@ html body[data-scroll-locked] {
 
 /* A row another desk just changed (useLiveHighlight): lit, then fading back to
    its own tint over the highlight's 5 s. */
-@keyframes live-highlight {
+@keyframes live-highlight-bg {
   0%,
   50% {
     background-color: color-mix(in oklab, var(--warning) 28%, transparent);
+  }
+}
+@keyframes live-highlight-ring {
+  0%,
+  50% {
     box-shadow: inset 0 0 0 2px var(--warning);
   }
   100% {
     box-shadow: inset 0 0 0 2px transparent;
   }
 }
+/* A card: both on the one element. */
 .live-highlight {
-  animation: live-highlight 5s ease-out both;
+  animation:
+    live-highlight-bg 5s ease-out both,
+    live-highlight-ring 5s ease-out both;
+}
+/* A table row (OpsTable): the tint on the row and its frozen cell, the ring
+   on one layer over the whole row, so the frozen cell gets no ring of its own. */
+.live-highlight-bg {
+  animation: live-highlight-bg 5s ease-out both;
+}
+.live-highlight-ring {
+  animation: live-highlight-ring 5s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .live-highlight {
+  .live-highlight,
+  .live-highlight-ring {
     animation: none;
     box-shadow: inset 0 0 0 2px var(--warning);
+  }
+  .live-highlight-bg {
+    animation: none;
   }
 }
 
