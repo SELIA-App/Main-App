@@ -69,7 +69,9 @@ export function TurnInPage() {
         : `${categoryName.get(s.categoryId) ?? ""} · ${s.name}`,
     }));
 
+  // Only those competing in a category turn in work.
   const all: Row[] = (participants.data ?? [])
+    .filter((p) => p.categoryId)
     .map((p) => ({
       p,
       category: p.categoryId ? (categoryName.get(p.categoryId) ?? "") : "",
