@@ -1,10 +1,8 @@
 import { useState } from "react";
 import type { LiveStatus } from "@/application/liveChanges";
 import { formatSofiaTime } from "@/lib/datetime";
+import { CountdownRing } from "@/ui/components/CountdownRing";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
-
-/** The ring's circumference: radius 8 in a 20×20 box. */
-const RING = 2 * Math.PI * 8;
 
 /**
  * How fresh a desk's polled data is, without numbers: a ring that empties
@@ -39,7 +37,12 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
             </span>
           ) : (
             // A new ring per refresh.
-            <TimerRing key={updatedAt} updatedAt={updatedAt} intervalMs={intervalMs} />
+            <CountdownRing
+              key={updatedAt}
+              startedAt={updatedAt}
+              durationMs={intervalMs}
+              className="size-5"
+            />
           )}
         </button>
       </PopoverTrigger>
@@ -75,35 +78,5 @@ export function LiveRefreshIndicator({ status }: { status: LiveStatus }) {
         )}
       </PopoverContent>
     </Popover>
-  );
-}
-
-/**
- * Empties clockwise from the top over `intervalMs`, started as far in as the
- * time already gone. That point is fixed when the ring mounts: recomputing it
- * on a re-render (opening the popover) would push a running animation ahead.
- */
-function TimerRing({ updatedAt, intervalMs }: { updatedAt: number; intervalMs: number }) {
-  const [delay] = useState(() => updatedAt - Date.now());
-  return (
-    <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden>
-      <circle cx="10" cy="10" r="8" fill="none" stroke="var(--border)" strokeWidth="2.5" />
-      <circle
-        cx="10"
-        cy="10"
-        r="8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={RING}
-        className="timer-ring"
-        style={{
-          ["--ring" as string]: RING,
-          animationDuration: `${intervalMs}ms`,
-          animationDelay: `${delay}ms`,
-        }}
-      />
-    </svg>
   );
 }

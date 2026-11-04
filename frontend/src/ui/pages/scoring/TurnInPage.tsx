@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { LeavingRing } from "@/ui/components/LeavingRing";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
@@ -114,9 +115,7 @@ export function TurnInPage() {
     .split(/\s+/)
     .filter(Boolean);
   const live = useLiveHighlight();
-  const rows = inCategory.filter((r) => {
-    // Changed by another desk while on screen: stays while highlighted.
-    if (live.isKept(r.p.registrationId)) return true;
+  const matchesFilters = (r: Row) => {
     if (filters.turnedIn === "unarrived") {
       if (r.p.turnedInAt === null || r.p.attended) return false;
     } else if (
@@ -130,7 +129,18 @@ export function TurnInPage() {
       .join(" ")
       .toLowerCase();
     return tokens.every((token) => haystack.includes(token));
-  });
+  };
+  // Changed by another desk while on screen: stays while highlighted.
+  const rows = inCategory.filter(
+    (r) => live.isKept(r.p.registrationId) || matchesFilters(r),
+  );
+  /** Kept on screen only while highlighted: a ring counts down to its going. */
+  const leaving = (r: Row) =>
+    live.isKept(r.p.registrationId) && !matchesFilters(r);
+  const leavingRing = (r: Row) =>
+    leaving(r) ? (
+      <LeavingRing startedAt={live.startedAt(r.p.registrationId)} />
+    ) : null;
   // The category tab is not a filter to clear.
   const hasFilters = Object.entries(filters).some(
     ([key, value]) => key !== "categoryId" && value !== undefined && value !== "",
@@ -194,12 +204,16 @@ export function TurnInPage() {
       id: "name",
       header: "ИМЕ",
       accessorFn: (r) => r.p.fullName,
-      cell: ({ row }) =>
-        row.original.p.fullName ? (
-          <span className="font-medium">{row.original.p.fullName}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-1.5">
+          {row.original.p.fullName ? (
+            <span className="font-medium">{row.original.p.fullName}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          {leavingRing(row.original)}
+        </span>
+      ),
     },
     {
       id: "category",
@@ -413,6 +427,7 @@ export function TurnInPage() {
               showCategory={!categoryId}
               isSaving={isSaving}
               isHighlighted={(r) => live.isHighlighted(r.p.registrationId)}
+              leavingRing={leavingRing}
               onToggle={(r, turnedIn) => void toggle(r, turnedIn)}
             />
           ) : (
@@ -445,6 +460,7 @@ function TurnInCards({
   showCategory,
   isSaving,
   isHighlighted,
+  leavingRing,
   onToggle,
 }: {
   rows: Row[];
@@ -453,6 +469,8 @@ function TurnInCards({
   isSaving: (r: Row) => boolean;
   /** Changed by another desk a moment ago. */
   isHighlighted: (r: Row) => boolean;
+  /** The countdown beside the name of a row about to leave the filters. */
+  leavingRing: (r: Row) => ReactNode;
   onToggle: (r: Row, turnedIn: boolean) => void;
 }) {
   if (rows.length === 0) {
@@ -477,8 +495,9 @@ function TurnInCards({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-semibold break-words">
+                <div className="flex items-center gap-1.5 font-semibold break-words">
                   {r.p.fullName || "—"}
+                  {leavingRing(r)}
                 </div>
                 {where ? (
                   <div className="text-xs text-muted-foreground">{where}</div>

@@ -3,6 +3,7 @@ import { Banknote, Inbox, Landmark } from "lucide-react";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { ChartDataBlock } from "@/ui/components/charts/ChartDataBlock";
+import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { PieStat } from "@/ui/components/charts/PieStat";
 import { MEAT_COLOR, VEGETARIAN_COLOR, colorize, rampColor } from "@/ui/lib/chartColors";
@@ -247,11 +248,21 @@ export function StyleguidePage() {
             <OpsTable
               columns={[
                 { id: "code", header: "КОД", accessorFn: (r: { code: string; name: string }) => r.code },
-                { id: "name", header: "ИМЕ", accessorFn: (r: { code: string; name: string }) => r.name },
+                {
+                  id: "name",
+                  header: "ИМЕ",
+                  accessorFn: (r: { code: string; name: string }) => r.name,
+                  cell: ({ row }) => (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="font-medium">{row.original.name}</span>
+                      {row.original.code === "11741" ? <LeavingRing startedAt={demoNow} /> : null}
+                    </span>
+                  ),
+                },
               ]}
               rows={[
                 { code: "11740", name: "Мария" },
-                { code: "11741", name: "Иван (променен от друг)" },
+                { code: "11741", name: "Иван (вече не отговаря на филтъра)" },
               ]}
               rowKey={(r) => r.code}
               rowTint={(r) => (r.code === "11741" ? "bg-success/10 live-highlight-bg" : "")}

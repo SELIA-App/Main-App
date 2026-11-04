@@ -575,9 +575,10 @@ rows whose registration, boarding, payment or coach row was stamped after
 `since` less a 10 s overlap come back (every row without `since`), and a client
 applies them idempotently. A row the list does not have, one cancelled since or
 one on another coach makes the client reload the list instead. A row another
-desk changed is highlighted for 5 s (`useLiveHighlight`); one that was on
-screen stays there while highlighted even if it no longer matches the page's
-filters, then the filters apply; one that newly matches shows at once. Beside
+desk changed is highlighted for half the poll, 5 s (`useLiveHighlight`); one
+that was on screen stays there while highlighted even if it no longer matches
+the page's filters, with a ring beside its name counting down to its going
+(`LeavingRing`), then the filters apply; one that newly matches shows at once. Beside
 the page title, `LiveRefreshIndicator` shows the polling without numbers: a
 ring emptying until the next poll, chasing dots during one, red after a failed
 one; hovering or tapping it gives the data's time and the next poll's. A coach

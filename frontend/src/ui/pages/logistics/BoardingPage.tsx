@@ -38,6 +38,7 @@ import {
 import { PageTitle } from "@/ui/components/ui/typography";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
+import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { downloadCsv, toCsv } from "@/ui/lib/csv";
 import { applyFilters, countActiveFilters, type OpsFilters } from "@/ui/lib/filtering";
@@ -344,7 +345,13 @@ export function BoardingPage() {
           {row.oldName}
         </span>
       )}
-      <span className="font-semibold text-foreground text-sm">{row.newName}</span>
+      <span className="flex items-center gap-1.5 font-semibold text-foreground text-sm">
+        {row.newName}
+        {/* Kept on screen only while highlighted: counts down to its going. */}
+        {live.isKept(p.registration.id) && !matching.has(p) ? (
+          <LeavingRing startedAt={live.startedAt(p.registration.id)} />
+        ) : null}
+      </span>
       {p.bus?.name && (
         <span className="text-[11px] text-muted-foreground font-normal">
           🚌 {p.bus.name}

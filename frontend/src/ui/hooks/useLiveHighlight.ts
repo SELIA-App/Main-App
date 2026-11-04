@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LIVE_POLL_MS } from "@/application/liveChanges";
 
-/** How long a row another desk changed stays highlighted, in ms. */
-export const LIVE_HIGHLIGHT_MS = 5_000;
+/**
+ * How long a row another desk changed stays highlighted (and, if it no longer
+ * matches the filters, on screen): half the poll, so it is gone before the
+ * next one. The `live-highlight*` animations in index.css last as long.
+ */
+export const LIVE_HIGHLIGHT_MS = LIVE_POLL_MS / 2;
 
 /**
  * Rows another desk just changed: each is highlighted for a few seconds. One
@@ -51,6 +56,8 @@ export function useLiveHighlight() {
 
   return {
     isHighlighted: (id: string) => until.current.has(id),
+    /** When the row's highlight began (ms), for a countdown to its end. */
+    startedAt: (id: string) => (until.current.get(id) ?? 0) - LIVE_HIGHLIGHT_MS,
     isKept: (id: string) => keptIds.current.has(id),
     highlight,
     setVisible,
