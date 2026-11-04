@@ -1,5 +1,6 @@
 import {
   DomainError,
+  type AccountNamesBody,
   type DirectoryRole,
   type GrantableRole,
   type ParticipantDirectory,
@@ -80,11 +81,16 @@ export async function changeRolesFn(
 }
 
 const holder = (
-  profile: Pick<ParticipantProfile, "id" | "name" | "email" | "phone" | "username">,
+  profile: Pick<
+    ParticipantProfile,
+    "id" | "name" | "givenName" | "familyName" | "email" | "phone" | "username"
+  >,
   roles: DirectoryRole[],
 ): RoleHolder => ({
   subject: profile.id,
   name: profile.name,
+  givenName: profile.givenName,
+  familyName: profile.familyName,
   email: profile.email,
   phone: profile.phone,
   username: profile.username,
@@ -96,6 +102,8 @@ const holder = (
 const unknown = (subject: string) => ({
   id: subject,
   name: null,
+  givenName: null,
+  familyName: null,
   email: null,
   phone: null,
   username: null,
@@ -158,4 +166,41 @@ export async function searchRoleAccountsFn(
     dependencies.participantDirectory.listRoles(),
   ]);
   return found.map((profile) => holder(profile, roles)).sort(byName);
+}
+
+/** No such account in Logto. */
+export class AccountNotFoundError extends DomainError {
+  readonly status = 404 as const;
+  constructor() {
+    super("Профилът не е намерен");
+  }
+}
+
+/**
+ * Corrects an account's two names; the name shown everywhere is made from
+ * them again, with a middle name the account has kept between them.
+ */
+export async function renameAccountFn(
+  payload: AccountNamesBody & { subject: string },
+  dependencies: {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "findById" | "findByIdFresh" | "renameById"
+    >;
+  },
+): Promise<void> {
+  const { participantDirectory } = dependencies;
+  // The middle name as it is now, not as cached.
+  const profile = await (participantDirectory.findByIdFresh
+    ? participantDirectory.findByIdFresh(payload.subject)
+    : participantDirectory.findById(payload.subject));
+  if (!profile) throw new AccountNotFoundError();
+  const { givenName, familyName } = payload;
+  const name = [givenName, profile.middleName, familyName].filter(Boolean).join(" ");
+  const renamed = await participantDirectory.renameById(payload.subject, {
+    name,
+    givenName,
+    familyName,
+  });
+  if (!renamed) throw new AccountNotFoundError();
 }

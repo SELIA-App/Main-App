@@ -29,6 +29,8 @@ export type RoleChangeBody = z.infer<typeof roleChangeBodySchema>;
 export const roleHolderSchema = z.object({
   subject: z.string(),
   name: z.string().nullable(),
+  givenName: z.string().nullable(),
+  familyName: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   username: z.string().nullable(),

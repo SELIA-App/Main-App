@@ -16,6 +16,13 @@ export const createSignInAccountBodySchema = z.object({
 });
 export type CreateSignInAccountBody = z.infer<typeof createSignInAccountBodySchema>;
 
+/** An account's two names, corrected on „Потребители с роли“. */
+export const accountNamesBodySchema = createSignInAccountBodySchema.pick({
+  givenName: true,
+  familyName: true,
+});
+export type AccountNamesBody = z.infer<typeof accountNamesBodySchema>;
+
 /** An account already holding the e-mail or the phone typed for a new one. */
 export const existingAccountSchema = z.object({
   subject: z.string(),

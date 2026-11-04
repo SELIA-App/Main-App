@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import {
   changeRolesFn,
   listRoleHoldersFn,
+  renameAccountFn,
   searchRoleAccountsFn,
 } from "../../src/app/shared/roleFns";
-import { roleChangeBodySchema, type DirectoryRole } from "../../src/core";
+import { isDomainError, roleChangeBodySchema, type DirectoryRole } from "../../src/core";
 
 const profile = (id: string, name: string | null) =>
   ({ id, name, email: `${id}@x.test`, phone: null, username: null }) as never;
@@ -74,5 +75,56 @@ describe("changeRolesFn", () => {
   test("a role may not be given and taken at once", () => {
     const role = { id: "r-jury", name: "Жури" };
     expect(roleChangeBodySchema.safeParse({ add: [role], remove: [role] }).success).toBe(false);
+  });
+});
+
+describe("renameAccountFn", () => {
+  function directory(middleName: string | null) {
+    const renamed: unknown[] = [];
+    return {
+      renamed,
+      dependencies: {
+        participantDirectory: {
+          findById: async () => null,
+          findByIdFresh: async (id: string) =>
+            id === "ana" ? ({ id, middleName } as never) : null,
+          renameById: async (_subject: string, names: unknown) => {
+            renamed.push(names);
+            return true;
+          },
+        },
+      },
+    };
+  }
+
+  test("sets both names and the display name made of them", async () => {
+    const { dependencies, renamed } = directory(null);
+    await renameAccountFn(
+      { subject: "ana", givenName: "Анна", familyName: "Петрова" },
+      dependencies,
+    );
+    expect(renamed).toEqual([
+      { name: "Анна Петрова", givenName: "Анна", familyName: "Петрова" },
+    ]);
+  });
+
+  test("keeps a middle name between them", async () => {
+    const { dependencies, renamed } = directory("Иванова");
+    await renameAccountFn(
+      { subject: "ana", givenName: "Анна", familyName: "Петрова" },
+      dependencies,
+    );
+    expect(renamed).toEqual([
+      { name: "Анна Иванова Петрова", givenName: "Анна", familyName: "Петрова" },
+    ]);
+  });
+
+  test("an unknown account is a 404", async () => {
+    const { dependencies } = directory(null);
+    const error = await renameAccountFn(
+      { subject: "nobody", givenName: "А", familyName: "Б" },
+      dependencies,
+    ).catch((e: unknown) => e);
+    expect(isDomainError(error) && error.status).toBe(404);
   });
 });

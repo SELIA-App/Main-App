@@ -638,6 +638,39 @@ export function createLogtoParticipantDirectory(
       profileCache.delete(subject);
       clearCaches();
       return true;
+    },
+    async renameById(
+      subject: string,
+      { name, givenName, familyName }: { name: string; givenName: string; familyName: string },
+    ): Promise<boolean> {
+      const token = await config.tokenProvider.getToken();
+      const user = `${usersEndpoint}/${encodeURIComponent(subject)}`;
+      // The display name lives on the user, the two names in the profile, which
+      // its own endpoint merges (see patchById).
+      for (const [url, body] of [
+        [user, { name }],
+        [`${user}/profile`, { profile: { givenName, familyName } }],
+      ] as const) {
+        const response = await fetch(url, {
+          method: "PATCH",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        });
+        if (response.status === 404) return false;
+        if (!response.ok) {
+          const detail = await response.text().catch(() => "");
+          throw new Error(
+            `Logto Management API error (${response.status}): ${detail}`,
+          );
+        }
+        await response.text();
+      }
+      profileCache.delete(subject);
+      clearCaches();
+      return true;
     }
   };
   return directory;

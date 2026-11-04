@@ -79,6 +79,11 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "system",
     object: bodyName("givenName", "familyName"),
   },
+  // The new names are in the body.
+  "PATCH /accounts/:subject/names": {
+    module: "system",
+    object: param("account", "subject"),
+  },
   // The roles given and taken are in the body.
   "PATCH /accounts/:subject/roles": {
     module: "system",

@@ -20,8 +20,16 @@ export interface RoleChange {
 export interface RoleHolder {
   subject: string;
   name: string | null;
+  givenName: string | null;
+  familyName: string | null;
   email: string | null;
   phone: string | null;
   username: string | null;
   roles: TeamRole[];
+}
+
+/** An account's two names, corrected on „Потребители с роли“. */
+export interface AccountNames {
+  givenName: string;
+  familyName: string;
 }

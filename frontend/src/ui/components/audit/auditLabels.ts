@@ -149,6 +149,7 @@ export const ACTION_LABELS: Record<string, string> = {
 
   // --- Потребители с роли ---
   "POST /accounts": "Нов профил",
+  "PATCH /accounts/:subject/names": "Промяна на имената",
   "PATCH /accounts/:subject/roles": "Промяна на ролите",
 
   // --- Събития, шаблони и категории (Events, Types, Categories) ---

@@ -210,6 +210,7 @@ and takes any of our roles, all `system:admin` (`http/routes/account-routes.ts`,
 | `GET /accounts/roles` | Our roles by name, all `grantable`; `{ roles }` |
 | `GET /accounts/search?q=` (≥ 3 characters) | Any accounts by name, username, e-mail or phone, at most 20, each with its roles of ours |
 | `POST /accounts` | `createSignInAccountFn` (see "New sign-in accounts"), no role; 201 `{ credentials }`; only the names of the body are kept in the audit trail |
+| `PATCH /accounts/:subject/names` `{ givenName, familyName }` | `renameAccountFn`: sets both names in the Logto profile and the display name made of them (a middle name kept between them); one's own account too; 404 for an unknown account; returns `{ account }` with its roles |
 | `PATCH /accounts/:subject/roles` `{ add, remove }` | `changeRolesFn` with every role allowed (still not one's own account); returns `{ account }` with its roles |
 
 The SPA lists the holders (search, „Роля“ filter, `RoleBadge` chips, the

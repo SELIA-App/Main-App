@@ -15,6 +15,13 @@ export function createRoleAccountsGateway(api: ApiClient): RoleAccountsGateway {
     async create(input) {
       return (await unwrap(api.accounts.$post({ json: input }))).credentials;
     },
+    async rename(subject, names) {
+      return (
+        await unwrap(
+          api.accounts[":subject"].names.$patch({ param: { subject }, json: names }),
+        )
+      ).account;
+    },
     async changeRoles(subject, change) {
       return (
         await unwrap(

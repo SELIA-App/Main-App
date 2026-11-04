@@ -7,11 +7,13 @@ import {
   findRoleHolderFn,
   listAllRolesFn,
   listRoleHoldersFn,
+  renameAccountFn,
   searchRoleAccountsFn,
 } from "../../app/shared/roleFns";
 import { createSignInAccountFn } from "../../app/shared/signInAccountFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  accountNamesBodySchema,
   accountSearchQuerySchema,
   createSignInAccountBodySchema,
   grantableRoleSchema,
@@ -190,6 +192,32 @@ export function accountRoutes(dependencies: ServerDependencies) {
           },
           dependencies,
         );
+        const account = await findRoleHolderFn({ subject }, dependencies);
+        return c.json({ account });
+      },
+    )
+
+    .patch(
+      "/accounts/:subject/names",
+      describeRoute({
+        tags: [Tags.accounts],
+        summary: "Correct an account's names",
+        description: `Sets the account's given and family name in Logto and makes its display name from them again (a middle name it has is kept between them). One's own names may be corrected too. Returns the account with its roles. ${adminScope}`,
+        security: bearer,
+        parameters: [pathParam("subject", "Logto subject of the account.")],
+        responses: {
+          200: envelope("The account", "account", roleHolderSchema),
+          400: errors[400]("Invalid body"),
+          ...authErrors,
+          404: errors[404]("Account"),
+        },
+      }),
+      admin,
+      validateParam(subjectParams),
+      validateJson(accountNamesBodySchema, "Невалидни имена"),
+      async (c) => {
+        const { subject } = c.req.valid("param");
+        await renameAccountFn({ subject, ...c.req.valid("json") }, dependencies);
         const account = await findRoleHolderFn({ subject }, dependencies);
         return c.json({ account });
       },

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { NewAccountInput, RoleChange } from "@/core/entities";
+import type { AccountNames, NewAccountInput, RoleChange } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
@@ -55,6 +55,26 @@ export function useChangeAccountRoles() {
         error instanceof ApiError
           ? error.message
           : "Ролите не бяха запазени. Опитайте отново.",
+      ),
+  });
+}
+
+export function useRenameAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { subject: string; names: AccountNames }) =>
+      gateways.roleAccounts.rename(vars.subject, vars.names),
+    // Team pages show the names too.
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.roleAccounts }),
+        qc.invalidateQueries({ queryKey: ["events"], predicate: (q) => q.queryKey[2] === "team" }),
+      ]),
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "Имената не бяха запазени. Опитайте отново.",
       ),
   });
 }

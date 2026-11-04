@@ -1720,6 +1720,15 @@ interface ParticipantDirectory {
     }>;
     patchById(subject: string, fields: PatchParticipantProfileFields): Promise<boolean>;
     /**
+     * Sets the display name and the given and family name in the profile (its
+     * other fields are kept). Returns false when the user doesn't exist.
+     */
+    renameById(subject: string, names: {
+        name: string;
+        givenName: string;
+        familyName: string;
+    }): Promise<boolean>;
+    /**
      * Merges the given top-level keys into the user's `customData` (other keys
      * are kept). Returns false when the user doesn't exist.
      */
@@ -8938,6 +8947,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 accounts: {
                     subject: string;
                     name: string | null;
+                    givenName: string | null;
+                    familyName: string | null;
                     email: string | null;
                     phone: string | null;
                     username: string | null;
@@ -8980,6 +8991,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 accounts: {
                     subject: string;
                     name: string | null;
+                    givenName: string | null;
+                    familyName: string | null;
                     email: string | null;
                     phone: string | null;
                     username: string | null;
@@ -9041,6 +9054,41 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 account: {
                     subject: string;
                     name: string | null;
+                    givenName: string | null;
+                    familyName: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    roles: {
+                        id: string;
+                        name: string;
+                        permissions: string[];
+                    }[];
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/accounts/:subject/names": {
+        $patch: {
+            input: {
+                param: {
+                    subject: string;
+                };
+            } & {
+                json: {
+                    givenName: string;
+                    familyName: string;
+                };
+            };
+            output: {
+                account: {
+                    subject: string;
+                    name: string | null;
+                    givenName: string | null;
+                    familyName: string | null;
                     email: string | null;
                     phone: string | null;
                     username: string | null;
