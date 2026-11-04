@@ -289,10 +289,12 @@ export function TurnInPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Предадени работи"
+        // On a phone beside the title; on a computer beside the count.
+        badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
         description="Отбележете кои участници са предали работата си. Само предадени работи се допускат до оценяване."
         actions={
           <div className="flex items-center gap-2">
-            <LiveRefreshIndicator status={liveStatus} />
+            {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
             <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
               {turnedInCount} / {inCategory.length} предадени
             </span>
