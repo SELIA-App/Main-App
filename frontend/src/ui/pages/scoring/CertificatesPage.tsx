@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
@@ -257,6 +257,22 @@ export function CertificatesPage() {
     }
   }
 
+  // Each tab keeps only the filters that apply to its people.
+  const changeTab = (id: string) =>
+    setFilters((f) => ({
+      search: f.search,
+      attended: f.attended,
+      written: f.written,
+      handwritten: f.handwritten,
+      ...(id === OTHERS
+        ? { others: true, role: f.role }
+        : {
+            categoryId: id === ALL ? undefined : id,
+            grade: f.grade,
+            ranking: f.ranking,
+          }),
+    }));
+
   const allColumns: ColumnDef<Row>[] = [
     {
       id: "code",
@@ -427,35 +443,20 @@ export function CertificatesPage() {
         }
       />
 
-      <Tabs
-        value={tab}
-        onValueChange={(id) =>
-          // Each tab keeps only the filters that apply to its people.
-          setFilters((f) => ({
-            search: f.search,
-            attended: f.attended,
-            written: f.written,
-            handwritten: f.handwritten,
-            ...(id === OTHERS
-              ? { others: true, role: f.role }
-              : {
-                  categoryId: id === ALL ? undefined : id,
-                  grade: f.grade,
-                  ranking: f.ranking,
-                }),
-          }))
-        }
-      >
-        <ModuleTabsList>
-          <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
-          {(categories.data ?? []).map((c) => (
-            <ModuleTabsTrigger key={c.id} value={c.id}>
-              {c.name}
-            </ModuleTabsTrigger>
-          ))}
-          <ModuleTabsTrigger value={OTHERS}>Не ученици</ModuleTabsTrigger>
-        </ModuleTabsList>
-      </Tabs>
+      {/* On a phone the tab is a dropdown in the filters instead. */}
+      {isMobile ? null : (
+        <Tabs value={tab} onValueChange={changeTab}>
+          <ModuleTabsList>
+            <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
+            {(categories.data ?? []).map((c) => (
+              <ModuleTabsTrigger key={c.id} value={c.id}>
+                {c.name}
+              </ModuleTabsTrigger>
+            ))}
+            <ModuleTabsTrigger value={OTHERS}>Не ученици</ModuleTabsTrigger>
+          </ModuleTabsList>
+        </Tabs>
+      )}
 
       <FilterBar
         search={{
@@ -464,6 +465,18 @@ export function CertificatesPage() {
           placeholder: "Търсене по ИД, име, град, училище, категория…",
         }}
       >
+        {isMobile ? (
+          <FilterSelect
+            label="Категория"
+            allLabel="Всички категории"
+            value={tab === ALL ? undefined : tab}
+            onChange={(id) => changeTab(id ?? ALL)}
+            options={[
+              ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+              { value: OTHERS, label: "Не ученици" },
+            ]}
+          />
+        ) : null}
         {/* Subcategories only make sense within the chosen category. */}
         {subcategoryOptions.length > 0 ? (
           <FilterSelect
@@ -583,26 +596,157 @@ export function CertificatesPage() {
               ) : null}
             </span>
           </div>
-          <OpsTable
-            columns={columns}
-            rows={rows}
-            rowKey={(r) => r.p.id}
-            rowTint={(r) =>
-              [
-                r.p.certificates?.certificateWritten ? "bg-success/10" : "",
-                live.isHighlighted(r.p.id) ? "live-highlight-bg" : "",
-              ].join(" ")
-            }
-            rowOverlay={(r) => (live.isHighlighted(r.p.id) ? "live-highlight-ring" : "")}
-            primaryColumnId="name"
-            emptyLabel={
-              filters.others
-                ? "Няма регистрирани по тези филтри."
-                : "Няма участници по тези филтри."
-            }
-          />
+          {isMobile ? (
+            <CertificateCards
+              rows={rows}
+              others={Boolean(filters.others)}
+              isSaving={(r) => saving.has(r.p.id)}
+              isHighlighted={(r) => live.isHighlighted(r.p.id)}
+              leavingRing={leavingRing}
+              onToggle={(r, input) => void toggle(r.p.id, input)}
+            />
+          ) : (
+            <OpsTable
+              columns={columns}
+              rows={rows}
+              rowKey={(r) => r.p.id}
+              rowTint={(r) =>
+                [
+                  r.p.certificates?.certificateWritten ? "bg-success/10" : "",
+                  live.isHighlighted(r.p.id) ? "live-highlight-bg" : "",
+                ].join(" ")
+              }
+              rowOverlay={(r) => (live.isHighlighted(r.p.id) ? "live-highlight-ring" : "")}
+              primaryColumnId="name"
+              emptyLabel={
+                filters.others
+                  ? "Няма регистрирани по тези филтри."
+                  : "Няма участници по тези филтри."
+              }
+            />
+          )}
         </>
       )}
     </div>
+  );
+}
+
+/** Came to the competition or not. */
+function AttendedChip({ attended }: { attended: boolean }) {
+  return attended ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--success)]">
+      <Check className="size-3.5" /> Дошъл
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+      <X className="size-3.5" /> Не е дошъл
+    </span>
+  );
+}
+
+/** Phone: one card per person, the two flags full-width tap targets. */
+function CertificateCards({
+  rows,
+  others,
+  isSaving,
+  isHighlighted,
+  leavingRing,
+  onToggle,
+}: {
+  rows: Row[];
+  /** The „Не ученици“ list: a role instead of grade, category and rank. */
+  others: boolean;
+  isSaving: (r: Row) => boolean;
+  /** Changed by another desk a moment ago. */
+  isHighlighted: (r: Row) => boolean;
+  /** The countdown beside the name of a row about to leave the filters. */
+  leavingRing: (r: Row) => ReactNode;
+  onToggle: (r: Row, input: CertificateUpdate) => void;
+}) {
+  if (rows.length === 0) {
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        {others ? "Няма регистрирани по тези филтри." : "Няма участници по тези филтри."}
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {rows.map((r) => {
+        const written = r.p.certificates?.certificateWritten ?? false;
+        const handwritten = r.p.certificates?.handwrittenCertificate ?? false;
+        const where = others
+          ? r.role
+          : [r.category, r.subcategory, r.grade === null ? null : `${r.grade} клас`]
+              .filter(Boolean)
+              .join(" · ");
+        const school = [r.school, r.city].filter(Boolean).join(", ");
+        return (
+          <li
+            key={r.p.id}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${written ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold break-words">
+                  {r.name || "—"}
+                  {leavingRing(r)}
+                </div>
+                {where ? (
+                  <div className="text-xs text-muted-foreground">{where}</div>
+                ) : null}
+                {school ? (
+                  <div className="text-xs text-muted-foreground">{school}</div>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <span className="font-mono text-sm font-medium tabular-nums">
+                  {r.p.basics.code}
+                </span>
+                {!others && r.rank !== null ? (
+                  <span
+                    className={`${RANK_BADGE} ${r.top ? "bg-primary text-primary-foreground" : "bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] text-primary"}`}
+                    title={r.top ? "Отличен" : "Класиране"}
+                  >
+                    {r.rank}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <AttendedChip attended={r.attended} />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={handwritten ? "default" : "outline"}
+                className="min-h-11 flex-1"
+                disabled={isSaving(r)}
+                aria-pressed={handwritten}
+                onClick={() => onToggle(r, { handwrittenCertificate: !handwritten })}
+              >
+                {handwritten ? <Check /> : null} Ръкописен
+              </Button>
+              <Button
+                type="button"
+                variant={written ? "secondary" : "default"}
+                className="min-h-11 flex-[2]"
+                disabled={isSaving(r)}
+                aria-pressed={written}
+                onClick={() => onToggle(r, { certificateWritten: !written })}
+              >
+                {written ? (
+                  <>
+                    <Check /> Написан
+                  </>
+                ) : (
+                  "Отбележи като написан"
+                )}
+              </Button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
