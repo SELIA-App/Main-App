@@ -14,8 +14,11 @@ import type {
   Score,
   ScoreRepository,
   ScoreSubmitItem,
+  ScoringActivityLog,
+  ScoringChangeKind,
   SubcategoryRepository,
 } from "../../core";
+import { OVERLAP_MS } from "../shared/liveChangesFns";
 import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { CancelledRegistrationImmutableError } from "../registration/updateRegistrationFn";
@@ -305,14 +308,33 @@ const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
  * per-criterion averages and every juror's scores.
  */
 export async function getScoringBoardFn(
-  payload: {
-    eventId: string;
-    categoryId: string;
-    subcategoryId: string | null;
-  },
+  payload: BoardPayload,
   viewer: ScoringViewer,
   deps: Deps,
 ): Promise<ScoringBoard> {
+  return (await buildScoringBoard(payload, viewer, deps)).board;
+}
+
+interface BoardPayload {
+  eventId: string;
+  categoryId: string;
+  subcategoryId: string | null;
+}
+
+/**
+ * The board, plus when each registration of the scope last changed (its own
+ * row, its arrival, any of its scores) and every registration of the scope,
+ * listed or not, for {@link getScoringBoardChangesFn}.
+ */
+async function buildScoringBoard(
+  payload: BoardPayload,
+  viewer: ScoringViewer,
+  deps: Deps,
+): Promise<{
+  board: ScoringBoard;
+  changedAt: Map<string, number>;
+  inScope: Registration[];
+}> {
   const { eventId, categoryId, subcategoryId } = payload;
   const event = await deps.eventRepository.get(eventId);
   if (!event) throw new ScoringAccessError();
@@ -343,16 +365,19 @@ export async function getScoringBoardFn(
     ? await deps.juryAssignmentRepository.listByEvent(eventId)
     : [];
 
-  const registrations = (
+  // The scope's registrations, cancelled ones included.
+  const inScope = (
     await deps.registrationRepository.listByEvent(eventId)
   ).filter(
     (r) =>
-      (r.status === "confirmed" || r.status === "waitlisted") &&
       r.categoryId === categoryId &&
       (subcategoryId === null || r.subcategoryId === subcategoryId) &&
       // A juror assigned to one subcategory sees only that subcategory.
       (seesAll(viewer) ||
         myAssignments.some((a) => covers(a, categoryId, r.subcategoryId))),
+  );
+  const registrations = inScope.filter(
+    (r) => r.status === "confirmed" || r.status === "waitlisted",
   );
 
   // Each subcategory is scored (criteria, config, Top-N) on its own.
@@ -365,11 +390,24 @@ export async function getScoringBoardFn(
   const scores = await deps.scoreRepository.listByRegistrationIds(
     registrations.map((r) => r.id),
   );
+  const logistics =
+    await deps.participantLogisticsRepository.listByEvent(eventId);
   const arrived = new Set(
-    (await deps.participantLogisticsRepository.listByEvent(eventId))
+    logistics
       .filter((l) => l.arrivedAt !== null)
       .map((l) => l.registrationId),
   );
+  const changedAt = new Map<string, number>();
+  const stamp = (registrationId: string, at: Date | undefined) => {
+    if (!at) return;
+    const ms = at.getTime();
+    if (ms > (changedAt.get(registrationId) ?? -Infinity)) {
+      changedAt.set(registrationId, ms);
+    }
+  };
+  for (const r of inScope) stamp(r.id, r.updatedAt);
+  for (const l of logistics) stamp(l.registrationId, l.updatedAt);
+  for (const s of scores) stamp(s.registrationId, s.updatedAt);
   const scoresByReg = new Map<string, Score[]>();
   for (const s of scores) {
     scoresByReg.set(s.registrationId, [
@@ -547,7 +585,7 @@ export async function getScoringBoardFn(
     );
   }
 
-  return {
+  const board: ScoringBoard = {
     scope: {
       eventId,
       categoryId,
@@ -579,6 +617,118 @@ export async function getScoringBoardFn(
       }))
       .sort((a, b) => a.code.localeCompare(b.code, "bg", { numeric: true })),
   };
+  return { board, changedAt, inScope };
+}
+
+// --- Board changes: what the board polls for ---------------------------------
+
+/** One change on the organizers' „Активност на живо“ feed. */
+export interface ScoringActivityItem {
+  /** Grows with every change; the same change polled twice has the same id. */
+  id: number;
+  registrationId: string;
+  code: string;
+  kind: ScoringChangeKind;
+  actorSubject: string;
+  actorName: string | null;
+  jurySubject: string | null;
+  juryName: string | null;
+  at: Date;
+}
+
+export interface ScoringBoardChanges {
+  /** The next poll's `since`. */
+  cursor: Date;
+  /** The listed participants changed since `since` (every one without it), as the board lists them. */
+  changes: ScoringBoardParticipant[];
+  /** Registrations of the scope changed since `since` that the board no longer lists (cancelled, moved, not qualified). */
+  removed: string[];
+  /** Organizers only (empty for jurors and on the first poll): the changes since `since`. */
+  activity: ScoringActivityItem[];
+}
+
+/**
+ * What the scoring board polls instead of reloading: the rows of the scope
+ * that changed since `since` (their registration, arrival or any score),
+ * computed exactly as the board computes them, so the client replaces them
+ * as they are. Rows from `OVERLAP_MS` before `since` come again; the client
+ * applies them idempotently. Organizers also get the activity feed, limited
+ * to the participants the board lists.
+ */
+export async function getScoringBoardChangesFn(
+  payload: BoardPayload & { since?: Date },
+  viewer: ScoringViewer,
+  deps: Deps & { scoringActivityLog: Pick<ScoringActivityLog, "since"> },
+): Promise<ScoringBoardChanges> {
+  const cursor = viewer.now;
+  const { board, changedAt, inScope } = await buildScoringBoard(
+    payload,
+    viewer,
+    deps,
+  );
+  const from = payload.since
+    ? payload.since.getTime() - OVERLAP_MS
+    : -Infinity;
+  const changed = (registrationId: string) =>
+    (changedAt.get(registrationId) ?? -Infinity) > from;
+
+  const listed = new Map(
+    board.participants.map((p) => [p.registrationId, p]),
+  );
+  const changes = board.participants.filter((p) => changed(p.registrationId));
+  const removed = inScope
+    .filter((r) => !listed.has(r.id) && changed(r.id))
+    .map((r) => r.id);
+
+  const entries =
+    seesAll(viewer) && payload.since
+      ? deps.scoringActivityLog
+          .since(new Date(from))
+          .filter((entry) => listed.has(entry.registrationId))
+      : [];
+  const names = await displayNames(
+    deps.participantDirectory,
+    entries.flatMap((e) => [e.actorSubject, e.jurySubject ?? null]),
+  );
+  const activity = entries.map((entry) => ({
+    id: entry.id,
+    registrationId: entry.registrationId,
+    code: listed.get(entry.registrationId)!.code,
+    kind: entry.kind,
+    actorSubject: entry.actorSubject,
+    actorName: names.get(entry.actorSubject) ?? null,
+    jurySubject: entry.jurySubject ?? null,
+    juryName: entry.jurySubject ? (names.get(entry.jurySubject) ?? null) : null,
+    at: entry.at,
+  }));
+
+  return { cursor, changes, removed, activity };
+}
+
+/** The display name of each person, as the directory has it; none when unknown. */
+async function displayNames(
+  participantDirectory: Pick<ParticipantDirectory, "findById">,
+  subjects: (string | null)[],
+): Promise<Map<string, string | null>> {
+  const unique = [...new Set(subjects.filter((s): s is string => Boolean(s)))];
+  return new Map(
+    await mapConcurrent(unique, 10, async (subject) => {
+      const profile = await participantDirectory
+        .findById(subject)
+        .catch(() => null);
+      const fullName = [profile?.givenName, profile?.familyName]
+        .filter(Boolean)
+        .join(" ");
+      return [
+        subject,
+        profile?.name ||
+          fullName ||
+          profile?.username ||
+          profile?.email ||
+          null,
+      ] as const;
+    }),
+  );
 }
 
 // --- Board actions --------------------------------------------------------------

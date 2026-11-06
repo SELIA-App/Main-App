@@ -10,6 +10,7 @@ import {
 } from "../../app/scoring/juryScoringFns";
 import {
   correctJurorScoresFn,
+  getScoringBoardChangesFn,
   getScoringBoardFn,
   getScoringOverviewFn,
   markTurnedInByJuryFn,
@@ -17,6 +18,7 @@ import {
 } from "../../app/scoring/scoringBoardFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  liveChangesQuerySchema,
   type Principal,
   principalHasScopes,
   registrationSchema,
@@ -35,6 +37,7 @@ import {
   validateQuery,
 } from "../openapi/helpers";
 import {
+  scoringBoardChangesSchema,
   scoringBoardSchema,
   scoringContextSchema,
   scoringOverviewSchema,
@@ -45,6 +48,10 @@ const boardQuerySchema = z.object({
   categoryId: z.uuid(),
   subcategoryId: z.uuid().optional(),
 });
+
+const boardChangesQuerySchema = boardQuerySchema.extend(
+  liveChangesQuerySchema.shape,
+);
 
 /** Jurors, coordinators and scoring admins use the scoring board. */
 const boardScope =
@@ -162,6 +169,50 @@ export function scoringRoutes(dependencies: ServerDependencies) {
       },
     )
 
+    .get(
+      "/events/:eventId/scoring-board/changes",
+      describeRoute({
+        tags: [Tags.scoring],
+        summary: "Scoring board rows changed since the last poll",
+        description:
+          "What the scoring board polls instead of reloading: the participants of " +
+          "the scope whose registration, arrival or scores changed since `since` " +
+          "(with a 10 s overlap; every one without `since`), each exactly as the " +
+          "board lists it; `removed` are registrations of the scope changed since " +
+          "then that the board no longer lists. Admins and coordinators also get " +
+          "`activity`: who changed what on the listed participants since `since` " +
+          "(kept in the server's memory for a few minutes; empty without `since`). " +
+          `\`cursor\` is the next \`since\`. ${boardScope}`,
+        security: bearer,
+        parameters: [pathParam("eventId", "Event id.")],
+        responses: {
+          200: jsonResponse("Changes", scoringBoardChangesSchema),
+          400: errors[400]("Invalid query"),
+          401: errors[401](),
+          403: errors[403]("Not assigned to this scope"),
+        },
+      }),
+      requireAnyScope("scoring:jury", "scoring:coordinator", "scoring:admin"),
+      validateQuery(boardChangesQuerySchema, "Невалидни параметри"),
+      async (c) => {
+        const query = c.req.valid("query");
+        const changes = await getScoringBoardChangesFn(
+          {
+            eventId: c.req.param("eventId"),
+            categoryId: query.categoryId,
+            subcategoryId: query.subcategoryId ?? null,
+            since: query.since ? new Date(query.since) : undefined,
+          },
+          viewerOf(c.get("principal")),
+          {
+            ...boardDeps,
+            scoringActivityLog: dependencies.scoringActivityLog,
+          },
+        );
+        return c.json(changes);
+      },
+    )
+
     .post(
       "/registrations/:registrationId/scoring/turn-in",
       describeRoute({
@@ -191,7 +242,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           boardDeps,
         );
         if (changed) {
-          dependencies.scoringRealtime.scoringChanged({
+          dependencies.scoringActivityLog.scoringChanged({
             registrationId: registration.id,
             kind: "turned_in",
             actorSubject: c.get("principal").subject,
@@ -240,7 +291,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         );
         if (changed) {
-          dependencies.scoringRealtime.scoringChanged({
+          dependencies.scoringActivityLog.scoringChanged({
             registrationId: c.req.param("registrationId"),
             kind: "corrected",
             actorSubject: c.get("principal").subject,
@@ -352,7 +403,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           ),
         );
         if (changed) {
-          dependencies.scoringRealtime.scoringChanged({
+          dependencies.scoringActivityLog.scoringChanged({
             registrationId: c.req.param("registrationId"),
             kind: "corrected",
             actorSubject: subject,
@@ -401,7 +452,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         );
         if (changed) {
           const subject = c.get("principal").subject;
-          dependencies.scoringRealtime.scoringChanged({
+          dependencies.scoringActivityLog.scoringChanged({
             registrationId: c.req.param("registrationId"),
             kind: "draft",
             actorSubject: subject,
@@ -446,7 +497,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           { isolationLevel: "serializable" },
         );
         const subject = c.get("principal").subject;
-        dependencies.scoringRealtime.scoringChanged({
+        dependencies.scoringActivityLog.scoringChanged({
           registrationId: c.req.param("registrationId"),
           kind: "finished",
           actorSubject: subject,

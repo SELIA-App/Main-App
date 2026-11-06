@@ -31,7 +31,7 @@ import type {
   RepositoryHost,
   SchoolRepository,
   ScoreRepository,
-  ScoringChangeNotifier,
+  ScoringActivityLog,
   ServiceHost,
   SubcategoryRepository,
   SubstitutionStrategy,
@@ -47,7 +47,7 @@ import type {
 } from "../core";
 import { systemClock } from "../core";
 import { createInMemoryScheduleCache } from "../infrastructure/cache/in-memory-schedule-cache";
-import { ScoringRealtimeHub } from "../realtime/scoring-realtime-hub";
+import { createInMemoryScoringActivityLog } from "../infrastructure/cache/scoring-activity-log";
 import { repositoryHost } from "../repositories";
 import { serviceHost } from "../services";
 import { StudentToStudentSubstitutionStrategy } from "../services/substitution/student-to-student-strategy";
@@ -100,14 +100,11 @@ export interface ServerDependencies {
   /** The current time; injectable so Schedule marks are testable. */
   clock: Clock;
   substitutionStrategy: SubstitutionStrategy;
-  /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
-  scoringRealtime: ScoringChangeNotifier;
+  /** The recent scoring changes, for organizers' activity feed (process-local). */
+  scoringActivityLog: ScoringActivityLog;
 }
 
-/** The routes see the hub only as a notifier; `server.ts` also drives its sockets. */
-export function createServerDependencies(): ServerDependencies & {
-  scoringRealtime: ScoringRealtimeHub;
-} {
+export function createServerDependencies(): ServerDependencies {
   const databaseService = serviceHost.getDatabaseService();
   const unitOfWork = createUnitOfWork(databaseService, repositoryHost);
   const loggerService = serviceHost.getLoggerService();
@@ -212,11 +209,6 @@ export function createServerDependencies(): ServerDependencies & {
     scheduleCache: createInMemoryScheduleCache(),
     clock: systemClock,
     substitutionStrategy: new StudentToStudentSubstitutionStrategy(),
-    scoringRealtime: new ScoringRealtimeHub({
-      juryAssignmentRepository,
-      registrationRepository,
-      eventRepository,
-      participantDirectory,
-    }),
+    scoringActivityLog: createInMemoryScoringActivityLog(),
   };
 }

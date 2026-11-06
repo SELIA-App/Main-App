@@ -46,7 +46,7 @@ scopes.
 | `logistics:boarding` | Bus escort (not the driver), assigned to **one** coach per event by `logistics:admin` (a coach may have several escorts): mark aboard and record transport paid on the bus, for that coach's passengers only. |
 | `scoring:admin` | Phases, criteria, jury assignments, copying scoring setup, participant groups; correct a juror's scores; switch phases; every category's board, ranking and public export; certificates; CSV import. |
 | `scoring:jury` | Score assigned categories; see the ranking of assigned categories only; mark work turned in while scoring (not clear it). |
-| `scoring:coordinator` | Every category's scores read-only (incl. watching `/ws/scoring` live), ranking and public export, participant groups, turned-in work. Never scores. |
+| `scoring:coordinator` | Every category's scores read-only (incl. the board's live changes and activity feed), ranking and public export, participant groups, turned-in work. Never scores. |
 | `scoring:turn-in` | The minimal turn-in roster and the turned-in marker only. |
 | `scoring:certificates` | The certificates page only (the Certificates field group and its own write). |
 | `service:read-registrations` | M2M: read registrations. |
@@ -149,7 +149,7 @@ authenticated principal".
 | `GET /events/:eventId/turn-ins` | `manage:turn-in` | **Removed** — `GET /events/:eventId/participants` (Basics + Turn-in) |
 | `PATCH /registrations/:id/turn-in` | `manage:turn-in` | `scoring:turn-in\|coordinator\|admin` |
 | Certificates list + **new** `PATCH /registrations/:id/certificate` | (`manage:registrations`) | list: `GET /events/:eventId/participants` (Certificates group, rank/laureate computed server-side); write: `scoring:certificates\|admin` |
-| `/ws/scoring` (`server.ts`) | `manage:scores` scores, `manage:events` watches | `scoring:jury` scores, `scoring:admin\|coordinator` watch |
+| `GET /events/:eventId/scoring-board/changes` (replaced the former `/ws/scoring` socket) | — | `scoring:jury\|admin\|coordinator`, as the board |
 
 ### 4a. Participant field groups
 
