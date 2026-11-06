@@ -231,14 +231,28 @@ export function ScoringBoardTable({
               <TableHead>Име</TableHead>
               {showSubcategory && <TableHead>Подкатегория</TableHead>}
               {board.criteria.map((c) => (
-                <TableHead key={c.id} className="text-right">
-                  <span className="inline-flex items-center gap-1">
-                    {locked.has(c.id) && <PhaseLockInfo reason={lockReason} />}
-                    {c.name}
-                    <span className="text-xs text-muted-foreground">
+                <TableHead
+                  key={c.id}
+                  className="h-auto py-1.5 text-right whitespace-normal"
+                >
+                  {/* A long name wraps onto at most two lines (the rest in
+                      its tooltip); the points stay beside it, centred. */}
+                  <div className="ml-auto flex w-max max-w-44 items-center justify-end gap-1">
+                    {locked.has(c.id) && (
+                      <span className="shrink-0">
+                        <PhaseLockInfo reason={lockReason} />
+                      </span>
+                    )}
+                    <span
+                      className="line-clamp-2 min-w-0 leading-tight break-words"
+                      title={c.name}
+                    >
+                      {c.name}
+                    </span>
+                    <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       /{c.maxPoints}
                     </span>
-                  </span>
+                  </div>
                 </TableHead>
               ))}
               {showMine && <TableHead className="text-right">Мое общо</TableHead>}
