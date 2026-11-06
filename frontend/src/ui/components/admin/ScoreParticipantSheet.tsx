@@ -246,23 +246,26 @@ export function ScoreParticipantSheet({
                 >
                   <Label htmlFor={`crit-${c.id}`} className="flex-1">
                     {c.name}
-                    <span className="ml-1 text-muted-foreground">
+                  </Label>
+                  {/* The most points right after the field, as „7 / 12“. */}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Input
+                      id={`crit-${c.id}`}
+                      type="number"
+                      className="w-20 tabular-nums"
+                      min={0}
+                      max={c.maxPoints}
+                      step={data.pointStep}
+                      disabled={!editable || pending}
+                      value={values[c.id] ?? ""}
+                      onChange={(e) =>
+                        setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
+                      }
+                    />
+                    <span className="min-w-8 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
                       / {c.maxPoints}
                     </span>
-                  </Label>
-                  <Input
-                    id={`crit-${c.id}`}
-                    type="number"
-                    className="w-24 tabular-nums"
-                    min={0}
-                    max={c.maxPoints}
-                    step={data.pointStep}
-                    disabled={!editable || pending}
-                    value={values[c.id] ?? ""}
-                    onChange={(e) =>
-                      setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
-                    }
-                  />
+                  </span>
                 </div>
               ))}
 
@@ -273,20 +276,24 @@ export function ScoreParticipantSheet({
                 >
                   <span className="flex flex-1 items-center gap-1.5 text-sm">
                     {c.name}
-                    <span>/ {c.maxPoints}</span>
                     <PhaseLockInfo
                       reason={phaseLockReason(c.phaseName || null, currentPhaseName)}
                     />
                   </span>
-                  <Input
-                    type="number"
-                    className="w-24 tabular-nums"
-                    aria-label={c.name}
-                    disabled
-                    placeholder="—"
-                    value={c.value ?? ""}
-                    readOnly
-                  />
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Input
+                      type="number"
+                      className="w-20 tabular-nums"
+                      aria-label={c.name}
+                      disabled
+                      placeholder="—"
+                      value={c.value ?? ""}
+                      readOnly
+                    />
+                    <span className="min-w-8 text-sm whitespace-nowrap tabular-nums">
+                      / {c.maxPoints}
+                    </span>
+                  </span>
                 </div>
               ))}
 
