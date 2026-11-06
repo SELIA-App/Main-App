@@ -23,7 +23,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-import { TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
+import { formatPoints, TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
 
 const ALL = "__all__";
 
@@ -219,20 +219,20 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                     key={c.id}
                     className="px-4 py-2 text-right tabular-nums text-muted-foreground"
                   >
-                    {r.criteriaAverages[c.id]?.toFixed(2) ?? "—"}
+                    {formatPoints(r.criteriaAverages[c.id])}
                   </td>
                 ))}
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {r.juryTotal.toFixed(2)}
+                  {formatPoints(r.juryTotal)}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {r.externalTotal.toFixed(2)}
+                  {formatPoints(r.externalTotal)}
                 </td>
                 <td
                   className={`px-4 py-2 text-right font-medium tabular-nums ${tieTint(r)}`}
                   title={tieTint(r) ? "Дубликат: същият общ резултат като друг участник" : undefined}
                 >
-                  {r.total.toFixed(2)}
+                  {formatPoints(r.total)}
                 </td>
                 <td className="px-4 py-2">
                   <StatusBadge participant={r} />

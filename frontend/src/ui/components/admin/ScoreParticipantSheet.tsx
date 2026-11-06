@@ -20,7 +20,12 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { PhaseLockInfo } from "@/ui/components/scoring/PhaseLockInfo";
-import { phaseLockReason } from "@/ui/lib/scoringBoard";
+import { PointsInput } from "@/ui/components/scoring/PointsInput";
+import {
+  formatPoints,
+  juryPointStep,
+  phaseLockReason,
+} from "@/ui/lib/scoringBoard";
 
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
@@ -94,7 +99,7 @@ export function ScoreParticipantSheet({
     if (!context.data || seededForRef.current === registrationId) return;
     seededForRef.current = registrationId;
     const seeded = Object.fromEntries(
-      context.data.myScores.map((s) => [s.criterionId, String(s.value)]),
+      context.data.myScores.map((s) => [s.criterionId, s.value.toFixed(1)]),
     );
     savedRef.current = seeded;
     setValues(seeded);
@@ -102,6 +107,7 @@ export function ScoreParticipantSheet({
 
   const data = context.data;
   const readOnly = data?.finishedByMe ?? false;
+  const step = juryPointStep(data?.pointStep ?? 0.5);
 
   const total = useMemo(
     () => Object.values(values).reduce((sum, v) => sum + (Number(v) || 0), 0),
@@ -119,17 +125,19 @@ export function ScoreParticipantSheet({
     if (!data) return [];
     return data.criteria.flatMap((c) => {
       const raw = values[c.id] ?? "";
-      if (raw === savedRef.current[c.id]) return [];
       const value = Number(raw);
       if (raw.trim() === "" || !Number.isFinite(value)) return [];
+      // Unchanged when it is the same number („7“ saved, „7.0“ shown).
+      const saved = savedRef.current[c.id];
+      if (saved !== undefined && Number(saved) === value) return [];
       if (value < 0 || value > c.maxPoints) return [];
-      const steps = value / data.pointStep;
-      if (data.pointStep > 0 && Math.abs(steps - Math.round(steps)) > 1e-9) {
+      const steps = value / step;
+      if (step > 0 && Math.abs(steps - Math.round(steps)) > 1e-9) {
         return [];
       }
       return [{ criterionId: c.id, value }];
     });
-  }, [data, values]);
+  }, [data, values, step]);
 
   // `mutate` is stable across renders, unlike the mutation result object, so
   // depending on it keeps the auto-save timer from resetting on every render.
@@ -261,17 +269,15 @@ export function ScoreParticipantSheet({
                   </Label>
                   {/* The most points right after the field, as „7 / 12“. */}
                   <span className="flex shrink-0 items-center gap-1.5">
-                    <Input
+                    <PointsInput
                       id={`crit-${c.id}`}
-                      type="number"
                       className="w-20 tabular-nums"
-                      min={0}
                       max={c.maxPoints}
-                      step={data.pointStep}
+                      step={step}
                       disabled={!editable || pending}
                       value={values[c.id] ?? ""}
-                      onChange={(e) =>
-                        setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
+                      onChange={(value) =>
+                        setValues((prev) => ({ ...prev, [c.id]: value }))
                       }
                     />
                     <span className="min-w-8 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
@@ -299,7 +305,7 @@ export function ScoreParticipantSheet({
                       aria-label={c.name}
                       disabled
                       placeholder="—"
-                      value={c.value ?? ""}
+                      value={c.value === null ? "" : c.value.toFixed(1)}
                       readOnly
                     />
                     <span className="min-w-8 text-sm whitespace-nowrap tabular-nums">
@@ -312,7 +318,7 @@ export function ScoreParticipantSheet({
               {data.criteria.length > 0 && (
                 <div className="flex items-center justify-between border-t pt-3 text-sm font-medium">
                   <span>Общо</span>
-                  <span className="tabular-nums">{total}</span>
+                  <span className="tabular-nums">{formatPoints(total)}</span>
                 </div>
               )}
             </div>

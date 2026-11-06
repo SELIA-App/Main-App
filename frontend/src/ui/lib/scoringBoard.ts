@@ -219,3 +219,38 @@ export function headerLines(name: string): string[] {
   }
   return best ?? [text];
 }
+
+/** Points on screen: always one decimal, as „7,5“ or „8,0“; „—“ for none. */
+export const formatPoints = (value: number | null | undefined) =>
+  value === null || value === undefined || !Number.isFinite(value)
+    ? "—"
+    : value.toLocaleString("bg-BG", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+
+/**
+ * The step a juror enters points in: halves, or the event's coarser step
+ * (Настройка) when it has one, so the server accepts every value offered.
+ */
+export const juryPointStep = (pointStep: number) =>
+  pointStep >= 0.5 ? pointStep : 0.5;
+
+/** A typed value kept within 0…`max`: beyond either end it becomes that end. */
+export function clampPoints(raw: string, max: number): string {
+  if (raw.trim() === "") return raw;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return "";
+  if (value > max) return max.toFixed(1);
+  if (value < 0) return "0.0";
+  return raw;
+}
+
+/** A value put on the step grid within 0…`max`, with one decimal („7.5“). */
+export function snapPoints(raw: string, max: number, step: number): string {
+  if (raw.trim() === "") return raw;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return "";
+  const snapped = step > 0 ? Math.round(value / step) * step : value;
+  return Math.min(max, Math.max(0, snapped)).toFixed(1);
+}

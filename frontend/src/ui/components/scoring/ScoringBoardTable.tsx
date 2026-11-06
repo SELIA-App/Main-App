@@ -33,6 +33,7 @@ import {
   type BoardSort,
   type SortDirection,
   type SubmissionFilter,
+  formatPoints,
   headerLines,
   phaseLockReason,
   TIE_COLORS,
@@ -52,10 +53,6 @@ const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
   finished: "success",
 };
 
-const formatPoints = (value: number | null | undefined) =>
-  value === null || value === undefined
-    ? "—"
-    : value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });
 
 export function ScoringBoardTable({
   board,

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  clampPoints,
+  formatPoints,
   headerLines,
+  juryPointStep,
+  snapPoints,
   mergeActivity,
   mergeBoardChanges,
   participantLabel,
@@ -153,4 +157,18 @@ test("an admin's 'only unscored' keeps who the jury has not yet fully scored", (
     visibleBoardRows(rows, { query: "", mineOnly: false, unscoredOnly: true, sort: "code", direction: "asc" }).map((r) => r.code),
     ["1", "2"],
   );
+});
+
+test("points stay within 0…max, on the grid, shown with one decimal", () => {
+  assert.equal(clampPoints("13", 12), "12.0");
+  assert.equal(clampPoints("7.5", 12), "7.5");
+  assert.equal(clampPoints("", 12), "");
+  assert.equal(snapPoints("7.3", 12, 0.5), "7.5");
+  assert.equal(snapPoints("7.2", 12, 0.5), "7.0");
+  assert.equal(snapPoints("11.9", 12, 1), "12.0");
+  assert.equal(juryPointStep(0.25), 0.5);
+  assert.equal(juryPointStep(1), 1);
+  assert.equal(formatPoints(7), "7,0");
+  assert.equal(formatPoints(7.25), "7,3");
+  assert.equal(formatPoints(null), "—");
 });

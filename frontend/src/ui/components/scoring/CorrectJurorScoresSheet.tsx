@@ -4,7 +4,7 @@ import { useCorrectJurorScores } from "@/application/scoring";
 import type { ScoreInput, ScoringBoardJuror } from "@/core/entities";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { Input } from "@/ui/components/ui/input";
+import { PointsInput } from "./PointsInput";
 import { Label } from "@/ui/components/ui/label";
 import {
   Sheet,
@@ -45,7 +45,7 @@ export function CorrectJurorScoresSheet({
     if (!target) return;
     setValues(
       Object.fromEntries(
-        Object.entries(target.juror.scores).map(([id, v]) => [id, String(v)]),
+        Object.entries(target.juror.scores).map(([id, v]) => [id, v.toFixed(1)]),
       ),
     );
   }, [target]);
@@ -56,6 +56,7 @@ export function CorrectJurorScoresSheet({
       const raw = values[c.id];
       if (original === undefined || raw === undefined) return [];
       const value = Number(raw);
+      if (raw.trim() === "" || !Number.isFinite(value)) return [];
       return value === original ? [] : [{ criterionId: c.id, value }];
     });
 
@@ -111,18 +112,16 @@ export function CorrectJurorScoresSheet({
                     / {c.maxPoints}
                   </span>
                 </Label>
-                <Input
+                <PointsInput
                   id={`fix-${c.id}`}
-                  type="number"
                   className="w-24 tabular-nums"
-                  min={0}
                   max={c.maxPoints}
                   step={target.pointStep}
                   disabled={!hasScore || correct.isPending}
                   placeholder="—"
                   value={values[c.id] ?? ""}
-                  onChange={(e) =>
-                    setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, [c.id]: value }))
                   }
                 />
               </div>
