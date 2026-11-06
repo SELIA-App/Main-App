@@ -237,7 +237,7 @@ export function ScoringBoardTable({
                 >
                   {/* A long name wraps onto at most two lines (the rest in
                       its tooltip); the points stay beside it, centred. */}
-                  <div className="ml-auto flex w-max max-w-44 items-center justify-end gap-1">
+                  <div className="ml-auto flex w-max max-w-52 items-center justify-end gap-1">
                     {locked.has(c.id) && (
                       <span className="shrink-0">
                         <PhaseLockInfo reason={lockReason} />
