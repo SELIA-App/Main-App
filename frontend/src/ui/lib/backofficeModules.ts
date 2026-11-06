@@ -102,7 +102,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     label: "Оценяване",
     shortLabel: "Оценяване",
     description:
-      "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
+      "Оценяване, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
     icon: Gavel,
     accent: "amber",
     eventBound: true,

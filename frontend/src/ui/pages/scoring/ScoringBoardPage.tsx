@@ -193,7 +193,7 @@ export function ScoringBoardPage() {
       {expanded ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex items-center gap-2">
-            <PageTitle>Табло</PageTitle>
+            <PageTitle>Оценяване</PageTitle>
             {liveIndicator}
           </div>
           <p className="text-sm text-muted-foreground">
@@ -213,7 +213,7 @@ export function ScoringBoardPage() {
       ) : (
         <PageHeader
           eyebrow={event.shortName}
-          title="Табло"
+          title="Оценяване"
           badge={liveIndicator}
           description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
           actions={
@@ -235,7 +235,7 @@ export function ScoringBoardPage() {
         <Card className="border-amber-500/40 bg-amber-500/10">
           <CardContent className="py-3 text-sm">
             {windowReason(data)} Журито не може да оценява извън времето на
-            състезанието, затова таблото е само за четене
+            състезанието, затова страницата е само за четене
             {data.isAdmin ? "; като администратор можете да коригирате оценките" : ""}.
           </CardContent>
         </Card>

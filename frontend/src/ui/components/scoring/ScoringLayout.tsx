@@ -60,7 +60,7 @@ const NAV: {
 }[] = [
   {
     to: "/scoring/$eventSlug/table",
-    label: "Табло",
+    label: "Оценяване",
     icon: Gavel,
     visible: canViewScoringBoard,
   },

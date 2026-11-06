@@ -217,7 +217,7 @@ An escort with no coach for the selected event sees "Не сте разпред�
 
 | Page | Permissions |
 |---|---|
-| Табло (board) | `scoring:jury` (assigned categories), `scoring:coordinator` (read-only), `scoring:admin` |
+| Оценяване (board) | `scoring:jury` (assigned categories), `scoring:coordinator` (read-only), `scoring:admin` |
 | Класиране (ranking + public export) | `scoring:admin`, `scoring:coordinator`, `scoring:jury` (assigned categories) |
 | Предадени работи | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
 | Групи участници | `scoring:coordinator`, `scoring:admin` |
