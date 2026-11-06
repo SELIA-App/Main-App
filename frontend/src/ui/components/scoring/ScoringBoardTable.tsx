@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import {
   type BoardSort,
   type SortDirection,
+  headerLines,
   phaseLockReason,
   TIE_COLORS,
   tieGroups,
@@ -237,19 +238,22 @@ export function ScoringBoardTable({
                   key={c.id}
                   className="h-auto py-1.5 text-right whitespace-normal"
                 >
-                  {/* A long name wraps onto at most two lines (the rest in
-                      its tooltip); the points stay beside it, centred. */}
-                  <div className="ml-auto flex w-max max-w-52 items-center justify-end gap-1">
+                  {/* A long name goes onto two lines broken at the middle
+                      word, so the column is only as wide as its longer line
+                      (wrapped text keeps its box at the full width); the
+                      points stay beside it, centred. */}
+                  <div className="ml-auto flex w-max items-center justify-end gap-1">
                     {locked.has(c.id) && (
                       <span className="shrink-0">
                         <PhaseLockInfo reason={lockReason} />
                       </span>
                     )}
-                    <span
-                      className="line-clamp-2 min-w-0 leading-tight break-words"
-                      title={c.name}
-                    >
-                      {c.name}
+                    <span className="leading-tight" title={c.name}>
+                      {headerLines(c.name).map((line, i) => (
+                        <span key={i} className="block max-w-52 truncate">
+                          {line}
+                        </span>
+                      ))}
                     </span>
                     <span className="shrink-0 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       /{c.maxPoints}

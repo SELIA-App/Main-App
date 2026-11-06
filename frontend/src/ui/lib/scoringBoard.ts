@@ -169,3 +169,23 @@ export function mergeActivity<T extends { id: number }>(
   if (fresh.length === 0) return feed as T[];
   return [...fresh, ...feed].sort((a, b) => b.id - a.id).slice(0, max);
 }
+
+/** Names up to this long stay on one line in a column header. */
+const ONE_LINE_HEADER = 16;
+
+/**
+ * A column header's name as one line, or two broken at the space that makes
+ * the longer line shortest: a long criterion name then takes two short lines
+ * instead of one wide column.
+ */
+export function headerLines(name: string): string[] {
+  const text = name.trim().replace(/\s+/g, " ");
+  if (text.length <= ONE_LINE_HEADER) return [text];
+  let best: [string, string] | null = null;
+  for (let i = text.indexOf(" "); i !== -1; i = text.indexOf(" ", i + 1)) {
+    const split: [string, string] = [text.slice(0, i), text.slice(i + 1)];
+    const longer = Math.max(split[0].length, split[1].length);
+    if (!best || longer < Math.max(best[0].length, best[1].length)) best = split;
+  }
+  return best ?? [text];
+}

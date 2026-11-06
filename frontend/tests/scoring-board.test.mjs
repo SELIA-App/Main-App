@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  headerLines,
   mergeActivity,
   mergeBoardChanges,
   participantLabel,
@@ -114,4 +115,15 @@ test("the activity feed skips repeats and keeps the newest first", () => {
   const feed = [{ id: 2 }, { id: 1 }];
   assert.equal(mergeActivity(feed, [{ id: 2 }], 50), feed);
   assert.deepEqual(mergeActivity(feed, [{ id: 2 }, { id: 3 }, { id: 4 }], 3), [{ id: 4 }, { id: 3 }, { id: 2 }]);
+});
+
+test("a long criterion name splits into two lines at the middle word", () => {
+  assert.deepEqual(headerLines("Въздействие"), ["Въздействие"]);
+  assert.deepEqual(headerLines("Правопис и пунктуация"), ["Правопис и", "пунктуация"]);
+  assert.deepEqual(headerLines("Емоционално Въздействие и Лично Отношение"), [
+    "Емоционално Въздействие",
+    "и Лично Отношение",
+  ]);
+  assert.deepEqual(headerLines("Стилистика и Овладяност на Стила"), ["Стилистика и", "Овладяност на Стила"]);
+  assert.deepEqual(headerLines("Безинтервалнодългоимекритерий"), ["Безинтервалнодългоимекритерий"]);
 });
