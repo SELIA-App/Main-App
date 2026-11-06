@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  mergeActivity,
+  mergeBoardChanges,
   participantLabel,
   tieGroups,
   validateScoringSearch,
@@ -78,8 +80,38 @@ test("'duplicates only' keeps the participants sharing a total", () => {
 test("search params keep only known values", () => {
   assert.deepEqual(
     validateScoringSearch({ scope: "a:", sort: "total", dir: "up", mine: "true" }),
-    { scope: "a:", sort: "total", dir: undefined, mine: true },
+    { scope: "a:", sort: "total", dir: undefined, mine: true, expanded: undefined },
   );
+  assert.equal(validateScoringSearch({ expanded: "true" }).expanded, true);
+  assert.equal(validateScoringSearch({ expanded: "1" }).expanded, undefined);
   assert.equal(participantLabel({ code: "7", firstName: null }), "#7");
   assert.equal(participantLabel({ code: "7", firstName: "Ана" }), "#7 · Ана");
+});
+
+test("polled rows replace the board's rows; only the differing ones count as changed", () => {
+  const board = { scope: {}, participants: [row("1", 5), row("2", 6)].map((r) => ({ ...r, registrationId: r.code })) };
+  const same = { ...board.participants[0] };
+  const changed = { ...board.participants[1], total: 9 };
+  const result = mergeBoardChanges(board, [same, changed], []);
+  assert.equal(result.reload, false);
+  assert.deepEqual(result.changed, ["2"]);
+  assert.equal(result.board.participants[1].total, 9);
+  assert.equal(result.board.participants[0], board.participants[0]);
+
+  const unchanged = mergeBoardChanges(board, [same], ["gone-elsewhere"]);
+  assert.equal(unchanged.reload, false);
+  assert.equal(unchanged.board, board);
+  assert.deepEqual(unchanged.changed, []);
+});
+
+test("a new row, or a listed one the poll says is gone, reloads the board", () => {
+  const board = { participants: [{ ...row("1", 5), registrationId: "1" }] };
+  assert.deepEqual(mergeBoardChanges(board, [{ ...row("3", 1), registrationId: "3" }], []), { reload: true });
+  assert.deepEqual(mergeBoardChanges(board, [], ["1"]), { reload: true });
+});
+
+test("the activity feed skips repeats and keeps the newest first", () => {
+  const feed = [{ id: 2 }, { id: 1 }];
+  assert.equal(mergeActivity(feed, [{ id: 2 }], 50), feed);
+  assert.deepEqual(mergeActivity(feed, [{ id: 2 }, { id: 3 }, { id: 4 }], 3), [{ id: 4 }, { id: 3 }, { id: 2 }]);
 });

@@ -1,6 +1,7 @@
 import type {
   ScoreInput,
   ScoringBoard,
+  ScoringBoardChangesDto,
   ScoringContextDto,
   ScoringOverview,
 } from "../../entities";
@@ -22,6 +23,13 @@ export interface ScoringGateway {
     categoryId: string,
     subcategoryId: string | null,
   ): Promise<ScoringBoard>;
+  /** `GET /events/:eventId/scoring-board/changes?since=`: only the changed rows. */
+  boardChanges(
+    eventId: string,
+    categoryId: string,
+    subcategoryId: string | null,
+    since?: string,
+  ): Promise<ScoringBoardChangesDto>;
   /** A juror marks a participant's work turned in. */
   markTurnedIn(registrationId: string): Promise<void>;
   /** An organizer corrects a juror's existing scores. */

@@ -34,11 +34,6 @@ export default defineConfig(({ mode }) => {
           target: API_PROXY_TARGET || "http://localhost:3000",
           changeOrigin: true,
         },
-        "/ws": {
-          target: API_PROXY_TARGET || "http://localhost:3000",
-          changeOrigin: true,
-          ws: true,
-        },
       },
     },
   };

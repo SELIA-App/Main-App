@@ -44,6 +44,18 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
+    async boardChanges(eventId, categoryId, subcategoryId, since) {
+      return await unwrap(
+        api.events[":eventId"]["scoring-board"].changes.$get({
+          param: { eventId },
+          query: {
+            categoryId,
+            ...(subcategoryId ? { subcategoryId } : {}),
+            ...(since ? { since } : {}),
+          },
+        }),
+      );
+    },
     async markTurnedIn(registrationId) {
       await unwrap(
         api.registrations[":registrationId"].scoring["turn-in"].$post({

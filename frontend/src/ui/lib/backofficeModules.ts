@@ -107,7 +107,7 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     accent: "amber",
     eventBound: true,
     canAccess: canAccessScoring,
-    entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}` : "/scoring"),
+    entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}/table` : "/scoring"),
     matches: under("/scoring"),
   },
   {

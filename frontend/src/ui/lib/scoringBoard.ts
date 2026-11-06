@@ -1,14 +1,16 @@
-import type { ScoringBoardParticipant } from "@/core/entities";
+import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
 export type BoardSort = "code" | "total";
 export type SortDirection = "asc" | "desc";
 
-/** URL state of the scoring board: tab, sort and the "mine only" filter. */
+/** URL state of the scoring board: tab, sort, the "mine only" filter and the expanded view. */
 export interface ScoringSearch {
   scope?: string;
   sort?: BoardSort;
   dir?: SortDirection;
   mine?: boolean;
+  /** The table takes the whole workspace (the „Разширен изглед“). */
+  expanded?: true;
 }
 
 export function validateScoringSearch(
@@ -22,6 +24,8 @@ export function validateScoringSearch(
         : undefined,
     dir: search.dir === "asc" || search.dir === "desc" ? search.dir : undefined,
     mine: search.mine === true || search.mine === "true" ? true : undefined,
+    expanded:
+      search.expanded === true || search.expanded === "true" ? true : undefined,
   };
 }
 
@@ -115,4 +119,53 @@ export function phaseLockReason(
   const from = phaseName ? `от етап „${phaseName}“` : "от друг етап";
   const now = currentPhaseName ? ` Текущият етап е „${currentPhaseName}“.` : "";
   return `Оценките ${from} са заключени.${now} Може да ги коригира само администратор.`;
+}
+
+/**
+ * The board with the rows a poll brought (`rows`, as the board lists them)
+ * put in place, and which of them actually differ from what is shown. A row
+ * the board lacks, or a listed one the poll says is gone, needs the whole
+ * board reloaded instead (`reload`).
+ */
+export function mergeBoardChanges(
+  board: ScoringBoard,
+  rows: readonly ScoringBoardParticipant[],
+  removed: readonly string[],
+): { reload: true } | { reload: false; board: ScoringBoard; changed: string[] } {
+  const byId = new Map(board.participants.map((p) => [p.registrationId, p]));
+  if (
+    rows.some((row) => !byId.has(row.registrationId)) ||
+    removed.some((id) => byId.has(id))
+  ) {
+    return { reload: true };
+  }
+  const updated = new Map<string, ScoringBoardParticipant>();
+  for (const row of rows) {
+    if (JSON.stringify(byId.get(row.registrationId)) !== JSON.stringify(row)) {
+      updated.set(row.registrationId, row);
+    }
+  }
+  if (updated.size === 0) return { reload: false, board, changed: [] };
+  return {
+    reload: false,
+    board: {
+      ...board,
+      participants: board.participants.map(
+        (p) => updated.get(p.registrationId) ?? p,
+      ),
+    },
+    changed: [...updated.keys()],
+  };
+}
+
+/** The feed with the polled changes it lacks, newest first, at most `max`. */
+export function mergeActivity<T extends { id: number }>(
+  feed: readonly T[],
+  polled: readonly T[],
+  max: number,
+): T[] {
+  const known = new Set(feed.map((item) => item.id));
+  const fresh = polled.filter((item) => !known.has(item.id));
+  if (fresh.length === 0) return feed as T[];
+  return [...fresh, ...feed].sort((a, b) => b.id - a.id).slice(0, max);
 }

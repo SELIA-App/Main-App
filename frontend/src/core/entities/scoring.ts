@@ -73,6 +73,35 @@ export interface ScoringBoard {
   participants: ScoringBoardParticipant[];
 }
 
+/** What happened to a participant's scoring. */
+export type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+
+/** One change on organizers' „Активност на живо“ feed. */
+export interface ScoringActivityDto {
+  /** The same change polled twice has the same id. */
+  id: number;
+  registrationId: string;
+  code: string;
+  kind: ScoringChangeKind;
+  actorSubject: string;
+  actorName: string | null;
+  jurySubject: string | null;
+  juryName: string | null;
+  at: string;
+}
+
+/**
+ * `GET /events/:eventId/scoring-board/changes`: the board's rows changed
+ * since the last poll, as the board lists them; `removed` are rows it no
+ * longer lists; `activity` only for organizers.
+ */
+export interface ScoringBoardChangesDto {
+  cursor: string;
+  changes: ScoringBoardParticipant[];
+  removed: string[];
+  activity: ScoringActivityDto[];
+}
+
 /** A category's participant group (team) with its members' registration ids. */
 export interface ParticipantGroupDto {
   id: string;

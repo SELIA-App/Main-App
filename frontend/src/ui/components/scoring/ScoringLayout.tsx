@@ -5,6 +5,7 @@ import {
   Outlet,
   useParams,
   useRouterState,
+  useSearch,
 } from "@tanstack/react-router";
 import {
   Award,
@@ -38,9 +39,10 @@ import {
 } from "@/ui/components/ui/sidebar";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/ui/components/ui/card";
 import { useAuth } from "@/ui/hooks/useAuth";
+import { cn } from "@/lib/utils";
 
 type ScoringPath =
-  | "/scoring/$eventSlug"
+  | "/scoring/$eventSlug/table"
   | "/scoring/$eventSlug/ranking"
   | "/scoring/$eventSlug/awards"
   | "/scoring/$eventSlug/turn-in"
@@ -57,7 +59,7 @@ const NAV: {
   visible: (principal: Principal | undefined) => boolean;
 }[] = [
   {
-    to: "/scoring/$eventSlug",
+    to: "/scoring/$eventSlug/table",
     label: "Табло",
     icon: Gavel,
     visible: canViewScoringBoard,
@@ -113,6 +115,7 @@ export function ScoringLayout() {
     select: (state) => state.location.pathname,
   });
   const { eventSlug } = useParams({ strict: false }) as { eventSlug?: string };
+  const expandedSearch = useSearch({ strict: false }) as { expanded?: unknown };
   const authorized = isAuthenticated && canAccessScoring(me.data);
 
   const accessScreen = isAuthLoading ? (
@@ -151,10 +154,15 @@ export function ScoringLayout() {
   const pathOf = (to: ScoringPath) => to.replace("$eventSlug", eventSlug ?? "");
   const current = NAV.find((item) => pathname === pathOf(item.to));
   const denied = Boolean(eventSlug && current && !current.visible(me.data));
+  // The board's expanded view takes the whole workspace below the top bar.
+  const expandedBoard =
+    !denied &&
+    expandedSearch.expanded === true &&
+    pathname === pathOf("/scoring/$eventSlug/table");
 
   // The module opens on the board; whoever lacks it lands on their first page.
   const first = NAV.find((item) => item.visible(me.data));
-  if (eventSlug && pathname === `/scoring/${eventSlug}` && denied && first) {
+  if (eventSlug && pathname === pathOf(NAV[0]!.to) && denied && first) {
     return <Navigate to={first.to} params={{ eventSlug }} replace />;
   }
 
@@ -187,8 +195,20 @@ export function ScoringLayout() {
         </SidebarGroup>
       }
     >
-      <main className="flex-1 min-w-0 max-w-full p-4 lg:p-8">
-        <div className="mx-auto w-full max-w-6xl min-w-0">
+      <main
+        className={cn(
+          "min-w-0 max-w-full",
+          expandedBoard
+            ? "flex h-[calc(100svh-3.5rem)] flex-col p-3 lg:p-4"
+            : "flex-1 p-4 lg:p-8",
+        )}
+      >
+        <div
+          className={cn(
+            "w-full min-w-0",
+            expandedBoard ? "flex min-h-0 flex-1 flex-col" : "mx-auto max-w-6xl",
+          )}
+        >
           {denied ? (
             <Card className="max-w-md">
               <CardHeader>

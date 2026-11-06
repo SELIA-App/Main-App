@@ -56,9 +56,8 @@ const formatPoints = (value: number | null | undefined) =>
 
 export function ScoringBoardTable({
   board,
-  activeScorers,
-  scorerSubjects,
-  flashing,
+  isHighlighted,
+  fill = false,
   judgeNames,
   sort,
   direction,
@@ -71,11 +70,10 @@ export function ScoringBoardTable({
   onCorrect,
 }: {
   board: ScoringBoard;
-  activeScorers: Map<string, number>;
-  /** Who is scoring each participant (organizers only). */
-  scorerSubjects: Map<string, string[]>;
-  /** Rows that just changed, highlighted for a moment. */
-  flashing: Set<string>;
+  /** Rows someone else just changed, highlighted for a moment. */
+  isHighlighted: (registrationId: string) => boolean;
+  /** The expanded view: the table fills the remaining height and scrolls inside it. */
+  fill?: boolean;
   judgeNames: Map<string, string>;
   sort: BoardSort;
   direction: SortDirection;
@@ -159,7 +157,7 @@ export function ScoringBoardTable({
     );
 
   return (
-    <div className="space-y-3">
+    <div className={cn(fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3")}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -207,9 +205,18 @@ export function ScoringBoardTable({
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border bg-card">
+      <div
+        className={cn(
+          "overflow-x-auto rounded-md border bg-card",
+          // The table's own container scrolls both ways under a pinned header.
+          fill &&
+            "min-h-0 flex-1 overflow-hidden [&>[data-slot=table-container]]:h-full [&>[data-slot=table-container]]:overflow-auto",
+        )}
+      >
         <Table>
-          <TableHeader>
+          <TableHeader
+            className={cn(fill && "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]")}
+          >
             <TableRow>
               {seesAll && <TableHead className="w-8" />}
               <TableHead>
@@ -270,15 +277,13 @@ export function ScoringBoardTable({
                   ? undefined
                   : TIE_COLORS[group % TIE_COLORS.length];
               const isExpanded = expanded.has(p.registrationId);
-              const scorers = activeScorers.get(p.registrationId) ?? 0;
               return (
                 <Fragment key={p.registrationId}>
                   <TableRow
                     className={cn(
                       tint,
                       !p.turnedIn && "text-muted-foreground",
-                      flashing.has(p.registrationId) &&
-                        "outline-2 -outline-offset-2 outline-sky-500 transition-[outline-color]",
+                      isHighlighted(p.registrationId) && "live-highlight-row",
                     )}
                   >
                     {seesAll && (
@@ -372,23 +377,6 @@ export function ScoringBoardTable({
                               Оценили {p.finishedJurors}/
                               {p.maxExaminers || "∞"}
                             </Badge>
-                            {scorers > 0 && (
-                              <Badge
-                                variant="secondary"
-                                className="whitespace-nowrap tabular-nums"
-                                title={(scorerSubjects.get(p.registrationId) ?? [])
-                                  .map((s) => judgeNames.get(s) ?? s)
-                                  .join(", ")}
-                              >
-                                {scorerSubjects.has(p.registrationId)
-                                  ? `Оценява: ${(
-                                      scorerSubjects.get(p.registrationId) ?? []
-                                    )
-                                      .map((s) => judgeNames.get(s) ?? s)
-                                      .join(", ")}`
-                                  : `Оценяват: ${scorers}`}
-                              </Badge>
-                            )}
                           </>
                         )}
                       </div>
