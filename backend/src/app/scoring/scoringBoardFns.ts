@@ -63,6 +63,12 @@ export interface ScoringViewer {
    * juror's scores, at any time. Defaults to `isAdmin`.
    */
   seesAll?: boolean;
+  /**
+   * Holds the juror's permission (`scoring:jury`). Without it a jury
+   * assignment does not count: the scoring endpoints would refuse them.
+   * Defaults to true.
+   */
+  isJuror?: boolean;
   now: Date;
 }
 
@@ -339,9 +345,15 @@ async function buildScoringBoard(
   const event = await deps.eventRepository.get(eventId);
   if (!event) throw new ScoringAccessError();
 
-  const myAssignments = (
-    await deps.juryAssignmentRepository.listByJury(eventId, viewer.subject)
-  ).filter((a) => a.categoryId === categoryId);
+  const myAssignments =
+    viewer.isJuror === false
+      ? []
+      : (
+          await deps.juryAssignmentRepository.listByJury(
+            eventId,
+            viewer.subject,
+          )
+        ).filter((a) => a.categoryId === categoryId);
   const assigned = myAssignments.some(
     (a) => a.subcategoryId === null || a.subcategoryId === subcategoryId,
   );

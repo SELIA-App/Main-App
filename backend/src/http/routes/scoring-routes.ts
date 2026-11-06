@@ -66,6 +66,8 @@ const viewerOf = (principal: Principal): ScoringViewer => ({
   seesAll:
     principalHasScopes(principal, ["scoring:admin"]) ||
     principalHasScopes(principal, ["scoring:coordinator"]),
+  // An assignment without the juror's permission scores nothing.
+  isJuror: principalHasScopes(principal, ["scoring:jury"]),
   now: new Date(),
 });
 

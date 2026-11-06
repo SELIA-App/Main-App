@@ -418,6 +418,22 @@ describe("getScoringBoardFn", () => {
   });
 });
 
+describe("getScoringBoardFn without the juror's permission", () => {
+  test("an admin with an assignment but no juror's permission only watches", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1")],
+      assignments: [assignment("boss")],
+    });
+    const board = await getScoringBoardFn(
+      { eventId: "e1", categoryId: "cat", subcategoryId: null },
+      { ...admin, isJuror: false },
+      deps,
+    );
+    expect(board.canScore).toBe(false);
+    expect(board.participants[0]!.myState).toBeNull();
+  });
+});
+
 describe("markTurnedInByJuryFn", () => {
   test("marks the work turned in, once", async () => {
     const { deps, registrations } = makeDeps({

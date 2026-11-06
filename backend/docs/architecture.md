@@ -118,7 +118,8 @@ Top-N-only phase only the qualifiers. Admins and coordinators additionally get
 per-criterion averages and every assigned or scoring juror's values; a
 coordinator's board is read-only. A juror reads the board of their assigned
 scopes at any time (`window` and `canScore` tell the SPA whether it is
-read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
+read-only; a jury assignment counts only with `scoring:jury`, so an admin or
+coordinator assigned without it just watches), but may write scores (`…/scores`, `…/scores/finish`) and mark work
 turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
 event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
 (`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a
