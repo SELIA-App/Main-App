@@ -207,13 +207,15 @@ export function ScoringBoardTable({
 
       <div
         className={cn(
-          "overflow-x-auto rounded-md border bg-card",
+          // As wide as its columns need, not the page: no stretched gaps
+          // between them; a wider table scrolls sideways.
+          "w-fit max-w-full overflow-x-auto rounded-md border bg-card",
           // The table's own container scrolls both ways under a pinned header.
           fill &&
             "min-h-0 flex-1 overflow-hidden [&>[data-slot=table-container]]:h-full [&>[data-slot=table-container]]:overflow-auto",
         )}
       >
-        <Table>
+        <Table className="w-auto">
           <TableHeader
             className={cn(fill && "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]")}
           >
@@ -249,7 +251,7 @@ export function ScoringBoardTable({
                     >
                       {c.name}
                     </span>
-                    <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    <span className="shrink-0 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       /{c.maxPoints}
                     </span>
                   </div>
