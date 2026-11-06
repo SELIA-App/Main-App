@@ -127,3 +127,18 @@ test("a long criterion name splits into two lines at the middle word", () => {
   assert.deepEqual(headerLines("Стилистика и Овладяност на Стила"), ["Стилистика и", "Овладяност на Стила"]);
   assert.deepEqual(headerLines("Безинтервалнодългоимекритерий"), ["Безинтервалнодългоимекритерий"]);
 });
+
+test("'only unchecked' keeps work turned in but not yet fully scored; 'only not turned in' the rest", () => {
+  const rows = [
+    row("1", 0, { turnedIn: false, finishedJurors: 0, maxExaminers: 2 }),
+    row("2", 0, { turnedIn: true, finishedJurors: 1, maxExaminers: 2 }),
+    row("3", 0, { turnedIn: true, finishedJurors: 2, maxExaminers: 2 }),
+    row("4", 0, { turnedIn: true, finishedJurors: 0, maxExaminers: 0 }),
+    row("5", 0, { turnedIn: true, finishedJurors: 1, maxExaminers: 0 }),
+  ];
+  const codes = (submission) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, submission, sort: "code", direction: "asc" }).map((r) => r.code);
+  assert.deepEqual(codes("unchecked"), ["2", "4"]);
+  assert.deepEqual(codes("not_turned_in"), ["1"]);
+  assert.deepEqual(codes(undefined), ["1", "2", "3", "4", "5"]);
+});

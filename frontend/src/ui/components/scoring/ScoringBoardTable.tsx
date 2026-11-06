@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import {
   type BoardSort,
   type SortDirection,
+  type SubmissionFilter,
   headerLines,
   phaseLockReason,
   TIE_COLORS,
@@ -92,6 +93,7 @@ export function ScoringBoardTable({
 }) {
   const [query, setQuery] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  const [submission, setSubmission] = useState<SubmissionFilter | undefined>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -116,10 +118,11 @@ export function ScoringBoardTable({
         query,
         mineOnly,
         duplicatesOnly,
+        submission,
         sort,
         direction,
       }),
-    [board, query, mineOnly, duplicatesOnly, sort, direction],
+    [board, query, mineOnly, duplicatesOnly, submission, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -183,6 +186,29 @@ export function ScoringBoardTable({
             </Label>
           </div>
         )}
+        {/* The two exclude each other: ticking one clears the other. */}
+        {(
+          [
+            ["unchecked", "Само непроверените"],
+            ["not_turned_in", "Само непредалите"],
+          ] as const
+        ).map(([value, label]) => (
+          <div key={value} className="flex items-center gap-2">
+            <Checkbox
+              id={`submission-${value}`}
+              checked={submission === value}
+              onCheckedChange={(checked) =>
+                setSubmission(checked === true ? value : undefined)
+              }
+            />
+            <Label
+              htmlFor={`submission-${value}`}
+              className="text-sm font-normal"
+            >
+              {label}
+            </Label>
+          </div>
+        ))}
         {(ties.size > 0 || duplicatesOnly) && (
           <div className="flex items-center gap-2">
             <Checkbox
