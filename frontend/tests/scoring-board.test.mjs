@@ -142,3 +142,15 @@ test("'only unchecked' keeps work turned in but not yet fully scored; 'only not 
   assert.deepEqual(codes("not_turned_in"), ["1"]);
   assert.deepEqual(codes(undefined), ["1", "2", "3", "4", "5"]);
 });
+
+test("an admin's 'only unscored' keeps who the jury has not yet fully scored", () => {
+  const rows = [
+    row("1", 0, { turnedIn: false, finishedJurors: 0, maxExaminers: 2 }),
+    row("2", 0, { turnedIn: true, finishedJurors: 1, maxExaminers: 2 }),
+    row("3", 0, { turnedIn: true, finishedJurors: 2, maxExaminers: 2, myState: "finished" }),
+  ];
+  assert.deepEqual(
+    visibleBoardRows(rows, { query: "", mineOnly: false, unscoredOnly: true, sort: "code", direction: "asc" }).map((r) => r.code),
+    ["1", "2"],
+  );
+});

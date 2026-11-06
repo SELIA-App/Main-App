@@ -112,17 +112,21 @@ export function ScoringBoardTable({
 
   const ties = useMemo(() => tieGroups(board.participants), [board]);
 
+  // An admin's „Само неоценени“ (the same URL flag as a juror's „Само
+  // неоценени от мен“) keeps who is not yet fully scored by the jury.
+  const unscoredOnly = board.isAdmin && mineOnly;
   const rows = useMemo(
     () =>
       visibleBoardRows(board.participants, {
         query,
-        mineOnly,
+        mineOnly: mineOnly && !board.isAdmin,
+        unscoredOnly,
         duplicatesOnly,
         submission,
         sort,
         direction,
       }),
-    [board, query, mineOnly, duplicatesOnly, submission, sort, direction],
+    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -174,7 +178,7 @@ export function ScoringBoardTable({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {canScore && (
+        {(canScore || isAdmin) && (
           <div className="flex items-center gap-2">
             <Checkbox
               id="mine-only"
@@ -182,7 +186,7 @@ export function ScoringBoardTable({
               onCheckedChange={(checked) => onMineOnlyChange(checked === true)}
             />
             <Label htmlFor="mine-only" className="text-sm font-normal">
-              Само неоценени от мен
+              {isAdmin ? "Само неоценени" : "Само неоценени от мен"}
             </Label>
           </div>
         )}

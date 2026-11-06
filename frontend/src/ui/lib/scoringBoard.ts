@@ -104,6 +104,8 @@ export function visibleBoardRows<
   options: {
     query: string;
     mineOnly: boolean;
+    /** Only participants the jury has not yet fully scored (see `isChecked`). */
+    unscoredOnly?: boolean;
     /** Only participants sharing their total with another (see `tieGroups`). */
     duplicatesOnly?: boolean;
     /** Only who turned in work not yet checked, or only who has not turned it in. */
@@ -125,6 +127,7 @@ export function visibleBoardRows<
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
+      if (options.unscoredOnly && isChecked(p)) return false;
       if (options.submission === "not_turned_in" && p.turnedIn) return false;
       if (options.submission === "unchecked" && !(p.turnedIn && !isChecked(p))) {
         return false;
