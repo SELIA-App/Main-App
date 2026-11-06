@@ -25,8 +25,10 @@ import { phaseLockReason } from "@/ui/lib/scoringBoard";
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
   registrationId: string | null;
-  /** Display label for the participant (name / ID). */
-  participantLabel?: string;
+  /** The participant's code, shown large. */
+  participantCode?: string;
+  /** The participant's name, shown smaller under the code. */
+  participantName?: string | null;
   /** The event runs, so finished scores may be corrected. */
   canCorrect?: boolean;
   /** Open straight in correction mode (the board's „Коригирай“). */
@@ -57,7 +59,8 @@ const timeFormat = new Intl.DateTimeFormat("bg-BG", {
 
 export function ScoreParticipantSheet({
   registrationId,
-  participantLabel,
+  participantCode,
+  participantName,
   canCorrect = false,
   startInCorrection = false,
   currentPhaseName = null,
@@ -212,10 +215,19 @@ export function ScoreParticipantSheet({
             {readOnly && !correcting && <Badge variant="success">Оценено</Badge>}
             {correcting && <Badge variant="warning">Корекция</Badge>}
           </SheetTitle>
-          <SheetDescription>
-            {participantLabel
-              ? `Оценяване на участник ${participantLabel}.`
-              : "Въведете стойност за всеки критерий."}
+          <SheetDescription asChild>
+            {participantCode ? (
+              <div>
+                <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                  #{participantCode}
+                </p>
+                {participantName ? (
+                  <p className="text-sm">{participantName}</p>
+                ) : null}
+              </div>
+            ) : (
+              <p>Въведете стойност за всеки критерий.</p>
+            )}
           </SheetDescription>
         </SheetHeader>
 

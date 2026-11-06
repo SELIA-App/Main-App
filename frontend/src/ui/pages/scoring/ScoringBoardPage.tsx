@@ -331,7 +331,8 @@ export function ScoringBoardPage() {
 
       <ScoreParticipantSheet
         registrationId={scoring?.registrationId ?? null}
-        participantLabel={scoring ? participantLabel(scoring) : undefined}
+        participantCode={scoring?.code}
+        participantName={scoring?.firstName}
         canCorrect={board.data?.canScore ?? false}
         startInCorrection={correctingMine}
         currentPhaseName={board.data?.currentPhaseName ?? null}
