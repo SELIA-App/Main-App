@@ -229,6 +229,11 @@ export interface ScoringBoard {
   window: ScoringWindowState;
   /** The viewer has an assignment here and the event runs, so may score (and mark work turned in). */
   canScore: boolean;
+  /**
+   * The viewer is assigned here and the event runs, but lacks the juror's
+   * permission (`scoring:jury`), so the board shows scoring as unavailable.
+   */
+  jurorRoleMissing: boolean;
   /** Column order: every jury criterion any listed participant uses. */
   criteria: ScoringBoardCriterion[];
   hasAutomatic: boolean;
@@ -345,18 +350,15 @@ async function buildScoringBoard(
   const event = await deps.eventRepository.get(eventId);
   if (!event) throw new ScoringAccessError();
 
-  const myAssignments =
-    viewer.isJuror === false
-      ? []
-      : (
-          await deps.juryAssignmentRepository.listByJury(
-            eventId,
-            viewer.subject,
-          )
-        ).filter((a) => a.categoryId === categoryId);
-  const assigned = myAssignments.some(
+  const assignedHere = (
+    await deps.juryAssignmentRepository.listByJury(eventId, viewer.subject)
+  ).filter((a) => a.categoryId === categoryId);
+  const coversScope = assignedHere.some(
     (a) => a.subcategoryId === null || a.subcategoryId === subcategoryId,
   );
+  // Without the juror's permission an assignment does not count.
+  const myAssignments = viewer.isJuror === false ? [] : assignedHere;
+  const assigned = coversScope && viewer.isJuror !== false;
   if (!seesAll(viewer) && !assigned) throw new ScoringAccessError();
   const window = scoringWindowState(event, viewer.now);
   const currentPhase = event.currentPhaseId
@@ -364,6 +366,8 @@ async function buildScoringBoard(
     : null;
   // A juror may open the board any time but scores only while the event runs.
   const canScore = assigned && window === "active";
+  const jurorRoleMissing =
+    coversScope && viewer.isJuror === false && window === "active";
 
   const category = await deps.categoryRepository.get(categoryId);
   const subcategory = subcategoryId
@@ -609,6 +613,7 @@ async function buildScoringBoard(
     seesAll: seesAll(viewer),
     window,
     canScore,
+    jurorRoleMissing,
     criteria: allCriteria
       .filter((c) => usedCriterionIds.has(c.id))
       .sort((a, b) => a.position - b.position)

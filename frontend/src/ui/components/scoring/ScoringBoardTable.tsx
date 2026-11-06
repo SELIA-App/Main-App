@@ -13,6 +13,7 @@ import type {
   ScoringState,
 } from "@/core/entities";
 import { PhaseLockInfo } from "./PhaseLockInfo";
+import { WarningHint } from "./WarningHint";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -486,7 +487,7 @@ export function ScoringBoardTable({
                             </Button>
                             {p.myState === "finished" && (
                               <Button
-                                variant="outline"
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrectMine(p)}
                               >
@@ -495,6 +496,15 @@ export function ScoringBoardTable({
                             )}
                           </span>
                         ))}
+                      {board.jurorRoleMissing && p.turnedIn && (
+                        // Assigned, but without the juror's role: shown, not usable.
+                        <span className="inline-flex items-center gap-1.5">
+                          <Button variant="outline" size="sm" disabled>
+                            Оцени
+                          </Button>
+                          <WarningHint text="Нямате роля „Жури“, затова не можете да оценявате. Съобщете на някой от екипа." />
+                        </span>
+                      )}
                     </TableCell>
                   </TableRow>
                   {seesAll &&
@@ -536,7 +546,7 @@ export function ScoringBoardTable({
                           <TableCell className="text-right">
                             {isAdmin && juror.state !== "todo" && (
                               <Button
-                                variant="ghost"
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrect(p, juror)}
                               >

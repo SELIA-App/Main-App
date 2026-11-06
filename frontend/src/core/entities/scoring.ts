@@ -64,6 +64,8 @@ export interface ScoringBoard {
   seesAll: boolean;
   window: ScoringWindow;
   canScore: boolean;
+  /** Assigned here while the event runs, but without the juror's role. */
+  jurorRoleMissing: boolean;
   criteria: { id: string; name: string; maxPoints: number }[];
   hasAutomatic: boolean;
   topNRestricted: boolean;
@@ -129,6 +131,21 @@ export interface JuryAssignmentDto {
   jurySubject: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Someone the event's assignments name; `isJuror` false: their role no longer grants the juror's permission. */
+export interface AssignedJuror {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  username: string | null;
+  isJuror: boolean;
+}
+
+/** `GET /events/:eventId/jury`. */
+export interface EventJuryDto {
+  assignments: JuryAssignmentDto[];
+  jurors: AssignedJuror[];
 }
 
 export interface CreateJuryAssignmentInput {

@@ -245,6 +245,7 @@ export const scoringBoardSchema = z.object({
   seesAll: z.boolean(),
   window: z.enum(["active", "not_started", "ended"]),
   canScore: z.boolean(),
+  jurorRoleMissing: z.boolean(),
   criteria: z.array(
     z.object({ id: z.string(), name: z.string(), maxPoints: z.number() }),
   ),
@@ -273,6 +274,15 @@ export const scoringBoardChangesSchema = z.object({
       at: z.iso.datetime(),
     }),
   ),
+});
+
+/** `AssignedJuror` — src/app/scoring/juryFns.ts */
+export const assignedJurorSchema = z.object({
+  subject: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  username: z.string().nullable(),
+  isJuror: z.boolean(),
 });
 
 /** `ScoringContext` — src/app/scoring/juryScoringFns.ts */

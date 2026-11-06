@@ -1,6 +1,7 @@
 import type {
   CreateJuryAssignmentInput,
   CreatePhaseInput,
+  EventJuryDto,
   EventScoringConfigDto,
   ImportAutomaticScoresInput,
   ImportAutomaticScoresResult,
@@ -30,7 +31,8 @@ export interface ScoringAdminGateway {
   /** `POST /judges/import`: new accounts made, every account given the juror's role. */
   importJurors(input: ImportJurorsInput): Promise<JurorImportResult>;
 
-  listJury(eventId: string): Promise<JuryAssignmentDto[]>;
+  /** The event's assignments and everyone they name. */
+  listJury(eventId: string): Promise<EventJuryDto>;
   /** One or many assignments in one write; existing ones are not made twice. */
   assignJury(
     eventId: string,

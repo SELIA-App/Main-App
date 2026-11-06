@@ -55,6 +55,17 @@ export function useJuryAssignments(eventId: string | undefined) {
     queryKey: qk.jury(eventId ?? ""),
     queryFn: () => gateways.scoringAdmin.listJury(eventId!),
     enabled: Boolean(eventId),
+    select: (jury) => jury.assignments,
+  });
+}
+
+/** Everyone the event's assignments name (the same read as the assignments). */
+export function useAssignedJurors(eventId: string | undefined) {
+  return useQuery({
+    queryKey: qk.jury(eventId ?? ""),
+    queryFn: () => gateways.scoringAdmin.listJury(eventId!),
+    enabled: Boolean(eventId),
+    select: (jury) => jury.jurors,
   });
 }
 

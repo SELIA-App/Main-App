@@ -36,7 +36,7 @@ scoring config, and results with CSV export. This doc is the map of what exists 
   `PATCH /registrations/:id/turn-in` (`manage:turn-in`) — minimal named roster
   and the server-timestamped submission toggle
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
-- Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
+- Jury assignments: `GET/POST /events/:id/jury` (the GET also names every assigned person, with `isJuror`), `DELETE /jury/:id` (`manage:events`)
 - Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is
   set with `PATCH /events/:id`; phases `GET/POST /events/:id/phases`,
   `PATCH/DELETE /phases/:id` (`manage:events`)

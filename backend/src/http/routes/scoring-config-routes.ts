@@ -20,6 +20,7 @@ import {
 } from "../../app/scoring/scoringConfigFns";
 import {
   assignJuryFn,
+  listAssignedJurorsFn,
   listJuryAssignmentsFn,
   removeJuryAssignmentFn,
 } from "../../app/scoring/juryFns";
@@ -65,6 +66,7 @@ import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   noContent,
   pathParam,
   queryParam,
@@ -72,6 +74,7 @@ import {
   validateJson,
 } from "../openapi/helpers";
 import {
+  assignedJurorSchema,
   copyScoringConfigResultSchema,
   participantGroupWithMembersSchema,
   participantProfileSchema,
@@ -550,14 +553,16 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "List jury assignments",
-          description: adminScope,
+          description: `The event's assignments, and \`jurors\`: everyone they name, with the name from the directory and \`isJuror\` — whether their role still grants \`scoring:jury\` (without it they cannot score). ${adminScope}`,
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
-            200: envelope(
+            200: jsonResponse(
               "Assignments",
-              "assignments",
-              z.array(juryAssignmentSchema),
+              z.object({
+                assignments: z.array(juryAssignmentSchema),
+                jurors: z.array(assignedJurorSchema),
+              }),
             ),
             ...authErrors,
           },
@@ -568,7 +573,10 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             { eventId: c.req.param("eventId") },
             { juryAssignmentRepository: dependencies.juryAssignmentRepository },
           );
-          return c.json({ assignments });
+          const jurors = await listAssignedJurorsFn(assignments, {
+            participantDirectory: dependencies.participantDirectory,
+          });
+          return c.json({ assignments, jurors });
         },
       )
 

@@ -118,8 +118,11 @@ Top-N-only phase only the qualifiers. Admins and coordinators additionally get
 per-criterion averages and every assigned or scoring juror's values; a
 coordinator's board is read-only. A juror reads the board of their assigned
 scopes at any time (`window` and `canScore` tell the SPA whether it is
-read-only; a jury assignment counts only with `scoring:jury`, so an admin or
-coordinator assigned without it just watches), but may write scores (`…/scores`, `…/scores/finish`) and mark work
+read-only; a jury assignment counts only with `scoring:jury`, so someone
+assigned without it cannot score — while the event runs `jurorRoleMissing` lets
+the SPA show scoring as unavailable with the reason; `GET /events/:eventId/jury`
+lists, beside the assignments, every assigned person with their name and
+`isJuror`, so the Жури page can flag the ones without the role), but may write scores (`…/scores`, `…/scores/finish`) and mark work
 turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
 event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
 (`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a

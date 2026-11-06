@@ -431,6 +431,7 @@ describe("getScoringBoardFn without the juror's permission", () => {
     );
     expect(board.canScore).toBe(false);
     expect(board.participants[0]!.myState).toBeNull();
+    expect(board.jurorRoleMissing).toBe(true);
   });
 });
 

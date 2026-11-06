@@ -5423,6 +5423,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 seesAll: boolean;
                 window: ScoringWindowState;
                 canScore: boolean;
+                jurorRoleMissing: boolean;
                 criteria: {
                     id: string;
                     name: string;
@@ -6333,6 +6334,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryId: string | null;
                     phaseId: string | null;
                     jurySubject: string;
+                }[];
+                jurors: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    username: string | null;
+                    isJuror: boolean;
                 }[];
             };
             outputFormat: "json";

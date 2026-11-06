@@ -6,6 +6,7 @@ import { useCategories } from "@/application/events";
 import {
   useAssignJury,
   useCreateJudge,
+  useAssignedJurors,
   useJudges,
   useJuryAssignments,
   usePhases,
@@ -50,6 +51,7 @@ export function JuryPage() {
   const judges = useJudges();
   const categories = useCategories(eventId || undefined);
   const assignments = useJuryAssignments(eventId || undefined);
+  const assignedJurors = useAssignedJurors(eventId || undefined);
   const phases = usePhases(eventId || undefined);
   const assign = useAssignJury(eventId);
   const remove = useRemoveJury(eventId);
@@ -66,15 +68,31 @@ export function JuryPage() {
   const [phaseId, setPhaseId] = useState(ALL);
   const subcategories = useSubcategories(categoryId || undefined);
 
+  // Assigned jurors whose role was taken away are not among the judges; their
+  // names come with the assignments.
   const judgeName = useMemo(() => {
     const map = new Map(
-      (judges.data ?? []).map((j) => [
+      [...(assignedJurors.data ?? []), ...(judges.data ?? [])].map((j) => [
         j.subject,
-        j.name ?? j.email ?? j.username ?? j.subject,
+        j.name ?? j.email ?? j.username ?? null,
       ]),
     );
-    return (subject: string) => map.get(subject) ?? subject;
-  }, [judges.data]);
+    return (subject: string) => map.get(subject) ?? "Неизвестен профил";
+  }, [assignedJurors.data, judges.data]);
+
+  const judgeWarning = useMemo(() => {
+    const map = new Map(
+      (assignedJurors.data ?? []).map((j) => [j.subject, j]),
+    );
+    return (subject: string) => {
+      const juror = map.get(subject);
+      if (!juror || juror.isJuror) return null;
+      if (!juror.name && !juror.email && !juror.username) {
+        return "Профилът не е намерен — може да е изтрит. Този член на журито не може да оценява; премахнете разпределенията му.";
+      }
+      return "Профилът няма роля „Жури“, затова не може да оценява. Дайте му ролята от „Система → Потребители с роли“ или премахнете разпределенията му.";
+    };
+  }, [assignedJurors.data]);
 
   const judgeOptions = useMemo(
     () =>
@@ -243,6 +261,7 @@ export function JuryPage() {
               assignments={assignments.data ?? []}
               categories={categories.data ?? []}
               judgeName={judgeName}
+              judgeWarning={judgeWarning}
               phaseName={phaseName}
               onRemove={(id, label) => setToRemove({ id, label })}
             />
