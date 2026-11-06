@@ -208,15 +208,23 @@ export function ScoringBoardTable({
 
       <div
         className={cn(
+          "overflow-x-auto rounded-md border bg-card",
           // As wide as its columns need, not the page: no stretched gaps
-          // between them; a wider table scrolls sideways.
-          "w-fit max-w-full overflow-x-auto rounded-md border bg-card",
+          // between them; a wider table scrolls sideways. The expanded view
+          // fills the screen and its columns share the room.
+          !fill && "w-fit max-w-full",
           // The table's own container scrolls both ways under a pinned header.
           fill &&
             "min-h-0 flex-1 overflow-hidden [&>[data-slot=table-container]]:h-full [&>[data-slot=table-container]]:overflow-auto",
         )}
       >
-        <Table className="w-auto">
+        <Table
+          className={cn(
+            fill ? "w-full" : "w-auto",
+            // A little more room between the columns.
+            "[&_td]:px-3 [&_th]:px-3",
+          )}
+        >
           <TableHeader
             className={cn(fill && "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]")}
           >
