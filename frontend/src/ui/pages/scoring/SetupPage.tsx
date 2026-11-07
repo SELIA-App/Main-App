@@ -679,7 +679,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
           />
           <Input
             placeholder="Кратко име за адреса (напр. osnovna-faza)"
-            className="w-48"
+            className="w-[22rem] max-w-full"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
@@ -690,7 +690,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
             />
             Само Top-N
           </label>
-          <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
+          <Button onClick={onAdd} disabled={!eventId || !name || !slug || create.isPending}>
             Добави етап
           </Button>
         </div>
