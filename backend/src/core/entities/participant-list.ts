@@ -203,6 +203,8 @@ export const participantTurnInSchema = z.object({
   turnedInAt: z.date().nullable(),
   /** Came to the competition: the Registry recorded the arrival. */
   attended: z.boolean(),
+  /** False: marked „Няма да дойде“, so their work cannot be turned in. */
+  willAttend: z.boolean(),
 });
 
 export const participantAdminSchema = z.object({

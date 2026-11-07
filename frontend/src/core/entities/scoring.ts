@@ -43,6 +43,8 @@ export interface ScoringBoardParticipant {
   turnedInAt: string | null;
   /** The Registry recorded the arrival. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
   pointStep: number;
   criterionIds: string[];
   myScores: Record<string, number> | null;

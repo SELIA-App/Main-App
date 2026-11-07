@@ -20,8 +20,8 @@ export function useTurnInParticipants(
 }
 
 /**
- * What other desks mark, and arrivals at the Registry, polled while the page
- * is open. Rows in `saving` are
+ * What other desks mark, arrivals at the Registry and „Няма да дойде“, polled
+ * while the page is open. Rows in `saving` are
  * left alone: the desk's own click shows already and its answer follows.
  * `onChanged` gets the rows whose state another desk changed. A registration
  * the list does not have yet, or one cancelled since, reloads the list instead.
@@ -53,7 +53,9 @@ export function useTurnInLiveChanges(
               c.active &&
               row !== undefined &&
               !saving.has(c.registrationId) &&
-              (row.turnedInAt !== c.turnedInAt || row.attended !== c.attended)
+              (row.turnedInAt !== c.turnedInAt ||
+                row.attended !== c.attended ||
+                row.willAttend !== c.willAttend)
             );
           })
           .map((c) => [c.registrationId, c]),
@@ -63,7 +65,14 @@ export function useTurnInLiveChanges(
       queryClient.setQueryData<TurnInParticipantDto[]>(key, (prev) =>
         prev?.map((row) => {
           const c = updates.get(row.registrationId);
-          return c ? { ...row, turnedInAt: c.turnedInAt, attended: c.attended } : row;
+          return c
+            ? {
+                ...row,
+                turnedInAt: c.turnedInAt,
+                attended: c.attended,
+                willAttend: c.willAttend,
+              }
+            : row;
         }),
       );
       onChanged?.(changed);

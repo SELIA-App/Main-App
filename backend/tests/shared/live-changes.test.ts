@@ -31,7 +31,10 @@ describe("listTurnInChangesFn", () => {
     registrationRepository: { listByEvent: async () => registrations },
     participantLogisticsRepository: {
       listByEvent: async () =>
-        [{ registrationId: "r1", arrivedAt: at(32), updatedAt: at(32) }] as never,
+        [
+          { registrationId: "r1", arrivedAt: at(32), willAttend: true, updatedAt: at(32) },
+          { registrationId: "r2", arrivedAt: null, willAttend: false, updatedAt: at(1) },
+        ] as never,
     },
   };
 
@@ -41,13 +44,13 @@ describe("listTurnInChangesFn", () => {
     expect(result.changes.map((c) => c.registrationId)).toEqual(["r1", "r2", "r3"]);
   });
 
-  test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive", async () => {
+  test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive, „Няма да дойде“ carried", async () => {
     const since = new Date(at(25).getTime() + OVERLAP_MS);
     const { changes } = await listTurnInChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, turnedInAt: null, attended: true },
-      { registrationId: "r2", active: true, turnedInAt: at(30), attended: false },
-      { registrationId: "r3", active: false, turnedInAt: null, attended: false },
+      { registrationId: "r1", active: true, turnedInAt: null, attended: true, willAttend: true },
+      { registrationId: "r2", active: true, turnedInAt: at(30), attended: false, willAttend: false },
+      { registrationId: "r3", active: false, turnedInAt: null, attended: false, willAttend: true },
     ]);
   });
 });

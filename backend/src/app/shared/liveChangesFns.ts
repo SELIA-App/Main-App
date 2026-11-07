@@ -41,8 +41,9 @@ function changedSince(since: Date | undefined) {
 }
 
 /**
- * Work submission of the event's registrations, and whether each came (the
- * Registry's arrival), changed since `since`.
+ * Work submission of the event's registrations, whether each came (the
+ * Registry's arrival) and whether each is marked „Няма да дойде“, changed
+ * since `since`.
  */
 export async function listTurnInChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
@@ -68,6 +69,7 @@ export async function listTurnInChangesFn(
         active: isActive(registration.status),
         turnedInAt: registration.turnedInAt,
         attended: logisticsOf.get(registration.id)?.arrivedAt != null,
+        willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
       })),
   };
 }

@@ -6,6 +6,7 @@ import {
   type EventScoringConfigRepository,
   type EventRepository,
   type JuryAssignmentRepository,
+  type ParticipantLogisticsRepository,
   type Registration,
   type RegistrationRepository,
   type PhaseRepository,
@@ -13,6 +14,10 @@ import {
   type ScoreRepository,
   type ScoreSubmitItem,
 } from "../../core";
+import {
+  assertNotMarkedNotComing,
+  NOT_COMING_SCORING_MESSAGE,
+} from "../accommodation/logisticsFns";
 import { splitByPhaseLock } from "./phaseLock";
 import { assertScoringWindowOpen } from "./scoringWindow";
 import { getTopNQualification } from "./topNQualification";
@@ -119,6 +124,23 @@ interface Deps {
   scoreRepository: ScoreRepository;
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
+  /** „Няма да дойде“ locks a participant's scores (written, not read). */
+  participantLogisticsRepository: Pick<
+    ParticipantLogisticsRepository,
+    "findByRegistration"
+  >;
+}
+
+/** Refuses a score write for someone marked „Няма да дойде“ (409). */
+export function assertScorableAttendance(
+  registrationId: string,
+  deps: Pick<Deps, "participantLogisticsRepository">,
+): Promise<void> {
+  return assertNotMarkedNotComing(
+    registrationId,
+    deps,
+    NOT_COMING_SCORING_MESSAGE,
+  );
 }
 
 interface Scope {
@@ -394,6 +416,7 @@ export async function submitScoresFn(
     payload.jurySubject,
     deps,
   );
+  await assertScorableAttendance(registration.id, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
@@ -442,6 +465,7 @@ export async function finishScoresFn(
     payload.jurySubject,
     deps,
   );
+  await assertScorableAttendance(registration.id, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
@@ -517,6 +541,7 @@ export async function correctMyScoresFn(
     payload.jurySubject,
     deps,
   );
+  await assertScorableAttendance(registration.id, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),

@@ -230,6 +230,7 @@ export async function listParticipantsFn(
       row.turnIn = {
         turnedInAt: registration.turnedInAt,
         attended: view?.logistics.arrivedAt != null,
+        willAttend: view?.logistics.willAttend ?? true,
       };
     }
     if (has("admin")) {

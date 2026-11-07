@@ -1,11 +1,26 @@
-import type { Registration, RegistrationRepository } from "../../core";
+import type {
+  ParticipantLogisticsRepository,
+  Registration,
+  RegistrationRepository,
+} from "../../core";
+import {
+  assertNotMarkedNotComing,
+  NOT_COMING_SCORING_MESSAGE,
+} from "../accommodation/logisticsFns";
 import { CancelledRegistrationImmutableError } from "./updateRegistrationFn";
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
+  participantLogisticsRepository: Pick<
+    ParticipantLogisticsRepository,
+    "findByRegistration"
+  >;
 }
 
-/** Set or clear the server-timestamped work-submission marker. */
+/**
+ * Set or clear the server-timestamped work-submission marker. Neither for
+ * someone marked „Няма да дойде“ (409) until the mark is undone.
+ */
 export async function setRegistrationTurnedInFn(
   id: string,
   turnedIn: boolean,
@@ -19,6 +34,7 @@ export async function setRegistrationTurnedInFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
+  await assertNotMarkedNotComing(id, dependencies, NOT_COMING_SCORING_MESSAGE);
   return dependencies.registrationRepository.update(id, {
     turnedInAt: turnedIn ? new Date() : null,
   });

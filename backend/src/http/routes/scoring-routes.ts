@@ -91,13 +91,13 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     scoreRepository: dependencies.scoreRepository,
     eventRepository: dependencies.eventRepository,
     phaseRepository: dependencies.phaseRepository,
+    participantLogisticsRepository: dependencies.participantLogisticsRepository,
   };
 
   const boardDeps = {
     ...scoringDeps,
     subcategoryRepository: dependencies.subcategoryRepository,
     participantDirectory: dependencies.participantDirectory,
-    participantLogisticsRepository: dependencies.participantLogisticsRepository,
   };
 
   // The scoring module's entry points: which event it is about, then one
@@ -232,7 +232,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration cancelled or not scorable, or the event is not running",
+            "Registration cancelled, not scorable or marked „Няма да дойде“, or the event is not running",
           ),
         },
       }),
@@ -276,7 +276,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Registration"),
-          409: errors[409]("Registration is not scorable"),
+          409: errors[409]("Registration is not scorable, or marked „Няма да дойде“"),
         },
       }),
       requireScopes("scoring:admin"),
@@ -386,7 +386,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Not finished yet, the criterion's phase is locked, or the event is not running",
+            "Not finished yet, marked „Няма да дойде“, the criterion's phase is locked, or the event is not running",
           ),
         },
       }),
@@ -433,7 +433,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration is not scorable, already finished by the caller, or the criterion's phase is locked",
+            "Registration is not scorable or marked „Няма да дойде“, already finished by the caller, or the criterion's phase is locked",
           ),
         },
       }),
@@ -480,7 +480,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
-          409: errors[409]("Scores cannot be finished yet"),
+          409: errors[409]("Scores cannot be finished yet, or marked „Няма да дойде“"),
         },
       }),
       requireScopes("scoring:jury"),

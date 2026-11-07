@@ -42,6 +42,9 @@ function createTestApp(scopes: string[]) {
         return { ...registration, ...input };
       },
     },
+    participantLogisticsRepository: {
+      findByRegistration: async () => null,
+    },
     participantDirectory: {
       ensureAllIds: async () => {},
       findById: async () => ({

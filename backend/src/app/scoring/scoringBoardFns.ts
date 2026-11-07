@@ -23,6 +23,7 @@ import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { CancelledRegistrationImmutableError } from "../registration/updateRegistrationFn";
 import {
+  assertScorableAttendance,
   RegistrationNotFoundError,
   RegistrationNotScorableError,
   ScoreValidationError,
@@ -201,6 +202,8 @@ export interface ScoringBoardParticipant {
   turnedInAt: Date | null;
   /** The Registry recorded the arrival; turned in without it needs a look. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
   pointStep: number;
   /** The jury criteria that apply to this participant for the viewer. */
   criterionIds: string[];
@@ -414,6 +417,9 @@ async function buildScoringBoard(
       .filter((l) => l.arrivedAt !== null)
       .map((l) => l.registrationId),
   );
+  const notComing = new Set(
+    logistics.filter((l) => !l.willAttend).map((l) => l.registrationId),
+  );
   const changedAt = new Map<string, number>();
   const stamp = (registrationId: string, at: Date | undefined) => {
     if (!at) return;
@@ -560,6 +566,7 @@ async function buildScoringBoard(
           turnedIn: registration.turnedInAt !== null,
           turnedInAt: registration.turnedInAt,
           attended: arrived.has(registration.id),
+          willAttend: !notComing.has(registration.id),
           pointStep,
           criterionIds: shownCriteria.map((c) => c.id),
           myScores,
@@ -762,7 +769,10 @@ export async function markTurnedInByJuryFn(
   viewer: ScoringViewer,
   deps: Pick<
     Deps,
-    "registrationRepository" | "juryAssignmentRepository" | "eventRepository"
+    | "registrationRepository"
+    | "juryAssignmentRepository"
+    | "eventRepository"
+    | "participantLogisticsRepository"
   >,
 ): Promise<{ registration: Registration; changed: boolean }> {
   const registration = await deps.registrationRepository.get(
@@ -776,6 +786,7 @@ export async function markTurnedInByJuryFn(
     throw new CancelledRegistrationImmutableError();
   }
   if (!registration.categoryId) throw new RegistrationNotScorableError();
+  await assertScorableAttendance(registration.id, deps);
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
     viewer.subject,
@@ -818,6 +829,7 @@ export async function correctJurorScoresFn(
     | "criterionRepository"
     | "eventScoringConfigRepository"
     | "scoreRepository"
+    | "participantLogisticsRepository"
   >,
 ): Promise<{ scores: Score[]; changed: boolean }> {
   const registration = await deps.registrationRepository.get(
@@ -825,6 +837,7 @@ export async function correctJurorScoresFn(
   );
   if (!registration) throw new RegistrationNotFoundError();
   if (!registration.categoryId) throw new RegistrationNotScorableError();
+  await assertScorableAttendance(registration.id, deps);
   const subcategoryId = registration.subcategoryId ?? null;
 
   const criteria = juryCriteriaFor(

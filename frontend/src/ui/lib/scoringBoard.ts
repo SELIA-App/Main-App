@@ -72,7 +72,6 @@ export function tieGroups(
   return groups;
 }
 
-/** Search (code or first name), the "mine only" and Duplicates filters, then sort. */
 /** „Само непроверените“ or „Само непредалите“ (one at a time). */
 export type SubmissionFilter = "unchecked" | "not_turned_in";
 
@@ -87,6 +86,10 @@ export const isChecked = (
     ? p.finishedJurors >= p.maxExaminers
     : p.finishedJurors > 0;
 
+/**
+ * Search (code or first name), the "mine only" and Duplicates filters, then
+ * sort, „Няма да дойде“ last.
+ */
 export function visibleBoardRows<
   T extends Pick<
     ScoringBoardParticipant,
@@ -98,6 +101,7 @@ export function visibleBoardRows<
     | "turnedIn"
     | "finishedJurors"
     | "maxExaminers"
+    | "willAttend"
   >,
 >(
   participants: T[],
@@ -127,6 +131,14 @@ export function visibleBoardRows<
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
+      // „Няма да дойде“ is no work to do: the work-to-do filters leave it out.
+      const notComing = p.willAttend === false;
+      if (
+        notComing &&
+        (options.mineOnly || options.unscoredOnly || options.submission)
+      ) {
+        return false;
+      }
       if (options.unscoredOnly && isChecked(p)) return false;
       if (options.submission === "not_turned_in" && p.turnedIn) return false;
       if (options.submission === "unchecked" && !(p.turnedIn && !isChecked(p))) {
@@ -135,6 +147,9 @@ export function visibleBoardRows<
       return !options.mineOnly || (p.myState !== "finished" && !p.capacityReached);
     })
     .sort((a, b) => {
+      // „Няма да дойде“ last whichever the order, so it does not get in the way.
+      const last = Number(a.willAttend === false) - Number(b.willAttend === false);
+      if (last !== 0) return last;
       const byCode = a.code.localeCompare(b.code, "bg", { numeric: true });
       if (options.sort === "code") return factor * byCode;
       return factor * (a.total - b.total) || byCode;

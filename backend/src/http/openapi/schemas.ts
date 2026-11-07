@@ -214,6 +214,7 @@ const scoringBoardParticipantSchema = z.object({
   turnedIn: z.boolean(),
   turnedInAt: z.iso.datetime().nullable(),
   attended: z.boolean(),
+  willAttend: z.boolean(),
   pointStep: z.number(),
   criterionIds: z.array(z.string()),
   myScores: z.record(z.string(), z.number()).nullable(),

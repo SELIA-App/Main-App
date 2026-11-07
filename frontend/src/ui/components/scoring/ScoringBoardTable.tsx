@@ -330,8 +330,10 @@ export function ScoringBoardTable({
             )}
             {rows.map((p) => {
               const group = ties.get(tieKey(p.total));
+              // „Няма да дойде“: grey and faded at the bottom, nothing to do.
+              const notComing = !p.willAttend;
               const tint =
-                group === undefined
+                group === undefined || notComing
                   ? undefined
                   : TIE_COLORS[group % TIE_COLORS.length];
               const isExpanded = expanded.has(p.registrationId);
@@ -341,6 +343,7 @@ export function ScoringBoardTable({
                     className={cn(
                       tint,
                       !p.turnedIn && "text-muted-foreground",
+                      notComing && "bg-muted/50 text-muted-foreground opacity-60",
                       isHighlighted(p.registrationId) && "live-highlight-row",
                     )}
                   >
@@ -409,7 +412,14 @@ export function ScoringBoardTable({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {!p.turnedIn ? (
+                        {notComing ? (
+                          <Badge
+                            variant="neutral"
+                            title="Отбелязан е, че няма да дойде. Работата му не може да се предава или оценява, докато отбелязването не се махне."
+                          >
+                            Няма да дойде
+                          </Badge>
+                        ) : !p.turnedIn ? (
                           <Badge variant="neutral">Не е предал</Badge>
                         ) : (
                           <>
@@ -453,6 +463,7 @@ export function ScoringBoardTable({
                           variant="outline"
                           size="sm"
                           onClick={() => onMarkTurnedIn(p)}
+                          disabled={notComing}
                         >
                           Предал
                         </Button>
@@ -474,7 +485,11 @@ export function ScoringBoardTable({
                               variant={p.myState === "finished" ? "ghost" : "outline"}
                               size="sm"
                               onClick={() => onScore(p)}
-                              disabled={p.capacityReached}
+                              // A finished one can still be looked at.
+                              disabled={
+                                p.capacityReached ||
+                                (notComing && p.myState !== "finished")
+                              }
                             >
                               {p.capacityReached
                                 ? "Недостъпно"
@@ -487,6 +502,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrectMine(p)}
+                                disabled={notComing}
                               >
                                 Коригирай
                               </Button>
@@ -546,6 +562,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrect(p, juror)}
+                                disabled={notComing}
                               >
                                 Коригирай
                               </Button>

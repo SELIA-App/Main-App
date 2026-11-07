@@ -16,13 +16,18 @@ export interface LiveChangesDto<T> {
   travelGroupsVersion?: string;
 }
 
-/** One registration's work submission and arrival; `active` false once cancelled. */
+/**
+ * One registration's work submission, arrival and „Няма да дойде“; `active`
+ * false once cancelled.
+ */
 export interface TurnInChangeDto {
   registrationId: string;
   active: boolean;
   turnedInAt: string | null;
   /** The Registry recorded the arrival. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
 }
 
 /** One registration's certificate flags and whether they came (the Registry). */

@@ -97,8 +97,11 @@ export function TurnInPage() {
         ? (subcategoryNames.names.get(p.subcategoryId) ?? "")
         : "",
     }))
-    .sort((a, b) =>
-      a.p.code.localeCompare(b.p.code, "bg", { numeric: true }),
+    // „Няма да дойде“ last, out of the way.
+    .sort(
+      (a, b) =>
+        Number(!a.p.willAttend) - Number(!b.p.willAttend) ||
+        a.p.code.localeCompare(b.p.code, "bg", { numeric: true }),
     );
   const inCategory = all.filter(
     (r) =>
@@ -106,6 +109,10 @@ export function TurnInPage() {
       (!filters.subcategoryId || r.p.subcategoryId === filters.subcategoryId),
   );
   const turnedInCount = inCategory.filter((r) => r.p.turnedInAt !== null).length;
+  // Whose work is still awaited: not those marked „Няма да дойде“.
+  const expectedCount = inCategory.filter(
+    (r) => r.p.willAttend || r.p.turnedInAt !== null,
+  ).length;
   const unarrivedCount = inCategory.filter(
     (r) => r.p.turnedInAt !== null && !r.p.attended,
   ).length;
@@ -118,6 +125,8 @@ export function TurnInPage() {
   const matchesFilters = (r: Row) => {
     if (filters.turnedIn === "unarrived") {
       if (r.p.turnedInAt === null || r.p.attended) return false;
+    } else if (filters.turnedIn === "no" && !r.p.willAttend) {
+      return false;
     } else if (
       filters.turnedIn &&
       (r.p.turnedInAt !== null) !== (filters.turnedIn === "yes")
@@ -236,6 +245,8 @@ export function TurnInPage() {
       cell: ({ row }) =>
         row.original.p.attended ? (
           <span className="text-sm text-muted-foreground">Пристигнал</span>
+        ) : !row.original.p.willAttend ? (
+          <NotComingChip />
         ) : (
           <NotArrivedChip />
         ),
@@ -253,7 +264,7 @@ export function TurnInPage() {
             <Checkbox
               className="size-5"
               checked={checked}
-              disabled={isSaving(row.original)}
+              disabled={isSaving(row.original) || !row.original.p.willAttend}
               aria-label={`${checked ? "Отбележи като непредадена" : "Отбележи като предадена"}: ${row.original.p.fullName || row.original.p.code}`}
               onCheckedChange={(value) => {
                 if (value === "indeterminate") return;
@@ -302,7 +313,7 @@ export function TurnInPage() {
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
             <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-              {turnedInCount} / {inCategory.length} предадени
+              {turnedInCount} / {expectedCount} предадени
             </span>
           </div>
         }
@@ -372,7 +383,7 @@ export function TurnInPage() {
             </FilterChip>
             <FilterChip
               active={filters.turnedIn === "no"}
-              count={inCategory.length - turnedInCount}
+              count={expectedCount - turnedInCount}
               onClick={() =>
                 set({ turnedIn: filters.turnedIn === "no" ? undefined : "no" })
               }
@@ -428,7 +439,11 @@ export function TurnInPage() {
               rowKey={(r) => r.p.registrationId}
               rowTint={(r) =>
               [
-                r.p.turnedInAt !== null ? "bg-success/10" : "",
+                !r.p.willAttend
+                  ? "bg-muted/50 text-muted-foreground opacity-60"
+                  : r.p.turnedInAt !== null
+                    ? "bg-success/10"
+                    : "",
                 live.isHighlighted(r.p.registrationId) ? "live-highlight-bg" : "",
               ].join(" ")
             }
@@ -450,6 +465,18 @@ function NotArrivedChip() {
   return (
     <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive">
       Не е пристигнал
+    </span>
+  );
+}
+
+/** Marked „Няма да дойде“: nothing to turn in until the mark is undone. */
+function NotComingChip() {
+  return (
+    <span
+      className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+      title="Работата му не може да се предава, докато отбелязването не се махне."
+    >
+      Няма да дойде
     </span>
   );
 }
@@ -480,7 +507,7 @@ function TurnInCards({
   return (
     <ul className="space-y-2">
       {rows.map((r) => {
-        const { turnedInAt, attended } = r.p;
+        const { turnedInAt, attended, willAttend } = r.p;
         const turnedIn = turnedInAt !== null;
         const where = [r.category, r.subcategory]
           .filter(Boolean)
@@ -488,7 +515,7 @@ function TurnInCards({
         return (
           <li
             key={r.p.registrationId}
-            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${turnedIn ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${!willAttend ? "bg-muted/50 opacity-60" : turnedIn ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -507,6 +534,8 @@ function TurnInCards({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {attended ? (
                 <span className="text-muted-foreground">Пристигнал</span>
+              ) : !willAttend ? (
+                <NotComingChip />
               ) : (
                 <NotArrivedChip />
               )}
@@ -523,7 +552,7 @@ function TurnInCards({
               type="button"
               variant={turnedIn ? "secondary" : "default"}
               className="min-h-11 w-full"
-              disabled={isSaving(r)}
+              disabled={isSaving(r) || !willAttend}
               aria-pressed={turnedIn}
               onClick={() => onToggle(r, !turnedIn)}
             >

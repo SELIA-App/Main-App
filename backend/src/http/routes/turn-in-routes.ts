@@ -30,7 +30,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.scoring],
         summary: "Work submission changes since the last poll",
         description:
-          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt`, `attended` and `willAttend`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -62,7 +62,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.turnIn],
         summary: "Set a registration's work-submission state",
         description:
-          "Sets the submission timestamp to the server time, or clears it. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "Sets the submission timestamp to the server time, or clears it. Refused (409) for someone marked „Няма да дойде“ until the mark is undone. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("id", "Registration id.")],
         responses: {
@@ -75,7 +75,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Registration"),
-          409: errors[409]("Cancelled registrations cannot be edited"),
+          409: errors[409]("Cancelled, or marked „Няма да дойде“"),
         },
       }),
       requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
@@ -84,7 +84,10 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         const registration = await setRegistrationTurnedInFn(
           c.req.param("id"),
           c.req.valid("json").turnedIn,
-          { registrationRepository: dependencies.registrationRepository },
+          {
+            registrationRepository: dependencies.registrationRepository,
+            participantLogisticsRepository: dependencies.participantLogisticsRepository,
+          },
         );
         if (!registration) {
           return c.json({ message: "Регистрацията не е намерена" }, 404);

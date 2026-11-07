@@ -14,14 +14,15 @@ export const liveChangesQuerySchema = z.object({
 });
 
 /**
- * One registration's work submission, and whether they came (the Registry).
- * `active` false: cancelled since.
+ * One registration's work submission, whether they came (the Registry) and
+ * whether they are marked „Няма да дойде“. `active` false: cancelled since.
  */
 export const turnInChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
   turnedInAt: z.date().nullable(),
   attended: z.boolean(),
+  willAttend: z.boolean(),
 });
 export type TurnInChange = z.infer<typeof turnInChangeSchema>;
 

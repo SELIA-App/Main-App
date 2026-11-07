@@ -9,6 +9,7 @@ import {
   CancelledRegistrationImmutableError,
 } from "../../src/app/registration/updateRegistrationFn";
 import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
+import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import {
   createRegistrationFn,
   RegistrationConflictError,
@@ -340,6 +341,7 @@ describe("registration staff edits", () => {
           return { ...registration, ...input };
         },
       } as unknown as RegistrationRepository,
+      participantLogisticsRepository: { findByRegistration: async () => null },
     });
 
     expect(update?.turnedInAt).toBeInstanceOf(Date);
@@ -364,10 +366,34 @@ describe("registration staff edits", () => {
           return { ...registration, ...input };
         },
       } as unknown as RegistrationRepository,
+      participantLogisticsRepository: { findByRegistration: async () => null },
     });
 
     expect(update?.turnedInAt).toBeNull();
     expect(update).not.toHaveProperty("turnedIn");
+  });
+
+  test("refuses to set or clear turn-in for someone marked „Няма да дойде“", async () => {
+    const registration = mockRegistration({ turnedInAt: null });
+    let updated = false;
+    for (const turnedIn of [true, false]) {
+      await expect(
+        setRegistrationTurnedInFn("reg-1", turnedIn, {
+          registrationRepository: {
+            get: async () => registration,
+            update: async () => {
+              updated = true;
+              return registration;
+            },
+          } as unknown as RegistrationRepository,
+          participantLogisticsRepository: {
+            findByRegistration: async () =>
+              ({ willAttend: false }) as never,
+          },
+        }),
+      ).rejects.toBeInstanceOf(NotComingLockedError);
+    }
+    expect(updated).toBe(false);
   });
 
   test("throws CancelledRegistrationImmutableError when trying to edit participant-cancelled registration", async () => {
