@@ -6,6 +6,10 @@ import {
   setBoardingFn,
   markNotBoardedManyFn,
   setCallStatusFn,
+  setCoachNotComingFn,
+  setLogisticsCallStatusFn,
+  BoardedNotComingError,
+  NotComingLockedError,
   PaymentFieldAccessError,
   setParticipantPaymentFn,
   setStaffNoteFn,
@@ -437,5 +441,148 @@ describe("call status and staff note", () => {
       setStaffNoteBodySchema.safeParse({ note: "a".repeat(STAFF_NOTE_MAX_LENGTH + 1) })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("Logistics' call status and „Няма да дойде“ on the coach", () => {
+  const ESCORT = ["logistics:boarding"];
+  const notComing = (dependencies: ReturnType<typeof setup>["dependencies"]) =>
+    setCoachNotComingFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { notComing: true },
+        actor: "escort",
+        at: AT,
+      },
+      dependencies,
+    );
+
+  test("the two call statuses are independent", async () => {
+    const { dependencies } = setup();
+    await setCallStatusFn(
+      { eventId: EVENT, registrationId: "r1", callStatus: "call_again" },
+      dependencies,
+    );
+    const state = await setLogisticsCallStatusFn(
+      { eventId: EVENT, registrationId: "r1", callStatus: "called" },
+      dependencies,
+    );
+    expect(state.callStatus).toBe("call_again");
+    expect(state.logisticsCallStatus).toBe("called");
+  });
+
+  test("marking „Няма да дойде“ is the shared fact and records the call as made", async () => {
+    const { dependencies } = setup();
+    await setCallStatusFn(
+      { eventId: EVENT, registrationId: "r1", callStatus: "not_called" },
+      dependencies,
+    );
+    const state = await notComing(dependencies);
+    expect(state.willAttend).toBe(false);
+    expect(state.logisticsCallStatus).toBe("called");
+    expect(state.callStatus).toBe("not_called");
+    expect(deriveArrivalStatus(state)).toBe("not_coming");
+  });
+
+  test("someone marked aboard cannot be marked „Няма да дойде“", async () => {
+    const { dependencies } = setup();
+    await setBoardingFn(
+      { eventId: EVENT, registrationId: "r1", boarded: true, actor: "escort", at: AT },
+      dependencies,
+    );
+    await expect(notComing(dependencies)).rejects.toBeInstanceOf(BoardedNotComingError);
+  });
+
+  test("while marked, boarding, the call and transport paid on the bus are locked", async () => {
+    const { dependencies } = setup();
+    await notComing(dependencies);
+    await expect(
+      setBoardingFn(
+        { eventId: EVENT, registrationId: "r1", boarded: true, actor: "escort", at: AT },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    await expect(
+      setLogisticsCallStatusFn(
+        { eventId: EVENT, registrationId: "r1", callStatus: "call_again" },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    await expect(
+      setParticipantPaymentFn(
+        {
+          eventId: EVENT,
+          registrationId: "r1",
+          input: { transportOnBusStatus: "cash" },
+          actor: "escort",
+          scopes: ESCORT,
+        },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+  });
+
+  test("the desks' own fields stay free while marked", async () => {
+    const { dependencies } = setup();
+    await notComing(dependencies);
+    const payment = await setParticipantPaymentFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { accommodationStatus: "cash" },
+        actor: "hotel",
+        scopes: ["accommodation:rooms"],
+      },
+      dependencies,
+    );
+    expect(payment.accommodationStatus).toBe("cash");
+    const state = await setCallStatusFn(
+      { eventId: EVENT, registrationId: "r1", callStatus: "called" },
+      dependencies,
+    );
+    expect(state.callStatus).toBe("called");
+  });
+
+  test("undoing only clears the mark, or also marks them aboard", async () => {
+    const { dependencies } = setup();
+    await notComing(dependencies);
+    const cleared = await setCoachNotComingFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { notComing: false, board: false },
+        actor: "escort",
+        at: AT,
+      },
+      dependencies,
+    );
+    expect(cleared.willAttend).toBe(true);
+    expect(cleared.boardedAt ?? null).toBeNull();
+
+    await notComing(dependencies);
+    const boarded = await setCoachNotComingFn(
+      {
+        eventId: EVENT,
+        registrationId: "r1",
+        input: { notComing: false, board: true },
+        actor: "escort",
+        at: AT,
+      },
+      dependencies,
+    );
+    expect(boarded.willAttend).toBe(true);
+    expect(boarded.boardedAt).toEqual(AT);
+    expect(boarded.boardedBy).toBe("escort");
+  });
+
+  test("not aboard can still be recorded for someone marked", async () => {
+    const { dependencies } = setup();
+    await notComing(dependencies);
+    const state = await setBoardingFn(
+      { eventId: EVENT, registrationId: "r1", boarded: false, actor: "escort", at: AT },
+      dependencies,
+    );
+    expect(state.willAttend).toBe(false);
   });
 });

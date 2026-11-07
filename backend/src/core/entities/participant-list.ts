@@ -122,6 +122,8 @@ export const participantTravelSchema = z.object({
     .nullable(),
   bus: named.nullable(),
   boardedAt: z.date().nullable(),
+  /** Logistics' own call status (the escorts'); the desks' is `accommodation.callStatus`. */
+  logisticsCallStatus: callStatusSchema,
   /** Transport paid in advance. */
   transportAdvanceStatus: paymentStatusSchema.nullable(),
   /** Transport paid on the bus. */

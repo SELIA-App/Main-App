@@ -548,7 +548,18 @@ the still-open questions are in
   (`call_status`: `not_called` / `call_again` / `called`, legacy `is_called`)
   and the staff-only **note** (`note`, e.g. rooming requests) — migration
   `0012`. Clients always send the target call status; the server never cycles
-  it, so concurrent clicks converge.
+  it, so concurrent clicks converge. That call status is Accommodation's (the
+  desks', `…/call-status`); Logistics keeps its own beside it
+  (`logistics_call_status`, migration `0031`, `…/logistics-call-status`, the
+  escorts' „Обаждане“ on `Качване в автобус`), and neither says anything to the
+  other. `will_attend = false` („Няма да дойде“) is one fact for every module:
+  the desks set it (`…/attendance-intent`), the Registry (`…/arrival`
+  `not_coming`) and the coach (`POST …/not-coming`, only for someone not
+  aboard, recording Logistics' call as `called`; undone either alone or with
+  boarding at once). While it is set the coach's own writes are refused with
+  409 — boarding, Logistics' call status and transport paid on the bus — so
+  only a substitution can be recorded for them there; the desks' fields stay
+  free.
 
 `participation_role` includes `driver` ("Шофьор на групата", migration `0012`).
 A driver is a member of the school's travel group but is **not** an
@@ -610,7 +621,7 @@ for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
 `GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
-`boardedAt`, `transportOnBusStatus`, `incomplete`; `logistics:boarding|admin`, an escort only
+`boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
 (`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
 `scoring:certificates|admin`; rank and laureate come only with the list) and

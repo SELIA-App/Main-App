@@ -9,6 +9,7 @@ import {
   type ParticipantPayment,
   type ParticipantPaymentRepository,
   type RegistrationRepository,
+  type SetCoachNotComingBody,
   type SetParticipantPaymentBody,
   type UpsertParticipantLogisticsInput,
 } from "../../core";
@@ -150,8 +151,53 @@ export function setArrivalStatusFn(
   }
 }
 
-/** The bus view marking someone aboard, or correcting a mis-scan. */
-export function setBoardingFn(
+/**
+ * The participant is marked „Няма да дойде“: on the coach nothing but a
+ * Substitution can be recorded for them until the mark is undone.
+ */
+export class NotComingLockedError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Участникът е отбелязан „Няма да дойде“. Първо махнете отбелязването.",
+  ) {
+    super(message);
+  }
+}
+
+/** „Няма да дойде“ for someone already marked aboard. */
+export class BoardedNotComingError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Участникът е отбелязан като качен. Първо отбележете, че не се е качил.",
+  ) {
+    super(message);
+  }
+}
+
+/** Refuses a coach write for a participant marked „Няма да дойде“. */
+async function assertNotMarkedNotComing(
+  registrationId: string,
+  dependencies: {
+    participantLogisticsRepository: Pick<
+      ParticipantLogisticsRepository,
+      "findByRegistration"
+    >;
+  },
+): Promise<void> {
+  const state =
+    await dependencies.participantLogisticsRepository.findByRegistration(
+      registrationId,
+    );
+  if (state?.willAttend === false) throw new NotComingLockedError();
+}
+
+/**
+ * The bus view marking someone aboard, or correcting a mis-scan. Someone marked
+ * „Няма да дойде“ is not marked aboard this way ({@link setCoachNotComingFn}
+ * undoes the mark and boards them at once). Read, then write: run it in a
+ * serializable unit of work.
+ */
+export async function setBoardingFn(
   payload: {
     eventId: string;
     registrationId: string;
@@ -161,6 +207,9 @@ export function setBoardingFn(
   },
   dependencies: LogisticsDeps,
 ): Promise<ParticipantLogistics> {
+  if (payload.boarded) {
+    await assertNotMarkedNotComing(payload.registrationId, dependencies);
+  }
   return writeState(
     payload,
     payload.boarded
@@ -250,6 +299,65 @@ export function setCallStatusFn(
   return writeState(payload, { callStatus: payload.callStatus }, dependencies);
 }
 
+/**
+ * The coach's call-status control: Logistics' own call, apart from the desks'.
+ * Locked while the participant is marked „Няма да дойде“. Read, then write: run
+ * it in a serializable unit of work.
+ */
+export async function setLogisticsCallStatusFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    callStatus: CallStatus;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  await assertNotMarkedNotComing(payload.registrationId, dependencies);
+  return writeState(
+    payload,
+    { logisticsCallStatus: payload.callStatus },
+    dependencies,
+  );
+}
+
+/**
+ * „Няма да дойде“ on the coach — the same fact the desks and the Registry see.
+ * Marking it is only for someone not aboard, and records Logistics' call as
+ * made (that is how one learns it). Undoing it either only clears the mark or,
+ * with `board`, also marks them aboard. Read, then write: run it in a
+ * serializable unit of work.
+ */
+export async function setCoachNotComingFn(
+  payload: {
+    eventId: string;
+    registrationId: string;
+    input: SetCoachNotComingBody;
+    actor: string | null;
+    at: Date;
+  },
+  dependencies: LogisticsDeps,
+): Promise<ParticipantLogistics> {
+  if (payload.input.notComing) {
+    const state =
+      await dependencies.participantLogisticsRepository.findByRegistration(
+        payload.registrationId,
+      );
+    if (state?.boardedAt) throw new BoardedNotComingError();
+    return writeState(
+      payload,
+      { willAttend: false, logisticsCallStatus: "called" },
+      dependencies,
+    );
+  }
+  return writeState(
+    payload,
+    payload.input.board
+      ? { willAttend: true, boardedAt: payload.at, boardedBy: payload.actor }
+      : { willAttend: true },
+    dependencies,
+  );
+}
+
 /** Staff note; `null` clears it. Only touches the note column. */
 export function setStaffNoteFn(
   payload: {
@@ -300,7 +408,9 @@ export function assertPaymentFieldsAllowed(
  * Records how a fee was settled. Fields are independent so the escort can set
  * transport paid on the bus without touching what the desks recorded, and each
  * field is checked against its own permissions (`PAYMENT_FIELD_PERMISSIONS`):
- * a field outside the caller's set refuses the whole request.
+ * a field outside the caller's set refuses the whole request. Transport paid
+ * on the bus is locked while the participant is marked „Няма да дойде“ (read,
+ * then write: run it in a serializable unit of work).
  */
 export async function setParticipantPaymentFn(
   payload: {
@@ -314,6 +424,10 @@ export async function setParticipantPaymentFn(
   dependencies: {
     registrationRepository: RegistrationRepository;
     participantPaymentRepository: ParticipantPaymentRepository;
+    participantLogisticsRepository: Pick<
+      ParticipantLogisticsRepository,
+      "findByRegistration"
+    >;
   },
 ): Promise<ParticipantPayment> {
   assertPaymentFieldsAllowed(payload.input, payload.scopes);
@@ -322,6 +436,9 @@ export async function setParticipantPaymentFn(
     payload.registrationId,
     dependencies,
   );
+  if (payload.input.transportOnBusStatus !== undefined) {
+    await assertNotMarkedNotComing(payload.registrationId, dependencies);
+  }
   return dependencies.participantPaymentRepository.upsertState({
     eventId: payload.eventId,
     registrationId: payload.registrationId,

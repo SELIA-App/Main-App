@@ -1,0 +1,1 @@
+ALTER TABLE "participant_logistics" ADD COLUMN "logistics_call_status" "call_status" DEFAULT 'not_called' NOT NULL;
