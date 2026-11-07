@@ -107,7 +107,7 @@ Whether staff have reached a participant by phone before the event: not called, 
 _Avoid_: Phone contact, „Телефонна връзка“, „Прозвъняване“
 
 **Not coming**:
-Staff knowing that a participant will not attend the event. One fact for every module: marked on the coach, at the desks or at the Registry, it shows everywhere. It is not a cancellation: the participant keeps their place in the travel group, room and coach until that is settled. On the coach only a Substitution can be recorded for them until the mark is undone. In the UI: „Няма да дойде“.
+Staff knowing that a participant will not attend the event. One fact for every module: marked on the coach, at the desks or at the Registry, it shows everywhere. It is not a cancellation: the participant keeps their place in the travel group, room and coach until that is settled. On the coach only a Substitution can be recorded for them until the mark is undone. In Scoring their work can be neither turned in nor scored until then; what was already recorded stays. Recording their Arrival undoes the mark. In the UI: „Няма да дойде“.
 _Avoid_: Cancelled, absent, no-show
 
 **Substitution**:

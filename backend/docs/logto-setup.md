@@ -185,7 +185,11 @@ caller's set refuses the request with 403. „Няма да дойде“ is one
 the desks (`…/attendance-intent`), the Registry (`…/arrival`) and the coach
 (`POST …/not-coming`, `logistics:admin|boarding`); the call status is not
 shared: the desks' is `…/call-status`, Logistics' own is
-`…/logistics-call-status` (`logistics:admin|boarding`).
+`…/logistics-call-status` (`logistics:admin|boarding`). While „Няма да дойде“
+is set, turn-in (`PATCH /registrations/:id/turn-in`,
+`POST …/scoring/turn-in`) and every score write (`…/scores`,
+`…/scores/finish`, `…/my-scores`, `…/scores/jurors/:jurySubject`) are refused
+with 409, whatever the scoring permission.
 
 See `docs/accommodation-phase0.md` for the reasoning and the open questions.
 

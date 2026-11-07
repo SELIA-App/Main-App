@@ -34,3 +34,12 @@ fields stay free.
   „Обаждане (настаняване)“, „Обаждане (логистика)“.
 - An escort's list carries `willAttend` in the Travel field group as well,
   because escorts do not get the Accommodation group.
+
+## Update — 2026-11-07
+
+Scoring honours the same fact. While someone is marked Not coming, the server
+refuses turning in their work and every score write for them (409), with any
+scoring permission; what was already recorded stays and can be read. The
+scoring board and the turn-in desk show them grey at the bottom with
+„Няма да дойде“ instead of „Не е пристигнал“. Recording their Arrival undoes
+the mark, so someone who came after all is unlocked at the Registry.

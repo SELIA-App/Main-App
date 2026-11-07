@@ -562,7 +562,12 @@ the still-open questions are in
   boarding at once). While it is set the coach's own writes are refused with
   409 — boarding, Logistics' call status and transport paid on the bus — so
   only a substitution can be recorded for them there; the desks' fields stay
-  free.
+  free. Scoring is locked too: turn-in (`setRegistrationTurnedInFn`,
+  `markTurnedInByJuryFn`) and every score write (`submitScoresFn`,
+  `finishScoresFn`, `correctMyScoresFn`, `correctJurorScoresFn`) throw
+  `NotComingLockedError` (409); scores already recorded stay and can still be
+  read. The board's rows and the Turn-in group carry `willAttend`, and both
+  screens show such a participant grey at the bottom with „Няма да дойде“.
 
 `participation_role` includes `driver` ("Шофьор на групата", migration `0012`).
 A driver is a member of the school's travel group but is **not** an
@@ -622,7 +627,7 @@ scoring module above) run mostly on phones over a poor connection, so after load
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
-`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
+`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`, `willAttend`;
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
 `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
