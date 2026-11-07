@@ -403,7 +403,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
    Cannot be deleted or removed from a category template if scores exist
    (`CriterionHasScoresError`). The maximum score (`maxPoints`) cannot be
-   altered once scores have been recorded by jury or external systems.
+   altered once scores have been recorded by jury or external systems. A jury
+   value (a juror's own or an organizer's correction) is 0…`maxPoints` with at
+   most one decimal (`app/scoring/pointsPrecision.ts`); the category's stored
+   `pointStep` no longer bounds it and is not shown in Настройка.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.

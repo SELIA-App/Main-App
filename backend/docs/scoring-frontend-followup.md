@@ -20,7 +20,7 @@ scoring config, and results with CSV export. This doc is the map of what exists 
 | **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run. Kept current by polling `…/scoring-board/changes` every 10 s: changed rows highlighted, „Активност на живо“ feed (`ScoringActivityFeed`); „Разширен изглед“ (`?expanded=true`) gives the table the whole workspace | `manage:events` |
 | **Work submission** | `/scoring/:eventSlug/turn-in` → `TurnInPage` (the event from the shared picker): only registrations with a category, a tab per category plus „Всички“ (a „Категория“ dropdown on a phone), search, subcategory filter, chips „Непредадени“ / „Предадени“ / „Предали, без пристигане“; a table on a computer, one card per participant with a full-width toggle on a phone | `manage:turn-in` (independent of `manage:scores`) |
 | **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
-| **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
+| **Scoring config** (maxExaminers/topN; the stored pointStep no longer bounds scores — jury values take at most one decimal + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
 | **Results / ranking + CSV** | `/admin/events/$slug/results` → `ResultsPage` | `read:scores` |
 
 ### Backend endpoints these consume

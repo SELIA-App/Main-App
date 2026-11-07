@@ -34,6 +34,7 @@ import {
   type ScoringWindowState,
 } from "./scoringWindow";
 import { splitByPhaseLock } from "./phaseLock";
+import { hasAtMostOneDecimal, oneDecimalMessage } from "./pointsPrecision";
 import { getTopNQualification } from "./topNQualification";
 
 interface Deps {
@@ -833,21 +834,6 @@ export async function correctJurorScoresFn(
     ),
     subcategoryId,
   );
-  const config =
-    (await deps.eventScoringConfigRepository.findScope(
-      registration.eventId,
-      registration.categoryId,
-      subcategoryId,
-    )) ??
-    (subcategoryId
-      ? await deps.eventScoringConfigRepository.findScope(
-          registration.eventId,
-          registration.categoryId,
-          null,
-        )
-      : null);
-  const pointStep = config?.pointStep ?? 0.5;
-
   const existing = new Map(
     (await deps.scoreRepository.listByRegistration(registration.id))
       .filter((s) => s.jurySubject === payload.jurySubject && s.source === "jury")
@@ -871,13 +857,8 @@ export async function correctJurorScoresFn(
         `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
       );
     }
-    if (pointStep > 0) {
-      const steps = item.value / pointStep;
-      if (Math.abs(steps - Math.round(steps)) >= 1e-9) {
-        throw new ScoreValidationError(
-          `Оценката за „${criterion.name}“ трябва да е кратна на ${pointStep}`,
-        );
-      }
+    if (!hasAtMostOneDecimal(item.value)) {
+      throw new ScoreValidationError(oneDecimalMessage(criterion.name));
     }
   }
 

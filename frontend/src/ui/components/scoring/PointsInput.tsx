@@ -1,44 +1,57 @@
 import { Input } from "@/ui/components/ui/input";
-import { clampPoints, snapPoints } from "@/ui/lib/scoringBoard";
+import { cn } from "@/lib/utils";
 
 /**
- * A criterion's points: only 0…`max`, on the `step` grid. A value typed
- * beyond either end becomes that end at once; leaving the field puts it on
- * the grid with one decimal. Signs and exponents cannot be typed.
+ * A criterion's points, 0…`max` with at most one decimal. What is typed stays as typed; a value that cannot be
+ * saved is shown in red with `error`, the reason, under the field.
  */
 export function PointsInput({
   max,
-  step,
   value,
   onChange,
+  error,
   className,
   ...props
 }: {
   max: number;
-  step: number;
   value: string;
   onChange: (value: string) => void;
+  /** Why the value cannot be saved; null when it can. */
+  error?: string | null;
   className?: string;
   id?: string;
   disabled?: boolean;
   placeholder?: string;
   "aria-label"?: string;
 }) {
+  const errorId = props.id ? `${props.id}-error` : undefined;
   return (
     <Input
       {...props}
       type="number"
       inputMode="decimal"
-      className={className}
+      className={cn(error && "text-destructive", className)}
       min={0}
       max={max}
-      step={step}
+      step={0.1}
       value={value}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+      // An exponent or a plus sign would leave the field silently empty.
       onKeyDown={(e) => {
-        if (["e", "E", "+", "-"].includes(e.key)) e.preventDefault();
+        if (["e", "E", "+"].includes(e.key)) e.preventDefault();
       }}
-      onChange={(e) => onChange(clampPoints(e.target.value, max))}
-      onBlur={(e) => onChange(snapPoints(e.target.value, max, step))}
+      onChange={(e) => onChange(e.target.value)}
     />
+  );
+}
+
+/** The reason under a points field, linked to it by `aria-describedby`. */
+export function PointsError({ id, error }: { id: string; error: string | null }) {
+  if (!error) return null;
+  return (
+    <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+      {error}
+    </p>
   );
 }

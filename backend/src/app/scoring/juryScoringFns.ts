@@ -16,6 +16,7 @@ import {
 import { splitByPhaseLock } from "./phaseLock";
 import { assertScoringWindowOpen } from "./scoringWindow";
 import { getTopNQualification } from "./topNQualification";
+import { hasAtMostOneDecimal, oneDecimalMessage } from "./pointsPrecision";
 
 // --- Errors ------------------------------------------------------------------
 
@@ -130,12 +131,6 @@ interface Scope {
 }
 
 /** Value lands on the point-step grid (tolerant of float noise). */
-function onGrid(value: number, step: number): boolean {
-  if (step <= 0) return true;
-  const q = value / step;
-  return Math.abs(q - Math.round(q)) < 1e-9;
-}
-
 /**
  * Resolves the jury criteria + settings for a registration. Subcategory criteria
  * take precedence over category criteria; config falls back category-level.
@@ -262,10 +257,8 @@ function assertItemsValid(items: ScoreSubmitItem[], scope: Scope): void {
         `Оценката за „${criterion.name}“ трябва да е между 0 и ${criterion.maxPoints}`,
       );
     }
-    if (!onGrid(item.value, scope.pointStep)) {
-      throw new ScoreValidationError(
-        `Оценката за „${criterion.name}“ трябва да е кратна на ${scope.pointStep}`,
-      );
+    if (!hasAtMostOneDecimal(item.value)) {
+      throw new ScoreValidationError(oneDecimalMessage(criterion.name));
     }
   }
 }

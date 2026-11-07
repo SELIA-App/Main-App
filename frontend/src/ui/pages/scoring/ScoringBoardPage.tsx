@@ -309,7 +309,6 @@ export function ScoringBoardPage() {
                   criteria: board.data!.criteria.filter((c) =>
                     participant.criterionIds.includes(c.id),
                   ),
-                  pointStep: participant.pointStep,
                 })
               }
             />

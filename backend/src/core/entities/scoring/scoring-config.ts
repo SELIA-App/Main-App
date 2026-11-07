@@ -2,9 +2,10 @@ import { z } from "zod";
 import { baseEntitySchema } from "../base";
 
 /**
- * Per-(event, category[, subcategory]) scoring settings: how a score is bounded
- * (`pointStep`), how many jury make a result official (`maxExaminers`), and the
- * optional advancement cutoff (`topN`).
+ * Per-(event, category[, subcategory]) scoring settings: how many jury make a
+ * result official (`maxExaminers`) and the optional advancement cutoff
+ * (`topN`). `pointStep` is still stored but no longer bounds a score: jury
+ * values take any one decimal (`app/scoring/pointsPrecision.ts`).
  */
 export const eventScoringConfigDataSchema = z.object({
   eventId: z.uuid(),

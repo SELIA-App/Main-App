@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  clampPoints,
   formatPoints,
   headerLines,
-  juryPointStep,
-  snapPoints,
+  pointsError,
   mergeActivity,
   mergeBoardChanges,
   participantLabel,
@@ -159,15 +157,13 @@ test("an admin's 'only unscored' keeps who the jury has not yet fully scored", (
   );
 });
 
-test("points stay within 0…max, on the grid, shown with one decimal", () => {
-  assert.equal(clampPoints("13", 12), "12.0");
-  assert.equal(clampPoints("7.5", 12), "7.5");
-  assert.equal(clampPoints("", 12), "");
-  assert.equal(snapPoints("7.3", 12, 0.5), "7.5");
-  assert.equal(snapPoints("7.2", 12, 0.5), "7.0");
-  assert.equal(snapPoints("11.9", 12, 1), "12.0");
-  assert.equal(juryPointStep(0.25), 0.5);
-  assert.equal(juryPointStep(1), 1);
+test("an invalid points value says why; the value itself is left as typed", () => {
+  assert.equal(pointsError("", 12), null);
+  assert.equal(pointsError("7.3", 12), null);
+  assert.equal(pointsError("12", 12), null);
+  assert.equal(pointsError("13", 12), "Най-много 12 точки за този критерий.");
+  assert.equal(pointsError("-1", 12), "Точките не могат да са по-малко от 0.");
+  assert.equal(pointsError("7.25", 12), "Най-много един знак след запетаята, например 7,3.");
   assert.equal(formatPoints(7), "7,0");
   assert.equal(formatPoints(7.25), "7,3");
   assert.equal(formatPoints(null), "—");

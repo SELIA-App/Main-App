@@ -20,11 +20,11 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { PhaseLockInfo } from "@/ui/components/scoring/PhaseLockInfo";
-import { PointsInput } from "@/ui/components/scoring/PointsInput";
+import { PointsError, PointsInput } from "@/ui/components/scoring/PointsInput";
 import {
   formatPoints,
-  juryPointStep,
   phaseLockReason,
+  pointsError,
 } from "@/ui/lib/scoringBoard";
 
 interface ScoreParticipantSheetProps {
@@ -107,7 +107,15 @@ export function ScoreParticipantSheet({
 
   const data = context.data;
   const readOnly = data?.finishedByMe ?? false;
-  const step = juryPointStep(data?.pointStep ?? 0.5);
+  // The first field that cannot be saved: nothing is saved and the other
+  // fields wait until it is fixed.
+  const errors = new Map(
+    (data?.criteria ?? []).flatMap((c) => {
+      const error = pointsError(values[c.id] ?? "", c.maxPoints);
+      return error ? [[c.id, error] as const] : [];
+    }),
+  );
+  const invalidId = errors.keys().next().value ?? null;
 
   const total = useMemo(
     () => Object.values(values).reduce((sum, v) => sum + (Number(v) || 0), 0),
@@ -123,6 +131,14 @@ export function ScoreParticipantSheet({
   /** Changed values that are valid to save (in range, on the point-step grid). */
   const dirtyInputs = useCallback((): ScoreInput[] => {
     if (!data) return [];
+    // Nothing is saved while any field is invalid.
+    if (
+      data.criteria.some((c) =>
+        pointsError(values[c.id] ?? "", c.maxPoints),
+      )
+    ) {
+      return [];
+    }
     return data.criteria.flatMap((c) => {
       const raw = values[c.id] ?? "";
       const value = Number(raw);
@@ -131,13 +147,9 @@ export function ScoreParticipantSheet({
       const saved = savedRef.current[c.id];
       if (saved !== undefined && Number(saved) === value) return [];
       if (value < 0 || value > c.maxPoints) return [];
-      const steps = value / step;
-      if (step > 0 && Math.abs(steps - Math.round(steps)) > 1e-9) {
-        return [];
-      }
       return [{ criterionId: c.id, value }];
     });
-  }, [data, values, step]);
+  }, [data, values]);
 
   // `mutate` is stable across renders, unlike the mutation result object, so
   // depending on it keeps the auto-save timer from resetting on every render.
@@ -260,10 +272,8 @@ export function ScoreParticipantSheet({
                 </p>
               )}
               {data.criteria.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-4"
-                >
+                <div key={c.id} className="space-y-1">
+                <div className="flex items-center justify-between gap-4">
                   <Label htmlFor={`crit-${c.id}`} className="flex-1">
                     {c.name}
                   </Label>
@@ -273,8 +283,12 @@ export function ScoreParticipantSheet({
                       id={`crit-${c.id}`}
                       className="w-20 tabular-nums"
                       max={c.maxPoints}
-                      step={step}
-                      disabled={!editable || pending}
+                      disabled={
+                        !editable ||
+                        pending ||
+                        (invalidId !== null && invalidId !== c.id)
+                      }
+                      error={errors.get(c.id) ?? null}
                       value={values[c.id] ?? ""}
                       onChange={(value) =>
                         setValues((prev) => ({ ...prev, [c.id]: value }))
@@ -284,6 +298,8 @@ export function ScoreParticipantSheet({
                       / {c.maxPoints}
                     </span>
                   </span>
+                </div>
+                <PointsError id={`crit-${c.id}`} error={errors.get(c.id) ?? null} />
                 </div>
               ))}
 
@@ -328,15 +344,17 @@ export function ScoreParticipantSheet({
         <SheetFooter>
           {data && !readOnly && data.criteria.length > 0 && (
             <p
-              className={`text-xs ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              className={`text-xs ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
               aria-live="polite"
             >
-              {status.kind === "saving" && "Чернова: запазва се…"}
-              {status.kind === "saved" &&
+              {invalidId !== null &&
+                "Черновата не се запазва, докато има невалидна стойност."}
+              {invalidId === null && status.kind === "saving" && "Чернова: запазва се…"}
+              {invalidId === null && status.kind === "saved" &&
                 `Чернова: запазено в ${timeFormat.format(status.at)}`}
-              {status.kind === "error" &&
+              {invalidId === null && status.kind === "error" &&
                 `Черновата не е запазена: ${status.message}`}
-              {status.kind === "idle" &&
+              {invalidId === null && status.kind === "idle" &&
                 "Черновата се запазва автоматично."}
             </p>
           )}
@@ -348,7 +366,10 @@ export function ScoreParticipantSheet({
             Затвори
           </Button>
           {data && !readOnly && data.criteria.length > 0 && (
-            <Button onClick={handleFinish} disabled={pending || submit.isPending}>
+            <Button
+              onClick={handleFinish}
+              disabled={pending || submit.isPending || invalidId !== null}
+            >
               Приключи оценяването
             </Button>
           )}
@@ -358,7 +379,7 @@ export function ScoreParticipantSheet({
             </Button>
           )}
           {correcting && (
-            <Button onClick={handleCorrect} disabled={pending}>
+            <Button onClick={handleCorrect} disabled={pending || invalidId !== null}>
               Запази корекцията
             </Button>
           )}

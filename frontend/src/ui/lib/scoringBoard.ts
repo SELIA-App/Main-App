@@ -230,27 +230,21 @@ export const formatPoints = (value: number | null | undefined) =>
       });
 
 /**
- * The step a juror enters points in: halves, or the event's coarser step
- * (Настройка) when it has one, so the server accepts every value offered.
+ * Why a typed value cannot be saved, or null when it can (an empty field is
+ * not an error: there is just nothing to save yet).
  */
-export const juryPointStep = (pointStep: number) =>
-  pointStep >= 0.5 ? pointStep : 0.5;
-
-/** A typed value kept within 0…`max`: beyond either end it becomes that end. */
-export function clampPoints(raw: string, max: number): string {
-  if (raw.trim() === "") return raw;
+export function pointsError(raw: string, max: number): string | null {
+  if (raw.trim() === "") return null;
   const value = Number(raw);
-  if (!Number.isFinite(value)) return "";
-  if (value > max) return max.toFixed(1);
-  if (value < 0) return "0.0";
-  return raw;
+  if (!Number.isFinite(value)) return "Въведете число.";
+  if (value < 0) return "Точките не могат да са по-малко от 0.";
+  if (value > max) return `Най-много ${formatPlain(max)} точки за този критерий.`;
+  const tenths = value * 10;
+  if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {
+    return "Най-много един знак след запетаята, например 7,3.";
+  }
+  return null;
 }
 
-/** A value put on the step grid within 0…`max`, with one decimal („7.5“). */
-export function snapPoints(raw: string, max: number, step: number): string {
-  if (raw.trim() === "") return raw;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return "";
-  const snapped = step > 0 ? Math.round(value / step) * step : value;
-  return Math.min(max, Math.max(0, snapped)).toFixed(1);
-}
+const formatPlain = (value: number) =>
+  value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });

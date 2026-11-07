@@ -4,7 +4,8 @@ import { useCorrectJurorScores } from "@/application/scoring";
 import type { ScoreInput, ScoringBoardJuror } from "@/core/entities";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { PointsInput } from "./PointsInput";
+import { pointsError } from "@/ui/lib/scoringBoard";
+import { PointsError, PointsInput } from "./PointsInput";
 import { Label } from "@/ui/components/ui/label";
 import {
   Sheet,
@@ -24,7 +25,6 @@ export interface JurorCorrectionTarget {
   juror: ScoringBoardJuror;
   jurorName: string;
   criteria: { id: string; name: string; maxPoints: number }[];
-  pointStep: number;
 }
 
 /**
@@ -49,6 +49,15 @@ export function CorrectJurorScoresSheet({
       ),
     );
   }, [target]);
+
+  const errors = new Map(
+    (target?.criteria ?? []).flatMap((c) => {
+      const error = pointsError(values[c.id] ?? "", c.maxPoints);
+      return error ? [[c.id, error] as const] : [];
+    }),
+  );
+  // While one field is invalid the others wait and nothing is saved.
+  const invalidId = errors.keys().next().value ?? null;
 
   const changed = (): ScoreInput[] =>
     (target?.criteria ?? []).flatMap((c) => {
@@ -105,7 +114,8 @@ export function CorrectJurorScoresSheet({
           {target?.criteria.map((c) => {
             const hasScore = target.juror.scores[c.id] !== undefined;
             return (
-              <div key={c.id} className="flex items-center justify-between gap-4">
+              <div key={c.id} className="space-y-1">
+              <div className="flex items-center justify-between gap-4">
                 <Label htmlFor={`fix-${c.id}`} className="flex-1">
                   {c.name}
                   <span className="ml-1 text-muted-foreground">
@@ -116,14 +126,20 @@ export function CorrectJurorScoresSheet({
                   id={`fix-${c.id}`}
                   className="w-24 tabular-nums"
                   max={c.maxPoints}
-                  step={target.pointStep}
-                  disabled={!hasScore || correct.isPending}
+                  disabled={
+                    !hasScore ||
+                    correct.isPending ||
+                    (invalidId !== null && invalidId !== c.id)
+                  }
                   placeholder="—"
+                  error={errors.get(c.id) ?? null}
                   value={values[c.id] ?? ""}
                   onChange={(value) =>
                     setValues((prev) => ({ ...prev, [c.id]: value }))
                   }
                 />
+              </div>
+              <PointsError id={`fix-${c.id}`} error={errors.get(c.id) ?? null} />
               </div>
             );
           })}
@@ -145,7 +161,10 @@ export function CorrectJurorScoresSheet({
           >
             Отказ
           </Button>
-          <Button onClick={handleSave} disabled={correct.isPending}>
+          <Button
+            onClick={handleSave}
+            disabled={correct.isPending || invalidId !== null}
+          >
             Запази корекцията
           </Button>
         </SheetFooter>
