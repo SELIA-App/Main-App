@@ -164,6 +164,7 @@ export async function listParticipantsFn(
         hotel: view?.hotel ?? null,
         bus: view?.bus ?? null,
         boardedAt: view?.logistics.boardedAt ?? null,
+        willAttend: view?.logistics.willAttend ?? true,
         logisticsCallStatus: view?.logistics.logisticsCallStatus ?? "not_called",
         transportAdvanceStatus: view?.payment.transportAdvanceStatus ?? null,
         transportOnBusStatus: view?.payment.transportOnBusStatus ?? null,

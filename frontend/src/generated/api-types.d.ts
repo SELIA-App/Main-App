@@ -4866,6 +4866,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             name: string;
                         } | null;
                         boardedAt: string | null;
+                        willAttend: boolean;
                         logisticsCallStatus: "not_called" | "call_again" | "called";
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
@@ -5012,6 +5013,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             name: string;
                         } | null;
                         boardedAt: string | null;
+                        willAttend: boolean;
                         logisticsCallStatus: "not_called" | "call_again" | "called";
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
