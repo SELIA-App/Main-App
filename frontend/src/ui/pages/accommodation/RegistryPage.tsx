@@ -36,6 +36,7 @@ import {
 import {
   canAddParticipant,
   canEditRegistrations,
+  canExportRegistry,
   canManageArrivals,
   canSubstituteAtRegistry,
   canSubstituteParticipant,
@@ -114,8 +115,10 @@ const bgCollator = new Intl.Collator("bg");
  * `Регистратура` — the arrivals desk (`accommodation:arrivals`, and the
  * accommodation admin). The legacy layout: one compact responsive table
  * grouped by travel group, leaders first, with the arrival status as an inline
- * select per row. "Добави участник" registers someone on the spot; a student
- * without parent details is marked "Недовършена регистрация" and opens the
+ * select per row. "Добави участник" registers someone on the spot and
+ * "Експорт на регистратура" downloads the list, both for the accommodation
+ * admin only (the desk itself substitutes instead); a student without parent
+ * details is marked "Недовършена регистрация" and opens the
  * short parent-details view.
  */
 export function RegistryPage() {
@@ -326,52 +329,54 @@ export function RegistryPage() {
               </Link>
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              downloadCsv(
-                "registry.csv",
-                toCsv(
-                  [
-                    "ID",
-                    "ИМЕНА",
-                    "РОЛЯ",
-                    "ГРУПА",
-                    "УЧИЛИЩЕ",
-                    "КЛАС",
-                    "ГРАД",
-                    "ТЕЛЕФОН",
-                    "КАТЕГОРИЯ",
-                    "НАСТАНЯВАНЕ",
-                    "АВТОБУС",
-                    "СТАТУС",
-                  ],
-                  rows.map((r) => [
-                    r.registration.code,
-                    r.participant?.name ?? "",
-                    PARTICIPATION_ROLE_LABELS[r.registration.participationRole] ?? "",
-                    r.travelGroup?.name ?? "",
-                    r.school?.name ?? "",
-                    r.registration.grade ? String(r.registration.grade) : "",
-                    r.school?.settlement ?? "",
-                    r.participant?.phone ?? "",
-                    r.registration.categoryId
-                      ? (categoryName.get(r.registration.categoryId) ?? "")
-                      : "",
-                    r.registration.accommodationType
-                      ? placementLabel(r.registration.accommodationType, r.hotel)
-                      : "",
-                    r.bus?.name ?? "",
-                    ARRIVAL_STATUS_LABELS[r.logistics.status] ?? r.logistics.status,
-                  ]),
-                ),
-              )
-            }
-          >
-            Експорт на регистратура
-          </Button>
+          {canExportRegistry(me.data) ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                downloadCsv(
+                  "registry.csv",
+                  toCsv(
+                    [
+                      "ID",
+                      "ИМЕНА",
+                      "РОЛЯ",
+                      "ГРУПА",
+                      "УЧИЛИЩЕ",
+                      "КЛАС",
+                      "ГРАД",
+                      "ТЕЛЕФОН",
+                      "КАТЕГОРИЯ",
+                      "НАСТАНЯВАНЕ",
+                      "АВТОБУС",
+                      "СТАТУС",
+                    ],
+                    rows.map((r) => [
+                      r.registration.code,
+                      r.participant?.name ?? "",
+                      PARTICIPATION_ROLE_LABELS[r.registration.participationRole] ?? "",
+                      r.travelGroup?.name ?? "",
+                      r.school?.name ?? "",
+                      r.registration.grade ? String(r.registration.grade) : "",
+                      r.school?.settlement ?? "",
+                      r.participant?.phone ?? "",
+                      r.registration.categoryId
+                        ? (categoryName.get(r.registration.categoryId) ?? "")
+                        : "",
+                      r.registration.accommodationType
+                        ? placementLabel(r.registration.accommodationType, r.hotel)
+                        : "",
+                      r.bus?.name ?? "",
+                      ARRIVAL_STATUS_LABELS[r.logistics.status] ?? r.logistics.status,
+                    ]),
+                  ),
+                )
+              }
+            >
+              Експорт на регистратура
+            </Button>
+          ) : null}
         </div>
       </div>
 

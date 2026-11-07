@@ -134,12 +134,11 @@ const patch = (app: Hono<AppEnv>, path: string, body: unknown) =>
   });
 
 describe("POST /events/:eventId/participants", () => {
-  test("creates the account and a confirmed registration for each desk", async () => {
+  test("creates the account and a confirmed registration for the admins and reception", async () => {
     for (const scope of [
       "events:admin",
       "accommodation:admin",
       "accommodation:rooms",
-      "accommodation:arrivals",
     ]) {
       const { app, calls } = setup([scope]);
       const response = await post(app, teacherBody);
@@ -158,7 +157,14 @@ describe("POST /events/:eventId/participants", () => {
     expect(calls.created).toEqual([]);
   });
 
-  test("marking arrived is for the arrivals desk and the accommodation admin only", async () => {
+  test("refuses the Registry desk, which only substitutes", async () => {
+    const { app, calls } = setup(["accommodation:arrivals"]);
+    expect((await post(app, { ...teacherBody, markArrived: true })).status).toBe(403);
+    expect(calls.createdAccounts).toEqual([]);
+    expect(calls.created).toEqual([]);
+  });
+
+  test("marking arrived is for the accommodation admin only", async () => {
     for (const scope of ["events:admin", "accommodation:rooms"]) {
       const { app, calls } = setup([scope]);
       const response = await post(app, { ...teacherBody, markArrived: true });
@@ -166,7 +172,7 @@ describe("POST /events/:eventId/participants", () => {
       expect(calls.createdAccounts).toEqual([]);
       expect(calls.created).toEqual([]);
     }
-    for (const scope of ["accommodation:arrivals", "accommodation:admin"]) {
+    for (const scope of ["accommodation:admin"]) {
       const { app, calls } = setup([scope]);
       const response = await post(app, { ...teacherBody, markArrived: true });
       expect(response.status).toBe(201);
@@ -296,8 +302,8 @@ describe("PATCH /registrations/:id/status", () => {
 });
 
 describe("POST /events/:eventId/participants/lookup", () => {
-  test("is open to the desks and returns the profile only", async () => {
-    const { app } = setup(["accommodation:arrivals"], {
+  test("is open to whoever adds participants and returns the profile only", async () => {
+    const { app } = setup(["accommodation:rooms"], {
       id: "u1",
       email: "a@b.bg",
       phone: "359888",
@@ -310,15 +316,17 @@ describe("POST /events/:eventId/participants/lookup", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ found: true, subject: "u1" });
-    const denied = setup(["scoring:jury"]);
-    expect(
-      (
-        await denied.app.request(`/events/${EVENT_ID}/participants/lookup`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: "a@b.bg" }),
-        })
-      ).status,
-    ).toBe(403);
+    for (const scope of ["scoring:jury", "accommodation:arrivals"]) {
+      const denied = setup([scope]);
+      expect(
+        (
+          await denied.app.request(`/events/${EVENT_ID}/participants/lookup`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email: "a@b.bg" }),
+          })
+        ).status,
+      ).toBe(403);
+    }
   });
 });
