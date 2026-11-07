@@ -2,6 +2,7 @@ import type {
   CreateJuryAssignmentBody,
   JuryAssignment,
   JuryAssignmentRepository,
+  ParticipantDirectory,
 } from "../../core";
 
 interface Deps {
@@ -13,6 +14,56 @@ export function listJuryAssignmentsFn(
   { juryAssignmentRepository }: Deps,
 ): Promise<JuryAssignment[]> {
   return juryAssignmentRepository.listByEvent(payload.eventId);
+}
+
+/** Who an assignment names, and whether they still hold the juror's permission. */
+export interface AssignedJuror {
+  subject: string;
+  name: string | null;
+  email: string | null;
+  username: string | null;
+  /** Their role grants `scoring:jury`; without it they cannot score. */
+  isJuror: boolean;
+}
+
+/**
+ * Everyone the event's assignments name, with their name from the directory
+ * and whether their role still grants `scoring:jury` (an account whose role
+ * was taken away is not among the judges, but its assignments stay).
+ */
+export async function listAssignedJurorsFn(
+  assignments: JuryAssignment[],
+  deps: {
+    participantDirectory: Pick<
+      ParticipantDirectory,
+      "listByScope" | "ensureAllIds" | "findById"
+    >;
+  },
+): Promise<AssignedJuror[]> {
+  const subjects = [...new Set(assignments.map((a) => a.jurySubject))];
+  if (subjects.length === 0) return [];
+  const judges = new Map(
+    (await deps.participantDirectory.listByScope("scoring:jury")).map((u) => [
+      u.id,
+      u,
+    ]),
+  );
+  const others = subjects.filter((subject) => !judges.has(subject));
+  if (others.length > 0) await deps.participantDirectory.ensureAllIds(others);
+  return Promise.all(
+    subjects.map(async (subject) => {
+      const profile =
+        judges.get(subject) ??
+        (await deps.participantDirectory.findById(subject).catch(() => null));
+      return {
+        subject,
+        name: profile?.name ?? null,
+        email: profile?.email ?? null,
+        username: profile?.username ?? null,
+        isJuror: judges.has(subject),
+      };
+    }),
+  );
 }
 
 /**

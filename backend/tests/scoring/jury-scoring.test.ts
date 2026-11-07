@@ -293,14 +293,22 @@ describe("jury scoring", () => {
     ).rejects.toBeInstanceOf(ScoreValidationError);
   });
 
-  test("rejects a value off the point-step grid", async () => {
+  test("takes one decimal whatever the point step, but not two", async () => {
     const { deps } = makeDeps({ assignments: assign("j1") });
+    await submitScoresFn(
+      {
+        registrationId: "r1",
+        jurySubject: "j1",
+        items: [{ criterionId: "c1", value: 0.3 }],
+      },
+      deps,
+    );
     await expect(
       submitScoresFn(
         {
           registrationId: "r1",
           jurySubject: "j1",
-          items: [{ criterionId: "c1", value: 0.3 }],
+          items: [{ criterionId: "c1", value: 0.25 }],
         },
         deps,
       ),

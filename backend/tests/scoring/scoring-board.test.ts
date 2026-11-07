@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   correctJurorScoresFn,
+  getScoringBoardChangesFn,
   getScoringBoardFn,
   getScoringOverviewFn,
   markTurnedInByJuryFn,
@@ -10,6 +11,7 @@ import {
   ScoringAccessError,
 } from "../../src/app/scoring/juryScoringFns";
 import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
+import { createInMemoryScoringActivityLog } from "../../src/infrastructure/cache/scoring-activity-log";
 import type {
   Category,
   Criterion,
@@ -416,6 +418,23 @@ describe("getScoringBoardFn", () => {
   });
 });
 
+describe("getScoringBoardFn without the juror's permission", () => {
+  test("an admin with an assignment but no juror's permission only watches", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1")],
+      assignments: [assignment("boss")],
+    });
+    const board = await getScoringBoardFn(
+      { eventId: "e1", categoryId: "cat", subcategoryId: null },
+      { ...admin, isJuror: false },
+      deps,
+    );
+    expect(board.canScore).toBe(false);
+    expect(board.participants[0]!.myState).toBeNull();
+    expect(board.jurorRoleMissing).toBe(true);
+  });
+});
+
 describe("markTurnedInByJuryFn", () => {
   test("marks the work turned in, once", async () => {
     const { deps, registrations } = makeDeps({
@@ -506,5 +525,108 @@ describe("correctJurorScoresFn", () => {
         deps,
       ),
     ).rejects.toBeInstanceOf(ScoreValidationError);
+  });
+});
+
+describe("getScoringBoardChangesFn", () => {
+  const scope = { eventId: "e1", categoryId: "cat", subcategoryId: null };
+  const OLD = new Date("2026-11-14T09:00:00Z");
+  const RECENT = new Date("2026-11-14T09:59:55Z");
+  const SINCE = new Date("2026-11-14T09:59:58Z");
+  const stamped = <T extends object>(row: T, updatedAt: Date) =>
+    ({ ...row, updatedAt }) as T;
+
+  const setup = () => {
+    const log = createInMemoryScoringActivityLog(() => RECENT.getTime());
+    const { deps } = makeDeps({
+      registrations: [
+        stamped(registration("r1"), OLD),
+        stamped(registration("r2"), OLD),
+        stamped(registration("r3", { status: "cancelled_by_admin" }), RECENT),
+      ],
+      assignments: [assignment("j1"), assignment("j2")],
+      scores: [
+        stamped(score("j1", "r1", "c1", 4), OLD),
+        stamped(score("j2", "r2", "c1", 6, false), RECENT),
+      ],
+    });
+    return {
+      log,
+      deps: { ...(deps as object), scoringActivityLog: log } as never,
+    };
+  };
+
+  test("the first poll brings every listed row, without activity", async () => {
+    const { deps, log } = setup();
+    log.scoringChanged({ registrationId: "r2", kind: "draft", actorSubject: "j2" });
+    const result = await getScoringBoardChangesFn(scope, admin, deps);
+    expect(result.cursor).toEqual(NOW);
+    expect(result.changes.map((p) => p.registrationId)).toEqual(["r1", "r2"]);
+    expect(result.activity).toEqual([]);
+  });
+
+  test("later polls bring only the rows changed since, as the board lists them", async () => {
+    const { deps } = setup();
+    const result = await getScoringBoardChangesFn(
+      { ...scope, since: SINCE },
+      juror,
+      deps,
+    );
+    // Another juror's draft on r2 changed its stamp; the row is the juror's own view.
+    expect(result.changes.map((p) => p.registrationId)).toEqual(["r2"]);
+    expect(result.changes[0]!.myScores).toEqual({});
+    expect(result.removed).toEqual(["r3"]);
+    expect(result.activity).toEqual([]);
+  });
+
+  test("organizers get who changed what on the listed participants", async () => {
+    const { deps, log } = setup();
+    log.scoringChanged({ registrationId: "r2", kind: "draft", actorSubject: "j2" });
+    log.scoringChanged({
+      registrationId: "r1",
+      kind: "corrected",
+      actorSubject: "boss",
+      jurySubject: "j1",
+    });
+    log.scoringChanged({ registrationId: "elsewhere", kind: "finished", actorSubject: "j9" });
+    const result = await getScoringBoardChangesFn(
+      { ...scope, since: SINCE },
+      admin,
+      deps,
+    );
+    expect(
+      result.activity.map(({ id, code, kind, actorName, juryName }) => ({
+        id,
+        code,
+        kind,
+        actorName,
+        juryName,
+      })),
+    ).toEqual([
+      { id: 1, code: "102", kind: "draft", actorName: "Name of j2", juryName: null },
+      { id: 2, code: "101", kind: "corrected", actorName: "Name of boss", juryName: "Name of j1" },
+    ]);
+  });
+
+  test("refuses a juror outside the scope", async () => {
+    const { deps } = setup();
+    await expect(
+      getScoringBoardChangesFn(scope, { ...juror, subject: "stranger" }, deps),
+    ).rejects.toBeInstanceOf(ScoringAccessError);
+  });
+});
+
+describe("createInMemoryScoringActivityLog", () => {
+  test("keeps changes for a few minutes, with growing ids", () => {
+    let now = NOW.getTime();
+    const log = createInMemoryScoringActivityLog(() => now);
+    log.scoringChanged({ registrationId: "r1", kind: "draft", actorSubject: "j1" });
+    now += 60_000;
+    log.scoringChanged({ registrationId: "r2", kind: "finished", actorSubject: "j1" });
+    expect(log.since(new Date(NOW.getTime() + 1)).map((e) => e.id)).toEqual([2]);
+    now += 10 * 60_000;
+    expect(log.since(new Date(0)).map((e) => e.id)).toEqual([2]);
+    now += 60_000;
+    expect(log.since(new Date(0))).toEqual([]);
   });
 });

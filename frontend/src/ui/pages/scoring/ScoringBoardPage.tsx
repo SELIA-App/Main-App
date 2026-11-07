@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -10,8 +11,8 @@ import {
 import {
   useMarkTurnedIn,
   useScoringBoard,
+  useScoringBoardLiveChanges,
   useScoringOverview,
-  useScoringRealtime,
 } from "@/application/scoring";
 import { useJudges } from "@/application/scoringAdmin";
 import type {
@@ -27,6 +28,10 @@ import {
 } from "@/ui/components/scoring/CorrectJurorScoresSheet";
 import { ScoringActivityFeed } from "@/ui/components/scoring/ScoringActivityFeed";
 import { ScoringBoardTable } from "@/ui/components/scoring/ScoringBoardTable";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
+import { Button } from "@/ui/components/ui/button";
+import { PageTitle } from "@/ui/components/ui/typography";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,33 +87,42 @@ export function ScoringBoardPage() {
   const allowed = canViewScoringBoard(me.data);
   const watchesAll = canWatchAllScoring(me.data);
   const overview = useScoringOverview(eventId || undefined, allowed);
-  const realtime = useScoringRealtime(allowed, { organizer: watchesAll });
   const judges = useJudges(isScoringAdmin(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
   const search = useSearch({ strict: false }) as ScoringSearch;
   const navigate = useNavigate();
-  const setSearch = (patch: Partial<ScoringSearch>) =>
+  // Tabs, sort and filters replace the history entry; opening and closing
+  // the expanded view adds one, so Back closes it.
+  const setSearch = (patch: Partial<ScoringSearch>, replace = true) =>
     void navigate({
-      to: "/scoring/$eventSlug",
+      to: "/scoring/$eventSlug/table",
       params: { eventSlug },
-      search: (prev: ScoringSearch) => ({ ...prev, ...patch }),
-      replace: true,
+      search: { ...search, ...patch },
+      replace,
     });
 
   const data = overview.data;
   const scopes = data?.scopes ?? [];
   const selected =
     scopes.find((scope) => scopeKey(scope) === search.scope) ?? scopes[0];
-  const board = useScoringBoard(
+  const boardScope =
     data && selected
       ? {
           eventId: data.event.id,
           categoryId: selected.categoryId,
           subcategoryId: selected.subcategoryId,
         }
-      : undefined,
+      : undefined;
+  const board = useScoringBoard(boardScope);
+  // Others' changes come by polling; each changed row lights up for a moment.
+  const live = useLiveHighlight();
+  const liveChanges = useScoringBoardLiveChanges(
+    boardScope,
+    Boolean(board.data),
+    { onChanged: live.highlight },
   );
+  const expanded = search.expanded === true;
 
   const judgeNames = useMemo(
     () =>
@@ -131,9 +145,6 @@ export function ScoringBoardPage() {
   );
 
   const openScoring = (participant: ScoringBoardParticipant) => {
-    if (participant.myState !== "finished") {
-      realtime.startScoring(participant.registrationId);
-    }
     setCorrectingMine(false);
     setScoring(participant);
   };
@@ -173,20 +184,58 @@ export function ScoringBoardPage() {
   }
 
   const event = data.event;
+  const liveIndicator = board.data ? (
+    <LiveRefreshIndicator status={liveChanges.status} />
+  ) : null;
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        eyebrow={event.shortName}
-        title="Табло"
-        description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
-      />
+    <div className={expanded ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-4"}>
+      {expanded ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2">
+            <PageTitle>Оценяване</PageTitle>
+            {liveIndicator}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {event.shortName} · Текущ етап: {event.currentPhaseName ?? "без етап"}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSearch({ expanded: undefined }, false)}
+            className="ml-auto gap-1.5 font-medium"
+          >
+            <Minimize2 className="size-4" />
+            Затвори разширения изглед
+          </Button>
+        </div>
+      ) : (
+        <PageHeader
+          eyebrow={event.shortName}
+          title="Оценяване"
+          badge={liveIndicator}
+          description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSearch({ expanded: true }, false)}
+              className="gap-1.5 font-medium"
+            >
+              <Maximize2 className="size-4" />
+              Разширен изглед
+            </Button>
+          }
+        />
+      )}
 
       {data.window !== "active" && (
         <Card className="border-amber-500/40 bg-amber-500/10">
           <CardContent className="py-3 text-sm">
             {windowReason(data)} Журито не може да оценява извън времето на
-            състезанието, затова таблото е само за четене
+            състезанието, затова страницата е само за четене
             {data.isAdmin ? "; като администратор можете да коригирате оценките" : ""}.
           </CardContent>
         </Card>
@@ -233,9 +282,8 @@ export function ScoringBoardPage() {
           ) : (
             <ScoringBoardTable
               board={board.data}
-              activeScorers={realtime.activeScorers}
-              scorerSubjects={realtime.scorerSubjects}
-              flashing={realtime.flashing}
+              isHighlighted={live.isHighlighted}
+              fill={expanded}
               judgeNames={judgeNames}
               sort={search.sort ?? "code"}
               direction={
@@ -261,7 +309,6 @@ export function ScoringBoardPage() {
                   criteria: board.data!.criteria.filter((c) =>
                     participant.criterionIds.includes(c.id),
                   ),
-                  pointStep: participant.pointStep,
                 })
               }
             />
@@ -269,9 +316,9 @@ export function ScoringBoardPage() {
         </>
       )}
 
-      {watchesAll && (
+      {watchesAll && !expanded && (
         <ScoringActivityFeed
-          activity={realtime.activity}
+          activity={liveChanges.activity}
           nameOf={(subject) => judgeNames.get(subject) ?? subject}
           participantNameOf={(registrationId) =>
             board.data?.participants.find(
@@ -283,18 +330,13 @@ export function ScoringBoardPage() {
 
       <ScoreParticipantSheet
         registrationId={scoring?.registrationId ?? null}
-        participantLabel={scoring ? participantLabel(scoring) : undefined}
+        participantCode={scoring?.code}
+        participantName={scoring?.firstName}
         canCorrect={board.data?.canScore ?? false}
         startInCorrection={correctingMine}
         currentPhaseName={board.data?.currentPhaseName ?? null}
         onOpenChange={(open) => {
-          if (!open && scoring) {
-            realtime.stopScoring(scoring.registrationId);
-            setScoring(null);
-          }
-        }}
-        onFinished={() => {
-          if (scoring) realtime.markScored(scoring.registrationId);
+          if (!open) setScoring(null);
         }}
       />
 

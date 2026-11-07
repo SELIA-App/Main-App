@@ -518,9 +518,24 @@ const scoringEventRoute = createRoute({
 
 const scoringBoardRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
-  path: "/",
+  path: "table",
   component: ScoringBoardPage,
   validateSearch: validateScoringSearch,
+});
+
+// The module opens on the board, which moved from the event's own URL; old
+// links keep their tab, sort and filter.
+const scoringEventIndexRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "/",
+  beforeLoad: ({ params, search }) => {
+    throw redirect({
+      to: "/scoring/$eventSlug/table",
+      params: { eventSlug: params.eventSlug },
+      search: validateScoringSearch(search as Record<string, unknown>),
+      replace: true,
+    });
+  },
 });
 
 const scoringRankingRoute = createRoute({
@@ -844,6 +859,7 @@ const routeTree = rootRoute.addChildren([
   scoringRoute.addChildren([
     scoringIndexRoute,
     scoringEventRoute.addChildren([
+      scoringEventIndexRoute,
       scoringBoardRoute,
       scoringRankingRoute,
       scoringAwardsRoute,

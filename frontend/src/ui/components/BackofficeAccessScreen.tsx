@@ -174,10 +174,12 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
       description="Този модул не е включен в правата на профила ви. Имате достъп до следните модули:"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {availableModules.map(({ id, label, entry, icon: Icon }) => (
+        {availableModules.map(({ id, label, entry, icon: Icon, accent }) => (
           <Link
             key={id}
             to={entry()}
+            // Each module in its own colour, as in the module rail.
+            data-accent={accent}
             className="group flex min-h-16 items-center gap-3 rounded-xl border bg-background px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

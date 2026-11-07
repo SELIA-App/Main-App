@@ -230,7 +230,7 @@ function CurrentPhaseCard({
 // ---- Per-category settings and criteria ----
 
 const ROW_GRID =
-  "grid grid-cols-[1.75rem_minmax(0,1fr)_7rem_8rem_7rem_4.5rem] items-center gap-3";
+  "grid grid-cols-[1.75rem_minmax(0,1fr)_8rem_7rem_4.5rem] items-center gap-3";
 
 function ConfigCard({
   eventId,
@@ -271,7 +271,6 @@ function ConfigCard({
             >
               <span />
               <span>Категория</span>
-              <span className="text-right">Стъпка на оценката</span>
               <span className="text-right">Оценители на участник</span>
               <span className="text-right">Топ класирани</span>
               <span />
@@ -295,6 +294,7 @@ function ConfigCard({
 }
 
 interface ConfigDraft {
+  /** Still stored, no longer shown: jury values take any one decimal. */
   pointStep: string;
   maxExaminers: string;
   topN: string;
@@ -474,15 +474,6 @@ function CategoryConfigRow({
               : "без критерии"}
           </Badge>
         </button>
-        <Input
-          type="number"
-          step="0.1"
-          min="0"
-          aria-label="Стъпка на оценката"
-          className="text-right tabular-nums"
-          value={configDraft.pointStep}
-          onChange={(e) => patchConfig({ pointStep: e.target.value })}
-        />
         <Input
           type="number"
           min="0"
@@ -688,7 +679,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
           />
           <Input
             placeholder="Кратко име за адреса (напр. osnovna-faza)"
-            className="w-48"
+            className="w-[22rem] max-w-full"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
@@ -699,7 +690,7 @@ function PhasesCard({ eventId }: { eventId: string }) {
             />
             Само Top-N
           </label>
-          <Button onClick={onAdd} disabled={!name || !slug || create.isPending}>
+          <Button onClick={onAdd} disabled={!eventId || !name || !slug || create.isPending}>
             Добави етап
           </Button>
         </div>

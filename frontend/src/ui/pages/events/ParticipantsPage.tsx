@@ -205,7 +205,10 @@ export function ParticipantsPage() {
   const setSelectedId = (id: string | null) =>
     updateSearch({ participant: id ?? undefined }, false);
   const [scoringId, setScoringId] = useState<string | null>(null);
-  const [scoringLabel, setScoringLabel] = useState<string>();
+  const [scoringParticipant, setScoringParticipant] = useState<{
+    code: string;
+    name: string;
+  }>();
   const [cancellationId, setCancellationId] = useState<string | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
   const cancellationReasonError = cancellationReason
@@ -423,7 +426,7 @@ export function ParticipantsPage() {
     onScore: (id) => {
       const p = rows.find((x) => x.id === id);
       setScoringId(id);
-      setScoringLabel(p?.name);
+      setScoringParticipant(p ? { code: p.code, name: p.name } : undefined);
     },
     onOpenJury: () =>
       navigate({
@@ -512,7 +515,8 @@ export function ParticipantsPage() {
       {showScore && (
         <ScoreParticipantSheet
           registrationId={scoringId}
-          participantLabel={scoringLabel}
+          participantCode={scoringParticipant?.code}
+          participantName={scoringParticipant?.name}
           onOpenChange={(open) => {
             if (!open) setScoringId(null);
           }}

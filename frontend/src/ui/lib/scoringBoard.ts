@@ -1,14 +1,16 @@
-import type { ScoringBoardParticipant } from "@/core/entities";
+import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
 export type BoardSort = "code" | "total";
 export type SortDirection = "asc" | "desc";
 
-/** URL state of the scoring board: tab, sort and the "mine only" filter. */
+/** URL state of the scoring board: tab, sort, the "mine only" filter and the expanded view. */
 export interface ScoringSearch {
   scope?: string;
   sort?: BoardSort;
   dir?: SortDirection;
   mine?: boolean;
+  /** The table takes the whole workspace (the „Разширен изглед“). */
+  expanded?: true;
 }
 
 export function validateScoringSearch(
@@ -22,6 +24,8 @@ export function validateScoringSearch(
         : undefined,
     dir: search.dir === "asc" || search.dir === "desc" ? search.dir : undefined,
     mine: search.mine === true || search.mine === "true" ? true : undefined,
+    expanded:
+      search.expanded === true || search.expanded === "true" ? true : undefined,
   };
 }
 
@@ -69,18 +73,43 @@ export function tieGroups(
 }
 
 /** Search (code or first name), the "mine only" and Duplicates filters, then sort. */
+/** „Само непроверените“ or „Само непредалите“ (one at a time). */
+export type SubmissionFilter = "unchecked" | "not_turned_in";
+
+/**
+ * Checked: as many jurors finished it as the participant needs (`maxExaminers`;
+ * with no limit, at least one).
+ */
+export const isChecked = (
+  p: Pick<ScoringBoardParticipant, "finishedJurors" | "maxExaminers">,
+) =>
+  p.maxExaminers > 0
+    ? p.finishedJurors >= p.maxExaminers
+    : p.finishedJurors > 0;
+
 export function visibleBoardRows<
   T extends Pick<
     ScoringBoardParticipant,
-    "code" | "firstName" | "total" | "myState" | "capacityReached"
+    | "code"
+    | "firstName"
+    | "total"
+    | "myState"
+    | "capacityReached"
+    | "turnedIn"
+    | "finishedJurors"
+    | "maxExaminers"
   >,
 >(
   participants: T[],
   options: {
     query: string;
     mineOnly: boolean;
+    /** Only participants the jury has not yet fully scored (see `isChecked`). */
+    unscoredOnly?: boolean;
     /** Only participants sharing their total with another (see `tieGroups`). */
     duplicatesOnly?: boolean;
+    /** Only who turned in work not yet checked, or only who has not turned it in. */
+    submission?: SubmissionFilter;
     sort: BoardSort;
     direction: SortDirection;
   },
@@ -98,6 +127,11 @@ export function visibleBoardRows<
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
+      if (options.unscoredOnly && isChecked(p)) return false;
+      if (options.submission === "not_turned_in" && p.turnedIn) return false;
+      if (options.submission === "unchecked" && !(p.turnedIn && !isChecked(p))) {
+        return false;
+      }
       return !options.mineOnly || (p.myState !== "finished" && !p.capacityReached);
     })
     .sort((a, b) => {
@@ -116,3 +150,101 @@ export function phaseLockReason(
   const now = currentPhaseName ? ` Текущият етап е „${currentPhaseName}“.` : "";
   return `Оценките ${from} са заключени.${now} Може да ги коригира само администратор.`;
 }
+
+/**
+ * The board with the rows a poll brought (`rows`, as the board lists them)
+ * put in place, and which of them actually differ from what is shown. A row
+ * the board lacks, or a listed one the poll says is gone, needs the whole
+ * board reloaded instead (`reload`).
+ */
+export function mergeBoardChanges(
+  board: ScoringBoard,
+  rows: readonly ScoringBoardParticipant[],
+  removed: readonly string[],
+): { reload: true } | { reload: false; board: ScoringBoard; changed: string[] } {
+  const byId = new Map(board.participants.map((p) => [p.registrationId, p]));
+  if (
+    rows.some((row) => !byId.has(row.registrationId)) ||
+    removed.some((id) => byId.has(id))
+  ) {
+    return { reload: true };
+  }
+  const updated = new Map<string, ScoringBoardParticipant>();
+  for (const row of rows) {
+    if (JSON.stringify(byId.get(row.registrationId)) !== JSON.stringify(row)) {
+      updated.set(row.registrationId, row);
+    }
+  }
+  if (updated.size === 0) return { reload: false, board, changed: [] };
+  return {
+    reload: false,
+    board: {
+      ...board,
+      participants: board.participants.map(
+        (p) => updated.get(p.registrationId) ?? p,
+      ),
+    },
+    changed: [...updated.keys()],
+  };
+}
+
+/** The feed with the polled changes it lacks, newest first, at most `max`. */
+export function mergeActivity<T extends { id: number }>(
+  feed: readonly T[],
+  polled: readonly T[],
+  max: number,
+): T[] {
+  const known = new Set(feed.map((item) => item.id));
+  const fresh = polled.filter((item) => !known.has(item.id));
+  if (fresh.length === 0) return feed as T[];
+  return [...fresh, ...feed].sort((a, b) => b.id - a.id).slice(0, max);
+}
+
+/** Names up to this long stay on one line in a column header. */
+const ONE_LINE_HEADER = 16;
+
+/**
+ * A column header's name as one line, or two broken at the space that makes
+ * the longer line shortest: a long criterion name then takes two short lines
+ * instead of one wide column.
+ */
+export function headerLines(name: string): string[] {
+  const text = name.trim().replace(/\s+/g, " ");
+  if (text.length <= ONE_LINE_HEADER) return [text];
+  let best: [string, string] | null = null;
+  for (let i = text.indexOf(" "); i !== -1; i = text.indexOf(" ", i + 1)) {
+    const split: [string, string] = [text.slice(0, i), text.slice(i + 1)];
+    const longer = Math.max(split[0].length, split[1].length);
+    if (!best || longer < Math.max(best[0].length, best[1].length)) best = split;
+  }
+  return best ?? [text];
+}
+
+/** Points on screen: always one decimal, as „7,5“ or „8,0“; „—“ for none. */
+export const formatPoints = (value: number | null | undefined) =>
+  value === null || value === undefined || !Number.isFinite(value)
+    ? "—"
+    : value.toLocaleString("bg-BG", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+
+/**
+ * Why a typed value cannot be saved, or null when it can (an empty field is
+ * not an error: there is just nothing to save yet).
+ */
+export function pointsError(raw: string, max: number): string | null {
+  if (raw.trim() === "") return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return "Въведете число.";
+  if (value < 0) return "Точките не могат да са по-малко от 0.";
+  if (value > max) return `Най-много ${formatPlain(max)} точки за този критерий.`;
+  const tenths = value * 10;
+  if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {
+    return "Най-много един знак след запетаята, например 7,3.";
+  }
+  return null;
+}
+
+const formatPlain = (value: number) =>
+  value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });

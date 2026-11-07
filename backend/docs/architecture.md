@@ -103,7 +103,7 @@ URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/h
 (the former admission page, removed).
 
 The scoring module (`/scoring/:eventSlug/…` in the SPA, event chosen in the
-shared picker, side navigation with one page per permission: `/` board, `ranking`, `awards` (admins and coordinators: per category, or one subcategory picked from a dropdown, the Top-N, or the first 10 places, from the results endpoints, with names, grade, school and city from the participant list, and a random-order mode for calling them up), `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
+shared picker, side navigation with one page per permission: `table` board (the event's own `/scoring/:eventSlug` redirects there, keeping the board's search; `?expanded=true` lets the table take the whole workspace), `ranking`, `awards` (admins and coordinators: per category, or one subcategory picked from a dropdown, the Top-N, or the first 10 places, from the results endpoints, with names, grade, school and city from the participant list, and a random-order mode for calling them up), `turn-in`, `groups`, `certificates`, `setup`, `jury`; the old `/admin/events/:slug/{scoring,jury,results,certificates}` URLs redirect) is driven by two reads. `GET /scoring/overview?eventId=` takes
 the selected event — a juror may open any event they have a jury assignment in
 (403 otherwise), an admin or coordinator any event — and returns its window
 state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the
@@ -118,7 +118,11 @@ Top-N-only phase only the qualifiers. Admins and coordinators additionally get
 per-criterion averages and every assigned or scoring juror's values; a
 coordinator's board is read-only. A juror reads the board of their assigned
 scopes at any time (`window` and `canScore` tell the SPA whether it is
-read-only), but may write scores (`…/scores`, `…/scores/finish`) and mark work
+read-only; a jury assignment counts only with `scoring:jury`, so someone
+assigned without it cannot score — while the event runs `jurorRoleMissing` lets
+the SPA show scoring as unavailable with the reason; `GET /events/:eventId/jury`
+lists, beside the assignments, every assigned person with their name and
+`isJuror`, so the Жури page can flag the ones without the role), but may write scores (`…/scores`, `…/scores/finish`) and mark work
 turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
 event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
 (`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a
@@ -140,22 +144,21 @@ Participant groups (teams) are managed per category through
 members' registration ids, because membership is otherwise visible only in the
 participant list's Admin group (`events:admin`).
 
-Judge collaboration uses a deliberately separate WebSocket endpoint at
-`/ws/scoring`, outside the `/api` REST router and OpenAPI surface. The upgrade
-authenticates the same Logto API-resource token and requires `scoring:jury`
-(a juror) or `scoring:admin` / `scoring:coordinator` (who watch every participant).
-The channel carries ephemeral `scoring`, `stop_scoring`, and `scored`
-signals among judges whose assignments overlap the participant's event,
-category/subcategory, and current phase — organizers get them all, with the
-subjects of who is scoring. The REST writes also push a `changed` message
-after they commit (`ScoringRealtimeHub.scoringChanged`: draft saved, scoring
-finished, work turned in by a juror or the desk, organizer correction):
-covering jurors get it for everything but another juror's draft, organizers
-for everything, with the actor's display name, so the board refreshes and the
-organizer sees a live activity feed. Presence is process-local, refreshed by
-client keepalives, and expires after 30 seconds. It never validates scoring
-capacity, blocks a judge, or writes scores; REST remains authoritative for all
-scoring state, and `scored` merely tells clients to refresh that state.
+The open board stays current by polling, like the desks (see "Live changes
+on the desks"): every 10 s it asks `GET /events/:eventId/scoring-board/changes?
+categoryId=[&subcategoryId=][&since=]` (same permissions and scope checks as
+the board) for the participants of the scope whose registration, arrival or
+any score was stamped after `since` less the 10 s overlap, each exactly as the
+board lists it for the caller, and `removed`: registrations of the scope
+changed since then that the board no longer lists. The client puts the rows in
+place and highlights those that differ; a row it lacks or one now removed
+reloads the board. For admins and coordinators the answer also carries
+`activity` — who saved a draft, finished, marked work turned in (a juror or the
+desk) or corrected a juror's scores, on the listed participants, since `since`
+— for the „Активност на живо“ feed. The REST writes record these after they
+commit (`ScoringChangeNotifier.scoringChanged`) in a process-local log kept
+for 10 minutes (`infrastructure/cache/scoring-activity-log.ts`); a restart
+only empties the feed. There is no presence of who is scoring right now.
 
 An event's **slug** (the `/events/<slug>` segment of the SPA's Events module, and the `idOrSlug`
 of the public routes below) is chosen by the admin — the SPA pre-fills it
@@ -400,7 +403,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
    Cannot be deleted or removed from a category template if scores exist
    (`CriterionHasScoresError`). The maximum score (`maxPoints`) cannot be
-   altered once scores have been recorded by jury or external systems.
+   altered once scores have been recorded by jury or external systems. A jury
+   value (a juror's own or an organizer's correction) is 0…`maxPoints` with at
+   most one decimal (`app/scoring/pointsPrecision.ts`); the category's stored
+   `pointStep` no longer bounds it and is not shown in Настройка.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.
@@ -597,7 +603,8 @@ escorts who lack it (without it, 409 naming them). The coach list
 (`GET /events/:eventId/buses`) names each coach's `escorts`.
 
 **Live changes on the desks.** The turn-in, boarding, certificates and
-Registry desks run mostly on phones over a poor connection, so after loading the participant list once they
+Registry desks (and the scoring board, whose endpoint is described with the
+scoring module above) run mostly on phones over a poor connection, so after loading the participant list once they
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):

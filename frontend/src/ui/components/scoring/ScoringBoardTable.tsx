@@ -13,6 +13,7 @@ import type {
   ScoringState,
 } from "@/core/entities";
 import { PhaseLockInfo } from "./PhaseLockInfo";
+import { WarningHint } from "./WarningHint";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -31,6 +32,9 @@ import { cn } from "@/lib/utils";
 import {
   type BoardSort,
   type SortDirection,
+  type SubmissionFilter,
+  formatPoints,
+  headerLines,
   phaseLockReason,
   TIE_COLORS,
   tieGroups,
@@ -49,16 +53,11 @@ const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
   finished: "success",
 };
 
-const formatPoints = (value: number | null | undefined) =>
-  value === null || value === undefined
-    ? "—"
-    : value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });
 
 export function ScoringBoardTable({
   board,
-  activeScorers,
-  scorerSubjects,
-  flashing,
+  isHighlighted,
+  fill = false,
   judgeNames,
   sort,
   direction,
@@ -71,11 +70,10 @@ export function ScoringBoardTable({
   onCorrect,
 }: {
   board: ScoringBoard;
-  activeScorers: Map<string, number>;
-  /** Who is scoring each participant (organizers only). */
-  scorerSubjects: Map<string, string[]>;
-  /** Rows that just changed, highlighted for a moment. */
-  flashing: Set<string>;
+  /** Rows someone else just changed, highlighted for a moment. */
+  isHighlighted: (registrationId: string) => boolean;
+  /** The expanded view: the table fills the remaining height and scrolls inside it. */
+  fill?: boolean;
   judgeNames: Map<string, string>;
   sort: BoardSort;
   direction: SortDirection;
@@ -93,6 +91,7 @@ export function ScoringBoardTable({
 }) {
   const [query, setQuery] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  const [submission, setSubmission] = useState<SubmissionFilter | undefined>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -111,16 +110,23 @@ export function ScoringBoardTable({
 
   const ties = useMemo(() => tieGroups(board.participants), [board]);
 
+  // Whoever watches the board without scoring on it (admins, coordinators)
+  // gets „Само неоценени“ instead of a juror's „Само неоценени от мен“ (the
+  // same URL flag): who is not yet fully scored by the jury.
+  const watchesUnscored = board.seesAll && !board.canScore;
+  const unscoredOnly = watchesUnscored && mineOnly;
   const rows = useMemo(
     () =>
       visibleBoardRows(board.participants, {
         query,
-        mineOnly,
+        mineOnly: mineOnly && !watchesUnscored,
+        unscoredOnly,
         duplicatesOnly,
+        submission,
         sort,
         direction,
       }),
-    [board, query, mineOnly, duplicatesOnly, sort, direction],
+    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -159,7 +165,7 @@ export function ScoringBoardTable({
     );
 
   return (
-    <div className="space-y-3">
+    <div className={cn(fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3")}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -172,7 +178,7 @@ export function ScoringBoardTable({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {canScore && (
+        {(canScore || watchesUnscored) && (
           <div className="flex items-center gap-2">
             <Checkbox
               id="mine-only"
@@ -180,10 +186,33 @@ export function ScoringBoardTable({
               onCheckedChange={(checked) => onMineOnlyChange(checked === true)}
             />
             <Label htmlFor="mine-only" className="text-sm font-normal">
-              Само неоценени от мен
+              {watchesUnscored ? "Само неоценени" : "Само неоценени от мен"}
             </Label>
           </div>
         )}
+        {/* The two exclude each other: ticking one clears the other. */}
+        {(
+          [
+            ["unchecked", "Само непроверените"],
+            ["not_turned_in", "Само непредалите"],
+          ] as const
+        ).map(([value, label]) => (
+          <div key={value} className="flex items-center gap-2">
+            <Checkbox
+              id={`submission-${value}`}
+              checked={submission === value}
+              onCheckedChange={(checked) =>
+                setSubmission(checked === true ? value : undefined)
+              }
+            />
+            <Label
+              htmlFor={`submission-${value}`}
+              className="text-sm font-normal"
+            >
+              {label}
+            </Label>
+          </div>
+        ))}
         {(ties.size > 0 || duplicatesOnly) && (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -207,9 +236,28 @@ export function ScoringBoardTable({
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border bg-card">
-        <Table>
-          <TableHeader>
+      <div
+        className={cn(
+          "overflow-x-auto rounded-md border bg-card",
+          // As wide as its columns need, not the page: no stretched gaps
+          // between them; a wider table scrolls sideways. The expanded view
+          // fills the screen and its columns share the room.
+          !fill && "w-fit max-w-full",
+          // The table's own container scrolls both ways under a pinned header.
+          fill &&
+            "min-h-0 flex-1 overflow-hidden [&>[data-slot=table-container]]:h-full [&>[data-slot=table-container]]:overflow-auto",
+        )}
+      >
+        <Table
+          className={cn(
+            fill ? "w-full" : "w-auto",
+            // A little more room between the columns.
+            "[&_td]:px-3 [&_th]:px-3",
+          )}
+        >
+          <TableHeader
+            className={cn(fill && "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]")}
+          >
             <TableRow>
               {seesAll && <TableHead className="w-8" />}
               <TableHead>
@@ -224,14 +272,31 @@ export function ScoringBoardTable({
               <TableHead>Име</TableHead>
               {showSubcategory && <TableHead>Подкатегория</TableHead>}
               {board.criteria.map((c) => (
-                <TableHead key={c.id} className="text-right">
-                  <span className="inline-flex items-center gap-1">
-                    {locked.has(c.id) && <PhaseLockInfo reason={lockReason} />}
-                    {c.name}
-                    <span className="text-xs text-muted-foreground">
+                <TableHead
+                  key={c.id}
+                  className="h-auto py-1.5 text-right whitespace-normal"
+                >
+                  {/* A long name goes onto two lines broken at the middle
+                      word, so the column is only as wide as its longer line
+                      (wrapped text keeps its box at the full width); the
+                      points stay beside it, centred. */}
+                  <div className="ml-auto flex w-max items-center justify-end gap-1">
+                    {locked.has(c.id) && (
+                      <span className="shrink-0">
+                        <PhaseLockInfo reason={lockReason} />
+                      </span>
+                    )}
+                    <span className="leading-tight" title={c.name}>
+                      {headerLines(c.name).map((line, i) => (
+                        <span key={i} className="block max-w-52 truncate">
+                          {line}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="shrink-0 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       /{c.maxPoints}
                     </span>
-                  </span>
+                  </div>
                 </TableHead>
               ))}
               {showMine && <TableHead className="text-right">Мое общо</TableHead>}
@@ -270,15 +335,13 @@ export function ScoringBoardTable({
                   ? undefined
                   : TIE_COLORS[group % TIE_COLORS.length];
               const isExpanded = expanded.has(p.registrationId);
-              const scorers = activeScorers.get(p.registrationId) ?? 0;
               return (
                 <Fragment key={p.registrationId}>
                   <TableRow
                     className={cn(
                       tint,
                       !p.turnedIn && "text-muted-foreground",
-                      flashing.has(p.registrationId) &&
-                        "outline-2 -outline-offset-2 outline-sky-500 transition-[outline-color]",
+                      isHighlighted(p.registrationId) && "live-highlight-row",
                     )}
                   >
                     {seesAll && (
@@ -372,23 +435,6 @@ export function ScoringBoardTable({
                               Оценили {p.finishedJurors}/
                               {p.maxExaminers || "∞"}
                             </Badge>
-                            {scorers > 0 && (
-                              <Badge
-                                variant="secondary"
-                                className="whitespace-nowrap tabular-nums"
-                                title={(scorerSubjects.get(p.registrationId) ?? [])
-                                  .map((s) => judgeNames.get(s) ?? s)
-                                  .join(", ")}
-                              >
-                                {scorerSubjects.has(p.registrationId)
-                                  ? `Оценява: ${(
-                                      scorerSubjects.get(p.registrationId) ?? []
-                                    )
-                                      .map((s) => judgeNames.get(s) ?? s)
-                                      .join(", ")}`
-                                  : `Оценяват: ${scorers}`}
-                              </Badge>
-                            )}
                           </>
                         )}
                       </div>
@@ -438,7 +484,7 @@ export function ScoringBoardTable({
                             </Button>
                             {p.myState === "finished" && (
                               <Button
-                                variant="outline"
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrectMine(p)}
                               >
@@ -447,6 +493,15 @@ export function ScoringBoardTable({
                             )}
                           </span>
                         ))}
+                      {board.jurorRoleMissing && p.turnedIn && (
+                        // Assigned, but without the juror's role: shown, not usable.
+                        <span className="inline-flex items-center gap-1.5">
+                          <Button variant="outline" size="sm" disabled>
+                            Оцени
+                          </Button>
+                          <WarningHint text="Нямате роля „Жури“, затова не можете да оценявате. Съобщете на някой от екипа." />
+                        </span>
+                      )}
                     </TableCell>
                   </TableRow>
                   {seesAll &&
@@ -488,7 +543,7 @@ export function ScoringBoardTable({
                           <TableCell className="text-right">
                             {isAdmin && juror.state !== "todo" && (
                               <Button
-                                variant="ghost"
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrect(p, juror)}
                               >

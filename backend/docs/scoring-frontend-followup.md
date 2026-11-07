@@ -16,11 +16,11 @@ scoring config, and results with CSV export. This doc is the map of what exists 
 | Area | Where | Access |
 |---|---|---|
 | Jury scoring panel (auto-saved drafts, 2 s after the last edit and on close; then „Приключи“) | `ScoreParticipantSheet`, opened from the scoring board and the admin Participants tab | `manage:scores` + a jury assignment, only while the event runs |
-| **Scoring board** | `/scoring` (top-level, own sign-in) → `JudgeScoringPage`: the running event's short name, one tab per assignment (hidden when there is one), every participant of the tab by code + first name, own scores, jury average total, total; search (Ctrl/⌘+F), sort by code/total (URL), „Само неоценени от мен“, rows sharing a total > 0 tinted per group; not-turned-in rows are dimmed and a juror can mark them turned in (confirmed). Outside the event's run jurors see „Няма активно състезание“ with the reason | `manage:scores` |
-| **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run. Live over `/ws/scoring`: who is scoring each row by name, changed rows highlighted, „Активност на живо“ feed (`ScoringActivityFeed`) | `manage:events` |
+| **Scoring board** | `/scoring/:eventSlug/table` → `ScoringBoardPage`: the running event's short name, one tab per assignment (hidden when there is one), every participant of the tab by code + first name, own scores, jury average total, total; search (Ctrl/⌘+F), sort by code/total (URL), „Само неоценени от мен“, rows sharing a total > 0 tinted per group; not-turned-in rows are dimmed and a juror can mark them turned in (confirmed). Outside the event's run jurors see „Няма активно състезание“ with the reason | `manage:scores` |
+| **Organizer review on the board** | same page: a tab per scored category, per-criterion averages, expandable rows with every assigned/scoring juror and their values, „Коригирай“ panel (`CorrectJurorScoresSheet`) — also outside the event's run. Kept current by polling `…/scoring-board/changes` every 10 s: changed rows highlighted, „Активност на живо“ feed (`ScoringActivityFeed`); „Разширен изглед“ (`?expanded=true`) gives the table the whole workspace | `manage:events` |
 | **Work submission** | `/scoring/:eventSlug/turn-in` → `TurnInPage` (the event from the shared picker): only registrations with a category, a tab per category plus „Всички“ (a „Категория“ dropdown on a phone), search, subcategory filter, chips „Непредадени“ / „Предадени“ / „Предали, без пристигане“; a table on a computer, one card per participant with a full-width toggle on a phone | `manage:turn-in` (independent of `manage:scores`) |
 | **Jury-assignment admin** | `/admin/events/$slug/jury` → `JuryAssignmentsPage`; assignments may target one phase or all phases | `manage:events` |
-| **Scoring config** (pointStep/maxExaminers/topN + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
+| **Scoring config** (maxExaminers/topN; the stored pointStep no longer bounds scores — jury values take at most one decimal + phases, selected current phase, including a Top-N-only flag, + criteria summary) | `/admin/events/$slug/scoring` → `EventScoringPage` | `manage:events` |
 | **Results / ranking + CSV** | `/admin/events/$slug/results` → `ResultsPage` | `read:scores` |
 
 ### Backend endpoints these consume
@@ -36,7 +36,7 @@ scoring config, and results with CSV export. This doc is the map of what exists 
   `PATCH /registrations/:id/turn-in` (`manage:turn-in`) — minimal named roster
   and the server-timestamped submission toggle
 - Judge directory: `GET /judges` (`manage:events`) — users whose role grants `manage:scores`
-- Jury assignments: `GET/POST /events/:id/jury`, `DELETE /jury/:id` (`manage:events`)
+- Jury assignments: `GET/POST /events/:id/jury` (the GET also names every assigned person, with `isJuror`), `DELETE /jury/:id` (`manage:events`)
 - Config: `GET/POST /events/:id/scoring-config`; the nullable current phase is
   set with `PATCH /events/:id`; phases `GET/POST /events/:id/phases`,
   `PATCH/DELETE /phases/:id` (`manage:events`)
@@ -49,14 +49,13 @@ scoring config, and results with CSV export. This doc is the map of what exists 
   (`read:scores`) — now also returns `registrations: {id, code}[]` for display
 
 ### Frontend data layer
-- Gateways: `scoring-gateway` (`getOverview`, `getBoard`, `markTurnedIn`,
+- Gateways: `scoring-gateway` (`getOverview`, `getBoard`, `boardChanges`, `markTurnedIn`,
   `correctJurorScores`), `scoring-admin-gateway`, `scoring-results-gateway` — all on the
   typed Hono RPC client (`infrastructure/http/apiClient.ts`)
-- Hooks: `application/scoring.ts` (`useScoringOverview`, `useScoringBoard` — polls every
-  30 s and refreshes on the realtime `changed`/`scored` messages, debounced — 2 s
-  (at most 5 s) for organizers, 10 s (at most 30 s) for jurors so their table does
-  not reshuffle while they score; their own saves refresh at once; `useScoringRealtime` —
-  presence, row highlights, and the organizer activity feed), `application/scoringAdmin.ts`,
+- Hooks: `application/scoring.ts` (`useScoringOverview`, `useScoringBoard` — loaded
+  once, their own saves refresh it at once; `useScoringBoardLiveChanges` — polls the
+  changed rows every 10 s through `useLiveChanges`, puts them in place for
+  `useLiveHighlight`, and collects the organizer activity feed), `application/scoringAdmin.ts`,
   `application/scoringResults.ts`
 - Entities: `core/entities/scoring.ts`; board helpers (search/sort/ties/URL state) in
   `ui/lib/scoringBoard.ts`

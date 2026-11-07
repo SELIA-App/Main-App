@@ -23,7 +23,7 @@ function createTestApp(scopes: string[]) {
   const updates: Record<string, unknown>[] = [];
   const changes: unknown[] = [];
   const dependencies = {
-    scoringRealtime: {
+    scoringActivityLog: {
       scoringChanged: (change: unknown) => changes.push(change),
     },
     registrationRepository: {

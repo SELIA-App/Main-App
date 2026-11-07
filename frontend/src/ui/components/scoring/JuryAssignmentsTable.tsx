@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/ui/components/ui/table";
+import { WarningHint } from "./WarningHint";
 
 const ALL_GROUPS = "Всички възрастови групи";
 
@@ -45,9 +46,19 @@ export function JuryGroupingToggle({
 }
 
 /** One assignment as a chip with its own remove button. */
-function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+function Chip({
+  label,
+  warning,
+  onRemove,
+}: {
+  label: string;
+  /** What is wrong with the juror, if anything. */
+  warning?: string | null;
+  onRemove: () => void;
+}) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 text-sm">
+      {warning && <WarningHint text={warning} />}
       <span className="min-w-0 break-words">{label}</span>
       <Button
         variant="ghost"
@@ -66,6 +77,8 @@ interface TableProps {
   assignments: JuryAssignmentDto[];
   categories: { id: string; name: string }[];
   judgeName: (subject: string) => string;
+  /** What is wrong with a juror (no juror's role, no profile), or null. */
+  judgeWarning: (subject: string) => string | null;
   /** Null phase: „Всички етапи“. */
   phaseName: (id: string | null) => string;
   /** Asks first; `label` says who and what, for the confirmation. */
@@ -77,6 +90,7 @@ function CategoryRows({
   category,
   assignments,
   judgeName,
+  judgeWarning,
   phaseName,
   onRemove,
 }: Omit<TableProps, "categories"> & { category: { id: string; name: string } }) {
@@ -112,6 +126,7 @@ function CategoryRows({
                 .map((a) => (
                   <Chip
                     key={a.id}
+                    warning={judgeWarning(a.jurySubject)}
                     label={
                       a.phaseId
                         ? `${judgeName(a.jurySubject)} · ${phaseName(a.phaseId)}`
@@ -166,7 +181,7 @@ export function JuryAssignmentsTable({
   grouping,
   ...props
 }: TableProps & { grouping: JuryGrouping }) {
-  const { assignments, categories, judgeName, phaseName, onRemove } = props;
+  const { assignments, categories, judgeName, judgeWarning, phaseName, onRemove } = props;
   const position = (categoryId: string) => {
     const index = categories.findIndex((c) => c.id === categoryId);
     return index === -1 ? categories.length : index;
@@ -213,7 +228,14 @@ export function JuryAssignmentsTable({
       <TableBody>
         {judges.map((subject) => (
           <TableRow key={subject}>
-            <TableCell className="w-56 align-top font-medium">{judgeName(subject)}</TableCell>
+            <TableCell className="w-56 align-top font-medium">
+              <span className="inline-flex items-center gap-1.5">
+                {judgeName(subject)}
+                {judgeWarning(subject) && (
+                  <WarningHint text={judgeWarning(subject)!} />
+                )}
+              </span>
+            </TableCell>
             <TableCell>
               <div className="flex flex-col items-start gap-1.5">
                 {assignments

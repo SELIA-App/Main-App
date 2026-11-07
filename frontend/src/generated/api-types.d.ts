@@ -1732,12 +1732,26 @@ interface ScoringChange {
     jurySubject?: string;
 }
 /**
- * Tells connected scoring clients that a participant's scoring changed, after
- * the write committed. Fire-and-forget: it never fails the request.
- * Implemented by the `/ws/scoring` hub (`realtime/scoring-realtime-hub.ts`).
+ * Records that a participant's scoring changed, after the write committed.
+ * Fire-and-forget: it never fails the request.
  */
 interface ScoringChangeNotifier {
     scoringChanged(change: ScoringChange): void;
+}
+/** One recorded change; `id` grows with every change, so a client can skip repeats. */
+interface ScoringActivityEntry extends ScoringChange {
+    id: number;
+    at: Date;
+}
+/**
+ * The recent scoring changes, which organizers' scoring board polls for its
+ * „Активност на живо“ feed. Process-local and short-lived
+ * (`infrastructure/cache/scoring-activity-log.ts`): it only feeds the feed,
+ * never the scores.
+ */
+interface ScoringActivityLog extends ScoringChangeNotifier {
+    /** The changes recorded at or after `from`, oldest first. */
+    since(from: Date): ScoringActivityEntry[];
 }
 
 /**
@@ -2301,8 +2315,8 @@ interface ServerDependencies {
     /** The current time; injectable so Schedule marks are testable. */
     clock: Clock;
     substitutionStrategy: SubstitutionStrategy;
-    /** Change fan-out to `/ws/scoring` clients (the process-local hub). */
-    scoringRealtime: ScoringChangeNotifier;
+    /** The recent scoring changes, for organizers' activity feed (process-local). */
+    scoringActivityLog: ScoringActivityLog;
 }
 
 interface RequestContext {
@@ -5409,6 +5423,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 seesAll: boolean;
                 window: ScoringWindowState;
                 canScore: boolean;
+                jurorRoleMissing: boolean;
                 criteria: {
                     id: string;
                     name: string;
@@ -5451,6 +5466,73 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         };
                         total: number | null;
                     }[] | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/scoring-board/changes": {
+        $get: {
+            input: {
+                query: {
+                    categoryId: string;
+                    subcategoryId?: string | undefined;
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    code: string;
+                    firstName: string | null;
+                    subcategoryId: string | null;
+                    subcategoryName: string | null;
+                    turnedIn: boolean;
+                    turnedInAt: string | null;
+                    attended: boolean;
+                    pointStep: number;
+                    criterionIds: string[];
+                    myScores: {
+                        [x: string]: number;
+                    } | null;
+                    myTotal: number | null;
+                    myState: ScoringState | null;
+                    criteriaAverages: {
+                        [x: string]: number;
+                    } | null;
+                    juryTotal: number;
+                    externalTotal: number;
+                    total: number;
+                    finishedJurors: number;
+                    maxExaminers: number;
+                    capacityReached: boolean;
+                    jurors: {
+                        subject: string;
+                        state: ScoringState;
+                        scores: {
+                            [x: string]: number;
+                        };
+                        total: number | null;
+                    }[] | null;
+                }[];
+                removed: string[];
+                activity: {
+                    id: number;
+                    registrationId: string;
+                    code: string;
+                    kind: ScoringChangeKind;
+                    actorSubject: string;
+                    actorName: string | null;
+                    jurySubject: string | null;
+                    juryName: string | null;
+                    at: string;
                 }[];
             };
             outputFormat: "json";
@@ -6252,6 +6334,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryId: string | null;
                     phaseId: string | null;
                     jurySubject: string;
+                }[];
+                jurors: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    username: string | null;
+                    isJuror: boolean;
                 }[];
             };
             outputFormat: "json";

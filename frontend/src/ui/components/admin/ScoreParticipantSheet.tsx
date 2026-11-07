@@ -20,13 +20,20 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { PhaseLockInfo } from "@/ui/components/scoring/PhaseLockInfo";
-import { phaseLockReason } from "@/ui/lib/scoringBoard";
+import { PointsError, PointsInput } from "@/ui/components/scoring/PointsInput";
+import {
+  formatPoints,
+  phaseLockReason,
+  pointsError,
+} from "@/ui/lib/scoringBoard";
 
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
   registrationId: string | null;
-  /** Display label for the participant (name / ID). */
-  participantLabel?: string;
+  /** The participant's code, shown large. */
+  participantCode?: string;
+  /** The participant's name, shown smaller under the code. */
+  participantName?: string | null;
   /** The event runs, so finished scores may be corrected. */
   canCorrect?: boolean;
   /** Open straight in correction mode (the board's „Коригирай“). */
@@ -57,7 +64,8 @@ const timeFormat = new Intl.DateTimeFormat("bg-BG", {
 
 export function ScoreParticipantSheet({
   registrationId,
-  participantLabel,
+  participantCode,
+  participantName,
   canCorrect = false,
   startInCorrection = false,
   currentPhaseName = null,
@@ -91,7 +99,7 @@ export function ScoreParticipantSheet({
     if (!context.data || seededForRef.current === registrationId) return;
     seededForRef.current = registrationId;
     const seeded = Object.fromEntries(
-      context.data.myScores.map((s) => [s.criterionId, String(s.value)]),
+      context.data.myScores.map((s) => [s.criterionId, s.value.toFixed(1)]),
     );
     savedRef.current = seeded;
     setValues(seeded);
@@ -99,6 +107,15 @@ export function ScoreParticipantSheet({
 
   const data = context.data;
   const readOnly = data?.finishedByMe ?? false;
+  // The first field that cannot be saved: nothing is saved and the other
+  // fields wait until it is fixed.
+  const errors = new Map(
+    (data?.criteria ?? []).flatMap((c) => {
+      const error = pointsError(values[c.id] ?? "", c.maxPoints);
+      return error ? [[c.id, error] as const] : [];
+    }),
+  );
+  const invalidId = errors.keys().next().value ?? null;
 
   const total = useMemo(
     () => Object.values(values).reduce((sum, v) => sum + (Number(v) || 0), 0),
@@ -114,16 +131,22 @@ export function ScoreParticipantSheet({
   /** Changed values that are valid to save (in range, on the point-step grid). */
   const dirtyInputs = useCallback((): ScoreInput[] => {
     if (!data) return [];
+    // Nothing is saved while any field is invalid.
+    if (
+      data.criteria.some((c) =>
+        pointsError(values[c.id] ?? "", c.maxPoints),
+      )
+    ) {
+      return [];
+    }
     return data.criteria.flatMap((c) => {
       const raw = values[c.id] ?? "";
-      if (raw === savedRef.current[c.id]) return [];
       const value = Number(raw);
       if (raw.trim() === "" || !Number.isFinite(value)) return [];
+      // Unchanged when it is the same number („7“ saved, „7.0“ shown).
+      const saved = savedRef.current[c.id];
+      if (saved !== undefined && Number(saved) === value) return [];
       if (value < 0 || value > c.maxPoints) return [];
-      const steps = value / data.pointStep;
-      if (data.pointStep > 0 && Math.abs(steps - Math.round(steps)) > 1e-9) {
-        return [];
-      }
       return [{ criterionId: c.id, value }];
     });
   }, [data, values]);
@@ -212,10 +235,19 @@ export function ScoreParticipantSheet({
             {readOnly && !correcting && <Badge variant="success">Оценено</Badge>}
             {correcting && <Badge variant="warning">Корекция</Badge>}
           </SheetTitle>
-          <SheetDescription>
-            {participantLabel
-              ? `Оценяване на участник ${participantLabel}.`
-              : "Въведете стойност за всеки критерий."}
+          <SheetDescription asChild>
+            {participantCode ? (
+              <div>
+                <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                  #{participantCode}
+                </p>
+                {participantName ? (
+                  <p className="text-sm">{participantName}</p>
+                ) : null}
+              </div>
+            ) : (
+              <p>Въведете стойност за всеки критерий.</p>
+            )}
           </SheetDescription>
         </SheetHeader>
 
@@ -240,29 +272,34 @@ export function ScoreParticipantSheet({
                 </p>
               )}
               {data.criteria.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-4"
-                >
+                <div key={c.id} className="space-y-1">
+                <div className="flex items-center justify-between gap-4">
                   <Label htmlFor={`crit-${c.id}`} className="flex-1">
                     {c.name}
-                    <span className="ml-1 text-muted-foreground">
+                  </Label>
+                  {/* The most points right after the field, as „7 / 12“. */}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <PointsInput
+                      id={`crit-${c.id}`}
+                      className="w-20 tabular-nums"
+                      max={c.maxPoints}
+                      disabled={
+                        !editable ||
+                        pending ||
+                        (invalidId !== null && invalidId !== c.id)
+                      }
+                      error={errors.get(c.id) ?? null}
+                      value={values[c.id] ?? ""}
+                      onChange={(value) =>
+                        setValues((prev) => ({ ...prev, [c.id]: value }))
+                      }
+                    />
+                    <span className="min-w-8 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
                       / {c.maxPoints}
                     </span>
-                  </Label>
-                  <Input
-                    id={`crit-${c.id}`}
-                    type="number"
-                    className="w-24 tabular-nums"
-                    min={0}
-                    max={c.maxPoints}
-                    step={data.pointStep}
-                    disabled={!editable || pending}
-                    value={values[c.id] ?? ""}
-                    onChange={(e) =>
-                      setValues((prev) => ({ ...prev, [c.id]: e.target.value }))
-                    }
-                  />
+                  </span>
+                </div>
+                <PointsError id={`crit-${c.id}`} error={errors.get(c.id) ?? null} />
                 </div>
               ))}
 
@@ -273,27 +310,31 @@ export function ScoreParticipantSheet({
                 >
                   <span className="flex flex-1 items-center gap-1.5 text-sm">
                     {c.name}
-                    <span>/ {c.maxPoints}</span>
                     <PhaseLockInfo
                       reason={phaseLockReason(c.phaseName || null, currentPhaseName)}
                     />
                   </span>
-                  <Input
-                    type="number"
-                    className="w-24 tabular-nums"
-                    aria-label={c.name}
-                    disabled
-                    placeholder="—"
-                    value={c.value ?? ""}
-                    readOnly
-                  />
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Input
+                      type="number"
+                      className="w-20 tabular-nums"
+                      aria-label={c.name}
+                      disabled
+                      placeholder="—"
+                      value={c.value === null ? "" : c.value.toFixed(1)}
+                      readOnly
+                    />
+                    <span className="min-w-8 text-sm whitespace-nowrap tabular-nums">
+                      / {c.maxPoints}
+                    </span>
+                  </span>
                 </div>
               ))}
 
               {data.criteria.length > 0 && (
                 <div className="flex items-center justify-between border-t pt-3 text-sm font-medium">
                   <span>Общо</span>
-                  <span className="tabular-nums">{total}</span>
+                  <span className="tabular-nums">{formatPoints(total)}</span>
                 </div>
               )}
             </div>
@@ -303,15 +344,17 @@ export function ScoreParticipantSheet({
         <SheetFooter>
           {data && !readOnly && data.criteria.length > 0 && (
             <p
-              className={`text-xs ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              className={`text-xs ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
               aria-live="polite"
             >
-              {status.kind === "saving" && "Чернова: запазва се…"}
-              {status.kind === "saved" &&
+              {invalidId !== null &&
+                "Черновата не се запазва, докато има невалидна стойност."}
+              {invalidId === null && status.kind === "saving" && "Чернова: запазва се…"}
+              {invalidId === null && status.kind === "saved" &&
                 `Чернова: запазено в ${timeFormat.format(status.at)}`}
-              {status.kind === "error" &&
+              {invalidId === null && status.kind === "error" &&
                 `Черновата не е запазена: ${status.message}`}
-              {status.kind === "idle" &&
+              {invalidId === null && status.kind === "idle" &&
                 "Черновата се запазва автоматично."}
             </p>
           )}
@@ -323,7 +366,10 @@ export function ScoreParticipantSheet({
             Затвори
           </Button>
           {data && !readOnly && data.criteria.length > 0 && (
-            <Button onClick={handleFinish} disabled={pending || submit.isPending}>
+            <Button
+              onClick={handleFinish}
+              disabled={pending || submit.isPending || invalidId !== null}
+            >
               Приключи оценяването
             </Button>
           )}
@@ -333,7 +379,7 @@ export function ScoreParticipantSheet({
             </Button>
           )}
           {correcting && (
-            <Button onClick={handleCorrect} disabled={pending}>
+            <Button onClick={handleCorrect} disabled={pending || invalidId !== null}>
               Запази корекцията
             </Button>
           )}

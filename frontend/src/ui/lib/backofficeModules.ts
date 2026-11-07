@@ -102,12 +102,12 @@ export const BACKOFFICE_MODULES: readonly BackofficeModule[] = [
     label: "Оценяване",
     shortLabel: "Оценяване",
     description:
-      "Табло, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
+      "Оценяване, класиране, предадени работи, групи, сертификати и настройка на оценяването.",
     icon: Gavel,
     accent: "amber",
     eventBound: true,
     canAccess: canAccessScoring,
-    entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}` : "/scoring"),
+    entry: (eventSlug) => (eventSlug ? `/scoring/${eventSlug}/table` : "/scoring"),
     matches: under("/scoring"),
   },
   {

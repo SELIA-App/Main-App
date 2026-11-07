@@ -17,9 +17,9 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
     },
 
     async listJury(eventId) {
-      return (
-        await unwrap(api.events[":eventId"].jury.$get({ param: { eventId } }))
-      ).assignments;
+      return await unwrap(
+        api.events[":eventId"].jury.$get({ param: { eventId } }),
+      );
     },
     async assignJury(eventId, assignments) {
       return (

@@ -1,8 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ScoreInput } from "@/core/entities";
-import { getApiAccessToken } from "@/infrastructure/http/apiClient";
+import { useState } from "react";
+import type {
+  ScoreInput,
+  ScoringActivityDto,
+  ScoringBoard,
+  ScoringBoardParticipant,
+} from "@/core/entities";
 import { gateways } from "@/services/container";
+import { mergeActivity, mergeBoardChanges } from "@/ui/lib/scoringBoard";
+import { type LiveStatus, useLiveChanges } from "./liveChanges";
 import { useCategories } from "./events";
 import { canScore, canWatchAllScoring, useMe } from "./me";
 import { qk } from "./queryKeys";
@@ -56,10 +62,6 @@ export function useFinishScores(registrationId: string) {
   });
 }
 
-/** Board data changes with every other juror's work; this is the fallback
- * when the realtime channel is unavailable (organizers have none). */
-const BOARD_POLL_MS = 30_000;
-
 /** The selected event's window state and the caller's tabs. */
 export function useScoringOverview(eventId: string | undefined, enabled = true) {
   return useQuery({
@@ -111,7 +113,6 @@ export function useScoringBoard(
         scope!.subcategoryId,
       ),
     enabled: Boolean(scope),
-    refetchInterval: BOARD_POLL_MS,
   });
 }
 
@@ -142,320 +143,101 @@ export function useCorrectJurorScores(registrationId: string) {
   });
 }
 
-type ScoringSignal = "scoring" | "stop_scoring" | "scored";
-
-export type ScoringChangeKind = "draft" | "finished" | "turned_in" | "corrected";
+export type { ScoringChangeKind } from "@/core/entities";
 
 /** One change as organizers see it on the live activity feed. */
-export interface ScoringActivity {
-  id: number;
-  registrationId: string;
-  code: string;
-  kind: ScoringChangeKind;
-  actorSubject: string;
-  actorName: string | null;
-  jurySubject: string | null;
-  juryName: string | null;
+export interface ScoringActivity extends Omit<ScoringActivityDto, "at"> {
   at: Date;
 }
 
-type ServerMessage =
-  | {
-      type: "state";
-      participants: {
-        registrationId: string;
-        activeScorers: number;
-        scorers?: string[];
-      }[];
-    }
-  | {
-      type: ScoringSignal;
-      registrationId: string;
-      activeScorers: number;
-      /** Who is scoring — only sent to organizers. */
-      scorers?: string[];
-    }
-  | {
-      type: "changed";
-      registrationId: string;
-      kind: ScoringChangeKind;
-      /** Only sent to organizers. */
-      code?: string;
-      actorSubject?: string;
-      actorName?: string | null;
-      jurySubject?: string | null;
-      juryName?: string | null;
-      at?: string;
-    };
-
-const REALTIME_PROTOCOL = "selia-scoring";
-const KEEPALIVE_MS = 10_000;
-/**
- * How long the board waits after the last change before refetching, so a
- * burst of changes becomes one refresh; `maxWaitMs` caps the wait while
- * changes keep coming. Organizers watch closely; jurors are mid-scoring and
- * should not see their table reshuffle every few seconds.
- */
-const REFRESH_DEBOUNCE = {
-  organizer: { waitMs: 2_000, maxWaitMs: 5_000 },
-  juror: { waitMs: 10_000, maxWaitMs: 30_000 },
-} as const;
-/** How long a changed row stays highlighted. */
-const FLASH_MS = 4_000;
 const MAX_ACTIVITY = 50;
 
+type BoardScope = {
+  eventId: string;
+  categoryId: string;
+  subcategoryId: string | null;
+};
+
+type PolledItem =
+  | { type: "row"; row: ScoringBoardParticipant }
+  | { type: "removed"; registrationId: string }
+  | { type: "activity"; item: ScoringActivityDto };
+
 /**
- * Live collaboration over `/ws/scoring`: who is scoring which participant
- * (counts for jurors, names for organizers), board refreshes when scores or
- * turn-ins change, and — for organizers — a feed of who changed what.
+ * Keeps the open scoring board current by polling, as the other desks do:
+ * the rows others changed are put in place and passed to `onChanged`; a row
+ * the board lacks or no longer lists reloads it. Organizers also get the
+ * „Активност на живо“ feed, from the moment the board was opened.
  */
-export function useScoringRealtime(
+export function useScoringBoardLiveChanges(
+  scope: BoardScope | undefined,
   enabled: boolean,
-  options: { organizer?: boolean } = {},
-) {
-  const organizer = options.organizer ?? false;
-  const queryClient = useQueryClient();
-  const socketRef = useRef<WebSocket | null>(null);
-  const activeRegistrationRef = useRef<string | null>(null);
-  const [activeScorers, setActiveScorers] = useState<Map<string, number>>(
-    () => new Map(),
+  { onChanged }: { onChanged?: (registrationIds: string[]) => void } = {},
+): { status: LiveStatus; activity: ScoringActivity[] } {
+  const qc = useQueryClient();
+  const key = qk.scoringBoard(
+    scope?.eventId ?? "",
+    scope?.categoryId ?? "",
+    scope?.subcategoryId ?? null,
   );
-  const [scorerSubjects, setScorerSubjects] = useState<Map<string, string[]>>(
-    () => new Map(),
+  const [feed, setFeed] = useState<{ key: string; items: ScoringActivity[] }>(
+    { key: "", items: [] },
   );
-  const [activity, setActivity] = useState<ScoringActivity[]>([]);
-  const [flashing, setFlashing] = useState<Set<string>>(() => new Set());
+  const feedKey = JSON.stringify(key);
 
-  const send = useCallback((type: ScoringSignal, registrationId: string) => {
-    const socket = socketRef.current;
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type, registrationId }));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!enabled) {
-      activeRegistrationRef.current = null;
-      setActiveScorers(new Map());
-      setScorerSubjects(new Map());
-      return;
-    }
-
-    let cancelled = false;
-    let retryTimer: number | undefined;
-    let keepaliveTimer: number | undefined;
-    let refreshTimer: number | undefined;
-    let firstPendingAt: number | null = null;
-    let retryMs = 1_000;
-    let activitySeq = 0;
-    const flashTimers = new Map<string, number>();
-
-    const { waitMs, maxWaitMs } =
-      REFRESH_DEBOUNCE[organizer ? "organizer" : "juror"];
-    const refreshBoards = () => {
-      const now = Date.now();
-      firstPendingAt ??= now;
-      window.clearTimeout(refreshTimer);
-      const delay = Math.min(waitMs, firstPendingAt + maxWaitMs - now);
-      refreshTimer = window.setTimeout(() => {
-        refreshTimer = undefined;
-        firstPendingAt = null;
-        void queryClient.invalidateQueries({ queryKey: qk.scoringBoards });
-      }, Math.max(0, delay));
-    };
-
-    const flash = (registrationId: string) => {
-      setFlashing((current) => new Set(current).add(registrationId));
-      window.clearTimeout(flashTimers.get(registrationId));
-      flashTimers.set(
-        registrationId,
-        window.setTimeout(() => {
-          flashTimers.delete(registrationId);
-          setFlashing((current) => {
-            const next = new Set(current);
-            next.delete(registrationId);
-            return next;
-          });
-        }, FLASH_MS),
+  const status = useLiveChanges<PolledItem>({
+    key,
+    enabled: enabled && Boolean(scope),
+    fetch: async (since) => {
+      const { cursor, changes, removed, activity } =
+        await gateways.scoring.boardChanges(
+          scope!.eventId,
+          scope!.categoryId,
+          scope!.subcategoryId,
+          since,
+        );
+      return {
+        cursor,
+        changes: [
+          ...changes.map((row) => ({ type: "row" as const, row })),
+          ...removed.map((registrationId) => ({
+            type: "removed" as const,
+            registrationId,
+          })),
+          ...activity.map((item) => ({ type: "activity" as const, item })),
+        ],
+      };
+    },
+    apply: (items) => {
+      const polled = items.flatMap((i) =>
+        i.type === "activity" ? [{ ...i.item, at: new Date(i.item.at) }] : [],
       );
-    };
-
-    const setPresence = (
-      registrationId: string,
-      count: number,
-      scorers: string[] | undefined,
-    ) => {
-      setActiveScorers((current) => {
-        const next = new Map(current);
-        if (count > 0) next.set(registrationId, count);
-        else next.delete(registrationId);
-        return next;
-      });
-      if (scorers) {
-        setScorerSubjects((current) => {
-          const next = new Map(current);
-          if (scorers.length > 0) next.set(registrationId, scorers);
-          else next.delete(registrationId);
-          return next;
-        });
+      if (polled.length > 0) {
+        setFeed((current) => ({
+          key: feedKey,
+          items: mergeActivity(
+            current.key === feedKey ? current.items : [],
+            polled,
+            MAX_ACTIVITY,
+          ),
+        }));
       }
-    };
-
-    const connect = async () => {
-      const token = await getApiAccessToken();
-      if (cancelled) return;
-      if (!token) {
-        retryTimer = window.setTimeout(connect, retryMs);
-        retryMs = Math.min(retryMs * 2, 15_000);
+      const board = qc.getQueryData<ScoringBoard>(key);
+      if (!board) return;
+      const merged = mergeBoardChanges(
+        board,
+        items.flatMap((i) => (i.type === "row" ? [i.row] : [])),
+        items.flatMap((i) => (i.type === "removed" ? [i.registrationId] : [])),
+      );
+      if (merged.reload) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
         return;
       }
-      const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const socket = new WebSocket(
-        `${scheme}//${window.location.host}/ws/scoring`,
-        [REALTIME_PROTOCOL, token],
-      );
-      socketRef.current = socket;
-
-      socket.onopen = () => {
-        retryMs = 1_000;
-        const active = activeRegistrationRef.current;
-        if (active) send("scoring", active);
-        keepaliveTimer = window.setInterval(() => {
-          const registrationId = activeRegistrationRef.current;
-          if (registrationId) send("scoring", registrationId);
-        }, KEEPALIVE_MS);
-      };
-
-      socket.onmessage = (event) => {
-        try {
-          const message = JSON.parse(String(event.data)) as ServerMessage;
-          if (message.type === "state") {
-            setActiveScorers(
-              new Map(
-                message.participants.map((participant) => [
-                  participant.registrationId,
-                  participant.activeScorers,
-                ]),
-              ),
-            );
-            setScorerSubjects(
-              new Map(
-                message.participants
-                  .filter((participant) => participant.scorers?.length)
-                  .map((participant) => [
-                    participant.registrationId,
-                    participant.scorers!,
-                  ]),
-              ),
-            );
-            return;
-          }
-          if (message.type === "changed") {
-            refreshBoards();
-            // Jurors' rows only update on the delayed refresh; a flash now
-            // would point at a row that has not changed yet.
-            if (organizer) flash(message.registrationId);
-            const { actorSubject, code, at } = message;
-            if (actorSubject && code && at) {
-              setActivity((current) =>
-                [
-                  {
-                    id: ++activitySeq,
-                    registrationId: message.registrationId,
-                    code,
-                    kind: message.kind,
-                    actorSubject,
-                    actorName: message.actorName ?? null,
-                    jurySubject: message.jurySubject ?? null,
-                    juryName: message.juryName ?? null,
-                    at: new Date(at),
-                  },
-                  ...current,
-                ].slice(0, MAX_ACTIVITY),
-              );
-            }
-            return;
-          }
-          if (
-            message.type !== "scoring" &&
-            message.type !== "stop_scoring" &&
-            message.type !== "scored"
-          ) {
-            return;
-          }
-          setPresence(
-            message.registrationId,
-            message.activeScorers,
-            message.scorers,
-          );
-          if (message.type === "scored") refreshBoards();
-        } catch {
-          // Ignore malformed server messages and keep the channel alive.
-        }
-      };
-
-      socket.onclose = () => {
-        if (socketRef.current === socket) socketRef.current = null;
-        if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
-        setActiveScorers(new Map());
-        setScorerSubjects(new Map());
-        if (!cancelled) {
-          retryTimer = window.setTimeout(connect, retryMs);
-          retryMs = Math.min(retryMs * 2, 15_000);
-        }
-      };
-    };
-
-    void connect();
-    return () => {
-      cancelled = true;
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-      if (keepaliveTimer !== undefined) window.clearInterval(keepaliveTimer);
-      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
-      for (const timer of flashTimers.values()) window.clearTimeout(timer);
-      socketRef.current?.close();
-      socketRef.current = null;
-    };
-  }, [enabled, organizer, queryClient, send]);
-
-  const startScoring = useCallback(
-    (registrationId: string) => {
-      const previous = activeRegistrationRef.current;
-      if (previous && previous !== registrationId) {
-        send("stop_scoring", previous);
-      }
-      activeRegistrationRef.current = registrationId;
-      send("scoring", registrationId);
+      if (merged.changed.length === 0) return;
+      qc.setQueryData(key, merged.board);
+      onChanged?.(merged.changed);
     },
-    [send],
-  );
+  });
 
-  const stopScoring = useCallback(
-    (registrationId: string) => {
-      if (activeRegistrationRef.current !== registrationId) return;
-      send("stop_scoring", registrationId);
-      activeRegistrationRef.current = null;
-    },
-    [send],
-  );
-
-  const markScored = useCallback(
-    (registrationId: string) => {
-      send("scored", registrationId);
-      if (activeRegistrationRef.current === registrationId) {
-        activeRegistrationRef.current = null;
-      }
-    },
-    [send],
-  );
-
-  return {
-    activeScorers,
-    scorerSubjects,
-    activity,
-    flashing,
-    startScoring,
-    stopScoring,
-    markScored,
-  };
+  return { status, activity: feed.key === feedKey ? feed.items : [] };
 }
