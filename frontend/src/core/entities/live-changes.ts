@@ -1,4 +1,4 @@
-import type { PaymentStatus } from "./accommodation";
+import type { CallStatus, PaymentStatus } from "./accommodation";
 
 /**
  * What a desk polls instead of reloading the participant list: only the rows
@@ -41,12 +41,17 @@ export interface RegistryChangeDto {
   incomplete: boolean;
 }
 
-/** One passenger's boarding and transport paid on the bus, with their coach. */
+/**
+ * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid
+ * on the bus, with their coach.
+ */
 export interface BoardingChangeDto {
   registrationId: string;
   active: boolean;
   busId: string | null;
   boardedAt: string | null;
+  willAttend: boolean;
+  logisticsCallStatus: CallStatus;
   transportOnBusStatus: PaymentStatus | null;
   /** „Недовършена регистрация“. */
   incomplete: boolean;

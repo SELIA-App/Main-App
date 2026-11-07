@@ -52,6 +52,10 @@ export interface ParticipantRowDto {
     hotel: { eventHotelId: string; hotelId: string; name: string } | null;
     bus: { id: string; name: string } | null;
     boardedAt: string | null;
+    /** „Няма да дойде“ when false; the same fact as `accommodation.willAttend`. */
+    willAttend: boolean;
+    /** Logistics' own call status (the escorts'). */
+    logisticsCallStatus: CallStatus;
     transportAdvanceStatus: PaymentStatus | null;
     transportOnBusStatus: PaymentStatus | null;
     cancellationReason?: string | null;

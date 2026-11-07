@@ -170,6 +170,21 @@ export interface AccommodationGateway {
     registrationId: string,
     callStatus: CallStatus,
   ): Promise<OperationalParticipantLogistics>;
+  /** Logistics' own call status (the coach's „Обаждане“); the TARGET state. */
+  setLogisticsCallStatus(
+    eventId: string,
+    registrationId: string,
+    callStatus: CallStatus,
+  ): Promise<OperationalParticipantLogistics>;
+  /**
+   * „Няма да дойде“ on the coach: `{ notComing: true }` marks it, `{ notComing:
+   * false, board }` undoes it (with `board`, also marks them aboard).
+   */
+  setCoachNotComing(
+    eventId: string,
+    registrationId: string,
+    input: { notComing: true } | { notComing: false; board: boolean },
+  ): Promise<OperationalParticipantLogistics>;
   /** Staff-only note; `null` (or blank, server-side) clears it. Max 2000 chars. */
   setStaffNote(
     eventId: string,
@@ -266,5 +281,6 @@ export interface OperationalParticipantLogistics {
   arrivedAt: string | null;
   badgeIssuedAt: string | null;
   callStatus: CallStatus;
+  logisticsCallStatus: CallStatus;
   note: string | null;
 }

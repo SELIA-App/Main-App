@@ -147,14 +147,19 @@ export function toOperationalParticipant(
     room: accommodation?.room ?? null,
     bus: travel?.bus ?? null,
     logistics: {
-      willAttend: accommodation?.willAttend ?? true,
+      willAttend: accommodation?.willAttend ?? travel?.willAttend ?? true,
       boardedAt: travel?.boardedAt ?? null,
       arrivedAt: accommodation?.arrivedAt ?? null,
       badgeIssuedAt: accommodation?.badgeIssuedAt ?? null,
       status:
         accommodation?.arrivalStatus ??
-        (travel?.boardedAt ? "boarded" : "not_boarded"),
+        (travel?.willAttend === false
+          ? "not_coming"
+          : travel?.boardedAt
+            ? "boarded"
+            : "not_boarded"),
       callStatus: accommodation?.callStatus ?? "not_called",
+      logisticsCallStatus: travel?.logisticsCallStatus ?? "not_called",
       note: accommodation?.note ?? null,
     },
     payment: {
