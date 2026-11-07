@@ -2,6 +2,7 @@ import {
   useBoardingLiveChanges,
   useOperationalParticipants,
   useSetBoarding,
+  useSetCoachNotComing,
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
@@ -10,6 +11,7 @@ import type {
   PaymentStatus,
 } from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
+import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle";
 import { CompleteRegistrationDialog } from "@/ui/components/accommodation/CompleteRegistrationDialog";
 import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
@@ -17,15 +19,20 @@ import { KpiChips } from "@/ui/components/accommodation/KpiChips";
 import { PaymentSelect } from "@/ui/components/accommodation/PaymentSelect";
 import { SubstituteParticipantDialog } from "@/ui/components/accommodation/SubstituteParticipantDialog";
 import {
+  CALL_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   PAYMENT_UNSET_LABEL,
 } from "@/ui/components/accommodation/labels";
 import {
-  canEditRegistrations,
   canManageBoarding,
   canSubstituteParticipant,
+  canWriteLogisticsCallStatus,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
+import {
+  CoachNotComingDialog,
+  type CoachNotComingIntent,
+} from "@/ui/components/logistics/CoachNotComingDialog";
 import { useParticipantActionsColumn } from "@/ui/components/accommodation/useParticipantActionsColumn";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -49,8 +56,8 @@ import {
   ChevronDown,
   ChevronRight,
   Eye,
-  Pencil,
   Phone,
+  UserX,
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -63,19 +70,22 @@ interface BusGroupSection {
   activeParticipants: OperationalParticipantDto[];
   boardedCount: number;
   paidCount: number;
+  /** Everyone of the group but those marked „Няма да дойде“. */
   totalCount: number;
+  notComingCount: number;
 }
 
-// Статус, Плащане транспорт, ID, Имена, Клас, Телефон, Действия — group,
-// school, city and guardian live in the participant card.
-const COLUMN_COUNT = 7;
+// Статус, Плащане транспорт, ID, Имена, Клас, Телефон, Обаждане, Действия —
+// group, school, city and guardian live in the participant card.
+const COLUMN_COUNT = 8;
 // The card width (by button count) from which the action labels fit beside
-// their icons — about 8rem a button, as „Редактирай“ needs.
+// their icons — about 9rem a button, as „Няма да дойде“ needs.
 const LABEL_FITS: Record<number, string> = {
   1: "",
-  2: "sr-only @[17rem]:not-sr-only",
-  3: "sr-only @[25rem]:not-sr-only",
+  2: "sr-only @[19rem]:not-sr-only",
+  3: "sr-only @[28rem]:not-sr-only",
 };
+const NOT_COMING_LABEL = "Няма да дойде";
 const PAYMENTS = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 const bgCollator = new Intl.Collator("bg");
 
@@ -87,7 +97,10 @@ const bgCollator = new Intl.Collator("bg");
  * - A table on wider screens, one card per passenger on a phone.
  * - Grouped sections per travel group with boarded / total count banner.
  * - Leader-first sorting inside each section.
- * - Quick boarding toggle button.
+ * - Quick boarding toggle button; „Няма да дойде“ from the row's actions locks
+ *   the row (payment, call) until undone — only Замени stays.
+ * - Logistics' own call status (Обаждане), apart from the desks'.
+ * - One Детайли button: the card itself offers Редактирай to those who may.
  * - On-the-spot substitutions (⇄) with pre-boarded confirmation dialog.
  * - Scoped via useCoachScope to respect escort vs logistics admin permissions.
  */
@@ -96,13 +109,14 @@ export function BoardingPage() {
   const view = useOperationalParticipants(eventId);
   const { buses, isEscort, notAssigned } = useCoachScope(eventId);
   const setBoarding = useSetBoarding(eventId);
+  const setNotComing = useSetCoachNotComing(eventId);
   const me = useMe();
   const isMobile = useIsMobile();
   const tableBox = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
 
   const mayWrite = canManageBoarding(me.data);
   const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
-  const mayManageRegs = canEditRegistrations(me.data);
+  const mayWriteCall = canWriteLogisticsCallStatus(me.data);
   const maySubstitute = canSubstituteParticipant(me.data);
 
   const [filters, setFilters] = useState<OpsFilters>({});
@@ -132,12 +146,15 @@ export function BoardingPage() {
   const [initialConfirmBoarded, setInitialConfirmBoarded] = useState(false);
   const [completingParticipant, setCompletingParticipant] =
     useState<OperationalParticipantDto | null>(null);
+  const [notComingTarget, setNotComingTarget] = useState<{
+    participant: OperationalParticipantDto;
+    intent: CoachNotComingIntent;
+  } | null>(null);
 
-  const {
-    sheets: participantActionSheets,
-    openCard,
-    openEdit,
-  } = useParticipantActionsColumn(eventId);
+  const { sheets: participantActionSheets, openCard } = useParticipantActionsColumn(
+    eventId,
+    { editFromCard: true },
+  );
 
   const substitutionByReplacementId = useMemo(() => {
     const map = new Map<string, { originalName: string; originalCode: string }>();
@@ -193,11 +210,16 @@ export function BoardingPage() {
           boardedCount: 0,
           paidCount: 0,
           totalCount: 0,
+          notComingCount: 0,
         };
         map.set(groupId, section);
       }
 
       section.activeParticipants.push(p);
+      if (!p.logistics.willAttend) {
+        section.notComingCount += 1;
+        continue;
+      }
       section.totalCount += 1;
       if (p.logistics.boardedAt !== null) {
         section.boardedCount += 1;
@@ -215,6 +237,10 @@ export function BoardingPage() {
 
     for (const sec of sections) {
       sec.activeParticipants.sort((a, b) => {
+        // „Няма да дойде“ sinks to the bottom of its group.
+        if (a.logistics.willAttend !== b.logistics.willAttend) {
+          return a.logistics.willAttend ? -1 : 1;
+        }
         const isLeaderA = a.registration.participationRole !== "student";
         const isLeaderB = b.registration.participationRole !== "student";
         if (isLeaderA !== isLeaderB) {
@@ -229,14 +255,33 @@ export function BoardingPage() {
     return sections;
   }, [activeRows]);
 
-  const boardedCount = activeRows.filter((p) => p.logistics.boardedAt !== null).length;
-  const notBoardedCount = activeRows.length - boardedCount;
-  const paidCount = activeRows.filter((p) => p.payment.transportOnBusStatus !== null).length;
+  // „Няма да дойде“ counts only in its own chip.
+  const comingRows = activeRows.filter((p) => p.logistics.willAttend);
+  const notComingCount = activeRows.length - comingRows.length;
+  const boardedCount = comingRows.filter((p) => p.logistics.boardedAt !== null).length;
+  const notBoardedCount = comingRows.length - boardedCount;
+  const paidCount = comingRows.filter((p) => p.payment.transportOnBusStatus !== null).length;
 
   const handleToggleBoarding = (registrationId: string, boarded: boolean) => {
     setPendingRowIds((prev) => new Set(prev).add(registrationId));
     setBoarding.mutate(
       { registrationId, boarded },
+      {
+        onSettled: () =>
+          setPendingRowIds((prev) => {
+            const next = new Set(prev);
+            next.delete(registrationId);
+            return next;
+          }),
+      },
+    );
+  };
+
+  const handleNotComing = (registrationId: string, input: { notComing: true } | { notComing: false; board: boolean }) => {
+    setNotComingTarget(null);
+    setPendingRowIds((prev) => new Set(prev).add(registrationId));
+    setNotComing.mutate(
+      { registrationId, input },
       {
         onSettled: () =>
           setPendingRowIds((prev) => {
@@ -262,6 +307,7 @@ export function BoardingPage() {
     const regId = p.registration.id;
     const role = p.registration.participationRole;
     const isBoarded = p.logistics.boardedAt !== null;
+    const isNotComing = !p.logistics.willAttend;
     const substitutionMeta = substitutionByReplacementId.get(regId);
     const replacement = parseReplacementFromNote(p.logistics.note);
     const isSubstituted = Boolean(substitutionMeta || replacement);
@@ -270,6 +316,7 @@ export function BoardingPage() {
       role,
       isLeader: role !== "student",
       isBoarded,
+      isNotComing,
       isPending: pendingRowIds.has(regId),
       isSubstituted,
       oldName: substitutionMeta
@@ -283,7 +330,9 @@ export function BoardingPage() {
       displayNote: replacement ? replacement.extraNote : p.logistics.note,
       phone: replacement?.replacementPhone || p.participant?.phone || null,
       isIncomplete: p.incomplete,
-      tone: isSubstituted
+      tone: isNotComing
+        ? "bg-muted/60 text-muted-foreground"
+        : isSubstituted
         ? "bg-amber-100/60 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border-l-4 border-l-amber-500"
         : isBoarded
           ? "bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30"
@@ -295,7 +344,7 @@ export function BoardingPage() {
   // The table stays white: only a substitution keeps its amber edge (the
   // status column already says who boarded). Phone cards keep `tone`.
   const tableRowTone = (row: RowInfo) =>
-    row.isSubstituted ? "border-l-4 border-l-amber-500 hover:bg-muted/40" : "hover:bg-muted/40";
+    `${row.isSubstituted ? "border-l-4 border-l-amber-500 " : ""}${row.isNotComing ? "bg-muted/50 text-muted-foreground " : ""}hover:bg-muted/40`;
 
   const groupHeader = (section: BusGroupSection) => (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -312,21 +361,50 @@ export function BoardingPage() {
       <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 border shrink-0">
         {section.paidCount}/{section.totalCount} платени
       </span>
+      {section.notComingCount > 0 ? (
+        <span className="rounded-full bg-background px-1.5 py-0.2 text-[10px] font-bold text-muted-foreground border shrink-0">
+          {section.notComingCount} няма да дойдат
+        </span>
+      ) : null}
     </span>
   );
 
-  const boardingToggle = (row: RowInfo, sizing: string) => (
+  // „Няма да дойде“ shows grey; tapping it asks whether they come after all.
+  const boardingToggle = (p: OperationalParticipantDto, row: RowInfo, sizing: string) => (
     <button
       type="button"
       disabled={!mayWrite || row.isPending}
-      onClick={() => handleToggleBoarding(row.regId, !row.isBoarded)}
-      className={`inline-flex items-center rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${sizing} ${row.isBoarded
+      onClick={() =>
+        row.isNotComing
+          ? setNotComingTarget({ participant: p, intent: "undo" })
+          : handleToggleBoarding(row.regId, !row.isBoarded)
+      }
+      className={`inline-flex items-center rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${sizing} ${row.isNotComing
+          ? "bg-muted text-muted-foreground border border-border hover:bg-muted/70"
+          : row.isBoarded
           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200"
           : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200"
         }`}
     >
-      {row.isPending ? "..." : row.isBoarded ? "✓ Качил се" : "Не се е качил"}
+      {row.isPending
+        ? "..."
+        : row.isNotComing
+          ? NOT_COMING_LABEL
+          : row.isBoarded
+            ? "✓ Качил се"
+            : "Не се е качил"}
     </button>
+  );
+
+  // Logistics' own call; locked while „Няма да дойде“.
+  const callToggle = (p: OperationalParticipantDto, row: RowInfo) => (
+    <CallStatusToggle
+      module="logistics"
+      eventId={eventId}
+      registrationId={row.regId}
+      value={p.logistics.logisticsCallStatus}
+      scopeDisabled={!mayWriteCall || row.isNotComing}
+    />
   );
 
   const roleBadge = (row: RowInfo) => (
@@ -399,7 +477,7 @@ export function BoardingPage() {
       registrationId={row.regId}
       field="transportOnBusStatus"
       value={p.payment.transportOnBusStatus}
-      scopeDisabled={!mayWritePayment}
+      scopeDisabled={!mayWritePayment || row.isNotComing}
     />
   );
 
@@ -407,9 +485,17 @@ export function BoardingPage() {
   // icons that name themselves on hover.
   const actions = (p: OperationalParticipantDto, row: RowInfo, layout: "card" | "icons") => {
     const view = { label: "Детайли", icon: <Eye />, onClick: () => openCard(p) };
-    const edit = mayManageRegs
-      ? [{ label: "Редактирай", icon: <Pencil />, onClick: () => openEdit(p) }]
-      : [];
+    // Only for someone not aboard and not already marked.
+    const notComing =
+      mayWrite && !row.isBoarded && !row.isNotComing
+        ? [
+          {
+            label: NOT_COMING_LABEL,
+            icon: <UserX />,
+            onClick: () => setNotComingTarget({ participant: p, intent: "mark" }),
+          },
+        ]
+        : [];
     const substitute =
       maySubstitute && row.role === "student"
         ? [
@@ -420,12 +506,12 @@ export function BoardingPage() {
           },
         ]
         : [];
-    // On a phone Замени sits between Детайли and Редактирай; in the table it
-    // leads.
+    // On a phone Замени sits between Детайли and Няма да дойде; in the table
+    // it leads.
     const items =
       layout === "card"
-        ? [view, ...substitute, ...edit]
-        : [...substitute, view, ...edit];
+        ? [view, ...substitute, ...notComing]
+        : [...substitute, view, ...notComing];
     if (layout === "card") {
       // Equal columns on one line. Where the labels no longer fit (a narrow
       // phone), only the icons stay; screen readers still get the label.
@@ -522,6 +608,7 @@ export function BoardingPage() {
                   "ТЕЛЕФОН",
                   "АВТОБУС",
                   "КАЧИЛ СЕ",
+                  "ОБАЖДАНЕ",
                   "ПЛАЩАНЕ ТРАНСПОРТ",
                 ],
                 activeRows.map((r) => [
@@ -534,7 +621,12 @@ export function BoardingPage() {
                   r.school?.settlement ?? "",
                   r.participant?.phone ?? "",
                   r.bus?.name ?? "",
-                  r.logistics.boardedAt !== null ? "Да" : "Не",
+                  !r.logistics.willAttend
+                    ? NOT_COMING_LABEL
+                    : r.logistics.boardedAt !== null
+                      ? "Да"
+                      : "Не",
+                  CALL_STATUS_LABELS[r.logistics.logisticsCallStatus],
                   r.payment.transportOnBusStatus
                     ? PAYMENT_STATUS_LABELS[r.payment.transportOnBusStatus]
                     : PAYMENT_UNSET_LABEL,
@@ -567,9 +659,14 @@ export function BoardingPage() {
               tone: "bg-success/15 text-success",
             },
             {
-              count: activeRows.length - paidCount,
+              count: comingRows.length - paidCount,
               label: "неплатили",
               tone: "bg-destructive/15 text-destructive",
+            },
+            {
+              count: notComingCount,
+              label: "няма да дойдат",
+              tone: "bg-muted text-muted-foreground",
             },
           ]}
         />
@@ -610,6 +707,7 @@ export function BoardingPage() {
           <option value="">Всички статуси на качване</option>
           <option value="boarded">Качили се</option>
           <option value="not_boarded">Не са се качили</option>
+          <option value="not_coming">Няма да дойдат</option>
         </select>
 
         <select
@@ -676,8 +774,11 @@ export function BoardingPage() {
                             </span>
                           )}
                           {phoneLink(row)}
+                          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                            Обаждане: {callToggle(p, row)}
+                          </span>
                         </div>
-                        {boardingToggle(row, "min-h-11 w-full justify-center text-sm")}
+                        {boardingToggle(p, row, "min-h-11 w-full justify-center text-sm")}
                         {paymentSelect(p, row, true)}
                         {actions(p, row, "card")}
                       </article>
@@ -706,6 +807,7 @@ export function BoardingPage() {
                 <col className="min-w-[180px]" />
                 <col className="w-20 min-w-[65px]" />
                 <col className="w-28 min-w-[105px]" />
+                <col className="w-24 min-w-[80px]" />
                 <col className="w-32 min-w-[120px]" />
               </colgroup>
               <thead className="sticky top-0 z-10 bg-muted text-muted-foreground uppercase text-[11px] font-semibold tracking-wider">
@@ -727,6 +829,9 @@ export function BoardingPage() {
                   </th>
                   <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Телефон
+                  </th>
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
+                    Обаждане
                   </th>
                   <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Действия
@@ -777,7 +882,7 @@ export function BoardingPage() {
                           >
                             {/* 1. СТАТУС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
-                              {boardingToggle(row, "h-8 px-2.5 text-xs")}
+                              {boardingToggle(p, row, "h-8 px-2.5 text-xs")}
                             </td>
 
                             {/* 2. ПЛАЩАНЕ ТРАНСПОРТ */}
@@ -805,7 +910,12 @@ export function BoardingPage() {
                               {phoneLink(row)}
                             </td>
 
-                            {/* 7. ДЕЙСТВИЯ */}
+                            {/* 7. ОБАЖДАНЕ */}
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">
+                              {callToggle(p, row)}
+                            </td>
+
+                            {/* 8. ДЕЙСТВИЯ */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
                               {actions(p, row, "icons")}
                             </td>
@@ -857,6 +967,26 @@ export function BoardingPage() {
         }}
         participant={completingParticipant}
         eventId={eventId}
+      />
+
+      {/* „Няма да дойде“: mark it, or undo it (aboard at once, or only clear) */}
+      <CoachNotComingDialog
+        participant={notComingTarget?.participant ?? null}
+        intent={notComingTarget?.intent ?? "mark"}
+        onCancel={() => setNotComingTarget(null)}
+        onMark={() => {
+          if (notComingTarget)
+            handleNotComing(notComingTarget.participant.registration.id, {
+              notComing: true,
+            });
+        }}
+        onUndo={(board) => {
+          if (notComingTarget)
+            handleNotComing(notComingTarget.participant.registration.id, {
+              notComing: false,
+              board,
+            });
+        }}
       />
 
       {participantActionSheets}

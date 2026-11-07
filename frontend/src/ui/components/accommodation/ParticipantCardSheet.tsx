@@ -23,6 +23,8 @@ import {
   paymentLabel,
 } from "./labels";
 import { PhoneCell } from "./PhoneCell";
+import { Button } from "@/ui/components/ui/button";
+import { Pencil } from "lucide-react";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -53,11 +55,17 @@ export function ParticipantCardSheet({
   full,
   categoryName,
   onOpenChange,
+  onEdit,
+  showAccommodationCall,
 }: {
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   categoryName: (id: string | null) => string;
   onOpenChange: (open: boolean) => void;
+  /** Shows „Редактирай“ in the card (for those who may edit). */
+  onEdit?: () => void;
+  /** The desks' call status reaches only those with the Accommodation fields. */
+  showAccommodationCall: boolean;
 }) {
   const open = row !== null;
   const registration = full?.registration;
@@ -131,6 +139,18 @@ export function ParticipantCardSheet({
           <SheetDescription>
             Картон на участник · {dash(row?.registration.code)}
           </SheetDescription>
+          {onEdit && row && full ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 w-fit"
+              onClick={onEdit}
+            >
+              <Pencil />
+              Редактирай
+            </Button>
+          ) : null}
         </SheetHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
@@ -205,9 +225,15 @@ export function ParticipantCardSheet({
                     label="Кой плаща"
                     value={payerSummary(row.registration.payment)}
                   />
+                  {showAccommodationCall ? (
+                    <DefItem
+                      label="Обаждане (настаняване)"
+                      value={CALL_STATUS_LABELS[row.logistics.callStatus]}
+                    />
+                  ) : null}
                   <DefItem
-                    label="Статус на обаждане"
-                    value={CALL_STATUS_LABELS[row.logistics.callStatus]}
+                    label="Обаждане (логистика)"
+                    value={CALL_STATUS_LABELS[row.logistics.logisticsCallStatus]}
                   />
                 </div>
                 {invoiceBlocks.map(([title, invoice]) => (

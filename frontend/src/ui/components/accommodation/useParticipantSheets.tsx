@@ -6,7 +6,11 @@ import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { ParticipantCardSheet } from "./ParticipantCardSheet";
 import { ParticipantEditSheet } from "./ParticipantEditSheet";
 import { StaffNoteDialog } from "./StaffNoteDialog";
-import { canEditRegistrations, canWriteStaffNote } from "./scopes";
+import {
+  canEditRegistrations,
+  canReadAccommodationFields,
+  canWriteStaffNote,
+} from "./scopes";
 
 /**
  * The Детайли / Редактирай sheets (and the opt-in Коментар dialog) for any
@@ -21,13 +25,15 @@ import { canEditRegistrations, canWriteStaffNote } from "./scopes";
  * - the open/close state for every sheet.
  *
  * The caller renders `sheets` once and opens them with `view` / `edit` /
- * `note`, honouring `mayManage` / `mayWriteNote` for its own buttons.
+ * `note`, honouring `mayManage` / `mayWriteNote` for its own buttons. With
+ * `editFromCard` the card itself offers „Редактирай“ (to those who may edit),
+ * so the screen needs only one Детайли button.
  */
 export function useParticipantSheets(
   eventId: string,
-  options: { withNote?: boolean } = {},
+  options: { withNote?: boolean; editFromCard?: boolean } = {},
 ) {
-  const { withNote = false } = options;
+  const { withNote = false, editFromCard = false } = options;
   const me = useMe();
   const mayManage = canEditRegistrations(me.data);
   const mayWriteNote = canWriteStaffNote(me.data);
@@ -64,9 +70,18 @@ export function useParticipantSheets(
         row={viewingRow}
         full={fullOf(viewingRow)}
         categoryName={categoryName}
+        showAccommodationCall={canReadAccommodationFields(me.data)}
         onOpenChange={(open) => {
           if (!open) setViewingRow(null);
         }}
+        onEdit={
+          editFromCard && mayManage
+            ? () => {
+                setEditingRow(viewingRow);
+                setViewingRow(null);
+              }
+            : undefined
+        }
       />
       <ParticipantEditSheet
         eventId={eventId}

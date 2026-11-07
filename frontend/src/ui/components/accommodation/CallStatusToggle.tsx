@@ -1,4 +1,7 @@
-import { useSetCallStatus } from "@/application/accommodation";
+import {
+  useSetCallStatus,
+  useSetLogisticsCallStatus,
+} from "@/application/accommodation";
 import { nextCallStatus, type CallStatus } from "@/core/entities/accommodation";
 import { CALL_STATUS_LABELS, CALL_STATUS_TONE } from "./labels";
 
@@ -11,20 +14,25 @@ import { CALL_STATUS_LABELS, CALL_STATUS_TONE } from "./labels";
  * Owns its own mutation instance per cell (same reasoning as
  * `PaymentSelect`), so only the clicked row disables while its write is in
  * flight. `scopeDisabled` renders it disabled, not hidden, for a principal
- * without `canWriteCallStatus`.
+ * without the write permission. `module` picks whose call it is: the desks'
+ * (Accommodation, the default) or Logistics' own.
  */
 export function CallStatusToggle({
   eventId,
   registrationId,
   value,
   scopeDisabled,
+  module = "accommodation",
 }: {
   eventId: string;
   registrationId: string;
   value: CallStatus;
   scopeDisabled?: boolean;
+  module?: "accommodation" | "logistics";
 }) {
-  const setCallStatus = useSetCallStatus(eventId);
+  const desks = useSetCallStatus(eventId);
+  const logistics = useSetLogisticsCallStatus(eventId);
+  const setCallStatus = module === "logistics" ? logistics : desks;
   const label = CALL_STATUS_LABELS[value];
   return (
     <button

@@ -198,7 +198,8 @@ function coachOf(
 }
 
 /**
- * Boarding and the transport paid on the bus, with each passenger's coach,
+ * Boarding, „Няма да дойде“, Logistics' call and the transport paid on the bus,
+ * with each passenger's coach,
  * changed since `since`. An escort without `logistics:admin` gets only the
  * passengers of the coach they escort (none without one).
  */
@@ -260,6 +261,9 @@ export async function listBoardingChangesFn(
       active: isActive(registration.status),
       busId: busOf(registration.id),
       boardedAt: logisticsOf.get(registration.id)?.boardedAt ?? null,
+      willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
+      logisticsCallStatus:
+        logisticsOf.get(registration.id)?.logisticsCallStatus ?? "not_called",
       transportOnBusStatus:
         paymentOf.get(registration.id)?.transportOnBusStatus ?? null,
       incomplete: incomplete.get(registration.id) ?? false,

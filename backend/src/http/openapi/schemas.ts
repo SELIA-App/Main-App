@@ -450,6 +450,7 @@ export const operationalParticipantSchema = z.object({
     badgeIssuedAt: z.date().nullable(),
     status: z.enum(["not_boarded", "boarded", "arrived", "not_coming"]),
     callStatus: callStatusSchema,
+    logisticsCallStatus: callStatusSchema,
     note: z.string().nullable(),
   }),
   payment: z.object({

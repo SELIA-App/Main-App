@@ -1062,6 +1062,11 @@ declare const participantLogisticsSchema: z.ZodObject<{
         call_again: "call_again";
         called: "called";
     }>;
+    logisticsCallStatus: z.ZodEnum<{
+        not_called: "not_called";
+        call_again: "call_again";
+        called: "called";
+    }>;
     note: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type ParticipantLogistics = z.infer<typeof participantLogisticsSchema>;
@@ -1076,6 +1081,11 @@ declare const upsertParticipantLogisticsInputSchema: z.ZodObject<{
     badgeIssuedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>;
     badgeIssuedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     callStatus: z.ZodOptional<z.ZodEnum<{
+        not_called: "not_called";
+        call_again: "call_again";
+        called: "called";
+    }>>;
+    logisticsCallStatus: z.ZodOptional<z.ZodEnum<{
         not_called: "not_called";
         call_again: "call_again";
         called: "called";
@@ -4856,6 +4866,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             name: string;
                         } | null;
                         boardedAt: string | null;
+                        willAttend: boolean;
+                        logisticsCallStatus: "not_called" | "call_again" | "called";
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         incomplete: boolean;
@@ -5001,6 +5013,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             name: string;
                         } | null;
                         boardedAt: string | null;
+                        willAttend: boolean;
+                        logisticsCallStatus: "not_called" | "call_again" | "called";
                         transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         incomplete: boolean;
@@ -8478,6 +8492,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };
@@ -8514,6 +8529,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };
@@ -8569,6 +8585,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     active: boolean;
                     busId: string | null;
                     boardedAt: string | null;
+                    willAttend: boolean;
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                     incomplete: boolean;
                 }[];
@@ -8606,6 +8624,84 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/logistics-call-status": {
+        $patch: {
+            input: {
+                json: {
+                    callStatus: "not_called" | "call_again" | "called";
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
+                    note: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/not-coming": {
+        $post: {
+            input: {
+                json: {
+                    notComing: true;
+                } | {
+                    notComing: false;
+                    board: boolean;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                logistics: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    eventId: string;
+                    registrationId: string;
+                    willAttend: boolean;
+                    boardedAt: string | null;
+                    boardedBy: string | null;
+                    arrivedAt: string | null;
+                    arrivedBy: string | null;
+                    badgeIssuedAt: string | null;
+                    badgeIssuedBy: string | null;
+                    callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };
@@ -8640,6 +8736,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 }[];
             };
@@ -8903,6 +9000,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };
@@ -8939,6 +9037,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };
@@ -8975,6 +9074,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     badgeIssuedAt: string | null;
                     badgeIssuedBy: string | null;
                     callStatus: "not_called" | "call_again" | "called";
+                    logisticsCallStatus: "not_called" | "call_again" | "called";
                     note: string | null;
                 };
             };

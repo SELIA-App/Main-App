@@ -294,8 +294,12 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   }),
   yesNo({ id: "willAttend", label: "Ще присъства", groups: ACCOMMODATION, value: (row) => row.accommodation?.willAttend ?? null }),
   choice({
-    id: "callStatus", label: "Телефонна връзка", groups: ACCOMMODATION, size: 180, options: CALL_STATUS_LABELS,
+    id: "callStatus", label: "Обаждане (настаняване)", groups: ACCOMMODATION, size: 180, options: CALL_STATUS_LABELS,
     value: (row) => row.accommodation?.callStatus ?? null,
+  }),
+  choice({
+    id: "logisticsCallStatus", label: "Обаждане (логистика)", groups: TRAVEL, size: 180, options: CALL_STATUS_LABELS,
+    value: (row) => row.travel?.logisticsCallStatus ?? null,
   }),
   choice({
     id: "arrivalStatus", label: "Пристигане", groups: ACCOMMODATION, options: ARRIVAL_STATUS_LABELS,

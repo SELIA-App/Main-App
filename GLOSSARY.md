@@ -102,6 +102,14 @@ _Avoid_: Admission, arrivals desk, registrar
 The fact that a participant has shown up at the event, recorded once at the Registry.
 _Avoid_: Attended, check-in (as a separate fact)
 
+**Call status**:
+Whether staff have reached a participant by phone before the event: not called, must be called again, or called. Accommodation and Logistics each keep their own; a call by one says nothing to the other. In the UI: „Обаждане“, with the module named wherever both are shown.
+_Avoid_: Phone contact, „Телефонна връзка“, „Прозвъняване“
+
+**Not coming**:
+Staff knowing that a participant will not attend the event. One fact for every module: marked on the coach, at the desks or at the Registry, it shows everywhere. It is not a cancellation: the participant keeps their place in the travel group, room and coach until that is settled. On the coach only a Substitution can be recorded for them until the mark is undone. In the UI: „Няма да дойде“.
+_Avoid_: Cancelled, absent, no-show
+
 **Substitution**:
 One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived.
 _Avoid_: Replacement, swap

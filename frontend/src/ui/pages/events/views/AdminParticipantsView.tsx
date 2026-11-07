@@ -73,6 +73,7 @@ import {
   canManageRegistrations,
   canWriteAttendanceIntent,
   canWriteCallStatus,
+  canWriteLogisticsCallStatus,
   canWritePayment,
   canWriteStaffNote,
 } from "@/ui/components/accommodation/scopes";
@@ -145,6 +146,7 @@ interface ParticipantDetailsProps {
   onBoardingChange: (id: string, boarded: boolean) => void;
   onAttendanceIntentChange: (id: string, willAttend: boolean) => void;
   onCallStatusChange: (id: string, status: CallStatus) => void;
+  onLogisticsCallStatusChange: (id: string, status: CallStatus) => void;
   onPaymentChange: (
     id: string,
     input: {
@@ -1116,7 +1118,7 @@ function ParticipantDetails({
             <Toggle
               label="Качен в автобуса"
               checked={Boolean(ops.logistics.boardedAt)}
-              disabled={!canManageBoarding(principal)}
+              disabled={!canManageBoarding(principal) || !ops.logistics.willAttend}
               onChange={(value) => actions.onBoardingChange(selected.id, value)}
             />
             <Toggle
@@ -1136,13 +1138,26 @@ function ParticipantDetails({
               }
             />
             <FieldSelect
-              label="Телефонна връзка"
+              label="Обаждане (настаняване)"
               value={ops.logistics.callStatus}
               options={CALL_STATUS_LABELS}
               nullable={false}
               disabled={!canWriteCallStatus(principal)}
               onChange={(value) =>
                 actions.onCallStatusChange(selected.id, value as CallStatus)
+              }
+            />
+            {/* Locked while „Няма да дойде“, as on the coach. */}
+            <FieldSelect
+              label="Обаждане (логистика)"
+              value={ops.logistics.logisticsCallStatus}
+              options={CALL_STATUS_LABELS}
+              nullable={false}
+              disabled={
+                !canWriteLogisticsCallStatus(principal) || !ops.logistics.willAttend
+              }
+              onChange={(value) =>
+                actions.onLogisticsCallStatusChange(selected.id, value as CallStatus)
               }
             />
             <FieldSelect

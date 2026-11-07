@@ -103,6 +103,21 @@ export const canEditRegistrations = (p: Principal | undefined): boolean =>
   canManageRegistrations(p) || isAccommodationDesk(p);
 
 /**
+ * The participant list's Accommodation field group — `events:admin` or any of
+ * the three desks (backend `GROUP_PERMISSIONS`). Without it a row carries no
+ * accommodation fields (e.g. the desks' call status), only their defaults.
+ */
+export const canReadAccommodationFields = (p: Principal | undefined): boolean =>
+  canManageRegistrations(p) || isAccommodationDesk(p);
+
+/**
+ * `PATCH …/participants/:registrationId/logistics-call-status` and
+ * `POST …/not-coming` — `logistics:admin`, or `logistics:boarding` for the
+ * coach one escorts (the server checks the coach).
+ */
+export const canWriteLogisticsCallStatus = canManageBoarding;
+
+/**
  * `POST /events/:eventId/participants` — `events:admin` or any of the three
  * desks: the "Добави участник" button.
  */

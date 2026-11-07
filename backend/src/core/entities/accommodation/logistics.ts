@@ -38,7 +38,13 @@ export const participantLogisticsDataSchema = z.object({
   badgeIssuedAt: z.date().nullable(),
   /** Logto subject of the admissioner who handed over the badge. */
   badgeIssuedBy: z.string().nullable(),
+  /** Accommodation's call status: the desks phone the participant. */
   callStatus: callStatusSchema,
+  /**
+   * Logistics' own call status: the escorts phone their passengers. Independent
+   * of {@link callStatus} — a call by one module says nothing to the other.
+   */
+  logisticsCallStatus: callStatusSchema,
   /**
    * Staff-only free text (legacy "коментар"), e.g. rooming requests such as
    * "настанени заедно". Never shown to the participant — it is only returned
@@ -66,6 +72,7 @@ export const upsertParticipantLogisticsInputSchema = z.object({
   badgeIssuedAt: z.date().nullish(),
   badgeIssuedBy: z.string().nullish(),
   callStatus: callStatusSchema.optional(),
+  logisticsCallStatus: callStatusSchema.optional(),
   note: z.string().nullish(),
 });
 export type UpsertParticipantLogisticsInput = z.infer<
@@ -141,6 +148,16 @@ export const setCallStatusBodySchema = z.object({
   callStatus: callStatusSchema,
 });
 export type SetCallStatusBody = z.infer<typeof setCallStatusBodySchema>;
+
+/**
+ * „Няма да дойде“ on the coach. `notComing: true` marks it (only for someone not
+ * aboard); `notComing: false` undoes it, and `board` marks them aboard at once.
+ */
+export const setCoachNotComingBodySchema = z.discriminatedUnion("notComing", [
+  z.object({ notComing: z.literal(true) }),
+  z.object({ notComing: z.literal(false), board: z.boolean() }),
+]);
+export type SetCoachNotComingBody = z.infer<typeof setCoachNotComingBodySchema>;
 
 /**
  * The staff note. Whitespace-only collapses to `null` (cleared), so "empty"

@@ -65,6 +65,8 @@ export interface OperationalParticipant {
     /** Projected through the single canonical mapping. */
     status: ArrivalStatus;
     callStatus: CallStatus;
+    /** Logistics' own call (the escorts'). */
+    logisticsCallStatus: CallStatus;
     /** Staff-only note (rooming requests etc.). */
     note: string | null;
   };
@@ -118,6 +120,7 @@ const EMPTY_LOGISTICS = {
   arrivedAt: null,
   badgeIssuedAt: null,
   callStatus: "not_called",
+  logisticsCallStatus: "not_called",
   note: null,
 } as const;
 
@@ -333,6 +336,7 @@ export async function listOperationalParticipantsFn(
           badgeIssuedAt: state.badgeIssuedAt,
           status: deriveArrivalStatus(state),
           callStatus: state.callStatus,
+          logisticsCallStatus: state.logisticsCallStatus,
           note: state.note,
         },
         payment: {

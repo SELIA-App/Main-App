@@ -1070,7 +1070,12 @@ export const participantLogistics = pgTable(
     badgeIssuedAt: timestamp("badge_issued_at", { withTimezone: true }),
     /** Logto subject of the admissioner who handed over the badge. */
     badgeIssuedBy: text("badge_issued_by"),
+    /** Accommodation's call (the desks'). */
     callStatus: callStatus("call_status").notNull().default("not_called"),
+    /** Logistics' own call (the escorts'), independent of the desks' one. */
+    logisticsCallStatus: callStatus("logistics_call_status")
+      .notNull()
+      .default("not_called"),
     /** Staff-only free text (rooming requests etc.). Never shown to the participant. */
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true })

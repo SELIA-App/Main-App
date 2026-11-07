@@ -23,6 +23,8 @@ import {
   setBoardingFn,
   markNotBoardedManyFn,
   setCallStatusFn,
+  setCoachNotComingFn,
+  setLogisticsCallStatusFn,
   setParticipantPaymentFn,
   setStaffNoteFn,
 } from "../../app/accommodation/logisticsFns";
@@ -49,6 +51,7 @@ import {
   setBoardingBodySchema,
   markNotBoardedManyBodySchema,
   setCallStatusBodySchema,
+  setCoachNotComingBodySchema,
   setParticipantPaymentBodySchema,
   setStaffNoteBodySchema,
   substitutionLookupBodySchema,
@@ -235,7 +238,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Boarding changes since the last poll",
           description:
-            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `transportOnBusStatus` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding and the rest of the participant's state, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -269,7 +272,8 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           summary: "Mark a participant aboard (or correct a mis-scan)",
           description:
             "Requires `logistics:admin`, or `logistics:boarding` for a passenger of the coach the caller escorts (403 otherwise). Only touches the boarding stamp, so " +
-            "it can't clobber an arrival recorded at the desk.",
+            "it can't clobber an arrival recorded at the desk. Marking aboard someone marked „Няма да дойде“ is refused (409): " +
+            "`…/not-coming` undoes the mark and boards them at once.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -281,6 +285,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Registration"),
+            409: errors[409]("Marked „Няма да дойде“"),
           },
         }),
         requireAnyScope("logistics:boarding", "logistics:admin"),
@@ -294,15 +299,117 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             },
             dependencies,
           );
-          const logistics = await setBoardingFn(
-            {
-              eventId: c.req.param("eventId"),
-              registrationId: c.req.param("registrationId"),
-              boarded: c.req.valid("json").boarded,
-              actor: c.get("principal").subject,
-              at: new Date(),
-            },
+          const logistics = await dependencies.unitOfWork.run(
+            (scope) =>
+              setBoardingFn(
+                {
+                  eventId: c.req.param("eventId"),
+                  registrationId: c.req.param("registrationId"),
+                  boarded: c.req.valid("json").boarded,
+                  actor: c.get("principal").subject,
+                  at: new Date(),
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
+          );
+          return c.json({ logistics });
+        },
+      )
+      .patch(
+        "/events/:eventId/participants/:registrationId/logistics-call-status",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Record whether the coach has reached a passenger by phone",
+          description:
+            "Logistics' own call status („Обаждане“ on the boarding screen), independent of the desks' " +
+            "`…/call-status`. Requires `logistics:admin`, or `logistics:boarding` for a passenger of the " +
+            "coach the caller escorts (403 otherwise). Send the target state (`not_called` / `call_again` / " +
+            "`called`); the server never cycles it. Refused while the participant is marked „Няма да дойде“ (409).",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: envelope("State", "logistics", participantLogisticsSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+            409: errors[409]("Marked „Няма да дойде“"),
+          },
+        }),
+        requireAnyScope("logistics:boarding", "logistics:admin"),
+        validateJson(setCallStatusBodySchema, "Невалиден статус на обаждане"),
+        async (c) => {
+          const target = {
+            eventId: c.req.param("eventId"),
+            registrationId: c.req.param("registrationId"),
+          };
+          await assertEscortsPassengerFn(
+            { ...target, principal: c.get("principal") },
             dependencies,
+          );
+          const logistics = await dependencies.unitOfWork.run(
+            (scope) =>
+              setLogisticsCallStatusFn(
+                { ...target, callStatus: c.req.valid("json").callStatus },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
+          );
+          return c.json({ logistics });
+        },
+      )
+      .post(
+        "/events/:eventId/participants/:registrationId/not-coming",
+        describeRoute({
+          tags: [Tags.accommodationOps],
+          summary: "Mark a passenger „Няма да дойде“, or undo it",
+          description:
+            "The same fact the desks' `…/attendance-intent` and the Registry's `not_coming` set — never a " +
+            "registration cancellation. Requires `logistics:admin`, or `logistics:boarding` for a passenger " +
+            "of the coach the caller escorts (403 otherwise). `{ notComing: true }` is only for someone not " +
+            "marked aboard (409 otherwise) and also records Logistics' call as `called`. " +
+            "`{ notComing: false, board }` undoes it; with `board: true` it marks them aboard at once.",
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("registrationId", "Registration id."),
+          ],
+          responses: {
+            200: envelope("State", "logistics", participantLogisticsSchema),
+            400: errors[400](),
+            401: errors[401](),
+            403: errors[403](),
+            404: errors[404]("Registration"),
+            409: errors[409]("Marked aboard"),
+          },
+        }),
+        requireAnyScope("logistics:boarding", "logistics:admin"),
+        validateJson(setCoachNotComingBodySchema, "Невалидна промяна"),
+        async (c) => {
+          const target = {
+            eventId: c.req.param("eventId"),
+            registrationId: c.req.param("registrationId"),
+          };
+          await assertEscortsPassengerFn(
+            { ...target, principal: c.get("principal") },
+            dependencies,
+          );
+          const logistics = await dependencies.unitOfWork.run(
+            (scope) =>
+              setCoachNotComingFn(
+                {
+                  ...target,
+                  input: c.req.valid("json"),
+                  actor: c.get("principal").subject,
+                  at: new Date(),
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
           );
           return c.json({ logistics });
         },
@@ -681,8 +788,9 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             "`transportOnBusStatus` (paid on the bus) needs `logistics:admin` " +
             "or `logistics:boarding` (an escort only for their coach's " +
             "passengers). Sending a field outside the caller's set " +
-            "refuses the whole request (403). Omit a field to leave it alone; " +
-            "send null to clear it.",
+            "refuses the whole request (403). `transportOnBusStatus` is refused " +
+            "while the participant is marked „Няма да дойде“ (409). Omit a field " +
+            "to leave it alone; send null to clear it.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -694,6 +802,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             401: errors[401](),
             403: errors[403]("Missing permission, or a payment field outside it"),
             404: errors[404]("Registration"),
+            409: errors[409]("Marked „Няма да дойде“"),
           },
         }),
         requireAnyScope(
@@ -715,15 +824,19 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
               dependencies,
             );
           }
-          const payment = await setParticipantPaymentFn(
-            {
-              eventId: c.req.param("eventId"),
-              registrationId: c.req.param("registrationId"),
-              input: c.req.valid("json"),
-              actor: c.get("principal").subject,
-              scopes: c.get("principal").scopes,
-            },
-            dependencies,
+          const payment = await dependencies.unitOfWork.run(
+            (scope) =>
+              setParticipantPaymentFn(
+                {
+                  eventId: c.req.param("eventId"),
+                  registrationId: c.req.param("registrationId"),
+                  input: c.req.valid("json"),
+                  actor: c.get("principal").subject,
+                  scopes: c.get("principal").scopes,
+                },
+                scope,
+              ),
+            { isolationLevel: "serializable" },
           );
           return c.json({ payment });
         },

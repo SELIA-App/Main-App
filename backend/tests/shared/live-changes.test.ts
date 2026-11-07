@@ -50,7 +50,15 @@ describe("listBoardingChangesFn", () => {
     },
     participantLogisticsRepository: {
       listByEvent: async () =>
-        [{ registrationId: "r1", boardedAt: at(30), updatedAt: at(30) }] as never,
+        [
+          {
+            registrationId: "r1",
+            boardedAt: at(30),
+            willAttend: true,
+            logisticsCallStatus: "called",
+            updatedAt: at(30),
+          },
+        ] as never,
     },
     participantPaymentRepository: {
       listByEvent: async () =>
@@ -80,7 +88,16 @@ describe("listBoardingChangesFn", () => {
       deps,
     );
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, busId: "b1", boardedAt: at(30), transportOnBusStatus: null, incomplete: false },
+      {
+        registrationId: "r1",
+        active: true,
+        busId: "b1",
+        boardedAt: at(30),
+        willAttend: true,
+        logisticsCallStatus: "called",
+        transportOnBusStatus: null,
+        incomplete: false,
+      },
     ]);
   });
 

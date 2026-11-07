@@ -122,6 +122,13 @@ export const participantTravelSchema = z.object({
     .nullable(),
   bus: named.nullable(),
   boardedAt: z.date().nullable(),
+  /**
+   * „Няма да дойде“ when false — the same fact as `accommodation.willAttend`,
+   * here too because the coach sees only this group.
+   */
+  willAttend: z.boolean(),
+  /** Logistics' own call status (the escorts'); the desks' is `accommodation.callStatus`. */
+  logisticsCallStatus: callStatusSchema,
   /** Transport paid in advance. */
   transportAdvanceStatus: paymentStatusSchema.nullable(),
   /** Transport paid on the bus. */

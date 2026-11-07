@@ -359,6 +359,7 @@ function foldLogistics(
     badgeIssuedAt: raw.badgeIssuedAt,
     status: deriveArrivalStatus(raw),
     callStatus: raw.callStatus,
+    logisticsCallStatus: raw.logisticsCallStatus,
     note: raw.note,
   };
 }
@@ -546,6 +547,8 @@ export function useBoardingLiveChanges(
           !row ||
           saving.has(c.registrationId) ||
           (row.logistics.boardedAt === c.boardedAt &&
+            row.logistics.willAttend === c.willAttend &&
+            row.logistics.logisticsCallStatus === c.logisticsCallStatus &&
             row.payment.transportOnBusStatus === c.transportOnBusStatus &&
             row.incomplete === c.incomplete)
         ) {
@@ -557,7 +560,13 @@ export function useBoardingLiveChanges(
           logistics: {
             ...prev.logistics,
             boardedAt: c.boardedAt,
-            status: deriveArrivalStatus({ ...prev.logistics, boardedAt: c.boardedAt }),
+            willAttend: c.willAttend,
+            logisticsCallStatus: c.logisticsCallStatus,
+            status: deriveArrivalStatus({
+              ...prev.logistics,
+              boardedAt: c.boardedAt,
+              willAttend: c.willAttend,
+            }),
           },
           payment: { ...prev.payment, transportOnBusStatus: c.transportOnBusStatus },
         }));
@@ -704,6 +713,50 @@ export function useSetCallStatus(eventId: string) {
         eventId,
         vars.registrationId,
         vars.callStatus,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/** Logistics' own call status (the coach's „Обаждане“); the TARGET state. */
+export function useSetLogisticsCallStatus(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { registrationId: string; callStatus: CallStatus }) =>
+      gateways.accommodation.setLogisticsCallStatus(
+        eventId,
+        vars.registrationId,
+        vars.callStatus,
+      ),
+    onSuccess: (raw, vars) =>
+      patchRow(qc, eventId, vars.registrationId, (row) => ({
+        ...row,
+        logistics: foldLogistics(raw),
+      })),
+    onError: reportMutationError,
+  });
+}
+
+/**
+ * „Няма да дойде“ on the coach — the same fact the desks and the Registry see.
+ * Undoing it with `board` marks them aboard at once.
+ */
+export function useSetCoachNotComing(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      registrationId: string;
+      input: { notComing: true } | { notComing: false; board: boolean };
+    }) =>
+      gateways.accommodation.setCoachNotComing(
+        eventId,
+        vars.registrationId,
+        vars.input,
       ),
     onSuccess: (raw, vars) =>
       patchRow(qc, eventId, vars.registrationId, (row) => ({

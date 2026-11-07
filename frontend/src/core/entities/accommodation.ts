@@ -77,7 +77,10 @@ export interface OperationalParticipantDto {
     arrivedAt: string | null;
     badgeIssuedAt: string | null;
     status: ArrivalStatus;
+    /** Accommodation's call status (the desks'). */
     callStatus: CallStatus;
+    /** Logistics' own call status (the escorts'), independent of the desks'. */
+    logisticsCallStatus: CallStatus;
     /**
      * Staff-only free-text note (legacy "коментар" — e.g. rooming requests
      * like "настанени заедно"). Never render it on participant-facing pages.

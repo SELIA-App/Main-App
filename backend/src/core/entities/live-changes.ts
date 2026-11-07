@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
 
 /**
@@ -68,12 +69,17 @@ export const registryChangesSchema = z.object({
 });
 export type RegistryChanges = z.infer<typeof registryChangesSchema>;
 
-/** One passenger's boarding and transport paid on the bus, with their coach. */
+/**
+ * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid
+ * on the bus, with their coach.
+ */
 export const boardingChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
   busId: z.uuid().nullable(),
   boardedAt: z.date().nullable(),
+  willAttend: z.boolean(),
+  logisticsCallStatus: callStatusSchema,
   transportOnBusStatus: paymentStatusSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
   incomplete: z.boolean(),

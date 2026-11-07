@@ -218,6 +218,13 @@
       "when": 1793530561054,
       "tag": "0030_event_team",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794013795019,
+      "tag": "0031_logistics_call_status",
+      "breakpoints": true
     }
   ]
 }
