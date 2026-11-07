@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ChevronsUpDown,
   LayoutDashboard,
+  LayoutGrid,
   LogIn,
   LogOut,
 } from "lucide-react";
@@ -74,12 +75,19 @@ export function ModuleSidebarShell({
         className="md:left-(--rail-width) group-data-[collapsible=offcanvas]:md:left-[calc(var(--sidebar-width)*-1)]"
       >
         <SidebarHeader className="px-4 py-3">
-          <span className="truncate font-semibold">{title}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <MobileModuleIcon />
+            <span className="truncate font-semibold">{title}</span>
+          </div>
           {subtitle}
         </SidebarHeader>
         <SidebarContent>
+          {/* On phones the page icons take the module's colour too, matching
+              the coloured module icons below them. */}
+          <div className="contents max-md:[&_[data-sidebar=menu-button]>svg]:text-primary max-md:[&_[data-sidebar=menu-sub-button]>svg]:text-primary">
+            {nav}
+          </div>
           <MobileModules />
-          {nav}
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
@@ -124,8 +132,28 @@ export function ModuleSidebarShell({
 }
 
 /**
- * On phones the module rail is hidden, so the other modules sit at the top of
- * the drawer menu instead. Nothing for someone with a single module.
+ * On phones, where the rail with its coloured module icons is hidden, the
+ * drawer's title carries the current module's icon in the module's colour.
+ */
+function MobileModuleIcon() {
+  const active = useModuleLinks().find((link) => link.active);
+  if (!active) return null;
+  const Icon = active.module.icon;
+  return (
+    <Icon
+      aria-hidden="true"
+      className="size-4 shrink-0 text-primary md:hidden"
+      data-accent={active.module.accent}
+    />
+  );
+}
+
+/**
+ * On phones the module rail is hidden, so the other modules sit in the drawer
+ * menu instead — below the current module's pages, which are what the drawer
+ * is mostly opened for. Each icon takes its module's colour, as on the rail.
+ * „Всички модули“ closes the list with the module picker on the home page.
+ * Nothing for someone with a single module.
  */
 function MobileModules() {
   const links = useModuleLinks();
@@ -142,14 +170,22 @@ function MobileModules() {
             return (
               <SidebarMenuItem key={module.id}>
                 <SidebarMenuButton asChild>
-                  <Link to={to}>
-                    <Icon className="size-4" />
+                  <Link to={to} data-accent={module.accent}>
+                    <Icon className="size-4 text-primary" />
                     <span>{module.shortLabel}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );
           })}
+        <SidebarMenuItem>
+          <SidebarMenuButton asChild>
+            <Link to="/">
+              <LayoutGrid className="size-4" />
+              <span>Всички модули</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
       </SidebarMenu>
     </SidebarGroup>
   );

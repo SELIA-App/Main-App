@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  *
  * Shown to anyone who can open 2+ modules while inside a module — never in
  * `/accommodation`, which keeps its own top bar. On phones it is hidden and
- * the other modules sit at the top of the module's drawer menu
+ * the other modules sit in the module's drawer menu, below its pages
  * (ModuleSidebarShell). Its width is published as `--rail-width` so the
  * module's fixed sidebar can sit beside it.
  */
