@@ -7,7 +7,7 @@ export interface OpsFilters {
   /** `eventHotelId`, or one of the sentinels `OWN_ACCOMMODATION` / `AWAITING_PLACEMENT`. */
   hotel?: string;
   busId?: string;
-  /** `"boarded" | "not_boarded"` */
+  /** `"boarded" | "not_boarded" | "not_coming"`; „Няма да дойде“ is neither of the first two. */
   boarding?: string;
   /** A `PaymentStatus`, or `"unset"`. */
   transportPayment?: string;
@@ -145,8 +145,12 @@ export function applyFilters(
 
     if (filters.boarding === "boarded" && row.logistics.boardedAt === null)
       return false;
-    if (filters.boarding === "not_boarded" && row.logistics.boardedAt !== null)
+    if (
+      filters.boarding === "not_boarded" &&
+      (row.logistics.boardedAt !== null || !row.logistics.willAttend)
+    )
       return false;
+    if (filters.boarding === "not_coming" && row.logistics.willAttend) return false;
 
     if (filters.transportPayment) {
       const v = row.payment.transportOnBusStatus;
