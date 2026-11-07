@@ -9,6 +9,7 @@ import {
   useSetAttendanceIntent,
   useSetBoarding,
   useSetCallStatus,
+  useSetLogisticsCallStatus,
   useSetPayment,
   useSetStaffNote,
 } from "@/application/accommodation";
@@ -176,6 +177,7 @@ export function ParticipantsPage() {
   const boarding = useSetBoarding(eventId);
   const attendanceIntent = useSetAttendanceIntent(eventId);
   const callStatus = useSetCallStatus(eventId);
+  const logisticsCallStatus = useSetLogisticsCallStatus(eventId);
   const payment = useSetPayment(eventId);
   const note = useSetStaffNote(eventId);
   const badge = useMutation({
@@ -388,6 +390,7 @@ export function ParticipantsPage() {
         boarding.isPending ||
         attendanceIntent.isPending ||
         callStatus.isPending ||
+        logisticsCallStatus.isPending ||
         payment.isPending ||
         note.isPending ||
         badge.isPending,
@@ -399,6 +402,8 @@ export function ParticipantsPage() {
         attendanceIntent.mutate({ registrationId, willAttend }),
       onCallStatusChange: (registrationId, status) =>
         callStatus.mutate({ registrationId, callStatus: status }),
+      onLogisticsCallStatusChange: (registrationId, status) =>
+        logisticsCallStatus.mutate({ registrationId, callStatus: status }),
       onPaymentChange: (registrationId, input) =>
         payment.mutate({ registrationId, ...input }),
       onBadgeChange: (registrationId, issued) =>
