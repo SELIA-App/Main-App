@@ -12,7 +12,7 @@ const catalog = loadGuideCatalog(
 );
 const readableGuideArticles = (scopes) => filterGuideArticles(catalog, scopes);
 
-test("replacement guide follows effective permissions, including combined roles", () => {
+test("the coach's guides follow effective permissions, including combined roles", () => {
   for (const scopes of [
     ["logistics:boarding"],
     ["logistics:admin"],
@@ -20,7 +20,7 @@ test("replacement guide follows effective permissions, including combined roles"
   ]) {
     assert.deepEqual(
       readableGuideArticles(scopes).map((article) => article.slug),
-      ["participant-substitution"],
+      ["boarding", "participant-substitution"],
     );
   }
 });
