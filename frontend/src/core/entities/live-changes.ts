@@ -1,4 +1,5 @@
 import type { CallStatus, PaymentStatus } from "./accommodation";
+import type { Payment } from "./registration";
 
 /**
  * What a desk polls instead of reloading the participant list: only the rows
@@ -8,6 +9,11 @@ import type { CallStatus, PaymentStatus } from "./accommodation";
 export interface LiveChangesDto<T> {
   cursor: string;
   changes: T[];
+  /**
+   * Boarding and the Registry: a fingerprint of who is in which travel group
+   * and of each group's name and note. When it changes the list is reloaded.
+   */
+  travelGroupsVersion?: string;
 }
 
 /** One registration's work submission and arrival; `active` false once cancelled. */
@@ -37,6 +43,8 @@ export interface RegistryChangeDto {
   boardedAt: string | null;
   arrivedAt: string | null;
   note: string | null;
+  /** The answers given at registration. */
+  payment: Payment | null;
   /** „Недовършена регистрация“. */
   incomplete: boolean;
 }
@@ -53,6 +61,8 @@ export interface BoardingChangeDto {
   willAttend: boolean;
   logisticsCallStatus: CallStatus;
   transportOnBusStatus: PaymentStatus | null;
+  /** The answers given at registration. */
+  payment: Payment | null;
   /** „Недовършена регистрация“. */
   incomplete: boolean;
 }

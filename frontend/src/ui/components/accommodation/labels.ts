@@ -27,6 +27,34 @@ export const CALL_STATUS_LABELS: Record<CallStatus, string> = {
   called: "Прозвънян",
 };
 
+/** The status in the small print under the toggle on a phone. */
+export const CALL_STATUS_SHORT_LABELS: Record<CallStatus, string> = {
+  not_called: "Не е звъняно",
+  call_again: "Звънни пак",
+  called: "Прозвънян",
+};
+
+const BUS_CALL_EXPLANATIONS: Record<CallStatus, { now: string; next: string }> = {
+  not_called: {
+    now: "На пътника още не е звъняно за автобуса.",
+    next: "С едно натискане става жълто: звъняно е, но трябва още веднъж.",
+  },
+  call_again: {
+    now: "На пътника е звъняно, но трябва да му се звънне още веднъж.",
+    next: "С едно натискане става зелено: прозвънян.",
+  },
+  called: {
+    now: "Пътникът е прозвънян за автобуса.",
+    next: "С едно натискане става червено: не е звъняно.",
+  },
+};
+
+/** What the boarding call toggle means, for who holds it on a phone. */
+export function busCallExplanation(status: CallStatus, canChange: boolean): string {
+  const { now, next } = BUS_CALL_EXPLANATIONS[status];
+  return canChange ? `${now} ${next}` : now;
+}
+
 /** Legacy's red / yellow / green round toggle. */
 export const CALL_STATUS_TONE: Record<CallStatus, string> = {
   not_called: "bg-destructive text-destructive-foreground",
@@ -89,6 +117,7 @@ export function payerLabel(value: string): string {
 type PaymentInfoLike = {
   payerType?: string | null;
   grantSource?: string | null;
+  transactionType?: string | null;
   invoiceDetails?: {
     eik?: string | null;
     name?: string | null;
@@ -104,6 +133,15 @@ type PaymentLike = {
   transport?: PaymentInfoLike;
 } | null | undefined;
 
+/** Who pays, a grant with its source in parens; `null` when not answered. */
+function payerOf(info: PaymentInfoLike): string | null {
+  if (!info?.payerType) return null;
+  const label = payerLabel(info.payerType);
+  return info.payerType === "grant" && info.grantSource
+    ? `${label} (${info.grantSource})`
+    : label;
+}
+
 /**
  * "Кой плаща" for staff screens, from `registration.payment`. The register
  * form stores either one `all` answer or separate `accommodation`/`transport`
@@ -112,22 +150,29 @@ type PaymentLike = {
  * nothing was answered.
  */
 export function payerSummary(payment: PaymentLike): string {
-  const one = (info: PaymentInfoLike): string | null => {
-    if (!info?.payerType) return null;
-    const label = payerLabel(info.payerType);
-    return info.payerType === "grant" && info.grantSource
-      ? `${label} (${info.grantSource})`
-      : label;
-  };
-  const all = one(payment?.all);
+  const all = payerOf(payment?.all);
   if (all) return all;
   const parts = [
-    ["Настаняване", one(payment?.accommodation)],
-    ["Транспорт", one(payment?.transport)],
+    ["Настаняване", payerOf(payment?.accommodation)],
+    ["Транспорт", payerOf(payment?.transport)],
   ].filter((entry): entry is [string, string] => entry[1] !== null);
   return parts.length > 0
     ? parts.map(([what, who]) => `${what}: ${who}`).join("; ")
     : "—";
+}
+
+/**
+ * How the participant said at registration the transport would be paid: who
+ * and, when answered, how. The `all` answer covers transport too; a separate
+ * accommodation answer says nothing about it. `—` when nothing was answered.
+ */
+export function declaredTransportPayment(payment: PaymentLike): string {
+  const info = payment?.all?.payerType ? payment.all : payment?.transport;
+  const payer = payerOf(info);
+  if (!payer) return "—";
+  return info?.transactionType
+    ? `${payer} · ${transactionLabel(info.transactionType)}`
+    : payer;
 }
 
 export type InvoiceDetails = {

@@ -90,6 +90,13 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
     "accommodation:rooms",
     "accommodation:arrivals",
   ] as const;
+  // Who registers a participant on the spot (Добави участник): not the
+  // Registry desk, which only substitutes.
+  const ADD_PARTICIPANT = [
+    "events:admin",
+    "accommodation:admin",
+    "accommodation:rooms",
+  ] as const;
   // Who substitutes (ADR 0011); at the Registry only those who mark arrivals.
   const REGISTRY = [
     "accommodation:arrivals",
@@ -204,7 +211,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Registry changes since the last poll",
           description:
-            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. Requires `accommodation:arrivals` or `accommodation:admin`.",
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note`, the answers given at registration (`payment`) and `incomplete` („Недовършена регистрация“), for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. Requires `accommodation:arrivals` or `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -238,7 +245,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Boarding changes since the last poll",
           description:
-            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus` and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding and the rest of the participant's state, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, the answers given at registration (`payment`) and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding and the rest of the participant's state, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -849,7 +856,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Look up a sign-in account by exact e-mail or phone",
           description:
-            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. Read-only: " +
+            "Requires `events:admin` or `accommodation:admin|rooms`. Read-only: " +
             "finds the account a participant created at a desk would reuse, so the form " +
             "can show their profile. Not written to the change history.",
           security: bearer,
@@ -862,7 +869,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             409: errors[409]("E-mail and phone belong to different accounts"),
           },
         }),
-        requireAnyScope("events:admin", ...STAFF_DESKS),
+        requireAnyScope(...ADD_PARTICIPANT),
         validateJson(lookupAccountBodySchema, "Невалидни данни за търсене"),
         async (c) => {
           const body = c.req.valid("json");
@@ -894,10 +901,10 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Register a participant at a desk (Добави участник)",
           description:
-            "Requires `events:admin` or `accommodation:admin|rooms|arrivals`. An existing " +
+            "Requires `events:admin` or `accommodation:admin|rooms`. An existing " +
             "account is found by exact e-mail or phone, otherwise one is created in Logto; " +
             "the registration starts confirmed. `markArrived` needs " +
-            "`accommodation:arrivals` or `accommodation:admin`, and each payment field its " +
+            "`accommodation:admin`, and each payment field its " +
             "own permission (403 otherwise). Staff can't change phone or e-mail afterwards.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
@@ -910,7 +917,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             409: errors[409]("Already registered, or cancelled by the organizers"),
           },
         }),
-        requireAnyScope("events:admin", ...STAFF_DESKS),
+        requireAnyScope(...ADD_PARTICIPANT),
         validateJson(deskParticipantBodySchema, "Невалидни данни за участник"),
         async (c) => {
           const result = await createParticipantByStaffFn(

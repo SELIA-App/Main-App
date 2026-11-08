@@ -9,6 +9,7 @@ import { StaffNoteDialog } from "./StaffNoteDialog";
 import {
   canEditRegistrations,
   canReadAccommodationFields,
+  canWriteLogisticsCallStatus,
   canWriteStaffNote,
 } from "./scopes";
 
@@ -87,6 +88,7 @@ export function useParticipantSheets(
         eventId={eventId}
         row={editingRow}
         full={fullOf(editingRow)}
+        mayWriteLogisticsCall={canWriteLogisticsCallStatus(me.data)}
         onOpenChange={(open) => {
           if (!open) setEditingRow(null);
         }}

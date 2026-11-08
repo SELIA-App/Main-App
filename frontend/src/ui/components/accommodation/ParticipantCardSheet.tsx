@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import type { EventParticipant } from "@/core/entities";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import type {
+  CallStatus,
+  OperationalParticipantDto,
+} from "@/core/entities/accommodation";
 import { GUARDIAN_TYPE_LABELS } from "@/core/entities/registration";
 import {
   Sheet,
@@ -13,6 +16,7 @@ import {
   ACCOMMODATION_KIND_LABELS,
   AWAITING_PLACEMENT_LABEL,
   CALL_STATUS_LABELS,
+  CALL_STATUS_TONE,
   DIET_LABELS,
   TRANSPORT_LABELS,
   TSHIRT_LABELS,
@@ -34,6 +38,19 @@ function DefItem({ label, value }: { label: string; value: ReactNode }) {
       </dt>
       <dd className="text-sm">{value}</dd>
     </div>
+  );
+}
+
+/** Logistics' call in words, with the colour of the round toggle on boarding. */
+function CallStatusValue({ status }: { status: CallStatus }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        aria-hidden
+        className={`size-2.5 shrink-0 rounded-full ${CALL_STATUS_TONE[status]}`}
+      />
+      {CALL_STATUS_LABELS[status]}
+    </span>
   );
 }
 
@@ -233,7 +250,7 @@ export function ParticipantCardSheet({
                   ) : null}
                   <DefItem
                     label="Обаждане (логистика)"
-                    value={CALL_STATUS_LABELS[row.logistics.logisticsCallStatus]}
+                    value={<CallStatusValue status={row.logistics.logisticsCallStatus} />}
                   />
                 </div>
                 {invoiceBlocks.map(([title, invoice]) => (

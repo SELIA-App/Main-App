@@ -34,6 +34,7 @@ import {
 } from "@/ui/components/accommodation/labels";
 import { toPaymentPayload } from "@/ui/components/accommodation/paymentForm";
 import {
+  canAddParticipant,
   canMarkNewParticipantArrived,
   canWritePayment,
 } from "@/ui/components/accommodation/scopes";
@@ -292,7 +293,9 @@ export function AddParticipantPage({
       isStudent && guardianPhone.trim() ? validateBulgarianPhone(guardianPhone) : null,
   };
   const hasIdentifier = Boolean(email.trim() || phone.trim());
+  // A bookmarked URL without the permission renders the form but cannot submit.
   const canSubmit =
+    canAddParticipant(me.data) &&
     hasIdentifier &&
     Object.values(errors).every((error) => error === null) &&
     !create.isPending;

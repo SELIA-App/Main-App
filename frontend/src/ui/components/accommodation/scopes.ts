@@ -118,14 +118,20 @@ export const canReadAccommodationFields = (p: Principal | undefined): boolean =>
 export const canWriteLogisticsCallStatus = canManageBoarding;
 
 /**
- * `POST /events/:eventId/participants` — `events:admin` or any of the three
- * desks: the "Добави участник" button.
+ * `POST /events/:eventId/participants` (and its account lookup) —
+ * `events:admin`, `accommodation:admin` or reception, not the Registry desk,
+ * which only substitutes: the "Добави участник" button.
  */
-export const canAddParticipant = canEditRegistrations;
+export const canAddParticipant = (p: Principal | undefined): boolean =>
+  canManageRegistrations(p) || canManageRooms(p);
+
+/** The Registry's CSV export: the accommodation admin only. */
+export const canExportRegistry = canManageAccommodation;
 
 /**
  * Marking a new participant arrived at once is only for
- * `accommodation:arrivals|admin` (403 otherwise).
+ * `accommodation:arrivals|admin` (403 otherwise); of those, only the admin
+ * may add a participant at all.
  */
 export const canMarkNewParticipantArrived = canManageArrivals;
 

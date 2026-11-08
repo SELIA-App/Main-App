@@ -53,6 +53,7 @@ import {
   TSHIRT_LABELS,
   dash,
 } from "./labels";
+import { LogisticsCallField } from "./LogisticsCallField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
   PAYMENT_SECTIONS,
@@ -144,11 +145,13 @@ export function ParticipantEditSheet({
   eventId,
   row,
   full,
+  mayWriteLogisticsCall,
   onOpenChange,
 }: {
   eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
+  mayWriteLogisticsCall: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const open = row !== null;
@@ -227,16 +230,23 @@ export function ParticipantEditSheet({
                 onSubmit={form.handleSubmit(onSubmit)}
                 className="space-y-4 py-4"
               >
-                <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                  <p>
-                    Имена, телефон, имейл, пол и дата на раждане се управляват
-                    през Logto — не се редактират тук.
-                  </p>
+                <div className="space-y-1 text-xs text-muted-foreground">
                   <p>
                     {dash(participant?.name)} · {dash(participant?.phone)} ·{" "}
                     {dash(participant?.email)}
                   </p>
+                  <p>
+                    Имената, полът и датата на раждане се поправят от
+                    организатора в „Събития → Участници“. Имейла и телефона
+                    променя самият участник от „Моят профил“.
+                  </p>
                 </div>
+
+                <LogisticsCallField
+                  eventId={eventId}
+                  row={row}
+                  mayWrite={mayWriteLogisticsCall}
+                />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField

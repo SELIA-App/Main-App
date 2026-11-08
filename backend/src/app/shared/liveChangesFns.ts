@@ -9,11 +9,14 @@ import type {
   Principal,
   RegistrationRepository,
   RegistryChanges,
+  TravelGroupOverrideRepository,
+  TravelGroupRepository,
   TurnInChanges,
   Registration,
 } from "../../core";
 import { isIncompleteRegistration, replacementIdsOf } from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
+import { travelGroupsVersionOf } from "../accommodation/travelGroupFns";
 
 /**
  * The rows a desk polls for instead of reloading the participant list (the
@@ -105,7 +108,8 @@ export async function listCertificateChangesFn(
 
 /**
  * The Registry's view of each participant (coming, boarded, arrived, the staff
- * note, the coach) changed since `since`.
+ * note, the coach, the payment answers given at registration) changed since
+ * `since`, and the fingerprint of the travel groups.
  */
 export async function listRegistryChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
@@ -115,6 +119,8 @@ export async function listRegistryChangesFn(
     busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
     busRepository: Pick<BusRepository, "listByEvent">;
     participantDirectory: Pick<ParticipantDirectory, "findById">;
+    travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
+    travelGroupOverrideRepository: Pick<TravelGroupOverrideRepository, "listByRegistrations">;
   },
 ): Promise<RegistryChanges> {
   const changed = changedSince(payload.since);
@@ -141,6 +147,11 @@ export async function listRegistryChangesFn(
   );
   return {
     cursor: payload.now,
+    travelGroupsVersion: await travelGroupsVersionOf(
+      payload.eventId,
+      registrations,
+      dependencies,
+    ),
     changes: changedRows.map((registration) => {
       const row = logisticsOf.get(registration.id);
       return {
@@ -151,6 +162,7 @@ export async function listRegistryChangesFn(
         boardedAt: row?.boardedAt ?? null,
         arrivedAt: row?.arrivedAt ?? null,
         note: row?.note ?? null,
+        payment: registration.payment,
         incomplete: incomplete.get(registration.id) ?? false,
       };
     }),
@@ -199,9 +211,10 @@ function coachOf(
 
 /**
  * Boarding, „Няма да дойде“, Logistics' call and the transport paid on the bus,
- * with each passenger's coach,
- * changed since `since`. An escort without `logistics:admin` gets only the
- * passengers of the coach they escort (none without one).
+ * with each passenger's coach and the payment answers given at registration,
+ * changed since `since`, and the fingerprint of the travel groups. An escort
+ * without `logistics:admin` gets only the passengers of the coach they escort
+ * (none without one).
  */
 export async function listBoardingChangesFn(
   payload: { eventId: string; since?: Date; now: Date; principal: Principal },
@@ -212,6 +225,8 @@ export async function listBoardingChangesFn(
     busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
     busRepository: BusRepository;
     participantDirectory: Pick<ParticipantDirectory, "findById">;
+    travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
+    travelGroupOverrideRepository: Pick<TravelGroupOverrideRepository, "listByRegistrations">;
   },
 ): Promise<BoardingChanges> {
   const changed = changedSince(payload.since);
@@ -256,6 +271,11 @@ export async function listBoardingChangesFn(
   );
   return {
     cursor: payload.now,
+    travelGroupsVersion: await travelGroupsVersionOf(
+      payload.eventId,
+      registrations,
+      dependencies,
+    ),
     changes: changedRows.map((registration) => ({
       registrationId: registration.id,
       active: isActive(registration.status),
@@ -266,6 +286,7 @@ export async function listBoardingChangesFn(
         logisticsOf.get(registration.id)?.logisticsCallStatus ?? "not_called",
       transportOnBusStatus:
         paymentOf.get(registration.id)?.transportOnBusStatus ?? null,
+      payment: registration.payment,
       incomplete: incomplete.get(registration.id) ?? false,
     })),
   };
