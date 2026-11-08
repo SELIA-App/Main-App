@@ -232,6 +232,13 @@
       "when": 1794137716773,
       "tag": "0032_group_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794172066766,
+      "tag": "0033_participations",
+      "breakpoints": true
     }
   ]
 }
