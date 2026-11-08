@@ -137,7 +137,7 @@ One round of scoring in an event (e.g. essay, test, top 10); an earlier phase na
 _Avoid_: Round, stage
 
 **Participant group**:
-Participants of one category who are turned in, scored and ranked together, as one. A category is either a group category or an individual one, never mixed. In the UI: „Група“.
+Participants of one category who are turned in, scored and ranked together, as one: each Juror scores the group once and every member gets those scores. Certificates stay personal. A group with a member marked Not coming cannot be scored. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
 _Avoid_: Team, group (alone), travel group (that is accommodation)
 
 **Duplicate**:
