@@ -257,7 +257,10 @@ shows: CSV is written in the browser; for XLSX the SPA posts the laid-out table
 same permissions as the list), which renders it with `exceljs` and adds no data.
 
 Staff register a participant on the spot with `POST /events/:eventId/participants`
-(`createParticipantByStaffFn`; `events:admin` or any accommodation desk). The
+(`createParticipantByStaffFn`; `events:admin`, `accommodation:admin` or
+`accommodation:rooms` — the Registry desk substitutes instead, and the SPA shows
+„Добави участник“ and the Registry's CSV export on `Регистратура` only to the
+accommodation admin). The
 account is found by exact e-mail or phone (`POST …/participants/lookup`),
 otherwise created in Logto; an existing complete profile is never overwritten.
 The confirmed registration, the optional arrival and the two desk payment fields
