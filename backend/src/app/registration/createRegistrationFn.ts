@@ -1,6 +1,7 @@
 import {
   DomainError,
   UniqueConstraintError,
+  type CategoryRepository,
   type EventRepository,
   type ParticipantRepository,
   type Registration,
@@ -9,6 +10,7 @@ import {
   type TransportOptionGroupRepository,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
 
 export class RegistrationConflictError extends DomainError {
   readonly status = 409 as const;
@@ -42,6 +44,7 @@ interface Dependencies {
   registrationRepository: RegistrationRepository;
   eventRepository: EventRepository;
   participantRepository: ParticipantRepository;
+  categoryRepository: Pick<CategoryRepository, "get">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
 }
 
@@ -84,6 +87,11 @@ export async function createRegistrationFn(
   if (event.registrationClosesAt && now > event.registrationClosesAt) {
     throw new RegistrationClosedError("Регистрацията е приключила");
   }
+
+  await assertMainCategoryIdAllowedFn(
+    { categoryId: normalizedForm.categoryId },
+    dependencies,
+  );
 
   await assertTransportOptionsFn(
     {

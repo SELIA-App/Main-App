@@ -5,9 +5,15 @@ import {
   type CriterionRepository,
   type EventScoringConfigRepository,
   type PhaseRepository,
+  type RegistrationRepository,
   type ScoreRepository,
   type SubcategoryRepository,
 } from "../../core";
+import {
+  copiedCategorySettings,
+  remapRequiredCategory,
+} from "../category/copyCategorySettings";
+import { setCategoryGroupingFn } from "./categoryGroupingFns";
 import { upsertScoringConfigFn } from "./scoringConfigFns";
 
 export class ScoringSetupHasScoresError extends DomainError {
@@ -32,6 +38,7 @@ interface Dependencies {
   criterionRepository: CriterionRepository;
   eventScoringConfigRepository: EventScoringConfigRepository;
   scoreRepository: ScoreRepository;
+  registrationRepository: Pick<RegistrationRepository, "listByEvent">;
 }
 
 export interface CopyScoringConfigResult {
@@ -40,6 +47,11 @@ export interface CopyScoringConfigResult {
   configs: number;
   /** Source categories with no same-named category in the target event. */
   skippedCategories: string[];
+  /**
+   * Categories of the target whose source requires a category that has no
+   * counterpart in the target: the requirement is left empty.
+   */
+  skippedRequirements: string[];
 }
 
 /**
@@ -47,6 +59,12 @@ export interface CopyScoringConfigResult {
  * categories and grade groups, so they are matched by slug (then name) and the
  * ids are remapped. Phases are matched by slug; the criteria of each matched
  * category are replaced by the source's, and the per-scope settings upserted.
+ *
+ * The category settings come along too: the group settings (individual or
+ * group, the largest group, the deadline for forming groups) through the same
+ * rule as editing them (the kind of a category with turned-in work cannot
+ * change), and „само допълнителна“, hidden from public, the allowed roles and
+ * the required category, which is pointed at the target's own category.
  *
  * Replacing criteria would drop scores, so the copy is only allowed while the
  * target event has none.
@@ -60,6 +78,7 @@ export async function copyScoringConfigFn(
     criterionRepository,
     eventScoringConfigRepository,
     scoreRepository,
+    registrationRepository,
   }: Dependencies,
 ): Promise<CopyScoringConfigResult> {
   const [
@@ -176,5 +195,57 @@ export async function copyScoringConfigFn(
     configs++;
   }
 
-  return { phases: sourcePhases.length, criteria, configs, skippedCategories };
+  // Last: the group kind may not be changed while a group category still has
+  // subcategory criteria or settings, and the copy above has replaced them.
+  const skippedRequirements: string[] = [];
+  for (const [sourceId, target] of categoryMap) {
+    const source = sourceCategories.find((c) => c.id === sourceId)!;
+    // The forming deadline stays the target's: another edition's date would
+    // leave group forming only to the scoring admin.
+    const {
+      isGroup,
+      maxGroupSize,
+      groupFormingDeadline: _sourceDeadline,
+      ...flags
+    } = copiedCategorySettings(source);
+    const flagsChanged =
+      flags.additionalOnly !== target.additionalOnly ||
+      flags.hiddenFromPublic !== target.hiddenFromPublic ||
+      JSON.stringify(flags.allowedRoles) !== JSON.stringify(target.allowedRoles);
+    if (flagsChanged) await categoryRepository.update(target.id, flags);
+    if (isGroup !== target.isGroup || maxGroupSize !== target.maxGroupSize) {
+      await setCategoryGroupingFn(
+        {
+          eventId: targetEventId,
+          categoryId: target.id,
+          body: {
+            isGroup,
+            maxGroupSize,
+            groupFormingDeadline: target.groupFormingDeadline?.toISOString() ?? null,
+          },
+        },
+        {
+          categoryRepository,
+          registrationRepository,
+          criterionRepository,
+          eventScoringConfigRepository,
+        },
+      );
+    }
+    const { dropped } = await remapRequiredCategory(
+      source,
+      target,
+      categoryMap,
+      categoryRepository,
+    );
+    if (dropped) skippedRequirements.push(target.name);
+  }
+
+  return {
+    phases: sourcePhases.length,
+    criteria,
+    configs,
+    skippedCategories,
+    skippedRequirements,
+  };
 }

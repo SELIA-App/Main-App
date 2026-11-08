@@ -18,6 +18,9 @@ import {
   withMainParticipation,
 } from "../support/participations";
 import type {
+  CategoryRepository,
+  CriterionRepository,
+  ScoreRepository,
   Event,
   EventRepository,
   ParticipantRepository,
@@ -413,7 +416,10 @@ describe("registration staff edits", () => {
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
-          participationRepository: { updateMain: async () => null },
+          participationRepository: { updateMain: async () => null, delete: async () => {} },
+          categoryRepository: {} as unknown as CategoryRepository,
+          criterionRepository: {} as unknown as CriterionRepository,
+          scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -434,7 +440,10 @@ describe("registration staff edits", () => {
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
-          participationRepository: { updateMain: async () => null },
+          participationRepository: { updateMain: async () => null, delete: async () => {} },
+          categoryRepository: {} as unknown as CategoryRepository,
+          criterionRepository: {} as unknown as CriterionRepository,
+          scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -461,7 +470,10 @@ describe("createRegistrationFn — re-registration policies", () => {
         findBySubjectAndEvent: async () => null,
         findAdminCancelledBySubjectAndEvent: async () => adminCancelled,
       } as unknown as RegistrationRepository,
-      participantRepository: {
+      categoryRepository: {
+      get: async () => null,
+    } as unknown as CategoryRepository,
+    participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,
       transportOptionGroupRepository: {
@@ -499,7 +511,10 @@ describe("createRegistrationFn — re-registration policies", () => {
           return { id: "new-reg-id", ...data } as unknown as Registration;
         },
       } as unknown as RegistrationRepository,
-      participantRepository: {
+      categoryRepository: {
+      get: async () => null,
+    } as unknown as CategoryRepository,
+    participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,
       transportOptionGroupRepository: {

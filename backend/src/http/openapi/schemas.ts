@@ -540,6 +540,7 @@ export const copyScoringConfigResultSchema = z.object({
   criteria: z.number().int().nonnegative(),
   configs: z.number().int().nonnegative(),
   skippedCategories: z.array(z.string()),
+  skippedRequirements: z.array(z.string()),
 });
 
 /** `CopyEventHotelsResult` — src/app/accommodation/copyEventHotelsFn.ts */
@@ -619,3 +620,27 @@ export const substituteParticipantResponseSchema = z.object({
 export type SubstituteParticipantResponse = z.infer<
   typeof substituteParticipantResponseSchema
 >;
+
+/**
+ * The 409 body of `PATCH /registrations/:id` when a main-category change
+ * leaves additional participations without a category they require —
+ * `MainCategoryChangeIssues`, src/app/participation/mainCategoryChange.ts
+ */
+export const mainCategoryChangeConflictSchema = z.object({
+  message: z.string(),
+  issues: z.object({
+    code: z.literal("main_category_change_affects_participations"),
+    affectedParticipationIds: z.array(z.uuid()),
+    participations: z.array(
+      z.object({
+        id: z.uuid(),
+        isMain: z.boolean(),
+        categoryId: z.uuid().nullable(),
+        categoryName: z.string().nullable(),
+        subcategoryId: z.uuid().nullable(),
+        turnedInAt: z.date().nullable(),
+        affected: z.boolean(),
+      }),
+    ),
+  }),
+});

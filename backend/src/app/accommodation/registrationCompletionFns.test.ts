@@ -9,6 +9,7 @@ import {
   resolveCompletion,
 } from "./registrationCompletionFns";
 import { CancelledOperationalRegistrationError } from "./logisticsFns";
+import { AdditionalOnlyCategoryError } from "../category/mainCategoryRule";
 
 const eventId = "11111111-1111-4111-8111-111111111111";
 const categoryId = "22222222-2222-4222-8222-222222222222";
@@ -112,6 +113,28 @@ describe("resolveCompletion", () => {
         { registration: { ...target, accommodationType: "personal" } },
       ).registration.diet,
     ).toBeNull();
+  });
+});
+
+describe("resolveCompletion: „само допълнителна“", () => {
+  const onlyAdditional = {
+    id: categoryId,
+    eventId,
+    name: "Групов рецитал",
+    additionalOnly: true,
+  } as never;
+
+  test("such a category is not accepted as the main one", () => {
+    expect(() => resolve({}, { category: onlyAdditional })).toThrow(
+      AdditionalOnlyCategoryError,
+    );
+  });
+
+  test("the category the registration already has is left alone", () => {
+    expect(
+      resolve({}, { category: onlyAdditional, currentCategoryId: categoryId })
+        .participation,
+    ).toEqual({ categoryId, subcategoryId });
   });
 });
 
@@ -224,5 +247,39 @@ describe("getRegistrationCompletionFn", () => {
       guardianType: "teacher",
       accommodationType: "organized",
     });
+  });
+});
+
+describe("completing a registration with a „само допълнителна“ category", () => {
+  test("is refused before anything is written, the profile included", async () => {
+    const { dependencies, student } = setup();
+    await dependencies.categoryRepository.update(categoryId, {
+      additionalOnly: true,
+    } as never);
+    const patches: unknown[] = [];
+    dependencies.participantDirectory.patchById = async (_: string, fields: unknown) => {
+      patches.push(fields);
+      return true;
+    };
+
+    await expect(
+      complete({ eventId, registrationId: "r1", completion, now: today }, dependencies),
+    ).rejects.toBeInstanceOf(AdditionalOnlyCategoryError);
+
+    expect(patches).toEqual([]);
+    expect(mainParticipation(student as never).categoryId).not.toBe(categoryId);
+  });
+
+  test("a registration that already has it can be completed again", async () => {
+    const { dependencies, stores } = setup();
+    await dependencies.categoryRepository.update(categoryId, {
+      additionalOnly: true,
+    } as never);
+    await dependencies.participationRepository.updateMain("r1", { categoryId });
+
+    await complete({ eventId, registrationId: "r1", completion, now: today }, dependencies);
+
+    const saved = await stores.registrations.get("r1");
+    expect(mainParticipation(saved as never).categoryId).toBe(categoryId);
   });
 });

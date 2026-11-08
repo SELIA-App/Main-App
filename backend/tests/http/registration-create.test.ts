@@ -89,6 +89,13 @@ function createTestApp(
         });
       },
     },
+    categoryRepository: {
+      get: async (id: string) => ({
+        id,
+        name: "Рецитал",
+        additionalOnly: false,
+      }),
+    },
     participantRepository: {
       ensureCode: async () => "12345",
     },

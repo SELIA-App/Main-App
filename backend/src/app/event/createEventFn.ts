@@ -1,5 +1,6 @@
 import {
   DomainError,
+  type Category,
   type CategoryRepository,
   type CreateEventBody,
   type CriterionRepository,
@@ -9,11 +10,16 @@ import {
   type EventScoringConfigRepository,
   type EventTypeRepository,
   type PhaseRepository,
+  type RegistrationRepository,
   type RoomRepository,
   type ScoreRepository,
   type SubcategoryRepository,
 } from "../../core";
 import { copyEventHotelsFn } from "../accommodation/copyEventHotelsFn";
+import {
+  copiedCategorySettings,
+  remapRequiredCategory,
+} from "../category/copyCategorySettings";
 import { copyScoringConfigFn } from "../scoring/copyScoringConfigFn";
 
 export class EventTypeNotFoundError extends DomainError {
@@ -50,6 +56,7 @@ interface Dependencies {
   criterionRepository: CriterionRepository;
   eventScoringConfigRepository: EventScoringConfigRepository;
   scoreRepository: ScoreRepository;
+  registrationRepository: Pick<RegistrationRepository, "listByEvent">;
 }
 
 /**
@@ -104,13 +111,17 @@ export async function createEventFn(
     const templates = await categoryRepository.listByEventType(
       eventInput.eventTypeId,
     );
+    // Template id → the event's copy, to point "requires" settings at copies.
+    const copyOf = new Map<string, Category>();
     for (const template of templates) {
       const categoryCopy = await categoryRepository.create({
         eventId: event.id,
         eventTypeId: null,
         name: template.name,
-        slug: template.slug
+        slug: template.slug,
+        ...copiedCategorySettings(template),
       });
+      copyOf.set(template.id, categoryCopy);
 
       const groups = await subcategoryRepository.listByCategory(template.id);
       for (const group of groups) {
@@ -135,6 +146,14 @@ export async function createEventFn(
           });
         }
       }
+    }
+    for (const template of templates) {
+      await remapRequiredCategory(
+        template,
+        copyOf.get(template.id)!,
+        copyOf,
+        categoryRepository,
+      );
     }
   }
 

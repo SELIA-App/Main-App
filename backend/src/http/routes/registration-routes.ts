@@ -51,6 +51,7 @@ import {
 import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
+  mainCategoryChangeConflictSchema,
   patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
@@ -248,10 +249,11 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               "registration",
               participantRegistrationResponseSchema,
             ),
-            400: errors[400](),
+            400: errors[400]("Invalid data, or a „само допълнителна“ category as the main one"),
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Not registered"),
+            409: errors[409]("The main category cannot change while additional participations depend on it"),
           },
         }),
         requireUser(),
@@ -450,7 +452,11 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             "Setting `transportationType` to `personal` also takes the participant off " +
             "their coach; setting `accommodationType` to `personal` takes them out of " +
             "their room. The status has its own route; phone and e-mail are never " +
-            "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
+            "editable by staff. Work submission is managed separately under `scoring:turn-in`. " +
+            "A `categoryId` that is „само допълнителна“ is refused (400). Changing the main category " +
+            "that additional participations require is refused (409, body `{ message, issues }`: `issues.participations` " +
+            "lists all of the person's participations, `issues.affectedParticipationIds` the ones needing a decision) " +
+            "until `removeParticipationIds` lists them; those are removed with their scores in the same transaction.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -462,8 +468,11 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             400: errors[400](),
             401: errors[401](),
             403: errors[403]("Missing permission"),
-            404: errors[404]("Registration"),
-            409: errors[409]("Cancelled registrations cannot be edited"),
+            404: errors[404]("Registration or participation"),
+            409: jsonResponse(
+              "Cancelled registration, or additional participations affected by a main-category change",
+              mainCategoryChangeConflictSchema.partial({ issues: true }),
+            ),
           },
         }),
         requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),

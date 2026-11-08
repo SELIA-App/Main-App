@@ -489,7 +489,9 @@ throw domain errors mapped to HTTP `409 Conflict`:
 
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
-rows within the same UnitOfWork transaction, alongside accommodation defaults.
+rows within the same UnitOfWork transaction, alongside accommodation defaults;
+the category settings (group settings, „само допълнителна“, hidden from public,
+allowed roles, required category) are copied with them.
 After creation, the event configuration is completely independent of the event
 type template, and `eventTypeId` is immutable (cannot be modified via update).
 All events own their category configuration directly.
@@ -521,12 +523,81 @@ status). What belongs to the person's *work* lives on a **participation**
 bracket (`subcategoryId`), the Participant group, the turn-in (`turnedInAt`, and
 `turnedInBySubject`, the account that recorded it) and `certificateWritten`.
 Every registration has exactly one **main** participation (`isMain`), possibly
-without a category (a non-student, or a substitute before completion). Further
-participations, for additional categories, come in a later stage; the schema is
-ready (`participations` allows one row per `(registration, category)`, and
-`categories` has `additional_only`, `hidden_from_public`, `allowed_roles` and
-`requires_category_id`, plus `category_labels` for named variants), but nothing
-reads or writes those yet.
+without a category (a non-student, or a substitute before completion). Any
+number of **additional** participations follow (one row per
+`(registration, category)`, enforced by a unique index); they are added by
+staff on site, never offered at registration. `categories` carries the settings
+`additional_only`, `hidden_from_public`, `allowed_roles` and
+`requires_category_id` (see below); `category_labels` (named variants) is not
+used yet. The scoring readers (board, ranking, turn-in, groups) still look at
+the main participation only, so until they move to participations an additional
+one exists without being scored.
+
+**Category settings** (`Category` entity, `PATCH /categories/:id`, `events:admin`):
+`additionalOnly` („Само допълнителна“), `hiddenFromPublic` (stored; nothing hides
+it yet), `allowedRoles` (null: no restriction; otherwise at least one role) and
+`requiresCategoryId`. A required category must be another category of the same
+event; for a template (an event type's category) it must be another template of
+the same event type, so it can be remapped when the template is copied. It
+cannot be the category itself and the requirements cannot form a circle
+(`InvalidRequiredCategoryError`, 400).
+
+**„Само допълнителна“ is enforced on the server** by one shared check,
+`assertMainCategoryAllowed` / `assertMainCategoryIdAllowedFn`
+(`app/category/mainCategoryRule.ts`), run by every writer of a main category:
+`createRegistrationFn`, `createParticipantByStaffFn`, `updateRegistrationFn`,
+`updateMyRegistrationFn`, and completion and substitution (`resolveCompletion`,
+used by `prepareCompletionFn` and `substituteParticipantFn`). It fails with
+`AdditionalOnlyCategoryError` (400). A category the main participation already
+has is not rejected, so an unrelated edit of a registration holding such a legacy
+value passes. Setting `additionalOnly` on a category does not touch existing main
+participations in it.
+
+**Additional participations** (`app/participation/participationFns.ts`, routes in
+`participation-routes.ts`; `scoring:admin`, `scoring:coordinator` or `events:admin`):
+
+- `GET /events/:eventId/participants/:registrationId/participations` lists them,
+  main first, with `categoryName` and `subcategoryName`.
+- `POST …/participations` `{ categoryId }` (serializable unit of work) refuses a
+  cancelled registration (409); a category that is not the event's (400); a
+  category the person already has, main included, a role not in `allowed_roles`,
+  and a category whose `requires_category_id` the person lacks (any participation
+  satisfies it) (409, `ParticipationRuleError`). The division is resolved from the
+  grade with the same rule as the main one (`bracketsForGrade`): a student in a
+  category with grade brackets needs exactly one that fits (else 409); a category
+  without brackets, and non-students, get none.
+- `DELETE …/participations/:participationId` removes it and the person's scores on
+  that category's criteria in the same transaction (scores hang on registration
+  and criterion). Refused (409) for the main participation, one with `turnedInAt`,
+  one that another of the person's participations requires, or a cancelled
+  registration.
+- Both writes are in the audit catalog (module `scoring`, object the participant).
+
+**Changing the main category.** Only `PATCH /registrations/:id` may decide about
+additional participations. The body takes an optional `removeParticipationIds`.
+When the edit changes the main category (or removes participations), any
+remaining additional participation whose category requires a category the person
+had and would no longer have (`participationsLeftWithoutRequirement`, chains
+included) must be listed for removal; otherwise the response is 409 with
+`{ message, issues }`, where `issues` is `{ code:
+"main_category_change_affects_participations", affectedParticipationIds,
+participations: [{ id, isMain, categoryId, categoryName, subcategoryId,
+turnedInAt, affected }] }` (all of the person's participations, main first).
+Listed participations are removed (with their scores, refused if turned in) in the
+same unit of work. The new main category may not be one the person already holds as
+additional (409). The person's own `PATCH /events/:eventId/registrations/me` is
+refused (409) whenever a participation would be affected. The main participation's
+own turn-in and scores are not checked when its category changes, as before: the
+change goes through and the scores stay on the old category's criteria.
+
+**Copying.** Creating an event from an event type copies each template's group
+settings (`isGroup`, `maxGroupSize`, `groupFormingDeadline`) and `additionalOnly`,
+`hiddenFromPublic`, `allowedRoles`, and remaps `requiresCategoryId` to the event's
+own copy (`copyCategorySettings.ts`). `copyScoringConfigFn` does the same onto the
+matched target categories; the group settings go through `setCategoryGroupingFn`
+(so a category with turned-in work cannot change kind, and a group category may
+have no subcategory criteria), and a requirement whose category has no
+counterpart is cleared and reported in `skippedRequirements`.
 
 - The `Registration` entity has `participations: Participation[]`, ordered main
   first, then oldest first; use `mainParticipation(registration)`, never
@@ -753,7 +824,9 @@ or later by a scoring admin with
 Each event owns its categories and grade groups, so the copy matches them by
 slug (then name) and grade groups by name; phases are matched by slug and
 updated, the matched categories' criteria are replaced and their settings
-upserted. Source categories with no match are reported back as skipped. The
+upserted. The matched categories' own settings are copied too: group kind,
+largest group, „само допълнителна“, hidden from public, the
+allowed roles and the required category (remapped). Source categories with no match are reported back as skipped. The
 copy is refused with 409 once the target event has any score, since replacing
 criteria would drop them.
 

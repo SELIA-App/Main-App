@@ -92,6 +92,10 @@ function buildTestApp() {
     isGroup: false,
     maxGroupSize: null,
     groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

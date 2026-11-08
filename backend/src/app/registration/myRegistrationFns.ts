@@ -1,4 +1,5 @@
 import type {
+  CategoryRepository,
   ParticipantLogisticsRepository,
   ParticipantRegistration,
   ParticipationRepository,
@@ -9,11 +10,18 @@ import type {
 } from "../../core";
 import {
   DomainError,
+  mainParticipation,
   registrationFormSchema,
   splitMainParticipationFields,
   toRegistrationResponse,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
+import {
+  assertNotHeldAsAdditional,
+  MainCategoryChangeBlockedError,
+  participationsLeftWithoutRequirement,
+} from "../participation/mainCategoryChange";
 
 export class InvalidRegistrationUpdateError extends DomainError {
   readonly status = 400 as const;
@@ -127,6 +135,7 @@ export async function updateMyRegistrationFn(
   dependencies: Dependencies & {
     transportOptionGroupRepository: TransportOptionGroupRepository;
     participationRepository: Pick<ParticipationRepository, "updateMain">;
+    categoryRepository: Pick<CategoryRepository, "get">;
   },
 ): Promise<Registration | null> {
   const existing =
@@ -149,6 +158,7 @@ export async function updateMyRegistrationFn(
     throw new InvalidRegistrationUpdateError(result.error.issues);
   }
   const { registration, participation } = splitMainParticipationFields(input);
+  await guardOwnMainCategoryChange(existing, participation.categoryId, dependencies);
   if (Object.keys(participation).length > 0) {
     await dependencies.participationRepository.updateMain(
       existing.id,
@@ -156,4 +166,32 @@ export async function updateMyRegistrationFn(
     );
   }
   return dependencies.registrationRepository.update(existing.id, registration);
+}
+
+/**
+ * A participant changing their own main category: it must be allowed as a main
+ * one, must not be one they already hold as an additional one, and is refused
+ * while additional participations depend on the current main category — only
+ * the staff decide about those.
+ */
+async function guardOwnMainCategoryChange(
+  existing: Registration,
+  newCategoryId: string | null | undefined,
+  dependencies: { categoryRepository: Pick<CategoryRepository, "get"> },
+): Promise<void> {
+  const currentCategoryId = mainParticipation(existing).categoryId;
+  if (newCategoryId === undefined || newCategoryId === currentCategoryId) return;
+  if (newCategoryId) {
+    await assertMainCategoryIdAllowedFn(
+      { categoryId: newCategoryId, currentCategoryId },
+      dependencies,
+    );
+    assertNotHeldAsAdditional(existing, newCategoryId);
+  }
+  const affected = await participationsLeftWithoutRequirement(
+    existing,
+    { newMainCategoryId: newCategoryId, removedIds: new Set() },
+    dependencies,
+  );
+  if (affected.length > 0) throw new MainCategoryChangeBlockedError();
 }

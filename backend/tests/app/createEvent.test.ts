@@ -20,6 +20,7 @@ import type {
   Phase,
   PhaseRepository,
   Room,
+  RegistrationRepository,
   RoomRepository,
   ScoreRepository,
   Subcategory,
@@ -36,6 +37,7 @@ const noScoringCopy = {
   } as any as CriterionRepository,
   eventScoringConfigRepository: {} as EventScoringConfigRepository,
   scoreRepository: {} as ScoreRepository,
+  registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
 };
 
 const configuredEvent = {
@@ -92,6 +94,10 @@ const templateCategories: Category[] = [
     isGroup: false,
     maxGroupSize: null,
     groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -104,6 +110,10 @@ const templateCategories: Category[] = [
     isGroup: false,
     maxGroupSize: null,
     groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -174,6 +184,10 @@ describe("createEventFn — categories and subcategories copying", () => {
           isGroup: false,
           maxGroupSize: null,
           groupFormingDeadline: null,
+          additionalOnly: false,
+          hiddenFromPublic: false,
+          allowedRoles: null,
+          requiresCategoryId: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -277,6 +291,10 @@ describe("createEventFn — categories and subcategories copying", () => {
         isGroup: false,
         maxGroupSize: null,
         groupFormingDeadline: null,
+        additionalOnly: false,
+        hiddenFromPublic: false,
+        allowedRoles: null,
+        requiresCategoryId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -295,6 +313,10 @@ describe("createEventFn — categories and subcategories copying", () => {
           isGroup: false,
           maxGroupSize: null,
           groupFormingDeadline: null,
+          additionalOnly: false,
+          hiddenFromPublic: false,
+          allowedRoles: null,
+          requiresCategoryId: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -643,6 +665,7 @@ describe("createEventFn — copying from chosen events", () => {
         eventHotelRepository: {} as EventHotelRepository,
         roomRepository: {} as RoomRepository,
         scoreRepository: {} as ScoreRepository,
+        registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
         phaseRepository: {
           listByEvent: async (eventId: string) => {
             listedPhasesFor.push(eventId);

@@ -25,7 +25,11 @@ const teacherBody = {
   form: { participationRole: "teacher", schoolId: SCHOOL_ID },
 };
 
-function setup(scopes: string[], existingAccount: ParticipantProfile | null = null) {
+function setup(
+  scopes: string[],
+  existingAccount: ParticipantProfile | null = null,
+  categories: Record<string, Record<string, unknown>> = {},
+) {
   const calls = {
     created: [] as unknown[],
     createdAccounts: [] as unknown[],
@@ -107,7 +111,7 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
   const dependencies = {
     ...scope,
     eventRepository: { get: async () => ({ id: EVENT_ID }) },
-    categoryRepository: { get: async () => null },
+    categoryRepository: { get: async (id: string) => categories[id] ?? null },
     subcategoryRepository: { listByCategory: async () => [] },
     participantDirectory: {
       lookupByExactIdentifier: async () => existingAccount,
@@ -169,6 +173,29 @@ describe("POST /events/:eventId/participants", () => {
       expect(calls.created).toHaveLength(1);
       expect(calls.arrivals).toEqual([]);
     }
+  });
+
+  test("refuses a „само допълнителна“ category as the main one", async () => {
+    const ONLY = "77777777-7777-4777-8777-777777777777";
+    const NORMAL = "88888888-8888-4888-8888-888888888888";
+    const { app, calls } = setup(["events:admin"], null, {
+      [ONLY]: { id: ONLY, eventId: EVENT_ID, name: "Групов рецитал", additionalOnly: true },
+      [NORMAL]: { id: NORMAL, eventId: EVENT_ID, name: "Рецитал", additionalOnly: false },
+    });
+    const withCategory = (categoryId: string) => ({
+      ...teacherBody,
+      form: { ...teacherBody.form, categoryId },
+    });
+
+    const refused = await post(app, withCategory(ONLY));
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { message: string }).message).toContain(
+      "само допълнителна",
+    );
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+
+    expect((await post(app, withCategory(NORMAL))).status).toBe(201);
   });
 
   test("refuses anyone without a desk permission", async () => {

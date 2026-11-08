@@ -12,6 +12,7 @@ import type {
   EventScoringConfigRepository,
   Phase,
   PhaseRepository,
+  RegistrationRepository,
   Score,
   ScoreRepository,
   Subcategory,
@@ -99,6 +100,7 @@ function setup(scores: Score[] = []) {
     scoreRepository: {
       findOne: async () => scores[0] ?? null,
     } as unknown as ScoreRepository,
+    registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
   };
   return { deps, phaseRepo, criterionRepo, configRepo };
 }
@@ -109,7 +111,7 @@ describe("copyScoringConfigFn", () => {
 
     const result = await copyScoringConfigFn({ sourceEventId: S, targetEventId: T }, deps);
 
-    expect(result).toEqual({ phases: 2, criteria: 2, configs: 1, skippedCategories: ["Изкуство"] });
+    expect(result).toEqual({ phases: 2, criteria: 2, configs: 1, skippedCategories: ["Изкуство"], skippedRequirements: [] });
 
     // An existing phase with the same slug is reused and updated, not duplicated.
     const targetPhases = phaseRepo.rows.filter((r) => r.eventId === T);

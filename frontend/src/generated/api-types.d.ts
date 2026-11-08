@@ -57,6 +57,27 @@ declare const createEventInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateEventInput = z.infer<typeof createEventInputSchema>;
 
+declare const categoryDataSchema: z.ZodObject<{
+    eventTypeId: z.ZodNullable<z.ZodUUID>;
+    eventId: z.ZodNullable<z.ZodUUID>;
+    name: z.ZodString;
+    slug: z.ZodString;
+    isGroup: z.ZodDefault<z.ZodBoolean>;
+    maxGroupSize: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    groupFormingDeadline: z.ZodDefault<z.ZodNullable<z.ZodDate>>;
+    additionalOnly: z.ZodDefault<z.ZodBoolean>;
+    hiddenFromPublic: z.ZodDefault<z.ZodBoolean>;
+    allowedRoles: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodEnum<{
+        student: "student";
+        teacher: "teacher";
+        director: "director";
+        parent: "parent";
+        chaperone: "chaperone";
+        driver: "driver";
+    }>>>>;
+    requiresCategoryId: z.ZodDefault<z.ZodNullable<z.ZodUUID>>;
+}, z.core.$strip>;
+type CategoryData = z.infer<typeof categoryDataSchema>;
 declare const categorySchema: z.ZodObject<{
     eventTypeId: z.ZodNullable<z.ZodUUID>;
     eventId: z.ZodNullable<z.ZodUUID>;
@@ -65,6 +86,17 @@ declare const categorySchema: z.ZodObject<{
     isGroup: z.ZodDefault<z.ZodBoolean>;
     maxGroupSize: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     groupFormingDeadline: z.ZodDefault<z.ZodNullable<z.ZodDate>>;
+    additionalOnly: z.ZodDefault<z.ZodBoolean>;
+    hiddenFromPublic: z.ZodDefault<z.ZodBoolean>;
+    allowedRoles: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodEnum<{
+        student: "student";
+        teacher: "teacher";
+        director: "director";
+        parent: "parent";
+        chaperone: "chaperone";
+        driver: "driver";
+    }>>>>;
+    requiresCategoryId: z.ZodDefault<z.ZodNullable<z.ZodUUID>>;
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
@@ -76,7 +108,7 @@ declare const createCategoryInputSchema: z.ZodObject<{
     name: z.ZodString;
     slug: z.ZodString;
 }, z.core.$strip>;
-type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
+type CreateCategoryInput = z.infer<typeof createCategoryInputSchema> & Partial<Pick<CategoryData, "isGroup" | "maxGroupSize" | "groupFormingDeadline" | "additionalOnly" | "hiddenFromPublic" | "allowedRoles" | "requiresCategoryId">>;
 
 declare const subcategorySchema: z.ZodObject<{
     id: z.ZodString;
@@ -196,9 +228,6 @@ declare const registrationDataSchema: z.ZodObject<{
         cancelled_by_participant: "cancelled_by_participant";
         cancelled_by_admin: "cancelled_by_admin";
     }>;
-    eventId: z.ZodUUID;
-    region: z.ZodNullable<z.ZodString>;
-    settlement: z.ZodNullable<z.ZodString>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -209,8 +238,11 @@ declare const registrationDataSchema: z.ZodObject<{
     }>;
     code: z.ZodString;
     logtoSubject: z.ZodString;
+    eventId: z.ZodUUID;
     grade: z.ZodNullable<z.ZodNumber>;
     schoolId: z.ZodNullable<z.ZodUUID>;
+    region: z.ZodNullable<z.ZodString>;
+    settlement: z.ZodNullable<z.ZodString>;
     diet: z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -331,9 +363,6 @@ declare const registrationSchema: z.ZodObject<{
         cancelled_by_participant: "cancelled_by_participant";
         cancelled_by_admin: "cancelled_by_admin";
     }>;
-    eventId: z.ZodUUID;
-    region: z.ZodNullable<z.ZodString>;
-    settlement: z.ZodNullable<z.ZodString>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -344,8 +373,11 @@ declare const registrationSchema: z.ZodObject<{
     }>;
     code: z.ZodString;
     logtoSubject: z.ZodString;
+    eventId: z.ZodUUID;
     grade: z.ZodNullable<z.ZodNumber>;
     schoolId: z.ZodNullable<z.ZodUUID>;
+    region: z.ZodNullable<z.ZodString>;
+    settlement: z.ZodNullable<z.ZodString>;
     diet: z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -471,8 +503,6 @@ type Registration = z.infer<typeof registrationSchema>;
  * participation, which the repository creates in the same transaction.
  */
 declare const createRegistrationInputSchema: z.ZodObject<{
-    region: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    settlement: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -483,6 +513,8 @@ declare const createRegistrationInputSchema: z.ZodObject<{
     }>;
     grade: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
     schoolId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+    region: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    settlement: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     diet: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -1285,8 +1317,8 @@ type AuditEntry = z.infer<typeof auditEntrySchema>;
 declare const createAuditEntryInputSchema: z.ZodObject<{
     params: z.ZodRecord<z.ZodString, z.ZodString>;
     status: z.ZodNumber;
-    eventId: z.ZodNullable<z.ZodString>;
     registrationId: z.ZodNullable<z.ZodString>;
+    eventId: z.ZodNullable<z.ZodString>;
     actorKind: z.ZodEnum<{
         user: "user";
         service: "service";
@@ -2805,6 +2837,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -2841,6 +2877,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -2942,6 +2982,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -3143,6 +3187,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -3253,8 +3301,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $post: {
             input: {
                 json: {
-                    label: string;
                     transportationType: "organized_sofia" | "organized_plovdiv";
+                    label: string;
                     choices: string[];
                     required?: boolean | undefined;
                     sortOrder?: number | undefined;
@@ -3286,8 +3334,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    label?: string | undefined;
                     transportationType?: "organized_sofia" | "organized_plovdiv" | undefined;
+                    label?: string | undefined;
                     choices?: string[] | undefined;
                     required?: boolean | undefined;
                     sortOrder?: number | undefined;
@@ -3343,6 +3391,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         computed: boolean;
                         phaseId?: string | null | undefined;
                     }[] | undefined;
+                    additionalOnly?: boolean | undefined;
+                    hiddenFromPublic?: boolean | undefined;
+                    allowedRoles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null | undefined;
+                    requiresCategoryId?: string | null | undefined;
                 };
             } & {
                 param: {
@@ -3364,6 +3416,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         computed: boolean;
                         phaseId?: string | null | undefined;
                     }[] | undefined;
+                    additionalOnly?: boolean | undefined;
+                    hiddenFromPublic?: boolean | undefined;
+                    allowedRoles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null | undefined;
+                    requiresCategoryId?: string | null | undefined;
                 };
             } & {
                 param: {
@@ -3379,6 +3435,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -4511,6 +4571,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
+                    removeParticipationIds?: string[] | undefined;
                 };
             } & {
                 param: {
@@ -4582,6 +4643,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null | undefined;
+                    removeParticipationIds?: string[] | undefined;
                 };
             } & {
                 param: {
@@ -5318,6 +5380,91 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/participants/:registrationId/participations": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                participations: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    isMain: boolean;
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    participantGroupId: string | null;
+                    categoryLabelId: string | null;
+                    turnedInAt: string | null;
+                    turnedInBySubject: string | null;
+                    certificateWritten: boolean;
+                    categoryName: string | null;
+                    subcategoryName: string | null;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/participations": {
+        $post: {
+            input: {
+                json: {
+                    categoryId: string;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                };
+            };
+            output: {
+                participation: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    registrationId: string;
+                    isMain: boolean;
+                    categoryId: string | null;
+                    subcategoryId: string | null;
+                    participantGroupId: string | null;
+                    categoryLabelId: string | null;
+                    turnedInAt: string | null;
+                    turnedInBySubject: string | null;
+                    certificateWritten: boolean;
+                    categoryName: string | null;
+                    subcategoryName: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/events/:eventId/participants/:registrationId/participations/:participationId": {
+        $delete: {
+            input: {
+                param: {
+                    eventId: string;
+                } & {
+                    registrationId: string;
+                } & {
+                    participationId: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
     "/schools/cities": {
         $get: {
             input: {};
@@ -5351,7 +5498,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     city?: string | undefined;
                     type?: string | undefined;
                     search?: string | undefined;
-                    status?: "active" | "temporarily_inactive" | "inactive" | "all" | undefined;
+                    status?: "all" | "active" | "temporarily_inactive" | "inactive" | undefined;
                     includeId?: string | undefined;
                 };
             };
@@ -6274,10 +6421,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
-                    maxPoints: number;
                     categoryId: string;
-                    phaseId?: string | null | undefined;
+                    maxPoints: number;
                     subcategoryId?: string | null | undefined;
+                    phaseId?: string | null | undefined;
                     isAutomatic?: boolean | undefined;
                     position?: number | undefined;
                 };
@@ -6502,8 +6649,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     assignments: {
                         categoryId: string;
                         jurySubject: string;
-                        phaseId?: string | null | undefined;
                         subcategoryId?: string | null | undefined;
+                        phaseId?: string | null | undefined;
                     }[];
                 };
             } & {
@@ -6556,6 +6703,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     criteria: number;
                     configs: number;
                     skippedCategories: string[];
+                    skippedRequirements: string[];
                 };
             };
             outputFormat: "json";
@@ -6587,6 +6735,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     isGroup: boolean;
                     maxGroupSize: number | null;
                     groupFormingDeadline: string | null;
+                    additionalOnly: boolean;
+                    hiddenFromPublic: boolean;
+                    allowedRoles: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null;
+                    requiresCategoryId: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;

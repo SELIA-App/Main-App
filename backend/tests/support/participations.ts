@@ -124,3 +124,17 @@ export function fakeParticipationRepository(
     },
   };
 }
+
+/** An additional participation of a registration, in the given category. */
+export function additionalParticipationOf(
+  registrationId: string,
+  id: string,
+  categoryId: string,
+  fields: ParticipationFields = {},
+): Participation {
+  return {
+    ...mainParticipationOf(registrationId, { ...fields, categoryId }),
+    id,
+    isMain: false,
+  };
+}

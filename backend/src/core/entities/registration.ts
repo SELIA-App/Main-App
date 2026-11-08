@@ -628,6 +628,14 @@ export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 /** Staff editing a registration: enrollment fields (status, arrival and the certificate flags have their own writes). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
+  .extend({
+    /**
+     * Additional participations to remove along with a change of the main
+     * category (the ones that category's change would leave without a category
+     * they require). Never the main one; none that is turned in.
+     */
+    removeParticipationIds: z.array(z.uuid()).optional(),
+  })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
+import { participationRoleSchema } from "./registration";
 
 /**
  * A single scoring criterion. `computed` criteria are filled automatically by
@@ -34,6 +35,18 @@ export const categoryDataSchema = z.object({
   maxGroupSize: z.number().int().positive().nullable().default(null),
   /** Until when groups can be formed and changed; after it the scoring admin only. */
   groupFormingDeadline: z.date().nullable().default(null),
+  /** „Само допълнителна“: taken only as an additional category, never as a person's main one. */
+  additionalOnly: z.boolean().default(false),
+  /** Not offered on the public registration form and hidden from public data. */
+  hiddenFromPublic: z.boolean().default(false),
+  /** Roles that may take part; null: no restriction. */
+  allowedRoles: z.array(participationRoleSchema).min(1).nullable().default(null),
+  /**
+   * A participation here needs one in this category first (Групов рецитал
+   * requires Рецитал). A category of the same owner: the same event, or, for a
+   * template, the same event type.
+   */
+  requiresCategoryId: z.uuid().nullable().default(null),
 });
 export type CategoryData = z.infer<typeof categoryDataSchema>;
 
@@ -51,7 +64,19 @@ export const createCategoryInputSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1)
 });
-export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
+export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema> &
+  Partial<
+    Pick<
+      CategoryData,
+      | "isGroup"
+      | "maxGroupSize"
+      | "groupFormingDeadline"
+      | "additionalOnly"
+      | "hiddenFromPublic"
+      | "allowedRoles"
+      | "requiresCategoryId"
+    >
+  >;
 
 /**
  * Create-category request body: the owner (type or event) comes from the path
@@ -69,6 +94,12 @@ export const updateCategoryBodySchema = z.object({
   name: z.string().min(1).optional(),
   /** Omitted = criteria unchanged. */
   criteria: criteriaSchema.optional(),
+  additionalOnly: z.boolean().optional(),
+  hiddenFromPublic: z.boolean().optional(),
+  /** null: no restriction; otherwise at least one role. */
+  allowedRoles: z.array(participationRoleSchema).min(1).nullable().optional(),
+  /** null: no requirement. */
+  requiresCategoryId: z.uuid().nullable().optional(),
 });
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBodySchema>;
 

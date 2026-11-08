@@ -11,6 +11,7 @@ import {
   type SubstituteParticipantPayload,
 } from "./substituteParticipantFn";
 import { InvalidCompletionError } from "./registrationCompletionFns";
+import { AdditionalOnlyCategoryError } from "../category/mainCategoryRule";
 import { RegistrationConflictError } from "../registration/createRegistrationFn";
 import {
   InvalidSubstitutionError,
@@ -427,6 +428,20 @@ describe("substituteParticipantFn at the Registry", () => {
       dependencies,
     );
     expect(patches).toEqual([{ middleName: "Петров" }]);
+  });
+
+  test("refuses a „само допълнителна“ category for the newcomer, and writes nothing", async () => {
+    const { dependencies, stores } = baseSetup();
+    await dependencies.categoryRepository.update(categoryId, {
+      additionalOnly: true,
+    } as never);
+
+    await expect(
+      substituteParticipantFn(atRegistry(), dependencies),
+    ).rejects.toThrow(AdditionalOnlyCategoryError);
+
+    expect((await stores.registrations.get(sourceRegId))?.status).toBe("confirmed");
+    expect(stores.registrations.rows.size).toBe(1);
   });
 
   test("checks age and the grade's subcategory", async () => {

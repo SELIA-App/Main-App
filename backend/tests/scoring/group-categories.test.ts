@@ -70,6 +70,10 @@ function world(opts: {
     isGroup: true,
     maxGroupSize: null,
     groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     ...opts.category,
   } as Category;
   const criteria = (opts.criteria ?? [{ id: "c1" }]).map(

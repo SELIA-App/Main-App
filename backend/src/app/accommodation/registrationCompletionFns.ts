@@ -17,6 +17,8 @@ import {
   type Subcategory,
   type SubcategoryRepository,
 } from "../../core";
+import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
+import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
   CancelledOperationalRegistrationError,
   LogisticsRegistrationNotFoundError,
@@ -57,6 +59,8 @@ export function resolveCompletion(
     profile: CompletionProfile;
     category: Category | null;
     subcategories: Subcategory[];
+    /** The main category the registration has now, if any (left alone by the „само допълнителна“ rule). */
+    currentCategoryId?: string | null;
     today?: Date;
   },
 ): ResolvedCompletion {
@@ -91,11 +95,10 @@ export function resolveCompletion(
   if (!category || category.eventId !== registration.eventId) {
     throw new InvalidCompletionError("Категорията не принадлежи на състезанието");
   }
-  const brackets = context.subcategories.filter(
-    (s) =>
-      s.categoryId === category.id &&
-      (s.minGrade === null || completion.grade >= s.minGrade) &&
-      (s.maxGrade === null || completion.grade <= s.maxGrade),
+  assertMainCategoryAllowed(category, context.currentCategoryId);
+  const brackets = bracketsForGrade(
+    context.subcategories.filter((s) => s.categoryId === category.id),
+    completion.grade,
   );
   if (brackets.length !== 1) {
     throw new InvalidCompletionError("Няма еднозначна група за избрания клас");
@@ -267,6 +270,7 @@ export async function prepareCompletionFn(
     category: await dependencies.categoryRepository.get(categoryId),
     subcategories:
       await dependencies.subcategoryRepository.listByCategory(categoryId),
+    currentCategoryId: mainParticipation(registration).categoryId,
     today: payload.now,
   });
   await writeCompletedProfile(

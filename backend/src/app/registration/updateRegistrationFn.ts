@@ -1,14 +1,32 @@
 import type {
   BusAssignmentRepository,
+  CategoryRepository,
+  CriterionRepository,
   ParticipationRepository,
   Registration,
   RegistrationRepository,
   RoomAssignmentRepository,
+  ScoreRepository,
   TransportOptionGroupRepository,
   SetRegistrationStatus,
   UpdateRegistration,
 } from "../../core";
-import { DomainError, splitMainParticipationFields } from "../../core";
+import {
+  DomainError,
+  mainParticipation,
+  splitMainParticipationFields,
+} from "../../core";
+import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
+import {
+  assertNotHeldAsAdditional,
+  MainCategoryChangeAffectsParticipationsError,
+  mainCategoryChangeIssues,
+  participationsLeftWithoutRequirement,
+} from "../participation/mainCategoryChange";
+import {
+  deleteAdditionalParticipations,
+  ParticipationNotFoundError,
+} from "../participation/participationFns";
 import { withCheckedTransportOptions } from "./myRegistrationFns";
 
 export class CancelledRegistrationImmutableError extends DomainError {
@@ -26,7 +44,13 @@ interface Payload {
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
-  participationRepository: Pick<ParticipationRepository, "updateMain">;
+  participationRepository: Pick<
+    ParticipationRepository,
+    "updateMain" | "delete"
+  >;
+  categoryRepository: Pick<CategoryRepository, "get">;
+  criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+  scoreRepository: Pick<ScoreRepository, "getAll" | "delete">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
   busAssignmentRepository: BusAssignmentRepository;
   roomAssignmentRepository: RoomAssignmentRepository;
@@ -52,9 +76,17 @@ export async function updateRegistrationFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
+  const { removeParticipationIds = [], ...enrollment } = payload.input;
+  const removed = await participationsToRemove(existing, removeParticipationIds);
+  await guardMainCategoryChange(
+    existing,
+    enrollment.categoryId,
+    removed,
+    dependencies,
+  );
   const input = await withCheckedTransportOptions(
     existing,
-    payload.input,
+    enrollment,
     dependencies,
     { enforceRequired: false },
   );
@@ -69,6 +101,8 @@ export async function updateRegistrationFn(
     ]);
   }
   const { registration, participation } = splitMainParticipationFields(input);
+  // Removing a participation also takes the person's scores in its category.
+  await deleteAdditionalParticipations(existing, removed, dependencies);
   if (Object.keys(participation).length > 0) {
     await dependencies.participationRepository.updateMain(
       payload.id,
@@ -76,6 +110,61 @@ export async function updateRegistrationFn(
     );
   }
   return dependencies.registrationRepository.update(payload.id, registration);
+}
+
+/** The additional participations the edit asks to remove; each must be one of this person's. */
+async function participationsToRemove(
+  registration: Registration,
+  ids: string[],
+) {
+  return [...new Set(ids)].map((id) => {
+    const participation = registration.participations.find((p) => p.id === id);
+    if (!participation) throw new ParticipationNotFoundError();
+    return participation;
+  });
+}
+
+/**
+ * A changed main category must be allowed as a main one, must not duplicate an
+ * additional participation, and must not leave additional participations
+ * without the category they require unless the caller listed them for removal
+ * (409 with all of the person's participations otherwise). The main
+ * participation's own turn-in and scores are not checked: the code has never
+ * refused the change for them, and the scores stay on the old category's
+ * criteria.
+ */
+async function guardMainCategoryChange(
+  existing: Registration,
+  newCategoryId: string | null | undefined,
+  removed: Registration["participations"],
+  dependencies: Pick<Dependencies, "categoryRepository">,
+): Promise<void> {
+  const currentCategoryId = mainParticipation(existing).categoryId;
+  const mainChanges =
+    newCategoryId !== undefined && newCategoryId !== currentCategoryId;
+  if (!mainChanges && removed.length === 0) return;
+  if (mainChanges && newCategoryId) {
+    await assertMainCategoryIdAllowedFn(
+      { categoryId: newCategoryId, currentCategoryId },
+      dependencies,
+    );
+    assertNotHeldAsAdditional(existing, newCategoryId);
+  }
+  const unaddressed = await participationsLeftWithoutRequirement(
+    existing,
+    {
+      newMainCategoryId: mainChanges
+        ? (newCategoryId ?? null)
+        : currentCategoryId,
+      removedIds: new Set(removed.map((p) => p.id)),
+    },
+    dependencies,
+  );
+  if (unaddressed.length > 0) {
+    throw new MainCategoryChangeAffectsParticipationsError(
+      await mainCategoryChangeIssues(existing, unaddressed, dependencies),
+    );
+  }
 }
 
 interface StatusPayload {

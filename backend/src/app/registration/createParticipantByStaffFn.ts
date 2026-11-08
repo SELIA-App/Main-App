@@ -15,6 +15,8 @@ import {
   type UnitOfWork,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
+import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
   assertPaymentFieldsAllowed,
   setArrivalStatusFn,
@@ -256,16 +258,14 @@ async function resolveCategory(
   if (!category || category.eventId !== eventId) {
     throw new StaffParticipantRuleError("Категорията не принадлежи на състезанието");
   }
+  assertMainCategoryAllowed(category);
   if (form.participationRole !== "student" || form.grade == null) {
     return form.subcategoryId ?? null;
   }
   const grade = form.grade;
-  const brackets = (
-    await repositories.subcategoryRepository.listByCategory(form.categoryId)
-  ).filter(
-    (s) =>
-      (s.minGrade === null || grade >= s.minGrade) &&
-      (s.maxGrade === null || grade <= s.maxGrade),
+  const brackets = bracketsForGrade(
+    await repositories.subcategoryRepository.listByCategory(form.categoryId),
+    grade,
   );
   if (brackets.length !== 1) {
     throw new StaffParticipantRuleError(

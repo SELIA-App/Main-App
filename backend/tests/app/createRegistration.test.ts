@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createRegistrationFn } from "../../src/app/registration/createRegistrationFn";
 import type {
+  CategoryRepository,
   Event,
   EventRepository,
   ParticipantRepository,
@@ -9,6 +10,7 @@ import type {
   TransportOptionGroup,
   TransportOptionGroupRepository,
 } from "../../src/core";
+import { AdditionalOnlyCategoryError } from "../../src/app/category/mainCategoryRule";
 import { InvalidTransportOptionsError } from "../../src/app/accommodation/transportOptionFns";
 
 const openEvent = (id: string): Event =>
@@ -48,6 +50,9 @@ function deps(code: string, groups: TransportOptionGroup[] = []) {
       findAdminCancelledBySubjectAndEvent: async () => null,
       create: async (data: Record<string, unknown>) => ({ id: "r", ...data }),
     } as unknown as RegistrationRepository,
+    categoryRepository: {
+      get: async () => null,
+    } as unknown as CategoryRepository,
     participantRepository: {
       ensureCode: async () => {
         ensureCodeCalls += 1;
@@ -152,5 +157,43 @@ describe("createRegistrationFn — transport options", () => {
       dependencies,
     );
     expect(reg.transportationOptions).toEqual({ "g-arrival": "след 15:00" });
+  });
+});
+
+describe("createRegistrationFn: „само допълнителна“", () => {
+  const categoryId = "11111111-1111-4111-8111-111111111111";
+  const withCategory = (additionalOnly: boolean) => {
+    const { dependencies } = deps("12345");
+    let created = 0;
+    dependencies.categoryRepository = {
+      get: async (id: string) => ({ id, name: "Групов рецитал", additionalOnly }),
+    } as unknown as CategoryRepository;
+    const create = dependencies.registrationRepository.create;
+    dependencies.registrationRepository.create = (async (data: never) => {
+      created += 1;
+      return create(data);
+    }) as never;
+    return { dependencies, created: () => created };
+  };
+
+  test("is refused as the main category, before anything is written", async () => {
+    const { dependencies, created } = withCategory(true);
+    const error = await createRegistrationFn(
+      { subject: "u1", eventId: "e1", form: { ...form, categoryId } },
+      dependencies,
+    ).catch((e) => e);
+    expect(error).toBeInstanceOf(AdditionalOnlyCategoryError);
+    expect(error.status).toBe(400);
+    expect(error.message).toContain("Групов рецитал");
+    expect(created()).toBe(0);
+  });
+
+  test("an ordinary category is accepted", async () => {
+    const { dependencies, created } = withCategory(false);
+    await createRegistrationFn(
+      { subject: "u1", eventId: "e1", form: { ...form, categoryId } },
+      dependencies,
+    );
+    expect(created()).toBe(1);
   });
 });

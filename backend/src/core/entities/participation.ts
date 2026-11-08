@@ -24,6 +24,20 @@ export const participationSchema = baseEntitySchema.extend({
 });
 export type Participation = z.infer<typeof participationSchema>;
 
+/**
+ * A participation as the desks list it: with the category and the division
+ * named for display.
+ */
+export const participationViewSchema = participationSchema.extend({
+  categoryName: z.string().nullable(),
+  subcategoryName: z.string().nullable(),
+});
+export type ParticipationView = z.infer<typeof participationViewSchema>;
+
+/** Body of `POST /events/:eventId/participants/:registrationId/participations`. */
+export const addParticipationBodySchema = z.object({ categoryId: z.uuid() });
+export type AddParticipationBody = z.infer<typeof addParticipationBodySchema>;
+
 /** The fields of a participation a use case may set (everything else is stamped by the repository). */
 export type ParticipationFields = Partial<
   Pick<

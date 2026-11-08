@@ -136,6 +136,14 @@ _Avoid_: Team, observer
 One round of scoring in an event (e.g. essay, test, top 10); an earlier phase narrows who goes on to the next. While a phase is current, jurors can score or correct only that phase's criteria and those that belong to no phase. Earlier phases' scores are locked for them, and only an admin can still correct them. In the UI: „Етап“.
 _Avoid_: Round, stage
 
+**Main category**:
+The category a person registers in. Exactly one per registration, and it may be empty (a non-student, or a substitute before the registration is completed). Some categories are only ever additional and cannot be a main category. Changing it is done by an admin or coordinator, who also decides what happens to the additional categories that depend on it.
+_Avoid_: Primary category, category (alone, when both kinds matter)
+
+**Additional category**:
+A separate competition with its own criteria, jury and ranking, in which someone takes part beside their main category. Staff add it on site; it is not offered at registration. A category may be open only to some roles, or require that the person already takes part in another one (a group recital requires the recital). In the UI: „Допълнителна категория“.
+_Avoid_: Second category, extra category
+
 **Participant group**:
 Participants of one category who are turned in, scored and ranked together, as one: each Juror scores the group once and every member gets those scores. Certificates stay personal. A group with a member marked Not coming cannot be scored. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
 _Avoid_: Team, group (alone), travel group (that is accommodation)

@@ -5,6 +5,7 @@ import {
 } from "../../src/app/registration/myRegistrationFns";
 import { withMainParticipation } from "../support/participations";
 import type {
+  CategoryRepository,
   Registration,
   RegistrationRepository,
   TransportOptionGroupRepository,
@@ -37,6 +38,7 @@ function dependencies(current: Registration = existing) {
       },
     } as unknown as RegistrationRepository,
     participationRepository: { updateMain: async () => null },
+    categoryRepository: { get: async () => null } as unknown as CategoryRepository,
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,
