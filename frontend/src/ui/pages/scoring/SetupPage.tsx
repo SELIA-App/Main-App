@@ -440,9 +440,9 @@ function CategoryConfigRow({
     parseGrouping(toGroupingDraft(category)),
     draftGrouping,
   );
-  const dirty = configDirty || criteriaDirty || groupingDirty;
-  const problem = criteriaProblem(draftCriteria) ?? groupingProblem(draftGrouping);
-  const pending = upsert.isPending || setCriteria.isPending || setGrouping.isPending;
+  const dirty = configDirty || criteriaDirty;
+  const problem = criteriaProblem(draftCriteria);
+  const pending = upsert.isPending || setCriteria.isPending;
   const patchGrouping = (patch: Partial<GroupingDraft>) =>
     setGroupingDraft((d) => ({ ...d, ...patch }));
   const totalPoints = draftCriteria.reduce(
@@ -463,18 +463,29 @@ function CategoryConfigRow({
     setGroupingDraft(toGroupingDraft(category));
   };
 
+  const onSaveGrouping = async () => {
+    const groupingError = groupingProblem(draftGrouping);
+    if (groupingError) {
+      toast.error(groupingError);
+      return;
+    }
+    try {
+      await setGrouping.mutateAsync({
+        categoryId: category.id,
+        input: draftGrouping,
+      });
+      toast.success(`Съставът на „${category.name}“ е запазен`);
+    } catch (e) {
+      toast.error(errMessage(e));
+    }
+  };
+
   const onSave = async () => {
     if (problem) {
       setOpen(true);
       return;
     }
     try {
-      if (groupingDirty) {
-        await setGrouping.mutateAsync({
-          categoryId: category.id,
-          input: draftGrouping,
-        });
-      }
       if (configDirty) {
         await upsert.mutateAsync({
           categoryId: category.id,
@@ -496,7 +507,12 @@ function CategoryConfigRow({
   };
 
   return (
-    <div className={cn(dirty && "bg-[color-mix(in_oklab,var(--warning)_8%,transparent)]")}>
+    <div
+      className={cn(
+        (dirty || groupingDirty) &&
+          "bg-[color-mix(in_oklab,var(--warning)_8%,transparent)]",
+      )}
+    >
       <div className={cn(ROW_GRID, "px-6 py-3")}>
         <Button
           type="button"
@@ -561,7 +577,7 @@ function CategoryConfigRow({
             className="size-8"
             title="Отмени незапазените промени"
             aria-label="Отмени незапазените промени"
-            disabled={!dirty || pending}
+            disabled={(!dirty && !groupingDirty) || pending || setGrouping.isPending}
             onClick={onReset}
           >
             <Undo2 className="size-4" />
@@ -626,6 +642,15 @@ function CategoryConfigRow({
                 </label>
               </>
             ) : null}
+            <Button
+              type="button"
+              className="ml-auto"
+              disabled={!groupingDirty || setGrouping.isPending}
+              onClick={() => void onSaveGrouping()}
+            >
+              <Save className="size-4" />
+              Запази
+            </Button>
             <p className="basis-full text-xs text-muted-foreground">
               {groupingDraft.isGroup
                 ? "Всяка група предава и се оценява като едно: всеки член на журито я оценява веднъж и всички членове получават тези оценки. До крайния срок групите се съставят и променят от Админ оценяване и Координатор, след него — само от Админ оценяване. Видът на категорията не може да се смени, след като в нея има предадена работа."
