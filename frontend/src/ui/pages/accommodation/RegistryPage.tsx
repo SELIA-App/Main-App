@@ -572,9 +572,10 @@ export function RegistryPage() {
                           {section.arrivedCount}/{section.participants.length}{" "}
                           регистрирани
                         </span>
-                        {section.id !== "unassigned" && mayGroupNote ? (
+                        {section.id !== "unassigned" && (mayGroupNote || section.note) ? (
                           <button
                             type="button"
+                            disabled={!mayGroupNote}
                             onClick={(e) => {
                               e.stopPropagation();
                               setNoteGroup({
@@ -583,11 +584,18 @@ export function RegistryPage() {
                                 note: section.note,
                               });
                             }}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                            className="relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
                             title={section.note ? "Коментар за групата (има)" : "Коментар за групата"}
                           >
                             <MessageSquare className="size-3.5" />
-                            {section.note ? null : "Коментар"}
+                            {section.note ? (
+                              <span
+                                aria-hidden
+                                className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-success"
+                              />
+                            ) : (
+                              "Коментар"
+                            )}
                           </button>
                         ) : null}
                       </span>
