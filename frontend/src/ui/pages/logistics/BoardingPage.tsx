@@ -22,6 +22,7 @@ import {
   CALL_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   PAYMENT_UNSET_LABEL,
+  declaredTransportPayment,
 } from "@/ui/components/accommodation/labels";
 import {
   canManageBoarding,
@@ -75,9 +76,11 @@ interface BusGroupSection {
   notComingCount: number;
 }
 
-// Статус, Плащане транспорт, ID, Имена, Клас, Телефон, Обаждане, Действия —
-// group, school, city and guardian live in the participant card.
-const COLUMN_COUNT = 8;
+// Статус, Плащане транспорт, Заявено плащане, ID, Имена, Клас, Телефон,
+// Обаждане, Действия — group, school, city and guardian live in the
+// participant card.
+const COLUMN_COUNT = 9;
+const DECLARED_PAYMENT_LABEL = "Заявено плащане";
 // The card width (by button count) from which the action labels fit beside
 // their icons — about 9rem a button, as „Няма да дойде“ needs.
 const LABEL_FITS: Record<number, string> = {
@@ -100,6 +103,8 @@ const bgCollator = new Intl.Collator("bg");
  * - Quick boarding toggle button; „Няма да дойде“ from the row's actions locks
  *   the row (payment, call) until undone — only Замени stays.
  * - Logistics' own call status (Обаждане), apart from the desks'.
+ * - Заявено плащане: how they said at registration the transport would be
+ *   paid, beside what the escort records (never the accommodation's answer).
  * - One Детайли button: the card itself offers Редактирай to those who may.
  * - On-the-spot substitutions (⇄) with pre-boarded confirmation dialog.
  * - Scoped via useCoachScope to respect escort vs logistics admin permissions.
@@ -330,6 +335,7 @@ export function BoardingPage() {
       displayNote: replacement ? replacement.extraNote : p.logistics.note,
       phone: replacement?.replacementPhone || p.participant?.phone || null,
       isIncomplete: p.incomplete,
+      declaredPayment: declaredTransportPayment(p.registration.payment),
       tone: isNotComing
         ? "bg-muted/60 text-muted-foreground"
         : isSubstituted
@@ -779,6 +785,10 @@ export function BoardingPage() {
                           </span>
                         </div>
                         {boardingToggle(p, row, "min-h-11 w-full justify-center text-sm")}
+                        <p className="text-sm text-muted-foreground">
+                          {DECLARED_PAYMENT_LABEL}:{" "}
+                          <span className="font-medium text-foreground">{row.declaredPayment}</span>
+                        </p>
                         {paymentSelect(p, row, true)}
                         {actions(p, row, "card")}
                       </article>
@@ -803,6 +813,7 @@ export function BoardingPage() {
               <colgroup>
                 <col className="w-28 min-w-[105px]" />
                 <col className="w-36 min-w-[135px]" />
+                <col className="w-36 min-w-[120px]" />
                 <col className="w-16 min-w-[60px]" />
                 <col className="min-w-[180px]" />
                 <col className="w-20 min-w-[65px]" />
@@ -817,6 +828,9 @@ export function BoardingPage() {
                   </th>
                   <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     Плащане транспорт
+                  </th>
+                  <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
+                    {DECLARED_PAYMENT_LABEL}
                   </th>
                   <th scope="col" className="h-10 px-2.5 text-left whitespace-nowrap">
                     ID
@@ -890,32 +904,37 @@ export function BoardingPage() {
                               {paymentSelect(p, row)}
                             </td>
 
-                            {/* 3. ID */}
+                            {/* 3. ЗАЯВЕНО ПЛАЩАНЕ */}
+                            <td className="px-2.5 py-1.5 whitespace-normal text-xs text-muted-foreground">
+                              {row.declaredPayment}
+                            </td>
+
+                            {/* 4. ID */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground font-mono text-xs">
                               {p.registration.code}
                             </td>
 
-                            {/* 4. ИМЕНА */}
+                            {/* 5. ИМЕНА */}
                             <td className="px-2.5 py-1.5 whitespace-normal">
                               {nameBlock(p, row)}
                             </td>
 
-                            {/* 5. КЛАС */}
+                            {/* 6. КЛАС */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
                               {row.isLeader ? roleBadge(row) : (p.registration.grade ?? "—")}
                             </td>
 
-                            {/* 6. ТЕЛЕФОН */}
+                            {/* 7. ТЕЛЕФОН */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
                               {phoneLink(row)}
                             </td>
 
-                            {/* 7. ОБАЖДАНЕ */}
+                            {/* 8. ОБАЖДАНЕ */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
                               {callToggle(p, row)}
                             </td>
 
-                            {/* 8. ДЕЙСТВИЯ */}
+                            {/* 9. ДЕЙСТВИЯ */}
                             <td className="px-2.5 py-1.5 whitespace-nowrap">
                               {actions(p, row, "icons")}
                             </td>
