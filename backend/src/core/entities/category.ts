@@ -25,6 +25,15 @@ export const categoryDataSchema = z.object({
   eventId: z.uuid().nullable(),
   name: z.string().min(1),
   slug: z.string().min(1),
+  /**
+   * Scored by Participant group: each juror scores the group once and every
+   * member gets those scores (ADR 0013). Individual by default.
+   */
+  isGroup: z.boolean().default(false),
+  /** The most members a group may have; null: no limit. */
+  maxGroupSize: z.number().int().positive().nullable().default(null),
+  /** Until when groups can be formed and changed; after it the scoring admin only. */
+  groupFormingDeadline: z.date().nullable().default(null),
 });
 export type CategoryData = z.infer<typeof categoryDataSchema>;
 
@@ -66,3 +75,11 @@ export type UpdateCategoryBody = z.infer<typeof updateCategoryBodySchema>;
 /** Body of `PUT /events/:eventId/categories/:categoryId/criteria`. */
 export const setCategoryCriteriaBodySchema = z.object({ criteria: criteriaSchema });
 export type SetCategoryCriteriaBody = z.infer<typeof setCategoryCriteriaBodySchema>;
+
+/** Body of `PUT /events/:eventId/categories/:categoryId/grouping` (Оценяване → Настройка). */
+export const setCategoryGroupingBodySchema = z.object({
+  isGroup: z.boolean(),
+  maxGroupSize: z.number().int().min(2).nullable(),
+  groupFormingDeadline: z.iso.datetime({ offset: true }).nullable(),
+});
+export type SetCategoryGroupingBody = z.infer<typeof setCategoryGroupingBodySchema>;

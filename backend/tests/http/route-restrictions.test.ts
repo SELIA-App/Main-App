@@ -89,6 +89,9 @@ function buildTestApp() {
     eventTypeId: null,
     name: "Algorithms",
     slug: "algorithms",
+    isGroup: false,
+    maxGroupSize: null,
+    groupFormingDeadline: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

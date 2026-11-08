@@ -225,6 +225,13 @@
       "when": 1794013795019,
       "tag": "0031_logistics_call_status",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794137716773,
+      "tag": "0032_group_categories",
+      "breakpoints": true
     }
   ]
 }

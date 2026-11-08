@@ -188,6 +188,11 @@ export const categories = pgTable(
     }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    // Scored by Participant group (ADR 0013); individual by default.
+    isGroup: boolean("is_group").notNull().default(false),
+    maxGroupSize: integer("max_group_size"),
+    // Until when groups can be formed and changed; after it the scoring admin only.
+    groupFormingDeadline: timestamp("group_forming_deadline", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
