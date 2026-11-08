@@ -88,7 +88,7 @@ function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []
       listByScope: async () => [],
       ensureAllIds: async () => {},
     },
-    categoryRepository: { get: async () => null },
+    categoryRepository: { get: async () => null, listByEvent: async () => [] },
     criterionRepository: {
       listByEventCategory: async () => [
         { id: "c1", categoryId: "cat", subcategoryId: null, phaseId: null, isAutomatic: false },
@@ -100,7 +100,7 @@ function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []
     eventScoringConfigRepository: {
       findScope: async () => ({ maxExaminers: 1, topN: 1 }),
     },
-    subcategoryRepository: { get: async () => null },
+    subcategoryRepository: { get: async () => null, listByEvent: async () => [] },
     eventRepository: { get: async () => ({ currentPhaseId: null }) },
     phaseRepository: { get: async () => null, listByEvent: async () => [] },
     eventTeamRepository: { listByEvent: async () => [{ memberSubject: "sub-r2" }] },

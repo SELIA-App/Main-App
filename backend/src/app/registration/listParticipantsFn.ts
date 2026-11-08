@@ -146,7 +146,14 @@ export async function listParticipantsFn(
   const schools = await loadSchools(registrationsToLoad, dependencies);
   const ranks = has("certificates")
     ? await loadRanks(payload.eventId, registrations, dependencies)
-    : new Map<string, { rank: number | null; laureate: boolean }>();
+    : new Map<string, ParticipationRank>();
+  const categoryNames = has("certificates")
+    ? new Map(
+        (await dependencies.categoryRepository.listByEvent(payload.eventId)).map(
+          (category) => [category.id, category.name],
+        ),
+      )
+    : new Map<string, string>();
   const teamOrJury = has("certificates")
     ? await loadTeamOrJury(payload.eventId, dependencies)
     : new Set<string>();
@@ -244,12 +251,25 @@ export async function listParticipantsFn(
       };
     }
     if (has("certificates")) {
-      const rank = ranks.get(registration.id);
+      const participations = registration.participations.map((p) => {
+        const rank = ranks.get(rankKey(registration.id, p.categoryId));
+        return {
+          id: p.id,
+          isMain: p.isMain,
+          categoryId: p.categoryId,
+          categoryName: p.categoryId ? (categoryNames.get(p.categoryId) ?? null) : null,
+          subcategoryId: p.subcategoryId,
+          certificateWritten: p.certificateWritten,
+          rank: rank?.rank ?? null,
+          laureate: rank?.laureate ?? false,
+        };
+      });
+      const main = participations[0]!;
       row.certificates = {
-        certificateWritten: mainParticipation(registration).certificateWritten,
-        handwrittenCertificate: registration.handwrittenCertificate,
-        rank: rank?.rank ?? null,
-        laureate: rank?.laureate ?? false,
+        certificateWritten: main.certificateWritten,
+        rank: main.rank,
+        laureate: main.laureate,
+        participations,
         attended: view?.logistics.arrivedAt != null,
         teamOrJury: teamOrJury.has(registration.logtoSubject),
       };
@@ -402,29 +422,48 @@ async function loadSchools(
   );
 }
 
-/** Rank and laureate per registration, from each category's results. */
+interface ParticipationRank {
+  rank: number | null;
+  laureate: boolean;
+}
+
+const rankKey = (registrationId: string, categoryId: string | null) =>
+  `${registrationId}:${categoryId ?? ""}`;
+
+/**
+ * Rank and laureate per participation (registration and category), from each
+ * category's results, computed once per category over every category anyone
+ * takes part in, main or additional. A group that awaits a fix has no place.
+ */
 async function loadRanks(
   eventId: string,
   registrations: Registration[],
   dependencies: Dependencies,
-): Promise<Map<string, { rank: number | null; laureate: boolean }>> {
+): Promise<Map<string, ParticipationRank>> {
   const categoryIds = [
     ...new Set(
-      registrations
-        .map((registration) => mainParticipation(registration).categoryId)
-        .filter((id): id is string => id !== null),
+      registrations.flatMap((registration) =>
+        registration.participations
+          .map((p) => p.categoryId)
+          .filter((id): id is string => id !== null),
+      ),
     ),
   ];
-  const ranks = new Map<string, { rank: number | null; laureate: boolean }>();
-  for (const categoryId of categoryIds) {
-    const { results } = await getCategoryResultsFn(
-      { eventId, categoryId },
-      dependencies,
+  const ranks = new Map<string, ParticipationRank>();
+  const computed = await mapConcurrent(categoryIds, 4, async (categoryId) => ({
+    categoryId,
+    scope: await getCategoryResultsFn({ eventId, categoryId }, dependencies),
+  }));
+  for (const { categoryId, scope } of computed) {
+    const laureates = new Set(scope.results.topNRegistrationIds);
+    const awaitingFix = new Set(
+      scope.groups
+        .filter((group) => group.awaitingFix)
+        .flatMap((group) => group.registrationIds),
     );
-    const laureates = new Set(results.topNRegistrationIds);
-    for (const participant of results.participants) {
-      ranks.set(participant.registrationId, {
-        rank: participant.rank,
+    for (const participant of scope.results.participants) {
+      ranks.set(rankKey(participant.registrationId, categoryId), {
+        rank: awaitingFix.has(participant.registrationId) ? null : participant.rank,
         laureate: laureates.has(participant.registrationId),
       });
     }

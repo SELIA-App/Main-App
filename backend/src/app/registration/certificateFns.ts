@@ -1,17 +1,33 @@
-import type {
-  ParticipationRepository,
-  Registration,
-  RegistrationRepository,
-  SetCertificate,
+import {
+  DomainError,
+  participationIn,
+  mainParticipation,
+  type ParticipationRepository,
+  type Registration,
+  type RegistrationRepository,
+  type SetCertificate,
 } from "../../core";
 import { CancelledRegistrationImmutableError } from "./updateRegistrationFn";
 
 interface Dependencies {
-  registrationRepository: RegistrationRepository;
-  participationRepository: Pick<ParticipationRepository, "updateMain">;
+  registrationRepository: Pick<RegistrationRepository, "get">;
+  participationRepository: Pick<ParticipationRepository, "update">;
 }
 
-/** Set the written and/or handwritten certificate flag of a registration. */
+/** The person has no participation in the category whose certificate is marked. */
+export class CertificateParticipationNotFoundError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Участникът не участва в тази категория") {
+    super(message);
+  }
+}
+
+/**
+ * Mark a participation's certificate as written. Without `categoryId` it is the
+ * main participation (a non-student's certificate for taking part); with one,
+ * the participation in that category. Returns the registration as it is after
+ * the write, or null when it does not exist.
+ */
 export async function setRegistrationCertificateFn(
   id: string,
   input: SetCertificate,
@@ -25,13 +41,20 @@ export async function setRegistrationCertificateFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
-  // The written flag belongs to the main participation, the handwritten one to
-  // the registration. Run in a unit of work when both are set.
-  const { certificateWritten, ...registrationFields } = input;
-  if (certificateWritten !== undefined) {
-    await dependencies.participationRepository.updateMain(id, {
-      certificateWritten,
-    });
-  }
-  return dependencies.registrationRepository.update(id, registrationFields);
+  const participation = input.categoryId
+    ? participationIn(registration, input.categoryId)
+    : mainParticipation(registration);
+  if (!participation) throw new CertificateParticipationNotFoundError();
+  await dependencies.participationRepository.update(
+    participation.id,
+    { certificateWritten: input.certificateWritten },
+  );
+  return {
+    ...registration,
+    participations: registration.participations.map((p) =>
+      p.id === participation.id
+        ? { ...p, certificateWritten: input.certificateWritten }
+        : p,
+    ),
+  };
 }

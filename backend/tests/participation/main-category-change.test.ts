@@ -8,6 +8,7 @@ import {
 } from "../../src/app/participation/mainCategoryChange";
 import {
   AdditionalOnlyCategoryError,
+  NonStudentMainCategoryError,
 } from "../../src/app/category/mainCategoryRule";
 import {
   ParticipationNotFoundError,
@@ -325,6 +326,23 @@ describe("updateMyRegistrationFn: changing one's own main category", () => {
     expect(mainOf(w).categoryId).toBe(CAT_B);
   });
 
+  test("a non-student cannot give themselves a main category, nor a student turn into one while holding it", async () => {
+    const teacher = world({
+      registrations: [
+        student("r1", null, [], { ...complete, participationRole: "teacher", logtoSubject: "user-1" } as never),
+      ],
+      categories: cats,
+    });
+    await expect(own(teacher, { categoryId: CAT_B })).rejects.toBeInstanceOf(
+      NonStudentMainCategoryError,
+    );
+    const pupil = world({ registrations: [reg()], categories: cats });
+    await expect(own(pupil, { participationRole: "teacher" })).rejects.toBeInstanceOf(
+      NonStudentMainCategoryError,
+    );
+    expect(mainOf(pupil).categoryId).toBe(CAT_A);
+  });
+
   test("a „само допълнителна“ category is refused", async () => {
     const w = world({ registrations: [reg()], categories: cats });
     await expect(own(w, { categoryId: CAT_ONLY })).rejects.toBeInstanceOf(
@@ -336,5 +354,43 @@ describe("updateMyRegistrationFn: changing one's own main category", () => {
     const w = world({ registrations: [reg([{ id: "p", categoryId: CAT_X }])], categories: cats });
     await own(w, { tshirtSize: "l" });
     expect(w.participationsOf("r1")).toHaveLength(2);
+  });
+});
+
+describe("only a student has a main category", () => {
+  test("staff cannot give a non-student a main category", async () => {
+    const w = world({
+      registrations: [student("r1", null, [], { participationRole: "teacher" })],
+      categories,
+    });
+    const error = await edit(w, { categoryId: "recital" }).catch((e) => e);
+    expect(error).toBeInstanceOf(NonStudentMainCategoryError);
+    expect(error.status).toBe(400);
+    expect(mainOf(w).categoryId).toBeNull();
+  });
+
+  test("changing the role to a non-student is refused while the main participation has a category", async () => {
+    const w = world({ registrations: [student("r1", "recital")], categories });
+    const error = await edit(w, { participationRole: "teacher" }).catch((e) => e);
+    expect(error).toBeInstanceOf(NonStudentMainCategoryError);
+    expect(error.message).toContain("Първо я премахнете");
+    expect(w.registrations[0]!.participationRole).toBe("student");
+    expect(mainOf(w).categoryId).toBe("recital");
+  });
+
+  test("the role changes once the category is cleared in the same edit", async () => {
+    const w = world({ registrations: [student("r1", "recital")], categories });
+    await edit(w, { participationRole: "teacher", categoryId: null });
+    expect(w.registrations[0]!.participationRole).toBe("teacher");
+    expect(mainOf(w).categoryId).toBeNull();
+  });
+
+  test("an unrelated edit of a non-student who still holds a category does not fail", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [], { participationRole: "teacher" })],
+      categories,
+    });
+    await edit(w, { diet: "vegetarian" });
+    expect(mainOf(w).categoryId).toBe("recital");
   });
 });

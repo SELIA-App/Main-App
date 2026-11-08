@@ -42,3 +42,43 @@ export async function assertMainCategoryIdAllowedFn(
     payload.currentCategoryId ?? null,
   );
 }
+
+/**
+ * A main category was set on someone who is not a student. Their main
+ * participation is the certificate for taking part and stays empty; a category
+ * they compete in is an additional participation.
+ */
+export class NonStudentMainCategoryError extends DomainError {
+  readonly status = 400 as const;
+  constructor(roleChanged = false) {
+    super(
+      roleChanged
+        ? "Участникът има основна категория. Първо я премахнете, за да смените ролята му; категорията може да остане като допълнителна."
+        : "Само ученици имат основна категория. За другите участници добавете категорията от „Допълнителни категории“ на картата на участника.",
+    );
+  }
+}
+
+/**
+ * The one rule every writer of a main category runs for the role: only a
+ * student has a main category. A person who already holds this role and this
+ * category (an old value) is left alone, so an unrelated edit is not rejected;
+ * a change of role to a non-student with a category is refused until the
+ * category is cleared.
+ */
+export function assertMainCategoryFitsRole(
+  next: { participationRole: string; categoryId?: string | null },
+  current?: { participationRole: string; categoryId: string | null },
+): void {
+  if (next.participationRole === "student" || !next.categoryId) return;
+  if (
+    current &&
+    current.participationRole === next.participationRole &&
+    current.categoryId === next.categoryId
+  ) {
+    return;
+  }
+  throw new NonStudentMainCategoryError(
+    current !== undefined && current.participationRole !== next.participationRole,
+  );
+}

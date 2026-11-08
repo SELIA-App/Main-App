@@ -34,12 +34,21 @@ export interface TurnInChangeDto {
   willAttend: boolean;
 }
 
-/** One registration's certificate flags and whether they came (the Registry). */
+/** A participation's written mark, as the certificates page polls it. */
+export interface CertificateChangeParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  certificateWritten: boolean;
+}
+
+/** One registration's certificates, per participation, and whether they came (the Registry). */
 export interface CertificateChangeDto {
   registrationId: string;
   active: boolean;
-  certificateWritten: boolean;
-  handwrittenCertificate: boolean;
+  /** Every participation, the main one first. */
+  participations: CertificateChangeParticipationDto[];
   attended: boolean;
 }
 

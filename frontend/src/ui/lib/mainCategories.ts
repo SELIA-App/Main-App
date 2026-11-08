@@ -9,3 +9,20 @@ export function mainCategories<T extends { additionalOnly?: boolean }>(
 ): T[] {
   return categories.filter((c) => !c.additionalOnly);
 }
+
+/**
+ * Whether a form offers the main category: only for students. Someone who
+ * already holds one (an old value, or a student being turned into another role)
+ * still sees it, so it can be cleared; the server refuses the role change
+ * until it is.
+ */
+export function offersMainCategory(
+  role: string | null | undefined,
+  currentCategoryId: string | null | undefined,
+): boolean {
+  return role === "student" || Boolean(currentCategoryId);
+}
+
+/** Where a non-student's category goes instead. */
+export const NON_STUDENT_CATEGORY_HINT =
+  "Основна категория имат само учениците. Категорията на този участник се добавя от „Допълнителни категории“ на картата му.";

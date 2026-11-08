@@ -249,7 +249,6 @@ const registrationWireDataSchema = z.object({
   accommodationType: accommodationTypeSchema.nullable(),
   payment: paymentSchema.nullable(),
   certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
   /** When staff confirmed that the participant submitted their work. */
   turnedInAt: z.date().nullable(),
   status: registrationStatusSchema,
@@ -666,16 +665,15 @@ export const setTurnedInSchema = z.object({
 });
 export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 
-/** Dedicated certificate-flags write; guarded by `scoring:certificates`. */
-export const setCertificateSchema = z
-  .object({
-    certificateWritten: z.boolean().optional(),
-    handwrittenCertificate: z.boolean().optional(),
-  })
-  .refine(
-    (flags) => Object.keys(flags).length > 0,
-    "Посочете поне един сертификат",
-  );
+/** Dedicated certificate write; guarded by `scoring:certificates`. */
+export const setCertificateSchema = z.object({
+  certificateWritten: z.boolean(),
+  /**
+   * The category whose participation's certificate is marked. Absent: the main
+   * participation (a non-student's certificate for taking part).
+   */
+  categoryId: z.uuid().optional(),
+});
 export type SetCertificate = z.infer<typeof setCertificateSchema>;
 
 export const cancelMyRegistrationSchema = z.object({

@@ -36,12 +36,21 @@ export const turnInChangesSchema = z.object({
 });
 export type TurnInChanges = z.infer<typeof turnInChangesSchema>;
 
-/** One registration's certificate flags and whether they came (the Registry). */
+/** A participation's written mark, as the certificates page polls it (rank and laureate come with the list). */
+export const certificateChangeParticipationSchema = z.object({
+  id: z.uuid(),
+  isMain: z.boolean(),
+  categoryId: z.uuid().nullable(),
+  subcategoryId: z.uuid().nullable(),
+  certificateWritten: z.boolean(),
+});
+
+/** One registration's certificates, per participation, and whether they came (the Registry). */
 export const certificateChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
-  certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
+  /** Every participation, the main one first. */
+  participations: z.array(certificateChangeParticipationSchema),
   attended: z.boolean(),
 });
 export type CertificateChange = z.infer<typeof certificateChangeSchema>;

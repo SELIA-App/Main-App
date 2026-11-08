@@ -17,7 +17,10 @@ import {
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
-import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
+import {
+  assertMainCategoryAllowed,
+  assertMainCategoryFitsRole,
+} from "../category/mainCategoryRule";
 import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
   assertPaymentFieldsAllowed,
@@ -114,6 +117,7 @@ export async function createParticipantByStaffFn(
   if (!(await dependencies.eventRepository.get(eventId))) {
     throw new EventNotFoundError();
   }
+  assertMainCategoryFitsRole(form);
   const subcategoryId = await resolveCategory(eventId, form, dependencies);
 
   if (existingAccount) {

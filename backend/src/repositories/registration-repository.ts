@@ -23,6 +23,8 @@ const MOVED_FIELDS = [
   "participantGroupId",
   "turnedInAt",
   "certificateWritten",
+  // Dropped from the product: every certificate is handwritten.
+  "handwrittenCertificate",
 ] as const;
 
 type StoredRegistration = BaseEntity &

@@ -36,7 +36,6 @@ export class StudentToStudentSubstitutionStrategy implements SubstitutionStrateg
       accommodationType: source.accommodationType,
       payment: structuredClone(source.payment),
       status: "confirmed",
-      handwrittenCertificate: false,
       cancellationReason: null,
       cancelledAt: null,
       cancelledBySubject: null,

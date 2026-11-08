@@ -39,6 +39,22 @@ export interface TurnInParticipationDto {
   turnedInAt: string | null;
 }
 
+/**
+ * One certificate line: a participation with its own written mark and its own
+ * category's rank (`certificateParticipationSchema`). A non-student's empty
+ * main participation is their certificate for taking part.
+ */
+export interface CertificateParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  categoryName?: string | null;
+  subcategoryId: string | null;
+  certificateWritten: boolean;
+  rank: number | null;
+  laureate: boolean;
+}
+
 export interface ParticipantRowDto {
   /** The registration id. */
   id: string;
@@ -106,10 +122,12 @@ export interface ParticipantRowDto {
     teacherSubject: string | null;
   };
   certificates?: {
+    /** The main participation's mark, rank and laureate status. */
     certificateWritten: boolean;
-    handwrittenCertificate: boolean;
     rank: number | null;
     laureate: boolean;
+    /** Every participation, the main one first, each with its own mark, rank and laureate status. */
+    participations: CertificateParticipationDto[];
     /** Came to the competition (the Registry recorded the arrival). */
     attended: boolean;
     /** The account is on the event's team or its jury. */

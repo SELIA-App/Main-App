@@ -61,6 +61,7 @@ import {
   labelsOfCategory,
   labelToSend,
 } from "@/ui/lib/categoryLabels";
+import { NON_STUDENT_CATEGORY_HINT, offersMainCategory } from "@/ui/lib/mainCategories";
 import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
 import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
 import { LogisticsCallField } from "./LogisticsCallField";
@@ -348,76 +349,45 @@ export function ParticipantEditSheet({
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="categoryId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Категория</FormLabel>
-                        <Select
-                          value={field.value || NONE}
-                          onValueChange={(v) => {
-                            const next = v === NONE ? "" : v;
-                            field.onChange(next);
-                            // A label belongs to one category: a new category clears the choice.
-                            form.setValue(
-                              "categoryLabelId",
-                              labelAfterCategoryChange(
-                                categories.data ?? [],
-                                next,
-                                form.getValues("categoryLabelId"),
-                              ),
-                              { shouldDirty: true },
-                            );
-                            form.clearErrors("categoryLabelId");
-                          }}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Изберете категория…" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value={NONE}>— Без категория —</SelectItem>
-                            {mainCategoryChoices(
-                              categories.data ?? [],
-                              full?.registration.categoryId,
-                            ).map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {labelRequired(categories.data ?? [], form.watch("categoryId")) ? (
+                  {offersMainCategory(participationRole, form.watch("categoryId")) ? (
+                    <>
                     <FormField
                       control={form.control}
-                      name="categoryLabelId"
+                      name="categoryId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Етикет</FormLabel>
+                          <FormLabel>Категория</FormLabel>
                           <Select
                             value={field.value || NONE}
-                            onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                            onValueChange={(v) => {
+                              const next = v === NONE ? "" : v;
+                              field.onChange(next);
+                              // A label belongs to one category: a new category clears the choice.
+                              form.setValue(
+                                "categoryLabelId",
+                                labelAfterCategoryChange(
+                                  categories.data ?? [],
+                                  next,
+                                  form.getValues("categoryLabelId"),
+                                ),
+                                { shouldDirty: true },
+                              );
+                              form.clearErrors("categoryLabelId");
+                            }}
                           >
                             <FormControl>
                               <SelectTrigger className="w-full">
-                                <SelectValue placeholder="Изберете етикет…" />
+                                <SelectValue placeholder="Изберете категория…" />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              <SelectItem value={NONE}>— Няма —</SelectItem>
-                              {labelsOfCategory(
+                              <SelectItem value={NONE}>— Без категория —</SelectItem>
+                              {mainCategoryChoices(
                                 categories.data ?? [],
-                                form.watch("categoryId"),
-                              ).map((l) => (
-                                <SelectItem key={l.id} value={l.id}>
-                                  {l.name}
+                                full?.registration.categoryId,
+                              ).map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -426,7 +396,53 @@ export function ParticipantEditSheet({
                         </FormItem>
                       )}
                     />
-                  ) : null}
+
+                    {labelRequired(categories.data ?? [], form.watch("categoryId")) ? (
+                      <FormField
+                        control={form.control}
+                        name="categoryLabelId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Етикет</FormLabel>
+                            <Select
+                              value={field.value || NONE}
+                              onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="w-full">
+                                  <SelectValue placeholder="Изберете етикет…" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value={NONE}>— Няма —</SelectItem>
+                                {labelsOfCategory(
+                                  categories.data ?? [],
+                                  form.watch("categoryId"),
+                                ).map((l) => (
+                                  <SelectItem key={l.id} value={l.id}>
+                                    {l.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ) : null}
+
+                      {participationRole !== "student" ? (
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          {NON_STUDENT_CATEGORY_HINT} За да смените ролята, първо
+                          изберете „Без категория“.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground sm:col-span-2">
+                      {NON_STUDENT_CATEGORY_HINT}
+                    </p>
+                  )}
 
                   <FormField
                     control={form.control}

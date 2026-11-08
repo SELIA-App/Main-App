@@ -383,7 +383,7 @@ describe("registration edits and labels", () => {
 describe("self-registration and labels", () => {
   const SCHOOL = "00000000-0000-4000-8000-000000000003";
   const form = {
-    participationRole: "teacher",
+    participationRole: "student",
     schoolId: SCHOOL,
     region: "София-град",
     settlement: "София",

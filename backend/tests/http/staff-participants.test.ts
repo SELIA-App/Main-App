@@ -10,6 +10,7 @@ import { withMainParticipation } from "../support/participations";
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
 const SCHOOL_ID = "33333333-3333-4333-8333-333333333333";
+const SUBCATEGORY_ID = "66666666-6666-4666-8666-666666666666";
 
 const profile = {
   givenName: "Мария",
@@ -23,6 +24,13 @@ const teacherBody = {
   identifier: { email: "Maria@Example.com", phone: "0888123456" },
   profile,
   form: { participationRole: "teacher", schoolId: SCHOOL_ID },
+};
+
+/** A student, who is the only one with a main category. */
+const studentBody = {
+  ...teacherBody,
+  profile: { ...profile, birthdate: "2012-03-02" },
+  form: { participationRole: "student", schoolId: SCHOOL_ID, grade: 8 },
 };
 
 function setup(
@@ -118,7 +126,9 @@ function setup(
     ...scope,
     eventRepository: { get: async () => ({ id: EVENT_ID }) },
     categoryRepository: { get: async (id: string) => categories[id] ?? null },
-    subcategoryRepository: { listByCategory: async () => [] },
+    subcategoryRepository: {
+      listByCategory: async () => [{ id: SUBCATEGORY_ID, minGrade: null, maxGrade: null }],
+    },
     categoryLabelRepository: {
       listByCategory: async (categoryId: string) =>
         labels.filter((l) => l.categoryId === categoryId),
@@ -193,8 +203,8 @@ describe("POST /events/:eventId/participants", () => {
       [NORMAL]: { id: NORMAL, eventId: EVENT_ID, name: "Рецитал", additionalOnly: false },
     });
     const withCategory = (categoryId: string) => ({
-      ...teacherBody,
-      form: { ...teacherBody.form, categoryId },
+      ...studentBody,
+      form: { ...studentBody.form, categoryId },
     });
 
     const refused = await post(app, withCategory(ONLY));
@@ -206,6 +216,26 @@ describe("POST /events/:eventId/participants", () => {
     expect(calls.createdAccounts).toHaveLength(0);
 
     expect((await post(app, withCategory(NORMAL))).status).toBe(201);
+  });
+
+  test("a non-student cannot have a main category: refused with a Bulgarian 400, before anything is written", async () => {
+    const NORMAL = "88888888-8888-4888-8888-888888888888";
+    const { app, calls } = setup(["events:admin"], null, {
+      [NORMAL]: { id: NORMAL, eventId: EVENT_ID, name: "Рецитал", additionalOnly: false },
+    });
+    const response = await post(app, {
+      ...teacherBody,
+      form: { ...teacherBody.form, categoryId: NORMAL },
+    });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { message: string }).message).toContain(
+      "Допълнителни категории",
+    );
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+    // Without a category the teacher is registered, with an empty main participation.
+    expect((await post(app, teacherBody)).status).toBe(201);
+    expect(calls.created[0]).toMatchObject({ mainParticipation: { categoryId: null } });
   });
 
   test("a category with labels needs one of its labels; the label is saved on the main participation", async () => {
@@ -223,8 +253,8 @@ describe("POST /events/:eventId/participants", () => {
       [{ id: DESIGN, categoryId: GAME, name: "Дизайн" }],
     );
     const withForm = (form: Record<string, unknown>) => ({
-      ...teacherBody,
-      form: { ...teacherBody.form, ...form },
+      ...studentBody,
+      form: { ...studentBody.form, ...form },
     });
     const refuse = async (form: Record<string, unknown>, text: string) => {
       const response = await post(app, withForm(form));
@@ -235,7 +265,16 @@ describe("POST /events/:eventId/participants", () => {
     await refuse({ categoryId: GAME }, "Изберете етикет");
     await refuse({ categoryId: GAME, categoryLabelId: FOREIGN }, "не е от избраната категория");
     await refuse({ categoryId: PLAIN, categoryLabelId: DESIGN }, "няма етикети");
-    await refuse({ categoryLabelId: DESIGN }, "само заедно с категория");
+    {
+      const response = await post(app, {
+        ...teacherBody,
+        form: { ...teacherBody.form, categoryLabelId: DESIGN },
+      });
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { message: string }).message).toContain(
+        "само заедно с категория",
+      );
+    }
     // Refused before the account or the registration is made.
     expect(calls.created).toHaveLength(0);
     expect(calls.createdAccounts).toHaveLength(0);

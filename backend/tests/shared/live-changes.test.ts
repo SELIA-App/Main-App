@@ -10,7 +10,7 @@ import {
   assignTravelGroupFn,
   setTravelGroupNoteFn,
 } from "../../src/app/accommodation/travelGroupFns";
-import { withMainParticipation } from "../support/participations";
+import { additionalParticipationOf, withMainParticipation } from "../support/participations";
 import { makeAccommodationDeps, registration as fullRegistration } from "../accommodation/fakes";
 
 const EVENT = "event-1";
@@ -186,8 +186,8 @@ describe("listCertificateChangesFn", () => {
   const deps = {
     registrationRepository: {
       listByEvent: async () => [
-        registration("r1", at(0), { certificateWritten: true, handwrittenCertificate: false }),
-        registration("r2", at(30), { certificateWritten: false, handwrittenCertificate: true }),
+        registration("r1", at(0), { certificateWritten: true }),
+        registration("r2", at(30), { certificateWritten: false }),
       ],
     },
     participantLogisticsRepository: {
@@ -202,9 +202,59 @@ describe("listCertificateChangesFn", () => {
     const since = new Date(at(20).getTime() + OVERLAP_MS);
     const { changes } = await listCertificateChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, certificateWritten: true, handwrittenCertificate: false, attended: true },
-      { registrationId: "r2", active: true, certificateWritten: false, handwrittenCertificate: true, attended: false },
+      {
+        registrationId: "r1",
+        active: true,
+        participations: [
+          { id: "r1-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: true },
+        ],
+        attended: true,
+      },
+      {
+        registrationId: "r2",
+        active: true,
+        participations: [
+          { id: "r2-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: false },
+        ],
+        attended: false,
+      },
     ]);
+  });
+
+  test("every participation is listed with its own mark, the main one first", async () => {
+    const withExtra = registration("r3", at(30), { certificateWritten: true }) as {
+      participations: unknown[];
+    };
+    withExtra.participations.push(
+      additionalParticipationOf("r3", "r3-extra", "cat-1", { certificateWritten: false }),
+    );
+    const { changes } = await listCertificateChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        ...deps,
+        registrationRepository: { listByEvent: async () => [withExtra as never] },
+      },
+    );
+    expect(
+      changes[0]!.participations.map((p) => [p.id, p.isMain, p.categoryId, p.certificateWritten]),
+    ).toEqual([
+      ["r3-main", true, null, true],
+      ["r3-extra", false, "cat-1", false],
+    ]);
+  });
+
+  test("a mark on an additional participation alone makes the registration changed", async () => {
+    const r = registration("r4", at(0)) as { participations: { updatedAt: Date }[] };
+    r.participations.push(
+      additionalParticipationOf("r4", "r4-extra", "cat-1", { certificateWritten: true }),
+    );
+    r.participations[1]!.updatedAt = at(45);
+    const since = new Date(at(20).getTime() + OVERLAP_MS);
+    const { changes } = await listCertificateChangesFn(
+      { eventId: EVENT, since, now: at(50) },
+      { ...deps, registrationRepository: { listByEvent: async () => [r as never] } },
+    );
+    expect(changes.map((c) => c.registrationId)).toEqual(["r4"]);
   });
 });
 

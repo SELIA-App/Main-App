@@ -11,7 +11,10 @@ import type {
   TransportOptionGroup,
   TransportOptionGroupRepository,
 } from "../../src/core";
-import { AdditionalOnlyCategoryError } from "../../src/app/category/mainCategoryRule";
+import {
+  AdditionalOnlyCategoryError,
+  NonStudentMainCategoryError,
+} from "../../src/app/category/mainCategoryRule";
 import { InvalidTransportOptionsError } from "../../src/app/accommodation/transportOptionFns";
 
 const openEvent = (id: string): Event =>
@@ -181,7 +184,7 @@ describe("createRegistrationFn: „само допълнителна“", () => 
   test("is refused as the main category, before anything is written", async () => {
     const { dependencies, created } = withCategory(true);
     const error = await createRegistrationFn(
-      { subject: "u1", eventId: "e1", form: { ...form, categoryId } },
+      { subject: "u1", eventId: "e1", form: { ...form, participationRole: "student", categoryId } },
       dependencies,
     ).catch((e) => e);
     expect(error).toBeInstanceOf(AdditionalOnlyCategoryError);
@@ -190,10 +193,22 @@ describe("createRegistrationFn: „само допълнителна“", () => 
     expect(created()).toBe(0);
   });
 
+  test("a non-student cannot have a main category, before anything is written", async () => {
+    const { dependencies, created } = withCategory(false);
+    const error = await createRegistrationFn(
+      { subject: "u1", eventId: "e1", form: { ...form, categoryId } },
+      dependencies,
+    ).catch((e) => e);
+    expect(error).toBeInstanceOf(NonStudentMainCategoryError);
+    expect(error.status).toBe(400);
+    expect(error.message).toContain("Допълнителни категории");
+    expect(created()).toBe(0);
+  });
+
   test("an ordinary category is accepted", async () => {
     const { dependencies, created } = withCategory(false);
     await createRegistrationFn(
-      { subject: "u1", eventId: "e1", form: { ...form, categoryId } },
+      { subject: "u1", eventId: "e1", form: { ...form, participationRole: "student", categoryId } },
       dependencies,
     );
     expect(created()).toBe(1);

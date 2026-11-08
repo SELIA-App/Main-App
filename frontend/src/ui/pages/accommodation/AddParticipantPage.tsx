@@ -14,7 +14,7 @@ import {
   labelsOfCategory,
   labelToSend,
 } from "@/ui/lib/categoryLabels";
-import { mainCategories } from "@/ui/lib/mainCategories";
+import { NON_STUDENT_CATEGORY_HINT, mainCategories } from "@/ui/lib/mainCategories";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
@@ -608,6 +608,10 @@ export function AddParticipantPage({
                 </Select>
               </Field>
             </>
+          ) : role ? (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              {NON_STUDENT_CATEGORY_HINT}
+            </p>
           ) : null}
         </Section>
 

@@ -365,7 +365,7 @@ export const registrations = pgTable(
       >(),
     /** @deprecated Moved to `participations`; see `categoryId`. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
-    /** The certificate must be written by hand (not printed). */
+    /** @deprecated No longer read or written (every certificate is handwritten); dropped by a later migration. */
     handwrittenCertificate: boolean("handwritten_certificate")
       .notNull()
       .default(false),

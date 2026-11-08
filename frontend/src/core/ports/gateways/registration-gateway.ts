@@ -43,10 +43,14 @@ export type RegistrationStatusUpdate = Exclude<
   "cancelled_by_participant" | "cancelled_by_admin"
 >;
 
-/** The two certificate flags, set through their own endpoint. */
-export type CertificateUpdate =
-  | { certificateWritten: boolean }
-  | { handwrittenCertificate: boolean };
+/**
+ * The written mark of one participation, set through its own endpoint: the one
+ * in `categoryId`, or the main participation when it is absent.
+ */
+export interface CertificateUpdate {
+  certificateWritten: boolean;
+  categoryId?: string;
+}
 
 export type AdminParticipantProfileUpdate = {
   givenName?: string;

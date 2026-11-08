@@ -18,7 +18,10 @@ import {
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 import { resolveMainLabelChangeFn } from "../category/categoryLabelRule";
-import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
+import {
+  assertMainCategoryFitsRole,
+  assertMainCategoryIdAllowedFn,
+} from "../category/mainCategoryRule";
 import {
   assertNotHeldAsAdditional,
   MainCategoryChangeBlockedError,
@@ -161,6 +164,19 @@ export async function updateMyRegistrationFn(
     throw new InvalidRegistrationUpdateError(result.error.issues);
   }
   const { registration, participation } = splitMainParticipationFields(input);
+  assertMainCategoryFitsRole(
+    {
+      participationRole: input.participationRole ?? existing.participationRole,
+      categoryId:
+        participation.categoryId !== undefined
+          ? participation.categoryId
+          : mainParticipation(existing).categoryId,
+    },
+    {
+      participationRole: existing.participationRole,
+      categoryId: mainParticipation(existing).categoryId,
+    },
+  );
   await guardOwnMainCategoryChange(existing, participation.categoryId, dependencies);
   // Undefined: the edit touches neither the category nor the label.
   const categoryLabelId = await resolveMainLabelChangeFn(

@@ -31,7 +31,7 @@ export function certificateRoutes(dependencies: ServerDependencies) {
         tags: [Tags.scoring],
         summary: "Certificate changes since the last poll",
         description:
-          "What the certificates page polls instead of reloading the participant list: per registration only `active`, `certificateWritten`, `handwrittenCertificate` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:certificates` or `scoring:admin`.",
+          "What the certificates page polls instead of reloading the participant list: per registration only `active`, `attended` and its `participations` (id, `isMain`, category, division and `certificateWritten` each), for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:certificates` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -61,9 +61,9 @@ export function certificateRoutes(dependencies: ServerDependencies) {
     "/registrations/:id/certificate",
     describeRoute({
       tags: [Tags.scoring],
-      summary: "Set a registration's certificate flags",
+      summary: "Mark a participation's certificate as written",
       description:
-        "Sets the written and/or handwritten certificate flag. Requires `scoring:certificates` or `scoring:admin`.",
+        "Sets `certificateWritten` on one participation of the registration: the one in `categoryId`, or the main participation (a non-student's certificate for taking part) when it is absent. Requires `scoring:certificates` or `scoring:admin`.",
       security: bearer,
       parameters: [pathParam("id", "Registration id.")],
       responses: {
@@ -76,19 +76,18 @@ export function certificateRoutes(dependencies: ServerDependencies) {
         401: errors[401](),
         403: errors[403](),
         404: errors[404]("Registration"),
-        409: errors[409]("Cancelled registrations cannot be edited"),
+        409: errors[409](
+          "Cancelled registrations cannot be edited, or the person is not in that category",
+        ),
       },
     }),
     requireAnyScope("scoring:certificates", "scoring:admin"),
     validateJson(setCertificateSchema, "Невалидни данни за сертификат"),
     async (c) => {
-      // The two flags live on different rows: write them together.
-      const registration = await dependencies.unitOfWork.run((scope) =>
-        setRegistrationCertificateFn(
-          c.req.param("id"),
-          c.req.valid("json"),
-          scope,
-        ),
+      const registration = await setRegistrationCertificateFn(
+        c.req.param("id"),
+        c.req.valid("json"),
+        dependencies,
       );
       if (!registration) {
         return c.json({ message: "Регистрацията не е намерена" }, 404);

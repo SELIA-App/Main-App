@@ -340,7 +340,6 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   }),
 
   yesNo({ id: "certificateWritten", label: "Сертификат", groups: CERTIFICATES, value: (row) => row.certificates?.certificateWritten ?? null }),
-  yesNo({ id: "handwrittenCertificate", label: "Ръкописен сертификат", groups: CERTIFICATES, size: 140, value: (row) => row.certificates?.handwrittenCertificate ?? null }),
   number({ id: "rank", label: "Място", groups: CERTIFICATES, size: 80, value: (row) => row.certificates?.rank ?? null }),
   yesNo({ id: "laureate", label: "Лауреат", groups: CERTIFICATES, value: (row) => row.certificates?.laureate ?? null }),
   yesNo({

@@ -725,22 +725,50 @@ counterpart is cleared and reported in `skippedRequirements`.
   `participant_group_id`, `turned_in_at`, `certificate_written`) are kept but
   `@deprecated`: never written, never read, never exposed. A later, separately
   approved migration drops them. `handwritten_certificate` stays on the
-  registration for now.
+  registration too, `@deprecated` the same way: every certificate is handwritten,
+  so it is not read, written or exposed any more.
+- Migration `0034_non_students_main_empty` (data only) makes a non-student's main
+  participation empty: for every registration whose role is not `student` and
+  whose main participation has a category, it adds an additional participation
+  with that category, division, group, label and turn-in and empties those
+  fields on the main one. `certificate_written` stays on the main one, which is
+  the non-student's certificate for taking part. Scores are untouched.
+- Only a student has a main category. One shared rule
+  (`assertMainCategoryFitsRole` in `app/category/mainCategoryRule.ts`) refuses
+  a main category for any other role with a 400, in the self-registration, the
+  staff „Добави участник", the staff edit and the participant's own edit. A
+  change of role to a non-student is refused (400) while the main participation
+  still has a category, until it is cleared; a person who already holds an old
+  value is not refused for an unrelated edit. Registry completion and
+  substitution are for students only.
 
 ### Certificates
 
-Two staff flags back the Сертификати page of the scoring
-module (`/scoring/:eventSlug/certificates`): `certificateWritten` (on the main participation: the
-certificate has been written) and `handwrittenCertificate` (on the registration:
-it must be written by hand). Both are set through their own endpoint,
-`PATCH /registrations/:id/certificate` (`scoring:certificates` or
-`scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
-reads the flags, rank, laureate and attendance from the Certificates group of
-the participant list, where the server computes rank and laureate from the
-category results and derives attendance from the Registry's arrival, and marks
-`teamOrJury` when the account is on the event's team or has a jury assignment
-in it. Besides the category tabs (students with a category), the page has
-„Не ученици“: every other registration except those marked `teamOrJury`.
+A certificate is marked on a participation: `certificateWritten` lives on each
+participation, and „Ръкописен“ no longer exists (every certificate is
+handwritten). It is set through its own endpoint,
+`PATCH /registrations/:id/certificate` with `{ certificateWritten, categoryId? }`
+(`scoring:certificates` or `scoring:admin`; `PATCH /registrations/:id` does not
+carry it). Without `categoryId` it marks the main participation, a
+non-student's certificate for taking part; with one, the person's participation
+in that category, and a category they are not in answers 409. The Сертификати
+page of the scoring module (`/scoring/:eventSlug/certificates`) reads the
+Certificates group of the participant list: besides the main participation's
+`certificateWritten`, `rank` and `laureate`, `participations` lists every
+participation (`id`, `isMain`, `categoryId`, `categoryName`, `subcategoryId`,
+`certificateWritten`, `rank`, `laureate`), the main one first. Rank and laureate
+come from that participation's own category results, computed once per category
+for the whole list (a group that awaits a fix has no rank). The group also
+derives `attended` from the Registry's arrival and marks `teamOrJury` when the
+account is on the event's team or has a jury assignment in it. The page has the
+tabs „Всички“ (every participation in a category, so a student in two
+categories has two rows; not the „Не ученици“ certificates), one tab per
+category (everyone with a participation in it, students and non-students, each
+with that participation's own rank, laureate status and mark) and „Не ученици“
+(only the certificate for taking part: one row per non-student, their empty
+main participation, without the event's team and jury). A teacher in Анекдот
+therefore has a row in „Не ученици“ and another in Анекдот's tab, with two
+separate marks.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -878,8 +906,10 @@ for only the rows changed since their last poll
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
 `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
-(`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
-`scoring:certificates|admin`; rank and laureate come only with the list) and
+(`active`, `attended` and `participations`: `id`, `isMain`, `categoryId`,
+`subcategoryId`, `certificateWritten` of each, so a mark on one participation
+never moves another; `scoring:certificates|admin`; rank and laureate come only
+with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
 `boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
 a registration comes back when any of its sources was stamped after `since`

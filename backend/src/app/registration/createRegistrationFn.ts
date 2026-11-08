@@ -12,7 +12,10 @@ import {
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
-import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
+import {
+  assertMainCategoryFitsRole,
+  assertMainCategoryIdAllowedFn,
+} from "../category/mainCategoryRule";
 
 export class RegistrationConflictError extends DomainError {
   readonly status = 409 as const;
@@ -91,6 +94,7 @@ export async function createRegistrationFn(
     throw new RegistrationClosedError("Регистрацията е приключила");
   }
 
+  assertMainCategoryFitsRole(normalizedForm);
   await assertMainCategoryIdAllowedFn(
     { categoryId: normalizedForm.categoryId },
     dependencies,

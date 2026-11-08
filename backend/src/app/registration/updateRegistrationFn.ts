@@ -18,7 +18,10 @@ import {
   splitMainParticipationFields,
 } from "../../core";
 import { resolveMainLabelChangeFn } from "../category/categoryLabelRule";
-import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
+import {
+  assertMainCategoryFitsRole,
+  assertMainCategoryIdAllowedFn,
+} from "../category/mainCategoryRule";
 import {
   assertNotHeldAsAdditional,
   MainCategoryChangeAffectsParticipationsError,
@@ -81,6 +84,19 @@ export async function updateRegistrationFn(
     throw new CancelledRegistrationImmutableError();
   }
   const { removeParticipationIds = [], ...enrollment } = payload.input;
+  assertMainCategoryFitsRole(
+    {
+      participationRole: enrollment.participationRole ?? existing.participationRole,
+      categoryId:
+        enrollment.categoryId !== undefined
+          ? enrollment.categoryId
+          : mainParticipation(existing).categoryId,
+    },
+    {
+      participationRole: existing.participationRole,
+      categoryId: mainParticipation(existing).categoryId,
+    },
+  );
   const removed = await participationsToRemove(existing, removeParticipationIds);
   await guardMainCategoryChange(
     existing,

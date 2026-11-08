@@ -136,8 +136,8 @@ export async function listTurnInChangesFn(
 }
 
 /**
- * Certificate flags of the event's registrations, and whether each came (the
- * Registry's arrival), changed since `since`. Rank and laureate are left out:
+ * Certificate marks of the event's registrations, per participation, and
+ * whether each came (the Registry's arrival), changed since `since`. Rank and laureate are left out:
  * they come from the scores, and the list brings them when it loads.
  */
 export async function listCertificateChangesFn(
@@ -153,8 +153,13 @@ export async function listCertificateChangesFn(
     changes: changed.map((registration) => ({
       registrationId: registration.id,
       active: isActive(registration.status),
-      certificateWritten: mainParticipation(registration).certificateWritten,
-      handwrittenCertificate: registration.handwrittenCertificate,
+      participations: registration.participations.map((p) => ({
+        id: p.id,
+        isMain: p.isMain,
+        categoryId: p.categoryId,
+        subcategoryId: p.subcategoryId,
+        certificateWritten: p.certificateWritten,
+      })),
       attended: logisticsOf.get(registration.id)?.arrivedAt != null,
     })),
   };

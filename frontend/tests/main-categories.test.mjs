@@ -16,3 +16,12 @@ test("the input list is left unchanged", () => {
   mainCategories(list);
   assert.equal(list.length, 1);
 });
+
+test("only students are offered a main category, others only to clear one they hold", async () => {
+  const { offersMainCategory } = await import("../src/ui/lib/mainCategories.ts");
+  assert.equal(offersMainCategory("student", ""), true);
+  assert.equal(offersMainCategory("teacher", ""), false);
+  assert.equal(offersMainCategory("", ""), false);
+  assert.equal(offersMainCategory("teacher", "cat"), true);
+  assert.equal(offersMainCategory(undefined, null), false);
+});

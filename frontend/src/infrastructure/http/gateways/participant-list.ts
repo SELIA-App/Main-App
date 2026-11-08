@@ -87,7 +87,6 @@ function toRegistration(
     accommodationType: accommodation?.accommodationType ?? null,
     attended: admin?.attended ?? false,
     certificateWritten: certificates?.certificateWritten ?? false,
-    handwrittenCertificate: certificates?.handwrittenCertificate ?? false,
     turnedInAt: turnIn?.turnedInAt ?? null,
     status: basics.status,
     cancellationReason:

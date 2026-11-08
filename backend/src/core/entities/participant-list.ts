@@ -187,13 +187,34 @@ export const participantPersonalSchema = z.object({
   teacherSubject: z.string().nullable(),
 });
 
-export const participantCertificatesSchema = z.object({
+/**
+ * One certificate line: a participation with its own written mark, rank and
+ * laureate status in its own category. A non-student's empty main participation
+ * is their certificate for taking part (no category, no rank).
+ */
+export const certificateParticipationSchema = z.object({
+  id: z.uuid(),
+  isMain: z.boolean(),
+  categoryId: z.uuid().nullable(),
+  categoryName: z.string().nullable().optional(),
+  subcategoryId: z.uuid().nullable(),
   certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
-  /** Dense rank in the category; null when unranked. */
+  /** Dense rank in the category; null when unranked (or the group awaits a fix). */
   rank: z.number().int().nullable(),
   /** Inside the category's tie-inclusive top-N. */
   laureate: z.boolean(),
+});
+export type CertificateParticipation = z.infer<typeof certificateParticipationSchema>;
+
+export const participantCertificatesSchema = z.object({
+  /** The main participation's mark; see `participations` for every line. */
+  certificateWritten: z.boolean(),
+  /** The main participation's rank in its category; null when unranked. */
+  rank: z.number().int().nullable(),
+  /** The main participation's laureate status. */
+  laureate: z.boolean(),
+  /** Every participation, the main one first, each with its own mark, rank and laureate status. */
+  participations: z.array(certificateParticipationSchema),
   /** Came to the competition: the Registry recorded the arrival. */
   attended: z.boolean(),
   /** The account is on the event's team or its jury. */
