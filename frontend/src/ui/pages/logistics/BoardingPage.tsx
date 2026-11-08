@@ -419,8 +419,8 @@ export function BoardingPage() {
     </span>
   );
 
-  // The role badge is shown apart: under the ID on a phone card, in the Клас
-  // column of the table.
+  // The role badge is shown apart: under the ID on a phone card (where a
+  // student has their class instead), in the Клас column of the table.
   const nameBlock = (p: OperationalParticipantDto, row: RowInfo) => (
     <div className="flex flex-col min-w-0 max-w-full">
       {row.isSubstituted && (
@@ -770,24 +770,30 @@ export function BoardingPage() {
                             <span className="font-mono text-xs text-muted-foreground">
                               {p.registration.code}
                             </span>
-                            {row.isLeader && roleBadge(row)}
+                            {row.isLeader ? (
+                              roleBadge(row)
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">
+                                Клас: {p.registration.grade ?? "—"}
+                              </span>
+                            )}
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                          {row.isLeader ? null : (
-                            <span className="text-muted-foreground">
-                              Клас: {p.registration.grade ?? "—"}
+                        {/* One line down to a 300px phone: there the label
+                            gives way and the round button stays. */}
+                        <div className="@container">
+                          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm">
+                            {phoneLink(row)}
+                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                              <span className="hidden @[16.5rem]:inline">Обаждане:</span>
+                              {callToggle(p, row)}
                             </span>
-                          )}
-                          {phoneLink(row)}
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                            Обаждане: {callToggle(p, row)}
-                          </span>
+                          </div>
                         </div>
                         {boardingToggle(p, row, "min-h-11 w-full justify-center text-sm")}
                         <p className="text-sm text-muted-foreground">
-                          {DECLARED_PAYMENT_LABEL}:{" "}
-                          <span className="font-medium text-foreground">{row.declaredPayment}</span>
+                          {DECLARED_PAYMENT_LABEL}:
+                          <span className="block font-medium text-foreground">{row.declaredPayment}</span>
                         </p>
                         {paymentSelect(p, row, true)}
                         {actions(p, row, "card")}
