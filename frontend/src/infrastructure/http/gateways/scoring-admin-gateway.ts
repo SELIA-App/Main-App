@@ -134,11 +134,11 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
     async deleteGroup(id) {
       await unwrap(api["participant-groups"][":id"].$delete({ param: { id } }));
     },
-    async assignGroup(registrationId, participantGroupId) {
+    async assignGroup(registrationId, participantGroupId, categoryId) {
       await unwrap(
         api.registrations[":registrationId"]["participant-group"].$patch({
           param: { registrationId },
-          json: { participantGroupId },
+          json: categoryId ? { participantGroupId, categoryId } : { participantGroupId },
         }),
       );
     },

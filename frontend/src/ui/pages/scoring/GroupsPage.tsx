@@ -34,6 +34,7 @@ import { Badge } from "@/ui/components/ui/badge";
 import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { categoryMembers } from "@/ui/lib/turnInUnits";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
@@ -82,16 +83,20 @@ export function GroupsPage() {
       g.registrationIds.map((id) => [id, g.id] as const),
     ),
   );
-  const members = (participants.data?.participants ?? [])
-    .filter((p) => p.basics.categoryId === categoryId)
-    .sort((a, b) =>
-      a.basics.code.localeCompare(b.basics.code, "bg", { numeric: true }),
-    );
+  // Everyone with a participation in this category; its turn-in is read from
+  // that participation, not from the person's main one.
+  const memberEntries = categoryMembers(
+    participants.data?.participants ?? [],
+    categoryId,
+  ).sort((a, b) =>
+    a.row.basics.code.localeCompare(b.row.basics.code, "bg", { numeric: true }),
+  );
+  const members = memberEntries.map((m) => m.row);
   const notComing = new Set(
     members.filter((p) => p.turnIn?.willAttend === false).map((p) => p.id),
   );
   const turnedIn = new Set(
-    members.filter((p) => p.turnIn?.turnedInAt).map((p) => p.id),
+    memberEntries.filter((m) => m.participation.turnedInAt).map((m) => m.row.id),
   );
   const groupTurnedIn = (groupId: string) =>
     (groups.data ?? [])

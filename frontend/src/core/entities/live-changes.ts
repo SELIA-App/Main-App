@@ -1,4 +1,5 @@
 import type { CallStatus, PaymentStatus } from "./accommodation";
+import type { TurnInParticipationDto } from "./participant-list";
 import type { Payment } from "./registration";
 
 /**
@@ -23,7 +24,10 @@ export interface LiveChangesDto<T> {
 export interface TurnInChangeDto {
   registrationId: string;
   active: boolean;
+  /** The main participation's turn-in. */
   turnedInAt: string | null;
+  /** Every participation, the main one first, each turned in on its own. */
+  participations: TurnInParticipationDto[];
   /** The Registry recorded the arrival. */
   attended: boolean;
   /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */

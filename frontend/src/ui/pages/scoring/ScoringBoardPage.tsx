@@ -152,7 +152,12 @@ export function ScoringBoardPage() {
   const handleConfirmTurnIn = () => {
     const participant = confirmTurnIn;
     if (!participant) return;
-    markTurnedIn.mutate(participant.registrationId, {
+    markTurnedIn.mutate(
+      {
+        registrationId: participant.registrationId,
+        categoryId: selected?.categoryId,
+      },
+      {
       onSuccess: () => {
         toast.success(
           participant.group
@@ -168,7 +173,8 @@ export function ScoringBoardPage() {
       },
       onError: (e) =>
         toast.error(e instanceof Error ? e.message : "Възникна грешка"),
-    });
+      },
+    );
   };
 
   if (overview.isLoading || !eventId) {
@@ -336,6 +342,7 @@ export function ScoringBoardPage() {
 
       <ScoreParticipantSheet
         registrationId={scoring?.registrationId ?? null}
+        categoryId={selected?.categoryId}
         participantCode={scoring?.code}
         participantName={scoring?.firstName}
         group={

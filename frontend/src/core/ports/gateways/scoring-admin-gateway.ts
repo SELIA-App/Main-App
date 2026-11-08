@@ -93,7 +93,11 @@ export interface ScoringAdminGateway {
   ): Promise<void>;
   deleteGroup(id: string): Promise<void>;
   /** Put a registration in a group, or out of any (`null`). */
-  assignGroup(registrationId: string, groupId: string | null): Promise<void>;
+  /**
+   * With a group the category comes from the group; to clear, `categoryId`
+   * says which of the person's groups (absent: the main one).
+   */
+  assignGroup(registrationId: string, groupId: string | null, categoryId?: string): Promise<void>;
 
   importAutomaticScores(
     eventId: string,

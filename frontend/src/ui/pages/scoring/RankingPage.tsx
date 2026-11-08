@@ -22,9 +22,11 @@ import {
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { GROUP_NOT_COMING_HINT } from "@/ui/components/scoring/ScoringBoardTable";
+import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { formatPoints, TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
-import { rankingRows, type RankingRow } from "@/ui/lib/rankingRows";
+import { awaitingFixGroups, rankingRows, type RankingRow } from "@/ui/lib/rankingRows";
 
 const ALL = "__all__";
 
@@ -181,7 +183,9 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
     return group === undefined ? "" : TIE_COLORS[group % TIE_COLORS.length];
   };
 
-  if (rows.length === 0) {
+  const awaiting = awaitingFixGroups(data);
+
+  if (rows.length === 0 && awaiting.length === 0) {
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -192,6 +196,8 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
   }
 
   return (
+    <div className="space-y-4">
+    {rows.length > 0 && (
     <Card>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full text-sm">
@@ -260,6 +266,26 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
         </table>
       </CardContent>
     </Card>
+    )}
+    {awaiting.length > 0 && (
+      <Card>
+        <CardContent className="space-y-2 p-4">
+          <h3 className="text-sm font-medium">Чакат оправяне</h3>
+          <ul className="divide-y text-sm">
+            {awaiting.map((g) => (
+              <li key={g.id} className="flex items-center gap-2 py-2">
+                <WarningHint text={GROUP_NOT_COMING_HINT} />
+                <span className="font-medium">{g.name || "Група"}</span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {g.codes.map((c) => `#${c}`).join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    )}
+    </div>
   );
 }
 

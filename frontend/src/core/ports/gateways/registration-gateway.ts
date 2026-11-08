@@ -98,9 +98,10 @@ export interface RegistrationGateway {
   ): Promise<ParticipantListDto>;
   /** The list in the former admin shape, cancelled rows included (`events:admin`). */
   listParticipants(eventId: string): Promise<EventParticipant[]>;
-  /** The list in the former turn-in roster shape. */
+  /** The turn-in roster: one line per participation. */
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
-  setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
+  /** `categoryId` picks which of the person's participations; absent means the main one. */
+  setTurnedIn(id: string, turnedIn: boolean, categoryId?: string): Promise<RegistrationDto>;
   /** `GET /events/:eventId/turn-ins/changes?since=`: only the changed rows. */
   turnInChanges(eventId: string, since?: string): Promise<LiveChangesDto<TurnInChangeDto>>;
   setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;

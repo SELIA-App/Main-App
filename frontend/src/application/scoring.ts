@@ -17,46 +17,53 @@ import { qk } from "./queryKeys";
 export function useScoringContext(
   registrationId: string | undefined,
   enabled = true,
+  categoryId?: string,
 ) {
   return useQuery({
-    queryKey: qk.scoringContext(registrationId ?? ""),
-    queryFn: () => gateways.scoring.getContext(registrationId!),
+    queryKey: qk.scoringContext(registrationId ?? "", categoryId),
+    queryFn: () => gateways.scoring.getContext(registrationId!, categoryId),
     enabled: Boolean(registrationId) && enabled,
   });
 }
 
 /** Save per-criterion values as a draft, then refresh the context. */
-export function useSubmitScores(registrationId: string) {
+export function useSubmitScores(registrationId: string, categoryId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (scores: ScoreInput[]) =>
       gateways.scoring.submit(registrationId, scores),
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) }),
+      qc.invalidateQueries({
+        queryKey: qk.scoringContext(registrationId, categoryId),
+      }),
   });
 }
 
 /** Correct the caller's own finished scores, then refresh the context and boards. */
-export function useCorrectMyScores(registrationId: string) {
+export function useCorrectMyScores(registrationId: string, categoryId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (scores: ScoreInput[]) =>
       gateways.scoring.correctMine(registrationId, scores),
     onSuccess: () =>
       Promise.all([
-        qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) }),
+        qc.invalidateQueries({
+          queryKey: qk.scoringContext(registrationId, categoryId),
+        }),
         qc.invalidateQueries({ queryKey: qk.scoringBoards }),
       ]),
   });
 }
 
 /** Mark the caller's scoring complete, then refresh the context. */
-export function useFinishScores(registrationId: string) {
+export function useFinishScores(registrationId: string, categoryId?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => gateways.scoring.finish(registrationId),
+    mutationFn: () => gateways.scoring.finish(registrationId, categoryId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
+      qc.invalidateQueries({
+        queryKey: qk.scoringContext(registrationId, categoryId),
+      });
       qc.invalidateQueries({ queryKey: qk.scoringBoards });
     },
   });
@@ -120,9 +127,9 @@ export function useScoringBoard(
 export function useMarkTurnedIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (registrationId: string) =>
-      gateways.scoring.markTurnedIn(registrationId),
-    onSuccess: (_result, registrationId) => {
+    mutationFn: (input: { registrationId: string; categoryId?: string }) =>
+      gateways.scoring.markTurnedIn(input.registrationId, input.categoryId),
+    onSuccess: (_result, { registrationId }) => {
       qc.invalidateQueries({ queryKey: qk.scoringBoards });
       qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
     },

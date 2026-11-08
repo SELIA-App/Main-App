@@ -10,6 +10,7 @@ import type {
   OperationalParticipantDto,
   OperationalViewDto,
 } from "@/core/entities/accommodation";
+import { turnInLines } from "@/ui/lib/turnInUnits";
 import { type ApiClient, unwrap } from "../apiClient";
 
 /**
@@ -218,19 +219,7 @@ export function toOperationalView(
   };
 }
 
-/** The shape of the former turn-in roster. */
-export function toTurnInParticipant(row: ParticipantRowDto): TurnInParticipantDto {
-  return {
-    registrationId: row.id,
-    code: row.basics.code,
-    fullName: [row.basics.givenName, row.basics.middleName, row.basics.familyName]
-      .filter((part): part is string => Boolean(part))
-      .join(" "),
-    categoryId: row.basics.categoryId,
-    subcategoryId: row.basics.subcategoryId,
-    turnedInAt: row.turnIn?.turnedInAt ?? null,
-    attended: row.turnIn?.attended ?? false,
-    willAttend: row.turnIn?.willAttend ?? true,
-    participantGroup: row.turnIn?.participantGroup ?? null,
-  };
+/** The turn-in roster: one line per participation (see `turnInLines`). */
+export function toTurnInParticipants(row: ParticipantRowDto): TurnInParticipantDto[] {
+  return turnInLines(row);
 }

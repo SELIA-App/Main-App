@@ -3,10 +3,11 @@ import { type ApiClient, unwrap } from "../apiClient";
 
 export function createScoringGateway(api: ApiClient): ScoringGateway {
   return {
-    async getContext(registrationId) {
+    async getContext(registrationId, categoryId) {
       return await unwrap(
         api.registrations[":registrationId"].scoring.$get({
           param: { registrationId },
+          query: categoryId ? { categoryId } : {},
         }),
       );
     },
@@ -18,10 +19,11 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
-    async finish(registrationId) {
+    async finish(registrationId, categoryId) {
       await unwrap(
         api.registrations[":registrationId"].scores.finish.$post({
           param: { registrationId },
+          query: categoryId ? { categoryId } : {},
         }),
       );
     },
@@ -56,10 +58,11 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
-    async markTurnedIn(registrationId) {
+    async markTurnedIn(registrationId, categoryId) {
       await unwrap(
         api.registrations[":registrationId"].scoring["turn-in"].$post({
           param: { registrationId },
+          query: categoryId ? { categoryId } : {},
         }),
       );
     },

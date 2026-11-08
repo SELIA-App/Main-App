@@ -30,6 +30,8 @@ import {
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
   registrationId: string | null;
+  /** The category being scored; absent means the person's main category. */
+  categoryId?: string;
   /** The participant's code, shown large. */
   participantCode?: string;
   /** The participant's name, shown smaller under the code. */
@@ -69,6 +71,7 @@ const timeFormat = new Intl.DateTimeFormat("bg-BG", {
 
 export function ScoreParticipantSheet({
   registrationId,
+  categoryId,
   participantCode,
   participantName,
   group = null,
@@ -79,10 +82,10 @@ export function ScoreParticipantSheet({
   onFinished,
 }: ScoreParticipantSheetProps) {
   const open = registrationId !== null;
-  const context = useScoringContext(registrationId ?? undefined, open);
-  const submit = useSubmitScores(registrationId ?? "");
-  const finish = useFinishScores(registrationId ?? "");
-  const correctMine = useCorrectMyScores(registrationId ?? "");
+  const context = useScoringContext(registrationId ?? undefined, open, categoryId);
+  const submit = useSubmitScores(registrationId ?? "", categoryId);
+  const finish = useFinishScores(registrationId ?? "", categoryId);
+  const correctMine = useCorrectMyScores(registrationId ?? "", categoryId);
   // Finished scores are read-only until the juror chooses to correct them.
   const [correcting, setCorrecting] = useState(false);
 

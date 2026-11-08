@@ -268,9 +268,17 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled_by_admin: "var(--brand-red)",
 };
 
-/** Minimal roster row returned to users with `scoring:turn-in`. */
+/**
+ * Minimal roster line for users with `scoring:turn-in`: one per participation,
+ * so a person in two categories has two lines. Category, division, turn-in and
+ * group are that participation's; arrival and „Няма да дойде“ are the person's.
+ */
 export interface TurnInParticipantDto {
   registrationId: string;
+  /** The participation this line is; its key on the desk. */
+  participationId: string;
+  /** The person's main participation. */
+  isMain: boolean;
   code: string;
   fullName: string;
   categoryId: string | null;

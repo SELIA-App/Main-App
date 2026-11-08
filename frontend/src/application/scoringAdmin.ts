@@ -249,7 +249,12 @@ export function useAssignParticipantGroup(eventId: string, categoryId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: { registrationId: string; groupId: string | null }) =>
-      gateways.scoringAdmin.assignGroup(vars.registrationId, vars.groupId),
+      gateways.scoringAdmin.assignGroup(
+        vars.registrationId,
+        vars.groupId,
+        // Clearing names the category, since the person may be in several groups.
+        vars.groupId === null ? categoryId : undefined,
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({
         queryKey: qk.participantGroups(eventId, categoryId),

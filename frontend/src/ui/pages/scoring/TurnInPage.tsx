@@ -97,8 +97,9 @@ export function TurnInPage() {
         : `${categoryName.get(s.categoryId) ?? ""} · ${s.name}`,
     }));
 
-  // Only those competing in a category turn in work; a group category's
-  // groups as one line each, „Няма да дойде“ last, out of the way.
+  // One line per participation: someone in two categories is on the desk in
+  // each, with that category's own state. A group category's groups are one
+  // line each, „Няма да дойде“ last, out of the way.
   const groupCategoryIds = new Set(
     categoryOptions.filter((c) => c.isGroup).map((c) => c.id),
   );
@@ -159,14 +160,14 @@ export function TurnInPage() {
   };
   // Changed by another desk while on screen: stays while highlighted.
   const rows = inCategory.filter(
-    (r) => live.isKept(r.p.registrationId) || matchesFilters(r),
+    (r) => live.isKept(r.p.participationId) || matchesFilters(r),
   );
   /** Kept on screen only while highlighted: a ring counts down to its going. */
   const leaving = (r: Row) =>
-    live.isKept(r.p.registrationId) && !matchesFilters(r);
+    live.isKept(r.p.participationId) && !matchesFilters(r);
   const leavingRing = (r: Row) =>
     leaving(r) ? (
-      <LeavingRing startedAt={live.startedAt(r.p.registrationId)} />
+      <LeavingRing startedAt={live.startedAt(r.p.participationId)} />
     ) : null;
   // The category tab is not a filter to clear.
   const hasFilters = Object.entries(filters).some(
@@ -176,21 +177,29 @@ export function TurnInPage() {
   // Rows being saved. Others stay clickable, so the desk can mark one after
   // another without waiting.
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
-  const isSaving = (r: Row) => saving.has(r.p.registrationId);
+  const isSaving = (r: Row) => saving.has(r.p.participationId);
   // What the other desks mark shows within seconds, without reloading the list.
   const liveStatus = useTurnInLiveChanges(eventId, allowed && Boolean(participants.data), {
     saving,
     onChanged: live.highlight,
   });
-  useEffect(() => live.setVisible(rows.map((r) => r.p.registrationId)));
+  useEffect(() => live.setVisible(rows.map((r) => r.p.participationId)));
 
   async function toggle(r: Row, turnedIn: boolean) {
     if (r.blocked) return;
-    const id = r.p.registrationId;
+    const id = r.p.participationId;
+    const categoryId = r.p.categoryId;
+    if (!categoryId) return;
     setSaving((prev) => new Set(prev).add(id));
     try {
       // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
-      await update.mutateAsync({ registrationId: id, turnedIn });
+      await update.mutateAsync({
+        registrationId: r.p.registrationId,
+        participationId: id,
+        isMain: r.p.isMain,
+        categoryId,
+        turnedIn,
+      });
       toast.success(
         turnedIn
           ? r.group
@@ -441,7 +450,7 @@ export function TurnInPage() {
             <TurnInCards
               rows={rows}
               isSaving={isSaving}
-              isHighlighted={(r) => live.isHighlighted(r.p.registrationId)}
+              isHighlighted={(r) => live.isHighlighted(r.p.participationId)}
               leavingRing={leavingRing}
               onToggle={(r, turnedIn) => void toggle(r, turnedIn)}
             />
@@ -449,7 +458,7 @@ export function TurnInPage() {
             <OpsTable
               columns={columns}
               rows={rows}
-              rowKey={(r) => r.p.registrationId}
+              rowKey={(r) => r.p.participationId}
               rowTint={(r) =>
               [
                 !r.p.willAttend
@@ -457,11 +466,11 @@ export function TurnInPage() {
                   : r.p.turnedInAt !== null
                     ? "bg-success/10"
                     : "",
-                live.isHighlighted(r.p.registrationId) ? "live-highlight-bg" : "",
+                live.isHighlighted(r.p.participationId) ? "live-highlight-bg" : "",
               ].join(" ")
             }
             rowOverlay={(r) =>
-              live.isHighlighted(r.p.registrationId) ? "live-highlight-ring" : ""
+              live.isHighlighted(r.p.participationId) ? "live-highlight-ring" : ""
             }
               primaryColumnId="name"
               emptyLabel="Няма участници по тези филтри."
@@ -601,7 +610,7 @@ function TurnInCards({
           .join(" · ");
         return (
           <li
-            key={r.p.registrationId}
+            key={r.p.participationId}
             className={`space-y-3 rounded-lg border border-border bg-card p-3 ${!willAttend ? "bg-muted/50 opacity-60" : turnedIn ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">

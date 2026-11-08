@@ -27,6 +27,16 @@ export type FieldGroup =
   | "turnIn"
   | "admin";
 
+/** One participation as the turn-in desk sees it (`turnInParticipationSchema`). */
+export interface TurnInParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  participantGroup: { id: string; name: string } | null;
+  turnedInAt: string | null;
+}
+
 export interface ParticipantRowDto {
   /** The registration id. */
   id: string;
@@ -104,10 +114,13 @@ export interface ParticipantRowDto {
     teamOrJury: boolean;
   };
   turnIn?: {
+    /** The main participation's turn-in and group. */
     turnedInAt: string | null;
     attended: boolean;
     willAttend: boolean;
     participantGroup: { id: string; name: string } | null;
+    /** Every participation, the main one first, each turned in and grouped on its own. */
+    participations: TurnInParticipationDto[];
   };
   admin?: {
     logtoSubject: string;

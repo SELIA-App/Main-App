@@ -39,8 +39,10 @@ export const qk = {
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
   myRegistrations: ["me", "registrations"] as const,
-  scoringContext: (registrationId: string) =>
-    ["registrations", registrationId, "scoring"] as const,
+  scoringContext: (registrationId: string, categoryId?: string) =>
+    categoryId
+      ? (["registrations", registrationId, "scoring", categoryId] as const)
+      : (["registrations", registrationId, "scoring"] as const),
   scoringOverview: (eventId: string) =>
     ["scoring", "overview", eventId] as const,
   /** Prefix of every board, to refresh them all after a score/turn-in change. */
