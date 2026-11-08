@@ -593,9 +593,7 @@ export function RegistryPage() {
                                 aria-hidden
                                 className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-success"
                               />
-                            ) : (
-                              "Коментар"
-                            )}
+                            ) : null}
                           </button>
                         ) : null}
                       </span>
