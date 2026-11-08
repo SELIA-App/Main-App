@@ -691,9 +691,9 @@ turnedInAt, affected }] }` (all of the person's participations, main first).
 Listed participations are removed (with their scores, refused if turned in) in the
 same unit of work. The new main category may not be one the person already holds as
 additional (409). The person's own `PATCH /events/:eventId/registrations/me` is
-refused (409) whenever a participation would be affected. The main participation's
-own turn-in and scores are not checked when its category changes, as before: the
-change goes through and the scores stay on the old category's criteria.
+refused (409) whenever a participation would be affected. The admin edit is also refused (409) while the main participation
+has a turn-in or scores in its current category; the person's own edit is not
+checked for that.
 
 **Copying.** Creating an event from an event type copies each template's group
 settings (`isGroup`, `maxGroupSize`, `groupFormingDeadline`) and `additionalOnly`,
