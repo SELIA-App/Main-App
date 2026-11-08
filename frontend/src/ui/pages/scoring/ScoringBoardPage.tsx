@@ -154,7 +154,11 @@ export function ScoringBoardPage() {
     if (!participant) return;
     markTurnedIn.mutate(participant.registrationId, {
       onSuccess: () => {
-        toast.success(`${participantLabel(participant)} е отбелязан като предал`);
+        toast.success(
+          participant.group
+            ? `Групата „${participant.group.name}“ е отбелязана като предала`
+            : `${participantLabel(participant)} е отбелязан като предал`,
+        );
         setConfirmTurnIn(null);
         openScoring({
           ...participant,
@@ -320,10 +324,12 @@ export function ScoringBoardPage() {
         <ScoringActivityFeed
           activity={liveChanges.activity}
           nameOf={(subject) => judgeNames.get(subject) ?? subject}
-          participantNameOf={(registrationId) =>
-            board.data?.participants.find(
+          participantNameOf={(registrationId) => {
+            const row = board.data?.participants.find(
               (p) => p.registrationId === registrationId,
-            )?.firstName ?? null
+            );
+            return row?.group?.name ?? row?.firstName ?? null;
+          }
           }
         />
       )}
@@ -332,6 +338,16 @@ export function ScoringBoardPage() {
         registrationId={scoring?.registrationId ?? null}
         participantCode={scoring?.code}
         participantName={scoring?.firstName}
+        group={
+          scoring?.group
+            ? {
+                name: scoring.group.name,
+                members: scoring.group.members.map((m) =>
+                  m.firstName ? `#${m.code} · ${m.firstName}` : `#${m.code}`,
+                ),
+              }
+            : null
+        }
         canCorrect={board.data?.canScore ?? false}
         startInCorrection={correctingMine}
         currentPhaseName={board.data?.currentPhaseName ?? null}
@@ -358,7 +374,11 @@ export function ScoringBoardPage() {
             <AlertDialogTitle>Отбелязване като предал</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmTurnIn
-                ? `Потвърждавате ли, че ${participantLabel(confirmTurnIn)} е предал работата си? Действието се записва в дневника и може да бъде отменено само от бюрото за предадени работи.`
+                ? `Потвърждавате ли, че ${
+                    confirmTurnIn.group
+                      ? `групата „${confirmTurnIn.group.name}“ е предала работата си (за всички членове)`
+                      : `${participantLabel(confirmTurnIn)} е предал работата си`
+                  }? Действието се записва в дневника и може да бъде отменено само от бюрото за предадени работи.`
                 : null}
             </AlertDialogDescription>
             {confirmTurnIn && !confirmTurnIn.attended && (

@@ -30,8 +30,15 @@ export function validateScoringSearch(
 }
 
 export const participantLabel = (
-  p: Pick<ScoringBoardParticipant, "code" | "firstName">,
-) => (p.firstName ? `#${p.code} · ${p.firstName}` : `#${p.code}`);
+  p: Pick<ScoringBoardParticipant, "code" | "firstName"> & {
+    group?: { name: string } | null;
+  },
+) =>
+  p.group
+    ? `групата „${p.group.name}“`
+    : p.firstName
+      ? `#${p.code} · ${p.firstName}`
+      : `#${p.code}`;
 
 /** Tints for Duplicates: participants sharing a total (see `tieGroups`). */
 export const TIE_COLORS = [
@@ -102,6 +109,8 @@ export function visibleBoardRows<
     | "finishedJurors"
     | "maxExaminers"
     | "willAttend"
+    | "group"
+    | "scoringBlocked"
   >,
 >(
   participants: T[],
@@ -123,16 +132,20 @@ export function visibleBoardRows<
   const factor = options.direction === "asc" ? 1 : -1;
   return participants
     .filter((p) => {
-      if (
-        q &&
-        !p.code.toLowerCase().includes(q) &&
-        !(p.firstName ?? "").toLowerCase().includes(q)
-      ) {
+      // A group by its name or any member's code or name.
+      const searched = [
+        p.code,
+        p.firstName ?? "",
+        p.group?.name ?? "",
+        ...(p.group?.members.flatMap((m) => [m.code, m.firstName ?? ""]) ?? []),
+      ];
+      if (q && !searched.some((text) => text.toLowerCase().includes(q))) {
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
-      // „Няма да дойде“ is no work to do: the work-to-do filters leave it out.
-      const notComing = p.willAttend === false;
+      // „Няма да дойде“, or a group category's row nobody can score yet, is no
+      // work to do: the work-to-do filters leave it out.
+      const notComing = p.willAttend === false || Boolean(p.scoringBlocked);
       if (
         notComing &&
         (options.mineOnly || options.unscoredOnly || options.submission)
@@ -147,8 +160,11 @@ export function visibleBoardRows<
       return !options.mineOnly || (p.myState !== "finished" && !p.capacityReached);
     })
     .sort((a, b) => {
-      // „Няма да дойде“ last whichever the order, so it does not get in the way.
-      const last = Number(a.willAttend === false) - Number(b.willAttend === false);
+      // Without a group first (to be put into one); „Няма да дойде“ last
+      // whichever the order, so it does not get in the way.
+      const place = (p: T) =>
+        p.scoringBlocked === "no_group" ? 0 : p.willAttend === false ? 2 : 1;
+      const last = place(a) - place(b);
       if (last !== 0) return last;
       const byCode = a.code.localeCompare(b.code, "bg", { numeric: true });
       if (options.sort === "code") return factor * byCode;

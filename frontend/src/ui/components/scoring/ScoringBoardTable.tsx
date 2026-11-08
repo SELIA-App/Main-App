@@ -12,6 +12,7 @@ import type {
   ScoringBoardParticipant,
   ScoringState,
 } from "@/core/entities";
+import { GroupMembersSheet } from "./GroupMembersSheet";
 import { PhaseLockInfo } from "./PhaseLockInfo";
 import { WarningHint } from "./WarningHint";
 import { Badge } from "@/ui/components/ui/badge";
@@ -54,6 +55,11 @@ const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
 };
 
 
+const GROUP_NOT_COMING_HINT =
+  "Член на групата е отбелязан „Няма да дойде“, затова групата не може да предава и да се оценява. Махнете го от групата в „Групи участници“ или махнете отбелязването.";
+const NO_GROUP_HINT =
+  "Участникът няма група. В груповата категория се оценява само цялата група — първо го сложете в група в „Групи участници“.";
+
 export function ScoringBoardTable({
   board,
   isHighlighted,
@@ -93,6 +99,10 @@ export function ScoringBoardTable({
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [submission, setSubmission] = useState<SubmissionFilter | undefined>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // The group whose members the side panel lists.
+  const [membersOf, setMembersOf] = useState<string | null>(null);
+  const shownGroup =
+    board.participants.find((p) => p.group?.id === membersOf)?.group ?? null;
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Ctrl/⌘+F jumps to the participant search instead of the browser's find.
@@ -332,6 +342,8 @@ export function ScoringBoardTable({
               const group = ties.get(tieKey(p.total));
               // „Няма да дойде“: grey and faded at the bottom, nothing to do.
               const notComing = !p.willAttend;
+              // A group category's row nobody can turn in or score yet.
+              const blocked = p.scoringBlocked !== null;
               const tint =
                 group === undefined || notComing
                   ? undefined
@@ -377,9 +389,39 @@ export function ScoringBoardTable({
                       </TableCell>
                     )}
                     <TableCell className="font-mono font-medium tabular-nums">
-                      #{p.code}
+                      {p.group ? "—" : `#${p.code}`}
                     </TableCell>
-                    <TableCell>{p.firstName ?? "—"}</TableCell>
+                    <TableCell>
+                      {p.group ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="text-left font-medium underline-offset-4 hover:underline"
+                            title="Покажи членовете на групата"
+                            onClick={() => setMembersOf(p.group!.id)}
+                          >
+                            {p.group.name || "Група"}
+                          </button>
+                          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                            {p.group.members.length}{" "}
+                            {p.group.members.length === 1 ? "член" : "членове"}
+                          </span>
+                          {p.scoringBlocked === "member_not_coming" && (
+                            <WarningHint text={GROUP_NOT_COMING_HINT} />
+                          )}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          {p.firstName ?? "—"}
+                          {p.scoringBlocked === "no_group" && (
+                            <>
+                              <Badge variant="warning">Без група</Badge>
+                              <WarningHint text={NO_GROUP_HINT} />
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </TableCell>
                     {showSubcategory && (
                       <TableCell className="text-xs">
                         {p.subcategoryName ?? "—"}
@@ -426,9 +468,13 @@ export function ScoringBoardTable({
                             {!p.attended && (
                               <Badge
                                 variant="warning"
-                                title="Предал е, но не е отбелязан като пристигнал в Регистратурата"
+                                title={
+                                  p.group
+                                    ? "Групата е предала, но не всички членове са отбелязани като пристигнали в Регистратурата"
+                                    : "Предал е, но не е отбелязан като пристигнал в Регистратурата"
+                                }
                               >
-                                Не е пристигнал
+                                {p.group ? "Не всички са пристигнали" : "Не е пристигнал"}
                               </Badge>
                             )}
                             {p.myState && (
@@ -463,7 +509,7 @@ export function ScoringBoardTable({
                           variant="outline"
                           size="sm"
                           onClick={() => onMarkTurnedIn(p)}
-                          disabled={notComing}
+                          disabled={notComing || blocked}
                         >
                           Предал
                         </Button>
@@ -488,7 +534,7 @@ export function ScoringBoardTable({
                               // A finished one can still be looked at.
                               disabled={
                                 p.capacityReached ||
-                                (notComing && p.myState !== "finished")
+                                ((notComing || blocked) && p.myState !== "finished")
                               }
                             >
                               {p.capacityReached
@@ -502,7 +548,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrectMine(p)}
-                                disabled={notComing}
+                                disabled={notComing || blocked}
                               >
                                 Коригирай
                               </Button>
@@ -562,7 +608,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrect(p, juror)}
-                                disabled={notComing}
+                                disabled={notComing || blocked}
                               >
                                 Коригирай
                               </Button>
@@ -586,6 +632,12 @@ export function ScoringBoardTable({
           </TableBody>
         </Table>
       </div>
+      <GroupMembersSheet
+        group={shownGroup}
+        onOpenChange={(open) => {
+          if (!open) setMembersOf(null);
+        }}
+      />
     </div>
   );
 }

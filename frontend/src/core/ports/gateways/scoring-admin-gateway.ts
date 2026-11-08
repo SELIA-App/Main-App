@@ -14,6 +14,7 @@ import type {
   NewAccountInput,
   ParticipantGroupDto,
   PhaseDto,
+  CategoryGroupingInput,
   ScoreCriterion,
   SignInCredentials,
   UpdatePhaseInput,
@@ -52,6 +53,13 @@ export interface ScoringAdminGateway {
   deletePhase(id: string): Promise<void>;
   /** The event's current scoring phase (`null`: no phase). */
   setCurrentPhase(eventId: string, phaseId: string | null): Promise<void>;
+
+  /** Make a category individual or group, with its group size and forming deadline. */
+  setCategoryGrouping(
+    eventId: string,
+    categoryId: string,
+    input: CategoryGroupingInput,
+  ): Promise<void>;
 
   /** Replace an event category's criteria (in order); returns the saved list. */
   setCriteria(

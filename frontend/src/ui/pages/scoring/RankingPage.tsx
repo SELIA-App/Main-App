@@ -24,6 +24,7 @@ import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleT
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { formatPoints, TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
+import { rankingRows, type RankingRow } from "@/ui/lib/rankingRows";
 
 const ALL = "__all__";
 
@@ -88,9 +89,11 @@ function CategoryRanking({
   category,
 }: {
   eventId: string;
-  category: { id: string; name: string };
+  category: { id: string; name: string; isGroup?: boolean };
 }) {
   const [subcategoryId, setSubcategoryId] = useState(ALL);
+  // A group category is ranked only as a whole: subcategories do not split groups.
+  const isGroup = category.isGroup === true;
   const subcategories = useSubcategories(category.id);
 
   const useSub = subcategoryId !== ALL;
@@ -110,7 +113,7 @@ function CategoryRanking({
         <Select
           value={subcategoryId}
           onValueChange={setSubcategoryId}
-          disabled={(subcategories.data ?? []).length === 0}
+          disabled={isGroup || (subcategories.data ?? []).length === 0}
         >
           <SelectTrigger className="w-56 bg-card">
             <SelectValue />
@@ -160,9 +163,18 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
 
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const topN = new Set(data.results.topNRegistrationIds);
-  const rows = orderParticipants(data.results.participants, topN);
-  // Duplicates among the official results, tinted as on the board.
-  const ties = tieGroups(data.results.ranking);
+  // A group category: one place per group, its members under its name.
+  const units = rankingRows(data);
+  const rows = orderParticipants(
+    units.map((u) => u.result),
+    topN,
+  );
+  const unitOf = new Map(units.map((u) => [u.result.registrationId, u]));
+  const hasGroups = (data.groups ?? []).length > 0;
+  // Duplicates among the official results (groups, not their members), tinted as on the board.
+  const ties = tieGroups(
+    units.filter((u) => u.result.status === "official").map((u) => u.result),
+  );
   const tieTint = (r: ParticipantResultDto) => {
     if (r.status !== "official") return "";
     const group = ties.get(tieKey(r.total));
@@ -186,7 +198,9 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="px-4 py-2 font-medium">Място</th>
-              <th className="px-4 py-2 font-medium">Номер</th>
+              <th className="px-4 py-2 font-medium">
+                {hasGroups ? "Група" : "Номер"}
+              </th>
               {juryCriteria.map((c) => (
                 <th key={c.id} className="px-4 py-2 text-right font-medium">
                   {c.name}
@@ -211,8 +225,11 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 <td className={`px-4 py-2 tabular-nums ${tieTint(r)}`}>
                   {r.rank ?? "—"}
                 </td>
-                <td className="px-4 py-2 font-mono tabular-nums">
-                  #{codeOf(r.registrationId)}
+                <td className="px-4 py-2">
+                  <UnitLabel
+                    unit={unitOf.get(r.registrationId)}
+                    code={codeOf(r.registrationId)}
+                  />
                 </td>
                 {juryCriteria.map((c) => (
                   <td
@@ -246,6 +263,21 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
   );
 }
 
+/** The participant's number, or the group's name with its members' numbers. */
+function UnitLabel({ unit, code }: { unit: RankingRow | undefined; code: string }) {
+  if (unit?.group) {
+    return (
+      <span className="block leading-tight">
+        <span className="font-medium">{unit.group.name || "Група"}</span>
+        <span className="block font-mono text-xs text-muted-foreground tabular-nums">
+          {unit.group.codes.map((c) => `#${c}`).join(", ")}
+        </span>
+      </span>
+    );
+  }
+  return <span className="font-mono tabular-nums">#{code}</span>;
+}
+
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
   if (participant.status === "official") {
     return <Badge variant="success">Официален</Badge>;
@@ -260,8 +292,12 @@ function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
 function exportCsv(data: ScopeResultsDto, scopeName: string) {
   const codeOf = new Map(data.registrations.map((r) => [r.id, r.code]));
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
+  const units = rankingRows(data);
+  const unitOf = new Map(units.map((u) => [u.result.registrationId, u]));
+  const hasGroups = (data.groups ?? []).length > 0;
   const header = [
     "Място",
+    ...(hasGroups ? ["Група"] : []),
     "Номер",
     ...juryCriteria.map((c) => c.name),
     "Жури",
@@ -270,10 +306,16 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
     "Статус",
   ];
   const topN = new Set(data.results.topNRegistrationIds);
-  const rows = orderParticipants(data.results.participants, topN)
+  const rows = orderParticipants(
+    units.map((u) => u.result),
+    topN,
+  )
     .map((r) => [
       r.rank ?? "",
-      codeOf.get(r.registrationId) ?? r.registrationId,
+      ...(hasGroups ? [unitOf.get(r.registrationId)?.group?.name ?? ""] : []),
+      unitOf.get(r.registrationId)?.group?.codes.join(" ") ??
+        codeOf.get(r.registrationId) ??
+        r.registrationId,
       ...juryCriteria.map((c) => r.criteriaAverages[c.id]?.toFixed(2) ?? ""),
       r.juryTotal.toFixed(2),
       r.externalTotal.toFixed(2),

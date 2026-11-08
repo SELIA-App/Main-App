@@ -116,11 +116,13 @@ export const ACTION_LABELS: Record<string, string> = {
     "Копиране на конфигурация за оценяване",
   "PATCH /registrations/:id/turn-in": "Промяна на предадена работа",
   "PATCH /registrations/:id/certificate": "Промяна на сертификат",
+  "PUT /events/:eventId/categories/:categoryId/grouping":
+    "Индивидуална или групова категория",
   "POST /events/:eventId/categories/:categoryId/participant-groups":
-    "Създаване на отбор",
-  "DELETE /participant-groups/:id": "Изтриване на отбор",
+    "Създаване на група",
+  "DELETE /participant-groups/:id": "Изтриване на група",
   "PATCH /registrations/:registrationId/participant-group":
-    "Разпределяне на участник в отбор",
+    "Разпределяне на участник в група",
 
   // --- Програма (Schedule) ---
   "PATCH /events/:eventId/schedule": "Промяна на настройките на програмата",

@@ -33,6 +33,22 @@ export interface ScoringBoardJuror {
   total: number | null;
 }
 
+export interface ScoringBoardGroupMemberDto {
+  registrationId: string;
+  code: string;
+  firstName: string | null;
+  subcategoryName: string | null;
+  attended: boolean;
+  willAttend: boolean;
+}
+
+/** A Participant group on the scoring board, with its members. */
+export interface ScoringBoardGroupDto {
+  id: string;
+  name: string;
+  members: ScoringBoardGroupMemberDto[];
+}
+
 export interface ScoringBoardParticipant {
   registrationId: string;
   code: string;
@@ -45,6 +61,10 @@ export interface ScoringBoardParticipant {
   attended: boolean;
   /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
   willAttend: boolean;
+  /** A group category: the row is the group (its first member stands for it). */
+  group: ScoringBoardGroupDto | null;
+  /** Why a group category's row cannot be turned in or scored. */
+  scoringBlocked: "no_group" | "member_not_coming" | null;
   pointStep: number;
   criterionIds: string[];
   myScores: Record<string, number> | null;
@@ -62,6 +82,8 @@ export interface ScoringBoardParticipant {
 
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
+  /** The category is scored by Participant group: one row per group. */
+  isGroup: boolean;
   isAdmin: boolean;
   seesAll: boolean;
   window: ScoringWindow;
@@ -246,4 +268,6 @@ export interface ScopeResultsDto {
   criteria: ResultCriterionDto[];
   results: CategoryResultsDto;
   registrations: { id: string; code: string }[];
+  /** A group category's Participant groups that turned in; empty otherwise. */
+  groups: { id: string; name: string; registrationIds: string[] }[];
 }

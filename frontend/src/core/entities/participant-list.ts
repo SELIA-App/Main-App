@@ -103,7 +103,12 @@ export interface ParticipantRowDto {
     /** The account is on the event's team or its jury. */
     teamOrJury: boolean;
   };
-  turnIn?: { turnedInAt: string | null; attended: boolean; willAttend: boolean };
+  turnIn?: {
+    turnedInAt: string | null;
+    attended: boolean;
+    willAttend: boolean;
+    participantGroup: { id: string; name: string } | null;
+  };
   admin?: {
     logtoSubject: string;
     attended: boolean;

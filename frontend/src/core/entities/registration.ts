@@ -280,4 +280,6 @@ export interface TurnInParticipantDto {
   attended: boolean;
   /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
   willAttend: boolean;
+  /** Their Participant group, turned in with them in a group category. */
+  participantGroup: { id: string; name: string } | null;
 }

@@ -231,5 +231,6 @@ export function toTurnInParticipant(row: ParticipantRowDto): TurnInParticipantDt
     turnedInAt: row.turnIn?.turnedInAt ?? null,
     attended: row.turnIn?.attended ?? false,
     willAttend: row.turnIn?.willAttend ?? true,
+    participantGroup: row.turnIn?.participantGroup ?? null,
   };
 }

@@ -34,6 +34,11 @@ interface ScoreParticipantSheetProps {
   participantCode?: string;
   /** The participant's name, shown smaller under the code. */
   participantName?: string | null;
+  /**
+   * A group category: the Participant group scored, shown instead of the
+   * code, with its members under it. Every member gets these scores.
+   */
+  group?: { name: string; members: string[] } | null;
   /** The event runs, so finished scores may be corrected. */
   canCorrect?: boolean;
   /** Open straight in correction mode (the board's „Коригирай“). */
@@ -66,6 +71,7 @@ export function ScoreParticipantSheet({
   registrationId,
   participantCode,
   participantName,
+  group = null,
   canCorrect = false,
   startInCorrection = false,
   currentPhaseName = null,
@@ -231,12 +237,22 @@ export function ScoreParticipantSheet({
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            Оценяване на участник
+            {group ? "Оценяване на група" : "Оценяване на участник"}
             {readOnly && !correcting && <Badge variant="success">Оценено</Badge>}
             {correcting && <Badge variant="warning">Корекция</Badge>}
           </SheetTitle>
           <SheetDescription asChild>
-            {participantCode ? (
+            {group ? (
+              <div>
+                <p className="text-2xl font-bold tracking-tight text-foreground">
+                  {group.name || "Група"}
+                </p>
+                <p className="text-sm">{group.members.join(", ")}</p>
+                <p className="mt-1 text-xs">
+                  Всички членове на групата получават тези оценки.
+                </p>
+              </div>
+            ) : participantCode ? (
               <div>
                 <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
                   #{participantCode}

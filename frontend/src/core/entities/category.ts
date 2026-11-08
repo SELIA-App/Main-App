@@ -17,9 +17,22 @@ export interface CategoryDto {
   eventId: string | null;
   name: string;
   slug: string;
+  /** Scored by Participant group: each juror scores the group once, every member gets those scores. */
+  isGroup: boolean;
+  /** The most members a group may have; null: no limit. */
+  maxGroupSize: number | null;
+  /** Until when groups can be formed and changed (ISO); after it the scoring admin only. */
+  groupFormingDeadline: string | null;
   criteria: ScoreCriterion[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Body of `PUT …/categories/:categoryId/grouping` (Оценяване → Настройка). */
+export interface CategoryGroupingInput {
+  isGroup: boolean;
+  maxGroupSize: number | null;
+  groupFormingDeadline: string | null;
 }
 
 // Cycle categories through the five brand colors.

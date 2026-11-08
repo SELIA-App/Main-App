@@ -6,6 +6,7 @@ import type {
   ImportJurorsInput,
   JurorImportRow,
   NewAccountInput,
+  CategoryGroupingInput,
   ScoreCriterion,
   UpdatePhaseInput,
   UpsertScoringConfigInput,
@@ -103,6 +104,26 @@ export function useUpsertScoringConfig(eventId: string) {
       gateways.scoringAdmin.upsertConfig(eventId, input),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.scoringConfigs(eventId) }),
+  });
+}
+
+// ---- Group categories ----
+
+/** Individual or group, the max group size and the forming deadline (Настройка). */
+export function useSetCategoryGrouping(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      categoryId,
+      input,
+    }: {
+      categoryId: string;
+      input: CategoryGroupingInput;
+    }) => gateways.scoringAdmin.setCategoryGrouping(eventId, categoryId, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.categories(eventId) });
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+    },
   });
 }
 
@@ -229,10 +250,16 @@ export function useAssignParticipantGroup(eventId: string, categoryId: string) {
   return useMutation({
     mutationFn: (vars: { registrationId: string; groupId: string | null }) =>
       gateways.scoringAdmin.assignGroup(vars.registrationId, vars.groupId),
-    onSuccess: () =>
-      qc.invalidateQueries({
+    onSuccess: () => {
+      void qc.invalidateQueries({
         queryKey: qk.participantGroups(eventId, categoryId),
-      }),
+      });
+      // In a group category scores and turn-in follow membership.
+      void qc.invalidateQueries({ queryKey: qk.participants(eventId) });
+      void qc.invalidateQueries({ queryKey: qk.turnIns(eventId) });
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+      void qc.invalidateQueries({ queryKey: ["events", eventId, "results"] });
+    },
   });
 }
 

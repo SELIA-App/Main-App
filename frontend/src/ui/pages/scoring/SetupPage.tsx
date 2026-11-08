@@ -12,15 +12,18 @@ import {
   usePhases,
   useScoringConfigs,
   useSetCategoryCriteria,
+  useSetCategoryGrouping,
   useSetCurrentPhase,
   useUpdatePhase,
   useUpsertScoringConfig,
 } from "@/application/scoringAdmin";
 import type {
   CategoryDto,
+  CategoryGroupingInput,
   EventScoringConfigDto,
   ScoreCriterion,
 } from "@/core/entities";
+import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
@@ -346,6 +349,42 @@ function parseCriteria(draft: CriterionDraft[]): ScoreCriterion[] {
   }));
 }
 
+interface GroupingDraft {
+  isGroup: boolean;
+  maxGroupSize: string;
+  /** A `datetime-local` value. */
+  deadline: string;
+}
+
+function toGroupingDraft(category: CategoryDto): GroupingDraft {
+  return {
+    isGroup: category.isGroup ?? false,
+    maxGroupSize: category.maxGroupSize != null ? String(category.maxGroupSize) : "",
+    deadline: toDateTimeLocal(category.groupFormingDeadline),
+  };
+}
+
+function parseGrouping(draft: GroupingDraft): CategoryGroupingInput {
+  return {
+    isGroup: draft.isGroup,
+    maxGroupSize:
+      draft.maxGroupSize.trim() === "" ? null : Number(draft.maxGroupSize),
+    groupFormingDeadline: fromDateTimeLocal(draft.deadline) ?? null,
+  };
+}
+
+/** Why the group settings can't be saved, or null. */
+function groupingProblem(grouping: CategoryGroupingInput): string | null {
+  const max = grouping.maxGroupSize;
+  if (max !== null && (!Number.isInteger(max) || max < 2)) {
+    return "Най-много членове трябва да е цяло число поне 2.";
+  }
+  return null;
+}
+
+const KIND_INDIVIDUAL = "individual";
+const KIND_GROUP = "group";
+
 function sameJson(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -376,9 +415,13 @@ function CategoryConfigRow({
 }) {
   const upsert = useUpsertScoringConfig(eventId);
   const setCriteria = useSetCategoryCriteria(eventId);
+  const setGrouping = useSetCategoryGrouping(eventId);
   const phases = usePhases(eventId || undefined).data ?? [];
   const [open, setOpen] = useState(false);
   const [configDraft, setConfigDraft] = useState(() => toConfigDraft(config));
+  const [groupingDraft, setGroupingDraft] = useState(() =>
+    toGroupingDraft(category),
+  );
   const [criteriaDraft, setCriteriaDraft] = useState(() =>
     toCriteriaDraft(category.criteria ?? []),
   );
@@ -392,9 +435,16 @@ function CategoryConfigRow({
     parseCriteria(toCriteriaDraft(savedCriteria)),
     draftCriteria,
   );
-  const dirty = configDirty || criteriaDirty;
-  const problem = criteriaProblem(draftCriteria);
-  const pending = upsert.isPending || setCriteria.isPending;
+  const draftGrouping = parseGrouping(groupingDraft);
+  const groupingDirty = !sameJson(
+    parseGrouping(toGroupingDraft(category)),
+    draftGrouping,
+  );
+  const dirty = configDirty || criteriaDirty || groupingDirty;
+  const problem = criteriaProblem(draftCriteria) ?? groupingProblem(draftGrouping);
+  const pending = upsert.isPending || setCriteria.isPending || setGrouping.isPending;
+  const patchGrouping = (patch: Partial<GroupingDraft>) =>
+    setGroupingDraft((d) => ({ ...d, ...patch }));
   const totalPoints = draftCriteria.reduce(
     (sum, c) => sum + (Number.isFinite(c.maxPoints) ? c.maxPoints : 0),
     0,
@@ -410,6 +460,7 @@ function CategoryConfigRow({
   const onReset = () => {
     setConfigDraft(toConfigDraft(config));
     setCriteriaDraft(toCriteriaDraft(savedCriteria));
+    setGroupingDraft(toGroupingDraft(category));
   };
 
   const onSave = async () => {
@@ -418,6 +469,12 @@ function CategoryConfigRow({
       return;
     }
     try {
+      if (groupingDirty) {
+        await setGrouping.mutateAsync({
+          categoryId: category.id,
+          input: draftGrouping,
+        });
+      }
       if (configDirty) {
         await upsert.mutateAsync({
           categoryId: category.id,
@@ -460,6 +517,11 @@ function CategoryConfigRow({
           onClick={() => setOpen((o) => !o)}
         >
           <span className="truncate font-medium">{category.name}</span>
+          {groupingDraft.isGroup ? (
+            <Badge variant="outline" className="shrink-0">
+              Групова
+            </Badge>
+          ) : null}
           {/* Right-aligned, next to the first settings column. */}
           <Badge
             className={cn(
@@ -520,6 +582,56 @@ function CategoryConfigRow({
 
       {open ? (
         <div className="space-y-2 px-6 pb-4 pl-[4.25rem]">
+          <div className="flex flex-wrap items-end gap-3 rounded-md border bg-muted/30 p-3">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <span>Състав</span>
+              <Select
+                value={groupingDraft.isGroup ? KIND_GROUP : KIND_INDIVIDUAL}
+                onValueChange={(value) =>
+                  patchGrouping({ isGroup: value === KIND_GROUP })
+                }
+              >
+                <SelectTrigger aria-label="Състав" className="w-44 bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={KIND_INDIVIDUAL}>Индивидуална</SelectItem>
+                  <SelectItem value={KIND_GROUP}>Групова</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            {groupingDraft.isGroup ? (
+              <>
+                <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                  <span>Най-много членове</span>
+                  <Input
+                    type="number"
+                    min="2"
+                    placeholder="без ограничение"
+                    aria-label="Най-много членове в група"
+                    className="w-40 bg-card text-right tabular-nums"
+                    value={groupingDraft.maxGroupSize}
+                    onChange={(e) => patchGrouping({ maxGroupSize: e.target.value })}
+                  />
+                </label>
+                <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                  <span>Групите се променят до</span>
+                  <Input
+                    type="datetime-local"
+                    aria-label="Групите се променят до"
+                    className="w-56 bg-card"
+                    value={groupingDraft.deadline}
+                    onChange={(e) => patchGrouping({ deadline: e.target.value })}
+                  />
+                </label>
+              </>
+            ) : null}
+            <p className="basis-full text-xs text-muted-foreground">
+              {groupingDraft.isGroup
+                ? "Всяка група предава и се оценява като едно: всеки член на журито я оценява веднъж и всички членове получават тези оценки. До крайния срок групите се съставят и променят от Админ оценяване и Координатор, след него — само от Админ оценяване. Видът на категорията не може да се смени, след като в нея има предадена работа."
+                : "Всеки участник предава и се оценява поотделно. Видът на категорията не може да се смени, след като в нея има предадена работа."}
+            </p>
+          </div>
           {criteriaDraft.length === 0 ? (
             <p className="rounded-md border border-dashed py-4 text-center text-sm text-muted-foreground">
               Категорията не се оценява. Добавете критерии, за да я оценявате.

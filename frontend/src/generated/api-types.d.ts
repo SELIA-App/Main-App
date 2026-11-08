@@ -62,6 +62,9 @@ declare const categorySchema: z.ZodObject<{
     eventId: z.ZodNullable<z.ZodUUID>;
     name: z.ZodString;
     slug: z.ZodString;
+    isGroup: z.ZodDefault<z.ZodBoolean>;
+    maxGroupSize: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    groupFormingDeadline: z.ZodDefault<z.ZodNullable<z.ZodDate>>;
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
@@ -2723,6 +2726,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string | null;
                     name: string;
                     slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -2756,6 +2762,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string | null;
                     name: string;
                     slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -2854,6 +2863,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string | null;
                     name: string;
                     slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -3052,6 +3064,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string | null;
                     name: string;
                     slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -3285,6 +3300,9 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string | null;
                     name: string;
                     slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
                     id: string;
                     createdAt: string;
                     updatedAt: string;
@@ -4961,6 +4979,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         turnedInAt: string | null;
                         attended: boolean;
                         willAttend: boolean;
+                        participantGroup: {
+                            id: string;
+                            name: string;
+                        } | null;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5109,6 +5131,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         turnedInAt: string | null;
                         attended: boolean;
                         willAttend: boolean;
+                        participantGroup: {
+                            id: string;
+                            name: string;
+                        } | null;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5435,6 +5461,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     subcategoryName: string | null;
                     eventId: string;
                 };
+                isGroup: boolean;
                 isAdmin: boolean;
                 seesAll: boolean;
                 window: ScoringWindowState;
@@ -5483,6 +5510,19 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         };
                         total: number | null;
                     }[] | null;
+                    group: {
+                        id: string;
+                        name: string;
+                        members: {
+                            registrationId: string;
+                            code: string;
+                            firstName: string | null;
+                            subcategoryName: string | null;
+                            attended: boolean;
+                            willAttend: boolean;
+                        }[];
+                    } | null;
+                    scoringBlocked: "no_group" | "member_not_coming" | null;
                 }[];
             };
             outputFormat: "json";
@@ -5539,6 +5579,19 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         };
                         total: number | null;
                     }[] | null;
+                    group: {
+                        id: string;
+                        name: string;
+                        members: {
+                            registrationId: string;
+                            code: string;
+                            firstName: string | null;
+                            subcategoryName: string | null;
+                            attended: boolean;
+                            willAttend: boolean;
+                        }[];
+                    } | null;
+                    scoringBlocked: "no_group" | "member_not_coming" | null;
                 }[];
                 removed: string[];
                 activity: {
@@ -6434,6 +6487,40 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
+    "/events/:eventId/categories/:categoryId/grouping": {
+        $put: {
+            input: {
+                json: {
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    categoryId: string;
+                };
+            };
+            output: {
+                category: {
+                    eventTypeId: string | null;
+                    eventId: string | null;
+                    name: string;
+                    slug: string;
+                    isGroup: boolean;
+                    maxGroupSize: number | null;
+                    groupFormingDeadline: string | null;
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/categories/:categoryId/participant-groups": {
         $get: {
             input: {
@@ -6679,6 +6766,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     code: string;
                 }[];
+                groups: {
+                    id: string;
+                    name: string;
+                    registrationIds: string[];
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -6749,6 +6841,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 registrations: {
                     id: string;
                     code: string;
+                }[];
+                groups: {
+                    id: string;
+                    name: string;
+                    registrationIds: string[];
                 }[];
             };
             outputFormat: "json";
