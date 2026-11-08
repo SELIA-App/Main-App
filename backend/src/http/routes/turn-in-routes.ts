@@ -62,7 +62,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.turnIn],
         summary: "Set a registration's work-submission state",
         description:
-          "Sets the submission timestamp to the server time, or clears it. Refused (409) for someone marked „Няма да дойде“ until the mark is undone. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "Sets the submission timestamp to the server time, or clears it. Refused (409) for someone marked „Няма да дойде“ until the mark is undone. In a group category it sets or clears the whole Participant group at once: refused (409) without a group, while a member is marked „Няма да дойде“, and clearing once the group has scores. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("id", "Registration id.")],
         responses: {
@@ -75,29 +75,31 @@ export function turnInRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Registration"),
-          409: errors[409]("Cancelled, or marked „Няма да дойде“"),
+          409: errors[409]("Cancelled, marked „Няма да дойде“, without a group in a group category, or a scored group"),
         },
       }),
       requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
       validateJson(setTurnedInSchema, "Невалидна стойност за предадена работа"),
       async (c) => {
-        const registration = await setRegistrationTurnedInFn(
-          c.req.param("id"),
-          c.req.valid("json").turnedIn,
-          {
-            registrationRepository: dependencies.registrationRepository,
-            participantLogisticsRepository: dependencies.participantLogisticsRepository,
-          },
+        // A group's members are written together.
+        const result = await dependencies.unitOfWork.run((scope) =>
+          setRegistrationTurnedInFn(
+            c.req.param("id"),
+            c.req.valid("json").turnedIn,
+            scope,
+          ),
         );
-        if (!registration) {
+        if (!result) {
           return c.json({ message: "Регистрацията не е намерена" }, 404);
         }
-        dependencies.scoringActivityLog.scoringChanged({
-          registrationId: registration.id,
-          kind: "turned_in",
-          actorSubject: c.get("principal").subject,
-        });
-        return c.json({ registration });
+        for (const registrationId of result.memberIds) {
+          dependencies.scoringActivityLog.scoringChanged({
+            registrationId,
+            kind: "turned_in",
+            actorSubject: c.get("principal").subject,
+          });
+        }
+        return c.json({ registration: result.registration });
       },
     );
 }

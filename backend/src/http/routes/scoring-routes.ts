@@ -98,6 +98,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     ...scoringDeps,
     subcategoryRepository: dependencies.subcategoryRepository,
     participantDirectory: dependencies.participantDirectory,
+    participantGroupRepository: dependencies.participantGroupRepository,
   };
 
   // The scoring module's entry points: which event it is about, then one
@@ -223,7 +224,8 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         description:
           "Lets a juror record a submission the desk missed, so the participant " +
           "can be scored. Only sets it (clearing stays with `scoring:turn-in`) and " +
-          `only while the event runs. ${juryScope}`,
+          "only while the event runs; in a group category for the whole Participant " +
+          `group. ${juryScope}`,
         security: bearer,
         parameters: [pathParam("registrationId", "Registration id.")],
         responses: {
@@ -232,23 +234,29 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration cancelled, not scorable or marked „Няма да дойде“, or the event is not running",
+            "Registration cancelled, not scorable, marked „Няма да дойде“ (or a group member is) or without a group in a group category, or the event is not running",
           ),
         },
       }),
       requireScopes("scoring:jury"),
       async (c) => {
-        const { registration, changed } = await markTurnedInByJuryFn(
-          { registrationId: c.req.param("registrationId") },
-          viewerOf(c.get("principal")),
-          boardDeps,
-        );
+        // A group's members are marked together.
+        const { registration, changed, memberIds } =
+          await dependencies.unitOfWork.run((scope) =>
+            markTurnedInByJuryFn(
+              { registrationId: c.req.param("registrationId") },
+              viewerOf(c.get("principal")),
+              scope,
+            ),
+          );
         if (changed) {
-          dependencies.scoringActivityLog.scoringChanged({
-            registrationId: registration.id,
-            kind: "turned_in",
-            actorSubject: c.get("principal").subject,
-          });
+          for (const registrationId of memberIds) {
+            dependencies.scoringActivityLog.scoringChanged({
+              registrationId,
+              kind: "turned_in",
+              actorSubject: c.get("principal").subject,
+            });
+          }
         } else {
           c.set("auditSkip", true);
         }

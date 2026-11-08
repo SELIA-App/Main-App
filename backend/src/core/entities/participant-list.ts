@@ -205,6 +205,8 @@ export const participantTurnInSchema = z.object({
   attended: z.boolean(),
   /** False: marked „Няма да дойде“, so their work cannot be turned in. */
   willAttend: z.boolean(),
+  /** Their Participant group, turned in with them in a group category. */
+  participantGroup: z.object({ id: z.uuid(), name: z.string() }).nullable(),
 });
 
 export const participantAdminSchema = z.object({

@@ -342,6 +342,8 @@ describe("registration staff edits", () => {
         },
       } as unknown as RegistrationRepository,
       participantLogisticsRepository: { findByRegistration: async () => null },
+      categoryRepository: { get: async () => null },
+      scoreRepository: { listByRegistrationIds: async () => [] },
     });
 
     expect(update?.turnedInAt).toBeInstanceOf(Date);
@@ -367,6 +369,8 @@ describe("registration staff edits", () => {
         },
       } as unknown as RegistrationRepository,
       participantLogisticsRepository: { findByRegistration: async () => null },
+      categoryRepository: { get: async () => null },
+      scoreRepository: { listByRegistrationIds: async () => [] },
     });
 
     expect(update?.turnedInAt).toBeNull();
@@ -390,6 +394,8 @@ describe("registration staff edits", () => {
             findByRegistration: async () =>
               ({ willAttend: false }) as never,
           },
+          categoryRepository: { get: async () => null },
+          scoreRepository: { listByRegistrationIds: async () => [] },
         }),
       ).rejects.toBeInstanceOf(NotComingLockedError);
     }

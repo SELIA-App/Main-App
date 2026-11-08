@@ -23,7 +23,8 @@ function round2(n: number): number {
  *  - Total = round(juryTotal + externalTotal, 2).
  *  - A result is official when `eligibleJury >= maxExaminers` (or, for
  *    automatic-only scopes, when every automatic criterion has a score).
- *  - Dense ranking over official participants; top-N is tie-inclusive.
+ *  - Dense ranking over official participants; top-N is tie-inclusive, and in a
+ *    group category counts groups (`groupOf`), whose members share a total.
  *
  * Pure and I/O-free: the app layer loads the inputs from repositories.
  */
@@ -143,7 +144,15 @@ export function computeCategoryResults(
     topN > 0 &&
     ranking.length > 0
   ) {
-    const cutoff = ranking[Math.min(topN, ranking.length) - 1].total;
+    // In a group category the N counts groups: one entry per group.
+    const seen = new Set<string>();
+    const units = ranking.filter((p) => {
+      const key = input.groupOf?.[p.registrationId] ?? p.registrationId;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const cutoff = units[Math.min(topN, units.length) - 1].total;
     topNRegistrationIds = ranking
       .filter((p) => p.total >= cutoff)
       .map((p) => p.registrationId);

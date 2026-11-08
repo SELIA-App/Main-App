@@ -5,6 +5,7 @@ import {
   replacementIdsOf,
   type EventTeamRepository,
   type JuryAssignmentRepository,
+  type ParticipantGroupRepository,
   isBoardingOnly,
   type FieldGroup,
   type ParticipantList,
@@ -33,6 +34,10 @@ type Dependencies = Parameters<typeof listOperationalParticipantsFn>[1] &
   Parameters<typeof getCategoryResultsFn>[1] & {
     eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
     juryAssignmentRepository: Pick<JuryAssignmentRepository, "listByEvent">;
+    participantGroupRepository: Pick<
+      ParticipantGroupRepository,
+      "getAll" | "listByEventCategory"
+    >;
   };
 
 interface Payload {
@@ -103,6 +108,19 @@ export async function listParticipantsFn(
       operational.set(row.registration.id, row);
     }
   }
+
+  // The turn-in desk names each participant's group.
+  const groupNames = new Map(
+    has("turnIn")
+      ? (
+          await dependencies.participantGroupRepository.getAll({
+            constraints: [
+              { field: "eventId", operator: "eq", value: payload.eventId },
+            ],
+          })
+        ).map((group) => [group.id, group.name])
+      : [],
+  );
 
   const historicalRegistrations = hasOperational
     ? (operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [])
@@ -227,10 +245,14 @@ export async function listParticipantsFn(
       };
     }
     if (has("turnIn")) {
+      const groupId = registration.participantGroupId;
       row.turnIn = {
         turnedInAt: registration.turnedInAt,
         attended: view?.logistics.arrivedAt != null,
         willAttend: view?.logistics.willAttend ?? true,
+        participantGroup: groupId
+          ? { id: groupId, name: groupNames.get(groupId) ?? "" }
+          : null,
       };
     }
     if (has("admin")) {

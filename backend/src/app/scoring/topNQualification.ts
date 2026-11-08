@@ -40,6 +40,10 @@ export async function getTopNQualification(
   },
   deps: TopNQualificationDependencies,
 ): Promise<TopNQualification> {
+  // A group category qualifies groups across the whole category.
+  const category = await deps.categoryRepository.get(scope.categoryId);
+  const isGroup = category?.isGroup === true;
+  if (isGroup) scope = { ...scope, subcategoryId: null };
   const event = await deps.eventRepository.get(scope.eventId);
   if (!event?.currentPhaseId) {
     return { restricted: false, registrationIds: new Set() };
@@ -123,10 +127,22 @@ export async function getTopNQualification(
     })),
     maxExaminers: config.maxExaminers,
     topN: config.topN,
+    groupOf: isGroup ? groupOfRegistrations(registrations) : undefined,
   });
 
   return {
     restricted: true,
     registrationIds: new Set(results.topNRegistrationIds),
   };
+}
+
+/** Registration id → Participant group, for the members that have one. */
+export function groupOfRegistrations(
+  registrations: { id: string; participantGroupId?: string | null }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    registrations
+      .filter((r) => r.participantGroupId)
+      .map((r) => [r.id, r.participantGroupId as string]),
+  );
 }

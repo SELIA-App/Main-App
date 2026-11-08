@@ -81,6 +81,9 @@ function makeDeps(opts: {
   phases?: Phase[];
   topN?: number | null;
   assignments?: Pick<JuryAssignment, "categoryId" | "subcategoryId" | "jurySubject">[];
+  /** The category is scored by Participant group. */
+  isGroup?: boolean;
+  groups?: { id: string; name: string }[];
 }) {
   return {
     juryAssignmentRepository: {
@@ -91,8 +94,11 @@ function makeDeps(opts: {
       listByEvent: async () => opts.registrations,
     } as unknown as RegistrationRepository,
     categoryRepository: {
-      get: async () => null,
+      get: async () => (opts.isGroup ? { isGroup: true } : null),
     } as unknown as CategoryRepository,
+    participantGroupRepository: {
+      listByEventCategory: async () => opts.groups ?? [],
+    } as never,
     criterionRepository: {
       listByEventCategory: async () => opts.criteria,
     } as unknown as CriterionRepository,

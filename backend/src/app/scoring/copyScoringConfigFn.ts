@@ -171,7 +171,7 @@ export async function copyScoringConfigFn(
         maxExaminers: config.maxExaminers,
         topN: config.topN,
       },
-      { eventScoringConfigRepository },
+      { eventScoringConfigRepository, categoryRepository },
     );
     configs++;
   }

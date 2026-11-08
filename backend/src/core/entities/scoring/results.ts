@@ -37,6 +37,11 @@ export interface ComputeResultsInput {
   rankingRegistrationIds?: string[];
   /** Optional frozen Top-N membership; bypasses cutoff recalculation. */
   fixedTopNRegistrationIds?: string[];
+  /**
+   * A group category: registration id → its Participant group. Top-N then
+   * counts groups, not members (ADR 0013).
+   */
+  groupOf?: Record<string, string>;
 }
 
 export type ResultStatus = "official" | "pending";

@@ -103,6 +103,10 @@ function setup() {
     phaseRepository: { get: async () => null, listByEvent: async () => [] },
     eventTeamRepository: { listByEvent: async () => [{ memberSubject: "sub-r2" }] },
     juryAssignmentRepository: { listByEvent: async () => [{ jurySubject: "j1" }] },
+    participantGroupRepository: {
+      getAll: async () => [],
+      listByEventCategory: async () => [],
+    },
   } as never;
 }
 

@@ -158,9 +158,12 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
   });
 
   describe("deleteParticipantGroupFn", () => {
+    const editor = { isAdmin: false, now: new Date() };
+    const categoryRepository = { get: async () => null } as any;
     test("rejects deletion with 409 if group has members", async () => {
       const deletedIds: string[] = [];
       const participantGroupRepository = {
+        get: async (id: string) => ({ id, categoryId: "cat-1" }),
         delete: async (id: string) => {
           deletedIds.push(id);
         },
@@ -172,7 +175,8 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
       await expect(
         deleteParticipantGroupFn(
           { id: "grp-1" },
-          { participantGroupRepository, registrationRepository },
+          editor,
+          { participantGroupRepository, registrationRepository, categoryRepository },
         ),
       ).rejects.toBeInstanceOf(GroupHasMembersError);
 
@@ -182,6 +186,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
     test("successfully deletes when group has 0 members", async () => {
       const deletedIds: string[] = [];
       const participantGroupRepository = {
+        get: async (id: string) => ({ id, categoryId: "cat-1" }),
         delete: async (id: string) => {
           deletedIds.push(id);
         },
@@ -192,7 +197,8 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       await deleteParticipantGroupFn(
         { id: "grp-1" },
-        { participantGroupRepository, registrationRepository },
+        editor,
+        { participantGroupRepository, registrationRepository, categoryRepository },
       );
 
       expect(deletedIds).toEqual(["grp-1"]);
@@ -450,7 +456,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
       await expect(
         updateCriterionFn(
           { id: "crit-1", input: { maxPoints: 80 } },
-          { criterionRepository, scoreRepository },
+          { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
         ),
       ).rejects.toBeInstanceOf(CriterionHasScoresError);
     });
@@ -475,7 +481,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       const result = await updateCriterionFn(
         { id: "crit-1", input: { maxPoints: 120 } },
-        { criterionRepository, scoreRepository },
+        { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
       );
 
       expect(result).not.toBeNull();
@@ -503,7 +509,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       const result = await updateCriterionFn(
         { id: "crit-1", input: { position: 1, name: "Algorithms V2" } },
-        { criterionRepository, scoreRepository },
+        { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
       );
 
       expect(result).not.toBeNull();

@@ -1,11 +1,13 @@
 import {
   DomainError,
+  type CategoryRepository,
   type CreateCriterionInput,
   type Criterion,
   type CriterionRepository,
   type ScoreRepository,
   type UpdateCriterionBody,
 } from "../../core";
+import { assertSubcategoryScopeAllowed } from "./categoryGroupingFns";
 
 export class CriterionHasScoresError extends DomainError {
   readonly status = 409 as const;
@@ -30,15 +32,18 @@ export function listCriteriaFn(
     : criterionRepository.listByEvent(payload.eventId);
 }
 
-export function createCriterionFn(
+/** A group category takes no subcategory criterion (409). */
+export async function createCriterionFn(
   input: CreateCriterionInput,
-  { criterionRepository }: Deps,
+  deps: Deps & { categoryRepository: Pick<CategoryRepository, "get"> },
 ): Promise<Criterion> {
-  return criterionRepository.create(input);
+  await assertSubcategoryScopeAllowed(input, deps);
+  return deps.criterionRepository.create(input);
 }
 
 interface UpdateCriterionDeps {
   criterionRepository: CriterionRepository;
+  categoryRepository: Pick<CategoryRepository, "get">;
   scoreRepository?: ScoreRepository;
 }
 
@@ -49,6 +54,10 @@ export async function updateCriterionFn(
   const { criterionRepository, scoreRepository } = dependencies;
   const current = await criterionRepository.get(payload.id);
   if (!current) return null;
+  await assertSubcategoryScopeAllowed(
+    { categoryId: current.categoryId, subcategoryId: payload.input.subcategoryId },
+    dependencies,
+  );
 
   if (
     payload.input.maxPoints !== undefined &&

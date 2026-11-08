@@ -34,9 +34,14 @@ import {
   deleteParticipantGroupFn,
   listParticipantGroupsFn,
 } from "../../app/scoring/participantGroupFns";
+import { setCategoryGroupingFn } from "../../app/scoring/categoryGroupingFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   assignParticipantGroupBodySchema,
+  categorySchema,
+  type Principal,
+  principalHasScopes,
+  setCategoryGroupingBodySchema,
   createCriterionBodySchema,
   assignJuryBodySchema,
   importJurorsBodySchema,
@@ -80,6 +85,12 @@ import {
   participantProfileSchema,
 } from "../openapi/schemas";
 import type { AppEnv } from "../types";
+
+/** Who changes groups now: after a category's deadline only `scoring:admin`. */
+const editorOf = (principal: Principal) => ({
+  isAdmin: principalHasScopes(principal, ["scoring:admin"]),
+  now: new Date(),
+});
 
 /** Everything here is `scoring:admin`, except participant groups. */
 const adminScope = "Requires `scoring:admin`.";
@@ -387,7 +398,10 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         async (c) => {
           const criterion = await createCriterionFn(
             { ...c.req.valid("json"), eventId: c.req.param("eventId") },
-            { criterionRepository: dependencies.criterionRepository },
+            {
+              criterionRepository: dependencies.criterionRepository,
+              categoryRepository: dependencies.categoryRepository,
+            },
           );
           return c.json({ criterion }, 201);
         },
@@ -416,6 +430,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             { id: c.req.param("id"), input: c.req.valid("json") },
             {
               criterionRepository: dependencies.criterionRepository,
+              categoryRepository: dependencies.categoryRepository,
               scoreRepository: dependencies.scoreRepository,
             },
           );
@@ -541,6 +556,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             {
               eventScoringConfigRepository:
                 dependencies.eventScoringConfigRepository,
+              categoryRepository: dependencies.categoryRepository,
             },
           );
           return c.json({ config });
@@ -665,6 +681,48 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         },
       )
 
+      // --- Group categories ------------------------------------------------------
+      .put(
+        "/events/:eventId/categories/:categoryId/grouping",
+        describeRoute({
+          tags: [T],
+          summary: "Make a category individual or group",
+          description:
+            "Sets whether the category is scored by Participant group (ADR 0013), the " +
+            "most members a group may have and until when groups can be formed and " +
+            "changed. The kind cannot change once anything in the category is turned " +
+            "in, and a group category takes no subcategory criteria or settings (409). " +
+            adminScope,
+          security: bearer,
+          parameters: [
+            pathParam("eventId", "Event id."),
+            pathParam("categoryId", "Category id."),
+          ],
+          responses: {
+            200: envelope("Updated category", "category", categorySchema),
+            400: errors[400](),
+            ...authErrors,
+            404: errors[404]("Category"),
+            409: errors[409](
+              "Something is turned in, or the category has subcategory criteria or settings",
+            ),
+          },
+        }),
+        admin,
+        validateJson(setCategoryGroupingBodySchema, "Невалидни настройки за групите"),
+        async (c) => {
+          const category = await setCategoryGroupingFn(
+            {
+              eventId: c.req.param("eventId"),
+              categoryId: c.req.param("categoryId"),
+              body: c.req.valid("json"),
+            },
+            dependencies,
+          );
+          return c.json({ category });
+        },
+      )
+
       // --- Participant groups (teams) ------------------------------------------
       .get(
         "/events/:eventId/categories/:categoryId/participant-groups",
@@ -708,7 +766,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Create a participant group",
-          description: adminScope,
+          description: `After the category's group-forming deadline only \`scoring:admin\` (403). ${groupsScope}`,
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -718,6 +776,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             201: envelope("Created group", "group", participantGroupSchema),
             400: errors[400](),
             ...authErrors,
+            403: errors[403]("The group-forming deadline has passed"),
           },
         }),
         groups,
@@ -729,9 +788,11 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
               eventId: c.req.param("eventId"),
               categoryId: c.req.param("categoryId"),
             },
+            editorOf(c.get("principal")),
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
+              categoryRepository: dependencies.categoryRepository,
             },
           );
           return c.json({ group }, 201);
@@ -743,12 +804,14 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Delete a participant group",
-          description: adminScope,
+          description: `After the category's group-forming deadline only \`scoring:admin\` (403). ${groupsScope}`,
           security: bearer,
           parameters: [pathParam("id", "Participant group id.")],
           responses: {
             204: noContent,
             ...authErrors,
+            403: errors[403]("The group-forming deadline has passed"),
+            404: errors[404]("Participant group"),
             409: errors[409]("Групата има регистрирани участници"),
           },
         }),
@@ -756,11 +819,13 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         async (c) => {
           await deleteParticipantGroupFn(
             { id: c.req.param("id") },
+            editorOf(c.get("principal")),
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
               registrationRepository:
                 dependencies.registrationRepository,
+              categoryRepository: dependencies.categoryRepository,
             },
           );
           return c.body(null, 204);
@@ -772,7 +837,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Set a registration's group membership",
-          description: `Assign (or clear with null) a registration's team. ${groupsScope}`,
+          description: `Assign (or clear with null) a registration's group. Refused for someone marked „Няма да дойде“, into a full group, from another category, or (before the category's group-forming deadline) for a group that has turned in; after the deadline only \`scoring:admin\` changes groups, any group. In a group category a member who leaves loses their copy of the group's scores and its turn-in, and one who joins gets both. ${groupsScope}`,
           security: bearer,
           parameters: [pathParam("registrationId", "Registration id.")],
           responses: {
@@ -783,18 +848,28 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             ),
             400: errors[400](),
             ...authErrors,
-            404: errors[404]("Registration"),
+            403: errors[403]("The group-forming deadline has passed"),
+            404: errors[404]("Registration or participant group"),
+            409: errors[409](
+              "Marked „Няма да дойде“, the group is full or of another category, or it has turned in",
+            ),
           },
         }),
         groups,
         validateJson(assignParticipantGroupBodySchema, "Невалидна заявка"),
         async (c) => {
-          const registration = await assignRegistrationToGroupFn(
-            {
-              registrationId: c.req.param("registrationId"),
-              participantGroupId: c.req.valid("json").participantGroupId,
-            },
-            { registrationRepository: dependencies.registrationRepository },
+          // Membership is a read-then-write invariant (max size, turned in).
+          const registration = await dependencies.unitOfWork.run(
+            (scope) =>
+              assignRegistrationToGroupFn(
+                {
+                  registrationId: c.req.param("registrationId"),
+                  participantGroupId: c.req.valid("json").participantGroupId,
+                },
+                editorOf(c.get("principal")),
+                scope,
+              ),
+            { isolationLevel: "serializable" },
           );
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);

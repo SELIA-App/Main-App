@@ -56,6 +56,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
     eventRepository: dependencies.eventRepository,
     phaseRepository: dependencies.phaseRepository,
     juryAssignmentRepository: dependencies.juryAssignmentRepository,
+    participantGroupRepository: dependencies.participantGroupRepository,
   };
 
   return new Hono<AppEnv>()
@@ -64,7 +65,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.scoringResults],
         summary: "Category results",
-        description: `Computed ranking/averages/top-N for a category. ${readScope}`,
+        description: `Computed ranking/averages/top-N for a category. In a group category members of one Participant group share their total and place, Top-N counts groups, and \`groups\` lists them. ${readScope}`,
         security: bearer,
         parameters: [
           pathParam("eventId", "Event id."),
@@ -106,6 +107,7 @@ export function scoringResultsRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Subcategory"),
+          409: errors[409]("A group category is ranked only as a whole"),
         },
       }),
       view,

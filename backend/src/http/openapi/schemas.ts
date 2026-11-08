@@ -237,11 +237,29 @@ const scoringBoardParticipantSchema = z.object({
       }),
     )
     .nullable(),
+  group: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      members: z.array(
+        z.object({
+          registrationId: z.string(),
+          code: z.string(),
+          firstName: z.string().nullable(),
+          subcategoryName: z.string().nullable(),
+          attended: z.boolean(),
+          willAttend: z.boolean(),
+        }),
+      ),
+    })
+    .nullable(),
+  scoringBlocked: z.enum(["no_group", "member_not_coming"]).nullable(),
 });
 
 /** `ScoringBoard` — src/app/scoring/scoringBoardFns.ts */
 export const scoringBoardSchema = z.object({
   scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
+  isGroup: z.boolean(),
   isAdmin: z.boolean(),
   seesAll: z.boolean(),
   window: z.enum(["active", "not_started", "ended"]),
@@ -348,6 +366,9 @@ export const scopeResultsSchema = z.object({
   criteria: z.array(z.record(z.string(), z.unknown())),
   results: categoryResultsSchema,
   registrations: z.array(z.object({ id: z.string(), code: z.string() })),
+  groups: z.array(
+    z.object({ id: z.string(), name: z.string(), registrationIds: z.array(z.string()) }),
+  ),
 });
 
 /** Result of `ingestExternalScoresFn` — src/app/scoring/ingestExternalScoresFn.ts */

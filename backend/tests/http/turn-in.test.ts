@@ -45,6 +45,11 @@ function createTestApp(scopes: string[]) {
     participantLogisticsRepository: {
       findByRegistration: async () => null,
     },
+    categoryRepository: { get: async () => null },
+    scoreRepository: { listByRegistrationIds: async () => [] },
+    unitOfWork: {
+      run: (work: (scope: unknown) => Promise<unknown>) => work(dependencies),
+    },
     participantDirectory: {
       ensureAllIds: async () => {},
       findById: async () => ({

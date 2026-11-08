@@ -347,6 +347,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("category", "categoryId"),
   },
+  "PUT /events/:eventId/categories/:categoryId/grouping": {
+    module: "scoring",
+    object: param("category", "categoryId"),
+  },
   "PUT /events/:eventId/current-phase": {
     module: "scoring",
     object: param("event", "eventId"),

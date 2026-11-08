@@ -137,12 +137,42 @@ juror's state and the examiner cap count only the open criteria
 any phase, keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
-Participant groups (teams) are managed per category through
+Participant groups are managed per category through
 `GET|POST /events/:eventId/categories/:categoryId/participant-groups`,
 `DELETE /participant-groups/:id` and `PATCH /registrations/:registrationId/participant-group`
 (`scoring:admin` or `scoring:coordinator`). The list returns each group with its
 members' registration ids, because membership is otherwise visible only in the
 participant list's Admin group (`events:admin`).
+
+**Group categories** ([ADR 0013](../../docs/adr/0013-group-scores-copied-to-every-member.md)).
+A category is individual by default; `PUT /events/:eventId/categories/:categoryId/grouping`
+(`scoring:admin`, `setCategoryGroupingFn`, migration `0032`: `categories.is_group`,
+`max_group_size`, `group_forming_deadline`) makes it a group category, scored
+by Participant group. The kind does not change once anything in the category
+is turned in (`CategoryKindLockedError`), and a group category takes no
+subcategory criteria or scoring settings (`GroupCategorySubcategorySettingsError`,
+also on the criterion and config writes). The unit of turn-in and scoring is
+resolved once (`app/scoring/scoringUnit.ts`): in a group category it is every
+active member of the registration's group, and a registration without one is
+refused (`NoParticipantGroupError`). Turn-in (`PATCH …/turn-in`,
+`POST …/scoring/turn-in`) sets or clears the whole group, refuses while a member
+is marked „Няма да дойде“, and does not clear a group with scores
+(`GroupScoredError`). Each score write (`…/scores`, `…/scores/finish`,
+`…/my-scores`, `…/scores/jurors/:jurySubject`) is written to every member alike,
+in one unit of work, against the category-level criteria and settings; a juror
+assigned to a subcategory scores the groups with a member in it. The board lists
+one row per group (its first member by code stands for it, carrying `group` with
+the members, and the latest change of any member), plus each member-less row
+with `scoringBlocked: "no_group"`; a member marked „Няма да дойде“ makes it
+`"member_not_coming"`. Results rank the group as a whole: members share their
+total and place, Top-N counts groups (`computeCategoryResults`' `groupOf`),
+`groups` lists them, and a group category has no subcategory results (409).
+Membership (`assignRegistrationToGroupFn`, serializable) refuses someone marked
+„Няма да дойде“, a full group, a group of another category, and, before the
+category's forming deadline, a group that has turned in; after the deadline only
+`scoring:admin` changes groups, any group, and creating or deleting a group
+follows the same deadline. In a group category a member who leaves loses their
+copy of the group's scores and its turn-in, and one who joins gets both.
 
 The open board stays current by polling, like the desks (see "Live changes
 on the desks"): every 10 s it asks `GET /events/:eventId/scoring-board/changes?

@@ -9,6 +9,7 @@ import {
   type EventScoringConfigRepository,
   type EventRepository,
   type JuryAssignmentRepository,
+  type ParticipantGroupRepository,
   type PhaseRepository,
   type RegistrationRepository,
   type Score,
@@ -17,11 +18,24 @@ import {
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { ScoringAccessError } from "./juryScoringFns";
-import { getTopNQualification } from "./topNQualification";
+import {
+  getTopNQualification,
+  groupOfRegistrations,
+} from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
   constructor(message = "Подкатегорията не е намерена") {
+    super(message);
+  }
+}
+
+/** A group category is ranked as a whole: subcategories do not split groups. */
+export class GroupCategorySubcategoryResultsError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Груповата категория се класира само като цяло, не по подкатегории.",
+  ) {
     super(message);
   }
 }
@@ -35,6 +49,7 @@ interface Deps {
   subcategoryRepository: SubcategoryRepository;
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
+  participantGroupRepository: Pick<ParticipantGroupRepository, "listByEventCategory">;
   /** Needed only when `jurySubject` is passed. */
   juryAssignmentRepository?: JuryAssignmentRepository;
 }
@@ -45,6 +60,8 @@ export interface ScopeResults {
   results: CategoryResults;
   /** Registration id → code, so results can be displayed without a second call. */
   registrations: { id: string; code: string }[];
+  /** A group category's Participant groups that turned in; empty otherwise. */
+  groups: { id: string; name: string; registrationIds: string[] }[];
 }
 
 const toEngineCriterion = (c: Criterion): EngineCriterion => ({
@@ -68,6 +85,9 @@ async function computeScopeResults(
   deps: Deps,
 ): Promise<ScopeResults> {
   const { eventId, categoryId, subcategoryId } = scope;
+  const category = await deps.categoryRepository.get(categoryId);
+  const isGroup = category?.isGroup === true;
+  if (isGroup && subcategoryId) throw new GroupCategorySubcategoryResultsError();
 
   const all = await deps.criterionRepository.listByEventCategory(eventId, categoryId);
   let criteria = all.filter((c) => c.subcategoryId === null);
@@ -117,7 +137,20 @@ async function computeScopeResults(
     topN: config?.topN ?? null,
     rankingRegistrationIds: fixedTopNRegistrationIds,
     fixedTopNRegistrationIds,
+    groupOf: isGroup ? groupOfRegistrations(registrations) : undefined,
   });
+
+  const groups = isGroup
+    ? (await deps.participantGroupRepository.listByEventCategory(eventId, categoryId))
+        .map((group) => ({
+          id: group.id,
+          name: group.name,
+          registrationIds: registrations
+            .filter((r) => r.participantGroupId === group.id)
+            .map((r) => r.id),
+        }))
+        .filter((group) => group.registrationIds.length > 0)
+    : [];
 
   return {
     scope,
@@ -127,6 +160,7 @@ async function computeScopeResults(
       id: registration.id,
       code: registration.code,
     })),
+    groups,
   };
 }
 
