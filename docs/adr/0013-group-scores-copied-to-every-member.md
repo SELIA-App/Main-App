@@ -1,5 +1,8 @@
 # A Participant group's scores are copied to every member
 
+Superseded in part by ADR 0014: a person's group now lives on their
+participation, so a person can be in different groups in different categories.
+
 In a group category each Juror scores the group once, and every member must
 end up with the same scores and the same place. We decided to keep scores
 stored per registration, as they are now, and to write the group's scores to
