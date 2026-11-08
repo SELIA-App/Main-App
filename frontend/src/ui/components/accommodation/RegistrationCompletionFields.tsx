@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import { mainCategories } from "@/ui/lib/mainCategories";
 import {
   GRADES,
   withCompanion,
@@ -76,7 +77,7 @@ export function RegistrationCompletionFields({
   onChange: (draft: CompletionDraft) => void;
   profile: Partial<CompletionProfileDto>;
   organised: boolean;
-  categories: { id: string; name: string }[];
+  categories: { id: string; name: string; additionalOnly?: boolean }[];
   disabled?: boolean;
 }) {
   const set = <K extends keyof CompletionDraft>(key: K, value: CompletionDraft[K]) =>
@@ -150,7 +151,7 @@ export function RegistrationCompletionFields({
             id="completion-category"
             value={draft.categoryId}
             placeholder="Изберете категория"
-            options={categories.map((c) => [c.id, c.name])}
+            options={mainCategories(categories).map((c) => [c.id, c.name])}
             disabled={disabled}
             onChange={(categoryId) => set("categoryId", categoryId)}
           />

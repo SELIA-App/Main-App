@@ -29,6 +29,8 @@ import {
 import { PhoneCell } from "./PhoneCell";
 import { Button } from "@/ui/components/ui/button";
 import { Pencil } from "lucide-react";
+import { useMe, canManageParticipations } from "@/application/me";
+import { AdditionalCategories } from "./AdditionalCategories";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -68,6 +70,7 @@ function CallStatusValue({ status }: { status: CallStatus }) {
  * carries everything the card needs.
  */
 export function ParticipantCardSheet({
+  eventId,
   row,
   full,
   categoryName,
@@ -75,6 +78,7 @@ export function ParticipantCardSheet({
   onEdit,
   showAccommodationCall,
 }: {
+  eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   categoryName: (id: string | null) => string;
@@ -85,6 +89,7 @@ export function ParticipantCardSheet({
   showAccommodationCall: boolean;
 }) {
   const open = row !== null;
+  const me = useMe();
   const registration = full?.registration;
   const participant = full?.participant;
 
@@ -194,6 +199,13 @@ export function ParticipantCardSheet({
                   <DefItem label="Дата на раждане" value={dash(participant?.birthdate)} />
                 </div>
               </div>
+
+              {canManageParticipations(me.data) ? (
+                <AdditionalCategories
+                  eventId={eventId}
+                  registrationId={row.registration.id}
+                />
+              ) : null}
 
               <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <div className="space-y-3">

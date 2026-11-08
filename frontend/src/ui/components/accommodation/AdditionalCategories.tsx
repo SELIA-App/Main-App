@@ -1,0 +1,192 @@
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  useAddParticipation,
+  useParticipations,
+  useRemoveParticipation,
+} from "@/application/participations";
+import { useCategories } from "@/application/events";
+import type { ParticipationDto } from "@/core/entities";
+import { categoriesToAdd, removalBlockedReason } from "@/ui/lib/participations";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/ui/components/ui/alert-dialog";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
+
+const errMessage = (e: unknown) =>
+  e instanceof Error ? e.message : "Неуспешна промяна";
+
+const label = (p: ParticipationDto) =>
+  p.subcategoryName
+    ? `${p.categoryName ?? "—"} · ${p.subcategoryName}`
+    : (p.categoryName ?? "—");
+
+/**
+ * „Допълнителни категории“ on the participant card: the categories a person
+ * takes part in besides the main one, with adding and removing. Shown only to
+ * those who may manage participations.
+ */
+export function AdditionalCategories({
+  eventId,
+  registrationId,
+}: {
+  eventId: string;
+  registrationId: string;
+}) {
+  const participations = useParticipations(eventId, registrationId);
+  const categories = useCategories(eventId);
+  const add = useAddParticipation(eventId, registrationId);
+  const remove = useRemoveParticipation(eventId, registrationId);
+  const [toRemove, setToRemove] = useState<ParticipationDto | null>(null);
+  const [picked, setPicked] = useState("");
+
+  const all = participations.data ?? [];
+  const additional = all.filter((p) => !p.isMain);
+  const offered = categoriesToAdd(categories.data ?? [], all);
+
+  function onAdd() {
+    if (!picked) return;
+    add.mutate(picked, {
+      onSuccess: () => {
+        setPicked("");
+        toast.success("Категорията е добавена");
+      },
+      onError: (e) => toast.error(errMessage(e)),
+    });
+  }
+
+  function onConfirmRemove() {
+    const target = toRemove;
+    if (!target) return;
+    remove.mutate(target.id, {
+      onSuccess: () => toast.success("Категорията е премахната"),
+      onError: (e) => toast.error(errMessage(e)),
+      onSettled: () => setToRemove(null),
+    });
+  }
+
+  return (
+    <div className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Допълнителни категории
+      </h3>
+
+      {participations.isLoading ? (
+        <p className="text-sm text-muted-foreground">Зареждане…</p>
+      ) : participations.isError ? (
+        <p className="text-sm text-destructive">
+          Допълнителните категории не можаха да се заредят.
+        </p>
+      ) : additional.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Няма допълнителни категории.</p>
+      ) : (
+        <ul className="space-y-2">
+          {additional.map((p) => {
+            const blocked = removalBlockedReason(p);
+            return (
+              <li
+                key={p.id}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {label(p)}
+                  {p.turnedInAt ? (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      предадена
+                    </span>
+                  ) : null}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={blocked !== null || remove.isPending}
+                  title={blocked ?? undefined}
+                  aria-label={`Премахни ${label(p)}`}
+                  onClick={() => setToRemove(p)}
+                >
+                  <Trash2 />
+                  Премахни
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Select value={picked} onValueChange={setPicked}>
+          <SelectTrigger className="w-full" aria-label="Категория за добавяне">
+            <SelectValue
+              placeholder={
+                offered.length === 0 ? "Няма други категории" : "Изберете категория…"
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {offered.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!picked || add.isPending}
+          onClick={onAdd}
+        >
+          <Plus />
+          {add.isPending ? "Добавяне…" : "Добави"}
+        </Button>
+      </div>
+
+      <AlertDialog
+        open={toRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setToRemove(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Премахване на категория</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toRemove
+                ? `Участието в „${label(toRemove)}“ се премахва. Всички оценки в тази категория се изтриват.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отказ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                onConfirmRemove();
+              }}
+              disabled={remove.isPending}
+            >
+              {remove.isPending ? "Премахване…" : "Премахни"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

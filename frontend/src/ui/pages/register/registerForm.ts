@@ -1,3 +1,4 @@
+import { mainCategories } from "@/ui/lib/mainCategories";
 import {
   TRANSPORT_ROUTE_LABELS,
   CYRILLIC_NAME_PATTERN,
@@ -623,7 +624,7 @@ export const getRegistrationFormFields = (
           hidden: value.me.role !== 'student',
           className: 'w-full',
           placeholder: categories.isLoading ? 'Зареждане…' : 'Изберете категория…',
-          options: (categories.data ?? []).map(c => ({
+          options: mainCategories(categories.data ?? []).map(c => ({
             value: c.id,
             label: c.name
           }))

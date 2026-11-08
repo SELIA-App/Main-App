@@ -81,6 +81,8 @@ export interface ScoringAdminGateway {
     configs: number;
     /** Source categories this event has no match for. */
     skippedCategories: string[];
+    /** Categories whose required category has no counterpart in this event. */
+    skippedRequirements: string[];
   }>;
 
   listGroups(eventId: string, categoryId: string): Promise<ParticipantGroupDto[]>;

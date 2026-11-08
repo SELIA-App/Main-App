@@ -68,6 +68,7 @@ export function useParticipantSheets(
   const sheets = (
     <>
       <ParticipantCardSheet
+        eventId={eventId}
         row={viewingRow}
         full={fullOf(viewingRow)}
         categoryName={categoryName}

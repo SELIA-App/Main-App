@@ -113,13 +113,17 @@ function CopyCard({ eventId }: { eventId: string }) {
     copy.mutate(sourceId, {
       onSuccess: (copied) => {
         setConfirming(false);
+        const skippedNotes = [
+          copied.skippedCategories.length
+            ? `Пропуснати категории без съвпадение: ${copied.skippedCategories.join(", ")}`
+            : "",
+          copied.skippedRequirements.length
+            ? `Не е пренесено изискването за участие в друга категория за: ${copied.skippedRequirements.join(", ")}`
+            : "",
+        ].filter(Boolean);
         toast.success(
           `Копирани: ${copied.phases} етапа, ${copied.criteria} критерия, ${copied.configs} настройки`,
-          copied.skippedCategories.length
-            ? {
-                description: `Пропуснати категории без съвпадение: ${copied.skippedCategories.join(", ")}`,
-              }
-            : undefined,
+          skippedNotes.length ? { description: skippedNotes.join(". ") } : undefined,
         );
       },
       onError: (e) => {

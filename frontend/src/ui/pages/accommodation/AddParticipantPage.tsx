@@ -7,6 +7,7 @@ import {
   useLookupAccount,
 } from "@/application/accommodation";
 import { useSubcategories } from "@/application/categories";
+import { mainCategories } from "@/ui/lib/mainCategories";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
@@ -534,7 +535,7 @@ export function AddParticipantPage({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NONE}>— Няма —</SelectItem>
-                    {(categories.data ?? []).map((c) => (
+                    {mainCategories(categories.data ?? []).map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
                       </SelectItem>

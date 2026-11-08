@@ -1,4 +1,4 @@
-import type { CategoryDto, ScoreCriterion, SubcategoryDto } from "../../entities";
+import type { CategoryDto, ParticipationRole, ScoreCriterion, SubcategoryDto } from "../../entities";
 
 export interface CreateCategoryInput {
   name: string;
@@ -8,6 +8,12 @@ export interface UpdateCategoryInput {
   name?: string;
   /** Omitted = criteria unchanged. */
   criteria?: ScoreCriterion[];
+  additionalOnly?: boolean;
+  hiddenFromPublic?: boolean;
+  /** null: no restriction; otherwise at least one role. */
+  allowedRoles?: ParticipationRole[] | null;
+  /** null: no requirement. */
+  requiresCategoryId?: string | null;
 }
 
 export interface CreateSubcategoryInput {

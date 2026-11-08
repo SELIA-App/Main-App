@@ -23,6 +23,14 @@ export interface CategoryDto {
   maxGroupSize: number | null;
   /** Until when groups can be formed and changed (ISO); after it the scoring admin only. */
   groupFormingDeadline: string | null;
+  /** Only added to someone by staff; never offered as a main category. */
+  additionalOnly: boolean;
+  /** Left out of the public statistics. */
+  hiddenFromPublic: boolean;
+  /** Roles that may take part; null: no restriction. */
+  allowedRoles: string[] | null;
+  /** Only for those who also take part in this category; null: anyone. */
+  requiresCategoryId: string | null;
   criteria: ScoreCriterion[];
   createdAt: string;
   updatedAt: string;

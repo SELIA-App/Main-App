@@ -34,6 +34,8 @@ export type RegistrationUpdate = Omit<
   tshirtGender?: RegistrationDto["tshirtGender"];
   transportationType?: RegistrationDto["transportationType"];
   accommodationType?: RegistrationDto["accommodationType"];
+  /** Additional participations to drop together with a main category change. */
+  removeParticipationIds?: string[];
 };
 
 export type RegistrationStatusUpdate = Exclude<

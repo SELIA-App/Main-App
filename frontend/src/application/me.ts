@@ -158,3 +158,12 @@ export function canAccessSchedule(principal: Principal | undefined): boolean {
 export function canEditSchedule(principal: Principal | undefined): boolean {
   return has(principal, "schedule:admin");
 }
+
+/** A person's additional participations: scoring admins, coordinators and event admins. */
+export function canManageParticipations(principal: Principal | undefined): boolean {
+  return (
+    isScoringAdmin(principal) ||
+    isScoringCoordinator(principal) ||
+    isOrganizer(principal)
+  );
+}

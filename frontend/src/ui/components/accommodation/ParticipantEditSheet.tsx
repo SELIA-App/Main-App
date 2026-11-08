@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm, type Control } from "react-hook-form";
@@ -11,6 +11,7 @@ import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
 import { schoolOption } from "@/ui/lib/schoolOption";
 import type {
   AccommodationType,
+  MainCategoryChangeIssues,
   Diet,
   EventParticipant,
   RegistrationDto,
@@ -53,6 +54,8 @@ import {
   TSHIRT_LABELS,
   dash,
 } from "./labels";
+import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
+import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
 import { LogisticsCallField } from "./LogisticsCallField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
@@ -176,12 +179,26 @@ export function ParticipantEditSheet({
     full?.registration.schoolId,
   );
 
-  function onSubmit(values: EditValues) {
+  // The save the server held back because it touches other participations.
+  const [pendingChange, setPendingChange] = useState<{
+    values: EditValues;
+    issues: MainCategoryChangeIssues;
+  } | null>(null);
+
+  function save(values: EditValues, removeParticipationIds?: string[]) {
     if (!row) return;
+    const input = toPayload(values);
+    if (removeParticipationIds?.length) {
+      input.removeParticipationIds = removeParticipationIds;
+    }
     update.mutate(
-      { id: row.registration.id, input: toPayload(values) },
+      { id: row.registration.id, input },
       {
         onSuccess: () => {
+          setPendingChange(null);
+          queryClient.invalidateQueries({
+            queryKey: ["events", eventId, "participations"],
+          });
           // The shared mutation refreshes `qk.participants` (the admin list it
           // was written for), but several editable fields — КЛАС, ТРАНСПОРТ,
           // НАСТАНЯВАНЕ — are also columns of the accommodation projection,
@@ -194,10 +211,19 @@ export function ParticipantEditSheet({
           toast.success("Регистрацията е обновена");
           onOpenChange(false);
         },
-        onError: (e) => toast.error(errMessage(e)),
+        onError: (e) => {
+          const issues = mainCategoryChangeIssues(e);
+          if (issues) setPendingChange({ values, issues });
+          else {
+            setPendingChange(null);
+            toast.error(errMessage(e));
+          }
+        },
       },
     );
   }
+
+  const onSubmit = (values: EditValues) => save(values);
 
   const participant = full?.participant;
   const paymentSections = PAYMENT_SECTIONS.filter(
@@ -305,7 +331,10 @@ export function ParticipantEditSheet({
                           </FormControl>
                           <SelectContent>
                             <SelectItem value={NONE}>— Без категория —</SelectItem>
-                            {(categories.data ?? []).map((c) => (
+                            {mainCategoryChoices(
+                              categories.data ?? [],
+                              full?.registration.categoryId,
+                            ).map((c) => (
                               <SelectItem key={c.id} value={c.id}>
                                 {c.name}
                               </SelectItem>
@@ -533,6 +562,12 @@ export function ParticipantEditSheet({
           </Button>
         </SheetFooter>
       </SheetContent>
+      <MainCategoryChangeDialog
+        issues={pendingChange?.issues ?? null}
+        pending={update.isPending}
+        onCancel={() => setPendingChange(null)}
+        onConfirm={(ids) => pendingChange && save(pendingChange.values, ids)}
+      />
     </Sheet>
   );
 }

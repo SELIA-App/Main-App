@@ -28,6 +28,10 @@ export const ACTION_LABELS: Record<string, string> = {
     "Замяна на участник",
   "PUT /events/:eventId/participants/:registrationId/completion":
     "Довършване на регистрация",
+  "POST /events/:eventId/participants/:registrationId/participations":
+    "Добавяне на участие в категория",
+  "DELETE /events/:eventId/participants/:registrationId/participations/:participationId":
+    "Премахване на участие в категория",
   "POST /events/:eventId/participants/:registrationId/badge":
     "Издаване на бадж",
   "POST /events/:eventId/participants/:registrationId/boarding":
