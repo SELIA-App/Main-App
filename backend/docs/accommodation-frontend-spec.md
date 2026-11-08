@@ -182,55 +182,68 @@ desk and a queue.
 
 ---
 
-## 2. Bus — `Качване в автобуса` and `В автобуса`
+## 2. Bus — `Качване в автобус`
 
-**Screenshots 3–6.** Two screens on the same population.
+One screen. The former `В автобуса` screen is merged into it; `/in-bus` redirects
+here.
 
-**Scope:** `manage:boarding` (+ `manage:accommodation` or
-`manage:accommodation:rooms` if the same account also records payments — see
-below).
-
-> ⚠️ **Open question ([Q14](./accommodation-phase0.md)):** what actually
-> distinguishes the two screens is not settled. My reading: *Качване* is the
-> marking screen for a departing coach (boarding status, read-only elsewhere), and
-> *В автобуса* is the manifest of who is aboard, where the conductor also settles
-> payment. Both are buildable from the same endpoint under that reading, but
-> confirm before finalising the navigation.
+**Scope:** `logistics:admin` for every coach, `logistics:boarding` for the coach
+the caller escorts. An escort does not get the coach filter.
 
 ### Consumes
 
 `GET /events/:eventId/accommodation/participants`, filtered client-side to
-`bus !== null` (and to one coach when a coach is selected).
+`bus !== null` (and to one coach when a coach is selected), grouped by
+`travelGroup`, leaders first and „Няма да дойде“ last within a group. Each group's
+heading counts boarded, paid and not coming.
 
-**Качване в автобус** — columns: boarding badge (`logistics.boardedAt ? "Качил се"
-: "Не се е качил"`), `registration.code`, name, `school.name`,
-`school.settlement`, `participant.phone`, `guardian`. KPI chips:
-`качили се` = `totals.boarded`; `не са се качили` = rows on a coach without
-`boardedAt`.
+**Table** (wider screens) — columns: `Статус` (boarding toggle), `Плащане транспорт`
+(editable, `payment.transportOnBusStatus`), `Заявено плащане` (read-only, below),
+`ID` (`registration.code`), `Имена` (with the coach, the staff note and
+„Недовършена регистрация“), `Клас`, `Телефон`, `Обаждане`
+(`logistics.logisticsCallStatus`), `Действия`. School, city, group and guardian
+are in the participant card (`Детайли`).
 
-**В автобуса** — same rows plus an editable payment dropdown
-(`payment.transportStatus`), a ✓/✗ per name (`logistics.boardedAt !== null`), and
-`hotel.name`.
+**Phone** — one card per passenger with the same data, `Заявено плащане` right
+above the payment dropdown.
 
-Filters: coach (`bus.id`), boarding state, payment state, free text.
+`Заявено плащане` is what the participant answered at registration for the
+transport only: `registration.payment.all` when given as one answer, otherwise
+`registration.payment.transport`, never the accommodation answer. It shows who
+pays and, when answered, how (`declaredTransportPayment`).
+
+KPI chips, counted over the rows shown and without those marked „Няма да дойде“:
+`качили се`, `не са се качили`, `платили транспорт`, `неплатили`. `няма да дойдат`
+is a chip of its own.
+
+Filters: coach (`bus.id`), boarding state (including „Няма да дойдат“), payment
+state, free text.
+
+While open, the page polls `GET /events/:eventId/boarding/changes` every 10 s (see
+"Live changes on the desks" in `architecture.md`).
 
 ### Triggers
 
 | Action | Call |
 |---|---|
 | Mark aboard / correct a mis-scan | `POST /events/:eventId/participants/:registrationId/boarding` `{ boarded }` |
-| Set transport payment | `PATCH /events/:eventId/participants/:registrationId/payment` `{ transportStatus }` |
+| Logistics' own call status | `PATCH /events/:eventId/participants/:registrationId/logistics-call-status` `{ callStatus }` |
+| „Няма да дойде“ / undo it | `POST /events/:eventId/participants/:registrationId/not-coming` `{ notComing: true }` or `{ notComing: false, board }` |
+| Set transport paid on the bus | `PATCH /events/:eventId/participants/:registrationId/payment` `{ transportOnBusStatus }` |
+| Substitute a student on the coach | `POST /events/:eventId/participants/:registrationId/substitute` (`at: "coach"`) |
+| Complete a registration | `GET\|PUT /events/:eventId/participants/:registrationId/completion` |
 
 `boarding` only touches the boarding stamp — it cannot clobber an arrival recorded
 at the desk, and vice versa. Send only the payment field you own: omitting
-`accommodationStatus` leaves the hotel desk's value alone; sending `null` clears.
+`accommodationStatus` and `transportAdvanceStatus` leaves the desks' values alone;
+sending `null` clears. While someone is marked „Няма да дойде“, boarding, the call
+and the payment are locked until the mark is undone; only substitution stays.
 
 **Not available to this role:** marking arrivals, editing rooms, running
 placement. The API returns 403 — don't render the affordance.
 
-`Експорт на транспорт` (screenshot 3) has **no endpoint**. Do it client-side from
-the cached rows (CSV, as the scoring module's results export does), or request a
-server export.
+`Експорт на транспорт` is a client-side CSV of the rows shown, on wider screens
+only.
 
 ---
 
@@ -421,11 +434,9 @@ Carried from Phase 0, each one visible in a screenshot:
 | # | Gap | Blocks |
 |---|---|---|
 | **Driver role** | `participationRole` has no `driver`, but the hotel group card shows `Шофьор на групата`. Needs a registration-module enum change or an accepted loss of the label. | The group card (3b) |
-| **Q14** | What separates `Качване в автобуса` from `В автобуса`. | Bus navigation (2) |
 | **Badge printing** | Decided *what* a badge carries and that issuance is persisted; no rendering/print endpoint exists. | The desk (1) |
 | **Q22** | Rooming requests are free-text notes, not modelled. | Room manager (3c) |
 | **Q3** | Whether rooms should ever be gender-separated automatically. Would need a bulk `gender` read from Logto. | Nothing yet — rooms are manual |
-| **Transport export** | `Експорт на транспорт` has no endpoint. | Bus nav (2) — client-side CSV is fine |
 | **Hotel-account capabilities** | The legacy hotel account moved groups between hotels and edited payments. Under the new scopes it can edit payments but **not** move groups. | The swap icon (3b) |
 
 Two conventions worth keeping as this gets built: patch cached rows from mutation
