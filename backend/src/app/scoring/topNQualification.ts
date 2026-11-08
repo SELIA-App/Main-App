@@ -7,7 +7,9 @@ import type {
   RegistrationRepository,
   ScoreRepository,
 } from "../../core";
+import { mainParticipation } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
+import { isActive } from "./scoringUnit";
 
 export interface TopNQualificationDependencies {
   eventRepository: EventRepository;
@@ -99,10 +101,11 @@ export async function getTopNQualification(
     await deps.registrationRepository.listByEvent(scope.eventId)
   ).filter(
     (registration) =>
-      registration.turnedInAt !== null &&
-      registration.categoryId === scope.categoryId &&
+      isActive(registration) &&
+      mainParticipation(registration).turnedInAt !== null &&
+      mainParticipation(registration).categoryId === scope.categoryId &&
       (qualificationSubcategoryId === null ||
-        registration.subcategoryId === qualificationSubcategoryId),
+        mainParticipation(registration).subcategoryId === qualificationSubcategoryId),
   );
   const registrationIds = registrations.map((registration) => registration.id);
   const scores =

@@ -13,6 +13,7 @@ import {
   type Score,
   type ScoreRepository,
   type ScoreSubmitItem,
+  mainParticipation,
 } from "../../core";
 import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
 import { splitByPhaseLock } from "./phaseLock";
@@ -152,33 +153,33 @@ async function resolveScope(
   registration: Registration,
   deps: Deps,
 ): Promise<Scope> {
-  if (!registration.categoryId) {
+  const { categoryId, subcategoryId } = mainParticipation(registration);
+  if (!categoryId) {
     throw new RegistrationNotScorableError();
   }
   const all = (
     await deps.criterionRepository.listByEventCategory(
-      registration.eventId, registration.categoryId 
+      registration.eventId,
+      categoryId,
     )
   ).filter((c) => !c.isAutomatic);
 
   let juryCriteria = all.filter((c) => c.subcategoryId === null);
-  if (registration.subcategoryId) {
-    const sub = all.filter(
-      (c) => c.subcategoryId === registration.subcategoryId,
-    );
+  if (subcategoryId) {
+    const sub = all.filter((c) => c.subcategoryId === subcategoryId);
     if (sub.length > 0) juryCriteria = sub;
   }
 
   const scoped = await deps.eventScoringConfigRepository.findScope(
     registration.eventId,
-    registration.categoryId,
-    registration.subcategoryId ?? null,
+    categoryId,
+    subcategoryId ?? null,
   );
   const fallback =
-    !scoped && registration.subcategoryId
+    !scoped && subcategoryId
       ? await deps.eventScoringConfigRepository.findScope(
           registration.eventId,
-          registration.categoryId,
+          categoryId,
           null,
         )
       : null;
@@ -201,9 +202,9 @@ async function loadScorable(
   if (!registration) throw new RegistrationNotFoundError();
   // In a group category the group is the unit, and has no subcategory of its own.
   const unit = await scoringUnitOf(registration, deps);
-  if (registration.turnedInAt === null) throw new WorkNotTurnedInError();
+  if (mainParticipation(registration).turnedInAt === null) throw new WorkNotTurnedInError();
   const subcategoryIds = new Set(
-    unit.members.map((member) => member.subcategoryId ?? null),
+    unit.members.map((member) => mainParticipation(member).subcategoryId ?? null),
   );
 
   const assignments = await deps.juryAssignmentRepository.listByJury(
@@ -213,21 +214,25 @@ async function loadScorable(
   // A juror of one subcategory scores the groups with a member in it.
   const matchingAssignments = assignments.filter(
     (a) =>
-      a.categoryId === registration.categoryId &&
+      a.categoryId === mainParticipation(registration).categoryId &&
       (a.subcategoryId === null || subcategoryIds.has(a.subcategoryId)),
   );
   if (matchingAssignments.length === 0) throw new ScoringAccessError();
 
+  const main = mainParticipation(registration);
+  // A group has no subcategory of its own: score it against the category's.
   const scope = await resolveScope(
-    unit.isGroup ? { ...registration, subcategoryId: null } : registration,
+    unit.isGroup
+      ? { ...registration, participations: [{ ...main, subcategoryId: null }] }
+      : registration,
     deps,
   );
-  if (!registration.categoryId) throw new RegistrationNotScorableError();
+  if (!main.categoryId) throw new RegistrationNotScorableError();
   const qualification = await getTopNQualification(
     {
       eventId: registration.eventId,
-      categoryId: registration.categoryId,
-      subcategoryId: unit.isGroup ? null : (registration.subcategoryId ?? null),
+      categoryId: main.categoryId,
+      subcategoryId: unit.isGroup ? null : (main.subcategoryId ?? null),
     },
     deps,
   );

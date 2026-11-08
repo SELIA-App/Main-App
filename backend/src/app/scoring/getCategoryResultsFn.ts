@@ -15,9 +15,11 @@ import {
   type Score,
   type ScoreRepository,
   type SubcategoryRepository,
+  mainParticipation,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { ScoringAccessError } from "./juryScoringFns";
+import { isActive } from "./scoringUnit";
 import {
   getTopNQualification,
   groupOfRegistrations,
@@ -101,9 +103,10 @@ async function computeScopeResults(
     await deps.registrationRepository.listByEvent(eventId)
   ).filter(
     (r) =>
-      r.turnedInAt !== null &&
-      r.categoryId === categoryId &&
-      (subcategoryId ? r.subcategoryId === subcategoryId : true),
+      isActive(r) &&
+      mainParticipation(r).turnedInAt !== null &&
+      mainParticipation(r).categoryId === categoryId &&
+      (subcategoryId ? mainParticipation(r).subcategoryId === subcategoryId : true),
   );
   const registrationIds = registrations.map((r) => r.id);
 
@@ -146,7 +149,7 @@ async function computeScopeResults(
           id: group.id,
           name: group.name,
           registrationIds: registrations
-            .filter((r) => r.participantGroupId === group.id)
+            .filter((r) => mainParticipation(r).participantGroupId === group.id)
             .map((r) => r.id),
         }))
         .filter((group) => group.registrationIds.length > 0)

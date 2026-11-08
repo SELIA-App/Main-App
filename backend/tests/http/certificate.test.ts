@@ -4,26 +4,39 @@ import type { ServerDependencies } from "../../src/bootstrap/create-server-depen
 import type { Registration } from "../../src/core";
 import { certificateRoutes } from "../../src/http/routes/certificate-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
 
-const registration = {
+const registration = withMainParticipation({
   id: REGISTRATION_ID,
   status: "confirmed",
   certificateWritten: false,
   handwrittenCertificate: false,
-} as Registration;
+}) as unknown as Registration;
 
 function createTestApp(scopes: string[], status = "confirmed") {
+  /** Writes of the main participation's certificate flag. */
   const updates: Record<string, unknown>[] = [];
+  /** Writes of the registration's own handwritten flag. */
+  const registrationUpdates: Record<string, unknown>[] = [];
   const dependencies = {
     registrationRepository: {
       get: async (id: string) =>
         id === REGISTRATION_ID ? { ...registration, status } : null,
       update: async (_id: string, input: Record<string, unknown>) => {
-        updates.push(input);
+        registrationUpdates.push(input);
         return { ...registration, ...input };
       },
+    },
+    participationRepository: {
+      updateMain: async (_registrationId: string, input: Record<string, unknown>) => {
+        updates.push(input);
+        return null;
+      },
+    },
+    unitOfWork: {
+      run: (work: (scope: unknown) => Promise<unknown>) => work(dependencies),
     },
   } as unknown as ServerDependencies;
 

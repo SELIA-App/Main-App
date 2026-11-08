@@ -1,11 +1,13 @@
 import {
   DomainError,
   isAtLeastAge,
+  mainParticipation,
   mayTravelStandalone,
   profileGender,
   type Category,
   type CategoryRepository,
   type ParticipantDirectory,
+  type ParticipationRepository,
   type PatchParticipantProfileFields,
   type Registration,
   type RegistrationCompletion,
@@ -36,6 +38,8 @@ export interface ResolvedCompletion {
   /** Only the fields the profile had none of. */
   profile: PatchParticipantProfileFields;
   registration: Partial<RegistrationData>;
+  /** What goes to the registration's main participation. */
+  participation: { categoryId: string; subcategoryId: string };
 }
 
 /**
@@ -107,9 +111,8 @@ export function resolveCompletion(
       ...(profile.birthdate ? {} : { birthdate }),
       ...(profileGender(profile.gender) ? {} : { gender }),
     },
+    participation: { categoryId: category.id, subcategoryId: brackets[0]!.id },
     registration: {
-      categoryId: category.id,
-      subcategoryId: brackets[0]!.id,
       grade: completion.grade,
       tshirtSize: completion.tshirtSize,
       tshirtGender: completion.tshirtGender,
@@ -150,6 +153,7 @@ export async function writeCompletedProfile(
 
 type CompletionDependencies = {
   registrationRepository: Pick<RegistrationRepository, "get" | "update">;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
   categoryRepository: Pick<CategoryRepository, "get">;
   subcategoryRepository: Pick<SubcategoryRepository, "listByCategory">;
   participantDirectory: Pick<
@@ -206,7 +210,7 @@ export async function getRegistrationCompletionFn(
       gender: profileGender(profile?.gender),
     },
     registration: {
-      categoryId: registration.categoryId,
+      categoryId: mainParticipation(registration).categoryId,
       grade: registration.grade,
       tshirtSize: registration.tshirtSize,
       tshirtGender: registration.tshirtGender,
@@ -221,20 +225,32 @@ export async function getRegistrationCompletionFn(
   };
 }
 
+/** A completion that passed validation and whose profile fields are written. */
+export interface PreparedCompletion {
+  registrationId: string;
+  resolved: ResolvedCompletion;
+}
+
 /**
- * Completes a student's registration (an Incomplete registration, ADR 0011):
- * the profile fields it had none of go to Logto, the rest to the
- * registration.
+ * Validates a completion and writes the profile fields it filled in to the
+ * participant directory. External and outside any transaction; the database
+ * writes follow in {@link applyCompletionFn}.
  */
-export async function completeRegistrationFn(
+export async function prepareCompletionFn(
   payload: {
     eventId: string;
     registrationId: string;
     completion: RegistrationCompletion;
     now?: Date;
   },
-  dependencies: CompletionDependencies,
-): Promise<Registration> {
+  dependencies: Pick<
+    CompletionDependencies,
+    | "registrationRepository"
+    | "categoryRepository"
+    | "subcategoryRepository"
+    | "participantDirectory"
+  >,
+): Promise<PreparedCompletion> {
   const registration = await activeStudent(
     payload,
     dependencies.registrationRepository,
@@ -259,9 +275,28 @@ export async function completeRegistrationFn(
     resolved.profile,
     dependencies.participantDirectory,
   );
+  return { registrationId: registration.id, resolved };
+}
+
+/**
+ * Writes a prepared completion to the database: the category and bracket go
+ * to the main participation, the rest to the registration. Run it in a unit
+ * of work so the two commit together.
+ */
+export async function applyCompletionFn(
+  prepared: PreparedCompletion,
+  dependencies: Pick<
+    CompletionDependencies,
+    "registrationRepository" | "participationRepository"
+  >,
+): Promise<Registration> {
+  await dependencies.participationRepository.updateMain(
+    prepared.registrationId,
+    prepared.resolved.participation,
+  );
   const updated = await dependencies.registrationRepository.update(
-    registration.id,
-    resolved.registration,
+    prepared.registrationId,
+    prepared.resolved.registration,
   );
   if (!updated) throw new LogisticsRegistrationNotFoundError();
   return updated;

@@ -17,6 +17,7 @@ import {
 import { requestContextMiddleware } from "../../src/http/middleware/request-context-middleware";
 import { eventStatisticsRoutes } from "../../src/http/routes/event-statistics-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const noopLogger: LoggerService = {
   debug: () => {},
@@ -87,7 +88,7 @@ function dependencies(
   const registrations = Array.from(
     { length: options.registrationCount ?? 1 },
     (_, index) =>
-      ({
+      withMainParticipation({
         id: `registration-${index}`,
         code: `code-${index}`,
         logtoSubject: `subject-${index}`,
@@ -99,7 +100,7 @@ function dependencies(
         schoolId: null,
         settlement: "София",
         status: statuses[index % statuses.length]!,
-      }) as Registration,
+      }) as unknown as Registration,
   );
 
   return {
@@ -224,7 +225,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
       status: Registration["status"],
       createdAt: string,
     ) =>
-      ({
+      withMainParticipation({
         id,
         code: `code-${id}`,
         logtoSubject: "subject-repeat",
@@ -237,7 +238,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         settlement: "София",
         status,
         createdAt: new Date(createdAt),
-      }) as Registration;
+      }) as unknown as Registration;
     const registrations = [
       registration("first", "cancelled_by_participant", "2026-01-01T10:00:00Z"),
       registration("latest", "confirmed", "2026-01-03T10:00:00Z"),
@@ -291,7 +292,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
         settlement: "Варна",
         status: "confirmed",
       },
-    ];
+    ].map((registration) => withMainParticipation(registration));
     deps.registrationRepository.listByEvent = async () =>
       registrations as any;
 

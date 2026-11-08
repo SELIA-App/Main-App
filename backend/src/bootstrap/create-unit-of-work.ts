@@ -23,6 +23,7 @@ export function createUnitOfWork(
       categoryRepository: repositoryHost.getCategoryRepository(tx),
       subcategoryRepository: repositoryHost.getSubcategoryRepository(tx),
       registrationRepository: repositoryHost.getRegistrationRepository(tx),
+      participationRepository: repositoryHost.getParticipationRepository(tx),
       participantRepository: repositoryHost.getParticipantRepository(tx),
       schoolRepository: repositoryHost.getSchoolRepository(tx),
       scoreRepository: repositoryHost.getScoreRepository(tx),

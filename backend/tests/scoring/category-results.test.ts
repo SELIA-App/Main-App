@@ -5,6 +5,7 @@ import {
   SubcategoryNotFoundError,
 } from "../../src/app/scoring/getCategoryResultsFn";
 import { ScoringAccessError } from "../../src/app/scoring/juryScoringFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   CategoryRepository,
   Criterion,
@@ -30,6 +31,7 @@ const reg = (
   categoryId: string,
   subcategoryId: string | null,
   turnedInAt: Date | null = new Date("2026-01-01T00:00:00Z"),
+  status = "confirmed",
 ) =>
   ({
     id,
@@ -37,6 +39,7 @@ const reg = (
     categoryId,
     subcategoryId,
     turnedInAt,
+    status,
   }) as unknown as Registration;
 
 const crit = (
@@ -91,7 +94,7 @@ function makeDeps(opts: {
         (opts.assignments ?? []).filter((a) => a.jurySubject === jurySubject),
     } as unknown as JuryAssignmentRepository,
     registrationRepository: {
-      listByEvent: async () => opts.registrations,
+      listByEvent: async () => opts.registrations.map(withMainParticipation),
     } as unknown as RegistrationRepository,
     categoryRepository: {
       get: async () => (opts.isGroup ? { isGroup: true } : null),
@@ -205,6 +208,60 @@ describe("category results", () => {
       "turned-in",
     ]);
     expect(registrations.map((r) => r.id)).toEqual(["turned-in"]);
+  });
+
+  test("a cancelled or substituted registration that turned in is not ranked", async () => {
+    const deps = makeDeps({
+      registrations: [
+        reg("active", "cat", null),
+        reg("cancelled", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_admin"),
+        reg("left", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_participant"),
+      ],
+      criteria: [crit("cc1", null)],
+      scores: [
+        score("active", "cc1", "j1", 5),
+        score("cancelled", "cc1", "j1", 10),
+        score("left", "cc1", "j1", 9),
+      ],
+    });
+
+    const { results, registrations } = await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat" },
+      deps,
+    );
+
+    expect(results.participants.map((p) => p.registrationId)).toEqual(["active"]);
+    expect(registrations.map((r) => r.id)).toEqual(["active"]);
+  });
+
+  test("a cancelled registration is not counted for Top-N", async () => {
+    const phases = [
+      { id: "p1", order: 1, topNOnly: false },
+      { id: "p2", order: 2, topNOnly: true },
+    ] as unknown as Phase[];
+    const deps = makeDeps({
+      registrations: [
+        reg("r1", "cat", null),
+        reg("gone", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_admin"),
+        reg("r2", "cat", null),
+      ],
+      criteria: [crit("base", null, "p1"), crit("final", null, "p2")],
+      scores: [
+        score("gone", "base", "j1", 10),
+        score("r1", "base", "j1", 9),
+        score("r2", "base", "j1", 8),
+      ],
+      currentPhaseId: "p2",
+      phases,
+      topN: 2,
+    });
+
+    const { results } = await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat" },
+      deps,
+    );
+
+    expect(results.topNRegistrationIds).toEqual(["r1", "r2"]);
   });
 
   test("freezes Top-N membership before the current Top-N phase", async () => {

@@ -1,12 +1,18 @@
 import type {
   ParticipantLogisticsRepository,
   ParticipantRegistration,
+  ParticipationRepository,
   Registration,
   RegistrationRepository,
   TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
-import { DomainError, registrationFormSchema } from "../../core";
+import {
+  DomainError,
+  registrationFormSchema,
+  splitMainParticipationFields,
+  toRegistrationResponse,
+} from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
 
 export class InvalidRegistrationUpdateError extends DomainError {
@@ -88,7 +94,10 @@ export async function withAttendedFn(
     await dependencies.participantLogisticsRepository.findByRegistration(
       registration.id,
     );
-  return { ...registration, attended: logistics?.arrivedAt != null };
+  return {
+    ...toRegistrationResponse(registration),
+    attended: logistics?.arrivedAt != null,
+  };
 }
 
 /** The caller's own registrations across all events (active or cancelled by admin). */
@@ -117,6 +126,7 @@ export async function updateMyRegistrationFn(
   payload: { subject: string; eventId: string; input: UpdateMyRegistration },
   dependencies: Dependencies & {
     transportOptionGroupRepository: TransportOptionGroupRepository;
+    participationRepository: Pick<ParticipationRepository, "updateMain">;
   },
 ): Promise<Registration | null> {
   const existing =
@@ -130,9 +140,20 @@ export async function updateMyRegistrationFn(
     payload.input,
     dependencies,
   );
-  const result = registrationFormSchema.safeParse({ ...existing, ...input });
+  // Judged flat, as the form is: the category and bracket come from the main participation.
+  const result = registrationFormSchema.safeParse({
+    ...toRegistrationResponse(existing),
+    ...input,
+  });
   if (!result.success) {
     throw new InvalidRegistrationUpdateError(result.error.issues);
   }
-  return dependencies.registrationRepository.update(existing.id, input);
+  const { registration, participation } = splitMainParticipationFields(input);
+  if (Object.keys(participation).length > 0) {
+    await dependencies.participationRepository.updateMain(
+      existing.id,
+      participation,
+    );
+  }
+  return dependencies.registrationRepository.update(existing.id, registration);
 }

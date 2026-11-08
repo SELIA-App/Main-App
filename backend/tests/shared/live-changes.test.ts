@@ -10,12 +10,22 @@ import {
   assignTravelGroupFn,
   setTravelGroupNoteFn,
 } from "../../src/app/accommodation/travelGroupFns";
+import { withMainParticipation } from "../support/participations";
 import { makeAccommodationDeps, registration as fullRegistration } from "../accommodation/fakes";
 
 const EVENT = "event-1";
 const at = (s: number) => new Date(Date.UTC(2026, 10, 4, 10, 0, s));
 const registration = (id: string, updatedAt: Date, extra: object = {}) =>
-  ({ id, status: "confirmed", turnedInAt: null, payment: null, updatedAt, ...extra }) as never;
+  withMainParticipation({
+    id,
+    status: "confirmed",
+    turnedInAt: null,
+    payment: null,
+    updatedAt,
+    ...extra,
+  }) as never;
+const noPayments = { participantPaymentRepository: { listByEvent: async () => [] } };
+const noAssignments = { busAssignmentRepository: { listByEvent: async () => [] } };
 const noTravelGroups = {
   travelGroupRepository: { listByEvent: async () => [] },
   travelGroupOverrideRepository: { listByRegistrations: async () => [] },
@@ -36,6 +46,8 @@ describe("listTurnInChangesFn", () => {
           { registrationId: "r2", arrivedAt: null, willAttend: false, updatedAt: at(1) },
         ] as never,
     },
+    ...noPayments,
+    ...noAssignments,
   };
 
   test("every registration without `since`, the cursor being now", async () => {
@@ -140,6 +152,8 @@ describe("listCertificateChangesFn", () => {
       listByEvent: async () =>
         [{ registrationId: "r1", arrivedAt: at(31), updatedAt: at(31) }] as never,
     },
+    ...noPayments,
+    ...noAssignments,
   };
 
   test("a new flag or a new arrival counts", async () => {
@@ -170,6 +184,7 @@ describe("listRegistryChangesFn", () => {
           },
         ] as never,
     },
+    ...noPayments,
     busAssignmentRepository: {
       listByEvent: async () =>
         [

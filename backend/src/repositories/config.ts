@@ -12,6 +12,8 @@ export enum DatabaseTable {
   EVENT_SCORING_CONFIGS = "event_scoring_configs",
   JURY_ASSIGNMENTS = "jury_assignments",
   PARTICIPANT_GROUPS = "participant_groups",
+  PARTICIPATIONS = "participations",
+  CATEGORY_LABELS = "category_labels",
   // Accommodation & logistics
   HOTELS = "hotels",
   EVENT_HOTELS = "event_hotels",

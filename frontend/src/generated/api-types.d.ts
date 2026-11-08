@@ -154,6 +154,31 @@ declare const createSchoolInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
+/**
+ * One registration's taking part in one category. A registration always has
+ * exactly one main participation (`isMain`), possibly without a category (a
+ * non-student, or a substitute before completion). What belongs to the
+ * participant's work — category, grade bracket, scoring group, turn-in and the
+ * certificate flag — lives here, not on the registration.
+ */
+declare const participationSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    registrationId: z.ZodUUID;
+    isMain: z.ZodBoolean;
+    categoryId: z.ZodNullable<z.ZodUUID>;
+    subcategoryId: z.ZodNullable<z.ZodUUID>;
+    participantGroupId: z.ZodNullable<z.ZodUUID>;
+    categoryLabelId: z.ZodNullable<z.ZodUUID>;
+    turnedInAt: z.ZodNullable<z.ZodDate>;
+    turnedInBySubject: z.ZodNullable<z.ZodString>;
+    certificateWritten: z.ZodBoolean;
+}, z.core.$strip>;
+type Participation = z.infer<typeof participationSchema>;
+/** The fields of a participation a use case may set (everything else is stamped by the repository). */
+type ParticipationFields = Partial<Pick<Participation, "categoryId" | "subcategoryId" | "participantGroupId" | "categoryLabelId" | "turnedInAt" | "turnedInBySubject" | "certificateWritten">>;
+
 declare const participationRoleSchema: z.ZodEnum<{
     student: "student";
     teacher: "teacher";
@@ -163,10 +188,17 @@ declare const participationRoleSchema: z.ZodEnum<{
     driver: "driver";
 }>;
 type ParticipationRole = z.infer<typeof participationRoleSchema>;
+/** The registration's own data: everything except what moved to its participations. */
 declare const registrationDataSchema: z.ZodObject<{
-    code: z.ZodString;
-    logtoSubject: z.ZodString;
+    status: z.ZodEnum<{
+        confirmed: "confirmed";
+        waitlisted: "waitlisted";
+        cancelled_by_participant: "cancelled_by_participant";
+        cancelled_by_admin: "cancelled_by_admin";
+    }>;
     eventId: z.ZodUUID;
+    region: z.ZodNullable<z.ZodString>;
+    settlement: z.ZodNullable<z.ZodString>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -175,13 +207,10 @@ declare const registrationDataSchema: z.ZodObject<{
         chaperone: "chaperone";
         driver: "driver";
     }>;
-    categoryId: z.ZodNullable<z.ZodUUID>;
-    subcategoryId: z.ZodNullable<z.ZodUUID>;
+    code: z.ZodString;
+    logtoSubject: z.ZodString;
     grade: z.ZodNullable<z.ZodNumber>;
     schoolId: z.ZodNullable<z.ZodUUID>;
-    participantGroupId: z.ZodNullable<z.ZodUUID>;
-    region: z.ZodNullable<z.ZodString>;
-    settlement: z.ZodNullable<z.ZodString>;
     diet: z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -282,27 +311,29 @@ declare const registrationDataSchema: z.ZodObject<{
             }, z.core.$strip>>>;
         }, z.core.$strip>>>;
     }, z.core.$strip>>;
-    certificateWritten: z.ZodBoolean;
     handwrittenCertificate: z.ZodBoolean;
-    turnedInAt: z.ZodNullable<z.ZodDate>;
-    status: z.ZodEnum<{
-        confirmed: "confirmed";
-        waitlisted: "waitlisted";
-        cancelled_by_participant: "cancelled_by_participant";
-        cancelled_by_admin: "cancelled_by_admin";
-    }>;
     cancellationReason: z.ZodNullable<z.ZodString>;
     cancelledAt: z.ZodNullable<z.ZodDate>;
     cancelledBySubject: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 type RegistrationData = z.infer<typeof registrationDataSchema>;
+/**
+ * A registration with its participations, the main one first (index 0; use
+ * `mainParticipation`). Every registration read returns them loaded.
+ */
 declare const registrationSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
     updatedAt: z.ZodDate;
-    code: z.ZodString;
-    logtoSubject: z.ZodString;
+    status: z.ZodEnum<{
+        confirmed: "confirmed";
+        waitlisted: "waitlisted";
+        cancelled_by_participant: "cancelled_by_participant";
+        cancelled_by_admin: "cancelled_by_admin";
+    }>;
     eventId: z.ZodUUID;
+    region: z.ZodNullable<z.ZodString>;
+    settlement: z.ZodNullable<z.ZodString>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -311,13 +342,10 @@ declare const registrationSchema: z.ZodObject<{
         chaperone: "chaperone";
         driver: "driver";
     }>;
-    categoryId: z.ZodNullable<z.ZodUUID>;
-    subcategoryId: z.ZodNullable<z.ZodUUID>;
+    code: z.ZodString;
+    logtoSubject: z.ZodString;
     grade: z.ZodNullable<z.ZodNumber>;
     schoolId: z.ZodNullable<z.ZodUUID>;
-    participantGroupId: z.ZodNullable<z.ZodUUID>;
-    region: z.ZodNullable<z.ZodString>;
-    settlement: z.ZodNullable<z.ZodString>;
     diet: z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -418,21 +446,33 @@ declare const registrationSchema: z.ZodObject<{
             }, z.core.$strip>>>;
         }, z.core.$strip>>>;
     }, z.core.$strip>>;
-    certificateWritten: z.ZodBoolean;
     handwrittenCertificate: z.ZodBoolean;
-    turnedInAt: z.ZodNullable<z.ZodDate>;
-    status: z.ZodEnum<{
-        confirmed: "confirmed";
-        waitlisted: "waitlisted";
-        cancelled_by_participant: "cancelled_by_participant";
-        cancelled_by_admin: "cancelled_by_admin";
-    }>;
     cancellationReason: z.ZodNullable<z.ZodString>;
     cancelledAt: z.ZodNullable<z.ZodDate>;
     cancelledBySubject: z.ZodNullable<z.ZodString>;
+    participations: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        createdAt: z.ZodDate;
+        updatedAt: z.ZodDate;
+        registrationId: z.ZodUUID;
+        isMain: z.ZodBoolean;
+        categoryId: z.ZodNullable<z.ZodUUID>;
+        subcategoryId: z.ZodNullable<z.ZodUUID>;
+        participantGroupId: z.ZodNullable<z.ZodUUID>;
+        categoryLabelId: z.ZodNullable<z.ZodUUID>;
+        turnedInAt: z.ZodNullable<z.ZodDate>;
+        turnedInBySubject: z.ZodNullable<z.ZodString>;
+        certificateWritten: z.ZodBoolean;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 type Registration = z.infer<typeof registrationSchema>;
+/**
+ * What creates a registration: its own fields plus the data of its main
+ * participation, which the repository creates in the same transaction.
+ */
 declare const createRegistrationInputSchema: z.ZodObject<{
+    region: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    settlement: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     participationRole: z.ZodEnum<{
         student: "student";
         teacher: "teacher";
@@ -441,12 +481,8 @@ declare const createRegistrationInputSchema: z.ZodObject<{
         chaperone: "chaperone";
         driver: "driver";
     }>;
-    categoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
-    subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     grade: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
     schoolId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
-    region: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    settlement: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     diet: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
         omnivore: "omnivore";
         no_pork: "no_pork";
@@ -550,6 +586,11 @@ declare const createRegistrationInputSchema: z.ZodObject<{
     logtoSubject: z.ZodString;
     eventId: z.ZodUUID;
     code: z.ZodString;
+    mainParticipation: z.ZodObject<{
+        categoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+        subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+        participantGroupId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+    }, z.core.$strip>;
 }, z.core.$strip>;
 type CreateRegistrationInput = z.infer<typeof createRegistrationInputSchema>;
 
@@ -1967,7 +2008,39 @@ interface PhaseRepository extends GenericRepository<Phase, CreatePhaseInput> {
     listByEvent(eventId: string): Promise<Phase[]>;
 }
 
-interface RegistrationRepository extends GenericRepository<Registration, CreateRegistrationInput> {
+interface CreateParticipationInput extends ParticipationFields {
+    registrationId: string;
+    isMain: boolean;
+}
+interface ParticipationRepository extends GenericRepository<Participation, CreateParticipationInput> {
+    /**
+     * The participations of these registrations, each registration's main one
+     * first (then oldest first). Batched, so a whole event is one round trip per
+     * chunk, not one per registration.
+     */
+    listByRegistrationIds(registrationIds: string[]): Promise<Participation[]>;
+    /**
+     * Set fields on a registration's main participation (bumping its
+     * `updatedAt`). Null when the registration has no main participation.
+     */
+    updateMain(registrationId: string, fields: ParticipationFields): Promise<Participation | null>;
+}
+
+/**
+ * Every read returns registrations with their `participations` loaded (main
+ * first), except reads that name `columns`, which stay light. The fields that
+ * live on the main participation (`categoryId`, `subcategoryId`,
+ * `participantGroupId`, `turnedInAt`, `certificateWritten`) are not
+ * registration fields: they cannot be used in constraints or updates here, use
+ * the `ParticipationRepository`.
+ */
+interface RegistrationRepository extends Omit<GenericRepository<Registration, CreateRegistrationInput>, "update"> {
+    /**
+     * Creates the registration and its main participation atomically, inside or
+     * outside a unit of work.
+     */
+    create(data: CreateRegistrationInput): Promise<Registration>;
+    update(id: string, data: Partial<RegistrationData>): Promise<Registration | null>;
     /** Current active registration, or null if the participant has none. */
     findBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
     /** Historical admin cancellation, which permanently blocks re-registration. */
@@ -2168,6 +2241,7 @@ interface TransactionScope {
     categoryRepository: CategoryRepository;
     subcategoryRepository: SubcategoryRepository;
     registrationRepository: RegistrationRepository;
+    participationRepository: ParticipationRepository;
     participantRepository: ParticipantRepository;
     schoolRepository: SchoolRepository;
     scoreRepository: ScoreRepository;
@@ -2239,6 +2313,7 @@ interface RepositoryHost {
     getCategoryRepository(databaseService: DatabaseService): CategoryRepository;
     getSubcategoryRepository(databaseService: DatabaseService): SubcategoryRepository;
     getRegistrationRepository(databaseService: DatabaseService): RegistrationRepository;
+    getParticipationRepository(databaseService: DatabaseService): ParticipationRepository;
     getParticipantRepository(databaseService: DatabaseService): ParticipantRepository;
     getSchoolRepository(databaseService: DatabaseService): SchoolRepository;
     getScoreRepository(databaseService: DatabaseService): ScoreRepository;
@@ -2295,6 +2370,7 @@ interface ServerDependencies {
     categoryRepository: CategoryRepository;
     subcategoryRepository: SubcategoryRepository;
     registrationRepository: RegistrationRepository;
+    participationRepository: ParticipationRepository;
     participantRepository: ParticipantRepository;
     schoolRepository: SchoolRepository;
     scoreRepository: ScoreRepository;

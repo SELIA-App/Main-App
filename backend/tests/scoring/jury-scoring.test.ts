@@ -17,6 +17,7 @@ import {
 } from "../../src/app/scoring/juryScoringFns";
 import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
 import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   CategoryRepository,
   Criterion,
@@ -35,13 +36,13 @@ import type {
   ScoreRepository,
 } from "../../src/core";
 
-const REG = {
+const REG: { id: string; eventId: string; categoryId: string; subcategoryId: string | null; turnedInAt: Date | null } = {
   id: "r1",
   eventId: "e1",
   categoryId: "cat",
   subcategoryId: null,
   turnedInAt: new Date("2026-01-01T00:00:00Z"),
-} as unknown as Registration;
+};
 
 const criteria = [
   {
@@ -80,11 +81,13 @@ function makeDeps(opts: {
   scores?: Score[];
   scoringConfig?: EventScoringConfig;
   currentPhase?: Phase | null;
-  registrations?: Registration[];
+  registrations?: (Registration | typeof REG)[];
   eventWindow?: { startsAt: Date | null; endsAt: Date | null };
 }) {
   const store: Score[] = [...(opts.scores ?? [])];
-  const registrations = opts.registrations ?? [REG];
+  const registrations = (opts.registrations ?? [REG]).map(
+    (r) => withMainParticipation(r as never),
+  );
   let seq = 0;
   const scoreRepository = {
     listByRegistration: async (rid: string) =>

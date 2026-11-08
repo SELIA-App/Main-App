@@ -23,6 +23,7 @@ import {
   type TravelGroupOverrideRepository,
   type TravelGroupRepository,
   type UnitOfWork,
+  mainParticipation,
 } from "../../core";
 import type {
   RegistrationCompletion,
@@ -84,6 +85,16 @@ export class SourceAlreadyArrivedError extends DomainError {
   readonly status = 409 as const;
   constructor(
     message = "Отсъстващият ученик вече е отбелязан като дошъл на регистратурата и не може да бъде заменен. Ако това е грешка, първо сменете статуса му.",
+  ) {
+    super(message);
+  }
+}
+
+/** Someone who has turned in work cannot be replaced until the turn-in is removed. */
+export class SourceTurnedInError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Участникът вече е предал и не може да бъде заменен. Първо махнете предаването.",
   ) {
     super(message);
   }
@@ -275,6 +286,9 @@ export async function substituteParticipantFn(
   ) {
     throw new CancelledOperationalRegistrationError();
   }
+  if (mainParticipation(source).turnedInAt !== null) {
+    throw new SourceTurnedInError();
+  }
   if (source.participationRole !== "student") {
     throw new InvalidSubstitutionError("Могат да се заменят само ученици");
   }
@@ -424,6 +438,9 @@ export async function substituteParticipantFn(
         ) {
           throw new CancelledOperationalRegistrationError();
         }
+        if (mainParticipation(freshSource).turnedInAt !== null) {
+          throw new SourceTurnedInError();
+        }
         if (freshSource.participationRole !== "student") {
           throw new InvalidSubstitutionError("Могат да се заменят само ученици");
         }
@@ -510,8 +527,15 @@ export async function substituteParticipantFn(
           ...freshCompletion?.registration,
         };
 
-        const replacement =
-          await scope.registrationRepository.create(registrationData);
+        // The newcomer's own category and bracket come with a completion;
+        // without one the main participation starts empty (ADR 0011).
+        const replacement = await scope.registrationRepository.create({
+          ...registrationData,
+          mainParticipation: {
+            categoryId: freshCompletion?.participation.categoryId ?? null,
+            subcategoryId: freshCompletion?.participation.subcategoryId ?? null,
+          },
+        });
 
         // Cancel source with snapshot metadata (R1, F6)
         const bus = busId ? await scope.busRepository.get(busId) : null;

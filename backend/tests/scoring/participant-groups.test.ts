@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { listParticipantGroupsFn } from "../../src/app/scoring/participantGroupFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   ParticipantGroup,
   ParticipantGroupRepository,
@@ -14,7 +15,7 @@ describe("listParticipantGroupsFn", () => {
       { id: "r1", participantGroupId: "g1" },
       { id: "r2", participantGroupId: "g1" },
       { id: "r3", participantGroupId: null },
-    ] as Registration[];
+    ].map(withMainParticipation) as unknown as Registration[];
 
     const result = await listParticipantGroupsFn(
       { eventId: "e1", categoryId: "cat" },

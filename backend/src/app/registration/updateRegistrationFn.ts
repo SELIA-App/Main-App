@@ -1,5 +1,6 @@
 import type {
   BusAssignmentRepository,
+  ParticipationRepository,
   Registration,
   RegistrationRepository,
   RoomAssignmentRepository,
@@ -7,7 +8,7 @@ import type {
   SetRegistrationStatus,
   UpdateRegistration,
 } from "../../core";
-import { DomainError } from "../../core";
+import { DomainError, splitMainParticipationFields } from "../../core";
 import { withCheckedTransportOptions } from "./myRegistrationFns";
 
 export class CancelledRegistrationImmutableError extends DomainError {
@@ -25,6 +26,7 @@ interface Payload {
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
   busAssignmentRepository: BusAssignmentRepository;
   roomAssignmentRepository: RoomAssignmentRepository;
@@ -66,7 +68,14 @@ export async function updateRegistrationFn(
       payload.id,
     ]);
   }
-  return dependencies.registrationRepository.update(payload.id, input);
+  const { registration, participation } = splitMainParticipationFields(input);
+  if (Object.keys(participation).length > 0) {
+    await dependencies.participationRepository.updateMain(
+      payload.id,
+      participation,
+    );
+  }
+  return dependencies.registrationRepository.update(payload.id, registration);
 }
 
 interface StatusPayload {

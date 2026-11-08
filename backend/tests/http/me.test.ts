@@ -11,6 +11,7 @@ import { createAuthentication } from "../../src/http/middleware/auth-middleware"
 import { requestContextMiddleware } from "../../src/http/middleware/request-context-middleware";
 import { meRoutes } from "../../src/http/routes/me-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const noopLogger: LoggerService = {
   debug: () => {},
@@ -77,7 +78,7 @@ function createTestApp(
   return app;
 }
 
-const mockRegistration: Registration = {
+const mockRegistration = withMainParticipation({
   id: "e5bf65e2-2a6c-48be-81f1-c423cf445dc2",
   createdAt: new Date("2026-01-01T00:00:00Z"),
   updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -112,7 +113,7 @@ const mockRegistration: Registration = {
   cancellationReason: null,
   cancelledAt: null,
   cancelledBySubject: null,
-};
+}) as unknown as Registration;
 
 describe("GET /me/registrations", () => {
   test("returns 401 when no token is provided", async () => {

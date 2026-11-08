@@ -6,7 +6,8 @@ import type { ServerDependencies } from "../../bootstrap/create-server-dependenc
 import {
   certificateChangesSchema,
   liveChangesQuerySchema,
-  registrationSchema,
+  registrationResponseSchema,
+  toRegistrationResponse,
   setCertificateSchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -69,7 +70,7 @@ export function certificateRoutes(dependencies: ServerDependencies) {
         200: envelope(
           "Updated registration",
           "registration",
-          registrationSchema,
+          registrationResponseSchema,
         ),
         400: errors[400](),
         401: errors[401](),
@@ -81,15 +82,18 @@ export function certificateRoutes(dependencies: ServerDependencies) {
     requireAnyScope("scoring:certificates", "scoring:admin"),
     validateJson(setCertificateSchema, "Невалидни данни за сертификат"),
     async (c) => {
-      const registration = await setRegistrationCertificateFn(
-        c.req.param("id"),
-        c.req.valid("json"),
-        { registrationRepository: dependencies.registrationRepository },
+      // The two flags live on different rows: write them together.
+      const registration = await dependencies.unitOfWork.run((scope) =>
+        setRegistrationCertificateFn(
+          c.req.param("id"),
+          c.req.valid("json"),
+          scope,
+        ),
       );
       if (!registration) {
         return c.json({ message: "Регистрацията не е намерена" }, 404);
       }
-      return c.json({ registration });
+      return c.json({ registration: toRegistrationResponse(registration) });
     },
   );
 }

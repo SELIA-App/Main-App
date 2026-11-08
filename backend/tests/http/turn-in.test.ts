@@ -4,11 +4,12 @@ import type { ServerDependencies } from "../../src/bootstrap/create-server-depen
 import type { Registration } from "../../src/core";
 import { turnInRoutes } from "../../src/http/routes/turn-in-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
 
-const registration = {
+const registration = withMainParticipation({
   id: REGISTRATION_ID,
   eventId: EVENT_ID,
   logtoSubject: "participant-1",
@@ -17,7 +18,7 @@ const registration = {
   turnedInAt: null,
   createdAt: new Date("2026-10-01T10:00:00Z"),
   updatedAt: new Date("2026-10-01T10:00:00Z"),
-} as Registration;
+}) as unknown as Registration;
 
 function createTestApp(scopes: string[]) {
   const updates: Record<string, unknown>[] = [];
@@ -29,17 +30,19 @@ function createTestApp(scopes: string[]) {
     registrationRepository: {
       listByEvent: async () => [
         registration,
-        {
+        withMainParticipation({
           ...registration,
           id: "33333333-3333-4333-8333-333333333333",
           logtoSubject: "cancelled-1",
           status: "cancelled_by_admin",
-        },
+        }) as unknown as Registration,
       ],
       get: async (id: string) => (id === REGISTRATION_ID ? registration : null),
-      update: async (_id: string, input: Record<string, unknown>) => {
+    },
+    participationRepository: {
+      updateMain: async (_registrationId: string, input: Record<string, unknown>) => {
         updates.push(input);
-        return { ...registration, ...input };
+        return null;
       },
     },
     participantLogisticsRepository: {

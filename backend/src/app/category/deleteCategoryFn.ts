@@ -1,7 +1,7 @@
 import {
   DomainError,
   type CategoryRepository,
-  type RegistrationRepository,
+  type ParticipationRepository,
 } from "../../core";
 
 export class CategoryHasRegistrationsError extends DomainError {
@@ -16,17 +16,18 @@ export class CategoryHasRegistrationsError extends DomainError {
 
 interface Dependencies {
   categoryRepository: CategoryRepository;
-  registrationRepository: RegistrationRepository;
+  participationRepository: Pick<ParticipationRepository, "getAll">;
 }
 
 export async function deleteCategoryFn(
   payload: { id: string },
   dependencies: Dependencies,
 ): Promise<void> {
-  const registrations = await dependencies.registrationRepository.getAll({
+  // Cancelled registrations count too: their participations keep the category.
+  const participations = await dependencies.participationRepository.getAll({
     constraints: [{ field: "categoryId", operator: "eq", value: payload.id }],
   });
-  if (registrations.length > 0) {
+  if (participations.length > 0) {
     throw new CategoryHasRegistrationsError();
   }
 

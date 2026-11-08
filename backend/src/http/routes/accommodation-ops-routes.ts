@@ -9,7 +9,8 @@ import {
   substituteParticipantFn,
 } from "../../app/accommodation/substituteParticipantFn";
 import {
-  completeRegistrationFn,
+  applyCompletionFn,
+  prepareCompletionFn,
   getRegistrationCompletionFn,
 } from "../../app/accommodation/registrationCompletionFns";
 import { syncParticipantCodeFn } from "../../app/participant/syncParticipantCodeFn";
@@ -43,7 +44,8 @@ import {
   lookupAccountBodySchema,
   registrationCompletionSchema,
   registrationCompletionViewSchema,
-  registrationSchema,
+  registrationResponseSchema,
+  toRegistrationResponse,
   participantLogisticsSchema,
   participantPaymentSchema,
   setArrivalStatusBodySchema,
@@ -518,7 +520,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             403: errors[403](),
             404: errors[404]("Registration"),
             409: errors[409](
-              "Source already boarded, cancelled or on another coach, or the new account's e-mail or phone is taken",
+              "Source already boarded, cancelled, turned in or on another coach, or the new account's e-mail or phone is taken",
             ),
           },
         }),
@@ -609,7 +611,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             pathParam("registrationId", "Registration id."),
           ],
           responses: {
-            200: envelope("Completed registration", "registration", registrationSchema),
+            200: envelope("Completed registration", "registration", registrationResponseSchema),
             400: errors[400]("Invalid completion, age limit or grade bracket"),
             401: errors[401](),
             403: errors[403](),
@@ -625,11 +627,16 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             registrationId: c.req.param("registrationId"),
           };
           await assertOnEscortedCoach(target, c.get("principal"));
-          const registration = await completeRegistrationFn(
+          // Validation and the profile write are external and stay outside
+          // the transaction; only the two database writes commit together.
+          const prepared = await prepareCompletionFn(
             { ...target, completion: c.req.valid("json") },
             dependencies,
           );
-          return c.json({ registration });
+          const registration = await dependencies.unitOfWork.run((scope) =>
+            applyCompletionFn(prepared, scope),
+          );
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
 
@@ -933,7 +940,13 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
             { subject: result.registration.logtoSubject, code: result.registration.code },
             dependencies,
           );
-          return c.json(result, 201);
+          return c.json(
+            {
+              ...result,
+              registration: toRegistrationResponse(result.registration),
+            },
+            201,
+          );
         },
       )
   );
@@ -958,6 +971,6 @@ const accountLookupSchema = z.union([
 ]);
 
 const staffCreatedParticipantSchema = z.object({
-  registration: registrationSchema,
+  registration: registrationResponseSchema,
   accountCreated: z.boolean(),
 });

@@ -60,7 +60,8 @@ import {
   phaseSchema,
   setCurrentPhaseBodySchema,
   signInCredentialsSchema,
-  registrationSchema,
+  registrationResponseSchema,
+  toRegistrationResponse,
   setCategoryCriteriaBodySchema,
   updateCriterionBodySchema,
   updatePhaseBodySchema,
@@ -823,8 +824,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             {
               participantGroupRepository:
                 dependencies.participantGroupRepository,
-              registrationRepository:
-                dependencies.registrationRepository,
+              participationRepository: dependencies.participationRepository,
               categoryRepository: dependencies.categoryRepository,
             },
           );
@@ -844,7 +844,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Updated registration",
               "registration",
-              registrationSchema,
+              registrationResponseSchema,
             ),
             400: errors[400](),
             ...authErrors,
@@ -874,7 +874,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
-          return c.json({ registration });
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
   );

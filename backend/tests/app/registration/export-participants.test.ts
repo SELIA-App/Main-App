@@ -5,6 +5,7 @@ import {
   exportParticipantsFn,
   type ExportParticipantsDependencies,
 } from "../../../src/app/registration/exportParticipantsFn";
+import { withMainParticipation } from "../../support/participations";
 import type { Registration } from "../../../src/core";
 
 const mockEvent = {
@@ -21,7 +22,7 @@ const mockEvent = {
   updatedAt: new Date(),
 };
 
-const mockRegistrations: Registration[] = [
+const mockRegistrations = ([
   {
     id: "r1",
     code: "10001",
@@ -94,7 +95,7 @@ const mockRegistrations: Registration[] = [
     createdAt: new Date("2026-09-02T11:00:00Z"),
     updatedAt: new Date("2026-09-02T11:00:00Z"),
   },
-];
+] as const).map((r) => withMainParticipation(r as never)) as unknown as Registration[];
 
 const mockSchools = new Map([
   [

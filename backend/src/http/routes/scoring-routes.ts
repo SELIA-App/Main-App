@@ -21,7 +21,8 @@ import {
   liveChangesQuerySchema,
   type Principal,
   principalHasScopes,
-  registrationSchema,
+  registrationResponseSchema,
+  toRegistrationResponse,
   scoreSchema,
   scoreSubmitSchema,
 } from "../../core";
@@ -229,7 +230,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         security: bearer,
         parameters: [pathParam("registrationId", "Registration id.")],
         responses: {
-          200: envelope("Updated registration", "registration", registrationSchema),
+          200: envelope("Updated registration", "registration", registrationResponseSchema),
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
@@ -260,7 +261,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         } else {
           c.set("auditSkip", true);
         }
-        return c.json({ registration });
+        return c.json({ registration: toRegistrationResponse(registration) });
       },
     )
 

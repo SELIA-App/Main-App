@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { makeAccommodationDeps, registration } from "../../../tests/accommodation/fakes";
-import type { ParticipantProfile, RegistrationCompletion } from "../../core";
+import { mainParticipation, type ParticipantProfile, type RegistrationCompletion } from "../../core";
 import {
-  completeRegistrationFn,
+  applyCompletionFn,
+  prepareCompletionFn,
   getRegistrationCompletionFn,
   InvalidCompletionError,
   resolveCompletion,
@@ -63,9 +64,8 @@ describe("resolveCompletion", () => {
   test("writes the registration's fields and the profile fields it lacked", () => {
     expect(resolve()).toEqual({
       profile: { middleName: "Петров", birthdate: "2010-05-15", gender: "male" },
+      participation: { categoryId, subcategoryId },
       registration: {
-        categoryId,
-        subcategoryId,
         grade: 10,
         tshirtSize: "m",
         tshirtGender: "male",
@@ -149,7 +149,18 @@ function setup() {
   return { ...deps, student };
 }
 
-describe("completeRegistrationFn", () => {
+/** The route's flow: validate and write the profile, then the database writes. */
+async function complete(
+  payload: Parameters<typeof prepareCompletionFn>[0],
+  dependencies: any,
+) {
+  const prepared = await prepareCompletionFn(payload, dependencies);
+  return dependencies.unitOfWork.run((scope: unknown) =>
+    applyCompletionFn(prepared, scope as never),
+  );
+}
+
+describe("completing a registration", () => {
   test("fills in the profile's gaps, renames with the middle name and saves the registration", async () => {
     const { dependencies, stores } = setup();
     const patches: unknown[] = [];
@@ -163,7 +174,7 @@ describe("completeRegistrationFn", () => {
       return true;
     };
 
-    await completeRegistrationFn(
+    await complete(
       { eventId, registrationId: "r1", completion, now: today },
       dependencies,
     );
@@ -172,9 +183,12 @@ describe("completeRegistrationFn", () => {
     expect(renames).toEqual([
       { name: "Иван Петров Иванов", givenName: "Иван", familyName: "Иванов" },
     ]);
-    expect(await stores.registrations.get("r1")).toMatchObject({
+    const saved = await stores.registrations.get("r1");
+    expect(mainParticipation(saved as never)).toMatchObject({
       categoryId,
       subcategoryId,
+    });
+    expect(saved).toMatchObject({
       grade: 10,
       parentPhoneNumber: "0888222222",
     });
@@ -184,7 +198,7 @@ describe("completeRegistrationFn", () => {
     const { dependencies, stores } = setup();
     await stores.registrations.update("r1", { status: "cancelled_by_admin" });
     await expect(
-      completeRegistrationFn(
+      complete(
         { eventId, registrationId: "r1", completion, now: today },
         dependencies,
       ),

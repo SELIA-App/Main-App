@@ -19,14 +19,25 @@ import {
   GroupScoredError,
   NoParticipantGroupError,
 } from "../../src/app/scoring/scoringUnit";
+import {
+  fakeParticipationRepository,
+  withMainParticipation,
+} from "../support/participations";
 import type { Category, Criterion, Registration, Score } from "../../src/core";
 
 const NOW = new Date("2026-11-14T10:00:00Z");
 const HOUR = 3_600_000;
 const TURNED_IN = new Date("2026-11-14T08:00:00Z");
 
-const reg = (id: string, extra: Partial<Registration> = {}): Registration =>
-  ({
+const reg = (
+  id: string,
+  extra: {
+    participantGroupId?: string | null;
+    subcategoryId?: string | null;
+    turnedInAt?: Date | null;
+  } = {},
+): Registration =>
+  withMainParticipation({
     id,
     eventId: "e1",
     code: id.replace("r", "10"),
@@ -90,9 +101,10 @@ function world(opts: {
     registrationRepository: {
       get: async (id: string) => registrations.find((r) => r.id === id) ?? null,
       listByEvent: async () => registrations,
-      update: async (id: string, data: Partial<Registration>) =>
-        Object.assign(registrations.find((r) => r.id === id)!, data),
     },
+    participationRepository: fakeParticipationRepository(
+      () => registrations as never,
+    ),
     participantGroupRepository: {
       get: async (id: string) => groups.find((g) => g.id === id) ?? null,
       listByEventCategory: async () => groups,
@@ -249,7 +261,7 @@ describe("assignRegistrationToGroupFn", () => {
   test("someone marked „Няма да дойде“ is not put into a group", async () => {
     const { deps, registrations } = world({ registrations: [reg("r1")], notComing: ["r1"] });
     await expect(assign(deps, "r1", "g1")).rejects.toBeInstanceOf(NotComingLockedError);
-    expect(registrations[0]!.participantGroupId).toBeNull();
+    expect(registrations[0]!.participations[0]!.participantGroupId).toBeNull();
   });
 
   test("nobody joins a full group", async () => {
@@ -292,11 +304,11 @@ describe("assignRegistrationToGroupFn", () => {
       scores: [juryScore("r1", 7), { ...juryScore("r2", 7), id: "x-r2b" }],
     });
     await assign(deps, "r2", null, admin);
-    expect(registrations[1]!.turnedInAt).toBeNull();
+    expect(registrations[1]!.participations[0]!.turnedInAt).toBeNull();
     expect(scores.filter((s) => s.registrationId === "r2")).toEqual([]);
 
     await assign(deps, "r3", "g1", admin);
-    expect(registrations[2]!.turnedInAt).toEqual(TURNED_IN);
+    expect(registrations[2]!.participations[0]!.turnedInAt).toEqual(TURNED_IN);
     expect(scores.find((s) => s.registrationId === "r3")).toMatchObject({
       criterionId: "c1",
       jurySubject: "j1",
@@ -315,11 +327,11 @@ describe("turn-in in a group category", () => {
         reg("r3", { participantGroupId: "g2" }),
       ],
     });
-    const result = await setRegistrationTurnedInFn("r2", true, deps);
+    const result = await setRegistrationTurnedInFn("r2", true, deps, "staff");
     expect(result?.memberIds).toEqual(["r1", "r2"]);
-    expect(registrations.map((r) => r.turnedInAt !== null)).toEqual([true, true, false]);
-    await setRegistrationTurnedInFn("r1", false, deps);
-    expect(registrations.map((r) => r.turnedInAt)).toEqual([null, null, null]);
+    expect(registrations.map((r) => r.participations[0]!.turnedInAt !== null)).toEqual([true, true, false]);
+    await setRegistrationTurnedInFn("r1", false, deps, "staff");
+    expect(registrations.map((r) => r.participations[0]!.turnedInAt)).toEqual([null, null, null]);
   });
 
   test("not without a group, nor with a member marked „Няма да дойде“", async () => {
@@ -331,10 +343,10 @@ describe("turn-in in a group category", () => {
       ],
       notComing: ["r2"],
     });
-    await expect(setRegistrationTurnedInFn("r3", true, deps)).rejects.toBeInstanceOf(
+    await expect(setRegistrationTurnedInFn("r3", true, deps, "staff")).rejects.toBeInstanceOf(
       NoParticipantGroupError,
     );
-    await expect(setRegistrationTurnedInFn("r1", true, deps)).rejects.toBeInstanceOf(
+    await expect(setRegistrationTurnedInFn("r1", true, deps, "staff")).rejects.toBeInstanceOf(
       NotComingLockedError,
     );
   });
@@ -344,14 +356,14 @@ describe("turn-in in a group category", () => {
       registrations: [reg("r1", { participantGroupId: "g1", turnedInAt: TURNED_IN })],
       scores: [juryScore("r1", 5)],
     });
-    await expect(setRegistrationTurnedInFn("r1", false, deps)).rejects.toBeInstanceOf(
+    await expect(setRegistrationTurnedInFn("r1", false, deps, "staff")).rejects.toBeInstanceOf(
       GroupScoredError,
     );
   });
 });
 
 describe("scoring in a group category", () => {
-  const groupOfTwo = (extra: Partial<Registration>[] = [{}, {}]) => [
+  const groupOfTwo = (extra: { subcategoryId?: string | null }[] = [{}, {}]) => [
     reg("r1", { participantGroupId: "g1", turnedInAt: TURNED_IN, ...extra[0] }),
     reg("r2", { participantGroupId: "g1", turnedInAt: TURNED_IN, ...extra[1] }),
   ];

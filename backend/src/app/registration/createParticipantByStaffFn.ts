@@ -141,8 +141,6 @@ export async function createParticipantByStaffFn(
       const code = await scope.participantRepository.ensureCode(account.id);
       const created = await scope.registrationRepository.create({
         participationRole: form.participationRole,
-        categoryId: form.categoryId ?? null,
-        subcategoryId,
         grade: form.grade ?? null,
         schoolId: form.schoolId ?? null,
         region: form.region ?? school?.region ?? null,
@@ -163,6 +161,10 @@ export async function createParticipantByStaffFn(
         logtoSubject: account.id,
         eventId,
         code,
+        mainParticipation: {
+          categoryId: form.categoryId ?? null,
+          subcategoryId,
+        },
       });
       if (body.note) {
         await scope.participantLogisticsRepository.upsertState({

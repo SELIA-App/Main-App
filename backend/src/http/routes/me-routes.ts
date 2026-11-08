@@ -8,7 +8,7 @@ import {
   withAttendedFn,
 } from "../../app/registration/myRegistrationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { participantRegistrationSchema, teacherSubjectSchema } from "../../core";
+import { participantRegistrationResponseSchema, teacherSubjectSchema } from "../../core";
 import { bearer, envelope, errors, Tags, validateJson } from "../openapi/helpers";
 import {
   accountLinkingOptionsSchema,
@@ -60,7 +60,7 @@ export function meRoutes(dependencies: ServerDependencies) {
           200: envelope(
             "Caller's registrations",
             "registrations",
-            z.array(participantRegistrationSchema),
+            z.array(participantRegistrationResponseSchema),
           ),
           401: errors[401](),
         },

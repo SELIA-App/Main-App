@@ -13,6 +13,10 @@ import {
 import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
 import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { createInMemoryScoringActivityLog } from "../../src/infrastructure/cache/scoring-activity-log";
+import {
+  fakeParticipationRepository,
+  withMainParticipation,
+} from "../support/participations";
 import type {
   Category,
   Criterion,
@@ -54,9 +58,14 @@ const criterion = (
 
 const registration = (
   id: string,
-  extra: Partial<Registration> = {},
+  extra: {
+    turnedInAt?: Date | null;
+    subcategoryId?: string | null;
+    categoryId?: string;
+    status?: Registration["status"];
+  } = {},
 ): Registration =>
-  ({
+  withMainParticipation({
     id,
     eventId: "e1",
     code: id.replace("r", "10"),
@@ -154,12 +163,10 @@ function makeDeps(opts: {
       get: async (id: string) => registrations.find((r) => r.id === id) ?? null,
       listByEvent: async (eventId: string) =>
         registrations.filter((r) => r.eventId === eventId),
-      update: async (id: string, data: Partial<Registration>) => {
-        const row = registrations.find((r) => r.id === id)!;
-        Object.assign(row, data);
-        return row;
-      },
     },
+    participationRepository: fakeParticipationRepository(
+      () => registrations as never,
+    ),
     scoreRepository: {
       listByRegistration: async (id: string) =>
         store.filter((s) => s.registrationId === id),
@@ -472,7 +479,7 @@ describe("markTurnedInByJuryFn", () => {
     });
     const first = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
     expect(first.changed).toBe(true);
-    expect(registrations[0].turnedInAt).toEqual(NOW);
+    expect(registrations[0].participations[0].turnedInAt).toEqual(NOW);
 
     const again = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
     expect(again.changed).toBe(false);
@@ -497,7 +504,7 @@ describe("markTurnedInByJuryFn", () => {
     await expect(
       markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
     ).rejects.toBeInstanceOf(NotComingLockedError);
-    expect(registrations[0].turnedInAt).toBeNull();
+    expect(registrations[0].participations[0].turnedInAt).toBeNull();
   });
 
   test("refuses outside the event's run", async () => {

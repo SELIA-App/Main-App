@@ -321,7 +321,8 @@ its two names gets them in the same request. `at: "coach"` needs the coach
 the screen saw (409 otherwise) and the newcomer counts as boarded; the rest of the
 registration waits. `at: "registry"` (only `accommodation:arrivals|admin` and
 `events:admin`) carries the completion, works without a coach, and the newcomer
-counts as arrived. The source is cancelled (`cancelled_by_admin`) with the snapshot
+counts as arrived. A source who has turned in (`turnedInAt` set) is refused with 409 until the
+turn-in is removed (checked before and again inside the transaction). The source is cancelled (`cancelled_by_admin`) with the snapshot
 metadata (`bus:none|none` when there was no coach); the newcomer keeps its payments,
 transport, accommodation, invoice details, travel group and coach (pinned), never
 its T-shirt, diet or parent. The completion
@@ -427,10 +428,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    (`EventHasRegistrationsError`). Only empty events (0 participants) can be
    deleted, requiring the `events:delete` permission, exact name matching, and a 10–500
    character justification reason.
-2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if registrations
-   exist (`CategoryHasRegistrationsError`).
+2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if participations
+   (cancelled registrations' included) exist (`CategoryHasRegistrationsError`).
 3. **Subcategories (`deleteSubcategoryFn`, `updateSubcategoryFn`)**: Cannot be
-   deleted if registrations exist (`SubcategoryHasRegistrationsError`). Grade
+   deleted if participations exist (`SubcategoryHasRegistrationsError`). Grade
    brackets (`minGrade`, `maxGrade`) cannot be altered if existing registrations
    fall outside the proposed range.
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
@@ -454,7 +455,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    frozen against scores from the current and later phases: those scores may
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
-   Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
+   A participation also carries a nullable `turnedInAt` timestamp (and who set
+   it, `turnedInBySubject`). Staff with the
    `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
    (`GET /events/:eventId/participants`) and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
@@ -483,7 +485,7 @@ throw domain errors mapped to HTTP `409 Conflict`:
 7. **Buses (`deleteBusFn`)**: Cannot be deleted if passengers are assigned
    (`InventoryInUseError`).
 8. **Participant Groups (`deleteParticipantGroupFn`)**: Cannot be deleted if
-   members are assigned (`GroupHasMembersError`).
+   members are assigned, i.e. a participation points at it (`GroupHasMembersError`).
 
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
@@ -510,12 +512,51 @@ admin roster. An administrator-cancelled registration blocks future attempts
 for that participant and event in the registration use case. The admin
 participant projection includes both current and cancelled attempts.
 
+### Registrations and participations
+
+Data model. A **registration** is one person's place in one event (the
+`registrations` table: identity, role, school, guardian, transport, payment,
+status). What belongs to the person's *work* lives on a **participation**
+(`participations`, `core/entities/participation.ts`): the category, the grade
+bracket (`subcategoryId`), the Participant group, the turn-in (`turnedInAt`, and
+`turnedInBySubject`, the account that recorded it) and `certificateWritten`.
+Every registration has exactly one **main** participation (`isMain`), possibly
+without a category (a non-student, or a substitute before completion). Further
+participations, for additional categories, come in a later stage; the schema is
+ready (`participations` allows one row per `(registration, category)`, and
+`categories` has `additional_only`, `hidden_from_public`, `allowed_roles` and
+`requires_category_id`, plus `category_labels` for named variants), but nothing
+reads or writes those yet.
+
+- The `Registration` entity has `participations: Participation[]`, ordered main
+  first, then oldest first; use `mainParticipation(registration)`, never
+  `participations[0]`. The registration repository loads them with every read
+  (one batched query, not one per registration), except reads that name
+  `columns`. It refuses constraints on and updates of the moved fields: they go
+  through `participationRepository` (`updateMain` bumps `updatedAt`), as do the
+  existence guards on categories, subcategories and groups.
+- `registrationRepository.create` takes the main participation's data
+  (`mainParticipation: { categoryId, subcategoryId, … }`) and writes both rows in
+  one transaction (a savepoint inside a unit of work), so no caller can forget it.
+- The API stays flat: `categoryId`, `subcategoryId`, `participantGroupId`,
+  `turnedInAt` and `certificateWritten` are still on the registration in every
+  response, put there from the main participation by `toRegistrationResponse` at
+  the route boundary. Input bodies are unchanged; use cases split the moved
+  fields out (`splitMainParticipationFields`) before updating the registration.
+- Migration `0033_participations` creates the tables and copies one main
+  participation per registration (cancelled ones included) from the old columns.
+  Those columns (`registrations.category_id`, `subcategory_id`,
+  `participant_group_id`, `turned_in_at`, `certificate_written`) are kept but
+  `@deprecated`: never written, never read, never exposed. A later, separately
+  approved migration drops them. `handwritten_certificate` stays on the
+  registration for now.
+
 ### Certificates
 
-Two staff flags on the registration back the Сертификати page of the scoring
-module (`/scoring/:eventSlug/certificates`): `certificateWritten` (the
-certificate has been written) and `handwrittenCertificate` (it must be written
-by hand). Both are set through their own endpoint,
+Two staff flags back the Сертификати page of the scoring
+module (`/scoring/:eventSlug/certificates`): `certificateWritten` (on the main participation: the
+certificate has been written) and `handwrittenCertificate` (on the registration:
+it must be written by hand). Both are set through their own endpoint,
 `PATCH /registrations/:id/certificate` (`scoring:certificates` or
 `scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
 reads the flags, rank, laureate and attendance from the Certificates group of
@@ -665,9 +706,15 @@ for their coach) and `GET /events/:eventId/certificates/changes`
 `scoring:certificates|admin`; rank and laureate come only with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
 `boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
-rows whose registration, boarding, payment or coach row was stamped after
-`since` less a 10 s overlap come back (every row without `since`), and a client
-applies them idempotently. A row the list does not have, one cancelled since or
+a registration comes back when any of its sources was stamped after `since`
+less a 10 s overlap (every one without `since`): the registration, any of its
+participations (turn-in, group, certificate), its logistics (coming, boarded,
+arrived, note), its payment state or its coach assignment. One shared function
+(`changedRegistrations`) answers that for all four endpoints, and each only
+picks its fields, so a desk may receive a row that changed for a reason it does
+not show; a client applies rows idempotently, so that is harmless. The scoring
+board keeps its own logic (it also stamps scores and collapses groups) but
+counts participation stamps too. A row the list does not have, one cancelled since or
 one on another coach makes the client reload the list instead. `payment` is the
 answers given at registration (`registration.payment`), so a change made on
 another desk shows without a reload. The boarding and Registry polls also carry

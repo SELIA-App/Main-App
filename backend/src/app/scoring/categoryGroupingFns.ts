@@ -6,7 +6,9 @@ import {
   type EventScoringConfigRepository,
   type RegistrationRepository,
   type SetCategoryGroupingBody,
+  mainParticipation,
 } from "../../core";
+import { isActive } from "./scoringUnit";
 import { EventCategoryNotFoundError } from "./syncCriteria";
 
 /** The kind of a category cannot change once anything in it is turned in. */
@@ -51,7 +53,10 @@ export async function setCategoryGroupingFn(
   }
   if (body.isGroup !== category.isGroup) {
     const turnedIn = (await deps.registrationRepository.listByEvent(eventId)).some(
-      (r) => r.categoryId === categoryId && r.turnedInAt !== null,
+      (r) =>
+        isActive(r) &&
+        mainParticipation(r).categoryId === categoryId &&
+        mainParticipation(r).turnedInAt !== null,
     );
     if (turnedIn) throw new CategoryKindLockedError();
   }

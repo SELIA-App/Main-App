@@ -1,11 +1,32 @@
 import type {
   CreateRegistrationInput,
   Registration,
+  RegistrationData,
 } from "../../entities/registration";
 import type { GenericRepository } from "./generic-repository";
 
+/**
+ * Every read returns registrations with their `participations` loaded (main
+ * first), except reads that name `columns`, which stay light. The fields that
+ * live on the main participation (`categoryId`, `subcategoryId`,
+ * `participantGroupId`, `turnedInAt`, `certificateWritten`) are not
+ * registration fields: they cannot be used in constraints or updates here, use
+ * the `ParticipationRepository`.
+ */
 export interface RegistrationRepository
-  extends GenericRepository<Registration, CreateRegistrationInput> {
+  extends Omit<
+    GenericRepository<Registration, CreateRegistrationInput>,
+    "update"
+  > {
+  /**
+   * Creates the registration and its main participation atomically, inside or
+   * outside a unit of work.
+   */
+  create(data: CreateRegistrationInput): Promise<Registration>;
+  update(
+    id: string,
+    data: Partial<RegistrationData>,
+  ): Promise<Registration | null>;
   /** Current active registration, or null if the participant has none. */
   findBySubjectAndEvent(
     logtoSubject: string,

@@ -13,6 +13,7 @@ import {
   type ParticipantRow,
   type Registration,
   type RegistrationStatus,
+  mainParticipation,
 } from "../../core";
 import {
   listOperationalParticipantsFn,
@@ -163,8 +164,8 @@ export async function listParticipantsFn(
         school: school ?? null,
         settlement: registration.settlement,
         grade: registration.grade,
-        categoryId: registration.categoryId,
-        subcategoryId: registration.subcategoryId,
+        categoryId: mainParticipation(registration).categoryId,
+        subcategoryId: mainParticipation(registration).subcategoryId,
         status: registration.status,
       },
     };
@@ -236,7 +237,7 @@ export async function listParticipantsFn(
     if (has("certificates")) {
       const rank = ranks.get(registration.id);
       row.certificates = {
-        certificateWritten: registration.certificateWritten,
+        certificateWritten: mainParticipation(registration).certificateWritten,
         handwrittenCertificate: registration.handwrittenCertificate,
         rank: rank?.rank ?? null,
         laureate: rank?.laureate ?? false,
@@ -245,9 +246,9 @@ export async function listParticipantsFn(
       };
     }
     if (has("turnIn")) {
-      const groupId = registration.participantGroupId;
+      const groupId = mainParticipation(registration).participantGroupId;
       row.turnIn = {
-        turnedInAt: registration.turnedInAt,
+        turnedInAt: mainParticipation(registration).turnedInAt,
         attended: view?.logistics.arrivedAt != null,
         willAttend: view?.logistics.willAttend ?? true,
         participantGroup: groupId
@@ -264,7 +265,7 @@ export async function listParticipantsFn(
       row.admin = {
         logtoSubject: registration.logtoSubject,
         attended: view?.logistics.arrivedAt != null,
-        participantGroupId: registration.participantGroupId,
+        participantGroupId: mainParticipation(registration).participantGroupId,
         cancellationReason: registration.cancellationReason,
         cancelledAt: registration.cancelledAt,
         cancelledBySubject: registration.cancelledBySubject,
@@ -399,7 +400,7 @@ async function loadRanks(
   const categoryIds = [
     ...new Set(
       registrations
-        .map((registration) => registration.categoryId)
+        .map((registration) => mainParticipation(registration).categoryId)
         .filter((id): id is string => id !== null),
     ),
   ];

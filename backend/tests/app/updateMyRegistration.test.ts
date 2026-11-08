@@ -3,13 +3,14 @@ import {
   InvalidRegistrationUpdateError,
   updateMyRegistrationFn,
 } from "../../src/app/registration/myRegistrationFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   Registration,
   RegistrationRepository,
   TransportOptionGroupRepository,
 } from "../../src/core";
 
-const existing = {
+const existing = withMainParticipation({
   id: "registration-1",
   logtoSubject: "user-1",
   eventId: "11111111-1111-4111-8111-111111111111",
@@ -23,7 +24,7 @@ const existing = {
   transportationOptions: null,
   accommodationType: "personal",
   payment: null,
-} as Registration;
+}) as unknown as Registration;
 
 function dependencies(current: Registration = existing) {
   let updateCalls = 0;
@@ -35,6 +36,7 @@ function dependencies(current: Registration = existing) {
         return { ...current, ...input };
       },
     } as unknown as RegistrationRepository,
+    participationRepository: { updateMain: async () => null },
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,

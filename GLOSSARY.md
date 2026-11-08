@@ -89,7 +89,7 @@ One person on an Event team.
 _Avoid_: Staff member (unless they also are Staff), volunteer
 
 **Subcategory**:
-An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
+A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade.
 _Avoid_: Age group (as a separate concept)
 
 ## On-site
@@ -111,7 +111,7 @@ Staff knowing that a participant will not attend the event. One fact for every m
 _Avoid_: Cancelled, absent, no-show
 
 **Substitution**:
-One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived.
+One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived. Someone who has turned in their work cannot be substituted until the turn-in is removed.
 _Avoid_: Replacement, swap
 
 **Incomplete registration**:

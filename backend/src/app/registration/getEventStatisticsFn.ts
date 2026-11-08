@@ -7,6 +7,7 @@ import {
   type Registration,
   type RegistrationRepository,
   type SubcategoryRepository,
+  mainParticipation,
 } from "../../core";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
@@ -193,16 +194,11 @@ export async function getEventStatisticsFn(
   const categoryTotals = new Map<string, number>();
   const subcategoryCounts = new Map<string, number>();
   for (const registration of confirmed) {
-    if (
-      registration.participationRole === "student" &&
-      registration.categoryId
-    ) {
-      categoryTotals.set(
-        registration.categoryId,
-        (categoryTotals.get(registration.categoryId) ?? 0) + 1,
-      );
-      if (registration.subcategoryId) {
-        const key = `${registration.categoryId}:${registration.subcategoryId}`;
+    const { categoryId, subcategoryId } = mainParticipation(registration);
+    if (registration.participationRole === "student" && categoryId) {
+      categoryTotals.set(categoryId, (categoryTotals.get(categoryId) ?? 0) + 1);
+      if (subcategoryId) {
+        const key = `${categoryId}:${subcategoryId}`;
         subcategoryCounts.set(key, (subcategoryCounts.get(key) ?? 0) + 1);
       }
     }
@@ -235,7 +231,11 @@ export async function getEventStatisticsFn(
         familyName: participant?.familyName ?? null,
         settlement: registration.settlement,
         grade: registration.grade,
-        category: getCategoryName(registration, categoryNames),
+        category: getCategoryName(
+          registration.participationRole,
+          mainParticipation(registration).categoryId,
+          categoryNames,
+        ),
         isConfirmed: registration.status === "confirmed",
       };
     },
@@ -280,24 +280,14 @@ export async function getEventStatisticsFn(
 }
 
 function getCategoryName(
-  registration: {
-    participationRole:
-      | "student"
-      | "teacher"
-      | "director"
-      | "parent"
-      | "chaperone"
-      | "driver";
-    categoryId: string | null;
-  },
+  participationRole: Registration["participationRole"],
+  categoryId: string | null,
   categoryNames: Map<string, string>,
 ): string | null {
   const roleName =
-    registration.participationRole === "driver"
-      ? "chaperone"
-      : registration.participationRole;
+    participationRole === "driver" ? "chaperone" : participationRole;
   if (roleName === "student") {
-    return categoryNames.get(registration.categoryId ?? "") ?? null;
+    return categoryNames.get(categoryId ?? "") ?? null;
   }
   switch (roleName) {
     case "teacher":

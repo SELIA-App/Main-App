@@ -90,6 +90,8 @@ const TABLES: Record<string, PgTable> = {
   event_scoring_configs: schema.eventScoringConfigs,
   jury_assignments: schema.juryAssignments,
   participant_groups: schema.participantGroups,
+  participations: schema.participations,
+  category_labels: schema.categoryLabels,
   // Accommodation & logistics
   hotels: schema.hotels,
   event_hotels: schema.eventHotels,

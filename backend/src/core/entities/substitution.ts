@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAtLeastAge } from "./birthdate";
+import { mainParticipation } from "./participation";
 import {
   participantRegistrationProfileSchema,
   personNameSchema,
@@ -132,7 +133,7 @@ export function lacksCompletionData(
   registration: Pick<
     Registration,
     | "participationRole"
-    | "categoryId"
+    | "participations"
     | "grade"
     | "tshirtSize"
     | "tshirtGender"
@@ -152,7 +153,7 @@ export function lacksCompletionData(
   return (
     (profile !== null &&
       (!profile.middleName || !profile.birthdate || !profileGender(profile.gender))) ||
-    !registration.categoryId ||
+    !mainParticipation(registration).categoryId ||
     registration.grade === null ||
     !registration.tshirtSize ||
     !registration.tshirtGender ||

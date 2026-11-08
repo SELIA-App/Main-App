@@ -5,6 +5,7 @@ import { isDomainError, type ParticipantProfile } from "../../src/core";
 import { accommodationOpsRoutes } from "../../src/http/routes/accommodation-ops-routes";
 import { registrationRoutes } from "../../src/http/routes/registration-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
@@ -33,6 +34,8 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
     deletedAssignments: [] as string[][],
     deletedRoomAssignments: [] as string[][],
     updates: [] as unknown[],
+    /** Writes of the main participation's fields. */
+    participationUpdates: [] as unknown[],
   };
   const scope = {
     registrationRepository: {
@@ -40,17 +43,34 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
       findAdminCancelledBySubjectAndEvent: async () => null,
       create: async (input: Record<string, unknown>) => {
         calls.created.push(input);
-        return { id: REGISTRATION_ID, status: "confirmed", ...input };
+        // Like the real one: the registration starts with its main participation.
+        const { mainParticipation, ...fields } = input as {
+          mainParticipation?: { categoryId?: string | null; subcategoryId?: string | null };
+        } & Record<string, unknown>;
+        return withMainParticipation({
+          id: REGISTRATION_ID,
+          status: "confirmed",
+          ...fields,
+          categoryId: mainParticipation?.categoryId ?? null,
+          subcategoryId: mainParticipation?.subcategoryId ?? null,
+        });
       },
-      get: async () => ({
-        id: REGISTRATION_ID,
-        eventId: EVENT_ID,
-        status: "confirmed",
-        transportationType: "organized_sofia",
-      }),
+      get: async () =>
+        withMainParticipation({
+          id: REGISTRATION_ID,
+          eventId: EVENT_ID,
+          status: "confirmed",
+          transportationType: "organized_sofia",
+        }),
       update: async (_id: string, input: Record<string, unknown>) => {
         calls.updates.push(input);
-        return { id: REGISTRATION_ID, ...input };
+        return withMainParticipation({ id: REGISTRATION_ID, ...input });
+      },
+    },
+    participationRepository: {
+      updateMain: async (_registrationId: string, fields: Record<string, unknown>) => {
+        calls.participationUpdates.push(fields);
+        return null;
       },
     },
     participantRepository: {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
+import { participationSchema } from "./participation";
 import { personNameSchema } from "./person-name";
 
 export const registrationStatusSchema = z.enum([
@@ -197,7 +198,14 @@ export const paymentSchema = z.object({
 
 export type Payment = z.infer<typeof paymentSchema>;
 
-export const registrationDataSchema = z.object({
+/**
+ * The registration as it goes over the wire: flat, with the main
+ * participation's fields (`categoryId`, `subcategoryId`, `participantGroupId`,
+ * `turnedInAt`, `certificateWritten`) alongside the registration's own. The
+ * entity ({@link registrationSchema}) holds those under `participations`;
+ * {@link toRegistrationResponse} is the one place that flattens them.
+ */
+const registrationWireDataSchema = z.object({
   /**
    * The participant's global 5-digit id — the SAME across every event they
    * enter, and unique across participants (see `participants.code`).
@@ -248,22 +256,65 @@ export const registrationDataSchema = z.object({
   cancelledBySubject: z.string().nullable(),
 });
 
+const mainParticipationFields = {
+  categoryId: true,
+  subcategoryId: true,
+  participantGroupId: true,
+  certificateWritten: true,
+  turnedInAt: true,
+} as const;
+
+/** The registration's own data: everything except what moved to its participations. */
+export const registrationDataSchema =
+  registrationWireDataSchema.omit(mainParticipationFields);
 export type RegistrationData = z.infer<typeof registrationDataSchema>;
 
-export const registrationSchema = baseEntitySchema.merge(
-  registrationDataSchema,
-);
+/**
+ * A registration with its participations, the main one first (index 0; use
+ * `mainParticipation`). Every registration read returns them loaded.
+ */
+export const registrationSchema = baseEntitySchema
+  .merge(registrationDataSchema)
+  .extend({ participations: z.array(participationSchema) });
 export type Registration = z.infer<typeof registrationSchema>;
 
+/** The registration on the wire (flat; see {@link registrationWireDataSchema}). */
+export const registrationResponseSchema = baseEntitySchema.merge(
+  registrationWireDataSchema,
+);
+export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
+
 /**
- * A registration as its owner sees it: plus whether they have arrived, derived
- * from the arrival the Registry recorded (`participant_logistics.arrivedAt`).
+ * The single mapping from the entity to the wire shape: drops `participations`
+ * and puts the main participation's fields back on the registration.
  */
-export const participantRegistrationSchema = registrationSchema.extend({
-  attended: z.boolean(),
-});
+export function toRegistrationResponse(
+  registration: Registration,
+): RegistrationResponse {
+  const { participations, ...rest } = registration;
+  const main = participations[0];
+  if (!main?.isMain) {
+    throw new Error("Registration has no main participation loaded");
+  }
+  return {
+    ...rest,
+    categoryId: main.categoryId,
+    subcategoryId: main.subcategoryId,
+    participantGroupId: main.participantGroupId,
+    turnedInAt: main.turnedInAt,
+    certificateWritten: main.certificateWritten,
+  };
+}
+
+/**
+ * A registration as its owner sees it, on the wire: plus whether they have
+ * arrived, derived from the arrival the Registry recorded
+ * (`participant_logistics.arrivedAt`).
+ */
+export const participantRegistrationResponseSchema =
+  registrationResponseSchema.extend({ attended: z.boolean() });
 export type ParticipantRegistration = z.infer<
-  typeof participantRegistrationSchema
+  typeof participantRegistrationResponseSchema
 >;
 
 // Enrollment fields the caller supplies (no identity/status/attendance/work submission).
@@ -620,12 +671,38 @@ export type AdminCancelRegistration = z.infer<
   typeof adminCancelRegistrationSchema
 >;
 
-export const createRegistrationInputSchema = registrationFormBaseSchema.extend({
-  logtoSubject: z.string().min(1),
-  eventId: z.uuid(),
-  // The participant's global id, resolved by the use case before insert.
-  code: z.string(),
-});
+/**
+ * What creates a registration: its own fields plus the data of its main
+ * participation, which the repository creates in the same transaction.
+ */
+export const createRegistrationInputSchema = registrationFormBaseSchema
+  .omit({ categoryId: true, subcategoryId: true })
+  .extend({
+    logtoSubject: z.string().min(1),
+    eventId: z.uuid(),
+    // The participant's global id, resolved by the use case before insert.
+    code: z.string(),
+    mainParticipation: z.object({
+      categoryId: z.uuid().nullish(),
+      subcategoryId: z.uuid().nullish(),
+      participantGroupId: z.uuid().nullish(),
+    }),
+  });
 export type CreateRegistrationInput = z.infer<
   typeof createRegistrationInputSchema
 >;
+
+/**
+ * Splits an edit body into what belongs to the registration and what belongs
+ * to its main participation (`categoryId`, `subcategoryId`), keeping the
+ * input schemas flat. Absent keys stay absent; `undefined` ones are dropped.
+ */
+export function splitMainParticipationFields<
+  T extends { categoryId?: string | null; subcategoryId?: string | null },
+>(input: T) {
+  const { categoryId, subcategoryId, ...registration } = input;
+  const participation: { categoryId?: string | null; subcategoryId?: string | null } = {};
+  if (categoryId !== undefined) participation.categoryId = categoryId;
+  if (subcategoryId !== undefined) participation.subcategoryId = subcategoryId;
+  return { registration, participation };
+}

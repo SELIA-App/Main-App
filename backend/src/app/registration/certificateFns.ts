@@ -1,4 +1,5 @@
 import type {
+  ParticipationRepository,
   Registration,
   RegistrationRepository,
   SetCertificate,
@@ -7,6 +8,7 @@ import { CancelledRegistrationImmutableError } from "./updateRegistrationFn";
 
 interface Dependencies {
   registrationRepository: RegistrationRepository;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
 }
 
 /** Set the written and/or handwritten certificate flag of a registration. */
@@ -23,5 +25,13 @@ export async function setRegistrationCertificateFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
-  return dependencies.registrationRepository.update(id, input);
+  // The written flag belongs to the main participation, the handwritten one to
+  // the registration. Run in a unit of work when both are set.
+  const { certificateWritten, ...registrationFields } = input;
+  if (certificateWritten !== undefined) {
+    await dependencies.participationRepository.updateMain(id, {
+      certificateWritten,
+    });
+  }
+  return dependencies.registrationRepository.update(id, registrationFields);
 }

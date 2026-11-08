@@ -1,5 +1,6 @@
 import type {
   CategoryRepository,
+  ParticipationRepository,
   ParticipantLogisticsRepository,
   Registration,
   RegistrationRepository,
@@ -14,7 +15,8 @@ import {
 import { CancelledRegistrationImmutableError } from "./updateRegistrationFn";
 
 interface Dependencies {
-  registrationRepository: Pick<RegistrationRepository, "get" | "listByEvent" | "update">;
+  registrationRepository: Pick<RegistrationRepository, "get" | "listByEvent">;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
   categoryRepository: Pick<CategoryRepository, "get">;
   scoreRepository: Pick<ScoreRepository, "listByRegistrationIds">;
   participantLogisticsRepository: Pick<
@@ -38,6 +40,8 @@ export async function setRegistrationTurnedInFn(
   id: string,
   turnedIn: boolean,
   dependencies: Dependencies,
+  /** Logto subject of whoever records it; stored with the turn-in. */
+  actorSubject: string,
 ): Promise<{ registration: Registration; memberIds: string[] } | null> {
   const registration = await dependencies.registrationRepository.get(id);
   if (!registration) return null;
@@ -51,15 +55,16 @@ export async function setRegistrationTurnedInFn(
     if (scores.length > 0) throw new GroupScoredError();
   }
   const turnedInAt = turnedIn ? new Date() : null;
-  let updated: Registration | null = null;
   for (const member of unit.members) {
-    const row = await dependencies.registrationRepository.update(member.id, {
+    await dependencies.participationRepository.updateMain(member.id, {
       turnedInAt,
+      turnedInBySubject: turnedIn ? actorSubject : null,
     });
-    if (member.id === registration.id) updated = row;
   }
   return {
-    registration: updated ?? registration,
+    registration:
+      (await dependencies.registrationRepository.get(registration.id)) ??
+      registration,
     memberIds: unit.members.map((member) => member.id),
   };
 }

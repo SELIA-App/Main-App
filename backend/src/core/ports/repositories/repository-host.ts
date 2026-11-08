@@ -12,6 +12,7 @@ import type { CategoryRepository } from "./category-repository";
 import type { EventRepository } from "./event-repository";
 import type { EventTypeRepository } from "./event-type-repository";
 import type { ParticipantRepository } from "./participant-repository";
+import type { ParticipationRepository } from "./participation-repository";
 import type { RegistrationRepository } from "./registration-repository";
 import type { SchoolRepository } from "./school-repository";
 import type { SubcategoryRepository } from "./subcategory-repository";
@@ -47,6 +48,9 @@ export interface RepositoryHost {
   getRegistrationRepository(
     databaseService: DatabaseService,
   ): RegistrationRepository;
+  getParticipationRepository(
+    databaseService: DatabaseService,
+  ): ParticipationRepository;
   getParticipantRepository(
     databaseService: DatabaseService,
   ): ParticipantRepository;

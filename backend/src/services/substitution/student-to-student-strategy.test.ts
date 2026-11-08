@@ -35,9 +35,6 @@ test("inherits travel, school, payment and companion but nothing personal", () =
   expect(result).toMatchObject({
     code: "12345",
     logtoSubject: "new",
-    participantGroupId: null,
-    categoryId: null,
-    subcategoryId: null,
     grade: null,
     parentName: null,
     parentPhoneNumber: null,
@@ -49,6 +46,10 @@ test("inherits travel, school, payment and companion but nothing personal", () =
     cancelledBySubject: null,
     cancellationReason: null,
   });
+  // Category, bracket and group live on the main participation, which starts empty.
+  for (const key of ["participantGroupId", "categoryId", "subcategoryId"]) {
+    expect(result).not.toHaveProperty(key);
+  }
   for (const key of [
     "schoolId",
     "region",

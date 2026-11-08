@@ -5,8 +5,9 @@ import { listTurnInChangesFn } from "../../app/shared/liveChangesFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   liveChangesQuerySchema,
-  registrationSchema,
+  registrationResponseSchema,
   setTurnedInSchema,
+  toRegistrationResponse,
   turnInChangesSchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -69,7 +70,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
           200: envelope(
             "Updated registration",
             "registration",
-            registrationSchema,
+            registrationResponseSchema,
           ),
           400: errors[400](),
           401: errors[401](),
@@ -87,6 +88,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
             c.req.param("id"),
             c.req.valid("json").turnedIn,
             scope,
+            c.get("principal").subject,
           ),
         );
         if (!result) {
@@ -99,7 +101,9 @@ export function turnInRoutes(dependencies: ServerDependencies) {
             actorSubject: c.get("principal").subject,
           });
         }
-        return c.json({ registration: result.registration });
+        return c.json({
+          registration: toRegistrationResponse(result.registration),
+        });
       },
     );
 }

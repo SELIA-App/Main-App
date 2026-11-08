@@ -1,16 +1,20 @@
 import {
   DomainError,
+  mainParticipation,
   type Category,
   type CategoryRepository,
   type CreateParticipantGroupInput,
   type ParticipantGroup,
   type ParticipantGroupRepository,
+  type ParticipationFields,
+  type ParticipationRepository,
   type Registration,
   type ParticipantLogisticsRepository,
   type RegistrationRepository,
   type ScoreRepository,
 } from "../../core";
 import { NotComingLockedError } from "../accommodation/logisticsFns";
+import { isActive } from "./scoringUnit";
 
 export class GroupHasMembersError extends DomainError {
   readonly status = 409 as const;
@@ -52,7 +56,7 @@ export async function listParticipantGroupsFn(
   return groups.map((group) => ({
     ...group,
     registrationIds: registrations
-      .filter((r) => r.participantGroupId === group.id)
+      .filter((r) => mainParticipation(r).participantGroupId === group.id)
       .map((r) => r.id),
   }));
 }
@@ -146,18 +150,18 @@ export async function deleteParticipantGroupFn(
   editor: GroupEditor,
   {
     participantGroupRepository,
-    registrationRepository,
+    participationRepository,
     categoryRepository,
   }: {
     participantGroupRepository: ParticipantGroupRepository;
-    registrationRepository: RegistrationRepository;
+    participationRepository: Pick<ParticipationRepository, "getAll">;
     categoryRepository: Pick<CategoryRepository, "get">;
   },
 ): Promise<void> {
   const group = await participantGroupRepository.get(payload.id);
   if (!group) throw new ParticipantGroupNotFoundError();
   assertMayChangeGroups(await categoryRepository.get(group.categoryId), editor);
-  const members = await registrationRepository.getAll({
+  const members = await participationRepository.getAll({
     constraints: [{ field: "participantGroupId", operator: "eq", value: payload.id }],
   });
   if (members.length > 0) {
@@ -167,7 +171,8 @@ export async function deleteParticipantGroupFn(
 }
 
 interface AssignDeps {
-  registrationRepository: Pick<RegistrationRepository, "get" | "listByEvent" | "update">;
+  registrationRepository: Pick<RegistrationRepository, "get" | "listByEvent">;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
   participantGroupRepository: Pick<ParticipantGroupRepository, "get">;
   categoryRepository: Pick<CategoryRepository, "get">;
   scoreRepository: Pick<ScoreRepository, "listByRegistration" | "upsertScore" | "delete">;
@@ -193,12 +198,13 @@ export async function assignRegistrationToGroupFn(
 ): Promise<Registration | null> {
   const registration = await deps.registrationRepository.get(payload.registrationId);
   if (!registration) return null;
-  const from = registration.participantGroupId ?? null;
+  const main = mainParticipation(registration);
+  const from = main.participantGroupId ?? null;
   const to = payload.participantGroupId;
   if (from === to) return registration;
 
-  const category = registration.categoryId
-    ? await deps.categoryRepository.get(registration.categoryId)
+  const category = main.categoryId
+    ? await deps.categoryRepository.get(main.categoryId)
     : null;
   const isClosed = assertMayChangeGroups(category, editor);
 
@@ -207,7 +213,7 @@ export async function assignRegistrationToGroupFn(
   if (
     target &&
     (target.eventId !== registration.eventId ||
-      target.categoryId !== registration.categoryId)
+      target.categoryId !== main.categoryId)
   ) {
     throw new GroupCategoryMismatchError();
   }
@@ -216,13 +222,16 @@ export async function assignRegistrationToGroupFn(
   const membersOf = (groupId: string) =>
     all.filter(
       (r) =>
-        r.participantGroupId === groupId &&
+        mainParticipation(r).participantGroupId === groupId &&
         r.id !== registration.id &&
         (r.status === "confirmed" || r.status === "waitlisted"),
     );
   const turnedIn = (groupId: string | null) =>
     groupId !== null && all.some(
-      (r) => r.participantGroupId === groupId && r.turnedInAt !== null,
+      (r) =>
+        isActive(r) &&
+        mainParticipation(r).participantGroupId === groupId &&
+        mainParticipation(r).turnedInAt !== null,
     );
   if (!isClosed && (turnedIn(from) || turnedIn(to))) {
     throw new GroupTurnedInError();
@@ -243,14 +252,17 @@ export async function assignRegistrationToGroupFn(
     }
   }
 
-  const changes: Partial<Registration> = { participantGroupId: to };
+  const changes: ParticipationFields = { participantGroupId: to };
   if (category?.isGroup) {
     // The scores and the turn-in belong to the group, not the member.
     for (const score of await deps.scoreRepository.listByRegistration(registration.id)) {
       await deps.scoreRepository.delete(score.id);
     }
     const peer = target ? membersOf(target.id)[0] : undefined;
-    changes.turnedInAt = peer?.turnedInAt ?? null;
+    changes.turnedInAt = peer ? mainParticipation(peer).turnedInAt : null;
+    changes.turnedInBySubject = peer
+      ? mainParticipation(peer).turnedInBySubject
+      : null;
     if (peer) {
       for (const score of await deps.scoreRepository.listByRegistration(peer.id)) {
         await deps.scoreRepository.upsertScore({
@@ -264,5 +276,6 @@ export async function assignRegistrationToGroupFn(
       }
     }
   }
-  return deps.registrationRepository.update(registration.id, changes);
+  await deps.participationRepository.updateMain(registration.id, changes);
+  return deps.registrationRepository.get(registration.id);
 }

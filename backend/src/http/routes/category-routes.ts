@@ -96,7 +96,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           { id: c.req.param("id") },
           {
             categoryRepository: dependencies.categoryRepository,
-            registrationRepository: dependencies.registrationRepository,
+            participationRepository: dependencies.participationRepository,
           },
         );
         return c.body(null, 204);
@@ -188,6 +188,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           {
             subcategoryRepository: dependencies.subcategoryRepository,
             registrationRepository: dependencies.registrationRepository,
+            participationRepository: dependencies.participationRepository,
           },
         );
         if (!subcategory) {
@@ -218,7 +219,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           { id: c.req.param("id") },
           {
             subcategoryRepository: dependencies.subcategoryRepository,
-            registrationRepository: dependencies.registrationRepository,
+            participationRepository: dependencies.participationRepository,
           },
         );
         return c.body(null, 204);

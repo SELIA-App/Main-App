@@ -8,7 +8,9 @@ import {
   type ParticipantGroupRepository,
   type RegistrationRepository,
   type ScoreRepository,
+  mainParticipation,
 } from "../../core";
+import { isActive } from "./scoringUnit";
 
 /** Bad ingest payload (unknown/foreign criterion, non-automatic, unknown group). */
 export class IngestValidationError extends DomainError {
@@ -82,7 +84,11 @@ export async function ingestExternalScoresFn(
           `Регистрацията ${item.registrationId} не е намерена в това състезание`,
         );
       }
-      if (registration.turnedInAt === null) {
+      // A cancelled registration fails like one that has not turned in.
+      if (
+        !isActive(registration) ||
+        mainParticipation(registration).turnedInAt === null
+      ) {
         throw new IngestValidationError(
           `Работата за регистрация ${item.registrationId} все още не е предадена`,
         );
@@ -101,7 +107,10 @@ export async function ingestExternalScoresFn(
       const members = (
         await deps.registrationRepository.listByEvent(eventId)
       ).filter(
-        (r) => r.participantGroupId === group.id && r.turnedInAt !== null,
+        (r) =>
+          isActive(r) &&
+          mainParticipation(r).participantGroupId === group.id &&
+          mainParticipation(r).turnedInAt !== null,
       );
       targetIds = members.map((r) => r.id);
     }
@@ -168,8 +177,8 @@ export async function importAutomaticScoresFn(
     registrations
       .filter(
         (registration) =>
-          registration.categoryId === payload.categoryId &&
-          registration.turnedInAt !== null &&
+          mainParticipation(registration).categoryId === payload.categoryId &&
+          mainParticipation(registration).turnedInAt !== null &&
           (registration.status === "confirmed" ||
             registration.status === "waitlisted"),
       )

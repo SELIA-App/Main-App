@@ -8,7 +8,7 @@ import {
   singlePersonNameSchema,
   participantGroupSchema,
   participationRoleSchema,
-  registrationSchema,
+  registrationResponseSchema,
   registrationCompletionSchema,
   registrationStatusSchema,
   substitutionNewcomerSchema,
@@ -394,7 +394,7 @@ export const travelGroupWithMembersSchema = z.object({
     ownerRegistrationId: z.string().nullable(),
     name: z.string(),
   }),
-  members: z.array(registrationSchema),
+  members: z.array(registrationResponseSchema),
 });
 
 /** `HotelGroupsView` — src/app/accommodation/travelGroupFns.ts */
@@ -406,7 +406,7 @@ export const hotelGroupsViewSchema = z.object({
   groups: z.array(
     z.object({
       group: z.record(z.string(), z.unknown()),
-      members: z.array(registrationSchema),
+      members: z.array(registrationResponseSchema),
       placement: z.record(z.string(), z.unknown()),
     }),
   ),
@@ -432,7 +432,7 @@ export const hotelGroupsViewSchema = z.object({
 
 /** `OperationalParticipant` — src/app/accommodation/viewFns.ts */
 export const operationalParticipantSchema = z.object({
-  registration: registrationSchema,
+  registration: registrationResponseSchema,
   participant: participantProfileSchema.nullable(),
   guardian: z
     .object({

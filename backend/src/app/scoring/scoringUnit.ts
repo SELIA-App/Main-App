@@ -1,5 +1,6 @@
 import {
   DomainError,
+  mainParticipation,
   type Category,
   type CategoryRepository,
   type ParticipantLogisticsRepository,
@@ -44,7 +45,8 @@ export class GroupScoredError extends DomainError {
 export const GROUP_NOT_COMING_MESSAGE =
   "Член на групата е отбелязан „Няма да дойде“: махнете го от групата или махнете отбелязването, за да може групата да предава и да се оценява.";
 
-const isActive = (registration: Registration) =>
+/** Only confirmed or waitlisted registrations count; cancelled and substituted ones do not. */
+export const isActive = (registration: Registration) =>
   registration.status === "confirmed" || registration.status === "waitlisted";
 
 /** The active members of a Participant group, by code. */
@@ -54,7 +56,11 @@ export async function groupMembersOf(
   deps: { registrationRepository: Pick<RegistrationRepository, "listByEvent"> },
 ): Promise<Registration[]> {
   return (await deps.registrationRepository.listByEvent(eventId))
-    .filter((r) => r.participantGroupId === participantGroupId && isActive(r))
+    .filter(
+      (r) =>
+        mainParticipation(r).participantGroupId === participantGroupId &&
+        isActive(r),
+    )
     .sort((a, b) => a.code.localeCompare(b.code, "bg", { numeric: true }));
 }
 
@@ -69,8 +75,9 @@ export async function scoringUnitOf(
     registrationRepository: Pick<RegistrationRepository, "listByEvent">;
   },
 ): Promise<ScoringUnit> {
-  const category = registration.categoryId
-    ? await deps.categoryRepository.get(registration.categoryId)
+  const main = mainParticipation(registration);
+  const category = main.categoryId
+    ? await deps.categoryRepository.get(main.categoryId)
     : null;
   if (!category?.isGroup) {
     return {
@@ -80,16 +87,16 @@ export async function scoringUnitOf(
       members: [registration],
     };
   }
-  if (!registration.participantGroupId) throw new NoParticipantGroupError();
+  if (!main.participantGroupId) throw new NoParticipantGroupError();
   const members = await groupMembersOf(
     registration.eventId,
-    registration.participantGroupId,
+    main.participantGroupId,
     deps,
   );
   return {
     category,
     isGroup: true,
-    participantGroupId: registration.participantGroupId,
+    participantGroupId: main.participantGroupId,
     members: members.length > 0 ? members : [registration],
   };
 }

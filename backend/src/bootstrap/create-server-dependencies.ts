@@ -27,6 +27,7 @@ import type {
   ParticipantRepository,
   PhaseRepository,
   RateLimitService,
+  ParticipationRepository,
   RegistrationRepository,
   RepositoryHost,
   SchoolRepository,
@@ -67,6 +68,7 @@ export interface ServerDependencies {
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
   registrationRepository: RegistrationRepository;
+  participationRepository: ParticipationRepository;
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
   scoreRepository: ScoreRepository;
@@ -121,6 +123,8 @@ export function createServerDependencies(): ServerDependencies {
     repositoryHost.getSubcategoryRepository(databaseService);
   const registrationRepository =
     repositoryHost.getRegistrationRepository(databaseService);
+  const participationRepository =
+    repositoryHost.getParticipationRepository(databaseService);
   const participantRepository =
     repositoryHost.getParticipantRepository(databaseService);
   const schoolRepository = repositoryHost.getSchoolRepository(databaseService);
@@ -174,6 +178,7 @@ export function createServerDependencies(): ServerDependencies {
     categoryRepository,
     subcategoryRepository,
     registrationRepository,
+    participationRepository,
     participantRepository,
     schoolRepository,
     scoreRepository,

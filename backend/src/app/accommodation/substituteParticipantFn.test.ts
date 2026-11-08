@@ -4,6 +4,7 @@ import {
   CoachMismatchError,
   NewcomerAccountExistsError,
   SourceAlreadyArrivedError,
+  SourceTurnedInError,
   SourceAlreadyBoardedError,
   findSubstitutionNewcomerFn,
   substituteParticipantFn,
@@ -13,6 +14,7 @@ import { InvalidCompletionError } from "./registrationCompletionFns";
 import { RegistrationConflictError } from "../registration/createRegistrationFn";
 import {
   InvalidSubstitutionError,
+  mainParticipation,
   parseSubstitutionSnapshot,
   type ParticipantProfile,
   type RegistrationCompletion,
@@ -32,6 +34,7 @@ function baseSetup({ onCoach = true } = {}) {
     eventId,
     participationRole: "student",
     status: "confirmed",
+    turnedInAt: null,
     grade: 10,
     categoryId,
     guardianType: "teacher",
@@ -147,11 +150,13 @@ describe("substituteParticipantFn on the coach", () => {
     expect(result.arrivedAt).toBeNull();
 
     const replacement = await stores.registrations.get(result.replacementRegistrationId);
+    expect(mainParticipation(replacement as never)).toMatchObject({
+      categoryId: null,
+      subcategoryId: null,
+    });
     expect(replacement).toMatchObject({
       code: result.participantCode,
       status: "confirmed",
-      categoryId: null,
-      subcategoryId: null,
       grade: null,
       tshirtSize: null,
       tshirtGender: null,
@@ -276,6 +281,30 @@ describe("substituteParticipantFn on the coach", () => {
     await expect(attempt).rejects.toThrow(/Отсъстващият ученик/);
   });
 
+  test("a participant who has turned in cannot be replaced", async () => {
+    const { dependencies } = baseSetup();
+    await dependencies.participationRepository.updateMain(sourceRegId, { turnedInAt: now });
+    const attempt = substituteParticipantFn(onCoach(), dependencies);
+    await expect(attempt).rejects.toThrow(SourceTurnedInError);
+    await expect(attempt).rejects.toThrow(/предал/);
+  });
+
+  test("a turn-in that appears between the read and the transaction also refuses", async () => {
+    const { dependencies } = baseSetup();
+    const real = dependencies.unitOfWork.run.bind(dependencies.unitOfWork);
+    const unitOfWork = {
+      run: async (fn: never, options?: never) => {
+        await dependencies.participationRepository.updateMain(sourceRegId, { turnedInAt: now });
+        return real(fn, options);
+      },
+    };
+    const attempt = substituteParticipantFn(onCoach(), {
+      ...dependencies,
+      unitOfWork,
+    } as never);
+    await expect(attempt).rejects.toThrow(SourceTurnedInError);
+  });
+
   test("a found account without its two names gets them; names it has are kept", async () => {
     const { dependencies } = baseSetup();
     dependencies.participantDirectory.findByIdFresh = async () =>
@@ -349,9 +378,11 @@ describe("substituteParticipantFn at the Registry", () => {
     expect(result.arrivedAt).toEqual(now);
     expect(result.boardedAt).toBeNull();
     const replacement = await stores.registrations.get(result.replacementRegistrationId);
-    expect(replacement).toMatchObject({
+    expect(mainParticipation(replacement as never)).toMatchObject({
       categoryId,
       subcategoryId,
+    });
+    expect(replacement).toMatchObject({
       grade: 10,
       tshirtSize: "m",
       tshirtGender: "male",

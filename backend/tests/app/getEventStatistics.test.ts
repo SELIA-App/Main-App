@@ -1,3 +1,4 @@
+import { withMainParticipation } from "../support/participations";
 import { describe, expect, test } from "bun:test";
 import {
   EventStatisticsNotFoundError,
@@ -64,19 +65,19 @@ const gradeGroup = (
 function registration(
   id: string,
   participationRole: ParticipationRole,
-  overrides: Partial<Registration> = {},
+  overrides: Partial<Registration> & {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+  } = {},
 ): Registration {
-  return {
+  return withMainParticipation({
     id,
     code: `code-${id}`,
     logtoSubject: `subject-${id}`,
     eventId: EVENT_ID,
     participationRole,
-    categoryId: null,
-    subcategoryId: null,
     grade: null,
     schoolId: null,
-    participantGroupId: null,
     region: null,
     settlement: null,
     diet: null,
@@ -96,7 +97,7 @@ function registration(
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
-  } as Registration;
+  }) as unknown as Registration;
 }
 
 function profile(

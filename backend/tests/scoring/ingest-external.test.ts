@@ -4,6 +4,7 @@ import {
   ingestExternalScoresFn,
   IngestValidationError,
 } from "../../src/app/scoring/ingestExternalScoresFn";
+import { withMainParticipation } from "../support/participations";
 import type {
   Category,
   CategoryRepository,
@@ -52,6 +53,7 @@ function makeDeps(opts: {
   groups: Record<string, ParticipantGroup>;
 }) {
   const store: Score[] = [];
+  const registrations = opts.registrations.map(withMainParticipation);
   const scoreRepository = {
     upsertScore: async (
       input: Omit<Score, "id" | "createdAt" | "updatedAt">,
@@ -105,9 +107,9 @@ function makeDeps(opts: {
     } as unknown as CriterionRepository,
     registrationRepository: {
       get: async (id: string) =>
-        opts.registrations.find((r) => r.id === id) ?? null,
+        registrations.find((r) => r.id === id) ?? null,
       listByEvent: async (eventId: string) =>
-        opts.registrations.filter(
+        registrations.filter(
           (registration) => registration.eventId === eventId,
         ),
     } as unknown as RegistrationRepository,

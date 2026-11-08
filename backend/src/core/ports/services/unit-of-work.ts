@@ -7,6 +7,7 @@ import type { JuryAssignmentRepository } from "../repositories/jury-assignment-r
 import type { ParticipantGroupRepository } from "../repositories/participant-group-repository";
 import type { ParticipantRepository } from "../repositories/participant-repository";
 import type { PhaseRepository } from "../repositories/phase-repository";
+import type { ParticipationRepository } from "../repositories/participation-repository";
 import type { RegistrationRepository } from "../repositories/registration-repository";
 import type { SchoolRepository } from "../repositories/school-repository";
 import type { ScoreRepository } from "../repositories/score-repository";
@@ -51,6 +52,7 @@ export interface TransactionScope {
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
   registrationRepository: RegistrationRepository;
+  participationRepository: ParticipationRepository;
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
   scoreRepository: ScoreRepository;

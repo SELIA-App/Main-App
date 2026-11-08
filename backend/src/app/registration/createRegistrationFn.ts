@@ -115,12 +115,18 @@ export async function createRegistrationFn(
   // The check above wins the common case; a concurrent duplicate can still slip
   // past it and be rejected by the (event, subject) unique index. Translate that
   // lost race into the same 409 instead of leaking a 500.
+  const { categoryId, subcategoryId, ...registrationFields } = normalizedForm;
   try {
+    // The repository creates the main participation with the registration.
     return await registrationRepository.create({
-      ...normalizedForm,
+      ...registrationFields,
       logtoSubject: subject,
       eventId,
       code,
+      mainParticipation: {
+        categoryId: categoryId ?? null,
+        subcategoryId: subcategoryId ?? null,
+      },
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) {
