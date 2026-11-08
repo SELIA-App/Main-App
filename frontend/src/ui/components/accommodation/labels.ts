@@ -27,6 +27,34 @@ export const CALL_STATUS_LABELS: Record<CallStatus, string> = {
   called: "Прозвънян",
 };
 
+/** The status in the small print under the toggle on a phone. */
+export const CALL_STATUS_SHORT_LABELS: Record<CallStatus, string> = {
+  not_called: "Не е звъняно",
+  call_again: "Звънни пак",
+  called: "Прозвънян",
+};
+
+const BUS_CALL_EXPLANATIONS: Record<CallStatus, { now: string; next: string }> = {
+  not_called: {
+    now: "На пътника още не е звъняно за автобуса.",
+    next: "С едно натискане става жълто: звъняно е, но трябва още веднъж.",
+  },
+  call_again: {
+    now: "На пътника е звъняно, но трябва да му се звънне още веднъж.",
+    next: "С едно натискане става зелено: прозвънян.",
+  },
+  called: {
+    now: "Пътникът е прозвънян за автобуса.",
+    next: "С едно натискане става червено: не е звъняно.",
+  },
+};
+
+/** What the boarding call toggle means, for who holds it on a phone. */
+export function busCallExplanation(status: CallStatus, canChange: boolean): string {
+  const { now, next } = BUS_CALL_EXPLANATIONS[status];
+  return canChange ? `${now} ${next}` : now;
+}
+
 /** Legacy's red / yellow / green round toggle. */
 export const CALL_STATUS_TONE: Record<CallStatus, string> = {
   not_called: "bg-destructive text-destructive-foreground",

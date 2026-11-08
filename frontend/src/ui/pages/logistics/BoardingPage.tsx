@@ -11,6 +11,7 @@ import type {
   PaymentStatus,
 } from "@/core/entities/accommodation";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
+import { CallStatusExplained } from "@/ui/components/accommodation/CallStatusExplained";
 import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle";
 import { CompleteRegistrationDialog } from "@/ui/components/accommodation/CompleteRegistrationDialog";
 import { ConfirmBoardedSubstituteDialog } from "@/ui/components/accommodation/ConfirmBoardedSubstituteDialog";
@@ -779,16 +780,14 @@ export function BoardingPage() {
                             )}
                           </div>
                         </div>
-                        {/* One line down to a 300px phone: there the label
-                            gives way and the round button stays. */}
-                        <div className="@container">
-                          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm">
-                            {phoneLink(row)}
-                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                              <span className="hidden @[16.5rem]:inline">Обаждане:</span>
-                              {callToggle(p, row)}
-                            </span>
-                          </div>
+                        <div className="flex items-center justify-between gap-2 whitespace-nowrap text-sm">
+                          {phoneLink(row)}
+                          <CallStatusExplained
+                            status={p.logistics.logisticsCallStatus}
+                            canChange={mayWriteCall && !row.isNotComing}
+                          >
+                            {callToggle(p, row)}
+                          </CallStatusExplained>
                         </div>
                         {boardingToggle(p, row, "min-h-11 w-full justify-center text-sm")}
                         <p className="text-sm text-muted-foreground">

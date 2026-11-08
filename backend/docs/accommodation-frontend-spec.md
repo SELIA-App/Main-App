@@ -205,7 +205,8 @@ heading counts boarded, paid and not coming.
 are in the participant card (`Детайли`).
 
 **Phone** — one card per passenger with the same data, `Заявено плащане` right
-above the payment dropdown.
+above the payment dropdown. The call toggle has its status in small print under
+it; holding it shows a longer explanation and does not change the status.
 
 `Заявено плащане` is what the participant answered at registration for the
 transport only: `registration.payment.all` when given as one answer, otherwise
