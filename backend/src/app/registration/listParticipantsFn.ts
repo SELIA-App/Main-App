@@ -14,6 +14,7 @@ import {
   type Registration,
   type RegistrationStatus,
   mainParticipation,
+  turnInParticipationsOf,
 } from "../../core";
 import {
   listOperationalParticipantsFn,
@@ -254,6 +255,7 @@ export async function listParticipantsFn(
         participantGroup: groupId
           ? { id: groupId, name: groupNames.get(groupId) ?? "" }
           : null,
+        participations: turnInParticipationsOf(registration, groupNames),
       };
     }
     if (has("admin")) {

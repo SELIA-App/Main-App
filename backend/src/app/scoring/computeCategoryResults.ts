@@ -121,13 +121,16 @@ export function computeCategoryResults(
   });
 
   // Dense ranking over official participants (ties share a rank).
-  const ranking = participants
+  const noPlace = new Set(input.noPlaceRegistrationIds ?? []);
+  const eligible = participants
     .filter(
       (p) =>
         p.status === "official" &&
         (!rankingRegistrationIds || rankingRegistrationIds.has(p.registrationId)),
     )
     .sort((a, b) => b.total - a.total);
+  // The places skip a group awaiting a fix; Top-N below still counts it.
+  const ranking = eligible.filter((p) => !noPlace.has(p.registrationId));
   let currentRank = 0;
   let previousTotal: number | null = null;
   for (const p of ranking) {
@@ -142,18 +145,18 @@ export function computeCategoryResults(
     input.fixedTopNRegistrationIds === undefined &&
     topN != null &&
     topN > 0 &&
-    ranking.length > 0
+    eligible.length > 0
   ) {
     // In a group category the N counts groups: one entry per group.
     const seen = new Set<string>();
-    const units = ranking.filter((p) => {
+    const units = eligible.filter((p) => {
       const key = input.groupOf?.[p.registrationId] ?? p.registrationId;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
     const cutoff = units[Math.min(topN, units.length) - 1].total;
-    topNRegistrationIds = ranking
+    topNRegistrationIds = eligible
       .filter((p) => p.total >= cutoff)
       .map((p) => p.registrationId);
   }

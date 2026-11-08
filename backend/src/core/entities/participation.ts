@@ -72,3 +72,54 @@ export function mainParticipation(registration: {
   }
   return main;
 }
+
+/**
+ * The registration's participation in this category, main or additional
+ * (undefined when it does not take part). Scoring looks at a registration only
+ * through this: a criterion belongs to one category, so a person's other
+ * participations never mix in. A registration holds a handful of
+ * participations, so the lookup is a short scan.
+ */
+export function participationIn(
+  registration: { participations: Participation[] },
+  categoryId: string | null | undefined,
+): Participation | undefined {
+  if (!categoryId) return undefined;
+  for (const participation of registration.participations) {
+    if (participation.categoryId === categoryId) return participation;
+  }
+  return undefined;
+}
+
+/**
+ * A participation as the turn-in desk and the scoring board's live feed show
+ * it: the category it is in, its division and Participant group, and when it
+ * was turned in. Every participation of a person is listed, the main one
+ * first; each is turned in on its own.
+ */
+export const turnInParticipationSchema = z.object({
+  id: z.uuid(),
+  isMain: z.boolean(),
+  categoryId: z.uuid().nullable(),
+  subcategoryId: z.uuid().nullable(),
+  participantGroup: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  turnedInAt: z.date().nullable(),
+});
+export type TurnInParticipation = z.infer<typeof turnInParticipationSchema>;
+
+/** A registration's participations for the turn-in desk; `groupNames` maps a group id to its name. */
+export function turnInParticipationsOf(
+  registration: { participations: Participation[] },
+  groupNames: ReadonlyMap<string, string>,
+): TurnInParticipation[] {
+  return registration.participations.map((p) => ({
+    id: p.id,
+    isMain: p.isMain,
+    categoryId: p.categoryId,
+    subcategoryId: p.subcategoryId,
+    participantGroup: p.participantGroupId
+      ? { id: p.participantGroupId, name: groupNames.get(p.participantGroupId) ?? "" }
+      : null,
+    turnedInAt: p.turnedInAt,
+  }));
+}

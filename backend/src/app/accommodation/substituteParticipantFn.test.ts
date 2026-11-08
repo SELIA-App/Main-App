@@ -290,6 +290,38 @@ describe("substituteParticipantFn on the coach", () => {
     await expect(attempt).rejects.toThrow(/предал/);
   });
 
+  test("a turn-in on an additional participation refuses too", async () => {
+    const { dependencies } = baseSetup();
+    await dependencies.participationRepository.create({
+      registrationId: sourceRegId,
+      isMain: false,
+      categoryId: "00000000-0000-4000-8000-0000000000aa",
+      turnedInAt: now,
+    });
+    await expect(substituteParticipantFn(onCoach(), dependencies)).rejects.toThrow(
+      SourceTurnedInError,
+    );
+  });
+
+  test("an additional turn-in that appears between the read and the transaction also refuses", async () => {
+    const { dependencies } = baseSetup();
+    const real = dependencies.unitOfWork.run.bind(dependencies.unitOfWork);
+    const unitOfWork = {
+      run: async (fn: never, options?: never) => {
+        await dependencies.participationRepository.create({
+          registrationId: sourceRegId,
+          isMain: false,
+          categoryId: "00000000-0000-4000-8000-0000000000aa",
+          turnedInAt: now,
+        });
+        return real(fn, options);
+      },
+    };
+    await expect(
+      substituteParticipantFn(onCoach(), { ...dependencies, unitOfWork } as never),
+    ).rejects.toThrow(SourceTurnedInError);
+  });
+
   test("a turn-in that appears between the read and the transaction also refuses", async () => {
     const { dependencies } = baseSetup();
     const real = dependencies.unitOfWork.run.bind(dependencies.unitOfWork);

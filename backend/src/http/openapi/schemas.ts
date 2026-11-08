@@ -367,7 +367,13 @@ export const scopeResultsSchema = z.object({
   results: categoryResultsSchema,
   registrations: z.array(z.object({ id: z.string(), code: z.string() })),
   groups: z.array(
-    z.object({ id: z.string(), name: z.string(), registrationIds: z.array(z.string()) }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      registrationIds: z.array(z.string()),
+      /** A member is marked „Няма да дойде“: no place, shown under „Чакат оправяне“. */
+      awaitingFix: z.boolean(),
+    }),
   ),
 });
 

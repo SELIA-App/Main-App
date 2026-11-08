@@ -8,7 +8,7 @@ import {
   type ParticipantGroupRepository,
   type RegistrationRepository,
   type ScoreRepository,
-  mainParticipation,
+  participationIn,
 } from "../../core";
 import { isActive } from "./scoringUnit";
 
@@ -85,9 +85,11 @@ export async function ingestExternalScoresFn(
         );
       }
       // A cancelled registration fails like one that has not turned in.
+      // Resolved through the criterion's category: a person has one
+      // participation, and so one turn-in, per category.
       if (
         !isActive(registration) ||
-        mainParticipation(registration).turnedInAt === null
+        participationIn(registration, criterion.categoryId)?.turnedInAt == null
       ) {
         throw new IngestValidationError(
           `Работата за регистрация ${item.registrationId} все още не е предадена`,
@@ -104,13 +106,19 @@ export async function ingestExternalScoresFn(
           `Групата „${item.participantGroupExternalId}“ не е намерена в това състезание`,
         );
       }
+      if (group.categoryId !== criterion.categoryId) {
+        throw new IngestValidationError(
+          `Групата „${item.participantGroupExternalId}“ не е от категорията на критерий „${criterion.name}“`,
+        );
+      }
       const members = (
         await deps.registrationRepository.listByEvent(eventId)
       ).filter(
         (r) =>
           isActive(r) &&
-          mainParticipation(r).participantGroupId === group.id &&
-          mainParticipation(r).turnedInAt !== null,
+          participationIn(r, criterion.categoryId)?.participantGroupId ===
+            group.id &&
+          participationIn(r, criterion.categoryId)?.turnedInAt != null,
       );
       targetIds = members.map((r) => r.id);
     }
@@ -177,8 +185,7 @@ export async function importAutomaticScoresFn(
     registrations
       .filter(
         (registration) =>
-          mainParticipation(registration).categoryId === payload.categoryId &&
-          mainParticipation(registration).turnedInAt !== null &&
+          participationIn(registration, payload.categoryId)?.turnedInAt != null &&
           (registration.status === "confirmed" ||
             registration.status === "waitlisted"),
       )

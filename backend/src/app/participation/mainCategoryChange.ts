@@ -23,6 +23,20 @@ export class MainCategoryChangeAffectsParticipationsError extends DomainError {
   }
 }
 
+/**
+ * The main participation has a turn-in or scores in its category, which a
+ * change of the main category would leave behind on the old category's
+ * criteria. Staff remove the turn-in first.
+ */
+export class MainCategoryHasWorkError extends DomainError {
+  readonly status = 409 as const;
+  constructor() {
+    super(
+      "Основната категория не може да се смени, докато участието има предадена работа или оценки. Първо махнете предаването на работата.",
+    );
+  }
+}
+
 /** A participant changing their own main category may not decide for the staff. */
 export class MainCategoryChangeBlockedError extends DomainError {
   readonly status = 409 as const;

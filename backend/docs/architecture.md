@@ -174,6 +174,56 @@ category's forming deadline, a group that has turned in; after the deadline only
 follows the same deadline. In a group category a member who leaves loses their
 copy of the group's scores and its turn-in, and one who joins gets both.
 
+**Scoring by participation** ([ADR 0014](../../docs/adr/0014-all-participations-in-one-table.md)).
+A person may compete in several categories; inside scoring a registration is
+always looked at through its participation in the category in question
+(`participationIn(registration, categoryId)` in `core/entities/participation.ts`),
+never through the main one (`mainParticipation` stays for display and logistics:
+the participant list's display fields, statistics, export, Registry). Scores stay
+keyed by registration and criterion; a criterion belongs to one category, so
+nothing mixes. Consequences:
+
+- The board, the results and the Top-N qualification list everyone who has a
+  participation in the category, main or additional, each on one row; the
+  turn-in, division and group on a row are that participation's.
+  `…/scoring-board/changes` follows the same category (another category's
+  turn-in does not stamp the row).
+- The scoring unit is resolved from a participation
+  (`scoringUnitOf(registration, categoryId, deps)`): in a group category its
+  members are the active registrations whose participation in that category has
+  the group. A category the person is not in is `NotInCategoryError` (409).
+- Turn-in is per participation: `PATCH /registrations/:id/turn-in` takes an
+  optional `categoryId` in the body (absent: the main participation); a group
+  turns in together within its category only, and clearing looks only at that
+  category's scores. A juror's `POST …/scoring/turn-in` takes the same as an
+  optional query `categoryId`.
+- Jury scoring takes the category from the scored criteria (all of one
+  category, else 400): `POST …/scores`, `PUT …/my-scores` and the organizer's
+  correction. The calls without criteria (`GET …/scoring`, `GET …/my-scores`,
+  `POST …/scores/finish`) take an optional query `categoryId`, absent meaning
+  the main one. The assignment check and the turned-in gate use that category's
+  participation.
+- `PATCH /registrations/:registrationId/participant-group`: the group's own
+  category selects the participation; someone with no participation in it is
+  refused (409). To clear a group the body names `categoryId` (absent: the main
+  one). Scores are copied and removed only for that category's criteria.
+- External scores and the CSV import resolve the person through the criterion's
+  (or requested) category's participation; a group's external id must belong to
+  the criterion's category.
+- „Няма да дойде“ applies to the person, so it blocks every group they are in.
+- A substitution is refused (`SourceTurnedInError`) when any participation of
+  the source is turned in. Changing the main category is refused (409) while the
+  main participation is turned in or has scores; the turn-in is removed first.
+- A group with a member marked „Няма да дойде“ gets no place in the results and
+  is left out of the ranking's places (the others' places are computed without
+  it); it still counts for Top-N. The `groups` entries of the results carry
+  `awaitingFix` for it. It is derived from the attendance marks; nothing is
+  stored. An individual marked after being scored stays ranked.
+- The participant list's Turn-in group and `GET /events/:eventId/turn-ins/changes`
+  carry `participations` (every participation, main first: `id`, `isMain`,
+  `categoryId`, `subcategoryId`, `participantGroup`, `turnedInAt`); the flat
+  fields describe the main one.
+
 The open board stays current by polling, like the desks (see "Live changes
 on the desks"): every 10 s it asks `GET /events/:eventId/scoring-board/changes?
 categoryId=[&subcategoryId=][&since=]` (same permissions and scope checks as

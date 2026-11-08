@@ -652,6 +652,11 @@ export type SetRegistrationStatus = z.infer<typeof setRegistrationStatusSchema>;
 /** Dedicated work-submission toggle; guarded by the `scoring:turn-in` desk. */
 export const setTurnedInSchema = z.object({
   turnedIn: z.boolean(),
+  /**
+   * The category whose participation is turned in or cleared (a group within
+   * it). Absent: the main participation.
+   */
+  categoryId: z.uuid().optional(),
 });
 export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 

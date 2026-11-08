@@ -42,6 +42,13 @@ export interface ComputeResultsInput {
    * counts groups, not members (ADR 0013).
    */
   groupOf?: Record<string, string>;
+  /**
+   * Registrations that get no place and are left out of `ranking`: a group
+   * with a member marked „Няма да дойде“. The places of the rest are
+   * computed without them, but they still count toward Top-N, so another
+   * group does not take their slot and lose it when they are fixed.
+   */
+  noPlaceRegistrationIds?: string[];
 }
 
 export type ResultStatus = "official" | "pending";

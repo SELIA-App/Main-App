@@ -12,9 +12,9 @@ describe("listParticipantGroupsFn", () => {
   test("lists each group with the registrations that belong to it", async () => {
     const groups = [{ id: "g1" }, { id: "g2" }] as ParticipantGroup[];
     const registrations = [
-      { id: "r1", participantGroupId: "g1" },
-      { id: "r2", participantGroupId: "g1" },
-      { id: "r3", participantGroupId: null },
+      { id: "r1", categoryId: "cat", participantGroupId: "g1" },
+      { id: "r2", categoryId: "cat", participantGroupId: "g1" },
+      { id: "r3", categoryId: "cat", participantGroupId: null },
     ].map(withMainParticipation) as unknown as Registration[];
 
     const result = await listParticipantGroupsFn(

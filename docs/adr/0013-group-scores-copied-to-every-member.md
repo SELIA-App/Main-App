@@ -33,4 +33,6 @@ that member is taken out or the mark is undone.
 - A write for a group touches as many rows as it has members; it runs in one
   unit of work.
 - The guards on membership are what keep the copies equal. A path that
-  changes `participant_group_id` around them would let members' scores differ.
+  changes a participation's `participant_group_id` around them would let
+  members' scores differ. Scores are copied and removed only for the criteria of
+  the group's own category, so a person's other participations stay as they are.

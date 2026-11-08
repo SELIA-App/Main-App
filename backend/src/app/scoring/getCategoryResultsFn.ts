@@ -15,15 +15,13 @@ import {
   type Score,
   type ScoreRepository,
   type SubcategoryRepository,
-  mainParticipation,
+  participationIn,
+  type ParticipantLogisticsRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { ScoringAccessError } from "./juryScoringFns";
 import { isActive } from "./scoringUnit";
-import {
-  getTopNQualification,
-  groupOfRegistrations,
-} from "./topNQualification";
+import { getTopNQualification, groupOfRegistrations } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
@@ -52,6 +50,8 @@ interface Deps {
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
   participantGroupRepository: Pick<ParticipantGroupRepository, "listByEventCategory">;
+  /** „Няма да дойде“ of a group member sends the group to „Чакат оправяне“. */
+  participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
   /** Needed only when `jurySubject` is passed. */
   juryAssignmentRepository?: JuryAssignmentRepository;
 }
@@ -63,7 +63,17 @@ export interface ScopeResults {
   /** Registration id → code, so results can be displayed without a second call. */
   registrations: { id: string; code: string }[];
   /** A group category's Participant groups that turned in; empty otherwise. */
-  groups: { id: string; name: string; registrationIds: string[] }[];
+  groups: {
+    id: string;
+    name: string;
+    registrationIds: string[];
+    /**
+     * A member is marked „Няма да дойде“: the group has no place and is not
+     * among the ranking's places until the member is taken out or the mark is
+     * undone (it still counts for Top-N). Derived, never stored.
+     */
+    awaitingFix: boolean;
+  }[];
 }
 
 const toEngineCriterion = (c: Criterion): EngineCriterion => ({
@@ -104,9 +114,10 @@ async function computeScopeResults(
   ).filter(
     (r) =>
       isActive(r) &&
-      mainParticipation(r).turnedInAt !== null &&
-      mainParticipation(r).categoryId === categoryId &&
-      (subcategoryId ? mainParticipation(r).subcategoryId === subcategoryId : true),
+      participationIn(r, categoryId)?.turnedInAt != null &&
+      (subcategoryId
+        ? participationIn(r, categoryId)?.subcategoryId === subcategoryId
+        : true),
   );
   const registrationIds = registrations.map((r) => r.id);
 
@@ -128,6 +139,23 @@ async function computeScopeResults(
       : null;
   const config = scoped ?? fallback;
 
+  // Groups with a member marked „Няма да дойде“ have no place (derived, not stored).
+  const groupOf = isGroup ? groupOfRegistrations(registrations, categoryId) : {};
+  const awaitingGroupIds = new Set<string>();
+  if (isGroup) {
+    const notComing = new Set(
+      (await deps.participantLogisticsRepository.listByEvent(eventId))
+        .filter((l) => !l.willAttend)
+        .map((l) => l.registrationId),
+    );
+    for (const r of registrations) {
+      if (notComing.has(r.id) && groupOf[r.id]) awaitingGroupIds.add(groupOf[r.id]!);
+    }
+  }
+  const noPlaceRegistrationIds = registrations
+    .filter((r) => awaitingGroupIds.has(groupOf[r.id] ?? ""))
+    .map((r) => r.id);
+
   const qualification = await getTopNQualification(scope, deps);
   const fixedTopNRegistrationIds = qualification.restricted
     ? [...qualification.registrationIds]
@@ -140,7 +168,8 @@ async function computeScopeResults(
     topN: config?.topN ?? null,
     rankingRegistrationIds: fixedTopNRegistrationIds,
     fixedTopNRegistrationIds,
-    groupOf: isGroup ? groupOfRegistrations(registrations) : undefined,
+    groupOf: isGroup ? groupOf : undefined,
+    noPlaceRegistrationIds,
   });
 
   const groups = isGroup
@@ -149,8 +178,9 @@ async function computeScopeResults(
           id: group.id,
           name: group.name,
           registrationIds: registrations
-            .filter((r) => mainParticipation(r).participantGroupId === group.id)
+            .filter((r) => groupOf[r.id] === group.id)
             .map((r) => r.id),
+          awaitingFix: awaitingGroupIds.has(group.id),
         }))
         .filter((group) => group.registrationIds.length > 0)
     : [];

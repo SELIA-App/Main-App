@@ -1,9 +1,11 @@
 import {
   DomainError,
   mainParticipation,
+  participationIn,
   type Category,
   type CategoryRepository,
   type ParticipantLogisticsRepository,
+  type Participation,
   type Registration,
   type RegistrationRepository,
 } from "../../core";
@@ -15,10 +17,20 @@ import { NotComingLockedError } from "../accommodation/logisticsFns";
  */
 export interface ScoringUnit {
   category: Category | null;
+  /** The category the unit is looked at in; null for a main participation without one. */
+  categoryId: string | null;
   isGroup: boolean;
   participantGroupId: string | null;
   /** The participant alone, or every active member of their group. */
   members: Registration[];
+}
+
+/** The registration does not take part in the category asked for. */
+export class NotInCategoryError extends DomainError {
+  readonly status = 409 as const;
+  constructor(message = "Участникът не участва в тази категория.") {
+    super(message);
+  }
 }
 
 /** In a group category, no one is turned in or scored without a group. */
@@ -49,56 +61,82 @@ export const GROUP_NOT_COMING_MESSAGE =
 export const isActive = (registration: Registration) =>
   registration.status === "confirmed" || registration.status === "waitlisted";
 
-/** The active members of a Participant group, by code. */
+/**
+ * The active members of a Participant group of this category, by code: those
+ * whose participation in the category has the group.
+ */
 export async function groupMembersOf(
   eventId: string,
+  categoryId: string,
   participantGroupId: string,
   deps: { registrationRepository: Pick<RegistrationRepository, "listByEvent"> },
 ): Promise<Registration[]> {
   return (await deps.registrationRepository.listByEvent(eventId))
     .filter(
       (r) =>
-        mainParticipation(r).participantGroupId === participantGroupId &&
-        isActive(r),
+        participationIn(r, categoryId)?.participantGroupId ===
+          participantGroupId && isActive(r),
     )
     .sort((a, b) => a.code.localeCompare(b.code, "bg", { numeric: true }));
 }
 
 /**
- * The unit a registration is turned in and scored with. In a group category
- * a registration without a group throws {@link NoParticipantGroupError}.
+ * The unit a registration is turned in and scored with, looked at through its
+ * participation in `categoryId` (null: the main participation of someone with
+ * no category). In a group category a participation without a group throws
+ * {@link NoParticipantGroupError}; a category the person does not take part in
+ * throws {@link NotInCategoryError}.
  */
 export async function scoringUnitOf(
   registration: Registration,
+  categoryId: string | null,
   deps: {
     categoryRepository: Pick<CategoryRepository, "get">;
     registrationRepository: Pick<RegistrationRepository, "listByEvent">;
   },
 ): Promise<ScoringUnit> {
-  const main = mainParticipation(registration);
-  const category = main.categoryId
-    ? await deps.categoryRepository.get(main.categoryId)
+  const participation = categoryId
+    ? participationIn(registration, categoryId)
+    : mainParticipation(registration);
+  if (!participation) throw new NotInCategoryError();
+  const category = categoryId
+    ? await deps.categoryRepository.get(categoryId)
     : null;
   if (!category?.isGroup) {
     return {
       category,
+      categoryId,
       isGroup: false,
       participantGroupId: null,
       members: [registration],
     };
   }
-  if (!main.participantGroupId) throw new NoParticipantGroupError();
+  if (!participation.participantGroupId) throw new NoParticipantGroupError();
   const members = await groupMembersOf(
     registration.eventId,
-    main.participantGroupId,
+    category.id,
+    participation.participantGroupId,
     deps,
   );
   return {
     category,
+    categoryId,
     isGroup: true,
-    participantGroupId: main.participantGroupId,
+    participantGroupId: participation.participantGroupId,
     members: members.length > 0 ? members : [registration],
   };
+}
+
+/** The participation each member of the unit has in the unit's category. */
+export function unitParticipations(
+  unit: Pick<ScoringUnit, "categoryId" | "members">,
+): Participation[] {
+  return unit.members.map(
+    (member) =>
+      (unit.categoryId
+        ? participationIn(member, unit.categoryId)
+        : mainParticipation(member)) ?? mainParticipation(member),
+  );
 }
 
 /**

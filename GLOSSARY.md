@@ -145,7 +145,7 @@ A separate competition with its own criteria, jury and ranking, in which someone
 _Avoid_: Second category, extra category
 
 **Participant group**:
-Participants of one category who are turned in, scored and ranked together, as one: each Juror scores the group once and every member gets those scores. Certificates stay personal. A group with a member marked Not coming cannot be scored. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
+A person's group in a category: participants of one category who are turned in, scored and ranked together, as one. Each Juror scores the group once and every member gets those scores. A person who competes in several group categories can be in a different group in each, and in at most one per category. Certificates stay personal. A group with a member marked Not coming cannot be scored, and until that is fixed it has no place in the ranking; it waits in „Чакат оправяне“. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
 _Avoid_: Team, group (alone), travel group (that is accommodation)
 
 **Duplicate**:

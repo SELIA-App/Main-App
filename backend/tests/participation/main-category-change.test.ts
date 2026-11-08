@@ -4,6 +4,7 @@ import { updateRegistrationFn } from "../../src/app/registration/updateRegistrat
 import {
   MainCategoryChangeAffectsParticipationsError,
   MainCategoryChangeBlockedError,
+  MainCategoryHasWorkError,
 } from "../../src/app/participation/mainCategoryChange";
 import {
   AdditionalOnlyCategoryError,
@@ -103,6 +104,50 @@ describe("updateRegistrationFn: changing the main category", () => {
     expect(mainOf(w).categoryId).toBe("poetry");
     expect(w.participationsOf("r1").map((p) => p.id)).toEqual(["r1-main", "p-anec"]);
     expect(w.deletedScores).toEqual(["s1"]);
+  });
+
+  test("is refused (409) while the main participation is turned in, and nothing changes", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [], {})],
+      categories,
+    });
+    await w.dependencies.participationRepository.updateMain("r1", { turnedInAt: new Date() });
+
+    const error = await edit(w, { categoryId: "poetry" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(MainCategoryHasWorkError);
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("махнете предаването");
+    expect(mainOf(w).categoryId).toBe("recital");
+  });
+
+  test("is refused (409) while the main category has scores, though not turned in", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [])],
+      categories,
+      criteria: [{ id: "c-recital", categoryId: "recital" }],
+      scores: [{ id: "s1", registrationId: "r1", criterionId: "c-recital" }],
+    });
+
+    await expect(edit(w, { categoryId: "poetry" })).rejects.toBeInstanceOf(
+      MainCategoryHasWorkError,
+    );
+    expect(mainOf(w).categoryId).toBe("recital");
+  });
+
+  test("an additional turn-in or scores in another category do not block it", async () => {
+    const w = world({
+      registrations: [
+        student("r1", "recital", [{ id: "p-anec", categoryId: "anecdote", turnedInAt: new Date() }]),
+      ],
+      categories,
+      criteria: [{ id: "c-anec", categoryId: "anecdote" }],
+      scores: [{ id: "s1", registrationId: "r1", criterionId: "c-anec" }],
+    });
+
+    await edit(w, { categoryId: "poetry" });
+
+    expect(mainOf(w).categoryId).toBe("poetry");
   });
 
   test("a chain is judged as a whole: removing a link its dependant needs is a 409 too", async () => {

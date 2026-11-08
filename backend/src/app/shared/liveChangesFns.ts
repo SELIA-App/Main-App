@@ -4,6 +4,7 @@ import type {
   BusRepository,
   CertificateChanges,
   ParticipantDirectory,
+  ParticipantGroupRepository,
   ParticipantLogisticsRepository,
   ParticipantPaymentRepository,
   Principal,
@@ -18,6 +19,7 @@ import {
   isIncompleteRegistration,
   mainParticipation,
   replacementIdsOf,
+  turnInParticipationsOf,
 } from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 import { travelGroupsVersionOf } from "../accommodation/travelGroupFns";
@@ -97,11 +99,24 @@ async function changedRegistrations(
  */
 export async function listTurnInChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
-  dependencies: ChangeSources,
+  dependencies: ChangeSources & {
+    participantGroupRepository: Pick<ParticipantGroupRepository, "getAll">;
+  },
 ): Promise<TurnInChanges> {
   const { changed, logisticsOf } = await changedRegistrations(
     payload,
     dependencies,
+  );
+  const groupNames = new Map(
+    changed.length > 0
+      ? (
+          await dependencies.participantGroupRepository.getAll({
+            constraints: [
+              { field: "eventId", operator: "eq", value: payload.eventId },
+            ],
+          })
+        ).map((group) => [group.id, group.name])
+      : [],
   );
   return {
     cursor: payload.now,
@@ -109,6 +124,7 @@ export async function listTurnInChangesFn(
       registrationId: registration.id,
       active: isActive(registration.status),
       turnedInAt: mainParticipation(registration).turnedInAt,
+      participations: turnInParticipationsOf(registration, groupNames),
       attended: logisticsOf.get(registration.id)?.arrivedAt != null,
       willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
     })),

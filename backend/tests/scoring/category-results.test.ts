@@ -87,6 +87,8 @@ function makeDeps(opts: {
   /** The category is scored by Participant group. */
   isGroup?: boolean;
   groups?: { id: string; name: string }[];
+  /** Registrations marked „Няма да дойде“. */
+  notComing?: string[];
 }) {
   return {
     juryAssignmentRepository: {
@@ -101,6 +103,13 @@ function makeDeps(opts: {
     } as unknown as CategoryRepository,
     participantGroupRepository: {
       listByEventCategory: async () => opts.groups ?? [],
+    } as never,
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        (opts.notComing ?? []).map((registrationId) => ({
+          registrationId,
+          willAttend: false,
+        })),
     } as never,
     criterionRepository: {
       listByEventCategory: async () => opts.criteria,

@@ -20,16 +20,21 @@ import type {
   ScoringChangeKind,
   SubcategoryRepository,
 } from "../../core";
-import { mainParticipation } from "../../core";
+import { mainParticipation, participationIn, type Participation } from "../../core";
 import { OVERLAP_MS } from "../shared/liveChangesFns";
 import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { CancelledRegistrationImmutableError } from "../registration/updateRegistrationFn";
 import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
-import { assertUnitAttendance, scoringUnitOf } from "./scoringUnit";
+import {
+  assertUnitAttendance,
+  scoringUnitOf,
+  unitParticipations,
+} from "./scoringUnit";
 import {
   RegistrationNotFoundError,
   RegistrationNotScorableError,
+  resolveScoredCategoryId,
   ScoreValidationError,
   ScoringAccessError,
 } from "./juryScoringFns";
@@ -419,13 +424,17 @@ async function buildScoringBoard(
 
   // A group category is scored by Participant group, as one (ADR 0013).
   const isGroup = category?.isGroup === true;
+  // Everyone taking part in the category, main or additional, is looked at
+  // through that one participation.
+  const part = (r: Registration): Participation =>
+    participationIn(r, categoryId)!;
   const inCategory = (
     await deps.registrationRepository.listByEvent(eventId)
-  ).filter((r) => mainParticipation(r).categoryId === categoryId);
+  ).filter((r) => participationIn(r, categoryId) !== undefined);
   const activeMembers = new Map<string, Registration[]>();
   if (isGroup) {
     for (const r of inCategory) {
-      const groupId = mainParticipation(r).participantGroupId;
+      const groupId = part(r).participantGroupId;
       if (!groupId) continue;
       if (r.status !== "confirmed" && r.status !== "waitlisted") continue;
       activeMembers.set(groupId, [...(activeMembers.get(groupId) ?? []), r]);
@@ -433,18 +442,18 @@ async function buildScoringBoard(
   }
   /** Whose subcategories count for a registration: its group's, in a group category. */
   const unitOf = (r: Registration): Registration[] => {
-    const groupId = mainParticipation(r).participantGroupId;
+    const groupId = part(r).participantGroupId;
     return (isGroup && groupId ? activeMembers.get(groupId) : undefined) ?? [r];
   };
   const coversUnit = (a: JuryAssignment, r: Registration) =>
-    unitOf(r).some((m) => covers(a, categoryId, mainParticipation(m).subcategoryId ?? null));
+    unitOf(r).some((m) => covers(a, categoryId, part(m).subcategoryId ?? null));
 
   // The scope's registrations, cancelled ones included. A group is in a
   // subcategory's scope when any member is.
   const inScope = inCategory.filter(
     (r) =>
       (subcategoryId === null ||
-        unitOf(r).some((m) => mainParticipation(m).subcategoryId === subcategoryId)) &&
+        unitOf(r).some((m) => part(m).subcategoryId === subcategoryId)) &&
       // A juror assigned to one subcategory sees only that subcategory.
       (seesAll(viewer) || myAssignments.some((a) => coversUnit(a, r))),
   );
@@ -456,13 +465,17 @@ async function buildScoringBoard(
   // group category only as a whole.
   const groups = new Map<string | null, Registration[]>();
   for (const r of registrations) {
-    const key = isGroup ? null : (mainParticipation(r).subcategoryId ?? null);
+    const key = isGroup ? null : (part(r).subcategoryId ?? null);
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
 
-  const scores = await deps.scoreRepository.listByRegistrationIds(
-    registrations.map((r) => r.id),
-  );
+  // Only this category's scores: a person's other categories do not count here.
+  const categoryCriterionIds = new Set(allCriteria.map((c) => c.id));
+  const scores = (
+    await deps.scoreRepository.listByRegistrationIds(
+      registrations.map((r) => r.id),
+    )
+  ).filter((s) => categoryCriterionIds.has(s.criterionId));
   const logistics =
     await deps.participantLogisticsRepository.listByEvent(eventId);
   const arrived = new Set(
@@ -483,8 +496,8 @@ async function buildScoringBoard(
   };
   for (const r of inScope) {
     stamp(r.id, r.updatedAt);
-    // Turn-in and group are stamped on the participations, not the registration.
-    for (const p of r.participations) stamp(r.id, p.updatedAt);
+    // Turn-in and group are stamped on the participation in this category.
+    stamp(r.id, part(r).updatedAt);
   }
   for (const l of logistics) stamp(l.registrationId, l.updatedAt);
   for (const s of scores) stamp(s.registrationId, s.updatedAt);
@@ -621,9 +634,9 @@ async function buildScoringBoard(
       shown.push({
         registration,
         row: {
-          subcategoryId: mainParticipation(registration).subcategoryId ?? null,
-          turnedIn: mainParticipation(registration).turnedInAt !== null,
-          turnedInAt: mainParticipation(registration).turnedInAt,
+          subcategoryId: part(registration).subcategoryId ?? null,
+          turnedIn: part(registration).turnedInAt !== null,
+          turnedInAt: part(registration).turnedInAt,
           attended: arrived.has(registration.id),
           willAttend: !notComing.has(registration.id),
           pointStep,
@@ -644,7 +657,7 @@ async function buildScoringBoard(
           jurors,
           group: null,
           scoringBlocked:
-            isGroup && !mainParticipation(registration).participantGroupId ? "no_group" : null,
+            isGroup && !part(registration).participantGroupId ? "no_group" : null,
         },
       });
     }
@@ -663,7 +676,7 @@ async function buildScoringBoard(
   );
   const subcategoryNames = new Map<string, string | null>();
   for (const id of new Set(
-    shown.map((s) => mainParticipation(s.registration).subcategoryId).filter(Boolean),
+    shown.map((s) => part(s.registration).subcategoryId).filter(Boolean),
   )) {
     subcategoryNames.set(
       id!,
@@ -672,7 +685,7 @@ async function buildScoringBoard(
   }
 
   const rows: ScoringBoardParticipant[] = shown.map(({ registration, row }) => {
-    const { subcategoryId } = mainParticipation(registration);
+    const { subcategoryId } = part(registration);
     return {
       registrationId: registration.id,
       code: registration.code,
@@ -733,7 +746,7 @@ async function collapseIntoGroups(
   const groupOf = new Map(
     shown.map(({ registration }) => [
       registration.id,
-      mainParticipation(registration).participantGroupId ?? null,
+      participationIn(registration, categoryId)?.participantGroupId ?? null,
     ]),
   );
   const names = new Map(
@@ -911,7 +924,8 @@ async function displayNames(
  * group category it marks the whole group (run it in a unit of work).
  */
 export async function markTurnedInByJuryFn(
-  payload: { registrationId: string },
+  /** `categoryId`: the participation to turn in; absent, the main one. */
+  payload: { registrationId: string; categoryId?: string },
   viewer: ScoringViewer,
   deps: Pick<
     Deps,
@@ -920,7 +934,7 @@ export async function markTurnedInByJuryFn(
     | "eventRepository"
     | "participantLogisticsRepository"
     | "categoryRepository"
-  > & { participationRepository: Pick<ParticipationRepository, "updateMain"> },
+  > & { participationRepository: Pick<ParticipationRepository, "update"> },
 ): Promise<{ registration: Registration; changed: boolean; memberIds: string[] }> {
   const registration = await deps.registrationRepository.get(
     payload.registrationId,
@@ -932,10 +946,11 @@ export async function markTurnedInByJuryFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
-  const main = mainParticipation(registration);
-  if (!main.categoryId) throw new RegistrationNotScorableError();
-  const categoryId = main.categoryId;
-  const unit = await scoringUnitOf(registration, deps);
+  const categoryId =
+    payload.categoryId ?? mainParticipation(registration).categoryId;
+  if (!categoryId) throw new RegistrationNotScorableError();
+  const unit = await scoringUnitOf(registration, categoryId, deps);
+  const own = participationIn(registration, categoryId)!;
   await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
@@ -944,7 +959,7 @@ export async function markTurnedInByJuryFn(
   if (
     !assignments.some((a) =>
       unit.members.some((member) =>
-        covers(a, categoryId, mainParticipation(member).subcategoryId ?? null),
+        covers(a, categoryId, participationIn(member, categoryId)?.subcategoryId ?? null),
       ),
     )
   ) {
@@ -955,12 +970,12 @@ export async function markTurnedInByJuryFn(
     viewer.now,
   );
   const memberIds = unit.members.map((member) => member.id);
-  if (main.turnedInAt !== null) {
+  if (own.turnedInAt !== null) {
     return { registration, changed: false, memberIds };
   }
   // The juror's own subject is recorded as who turned the work in.
-  for (const member of unit.members) {
-    await deps.participationRepository.updateMain(member.id, {
+  for (const participation of unitParticipations(unit)) {
+    await deps.participationRepository.update(participation.id, {
       turnedInAt: viewer.now,
       turnedInBySubject: viewer.subject,
     });
@@ -999,17 +1014,23 @@ export async function correctJurorScoresFn(
     payload.registrationId,
   );
   if (!registration) throw new RegistrationNotFoundError();
-  const main = mainParticipation(registration);
-  if (!main.categoryId) throw new RegistrationNotScorableError();
+  // The category is the one the corrected criteria belong to.
+  const categoryId = await resolveScoredCategoryId(
+    registration,
+    { items: payload.items },
+    deps,
+  );
   // A group's scores are corrected for every member alike (ADR 0013).
-  const unit = await scoringUnitOf(registration, deps);
+  const unit = await scoringUnitOf(registration, categoryId, deps);
   await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
-  const subcategoryId = unit.isGroup ? null : (main.subcategoryId ?? null);
+  const subcategoryId = unit.isGroup
+    ? null
+    : (participationIn(registration, categoryId)?.subcategoryId ?? null);
 
   const criteria = juryCriteriaFor(
     await deps.criterionRepository.listByEventCategory(
       registration.eventId,
-      main.categoryId,
+      categoryId,
     ),
     subcategoryId,
   );

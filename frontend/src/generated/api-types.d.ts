@@ -5121,6 +5121,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                         } | null;
+                        participations: {
+                            id: string;
+                            isMain: boolean;
+                            categoryId: string | null;
+                            subcategoryId: string | null;
+                            participantGroup: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            turnedInAt: string | null;
+                        }[];
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5273,6 +5284,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                         } | null;
+                        participations: {
+                            id: string;
+                            isMain: boolean;
+                            categoryId: string | null;
+                            subcategoryId: string | null;
+                            participantGroup: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            turnedInAt: string | null;
+                        }[];
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5837,6 +5859,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/scoring/turn-in": {
         $post: {
             input: {
+                query: {
+                    categoryId?: string | undefined;
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };
@@ -5960,6 +5986,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/scoring": {
         $get: {
             input: {
+                query: {
+                    categoryId?: string | undefined;
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };
@@ -5994,6 +6024,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/my-scores": {
         $get: {
             input: {
+                query: {
+                    categoryId?: string | undefined;
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };
@@ -6083,6 +6117,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
     "/registrations/:registrationId/scores/finish": {
         $post: {
             input: {
+                query: {
+                    categoryId?: string | undefined;
+                };
+            } & {
                 param: {
                     registrationId: string;
                 };
@@ -6826,6 +6864,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     participantGroupId: string | null;
+                    categoryId?: string | undefined;
                 };
             } & {
                 param: {
@@ -6841,6 +6880,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     participantGroupId: string | null;
+                    categoryId?: string | undefined;
                 };
             } & {
                 param: {
@@ -6998,6 +7038,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     name: string;
                     registrationIds: string[];
+                    awaitingFix: boolean;
                 }[];
             };
             outputFormat: "json";
@@ -7074,6 +7115,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     id: string;
                     name: string;
                     registrationIds: string[];
+                    awaitingFix: boolean;
                 }[];
             };
             outputFormat: "json";
@@ -7149,6 +7191,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     registrationId: string;
                     active: boolean;
                     turnedInAt: string | null;
+                    participations: {
+                        id: string;
+                        isMain: boolean;
+                        categoryId: string | null;
+                        subcategoryId: string | null;
+                        participantGroup: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        turnedInAt: string | null;
+                    }[];
                     attended: boolean;
                     willAttend: boolean;
                 }[];
@@ -7163,6 +7216,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     turnedIn: boolean;
+                    categoryId?: string | undefined;
                 };
             } & {
                 param: {
@@ -7178,6 +7232,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     turnedIn: boolean;
+                    categoryId?: string | undefined;
                 };
             } & {
                 param: {

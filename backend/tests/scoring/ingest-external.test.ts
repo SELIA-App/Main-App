@@ -154,7 +154,7 @@ describe("ingestExternalScoresFn", () => {
       criteria: { auto: AUTO },
       registrations: [reg("r1", null), reg("r2", "g1"), reg("r3", "g1")],
       groups: {
-        "team-x": { id: "g1", eventId: "e1" } as unknown as ParticipantGroup,
+        "team-x": { id: "g1", eventId: "e1", categoryId: "cat" } as unknown as ParticipantGroup,
       },
     });
     const result = await ingestExternalScoresFn(
@@ -245,7 +245,7 @@ describe("ingestExternalScoresFn", () => {
       criteria: { auto: AUTO },
       registrations: [reg("r1", "g1"), reg("r2", "g1", null)],
       groups: {
-        "team-x": { id: "g1", eventId: "e1" } as unknown as ParticipantGroup,
+        "team-x": { id: "g1", eventId: "e1", categoryId: "cat" } as unknown as ParticipantGroup,
       },
     });
 

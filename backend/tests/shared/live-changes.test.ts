@@ -39,6 +39,7 @@ describe("listTurnInChangesFn", () => {
   ];
   const deps = {
     registrationRepository: { listByEvent: async () => registrations },
+    participantGroupRepository: { getAll: async () => [] },
     participantLogisticsRepository: {
       listByEvent: async () =>
         [
@@ -59,10 +60,20 @@ describe("listTurnInChangesFn", () => {
   test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive, „Няма да дойде“ carried", async () => {
     const since = new Date(at(25).getTime() + OVERLAP_MS);
     const { changes } = await listTurnInChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
+    const main = (id: string, turnedInAt: Date | null) => [
+      {
+        id: `${id}-main`,
+        isMain: true,
+        categoryId: null,
+        subcategoryId: null,
+        participantGroup: null,
+        turnedInAt,
+      },
+    ];
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, turnedInAt: null, attended: true, willAttend: true },
-      { registrationId: "r2", active: true, turnedInAt: at(30), attended: false, willAttend: false },
-      { registrationId: "r3", active: false, turnedInAt: null, attended: false, willAttend: true },
+      { registrationId: "r1", active: true, turnedInAt: null, participations: main("r1", null), attended: true, willAttend: true },
+      { registrationId: "r2", active: true, turnedInAt: at(30), participations: main("r2", at(30)), attended: false, willAttend: false },
+      { registrationId: "r3", active: false, turnedInAt: null, participations: main("r3", null), attended: false, willAttend: true },
     ]);
   });
 });

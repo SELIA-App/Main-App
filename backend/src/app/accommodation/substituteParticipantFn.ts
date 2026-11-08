@@ -23,7 +23,6 @@ import {
   type TravelGroupOverrideRepository,
   type TravelGroupRepository,
   type UnitOfWork,
-  mainParticipation,
 } from "../../core";
 import type {
   RegistrationCompletion,
@@ -286,7 +285,7 @@ export async function substituteParticipantFn(
   ) {
     throw new CancelledOperationalRegistrationError();
   }
-  if (mainParticipation(source).turnedInAt !== null) {
+  if (source.participations.some((p) => p.turnedInAt !== null)) {
     throw new SourceTurnedInError();
   }
   if (source.participationRole !== "student") {
@@ -438,7 +437,7 @@ export async function substituteParticipantFn(
         ) {
           throw new CancelledOperationalRegistrationError();
         }
-        if (mainParticipation(freshSource).turnedInAt !== null) {
+        if (freshSource.participations.some((p) => p.turnedInAt !== null)) {
           throw new SourceTurnedInError();
         }
         if (freshSource.participationRole !== "student") {

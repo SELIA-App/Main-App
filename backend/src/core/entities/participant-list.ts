@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { arrivalStatusSchema, callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
+import { turnInParticipationSchema } from "./participation";
 import {
   accommodationTypeSchema,
   dietSchema,
@@ -207,6 +208,11 @@ export const participantTurnInSchema = z.object({
   willAttend: z.boolean(),
   /** Their Participant group, turned in with them in a group category. */
   participantGroup: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /**
+   * Every participation, the main one first, each with its own category, group
+   * and turn-in. The flat fields above describe the main one.
+   */
+  participations: z.array(turnInParticipationSchema),
 });
 
 export const participantAdminSchema = z.object({

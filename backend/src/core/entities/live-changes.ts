@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
+import { turnInParticipationSchema } from "./participation";
 import { paymentSchema } from "./registration";
 
 /**
@@ -20,7 +21,10 @@ export const liveChangesQuerySchema = z.object({
 export const turnInChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
+  /** The main participation's turn-in, as before. */
   turnedInAt: z.date().nullable(),
+  /** Every participation, the main one first, each turned in on its own. */
+  participations: z.array(turnInParticipationSchema),
   attended: z.boolean(),
   willAttend: z.boolean(),
 });

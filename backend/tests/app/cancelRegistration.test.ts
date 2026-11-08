@@ -341,11 +341,12 @@ describe("registration staff edits", () => {
       listByEvent: async () => [registration],
     },
     participationRepository: {
-      updateMain: async (_id: string, input: Record<string, unknown>) => {
+      update: async (_id: string, input: Record<string, unknown>) => {
         updates.push(input);
         return null;
       },
     },
+    criterionRepository: { listByEventCategory: async () => [] },
     participantLogisticsRepository: {
       findByRegistration: async () => logistics as never,
     },

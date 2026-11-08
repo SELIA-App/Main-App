@@ -7,7 +7,7 @@ import type {
   RegistrationRepository,
   ScoreRepository,
 } from "../../core";
-import { mainParticipation } from "../../core";
+import { participationIn } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { isActive } from "./scoringUnit";
 
@@ -102,10 +102,10 @@ export async function getTopNQualification(
   ).filter(
     (registration) =>
       isActive(registration) &&
-      mainParticipation(registration).turnedInAt !== null &&
-      mainParticipation(registration).categoryId === scope.categoryId &&
+      participationIn(registration, scope.categoryId)?.turnedInAt != null &&
       (qualificationSubcategoryId === null ||
-        mainParticipation(registration).subcategoryId === qualificationSubcategoryId),
+        participationIn(registration, scope.categoryId)?.subcategoryId ===
+          qualificationSubcategoryId),
   );
   const registrationIds = registrations.map((registration) => registration.id);
   const scores =
@@ -130,7 +130,9 @@ export async function getTopNQualification(
     })),
     maxExaminers: config.maxExaminers,
     topN: config.topN,
-    groupOf: isGroup ? groupOfRegistrations(registrations) : undefined,
+    groupOf: isGroup
+      ? groupOfRegistrations(registrations, scope.categoryId)
+      : undefined,
   });
 
   return {
@@ -139,13 +141,15 @@ export async function getTopNQualification(
   };
 }
 
-/** Registration id → Participant group, for the members that have one. */
+/** Registration id → its Participant group in this category, for the members that have one. */
 export function groupOfRegistrations(
-  registrations: { id: string; participantGroupId?: string | null }[],
+  registrations: { id: string; participations: Parameters<typeof participationIn>[0]["participations"] }[],
+  categoryId: string,
 ): Record<string, string> {
   return Object.fromEntries(
-    registrations
-      .filter((r) => r.participantGroupId)
-      .map((r) => [r.id, r.participantGroupId as string]),
+    registrations.flatMap((r) => {
+      const groupId = participationIn(r, categoryId)?.participantGroupId;
+      return groupId ? [[r.id, groupId] as const] : [];
+    }),
   );
 }

@@ -50,6 +50,9 @@ const boardQuerySchema = z.object({
   subcategoryId: z.uuid().optional(),
 });
 
+/** Which participation a jury call is about; absent, the main one (or, for scores written, the criteria's category). */
+const participationQuerySchema = z.object({ categoryId: z.uuid().optional() });
+
 const boardChangesQuerySchema = boardQuerySchema.extend(
   liveChangesQuerySchema.shape,
 );
@@ -240,12 +243,16 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         // A group's members are marked together.
         const { registration, changed, memberIds } =
           await dependencies.unitOfWork.run((scope) =>
             markTurnedInByJuryFn(
-              { registrationId: c.req.param("registrationId") },
+              {
+                registrationId: c.req.param("registrationId"),
+                categoryId: c.req.valid("query").categoryId,
+              },
               viewerOf(c.get("principal")),
               scope,
             ),
@@ -334,10 +341,12 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         const context = await getScoringContextFn(
           {
             registrationId: c.req.param("registrationId"),
+            categoryId: c.req.valid("query").categoryId,
             jurySubject: c.get("principal").subject,
           },
           scoringDeps,
@@ -365,10 +374,12 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         const scores = await getMyScoresFn(
           {
             registrationId: c.req.param("registrationId"),
+            categoryId: c.req.valid("query").categoryId,
             jurySubject: c.get("principal").subject,
           },
           scoringDeps,
@@ -493,6 +504,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         // Serializable: the examiner cap is a read-count-then-write invariant, so
         // concurrent finishes for the same scope must not both slip past it.
@@ -501,6 +513,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             finishScoresFn(
               {
                 registrationId: c.req.param("registrationId"),
+                categoryId: c.req.valid("query").categoryId,
                 jurySubject: c.get("principal").subject,
               },
               scope,

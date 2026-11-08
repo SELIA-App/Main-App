@@ -456,7 +456,8 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             "A `categoryId` that is „само допълнителна“ is refused (400). Changing the main category " +
             "that additional participations require is refused (409, body `{ message, issues }`: `issues.participations` " +
             "lists all of the person's participations, `issues.affectedParticipationIds` the ones needing a decision) " +
-            "until `removeParticipationIds` lists them; those are removed with their scores in the same transaction.",
+            "until `removeParticipationIds` lists them; those are removed with their scores in the same transaction. " +
+            "Changing the main category is also refused (409, `{ message }`) while the main participation is turned in or has scores: the turn-in is removed first.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
@@ -470,7 +471,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             403: errors[403]("Missing permission"),
             404: errors[404]("Registration or participation"),
             409: jsonResponse(
-              "Cancelled registration, or additional participations affected by a main-category change",
+              "Cancelled registration, additional participations affected by a main-category change, or a main participation that is turned in or scored",
               mainCategoryChangeConflictSchema.partial({ issues: true }),
             ),
           },

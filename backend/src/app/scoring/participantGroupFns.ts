@@ -1,7 +1,9 @@
 import {
   DomainError,
   mainParticipation,
+  participationIn,
   type Category,
+  type CriterionRepository,
   type CategoryRepository,
   type CreateParticipantGroupInput,
   type ParticipantGroup,
@@ -56,7 +58,11 @@ export async function listParticipantGroupsFn(
   return groups.map((group) => ({
     ...group,
     registrationIds: registrations
-      .filter((r) => mainParticipation(r).participantGroupId === group.id)
+      .filter(
+        (r) =>
+          participationIn(r, payload.categoryId)?.participantGroupId ===
+          group.id,
+      )
       .map((r) => r.id),
   }));
 }
@@ -172,9 +178,10 @@ export async function deleteParticipantGroupFn(
 
 interface AssignDeps {
   registrationRepository: Pick<RegistrationRepository, "get" | "listByEvent">;
-  participationRepository: Pick<ParticipationRepository, "updateMain">;
+  participationRepository: Pick<ParticipationRepository, "update">;
   participantGroupRepository: Pick<ParticipantGroupRepository, "get">;
   categoryRepository: Pick<CategoryRepository, "get">;
+  criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
   scoreRepository: Pick<ScoreRepository, "listByRegistration" | "upsertScore" | "delete">;
   participantLogisticsRepository: Pick<
     ParticipantLogisticsRepository,
@@ -183,55 +190,70 @@ interface AssignDeps {
 }
 
 /**
- * Set (or clear, with null) a registration's group membership. Someone marked
- * „Няма да дойде“ is not put into a group, nor anyone into a full one. Before
- * the forming deadline a group that has turned in keeps its members; after it
- * only the scoring admin changes groups, any group. In a group category the
- * scores follow membership (ADR 0013): a member who leaves loses their copy
- * of the group's scores and its turn-in, one who joins gets both. Read, then
- * write: run it in a serializable unit of work.
+ * Set (or clear, with null) a registration's group in one category: the
+ * group's own category selects the participation, so a person can be in a
+ * different group in each category (at most one per category). Someone with no
+ * participation in the group's category is refused. Someone marked „Няма да
+ * дойде“ is not put into a group, nor anyone into a full one. Before the
+ * forming deadline a group that has turned in keeps its members; after it only
+ * the scoring admin changes groups, any group. In a group category the scores
+ * follow membership (ADR 0013), for that category's criteria only: a member who
+ * leaves loses their copy of the group's scores and its turn-in, one who joins
+ * gets both. Read, then write: run it in a serializable unit of work.
+ * Clearing names the category in `categoryId`; absent means the main one.
  */
 export async function assignRegistrationToGroupFn(
-  payload: { registrationId: string; participantGroupId: string | null },
+  payload: {
+    registrationId: string;
+    participantGroupId: string | null;
+    categoryId?: string;
+  },
   editor: GroupEditor,
   deps: AssignDeps,
 ): Promise<Registration | null> {
   const registration = await deps.registrationRepository.get(payload.registrationId);
   if (!registration) return null;
-  const main = mainParticipation(registration);
-  const from = main.participantGroupId ?? null;
   const to = payload.participantGroupId;
-  if (from === to) return registration;
-
-  const category = main.categoryId
-    ? await deps.categoryRepository.get(main.categoryId)
-    : null;
-  const isClosed = assertMayChangeGroups(category, editor);
-
   const target = to ? await deps.participantGroupRepository.get(to) : null;
   if (to && !target) throw new ParticipantGroupNotFoundError();
   if (
     target &&
     (target.eventId !== registration.eventId ||
-      target.categoryId !== main.categoryId)
+      (payload.categoryId && payload.categoryId !== target.categoryId))
   ) {
     throw new GroupCategoryMismatchError();
   }
+  const categoryId =
+    target?.categoryId ??
+    payload.categoryId ??
+    mainParticipation(registration).categoryId;
+  const own = participationIn(registration, categoryId);
+  if (!own || !categoryId) {
+    throw new GroupCategoryMismatchError(
+      "Участникът не участва в категорията на групата. Първо го добавете към нея.",
+    );
+  }
+  const from = own.participantGroupId ?? null;
+  if (from === to) return registration;
+
+  const category = await deps.categoryRepository.get(categoryId);
+  const isClosed = assertMayChangeGroups(category, editor);
 
   const all = await deps.registrationRepository.listByEvent(registration.eventId);
   const membersOf = (groupId: string) =>
     all.filter(
       (r) =>
-        mainParticipation(r).participantGroupId === groupId &&
+        participationIn(r, categoryId)?.participantGroupId === groupId &&
         r.id !== registration.id &&
-        (r.status === "confirmed" || r.status === "waitlisted"),
+        isActive(r),
     );
   const turnedIn = (groupId: string | null) =>
-    groupId !== null && all.some(
+    groupId !== null &&
+    all.some(
       (r) =>
         isActive(r) &&
-        mainParticipation(r).participantGroupId === groupId &&
-        mainParticipation(r).turnedInAt !== null,
+        participationIn(r, categoryId)?.participantGroupId === groupId &&
+        participationIn(r, categoryId)?.turnedInAt != null,
     );
   if (!isClosed && (turnedIn(from) || turnedIn(to))) {
     throw new GroupTurnedInError();
@@ -254,17 +276,28 @@ export async function assignRegistrationToGroupFn(
 
   const changes: ParticipationFields = { participantGroupId: to };
   if (category?.isGroup) {
-    // The scores and the turn-in belong to the group, not the member.
+    // The scores and the turn-in belong to the group, not the member, and only
+    // to this category: the person's scores elsewhere stay.
+    const criterionIds = new Set(
+      (
+        await deps.criterionRepository.listByEventCategory(
+          registration.eventId,
+          categoryId,
+        )
+      ).map((criterion) => criterion.id),
+    );
     for (const score of await deps.scoreRepository.listByRegistration(registration.id)) {
-      await deps.scoreRepository.delete(score.id);
+      if (criterionIds.has(score.criterionId)) {
+        await deps.scoreRepository.delete(score.id);
+      }
     }
     const peer = target ? membersOf(target.id)[0] : undefined;
-    changes.turnedInAt = peer ? mainParticipation(peer).turnedInAt : null;
-    changes.turnedInBySubject = peer
-      ? mainParticipation(peer).turnedInBySubject
-      : null;
+    const peerParticipation = peer ? participationIn(peer, categoryId) : undefined;
+    changes.turnedInAt = peerParticipation?.turnedInAt ?? null;
+    changes.turnedInBySubject = peerParticipation?.turnedInBySubject ?? null;
     if (peer) {
       for (const score of await deps.scoreRepository.listByRegistration(peer.id)) {
+        if (!criterionIds.has(score.criterionId)) continue;
         await deps.scoreRepository.upsertScore({
           registrationId: registration.id,
           criterionId: score.criterionId,
@@ -276,6 +309,6 @@ export async function assignRegistrationToGroupFn(
       }
     }
   }
-  await deps.participationRepository.updateMain(registration.id, changes);
+  await deps.participationRepository.update(own.id, changes);
   return deps.registrationRepository.get(registration.id);
 }

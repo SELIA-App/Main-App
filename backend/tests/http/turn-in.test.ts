@@ -40,7 +40,7 @@ function createTestApp(scopes: string[]) {
       get: async (id: string) => (id === REGISTRATION_ID ? registration : null),
     },
     participationRepository: {
-      updateMain: async (_registrationId: string, input: Record<string, unknown>) => {
+      update: async (_registrationId: string, input: Record<string, unknown>) => {
         updates.push(input);
         return null;
       },

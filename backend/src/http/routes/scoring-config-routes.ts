@@ -837,7 +837,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [T],
           summary: "Set a registration's group membership",
-          description: `Assign (or clear with null) a registration's group. Refused for someone marked „Няма да дойде“, into a full group, from another category, or (before the category's group-forming deadline) for a group that has turned in; after the deadline only \`scoring:admin\` changes groups, any group. In a group category a member who leaves loses their copy of the group's scores and its turn-in, and one who joins gets both. ${groupsScope}`,
+          description: `Assign (or clear with null) a registration's group in one category: the group's own category selects the participation (clearing names \`categoryId\`; absent means the main one). A person is in at most one group per category and may be in a different group in each; scores and turn-in follow membership for that category's criteria only. Refused for someone with no participation in the group's category, for someone marked „Няма да дойде“, into a full group, from another category, or (before the category's group-forming deadline) for a group that has turned in; after the deadline only \`scoring:admin\` changes groups, any group. In a group category a member who leaves loses their copy of the group's scores and its turn-in, and one who joins gets both. ${groupsScope}`,
           security: bearer,
           parameters: [pathParam("registrationId", "Registration id.")],
           responses: {
@@ -865,6 +865,7 @@ export function scoringConfigRoutes(dependencies: ServerDependencies) {
                 {
                   registrationId: c.req.param("registrationId"),
                   participantGroupId: c.req.valid("json").participantGroupId,
+                  categoryId: c.req.valid("json").categoryId,
                 },
                 editorOf(c.get("principal")),
                 scope,

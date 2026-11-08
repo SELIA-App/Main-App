@@ -20,6 +20,7 @@ import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
 import {
   assertNotHeldAsAdditional,
   MainCategoryChangeAffectsParticipationsError,
+  MainCategoryHasWorkError,
   mainCategoryChangeIssues,
   participationsLeftWithoutRequirement,
 } from "../participation/mainCategoryChange";
@@ -128,21 +129,30 @@ async function participationsToRemove(
  * A changed main category must be allowed as a main one, must not duplicate an
  * additional participation, and must not leave additional participations
  * without the category they require unless the caller listed them for removal
- * (409 with all of the person's participations otherwise). The main
- * participation's own turn-in and scores are not checked: the code has never
- * refused the change for them, and the scores stay on the old category's
- * criteria.
+ * (409 with all of the person's participations otherwise). It is also refused
+ * (409) while the main participation has a turn-in or scores, which would
+ * stay behind on the old category's criteria.
  */
 async function guardMainCategoryChange(
   existing: Registration,
   newCategoryId: string | null | undefined,
   removed: Registration["participations"],
-  dependencies: Pick<Dependencies, "categoryRepository">,
+  dependencies: Pick<
+    Dependencies,
+    "categoryRepository" | "criterionRepository" | "scoreRepository"
+  >,
 ): Promise<void> {
   const currentCategoryId = mainParticipation(existing).categoryId;
   const mainChanges =
     newCategoryId !== undefined && newCategoryId !== currentCategoryId;
   if (!mainChanges && removed.length === 0) return;
+  if (mainChanges && currentCategoryId) {
+    await assertMainParticipationHasNoWork(
+      existing,
+      currentCategoryId,
+      dependencies,
+    );
+  }
   if (mainChanges && newCategoryId) {
     await assertMainCategoryIdAllowedFn(
       { categoryId: newCategoryId, currentCategoryId },
@@ -165,6 +175,33 @@ async function guardMainCategoryChange(
       await mainCategoryChangeIssues(existing, unaddressed, dependencies),
     );
   }
+}
+
+/** Refuses leaving a main category whose participation is turned in or scored. */
+async function assertMainParticipationHasNoWork(
+  existing: Registration,
+  currentCategoryId: string,
+  dependencies: Pick<Dependencies, "criterionRepository" | "scoreRepository">,
+): Promise<void> {
+  if (mainParticipation(existing).turnedInAt !== null) {
+    throw new MainCategoryHasWorkError();
+  }
+  const criteria = await dependencies.criterionRepository.listByEventCategory(
+    existing.eventId,
+    currentCategoryId,
+  );
+  if (criteria.length === 0) return;
+  const scores = await dependencies.scoreRepository.getAll({
+    constraints: [
+      { field: "registrationId", operator: "eq", value: existing.id },
+      {
+        field: "criterionId",
+        operator: "in",
+        value: criteria.map((criterion) => criterion.id),
+      },
+    ],
+  });
+  if (scores.length > 0) throw new MainCategoryHasWorkError();
 }
 
 interface StatusPayload {
