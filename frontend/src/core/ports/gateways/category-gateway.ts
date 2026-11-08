@@ -1,4 +1,4 @@
-import type { CategoryDto, ParticipationRole, ScoreCriterion, SubcategoryDto } from "../../entities";
+import type { CategoryDto, CategoryLabelDto, CategoryLabelInput, ParticipationRole, ScoreCriterion, SubcategoryDto } from "../../entities";
 
 export interface CreateCategoryInput {
   name: string;
@@ -30,6 +30,8 @@ export interface UpdateSubcategoryInput {
 /** Category edit/delete plus its grade groups (subcategories). */
 export interface CategoryGateway {
   update(id: string, input: UpdateCategoryInput): Promise<CategoryDto>;
+  /** Saves the category's whole list of labels; answers with the saved list. */
+  setLabels(id: string, labels: CategoryLabelInput[]): Promise<CategoryLabelDto[]>;
   remove(id: string): Promise<void>;
   listSubcategories(categoryId: string): Promise<SubcategoryDto[]>;
   createSubcategory(

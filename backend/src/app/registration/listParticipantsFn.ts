@@ -3,6 +3,7 @@ import {
   fieldGroupsFor,
   isIncompleteRegistration,
   replacementIdsOf,
+  type CategoryLabelRepository,
   type EventTeamRepository,
   type JuryAssignmentRepository,
   type ParticipantGroupRepository,
@@ -20,6 +21,7 @@ import {
   listOperationalParticipantsFn,
   type OperationalParticipant,
 } from "../accommodation/viewFns";
+import { loadChosenLabelsFn } from "../category/categoryLabelFns";
 import { findEscortedBusFn } from "../accommodation/escortFns";
 import { getCategoryResultsFn } from "../scoring/getCategoryResultsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
@@ -35,6 +37,7 @@ export class CancelledParticipantsAccessError extends DomainError {
 type Dependencies = Parameters<typeof listOperationalParticipantsFn>[1] &
   Parameters<typeof getCategoryResultsFn>[1] & {
     eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByIds">;
     juryAssignmentRepository: Pick<JuryAssignmentRepository, "listByEvent">;
     participantGroupRepository: Pick<
       ParticipantGroupRepository,
@@ -123,6 +126,11 @@ export async function listParticipantsFn(
         ).map((group) => [group.id, group.name])
       : [],
   );
+
+  // Its label, for the groups screen; only the labels someone chose are read.
+  const chosenLabels = has("turnIn")
+    ? await loadChosenLabelsFn(registrations, dependencies)
+    : new Map();
 
   const historicalRegistrations = hasOperational
     ? (operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [])
@@ -255,7 +263,7 @@ export async function listParticipantsFn(
         participantGroup: groupId
           ? { id: groupId, name: groupNames.get(groupId) ?? "" }
           : null,
-        participations: turnInParticipationsOf(registration, groupNames),
+        participations: turnInParticipationsOf(registration, groupNames, chosenLabels),
       };
     }
     if (has("admin")) {
@@ -268,6 +276,7 @@ export async function listParticipantsFn(
         logtoSubject: registration.logtoSubject,
         attended: view?.logistics.arrivedAt != null,
         participantGroupId: mainParticipation(registration).participantGroupId,
+        categoryLabelId: mainParticipation(registration).categoryLabelId,
         cancellationReason: registration.cancellationReason,
         cancelledAt: registration.cancelledAt,
         cancelledBySubject: registration.cancelledBySubject,

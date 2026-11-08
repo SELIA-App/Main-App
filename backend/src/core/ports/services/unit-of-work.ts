@@ -12,6 +12,7 @@ import type { RegistrationRepository } from "../repositories/registration-reposi
 import type { SchoolRepository } from "../repositories/school-repository";
 import type { ScoreRepository } from "../repositories/score-repository";
 import type { SubcategoryRepository } from "../repositories/subcategory-repository";
+import type { CategoryLabelRepository } from "../repositories/category-label-repository";
 import type {
   BusAssignmentRepository,
   BusRepository,
@@ -51,6 +52,7 @@ export interface TransactionScope {
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
   registrationRepository: RegistrationRepository;
   participationRepository: ParticipationRepository;
   participantRepository: ParticipantRepository;

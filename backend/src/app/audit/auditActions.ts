@@ -146,6 +146,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: bodyName("name"),
   },
   "PATCH /categories/:id": { module: "events", object: param("category", "id") },
+  "PUT /categories/:id/labels": {
+    module: "events",
+    object: param("category", "id"),
+  },
   "DELETE /categories/:id": {
     module: "events",
     object: param("category", "id"),

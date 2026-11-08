@@ -33,5 +33,5 @@ export async function createCategoryFn(
     taken.has(candidate),
   );
 
-  return { ...await categoryRepository.create({ ...payload, slug }), criteria: [] };
+  return { ...await categoryRepository.create({ ...payload, slug }), criteria: [], labels: [] };
 }

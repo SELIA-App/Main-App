@@ -1,6 +1,7 @@
 import {
   DomainError,
   type Category,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type CreateEventBody,
   type CriterionRepository,
@@ -9,6 +10,7 @@ import {
   type EventRepository,
   type EventScoringConfigRepository,
   type EventTypeRepository,
+  type ParticipationRepository,
   type PhaseRepository,
   type RegistrationRepository,
   type RoomRepository,
@@ -49,6 +51,8 @@ interface Dependencies {
   eventRepository: EventRepository;
   eventTypeRepository: EventTypeRepository;
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
+  participationRepository: Pick<ParticipationRepository, "getAll">;
   subcategoryRepository: SubcategoryRepository;
   eventHotelRepository: EventHotelRepository;
   roomRepository: RoomRepository;
@@ -84,6 +88,7 @@ export async function createEventFn(
     eventRepository,
     eventTypeRepository,
     categoryRepository,
+    categoryLabelRepository,
     subcategoryRepository,
     criterionRepository
   } = dependencies;
@@ -122,6 +127,16 @@ export async function createEventFn(
         ...copiedCategorySettings(template),
       });
       copyOf.set(template.id, categoryCopy);
+
+      // The template's labels („Етикети“) come along, in their order.
+      const labels = await categoryLabelRepository.listByCategory(template.id);
+      for (const label of labels) {
+        await categoryLabelRepository.create({
+          categoryId: categoryCopy.id,
+          name: label.name,
+          sortOrder: label.sortOrder,
+        });
+      }
 
       const groups = await subcategoryRepository.listByCategory(template.id);
       for (const group of groups) {

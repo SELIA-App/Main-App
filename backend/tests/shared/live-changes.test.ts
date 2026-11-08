@@ -40,6 +40,7 @@ describe("listTurnInChangesFn", () => {
   const deps = {
     registrationRepository: { listByEvent: async () => registrations },
     participantGroupRepository: { getAll: async () => [] },
+    categoryLabelRepository: { listByIds: async () => [] },
     participantLogisticsRepository: {
       listByEvent: async () =>
         [
@@ -67,6 +68,7 @@ describe("listTurnInChangesFn", () => {
         categoryId: null,
         subcategoryId: null,
         participantGroup: null,
+        categoryLabelName: null,
         turnedInAt,
       },
     ];
@@ -148,6 +150,35 @@ describe("listBoardingChangesFn", () => {
       deps,
     );
     expect(changes.map((c) => c.registrationId)).toEqual(["r1"]);
+  });
+});
+
+describe("listTurnInChangesFn: labels", () => {
+  test("a changed participation carries its label name, for its own category", async () => {
+    const labelled = [
+      registration("r1", at(0), { categoryId: "cat", categoryLabelId: "l-design" }),
+      registration("r2", at(0), { categoryId: "cat", categoryLabelId: "l-other" }),
+    ];
+    const { changes } = await listTurnInChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        registrationRepository: { listByEvent: async () => labelled },
+        participantGroupRepository: { getAll: async () => [] },
+        categoryLabelRepository: {
+          listByIds: async () => [
+            { id: "l-design", categoryId: "cat", name: "Дизайн" },
+            { id: "l-other", categoryId: "elsewhere", name: "Чужд" },
+          ],
+        } as never,
+        participantLogisticsRepository: { listByEvent: async () => [] },
+        ...noPayments,
+        ...noAssignments,
+      },
+    );
+    expect(changes.map((c) => c.participations.map((p) => p.categoryLabelName))).toEqual([
+      ["Дизайн"],
+      [null],
+    ]);
   });
 });
 

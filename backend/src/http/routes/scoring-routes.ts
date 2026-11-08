@@ -103,6 +103,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     subcategoryRepository: dependencies.subcategoryRepository,
     participantDirectory: dependencies.participantDirectory,
     participantGroupRepository: dependencies.participantGroupRepository,
+    categoryLabelRepository: dependencies.categoryLabelRepository,
   };
 
   // The scoring module's entry points: which event it is about, then one

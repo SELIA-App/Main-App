@@ -1,4 +1,5 @@
 import type {
+  CategoryLabelRepository,
   CategoryRepository,
   Criterion,
   CriterionRepository,
@@ -20,7 +21,12 @@ import type {
   ScoringChangeKind,
   SubcategoryRepository,
 } from "../../core";
-import { mainParticipation, participationIn, type Participation } from "../../core";
+import {
+  labelNameOf,
+  mainParticipation,
+  participationIn,
+  type Participation,
+} from "../../core";
 import { OVERLAP_MS } from "../shared/liveChangesFns";
 import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
@@ -60,6 +66,7 @@ interface Deps {
   participantDirectory: ParticipantDirectory;
   participantLogisticsRepository: ParticipantLogisticsRepository;
   participantGroupRepository: Pick<ParticipantGroupRepository, "listByEventCategory">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
 }
 
 /** Where a juror stands on a participant: nothing, a draft, or finished. */
@@ -208,6 +215,12 @@ export interface ScoringBoardParticipant {
   firstName: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
+  /**
+   * The participation's label („Етикет“) in this category, to help the jury
+   * form groups; null when it has none (and for a group row, whose members
+   * carry theirs).
+   */
+  categoryLabelName: string | null;
   turnedIn: boolean;
   turnedInAt: Date | null;
   /** The Registry recorded the arrival; turned in without it needs a look. */
@@ -248,6 +261,7 @@ export interface ScoringBoardGroupMember {
   code: string;
   firstName: string | null;
   subcategoryName: string | null;
+  categoryLabelName: string | null;
   attended: boolean;
   willAttend: boolean;
 }
@@ -509,7 +523,7 @@ async function buildScoringBoard(
     ]);
   }
 
-  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "firstName" | "subcategoryName" | "registrationId"> }[] = [];
+  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "firstName" | "subcategoryName" | "categoryLabelName" | "registrationId"> }[] = [];
   const usedCriterionIds = new Set<string>();
   let hasAutomatic = false;
   let topNRestricted = false;
@@ -684,6 +698,11 @@ async function buildScoringBoard(
     );
   }
 
+  const labels = new Map(
+    (await deps.categoryLabelRepository.listByCategory(categoryId)).map(
+      (label) => [label.id, { categoryId: label.categoryId, name: label.name }] as const,
+    ),
+  );
   const rows: ScoringBoardParticipant[] = shown.map(({ registration, row }) => {
     const { subcategoryId } = part(registration);
     return {
@@ -693,6 +712,7 @@ async function buildScoringBoard(
       subcategoryName: subcategoryId
         ? (subcategoryNames.get(subcategoryId) ?? null)
         : null,
+      categoryLabelName: labelNameOf(part(registration), labels),
       ...row,
     };
   });
@@ -773,6 +793,7 @@ async function collapseIntoGroups(
     if (latest > -Infinity) changedAt.set(lead.registrationId, latest);
     result.push({
       ...lead,
+      categoryLabelName: null,
       attended: members.every((m) => m.attended),
       willAttend: true,
       group: {
@@ -783,6 +804,7 @@ async function collapseIntoGroups(
           code: m.code,
           firstName: m.firstName,
           subcategoryName: m.subcategoryName,
+          categoryLabelName: m.categoryLabelName,
           attended: m.attended,
           willAttend: m.willAttend,
         })),

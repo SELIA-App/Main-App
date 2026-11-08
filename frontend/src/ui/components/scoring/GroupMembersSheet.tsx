@@ -48,6 +48,9 @@ export function GroupMembersSheet({
                   {member.subcategoryName}
                 </span>
               ) : null}
+              {member.categoryLabelName ? (
+                <Badge variant="outline">{member.categoryLabelName}</Badge>
+              ) : null}
               {!member.willAttend ? (
                 <Badge variant="neutral">Няма да дойде</Badge>
               ) : !member.attended ? (

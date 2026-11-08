@@ -144,6 +144,10 @@ _Avoid_: Primary category, category (alone, when both kinds matter)
 A separate competition with its own criteria, jury and ranking, in which someone takes part beside their main category. Staff add it on site; it is not offered at registration. A category may be open only to some roles, or require that the person already takes part in another one (a group recital requires the recital). In the UI: „Допълнителна категория“.
 _Avoid_: Second category, extra category
 
+**Label**:
+A choice a participant makes at registration when their category has labels, for example „Дизайн“ or „Концепция“ in game development. It only helps the jury form groups that mix the choices, so it is shown beside people and in the groups screen and the scoring board, and can be filtered there. It has no effect on the ranking and is never shown in it. A category either has labels, and then each participant picks one, or has none. Staff manage a category's labels in its settings; one that participants have chosen cannot be removed. In the UI: „Етикет“.
+_Avoid_: Tag, variant, role, subcategory (that is the grade bracket)
+
 **Participant group**:
 A person's group in a category: participants of one category who are turned in, scored and ranked together, as one. Each Juror scores the group once and every member gets those scores. A person who competes in several group categories can be in a different group in each, and in at most one per category. Certificates stay personal. A group with a member marked Not coming cannot be scored, and until that is fixed it has no place in the ranking; it waits in „Чакат оправяне“. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
 _Avoid_: Team, group (alone), travel group (that is accommodation)

@@ -31,6 +31,8 @@ function setup(
       },
     },
     subcategoryRepository: empty,
+    categoryLabelRepository: { listByCategory: async () => [] },
+    participationRepository: { getAll: async () => [] },
     phaseRepository: empty,
     criterionRepository: { ...empty, listByEventCategory: async () => [] },
     eventScoringConfigRepository: empty,

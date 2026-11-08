@@ -103,6 +103,19 @@ describe("registration repository with participations", () => {
     });
   });
 
+  test("create writes the main participation's label, and the wire shape carries it", async () => {
+    const created = await getRegistrationRepository(fakeDb().db).create({
+      ...registrationInput,
+      mainParticipation: { ...registrationInput.mainParticipation, categoryLabelId: "l1" },
+    } as never);
+    expect(mainParticipation(created).categoryLabelId).toBe("l1");
+    expect(toRegistrationResponse(created).categoryLabelId).toBe("l1");
+    const without = await getRegistrationRepository(fakeDb().db).create(
+      registrationInput as never,
+    );
+    expect(mainParticipation(without).categoryLabelId).toBeNull();
+  });
+
   test("reads return the main participation first, loaded in one query", async () => {
     const { db, tables, queries } = fakeDb();
     const repository = getRegistrationRepository(db);

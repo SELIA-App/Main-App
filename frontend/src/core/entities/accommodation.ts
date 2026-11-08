@@ -348,6 +348,8 @@ export interface RegistrationCompletionInput {
   birthdate?: string;
   gender?: "male" | "female";
   categoryId: string;
+  /** Required when the category has labels, empty otherwise. */
+  categoryLabelId?: string | null;
   grade: number;
   tshirtSize: TshirtSize;
   tshirtGender: TshirtGender;
@@ -364,6 +366,7 @@ export interface RegistrationCompletionViewDto {
   profile: CompletionProfileDto;
   registration: {
     categoryId: string | null;
+    categoryLabelId: string | null;
     grade: number | null;
     tshirtSize: TshirtSize | null;
     tshirtGender: TshirtGender | null;

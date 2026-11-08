@@ -1,3 +1,4 @@
+import { noLabels } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import {
   cancelMyRegistrationFn,
@@ -351,6 +352,7 @@ describe("registration staff edits", () => {
       findByRegistration: async () => logistics as never,
     },
     categoryRepository: { get: async () => null },
+    categoryLabelRepository: noLabels,
     scoreRepository: { listByRegistrationIds: async () => [] },
   });
 
@@ -419,6 +421,7 @@ describe("registration staff edits", () => {
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
           participationRepository: { updateMain: async () => null, delete: async () => {} },
           categoryRepository: {} as unknown as CategoryRepository,
+          categoryLabelRepository: noLabels,
           criterionRepository: {} as unknown as CriterionRepository,
           scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
@@ -443,6 +446,7 @@ describe("registration staff edits", () => {
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
           participationRepository: { updateMain: async () => null, delete: async () => {} },
           categoryRepository: {} as unknown as CategoryRepository,
+          categoryLabelRepository: noLabels,
           criterionRepository: {} as unknown as CriterionRepository,
           scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
@@ -474,6 +478,7 @@ describe("createRegistrationFn — re-registration policies", () => {
       categoryRepository: {
       get: async () => null,
     } as unknown as CategoryRepository,
+      categoryLabelRepository: noLabels,
     participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,
@@ -515,6 +520,7 @@ describe("createRegistrationFn — re-registration policies", () => {
       categoryRepository: {
       get: async () => null,
     } as unknown as CategoryRepository,
+      categoryLabelRepository: noLabels,
     participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,

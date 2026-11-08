@@ -130,6 +130,7 @@ export function makeAccommodationDeps(
     payments?: Row[];
     categories?: Row[];
     subcategories?: Row[];
+    categoryLabels?: Row[];
     participants?: Row[];
     auditLogs?: Row[];
   } = {},
@@ -150,6 +151,7 @@ export function makeAccommodationDeps(
   const payments = memRepo(seed.payments ?? [], "pay");
   const categories = memRepo(seed.categories ?? [], "cat");
   const subcategories = memRepo(seed.subcategories ?? [], "subcat");
+  const categoryLabels = memRepo(seed.categoryLabels ?? [], "label");
   const participants = memRepo(seed.participants ?? [], "part");
   const auditLogs = memRepo(seed.auditLogs ?? [], "audit");
 
@@ -202,7 +204,11 @@ export function makeAccommodationDeps(
       // Like the real one: the registration starts with its main participation.
       create: async (data: Record<string, unknown>) => {
         const { mainParticipation, ...fields } = data as {
-          mainParticipation?: { categoryId?: string | null; subcategoryId?: string | null };
+          mainParticipation?: {
+            categoryId?: string | null;
+            subcategoryId?: string | null;
+            categoryLabelId?: string | null;
+          };
         } & Record<string, unknown>;
         if (fields.participations) return registrations.create(fields);
         const id = `reg-${registrations.rows.size + 1}-${Math.random().toString(36).slice(2, 8)}`;
@@ -211,6 +217,7 @@ export function makeAccommodationDeps(
           ...fields,
           categoryId: mainParticipation?.categoryId ?? null,
           subcategoryId: mainParticipation?.subcategoryId ?? null,
+          categoryLabelId: mainParticipation?.categoryLabelId ?? null,
         });
         return registrations.create(flat);
       },
@@ -351,6 +358,14 @@ export function makeAccommodationDeps(
     categoryRepository: {
       ...categories,
       listByEvent: listBy(categories, "eventId"),
+    },
+    categoryLabelRepository: {
+      ...categoryLabels,
+      listByCategory: listBy(categoryLabels, "categoryId"),
+      listByCategories: async (ids: string[]) =>
+        [...categoryLabels.rows.values()].filter((l) => ids.includes(l.categoryId as string)),
+      listByIds: async (ids: string[]) =>
+        [...categoryLabels.rows.values()].filter((l) => ids.includes(l.id)),
     },
     subcategoryRepository: {
       ...subcategories,
@@ -504,6 +519,7 @@ export function registration(
     /** Fields of the main participation, written the short way. */
     categoryId?: string | null;
     subcategoryId?: string | null;
+    categoryLabelId?: string | null;
     participantGroupId?: string | null;
     turnedInAt?: Date | null;
     certificateWritten?: boolean;

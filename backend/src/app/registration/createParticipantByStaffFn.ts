@@ -4,6 +4,7 @@ import {
   isAtLeastAge,
   normalizeLogtoPhone,
   participantRegistrationProfileSchema,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type DeskParticipantBody,
   type EventRepository,
@@ -15,6 +16,7 @@ import {
   type UnitOfWork,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
 import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
 import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
@@ -57,6 +59,7 @@ interface Dependencies {
   participantDirectory: ParticipantDirectory;
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   subcategoryRepository: SubcategoryRepository;
   registrationRepository: RegistrationRepository;
 }
@@ -166,6 +169,7 @@ export async function createParticipantByStaffFn(
         mainParticipation: {
           categoryId: form.categoryId ?? null,
           subcategoryId,
+          categoryLabelId: form.categoryLabelId ?? null,
         },
       });
       if (body.note) {
@@ -251,14 +255,27 @@ function assertRoleRules(
 async function resolveCategory(
   eventId: string,
   form: DeskParticipantBody["form"],
-  repositories: Pick<Dependencies, "categoryRepository" | "subcategoryRepository">,
+  repositories: Pick<
+    Dependencies,
+    "categoryRepository" | "categoryLabelRepository" | "subcategoryRepository"
+  >,
 ): Promise<string | null> {
-  if (!form.categoryId) return null;
+  if (!form.categoryId) {
+    await assertMainLabelIdAllowedFn(
+      { categoryId: null, categoryLabelId: form.categoryLabelId },
+      repositories,
+    );
+    return null;
+  }
   const category = await repositories.categoryRepository.get(form.categoryId);
   if (!category || category.eventId !== eventId) {
     throw new StaffParticipantRuleError("Категорията не принадлежи на състезанието");
   }
   assertMainCategoryAllowed(category);
+  await assertMainLabelIdAllowedFn(
+    { categoryId: category.id, categoryLabelId: form.categoryLabelId },
+    repositories,
+  );
   if (form.participationRole !== "student" || form.grade == null) {
     return form.subcategoryId ?? null;
   }

@@ -22,6 +22,7 @@ export function createUnitOfWork(
       eventRepository: repositoryHost.getEventRepository(tx),
       categoryRepository: repositoryHost.getCategoryRepository(tx),
       subcategoryRepository: repositoryHost.getSubcategoryRepository(tx),
+      categoryLabelRepository: repositoryHost.getCategoryLabelRepository(tx),
       registrationRepository: repositoryHost.getRegistrationRepository(tx),
       participationRepository: repositoryHost.getParticipationRepository(tx),
       participantRepository: repositoryHost.getParticipantRepository(tx),

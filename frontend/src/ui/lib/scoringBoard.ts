@@ -1,3 +1,4 @@
+import { boardRowLabelNames, matchesLabelFilter } from "./categoryLabels.ts";
 import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
 export type BoardSort = "code" | "total";
@@ -111,6 +112,7 @@ export function visibleBoardRows<
     | "willAttend"
     | "group"
     | "scoringBlocked"
+    | "categoryLabelName"
   >,
 >(
   participants: T[],
@@ -123,6 +125,8 @@ export function visibleBoardRows<
     duplicatesOnly?: boolean;
     /** Only who turned in work not yet checked, or only who has not turned it in. */
     submission?: SubmissionFilter;
+    /** Only people with this label name (a group when any member has it); see `matchesLabelFilter`. */
+    label?: string;
     sort: BoardSort;
     direction: SortDirection;
   },
@@ -143,6 +147,12 @@ export function visibleBoardRows<
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
+      if (
+        options.label &&
+        !boardRowLabelNames(p).some((name) => matchesLabelFilter(name, options.label!))
+      ) {
+        return false;
+      }
       // „Няма да дойде“, or a group category's row nobody can score yet, is no
       // work to do: the work-to-do filters leave it out.
       const notComing = p.willAttend === false || Boolean(p.scoringBlocked);

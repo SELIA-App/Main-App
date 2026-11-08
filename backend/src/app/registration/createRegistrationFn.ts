@@ -1,6 +1,7 @@
 import {
   DomainError,
   UniqueConstraintError,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type EventRepository,
   type ParticipantRepository,
@@ -10,6 +11,7 @@ import {
   type TransportOptionGroupRepository,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
 import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
 
 export class RegistrationConflictError extends DomainError {
@@ -45,6 +47,7 @@ interface Dependencies {
   eventRepository: EventRepository;
   participantRepository: ParticipantRepository;
   categoryRepository: Pick<CategoryRepository, "get">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
 }
 
@@ -93,6 +96,14 @@ export async function createRegistrationFn(
     dependencies,
   );
 
+  await assertMainLabelIdAllowedFn(
+    {
+      categoryId: normalizedForm.categoryId,
+      categoryLabelId: normalizedForm.categoryLabelId,
+    },
+    dependencies,
+  );
+
   await assertTransportOptionsFn(
     {
       eventId,
@@ -123,7 +134,8 @@ export async function createRegistrationFn(
   // The check above wins the common case; a concurrent duplicate can still slip
   // past it and be rejected by the (event, subject) unique index. Translate that
   // lost race into the same 409 instead of leaking a 500.
-  const { categoryId, subcategoryId, ...registrationFields } = normalizedForm;
+  const { categoryId, subcategoryId, categoryLabelId, ...registrationFields } =
+    normalizedForm;
   try {
     // The repository creates the main participation with the registration.
     return await registrationRepository.create({
@@ -134,6 +146,7 @@ export async function createRegistrationFn(
       mainParticipation: {
         categoryId: categoryId ?? null,
         subcategoryId: subcategoryId ?? null,
+        categoryLabelId: categoryLabelId ?? null,
       },
     });
   } catch (error) {

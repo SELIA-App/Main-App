@@ -33,6 +33,7 @@ function setup(rows: Category[]) {
   const dependencies = {
     categoryRepository,
     criterionRepository: { listByEventCategory: async () => [] },
+    categoryLabelRepository: { listByCategory: async () => [] },
     phaseRepository: {},
   } as never;
   return {

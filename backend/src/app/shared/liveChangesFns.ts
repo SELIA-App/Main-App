@@ -2,6 +2,7 @@ import type {
   BoardingChanges,
   BusAssignmentRepository,
   BusRepository,
+  CategoryLabelRepository,
   CertificateChanges,
   ParticipantDirectory,
   ParticipantGroupRepository,
@@ -15,6 +16,7 @@ import type {
   TurnInChanges,
   Registration,
 } from "../../core";
+import { loadChosenLabelsFn } from "../category/categoryLabelFns";
 import {
   isIncompleteRegistration,
   mainParticipation,
@@ -101,6 +103,7 @@ export async function listTurnInChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
   dependencies: ChangeSources & {
     participantGroupRepository: Pick<ParticipantGroupRepository, "getAll">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByIds">;
   },
 ): Promise<TurnInChanges> {
   const { changed, logisticsOf } = await changedRegistrations(
@@ -118,13 +121,14 @@ export async function listTurnInChangesFn(
         ).map((group) => [group.id, group.name])
       : [],
   );
+  const chosenLabels = await loadChosenLabelsFn(changed, dependencies);
   return {
     cursor: payload.now,
     changes: changed.map((registration) => ({
       registrationId: registration.id,
       active: isActive(registration.status),
       turnedInAt: mainParticipation(registration).turnedInAt,
-      participations: turnInParticipationsOf(registration, groupNames),
+      participations: turnInParticipationsOf(registration, groupNames, chosenLabels),
       attended: logisticsOf.get(registration.id)?.arrivedAt != null,
       willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
     })),

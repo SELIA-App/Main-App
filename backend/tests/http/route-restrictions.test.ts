@@ -163,6 +163,10 @@ function buildTestApp() {
     criterionRepository: {
       getAll: async () => [],
     },
+    categoryLabelRepository: {
+      listByCategory: async () => [],
+      listByCategories: async () => [],
+    },
     schoolRepository: {
       searchSchools: async () => [mockSchool],
       listCities: async () => [{ settlement: "София", region: "София-град" }],

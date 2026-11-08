@@ -618,7 +618,8 @@ export const participantGroups = pgTable(
 );
 
 /**
- * Named variants inside a category (schema only for now; no entity or API yet).
+ * A category's labels („Етикет“): the choices a participant makes at
+ * registration (game-dev: design or concept). Only help the jury form groups.
  */
 export const categoryLabels = pgTable(
   "category_labels",

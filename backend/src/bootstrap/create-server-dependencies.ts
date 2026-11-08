@@ -35,6 +35,7 @@ import type {
   ScoringActivityLog,
   ServiceHost,
   SubcategoryRepository,
+  CategoryLabelRepository,
   SubstitutionStrategy,
   ScheduleCache,
   ScheduleEntryChangeRepository,
@@ -67,6 +68,7 @@ export interface ServerDependencies {
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
   registrationRepository: RegistrationRepository;
   participationRepository: ParticipationRepository;
   participantRepository: ParticipantRepository;
@@ -121,6 +123,8 @@ export function createServerDependencies(): ServerDependencies {
     repositoryHost.getCategoryRepository(databaseService);
   const subcategoryRepository =
     repositoryHost.getSubcategoryRepository(databaseService);
+  const categoryLabelRepository =
+    repositoryHost.getCategoryLabelRepository(databaseService);
   const registrationRepository =
     repositoryHost.getRegistrationRepository(databaseService);
   const participationRepository =
@@ -177,6 +181,7 @@ export function createServerDependencies(): ServerDependencies {
     eventRepository,
     categoryRepository,
     subcategoryRepository,
+    categoryLabelRepository,
     registrationRepository,
     participationRepository,
     participantRepository,

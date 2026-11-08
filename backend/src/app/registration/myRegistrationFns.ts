@@ -1,4 +1,5 @@
 import type {
+  CategoryLabelRepository,
   CategoryRepository,
   ParticipantLogisticsRepository,
   ParticipantRegistration,
@@ -16,6 +17,7 @@ import {
   toRegistrationResponse,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { resolveMainLabelChangeFn } from "../category/categoryLabelRule";
 import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
 import {
   assertNotHeldAsAdditional,
@@ -136,6 +138,7 @@ export async function updateMyRegistrationFn(
     transportOptionGroupRepository: TransportOptionGroupRepository;
     participationRepository: Pick<ParticipationRepository, "updateMain">;
     categoryRepository: Pick<CategoryRepository, "get">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   },
 ): Promise<Registration | null> {
   const existing =
@@ -159,6 +162,14 @@ export async function updateMyRegistrationFn(
   }
   const { registration, participation } = splitMainParticipationFields(input);
   await guardOwnMainCategoryChange(existing, participation.categoryId, dependencies);
+  // Undefined: the edit touches neither the category nor the label.
+  const categoryLabelId = await resolveMainLabelChangeFn(
+    mainParticipation(existing),
+    input,
+    dependencies,
+  );
+  if (categoryLabelId === undefined) delete participation.categoryLabelId;
+  else participation.categoryLabelId = categoryLabelId;
   if (Object.keys(participation).length > 0) {
     await dependencies.participationRepository.updateMain(
       existing.id,

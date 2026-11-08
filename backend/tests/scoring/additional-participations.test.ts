@@ -1,3 +1,4 @@
+import { fakeCategoryLabelRepository } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
@@ -161,6 +162,7 @@ function world(opts: {
     participationRepository: fakeParticipationRepository(
       () => registrations as never,
     ),
+    categoryLabelRepository: fakeCategoryLabelRepository([]),
     participantGroupRepository: {
       get: async (id: string) => GROUPS.find((g) => g.id === id) ?? null,
       listByEventCategory: async (_e: string, categoryId: string) =>

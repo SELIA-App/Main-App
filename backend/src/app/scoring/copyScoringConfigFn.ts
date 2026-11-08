@@ -1,14 +1,17 @@
 import {
   DomainError,
   type Category,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type CriterionRepository,
   type EventScoringConfigRepository,
+  type ParticipationRepository,
   type PhaseRepository,
   type RegistrationRepository,
   type ScoreRepository,
   type SubcategoryRepository,
 } from "../../core";
+import { copyCategoryLabelsFn } from "../category/categoryLabelFns";
 import {
   copiedCategorySettings,
   remapRequiredCategory,
@@ -33,6 +36,8 @@ interface Payload {
 
 interface Dependencies {
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
+  participationRepository: Pick<ParticipationRepository, "getAll">;
   subcategoryRepository: SubcategoryRepository;
   phaseRepository: PhaseRepository;
   criterionRepository: CriterionRepository;
@@ -64,7 +69,9 @@ export interface CopyScoringConfigResult {
  * group, the largest group, the deadline for forming groups) through the same
  * rule as editing them (the kind of a category with turned-in work cannot
  * change), and „само допълнителна“, hidden from public, the allowed roles and
- * the required category, which is pointed at the target's own category.
+ * the required category, which is pointed at the target's own category. The
+ * labels („Етикети“) come along, matched by name; a target label in use is
+ * never deleted.
  *
  * Replacing criteria would drop scores, so the copy is only allowed while the
  * target event has none.
@@ -73,6 +80,8 @@ export async function copyScoringConfigFn(
   { sourceEventId, targetEventId }: Payload,
   {
     categoryRepository,
+    categoryLabelRepository,
+    participationRepository,
     subcategoryRepository,
     phaseRepository,
     criterionRepository,
@@ -232,6 +241,10 @@ export async function copyScoringConfigFn(
         },
       );
     }
+    await copyCategoryLabelsFn(
+      { sourceCategoryId: sourceId, targetCategoryId: target.id },
+      { categoryLabelRepository, participationRepository },
+    );
     const { dropped } = await remapRequiredCategory(
       source,
       target,

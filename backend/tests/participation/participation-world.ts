@@ -1,11 +1,13 @@
 import type {
   Category,
+  CategoryLabel,
   Criterion,
   Participation,
   Registration,
   Score,
   Subcategory,
 } from "../../src/core";
+import { fakeCategoryLabelRepository } from "../support/category-labels";
 import {
   additionalParticipationOf,
   fakeParticipationRepository,
@@ -70,6 +72,7 @@ export function world(opts: {
   subcategories?: Subcategory[];
   criteria?: Pick<Criterion, "id" | "categoryId">[];
   scores?: Pick<Score, "id" | "registrationId" | "criterionId">[];
+  labels?: CategoryLabel[];
 }) {
   const registrations = opts.registrations;
   const scores = [...(opts.scores ?? [])];
@@ -83,6 +86,7 @@ export function world(opts: {
       },
     },
     participationRepository: fakeParticipationRepository(() => registrations),
+    categoryLabelRepository: fakeCategoryLabelRepository(opts.labels ?? []),
     categoryRepository: {
       get: async (id: string) => opts.categories.find((c) => c.id === id) ?? null,
     },

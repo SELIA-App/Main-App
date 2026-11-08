@@ -217,6 +217,8 @@ const registrationWireDataSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
+  /** The category's label chosen at registration; null when the category has none. */
+  categoryLabelId: z.uuid().nullable(),
   grade: z.number().int().nullable(),
   schoolId: z.uuid().nullable(),
   /** Team/group membership, set by group management — not by self-registration. */
@@ -259,6 +261,7 @@ const registrationWireDataSchema = z.object({
 const mainParticipationFields = {
   categoryId: true,
   subcategoryId: true,
+  categoryLabelId: true,
   participantGroupId: true,
   certificateWritten: true,
   turnedInAt: true,
@@ -300,6 +303,7 @@ export function toRegistrationResponse(
     ...rest,
     categoryId: main.categoryId,
     subcategoryId: main.subcategoryId,
+    categoryLabelId: main.categoryLabelId,
     participantGroupId: main.participantGroupId,
     turnedInAt: main.turnedInAt,
     certificateWritten: main.certificateWritten,
@@ -322,6 +326,8 @@ export const registrationFormBaseSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullish(),
   subcategoryId: z.uuid().nullish(),
+  /** Required when the chosen category has labels, empty otherwise. */
+  categoryLabelId: z.uuid().nullish(),
   grade: z.number().int().nullish(),
   schoolId: z.uuid().nullish(),
   region: z.string().nullish(),
@@ -689,7 +695,7 @@ export type AdminCancelRegistration = z.infer<
  * participation, which the repository creates in the same transaction.
  */
 export const createRegistrationInputSchema = registrationFormBaseSchema
-  .omit({ categoryId: true, subcategoryId: true })
+  .omit({ categoryId: true, subcategoryId: true, categoryLabelId: true })
   .extend({
     logtoSubject: z.string().min(1),
     eventId: z.uuid(),
@@ -698,6 +704,7 @@ export const createRegistrationInputSchema = registrationFormBaseSchema
     mainParticipation: z.object({
       categoryId: z.uuid().nullish(),
       subcategoryId: z.uuid().nullish(),
+      categoryLabelId: z.uuid().nullish(),
       participantGroupId: z.uuid().nullish(),
     }),
   });
@@ -707,15 +714,24 @@ export type CreateRegistrationInput = z.infer<
 
 /**
  * Splits an edit body into what belongs to the registration and what belongs
- * to its main participation (`categoryId`, `subcategoryId`), keeping the
+ * to its main participation (`categoryId`, `subcategoryId`, `categoryLabelId`), keeping the
  * input schemas flat. Absent keys stay absent; `undefined` ones are dropped.
  */
 export function splitMainParticipationFields<
-  T extends { categoryId?: string | null; subcategoryId?: string | null },
+  T extends {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+    categoryLabelId?: string | null;
+  },
 >(input: T) {
-  const { categoryId, subcategoryId, ...registration } = input;
-  const participation: { categoryId?: string | null; subcategoryId?: string | null } = {};
+  const { categoryId, subcategoryId, categoryLabelId, ...registration } = input;
+  const participation: {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+    categoryLabelId?: string | null;
+  } = {};
   if (categoryId !== undefined) participation.categoryId = categoryId;
   if (subcategoryId !== undefined) participation.subcategoryId = subcategoryId;
+  if (categoryLabelId !== undefined) participation.categoryLabelId = categoryLabelId;
   return { registration, participation };
 }

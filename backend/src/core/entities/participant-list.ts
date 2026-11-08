@@ -219,6 +219,8 @@ export const participantAdminSchema = z.object({
   logtoSubject: z.string(),
   attended: z.boolean(),
   participantGroupId: z.uuid().nullable(),
+  /** The main participation's label, for editing it; staff's names for it are on `turnIn`. */
+  categoryLabelId: z.uuid().nullable(),
   cancellationReason: z.string().nullable(),
   cancelledAt: z.date().nullable(),
   cancelledBySubject: z.string().nullable(),

@@ -66,6 +66,7 @@ function toRegistration(
     participationRole: basics.participationRole,
     categoryId: basics.categoryId,
     subcategoryId: basics.subcategoryId,
+    categoryLabelId: admin?.categoryLabelId ?? null,
     grade: basics.grade,
     schoolId: basics.school?.id ?? null,
     participantGroupId: admin?.participantGroupId ?? null,

@@ -34,6 +34,8 @@ export interface TurnInParticipationDto {
   categoryId: string | null;
   subcategoryId: string | null;
   participantGroup: { id: string; name: string } | null;
+  /** The participation's label in this category; helps form groups, not a ranking field. */
+  categoryLabelName: string | null;
   turnedInAt: string | null;
 }
 
@@ -126,6 +128,8 @@ export interface ParticipantRowDto {
     logtoSubject: string;
     attended: boolean;
     participantGroupId: string | null;
+    /** The main participation's label, for editing it. */
+    categoryLabelId: string | null;
     cancellationReason: string | null;
     cancelledAt: string | null;
     cancelledBySubject: string | null;

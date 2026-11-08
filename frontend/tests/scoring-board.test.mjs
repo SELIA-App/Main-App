@@ -185,3 +185,21 @@ test("an invalid points value says why; the value itself is left as typed", () =
   assert.equal(formatPoints(7.25), "7,3");
   assert.equal(formatPoints(null), "—");
 });
+
+test("the label filter narrows the rows; a group passes when any member has the label", () => {
+  const rows = [
+    row("1", 5, { categoryLabelName: "Дизайн" }),
+    row("2", 4, { categoryLabelName: "Концепция" }),
+    row("3", 3, { categoryLabelName: null }),
+    row("4", 2, {
+      group: { id: "g", name: "Ракета", members: [{ categoryLabelName: "Концепция" }, { categoryLabelName: null }] },
+    }),
+  ];
+  const codes = (label) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, label, sort: "code", direction: "asc" }).map((r) => r.code);
+  assert.deepEqual(codes(undefined), ["1", "2", "3", "4"]);
+  assert.deepEqual(codes("__all__"), ["1", "2", "3", "4"]);
+  assert.deepEqual(codes("Дизайн"), ["1"]);
+  assert.deepEqual(codes("Концепция"), ["2", "4"]);
+  assert.deepEqual(codes("__none__"), ["3", "4"]);
+});

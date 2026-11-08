@@ -128,6 +128,29 @@ declare const createSubcategoryInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSubcategoryInput = z.infer<typeof createSubcategoryInputSchema>;
 
+/**
+ * A category's label („Етикет“): one of the choices a participant makes at
+ * registration when the category has labels (game-dev: design or concept). It
+ * only helps the jury form groups; it has no effect on ranking and is never
+ * shown there.
+ */
+declare const categoryLabelDataSchema: z.ZodObject<{
+    categoryId: z.ZodUUID;
+    name: z.ZodString;
+    sortOrder: z.ZodNumber;
+}, z.core.$strip>;
+type CategoryLabelData = z.infer<typeof categoryLabelDataSchema>;
+declare const categoryLabelSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    categoryId: z.ZodUUID;
+    name: z.ZodString;
+    sortOrder: z.ZodNumber;
+}, z.core.$strip>;
+type CategoryLabel = z.infer<typeof categoryLabelSchema>;
+type CreateCategoryLabelInput = CategoryLabelData;
+
 declare const schoolOperationStatusSchema: z.ZodEnum<{
     active: "active";
     temporarily_inactive: "temporarily_inactive";
@@ -621,6 +644,7 @@ declare const createRegistrationInputSchema: z.ZodObject<{
     mainParticipation: z.ZodObject<{
         categoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
         subcategoryId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+        categoryLabelId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
         participantGroupId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
     }, z.core.$strip>;
 }, z.core.$strip>;
@@ -2131,6 +2155,18 @@ interface SubcategoryRepository extends GenericRepository<Subcategory, CreateSub
     listByCategory(categoryId: string): Promise<Subcategory[]>;
 }
 
+interface CategoryLabelRepository extends GenericRepository<CategoryLabel, CreateCategoryLabelInput> {
+    /** One category's labels, in the order they are shown. */
+    listByCategory(categoryId: string): Promise<CategoryLabel[]>;
+    /**
+     * The labels of these categories, each category's in shown order. Batched:
+     * a whole list of categories is one query per chunk, not one per category.
+     */
+    listByCategories(categoryIds: string[]): Promise<CategoryLabel[]>;
+    /** These labels by id, in one batched read (missing ids are simply absent). */
+    listByIds(ids: string[]): Promise<CategoryLabel[]>;
+}
+
 /**
  * Repository ports for the accommodation & logistics module. Grouped in one file
  * because they are one bounded context read and written together; each is still
@@ -2272,6 +2308,7 @@ interface TransactionScope {
     eventRepository: EventRepository;
     categoryRepository: CategoryRepository;
     subcategoryRepository: SubcategoryRepository;
+    categoryLabelRepository: CategoryLabelRepository;
     registrationRepository: RegistrationRepository;
     participationRepository: ParticipationRepository;
     participantRepository: ParticipantRepository;
@@ -2344,6 +2381,7 @@ interface RepositoryHost {
     getEventRepository(databaseService: DatabaseService): EventRepository;
     getCategoryRepository(databaseService: DatabaseService): CategoryRepository;
     getSubcategoryRepository(databaseService: DatabaseService): SubcategoryRepository;
+    getCategoryLabelRepository(databaseService: DatabaseService): CategoryLabelRepository;
     getRegistrationRepository(databaseService: DatabaseService): RegistrationRepository;
     getParticipationRepository(databaseService: DatabaseService): ParticipationRepository;
     getParticipantRepository(databaseService: DatabaseService): ParticipantRepository;
@@ -2401,6 +2439,7 @@ interface ServerDependencies {
     eventRepository: EventRepository;
     categoryRepository: CategoryRepository;
     subcategoryRepository: SubcategoryRepository;
+    categoryLabelRepository: CategoryLabelRepository;
     registrationRepository: RegistrationRepository;
     participationRepository: ParticipationRepository;
     participantRepository: ParticipantRepository;
@@ -2539,6 +2578,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -2850,6 +2890,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         computed: boolean;
                         phaseId: string | null;
                     }[];
+                    labels: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -2889,6 +2934,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         maxPoints: number;
                         computed: boolean;
                         phaseId: string | null;
+                    }[];
+                    labels: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
                     }[];
                 };
             };
@@ -2994,6 +3044,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         maxPoints: number;
                         computed: boolean;
                         phaseId: string | null;
+                    }[];
+                    labels: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
                     }[];
                 }[];
             };
@@ -3200,6 +3255,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         computed: boolean;
                         phaseId: string | null;
                     }[];
+                    labels: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -3304,8 +3364,8 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     transportationType: "organized_sofia" | "organized_plovdiv";
                     label: string;
                     choices: string[];
-                    required?: boolean | undefined;
                     sortOrder?: number | undefined;
+                    required?: boolean | undefined;
                 };
             } & {
                 param: {
@@ -3334,11 +3394,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
+                    sortOrder?: number | undefined;
                     transportationType?: "organized_sofia" | "organized_plovdiv" | undefined;
                     label?: string | undefined;
                     choices?: string[] | undefined;
                     required?: boolean | undefined;
-                    sortOrder?: number | undefined;
                 };
             } & {
                 param: {
@@ -3448,7 +3508,56 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         computed: boolean;
                         phaseId: string | null;
                     }[];
+                    labels: {
+                        id: string;
+                        name: string;
+                        sortOrder: number;
+                    }[];
                 };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/categories/:id/labels": {
+        $put: {
+            input: {
+                json: {
+                    labels: {
+                        name: string;
+                        id?: string | undefined;
+                    }[];
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                message: string;
+            };
+            outputFormat: "json";
+            status: 404;
+        } | {
+            input: {
+                json: {
+                    labels: {
+                        name: string;
+                        id?: string | undefined;
+                    }[];
+                };
+            } & {
+                param: {
+                    id: string;
+                };
+            };
+            output: {
+                labels: {
+                    id: string;
+                    name: string;
+                    sortOrder: number;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
@@ -3592,6 +3701,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     accommodationType: "personal" | "organized";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
@@ -3663,6 +3773,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     accommodationType: "personal" | "organized";
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
@@ -3729,6 +3840,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -3829,6 +3941,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -3908,6 +4021,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     region?: string | null | undefined;
@@ -3979,6 +4093,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     region?: string | null | undefined;
@@ -4050,6 +4165,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     region?: string | null | undefined;
@@ -4121,6 +4237,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4230,6 +4347,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4331,6 +4449,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4439,6 +4558,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4517,6 +4637,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     region?: string | null | undefined;
@@ -4589,6 +4710,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole?: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver" | undefined;
                     categoryId?: string | null | undefined;
                     subcategoryId?: string | null | undefined;
+                    categoryLabelId?: string | null | undefined;
                     grade?: number | null | undefined;
                     schoolId?: string | null | undefined;
                     region?: string | null | undefined;
@@ -4661,6 +4783,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4769,6 +4892,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -4898,6 +5022,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -5130,6 +5255,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 id: string;
                                 name: string;
                             } | null;
+                            categoryLabelName: string | null;
                             turnedInAt: string | null;
                         }[];
                     } | undefined;
@@ -5137,6 +5263,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         logtoSubject: string;
                         attended: boolean;
                         participantGroupId: string | null;
+                        categoryLabelId: string | null;
                         cancellationReason: string | null;
                         cancelledAt: string | null;
                         cancelledBySubject: string | null;
@@ -5293,6 +5420,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 id: string;
                                 name: string;
                             } | null;
+                            categoryLabelName: string | null;
                             turnedInAt: string | null;
                         }[];
                     } | undefined;
@@ -5300,6 +5428,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         logtoSubject: string;
                         attended: boolean;
                         participantGroupId: string | null;
+                        categoryLabelId: string | null;
                         cancellationReason: string | null;
                         cancelledAt: string | null;
                         cancelledBySubject: string | null;
@@ -5727,6 +5856,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     firstName: string | null;
                     subcategoryId: string | null;
                     subcategoryName: string | null;
+                    categoryLabelName: string | null;
                     turnedIn: boolean;
                     turnedInAt: string | null;
                     attended: boolean;
@@ -5763,6 +5893,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             code: string;
                             firstName: string | null;
                             subcategoryName: string | null;
+                            categoryLabelName: string | null;
                             attended: boolean;
                             willAttend: boolean;
                         }[];
@@ -5796,6 +5927,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     firstName: string | null;
                     subcategoryId: string | null;
                     subcategoryName: string | null;
+                    categoryLabelName: string | null;
                     turnedIn: boolean;
                     turnedInAt: string | null;
                     attended: boolean;
@@ -5832,6 +5964,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             code: string;
                             firstName: string | null;
                             subcategoryName: string | null;
+                            categoryLabelName: string | null;
                             attended: boolean;
                             willAttend: boolean;
                         }[];
@@ -5878,6 +6011,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -6898,6 +7032,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -7200,6 +7335,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                         } | null;
+                        categoryLabelName: string | null;
                         turnedInAt: string | null;
                     }[];
                     attended: boolean;
@@ -7250,6 +7386,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -7386,6 +7523,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -7866,6 +8004,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         categoryId: string | null;
                         subcategoryId: string | null;
+                        categoryLabelId: string | null;
                         grade: number | null;
                         schoolId: string | null;
                         participantGroupId: string | null;
@@ -8022,6 +8161,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                             categoryId: string | null;
                             subcategoryId: string | null;
+                            categoryLabelId: string | null;
                             grade: number | null;
                             schoolId: string | null;
                             participantGroupId: string | null;
@@ -8633,6 +8773,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                             categoryId: string | null;
                             subcategoryId: string | null;
+                            categoryLabelId: string | null;
                             grade: number | null;
                             schoolId: string | null;
                             participantGroupId: string | null;
@@ -9267,6 +9408,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         middleName?: string | undefined;
                         birthdate?: string | undefined;
                         gender?: "male" | "female" | undefined;
+                        categoryLabelId?: string | null | undefined;
                         diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
                         guardianName?: string | null | undefined;
                         guardianPhoneNumber?: string | null | undefined;
@@ -9311,6 +9453,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
                 registration: {
                     categoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     tshirtSize: "xs" | "s" | "m" | "l" | "xl" | "xxl" | null;
                     tshirtGender: "male" | "female" | null;
@@ -9342,6 +9485,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     middleName?: string | undefined;
                     birthdate?: string | undefined;
                     gender?: "male" | "female" | undefined;
+                    categoryLabelId?: string | null | undefined;
                     diet?: "omnivore" | "no_pork" | "vegetarian" | null | undefined;
                     guardianName?: string | null | undefined;
                     guardianPhoneNumber?: string | null | undefined;
@@ -9364,6 +9508,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;
@@ -9674,6 +9819,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         categoryId?: string | null | undefined;
                         subcategoryId?: string | null | undefined;
+                        categoryLabelId?: string | null | undefined;
                         grade?: number | null | undefined;
                         schoolId?: string | null | undefined;
                         region?: string | null | undefined;
@@ -9752,6 +9898,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                     categoryId: string | null;
                     subcategoryId: string | null;
+                    categoryLabelId: string | null;
                     grade: number | null;
                     schoolId: string | null;
                     participantGroupId: string | null;

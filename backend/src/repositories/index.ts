@@ -7,6 +7,7 @@ import { getParticipationRepository } from "./participation-repository";
 import { getRegistrationRepository } from "./registration-repository";
 import { getSchoolRepository } from "./school-repository";
 import { getSubcategoryRepository } from "./subcategory-repository";
+import { getCategoryLabelRepository } from "./category-label-repository";
 import { getScoreRepository } from "./score-repository";
 import { getCriterionRepository } from "./criterion-repository";
 import { getPhaseRepository } from "./phase-repository";
@@ -50,6 +51,9 @@ export const repositoryHost: RepositoryHost = {
   },
   getSubcategoryRepository(databaseService: DatabaseService) {
     return getSubcategoryRepository(databaseService);
+  },
+  getCategoryLabelRepository(databaseService: DatabaseService) {
+    return getCategoryLabelRepository(databaseService);
   },
   getRegistrationRepository(databaseService: DatabaseService) {
     return getRegistrationRepository(databaseService);

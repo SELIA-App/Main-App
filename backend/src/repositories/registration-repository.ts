@@ -127,6 +127,7 @@ export function getRegistrationRepository(
           categoryId: mainParticipation.categoryId ?? null,
           subcategoryId: mainParticipation.subcategoryId ?? null,
           participantGroupId: mainParticipation.participantGroupId ?? null,
+          categoryLabelId: mainParticipation.categoryLabelId ?? null,
         });
         return { ...stripMoved(row), participations: [main] };
       });

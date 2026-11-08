@@ -185,6 +185,11 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       getAll: async () => [],
       listByEventCategory: async () => [],
     };
+    const categoryLabelRepository = {
+      listByCategory: async () => [],
+      listByCategories: async () => [],
+      create: async () => ({}),
+    };
 
     const unitOfWork: UnitOfWork = {
       run: async <T>(work: (scope: any) => Promise<T>) => {
@@ -194,6 +199,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           categoryRepository,
           subcategoryRepository,
           criterionRepository,
+          categoryLabelRepository,
           eventHotelRepository: { listByEvent: async () => [] },
           roomRepository: { listByEventHotels: async () => [] }
         };
@@ -210,6 +216,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       categoryRepository,
       subcategoryRepository,
       criterionRepository,
+      categoryLabelRepository,
       registrationRepository: { listByEvent: async () => [] },
       schoolRepository: { listByIds: async () => [] },
       participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} }

@@ -5,6 +5,8 @@ import {
   mayTravelStandalone,
   profileGender,
   type Category,
+  type CategoryLabel,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type ParticipantDirectory,
   type ParticipationRepository,
@@ -17,6 +19,7 @@ import {
   type Subcategory,
   type SubcategoryRepository,
 } from "../../core";
+import { assertMainLabelAllowed } from "../category/categoryLabelRule";
 import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
 import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
@@ -41,7 +44,11 @@ export interface ResolvedCompletion {
   profile: PatchParticipantProfileFields;
   registration: Partial<RegistrationData>;
   /** What goes to the registration's main participation. */
-  participation: { categoryId: string; subcategoryId: string };
+  participation: {
+    categoryId: string;
+    subcategoryId: string;
+    categoryLabelId: string | null;
+  };
 }
 
 /**
@@ -59,6 +66,8 @@ export function resolveCompletion(
     profile: CompletionProfile;
     category: Category | null;
     subcategories: Subcategory[];
+    /** The labels of the category (none: it has none). */
+    labels: Pick<CategoryLabel, "id" | "categoryId">[];
     /** The main category the registration has now, if any (left alone by the „само допълнителна“ rule). */
     currentCategoryId?: string | null;
     today?: Date;
@@ -96,6 +105,7 @@ export function resolveCompletion(
     throw new InvalidCompletionError("Категорията не принадлежи на състезанието");
   }
   assertMainCategoryAllowed(category, context.currentCategoryId);
+  assertMainLabelAllowed(category, context.labels, completion.categoryLabelId);
   const brackets = bracketsForGrade(
     context.subcategories.filter((s) => s.categoryId === category.id),
     completion.grade,
@@ -114,7 +124,11 @@ export function resolveCompletion(
       ...(profile.birthdate ? {} : { birthdate }),
       ...(profileGender(profile.gender) ? {} : { gender }),
     },
-    participation: { categoryId: category.id, subcategoryId: brackets[0]!.id },
+    participation: {
+      categoryId: category.id,
+      subcategoryId: brackets[0]!.id,
+      categoryLabelId: completion.categoryLabelId ?? null,
+    },
     registration: {
       grade: completion.grade,
       tshirtSize: completion.tshirtSize,
@@ -158,6 +172,7 @@ type CompletionDependencies = {
   registrationRepository: Pick<RegistrationRepository, "get" | "update">;
   participationRepository: Pick<ParticipationRepository, "updateMain">;
   categoryRepository: Pick<CategoryRepository, "get">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   subcategoryRepository: Pick<SubcategoryRepository, "listByCategory">;
   participantDirectory: Pick<
     ParticipantDirectory,
@@ -214,6 +229,7 @@ export async function getRegistrationCompletionFn(
     },
     registration: {
       categoryId: mainParticipation(registration).categoryId,
+      categoryLabelId: mainParticipation(registration).categoryLabelId,
       grade: registration.grade,
       tshirtSize: registration.tshirtSize,
       tshirtGender: registration.tshirtGender,
@@ -250,6 +266,7 @@ export async function prepareCompletionFn(
     CompletionDependencies,
     | "registrationRepository"
     | "categoryRepository"
+    | "categoryLabelRepository"
     | "subcategoryRepository"
     | "participantDirectory"
   >,
@@ -270,6 +287,7 @@ export async function prepareCompletionFn(
     category: await dependencies.categoryRepository.get(categoryId),
     subcategories:
       await dependencies.subcategoryRepository.listByCategory(categoryId),
+    labels: await dependencies.categoryLabelRepository.listByCategory(categoryId),
     currentCategoryId: mainParticipation(registration).categoryId,
     today: payload.now,
   });

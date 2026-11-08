@@ -21,6 +21,13 @@ import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -30,6 +37,11 @@ import {
 } from "@/ui/components/ui/table";
 import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
+import {
+  ALL_LABELS,
+  NO_LABEL,
+  boardLabelNames,
+} from "@/ui/lib/categoryLabels";
 import {
   type BoardSort,
   type SortDirection,
@@ -97,6 +109,8 @@ export function ScoringBoardTable({
 }) {
   const [query, setQuery] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  // Narrows the rows by label (the jury forms groups from them); no part of the ranking.
+  const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
   const [submission, setSubmission] = useState<SubmissionFilter | undefined>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // The group whose members the side panel lists.
@@ -133,10 +147,11 @@ export function ScoringBoardTable({
         unscoredOnly,
         duplicatesOnly,
         submission,
+        label: labelFilter,
         sort,
         direction,
       }),
-    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, sort, direction],
+    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, labelFilter, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -150,10 +165,13 @@ export function ScoringBoardTable({
   const showSubcategory =
     board.scope.subcategoryId === null &&
     board.participants.some((p) => p.subcategoryName);
+  const labelNames = useMemo(() => boardLabelNames(board.participants), [board]);
+  const showLabel = board.participants.some((p) => p.categoryLabelName);
   const columnCount =
     (seesAll ? 1 : 0) +
     2 +
     (showSubcategory ? 1 : 0) +
+    (showLabel ? 1 : 0) +
     board.criteria.length +
     (showMine ? 1 : 0) +
     (board.hasAutomatic ? 1 : 0) +
@@ -223,6 +241,22 @@ export function ScoringBoardTable({
             </Label>
           </div>
         ))}
+        {labelNames.length > 0 && (
+          <Select value={labelFilter} onValueChange={setLabelFilter}>
+            <SelectTrigger className="w-44 bg-card" aria-label="Филтър по етикет">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_LABELS}>Всички етикети</SelectItem>
+              {labelNames.map((label) => (
+                <SelectItem key={label} value={label}>
+                  {label}
+                </SelectItem>
+              ))}
+              <SelectItem value={NO_LABEL}>Без етикет</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         {(ties.size > 0 || duplicatesOnly) && (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -281,6 +315,7 @@ export function ScoringBoardTable({
               </TableHead>
               <TableHead>Име</TableHead>
               {showSubcategory && <TableHead>Подкатегория</TableHead>}
+              {showLabel && <TableHead>Етикет</TableHead>}
               {board.criteria.map((c) => (
                 <TableHead
                   key={c.id}
@@ -425,6 +460,11 @@ export function ScoringBoardTable({
                     {showSubcategory && (
                       <TableCell className="text-xs">
                         {p.subcategoryName ?? "—"}
+                      </TableCell>
+                    )}
+                    {showLabel && (
+                      <TableCell className="text-xs">
+                        {p.categoryLabelName ?? "—"}
                       </TableCell>
                     )}
                     {board.criteria.map((c) => (
@@ -576,7 +616,7 @@ export function ScoringBoardTable({
                         >
                           <TableCell />
                           <TableCell
-                            colSpan={2 + (showSubcategory ? 1 : 0)}
+                            colSpan={2 + (showSubcategory ? 1 : 0) + (showLabel ? 1 : 0)}
                             className="pl-6"
                           >
                             {judgeNames.get(juror.subject) ?? juror.subject}

@@ -1,3 +1,4 @@
+import { noLabels } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import {
   InvalidRegistrationUpdateError,
@@ -39,6 +40,7 @@ function dependencies(current: Registration = existing) {
     } as unknown as RegistrationRepository,
     participationRepository: { updateMain: async () => null },
     categoryRepository: { get: async () => null } as unknown as CategoryRepository,
+    categoryLabelRepository: noLabels,
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,

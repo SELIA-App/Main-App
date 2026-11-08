@@ -78,6 +78,8 @@ export interface RegistrationDto {
   participationRole: ParticipationRole;
   categoryId: string | null;
   subcategoryId: string | null;
+  /** The category's label chosen at registration; null when the category has none. */
+  categoryLabelId: string | null;
   grade: number | null;
   schoolId: string | null;
   region: string | null;
@@ -119,6 +121,8 @@ export interface RegistrationForm {
   participationRole: ParticipationRole;
   categoryId?: string | null;
   subcategoryId?: string | null;
+  /** Required when the chosen category has labels, empty otherwise. */
+  categoryLabelId?: string | null;
   grade?: number | null;
   schoolId?: string | null;
   region: string;

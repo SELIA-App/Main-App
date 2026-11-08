@@ -179,6 +179,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "DELETE /event-types/:id": "Изтриване на тип събитие",
   "POST /event-types/:typeId/categories": "Създаване на шаблонна категория",
   "PATCH /categories/:id": "Редактиране на категория",
+  "PUT /categories/:id/labels": "Промяна на етикетите на категория",
   "DELETE /categories/:id": "Изтриване на категория",
   "POST /categories/:categoryId/subcategories": "Създаване на възрастова група",
   "PATCH /subcategories/:id": "Редактиране на възрастова група",

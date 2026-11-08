@@ -26,6 +26,7 @@ import type {
   Subcategory,
   SubcategoryRepository,
 } from "../../src/core";
+import { fakeCategoryLabelRepository } from "../support/category-labels";
 
 const TYPE_ID = "9bfe9877-c1d6-4bb0-b41a-d1bafadf4bdb";
 
@@ -38,6 +39,8 @@ const noScoringCopy = {
   eventScoringConfigRepository: {} as EventScoringConfigRepository,
   scoreRepository: {} as ScoreRepository,
   registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
+  categoryLabelRepository: fakeCategoryLabelRepository([]),
+  participationRepository: { getAll: async () => [] },
 };
 
 const configuredEvent = {
@@ -657,6 +660,7 @@ describe("createEventFn — copying from chosen events", () => {
       },
       {
         ...noCategories,
+        ...noScoringCopy,
         categoryRepository: {
           listByEventType: async () => [],
           listByEvent: async () => [],

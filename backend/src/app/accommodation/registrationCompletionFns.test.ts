@@ -10,6 +10,11 @@ import {
 } from "./registrationCompletionFns";
 import { CancelledOperationalRegistrationError } from "./logisticsFns";
 import { AdditionalOnlyCategoryError } from "../category/mainCategoryRule";
+import {
+  CategoryHasNoLabelsError,
+  CategoryLabelRequiredError,
+  ForeignCategoryLabelError,
+} from "../category/categoryLabelRule";
 
 const eventId = "11111111-1111-4111-8111-111111111111";
 const categoryId = "22222222-2222-4222-8222-222222222222";
@@ -55,6 +60,7 @@ function resolve(
       profile: noProfile,
       category,
       subcategories,
+      labels: [],
       today,
       ...context,
     },
@@ -65,7 +71,7 @@ describe("resolveCompletion", () => {
   test("writes the registration's fields and the profile fields it lacked", () => {
     expect(resolve()).toEqual({
       profile: { middleName: "Петров", birthdate: "2010-05-15", gender: "male" },
-      participation: { categoryId, subcategoryId },
+      participation: { categoryId, subcategoryId, categoryLabelId: null },
       registration: {
         grade: 10,
         tshirtSize: "m",
@@ -134,11 +140,11 @@ describe("resolveCompletion: „само допълнителна“", () => {
     expect(
       resolve({}, { category: onlyAdditional, currentCategoryId: categoryId })
         .participation,
-    ).toEqual({ categoryId, subcategoryId });
+    ).toEqual({ categoryId, subcategoryId, categoryLabelId: null });
   });
 });
 
-function setup() {
+function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []) {
   const student = registration({
     id: "r1",
     eventId,
@@ -148,6 +154,7 @@ function setup() {
   const deps = makeAccommodationDeps({
     registrations: [student],
     categories: [{ id: categoryId, eventId, name: "Информатика", slug: "inf" }],
+    categoryLabels,
     subcategories: [
       { id: subcategoryId, categoryId, name: "10 клас", minGrade: 10, maxGrade: 10 },
     ],
@@ -281,5 +288,67 @@ describe("completing a registration with a „само допълнителна�
 
     const saved = await stores.registrations.get("r1");
     expect(mainParticipation(saved as never).categoryId).toBe(categoryId);
+  });
+});
+
+describe("completing a registration in a category with labels", () => {
+  const design = "44444444-4444-4444-8444-444444444441";
+  const concept = "44444444-4444-4444-8444-444444444442";
+  const foreign = "44444444-4444-4444-8444-444444444443";
+  const labels = [
+    { id: design, categoryId, name: "Дизайн", sortOrder: 0 },
+    { id: concept, categoryId, name: "Концепция", sortOrder: 1 },
+  ];
+  const labelled = (categoryLabelId?: string | null) => ({
+    eventId,
+    registrationId: "r1",
+    completion: { ...completion, categoryLabelId },
+    now: today,
+  });
+
+  test("a label of the category is required and saved with the category", async () => {
+    const { dependencies, stores } = setup(labels);
+    await expect(complete(labelled(), dependencies)).rejects.toBeInstanceOf(
+      CategoryLabelRequiredError,
+    );
+    await complete(labelled(concept), dependencies);
+    const saved = await stores.registrations.get("r1");
+    expect(mainParticipation(saved as never)).toMatchObject({
+      categoryId,
+      categoryLabelId: concept,
+    });
+  });
+
+  test("a label of another category is refused before anything is written", async () => {
+    const { dependencies } = setup(labels);
+    const patches: unknown[] = [];
+    dependencies.participantDirectory.patchById = async (_: string, fields: unknown) => {
+      patches.push(fields);
+      return true;
+    };
+    await expect(complete(labelled(foreign), dependencies)).rejects.toBeInstanceOf(
+      ForeignCategoryLabelError,
+    );
+    expect(patches).toEqual([]);
+  });
+
+  test("a category without labels takes none", async () => {
+    const { dependencies } = setup();
+    await expect(complete(labelled(design), dependencies)).rejects.toBeInstanceOf(
+      CategoryHasNoLabelsError,
+    );
+    await complete(labelled(null), dependencies);
+  });
+
+  test("the form starts from the label the registration has", async () => {
+    const { dependencies } = setup(labels);
+    await dependencies.participationRepository.updateMain("r1", {
+      categoryLabelId: design,
+    });
+    const view = await getRegistrationCompletionFn(
+      { eventId, registrationId: "r1" },
+      dependencies,
+    );
+    expect(view.registration.categoryLabelId).toBe(design);
   });
 });

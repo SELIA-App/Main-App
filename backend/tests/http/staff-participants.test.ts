@@ -29,6 +29,7 @@ function setup(
   scopes: string[],
   existingAccount: ParticipantProfile | null = null,
   categories: Record<string, Record<string, unknown>> = {},
+  labels: { id: string; categoryId: string; name: string }[] = [],
 ) {
   const calls = {
     created: [] as unknown[],
@@ -49,7 +50,11 @@ function setup(
         calls.created.push(input);
         // Like the real one: the registration starts with its main participation.
         const { mainParticipation, ...fields } = input as {
-          mainParticipation?: { categoryId?: string | null; subcategoryId?: string | null };
+          mainParticipation?: {
+            categoryId?: string | null;
+            subcategoryId?: string | null;
+            categoryLabelId?: string | null;
+          };
         } & Record<string, unknown>;
         return withMainParticipation({
           id: REGISTRATION_ID,
@@ -57,6 +62,7 @@ function setup(
           ...fields,
           categoryId: mainParticipation?.categoryId ?? null,
           subcategoryId: mainParticipation?.subcategoryId ?? null,
+          categoryLabelId: mainParticipation?.categoryLabelId ?? null,
         });
       },
       get: async () =>
@@ -113,6 +119,10 @@ function setup(
     eventRepository: { get: async () => ({ id: EVENT_ID }) },
     categoryRepository: { get: async (id: string) => categories[id] ?? null },
     subcategoryRepository: { listByCategory: async () => [] },
+    categoryLabelRepository: {
+      listByCategory: async (categoryId: string) =>
+        labels.filter((l) => l.categoryId === categoryId),
+    },
     participantDirectory: {
       lookupByExactIdentifier: async () => existingAccount,
       createUser: async (input: unknown) => {
@@ -196,6 +206,45 @@ describe("POST /events/:eventId/participants", () => {
     expect(calls.createdAccounts).toHaveLength(0);
 
     expect((await post(app, withCategory(NORMAL))).status).toBe(201);
+  });
+
+  test("a category with labels needs one of its labels; the label is saved on the main participation", async () => {
+    const GAME = "77777777-7777-4777-8777-777777777771";
+    const PLAIN = "77777777-7777-4777-8777-777777777772";
+    const DESIGN = "99999999-9999-4999-8999-999999999991";
+    const FOREIGN = "99999999-9999-4999-8999-999999999992";
+    const { app, calls } = setup(
+      ["events:admin"],
+      null,
+      {
+        [GAME]: { id: GAME, eventId: EVENT_ID, name: "Гейм дев" },
+        [PLAIN]: { id: PLAIN, eventId: EVENT_ID, name: "Рецитал" },
+      },
+      [{ id: DESIGN, categoryId: GAME, name: "Дизайн" }],
+    );
+    const withForm = (form: Record<string, unknown>) => ({
+      ...teacherBody,
+      form: { ...teacherBody.form, ...form },
+    });
+    const refuse = async (form: Record<string, unknown>, text: string) => {
+      const response = await post(app, withForm(form));
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { message: string }).message).toContain(text);
+    };
+
+    await refuse({ categoryId: GAME }, "Изберете етикет");
+    await refuse({ categoryId: GAME, categoryLabelId: FOREIGN }, "не е от избраната категория");
+    await refuse({ categoryId: PLAIN, categoryLabelId: DESIGN }, "няма етикети");
+    await refuse({ categoryLabelId: DESIGN }, "само заедно с категория");
+    // Refused before the account or the registration is made.
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+
+    expect((await post(app, withForm({ categoryId: GAME, categoryLabelId: DESIGN }))).status).toBe(201);
+    expect(calls.created[0]).toMatchObject({
+      mainParticipation: { categoryId: GAME, categoryLabelId: DESIGN },
+    });
+    expect((await post(app, withForm({ categoryId: PLAIN }))).status).toBe(201);
   });
 
   test("refuses anyone without a desk permission", async () => {

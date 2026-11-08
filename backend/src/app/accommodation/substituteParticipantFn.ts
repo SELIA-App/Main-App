@@ -7,6 +7,7 @@ import {
   type AuditLogRepository,
   type BusAssignmentRepository,
   type BusRepository,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type LoggerService,
   type ParticipantDirectory,
@@ -123,6 +124,7 @@ export interface SubstituteParticipantDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   busAssignmentRepository: BusAssignmentRepository;
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
   subcategoryRepository: SubcategoryRepository;
   participantRepository?: ParticipantRepository;
   busRepository?: BusRepository;
@@ -244,7 +246,7 @@ async function resolveCompletionFor(
   profile: { middleName: string | null; birthdate: string | null; gender: string | null },
   repositories: Pick<
     SubstituteParticipantDependencies,
-    "categoryRepository" | "subcategoryRepository"
+    "categoryRepository" | "categoryLabelRepository" | "subcategoryRepository"
   >,
   today: Date,
 ): Promise<ResolvedCompletion> {
@@ -253,6 +255,9 @@ async function resolveCompletionFor(
     profile,
     category: await repositories.categoryRepository.get(completion.categoryId),
     subcategories: await repositories.subcategoryRepository.listByCategory(
+      completion.categoryId,
+    ),
+    labels: await repositories.categoryLabelRepository.listByCategory(
       completion.categoryId,
     ),
     today,
@@ -533,6 +538,7 @@ export async function substituteParticipantFn(
           mainParticipation: {
             categoryId: freshCompletion?.participation.categoryId ?? null,
             subcategoryId: freshCompletion?.participation.subcategoryId ?? null,
+            categoryLabelId: freshCompletion?.participation.categoryLabelId ?? null,
           },
         });
 

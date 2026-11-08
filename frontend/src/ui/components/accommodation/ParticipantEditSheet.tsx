@@ -54,6 +54,13 @@ import {
   TSHIRT_LABELS,
   dash,
 } from "./labels";
+import {
+  labelAfterCategoryChange,
+  labelMissingMessage,
+  labelRequired,
+  labelsOfCategory,
+  labelToSend,
+} from "@/ui/lib/categoryLabels";
 import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
 import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
 import { LogisticsCallField } from "./LogisticsCallField";
@@ -73,6 +80,7 @@ const NONE = "__none__";
 const editSchema = z.object({
   participationRole: z.string().min(1, "Изберете роля"),
   categoryId: z.string(),
+  categoryLabelId: z.string(),
   grade: z
     .string()
     .refine((v) => v === "" || Number.isInteger(Number(v)), {
@@ -94,6 +102,7 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
   return {
     participationRole: r?.participationRole ?? "",
     categoryId: r?.categoryId ?? "",
+    categoryLabelId: r?.categoryLabelId ?? "",
     grade: r?.grade != null ? String(r.grade) : "",
     settlement: r?.settlement ?? "",
     region: r?.region ?? "",
@@ -108,8 +117,20 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
 
 const s = <T,>(x: string): T | null => (x ? (x as T) : null);
 
-function toPayload(v: EditValues): RegistrationUpdate {
+function toPayload(
+  v: EditValues,
+  original: EditValues,
+  categories: Parameters<typeof labelToSend>[0],
+): RegistrationUpdate {
+  // The label is sent only when the edit touches the category or the label, so
+  // a person who registered before their category had labels is not refused.
+  const touchesLabel =
+    v.categoryId !== original.categoryId ||
+    v.categoryLabelId !== original.categoryLabelId;
   return {
+    ...(touchesLabel
+      ? { categoryLabelId: labelToSend(categories, v.categoryId, v.categoryLabelId) }
+      : {}),
     participationRole: v.participationRole as RegistrationDto["participationRole"],
     categoryId: s<string>(v.categoryId),
     grade: v.grade ? Number(v.grade) : null,
@@ -187,7 +208,7 @@ export function ParticipantEditSheet({
 
   function save(values: EditValues, removeParticipationIds?: string[]) {
     if (!row) return;
-    const input = toPayload(values);
+    const input = toPayload(values, toDefaults(full), categories.data ?? []);
     if (removeParticipationIds?.length) {
       input.removeParticipationIds = removeParticipationIds;
     }
@@ -223,7 +244,20 @@ export function ParticipantEditSheet({
     );
   }
 
-  const onSubmit = (values: EditValues) => save(values);
+  const onSubmit = (values: EditValues) => {
+    const original = toDefaults(full);
+    const touchesLabel =
+      values.categoryId !== original.categoryId ||
+      values.categoryLabelId !== original.categoryLabelId;
+    const missing = touchesLabel
+      ? labelMissingMessage(categories.data ?? [], values.categoryId, values.categoryLabelId)
+      : null;
+    if (missing) {
+      form.setError("categoryLabelId", { type: "required", message: missing });
+      return;
+    }
+    save(values);
+  };
 
   const participant = full?.participant;
   const paymentSections = PAYMENT_SECTIONS.filter(
@@ -322,7 +356,21 @@ export function ParticipantEditSheet({
                         <FormLabel>Категория</FormLabel>
                         <Select
                           value={field.value || NONE}
-                          onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                          onValueChange={(v) => {
+                            const next = v === NONE ? "" : v;
+                            field.onChange(next);
+                            // A label belongs to one category: a new category clears the choice.
+                            form.setValue(
+                              "categoryLabelId",
+                              labelAfterCategoryChange(
+                                categories.data ?? [],
+                                next,
+                                form.getValues("categoryLabelId"),
+                              ),
+                              { shouldDirty: true },
+                            );
+                            form.clearErrors("categoryLabelId");
+                          }}
                         >
                           <FormControl>
                             <SelectTrigger className="w-full">
@@ -345,6 +393,40 @@ export function ParticipantEditSheet({
                       </FormItem>
                     )}
                   />
+
+                  {labelRequired(categories.data ?? [], form.watch("categoryId")) ? (
+                    <FormField
+                      control={form.control}
+                      name="categoryLabelId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Етикет</FormLabel>
+                          <Select
+                            value={field.value || NONE}
+                            onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Изберете етикет…" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value={NONE}>— Няма —</SelectItem>
+                              {labelsOfCategory(
+                                categories.data ?? [],
+                                form.watch("categoryId"),
+                              ).map((l) => (
+                                <SelectItem key={l.id} value={l.id}>
+                                  {l.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : null}
 
                   <FormField
                     control={form.control}

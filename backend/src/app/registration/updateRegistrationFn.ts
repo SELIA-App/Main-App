@@ -1,5 +1,6 @@
 import type {
   BusAssignmentRepository,
+  CategoryLabelRepository,
   CategoryRepository,
   CriterionRepository,
   ParticipationRepository,
@@ -16,6 +17,7 @@ import {
   mainParticipation,
   splitMainParticipationFields,
 } from "../../core";
+import { resolveMainLabelChangeFn } from "../category/categoryLabelRule";
 import { assertMainCategoryIdAllowedFn } from "../category/mainCategoryRule";
 import {
   assertNotHeldAsAdditional,
@@ -50,6 +52,7 @@ interface Dependencies {
     "updateMain" | "delete"
   >;
   categoryRepository: Pick<CategoryRepository, "get">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
   scoreRepository: Pick<ScoreRepository, "getAll" | "delete">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
@@ -85,6 +88,12 @@ export async function updateRegistrationFn(
     removed,
     dependencies,
   );
+  // Null/undefined: the edit touches neither the category nor the label.
+  const categoryLabelId = await resolveMainLabelChangeFn(
+    mainParticipation(existing),
+    enrollment,
+    dependencies,
+  );
   const input = await withCheckedTransportOptions(
     existing,
     enrollment,
@@ -102,6 +111,8 @@ export async function updateRegistrationFn(
     ]);
   }
   const { registration, participation } = splitMainParticipationFields(input);
+  if (categoryLabelId === undefined) delete participation.categoryLabelId;
+  else participation.categoryLabelId = categoryLabelId;
   // Removing a participation also takes the person's scores in its category.
   await deleteAdditionalParticipations(existing, removed, dependencies);
   if (Object.keys(participation).length > 0) {

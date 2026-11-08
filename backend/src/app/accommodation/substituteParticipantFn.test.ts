@@ -12,6 +12,7 @@ import {
 } from "./substituteParticipantFn";
 import { InvalidCompletionError } from "./registrationCompletionFns";
 import { AdditionalOnlyCategoryError } from "../category/mainCategoryRule";
+import { CategoryLabelRequiredError } from "../category/categoryLabelRule";
 import { RegistrationConflictError } from "../registration/createRegistrationFn";
 import {
   InvalidSubstitutionError,
@@ -29,7 +30,10 @@ const otherBusId = "55555555-5555-4555-8555-555555555555";
 const sourceRegId = "66666666-6666-4666-8666-666666666666";
 const now = new Date("2026-10-14T12:00:00Z");
 
-function baseSetup({ onCoach = true } = {}) {
+function baseSetup({
+  onCoach = true,
+  labels = [],
+}: { onCoach?: boolean; labels?: ({ id: string } & Record<string, unknown>)[] } = {}) {
   const source = registration({
     id: sourceRegId,
     eventId,
@@ -59,6 +63,7 @@ function baseSetup({ onCoach = true } = {}) {
       ? [{ id: "ba-1", eventId, registrationId: sourceRegId, busId, source: "manual", pinned: false }]
       : [],
     categories: [{ id: categoryId, eventId, name: "Информатика", slug: "inf" }],
+    categoryLabels: labels,
     subcategories: [
       { id: subcategoryId, categoryId, name: "10 клас", minGrade: 10, maxGrade: 10 },
     ],
@@ -474,6 +479,46 @@ describe("substituteParticipantFn at the Registry", () => {
 
     expect((await stores.registrations.get(sourceRegId))?.status).toBe("confirmed");
     expect(stores.registrations.rows.size).toBe(1);
+  });
+
+  describe("labels", () => {
+    const design = "77777777-7777-4777-8777-777777777771";
+    const labels = [{ id: design, categoryId, name: "Дизайн", sortOrder: 0 }];
+
+    test("the newcomer does not get the absent participant's label, only the one they pick", async () => {
+      const { dependencies, stores } = baseSetup({ labels });
+      await dependencies.participationRepository.updateMain(sourceRegId, {
+        categoryLabelId: design,
+      });
+      const result = await substituteParticipantFn(
+        atRegistry({ completion: { ...completion, categoryLabelId: design } }),
+        dependencies,
+      );
+      const replacement = await stores.registrations.get(result.replacementRegistrationId);
+      expect(mainParticipation(replacement as never).categoryLabelId).toBe(design);
+    });
+
+    test("on the coach the newcomer has no label until completion", async () => {
+      const { dependencies, stores } = baseSetup({ labels });
+      await dependencies.participationRepository.updateMain(sourceRegId, {
+        categoryLabelId: design,
+      });
+      const result = await substituteParticipantFn(onCoach(), dependencies);
+      const replacement = await stores.registrations.get(result.replacementRegistrationId);
+      expect(mainParticipation(replacement as never)).toMatchObject({
+        categoryId: null,
+        categoryLabelId: null,
+      });
+    });
+
+    test("at the Registry a category with labels needs one, and nothing is written without it", async () => {
+      const { dependencies, stores } = baseSetup({ labels });
+      await expect(
+        substituteParticipantFn(atRegistry(), dependencies),
+      ).rejects.toThrow(CategoryLabelRequiredError);
+      expect((await stores.registrations.get(sourceRegId))?.status).toBe("confirmed");
+      expect(stores.registrations.rows.size).toBe(1);
+    });
   });
 
   test("checks age and the grade's subcategory", async () => {

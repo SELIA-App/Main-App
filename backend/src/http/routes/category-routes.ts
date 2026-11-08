@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import { setCategoryLabelsFn } from "../../app/category/categoryLabelFns";
 import { deleteCategoryFn } from "../../app/category/deleteCategoryFn";
 import { updateCategoryFn } from "../../app/category/updateCategoryFn";
 import {
@@ -11,8 +12,10 @@ import {
 } from "../../app/subcategory/subcategoryFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
+  categoryLabelViewSchema,
   categoryWithCriteriaSchema,
   createSubcategoryBodySchema,
+  setCategoryLabelsBodySchema,
   subcategorySchema,
   updateCategoryBodySchema,
   updateSubcategoryBodySchema,
@@ -64,6 +67,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           {
             categoryRepository: dependencies.categoryRepository,
             criterionRepository: dependencies.criterionRepository,
+            categoryLabelRepository: dependencies.categoryLabelRepository,
             phaseRepository: dependencies.phaseRepository,
             scoreRepository: dependencies.scoreRepository,
           },
@@ -72,6 +76,46 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           return c.json({ message: "Категорията не е намерена" }, 404);
         }
         return c.json({ category });
+      },
+    )
+
+    .put(
+      "/categories/:id/labels",
+      describeRoute({
+        tags: [Tags.categories],
+        summary: "Save a category's labels",
+        description:
+          "Replaces the category's whole list of labels („Етикети“): rename, add, " +
+          "reorder and remove in one transaction, matching existing labels by id; " +
+          "the list order is the shown order. A label some participation has chosen " +
+          "cannot be removed (409). Works for event categories and templates. " +
+          adminScope,
+        security: bearer,
+        parameters: [pathParam("id", "Category id.")],
+        responses: {
+          200: envelope("Saved labels", "labels", z.array(categoryLabelViewSchema)),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("Category"),
+          409: errors[409]("Етикетът е избран от участници"),
+        },
+      }),
+      requireScopes("events:admin"),
+      validateJson(setCategoryLabelsBodySchema, "Невалидни етикети"),
+      async (c) => {
+        const labels = await dependencies.unitOfWork.run(
+          (scope) =>
+            setCategoryLabelsFn(
+              { categoryId: c.req.param("id"), input: c.req.valid("json") },
+              scope,
+            ),
+          { isolationLevel: "serializable" },
+        );
+        if (!labels) {
+          return c.json({ message: "Категорията не е намерена" }, 404);
+        }
+        return c.json({ labels });
       },
     )
 

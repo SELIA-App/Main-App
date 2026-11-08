@@ -1,7 +1,9 @@
 import {
   DomainError,
   type Category,
+  type CategoryLabelRepository,
   type CategoryRepository,
+  toCategoryLabelView,
   type CategoryWithCriteria,
   type CriterionRepository,
   type PhaseRepository,
@@ -23,6 +25,7 @@ interface Payload {
 
 interface Dependencies {
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   criterionRepository: CriterionRepository;
   phaseRepository: PhaseRepository;
   scoreRepository?: ScoreRepository;
@@ -70,8 +73,11 @@ export async function updateCategoryFn(
 
   const category = await categoryRepository.update(payload.id, patch);
 
-  return category == null ? null : {
+  if (category == null) return null;
+  const labels = await dependencies.categoryLabelRepository.listByCategory(category.id);
+  return {
     ...category,
+    labels: labels.map(toCategoryLabelView),
     criteria: criteria.map(c => ({ label: c.name, maxPoints: c.maxPoints, computed: c.isAutomatic, phaseId: c.phaseId }))
   };
 }

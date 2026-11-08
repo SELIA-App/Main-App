@@ -35,6 +35,12 @@ import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { formatSofiaDateTime } from "@/lib/datetime";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { categoryMembers } from "@/ui/lib/turnInUnits";
+import {
+  ALL_LABELS,
+  NO_LABEL,
+  labelMix,
+  matchesLabelFilter,
+} from "@/ui/lib/categoryLabels";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
@@ -58,6 +64,8 @@ export function GroupsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
+  // Narrows the people by label while forming groups; never changes the groups.
+  const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
   const tabs = categories.data ?? [];
   const categoryId =
     tabs.find((c) => c.id === selectedId)?.id ?? tabs[0]?.id ?? "";
@@ -92,6 +100,11 @@ export function GroupsPage() {
     a.row.basics.code.localeCompare(b.row.basics.code, "bg", { numeric: true }),
   );
   const members = memberEntries.map((m) => m.row);
+  // Their label in this category helps the jury mix a group (e.g. design and concept).
+  const labelNames = (category?.labels ?? []).map((l) => l.name);
+  const labelOf = new Map(
+    memberEntries.map((m) => [m.row.id, m.participation.categoryLabelName] as const),
+  );
   const notComing = new Set(
     members.filter((p) => p.turnIn?.willAttend === false).map((p) => p.id),
   );
@@ -111,7 +124,10 @@ export function GroupsPage() {
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    return tokens.every((token) => haystack.includes(token));
+    return (
+      tokens.every((token) => haystack.includes(token)) &&
+      matchesLabelFilter(labelOf.get(p.id), labelFilter)
+    );
   });
 
   const onCreate = (e: FormEvent) => {
@@ -146,6 +162,7 @@ export function GroupsPage() {
           onValueChange={(id) => {
             setSelectedId(id);
             setName("");
+            setLabelFilter(ALL_LABELS);
           }}
         >
           <ModuleTabsList>
@@ -215,6 +232,14 @@ export function GroupsPage() {
                       className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                     >
                       <span className="font-medium">{g.name}</span>
+                      {labelNames.length > 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          {labelMix(
+                            g.registrationIds.map((id) => labelOf.get(id)),
+                            labelNames,
+                          )}
+                        </span>
+                      ) : null}
                       {g.registrationIds.some((id) => notComing.has(id)) ? (
                         <WarningHint text={NOT_COMING_IN_GROUP} />
                       ) : null}
@@ -250,6 +275,22 @@ export function GroupsPage() {
           <Card>
             <CardHeader className="flex flex-wrap items-center gap-3">
               <CardTitle className="text-base">Участници</CardTitle>
+              {labelNames.length > 0 ? (
+                <Select value={labelFilter} onValueChange={setLabelFilter}>
+                  <SelectTrigger className="w-48" aria-label="Филтър по етикет">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_LABELS}>Всички етикети</SelectItem>
+                    {labelNames.map((label) => (
+                      <SelectItem key={label} value={label}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={NO_LABEL}>Без етикет</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : null}
               <div className="relative ml-auto w-full sm:w-72">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -269,7 +310,7 @@ export function GroupsPage() {
                 </p>
               ) : shown.length === 0 ? (
                 <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-                  Няма участници по това търсене.
+                  Няма участници по това търсене или етикет.
                 </p>
               ) : (
                 <ul className="divide-y">
@@ -288,6 +329,11 @@ export function GroupsPage() {
                         <span className="truncate font-medium">
                           {p.basics.name ?? "—"}
                         </span>
+                        {labelOf.get(p.id) ? (
+                          <Badge variant="outline" className="shrink-0">
+                            {labelOf.get(p.id)}
+                          </Badge>
+                        ) : null}
                         {isNotComing ? (
                           <Badge variant="neutral" className="shrink-0">
                             Няма да дойде

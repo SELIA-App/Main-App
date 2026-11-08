@@ -7,6 +7,13 @@ import {
   useLookupAccount,
 } from "@/application/accommodation";
 import { useSubcategories } from "@/application/categories";
+import {
+  labelAfterCategoryChange,
+  labelMissingMessage,
+  labelRequired,
+  labelsOfCategory,
+  labelToSend,
+} from "@/ui/lib/categoryLabels";
 import { mainCategories } from "@/ui/lib/mainCategories";
 import { useCategories } from "@/application/events";
 import { useMe } from "@/application/me";
@@ -178,6 +185,7 @@ export function AddParticipantPage({
 
   const [role, setRole] = useState<ParticipationRole>("student");
   const [categoryId, setCategoryId] = useState("");
+  const [categoryLabelId, setCategoryLabelId] = useState("");
   const [grade, setGrade] = useState("");
   const [settlement, setSettlement] = useState("");
   const [region, setRegion] = useState("");
@@ -283,6 +291,9 @@ export function AddParticipantPage({
       isStandaloneTravel: guardianType === "standalone",
     }),
     category: isStudent && !categoryId ? "Изберете категория" : null,
+    categoryLabel: isStudent
+      ? labelMissingMessage(categories.data ?? [], categoryId, categoryLabelId)
+      : null,
     grade: isStudent && !grade ? "Изберете клас" : null,
     parentName:
       isStudent && parentName.trim() ? validateParentName(parentName) : null,
@@ -335,6 +346,9 @@ export function AddParticipantPage({
       form: {
         participationRole: role,
         categoryId: isStudent ? categoryId : null,
+        categoryLabelId: isStudent
+          ? labelToSend(categories.data ?? [], categoryId, categoryLabelId)
+          : null,
         grade: isStudent && grade ? Number(grade) : null,
         schoolId: orNull(schoolId),
         region: orNull(region),
@@ -528,7 +542,18 @@ export function AddParticipantPage({
               <Field label="Категория" error={errors.category}>
                 <Select
                   value={categoryId || NONE}
-                  onValueChange={(v) => setCategoryId(v === NONE ? "" : v)}
+                  onValueChange={(v) => {
+                    const next = v === NONE ? "" : v;
+                    setCategoryId(next);
+                    // A label belongs to one category: a new category clears the choice.
+                    setCategoryLabelId(
+                      labelAfterCategoryChange(
+                        categories.data ?? [],
+                        next,
+                        categoryLabelId,
+                      ),
+                    );
+                  }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Изберете категория…" />
@@ -543,6 +568,26 @@ export function AddParticipantPage({
                   </SelectContent>
                 </Select>
               </Field>
+              {labelRequired(categories.data ?? [], categoryId) ? (
+                <Field label="Етикет" error={errors.categoryLabel}>
+                  <Select
+                    value={categoryLabelId || NONE}
+                    onValueChange={(v) => setCategoryLabelId(v === NONE ? "" : v)}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Изберете етикет…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>— Няма —</SelectItem>
+                      {labelsOfCategory(categories.data ?? [], categoryId).map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : null}
               <Field label="Клас" error={errors.grade}>
                 <Select
                   value={grade || NONE}

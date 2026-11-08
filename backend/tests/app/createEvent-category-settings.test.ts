@@ -10,8 +10,12 @@ function template(fields: Partial<Category> & { id: string }) {
   return category({ eventId: null, eventTypeId: TYPE_ID, ...fields });
 }
 
-async function createFrom(templates: Category[]) {
+async function createFrom(
+  templates: Category[],
+  templateLabels: { categoryId: string; name: string; sortOrder: number }[] = [],
+) {
   const copies: Category[] = [];
+  const labelCopies: { categoryId: string; name: string; sortOrder: number }[] = [];
   const updates: { id: string; patch: Partial<Category> }[] = [];
   const dependencies = {
     eventRepository: {
@@ -37,6 +41,14 @@ async function createFrom(templates: Category[]) {
       },
     },
     subcategoryRepository: { listByCategory: async () => [], create: async () => ({}) },
+    categoryLabelRepository: {
+      listByCategory: async (categoryId: string) =>
+        templateLabels.filter((l) => l.categoryId === categoryId),
+      create: async (input: { categoryId: string; name: string; sortOrder: number }) => {
+        labelCopies.push(input);
+        return input;
+      },
+    },
     criterionRepository: { listByEventCategory: async () => [], create: async () => ({}) },
   };
   await createEventFn(
@@ -50,7 +62,7 @@ async function createFrom(templates: Category[]) {
     } as never,
     dependencies as never,
   );
-  return { copies, updates };
+  return { copies, updates, labelCopies };
 }
 
 describe("createEventFn: category settings from the templates", () => {
@@ -96,5 +108,22 @@ describe("createEventFn: category settings from the templates", () => {
       template({ id: "tpl-group", slug: "group", requiresCategoryId: "elsewhere" }),
     ]);
     expect(copies[0]!.requiresCategoryId).toBeNull();
+  });
+});
+
+describe("createEventFn: labels from the templates", () => {
+  test("a template's labels come along to the event's own copy of the category, in order", async () => {
+    const { copies, labelCopies } = await createFrom(
+      [template({ id: "tpl-game", slug: "game" }), template({ id: "tpl-poetry", slug: "poetry" })],
+      [
+        { categoryId: "tpl-game", name: "Концепция", sortOrder: 1 },
+        { categoryId: "tpl-game", name: "Дизайн", sortOrder: 0 },
+      ],
+    );
+    const game = copies.find((c) => c.slug === "game")!;
+    expect(labelCopies).toEqual([
+      { categoryId: game.id, name: "Концепция", sortOrder: 1 },
+      { categoryId: game.id, name: "Дизайн", sortOrder: 0 },
+    ]);
   });
 });

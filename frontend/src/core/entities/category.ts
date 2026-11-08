@@ -10,6 +10,19 @@ export interface ScoreCriterion {
   phaseId: string | null;
 }
 
+/** A category's label („Етикет“): a choice at registration that only helps the jury form groups. */
+export interface CategoryLabelDto {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+/** One entry of the full list saved for a category's labels: with an `id` it renames/moves that label, without it adds one. */
+export interface CategoryLabelInput {
+  id?: string;
+  name: string;
+}
+
 export interface CategoryDto {
   id: string;
   // Owned by a type (default template) or an event (per-event copy) — one is set.
@@ -32,6 +45,8 @@ export interface CategoryDto {
   /** Only for those who also take part in this category; null: anyone. */
   requiresCategoryId: string | null;
   criteria: ScoreCriterion[];
+  /** The labels to choose from at registration, in shown order; empty when it has none. */
+  labels: CategoryLabelDto[];
   createdAt: string;
   updatedAt: string;
 }

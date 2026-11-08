@@ -96,6 +96,7 @@ function createTestApp(
         additionalOnly: false,
       }),
     },
+    categoryLabelRepository: { listByCategory: async () => [] },
     participantRepository: {
       ensureCode: async () => "12345",
     },

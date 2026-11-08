@@ -1,3 +1,4 @@
+import { noLabels } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import { createRegistrationFn } from "../../src/app/registration/createRegistrationFn";
 import type {
@@ -53,6 +54,7 @@ function deps(code: string, groups: TransportOptionGroup[] = []) {
     categoryRepository: {
       get: async () => null,
     } as unknown as CategoryRepository,
+    categoryLabelRepository: noLabels,
     participantRepository: {
       ensureCode: async () => {
         ensureCodeCalls += 1;

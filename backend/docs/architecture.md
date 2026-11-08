@@ -578,8 +578,8 @@ number of **additional** participations follow (one row per
 `(registration, category)`, enforced by a unique index); they are added by
 staff on site, never offered at registration. `categories` carries the settings
 `additional_only`, `hidden_from_public`, `allowed_roles` and
-`requires_category_id` (see below); `category_labels` (named variants) is not
-used yet. The scoring readers (board, ranking, turn-in, groups) still look at
+`requires_category_id` (see below); `category_labels` holds a category's labels
+(see **Labels** below). The scoring readers (board, ranking, turn-in, groups) still look at
 the main participation only, so until they move to participations an additional
 one exists without being scored.
 
@@ -602,6 +602,61 @@ used by `prepareCompletionFn` and `substituteParticipantFn`). It fails with
 has is not rejected, so an unrelated edit of a registration holding such a legacy
 value passes. Setting `additionalOnly` on a category does not touch existing main
 participations in it.
+
+**Labels** („Етикети“; `category_labels`, `CategoryLabelRepository`). A category
+may have an ordered list of labels (`name` unique within the category, `sortOrder`);
+a participant picks one at registration and the jury then forms groups across them
+(game-dev: design or concept, teams of up to 5 from both). A label has **no effect
+on ranking** and appears in no ranking, results, awards or export response.
+
+- `Category` responses (`categoryWithCriteriaSchema`: `GET /events/:eventId/categories`,
+  `GET /event-types/:typeId/categories`, create, `PATCH /categories/:id`) carry
+  `labels: [{ id, name, sortOrder }]`, ordered; they are loaded in one batched read
+  for all the categories (`loadCriteriaForCategoriesFn`), so the registration form
+  needs no extra route.
+- `PUT /categories/:id/labels` (`events:admin`; event categories and templates alike)
+  takes `{ labels: [{ id?, name }] }`, the whole list in its order: an entry with an
+  `id` renames and moves that label, one without adds one, a label left out is
+  removed. One serializable unit of work (`setCategoryLabelsFn`). Names are trimmed,
+  non-empty, at most 60 characters and unique within the category (case aside), at
+  most 20 labels (400); an `id` that is not the category's (400); removing a label
+  that some participation has chosen is refused with 409
+  (`CategoryLabelInUseError`, „Етикет „…“ е избран от участници и не може да бъде
+  премахнат“). Two labels may swap names in one save. In the audit catalog (module
+  `events`).
+- `categoryLabelId` is a field of the **main** participation (`participations.category_label_id`),
+  in the registration inputs next to `categoryId` and `subcategoryId`, on the flat
+  registration response, and in the completion body. **One shared rule**,
+  `assertMainLabelAllowed` / `assertMainLabelIdAllowedFn`
+  (`app/category/categoryLabelRule.ts`), is run by every writer of a main category:
+  `createRegistrationFn`, `createParticipantByStaffFn`, `updateRegistrationFn`,
+  `updateMyRegistrationFn` (both through `resolveMainLabelChangeFn`), and completion
+  and substitution (`resolveCompletion`). If the category has labels, one of **its**
+  labels is required (`CategoryLabelRequiredError`); a label of another category
+  is refused (`ForeignCategoryLabelError`); if the category has none, or there is
+  no category, the label must be empty (`CategoryHasNoLabelsError`); all 400 with
+  a Bulgarian message. In an edit, when the category changes the label must be
+  re-given (the old one is dropped, so a category with labels refuses an edit
+  that gives none); an edit touching neither the category nor the label is not
+  checked, so a person who registered before labels were added to their category
+  can still be edited.
+- **Substitution** copies no label: the newcomer has none until completion, which
+  asks for one when the category has labels.
+- **Copying**: event creation from a template copies the template's labels to the
+  event's own category; `copyScoringConfigFn` gives each matched category the
+  source's labels **by name** (`copyCategoryLabelsFn`): a label the target has keeps
+  its id and takes the source's position, a missing one is added, one the source
+  lacks is deleted unless a participation has chosen it.
+- **Reads** show the participation's label name, for that participation's category
+  only (`labelNameOf` hides a label of another category): the participant list's
+  `turnIn.participations[].categoryLabelName` (only the labels people chose are
+  read, in one batched read), the same entries in the turn-in live changes, and the
+  scoring board's rows and group members (`categoryLabelName`; a group's own row has
+  none). The participant list's `admin` group also carries `categoryLabelId` of the
+  main participation, for the edit sheet. Results and ranking responses do not
+  carry labels. Additional participations have no label (the field is main-only).
+  A label rename does not stamp participations, so a desk polling live changes shows
+  the new name at its next full load.
 
 **Additional participations** (`app/participation/participationFns.ts`, routes in
 `participation-routes.ts`; `scoring:admin`, `scoring:coordinator` or `events:admin`):

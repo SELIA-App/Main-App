@@ -38,6 +38,8 @@ export interface ScoringBoardGroupMemberDto {
   code: string;
   firstName: string | null;
   subcategoryName: string | null;
+  /** The member's label in this category; null when none. */
+  categoryLabelName: string | null;
   attended: boolean;
   willAttend: boolean;
 }
@@ -55,6 +57,8 @@ export interface ScoringBoardParticipant {
   firstName: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
+  /** The participation's label in this category (a person's row; null on a group row, whose members carry theirs). */
+  categoryLabelName: string | null;
   turnedIn: boolean;
   turnedInAt: string | null;
   /** The Registry recorded the arrival. */

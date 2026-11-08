@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
+import { categoryLabelViewSchema } from "./category-label";
 import { participationRoleSchema } from "./registration";
 
 /**
@@ -54,7 +55,9 @@ export const categorySchema = categoryDataSchema.merge(baseEntitySchema);
 export type Category = z.infer<typeof categorySchema>;
 
 export const categoryWithCriteriaSchema = categorySchema.merge(z.object({
-  criteria: criteriaSchema
+  criteria: criteriaSchema,
+  /** The category's labels („Етикети“), in shown order; empty when it has none. */
+  labels: z.array(categoryLabelViewSchema),
 }));
 export type CategoryWithCriteria = z.infer<typeof categoryWithCriteriaSchema>;
 

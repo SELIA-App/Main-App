@@ -32,6 +32,7 @@ type Flat = {
   id: string;
   categoryId?: string | null;
   subcategoryId?: string | null;
+  categoryLabelId?: string | null;
   participantGroupId?: string | null;
   turnedInAt?: Date | null;
   certificateWritten?: boolean;
@@ -47,6 +48,7 @@ export function withMainParticipation<T extends Flat>(
   const {
     categoryId,
     subcategoryId,
+    categoryLabelId,
     participantGroupId,
     turnedInAt,
     certificateWritten,
@@ -58,6 +60,7 @@ export function withMainParticipation<T extends Flat>(
       mainParticipationOf(fixture.id, {
         categoryId: categoryId ?? null,
         subcategoryId: subcategoryId ?? null,
+        categoryLabelId: categoryLabelId ?? null,
         participantGroupId: participantGroupId ?? null,
         turnedInAt: turnedInAt ?? null,
         certificateWritten: certificateWritten ?? false,

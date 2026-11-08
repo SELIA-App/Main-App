@@ -1,3 +1,4 @@
+import { fakeCategoryLabelRepository, labelRow } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
@@ -23,7 +24,7 @@ import {
   fakeParticipationRepository,
   withMainParticipation,
 } from "../support/participations";
-import type { Category, Criterion, Registration, Score } from "../../src/core";
+import type { Category, CategoryLabel, Criterion, Registration, Score } from "../../src/core";
 
 const NOW = new Date("2026-11-14T10:00:00Z");
 const HOUR = 3_600_000;
@@ -34,6 +35,7 @@ const reg = (
   extra: {
     participantGroupId?: string | null;
     subcategoryId?: string | null;
+    categoryLabelId?: string | null;
     turnedInAt?: Date | null;
   } = {},
 ): Registration =>
@@ -60,6 +62,7 @@ function world(opts: {
   criteria?: Partial<Criterion>[];
   assignments?: { jurySubject: string; subcategoryId: string | null }[];
   configs?: { categoryId: string; subcategoryId: string | null }[];
+  labels?: CategoryLabel[];
 }) {
   const registrations = opts.registrations;
   const scores: Score[] = [...(opts.scores ?? [])];
@@ -109,6 +112,7 @@ function world(opts: {
     participationRepository: fakeParticipationRepository(
       () => registrations as never,
     ),
+    categoryLabelRepository: fakeCategoryLabelRepository(opts.labels ?? []),
     participantGroupRepository: {
       get: async (id: string) => groups.find((g) => g.id === id) ?? null,
       listByEventCategory: async () => groups,
@@ -405,6 +409,36 @@ describe("scoring in a group category", () => {
       ),
     ).rejects.toBeInstanceOf(NotComingLockedError);
     expect(scores).toEqual([]);
+  });
+
+  test("the board's group members carry their labels; the group row itself carries none", async () => {
+    const { deps } = world({
+      registrations: [
+        reg("r1", { participantGroupId: "g1", categoryLabelId: "l-design" }),
+        reg("r2", { participantGroupId: "g1", categoryLabelId: "l-concept" }),
+        reg("r3", { participantGroupId: "g1", categoryLabelId: "l-other" }),
+        reg("r4"),
+      ],
+      labels: [
+        labelRow("cat", "Дизайн", { id: "l-design" }),
+        labelRow("cat", "Концепция", { id: "l-concept" }),
+        // A label of another category (the category changed since) is not shown.
+        labelRow("elsewhere", "Чужд", { id: "l-other" }),
+      ],
+    });
+    const board = await getScoringBoardFn(
+      { eventId: "e1", categoryId: "cat", subcategoryId: null },
+      { subject: "j1", isAdmin: false, now: new Date() },
+      deps,
+    );
+    const group = board.participants.find((p) => p.group)!;
+    expect(group.categoryLabelName).toBeNull();
+    expect(group.group!.members.map((m) => [m.registrationId, m.categoryLabelName])).toEqual([
+      ["r1", "Дизайн"],
+      ["r2", "Концепция"],
+      ["r3", null],
+    ]);
+    expect(board.participants.find((p) => p.registrationId === "r4")!.categoryLabelName).toBeNull();
   });
 
   test("the board lists one row per group, and who has no group, blocked", async () => {

@@ -55,6 +55,8 @@ export const registrationCompletionSchema = z.object({
   birthdate: participantRegistrationProfileSchema.shape.birthdate.optional(),
   gender: z.enum(["male", "female"]).optional(),
   categoryId: z.uuid(),
+  /** Required when the category has labels, empty otherwise. */
+  categoryLabelId: z.uuid().nullish(),
   grade: z.number().int().min(1).max(12),
   tshirtSize: tshirtSizeSchema,
   tshirtGender: tshirtGenderSchema,
@@ -81,6 +83,7 @@ export const registrationCompletionViewSchema = z.object({
   }),
   registration: z.object({
     categoryId: z.uuid().nullable(),
+    categoryLabelId: z.uuid().nullable(),
     grade: z.number().int().nullable(),
     tshirtSize: tshirtSizeSchema.nullable(),
     tshirtGender: tshirtGenderSchema.nullable(),

@@ -1,3 +1,4 @@
+import { fakeCategoryLabelRepository, labelRow } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import {
   correctJurorScoresFn,
@@ -19,6 +20,7 @@ import {
 } from "../support/participations";
 import type {
   Category,
+  CategoryLabel,
   Criterion,
   Event,
   JuryAssignment,
@@ -62,6 +64,7 @@ const registration = (
     turnedInAt?: Date | null;
     subcategoryId?: string | null;
     categoryId?: string;
+    categoryLabelId?: string | null;
     status?: Registration["status"];
   } = {},
 ): Registration =>
@@ -119,6 +122,7 @@ function makeDeps(opts: {
   arrived?: string[];
   /** Registrations marked „Няма да дойде“. */
   notComing?: string[];
+  labels?: CategoryLabel[];
 }) {
   const events = opts.events ?? [event("e1", -1, 8)];
   const registrations = opts.registrations ?? [];
@@ -164,6 +168,7 @@ function makeDeps(opts: {
       listByEvent: async (eventId: string) =>
         registrations.filter((r) => r.eventId === eventId),
     },
+    categoryLabelRepository: fakeCategoryLabelRepository(opts.labels ?? []),
     participationRepository: fakeParticipationRepository(
       () => registrations as never,
     ),
@@ -369,6 +374,27 @@ describe("getScoringBoardFn", () => {
     const [r1] = board.participants;
     expect(r1.myScores).toEqual({ c1: 7 });
     expect(r1.myState).toBe("todo");
+  });
+
+  test("each participant carries the name of their label in this category", async () => {
+    const { deps } = makeDeps({
+      registrations: [
+        registration("r1", { categoryLabelId: "l-design" }),
+        registration("r2", { categoryLabelId: "l-concept" }),
+        registration("r3"),
+      ],
+      assignments: [assignment("j1")],
+      labels: [
+        labelRow("cat", "Дизайн", { id: "l-design" }),
+        labelRow("cat", "Концепция", { id: "l-concept" }),
+      ],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.participants.map((p) => [p.registrationId, p.categoryLabelName])).toEqual([
+      ["r1", "Дизайн"],
+      ["r2", "Концепция"],
+      ["r3", null],
+    ]);
   });
 
   test("each participant carries whether the Registry recorded the arrival", async () => {

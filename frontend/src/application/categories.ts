@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CategoryLabelInput } from "@/core/entities";
 import type {
   CreateCategoryInput,
   CreateSubcategoryInput,
@@ -15,6 +16,20 @@ export function useUpdateCategory(typeId: string) {
       gateways.categories.update(vars.id, vars.input),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: qk.typeCategories(typeId) }),
+  });
+}
+
+/** Saves a category's labels; `typeId` for a template, `eventId` for an event's own category. */
+export function useSetCategoryLabels(owner: { typeId?: string; eventId?: string }) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; labels: CategoryLabelInput[] }) =>
+      gateways.categories.setLabels(vars.id, vars.labels),
+    onSuccess: () => {
+      if (owner.eventId) invalidateEventCategories(qc, owner.eventId);
+      if (owner.typeId)
+        qc.invalidateQueries({ queryKey: qk.typeCategories(owner.typeId) });
+    },
   });
 }
 

@@ -55,7 +55,7 @@ export type ParticipationFields = Partial<
 /** The main participation's data when a registration is created. */
 export type MainParticipationInput = Pick<
   ParticipationFields,
-  "categoryId" | "subcategoryId" | "participantGroupId"
+  "categoryId" | "subcategoryId" | "participantGroupId" | "categoryLabelId"
 >;
 
 /**
@@ -103,14 +103,39 @@ export const turnInParticipationSchema = z.object({
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
   participantGroup: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /**
+   * The name of the participation's label („Етикет“) in this category, which
+   * helps the jury form groups; null when it has none. Never a ranking field.
+   */
+  categoryLabelName: z.string().nullable(),
   turnedInAt: z.date().nullable(),
 });
 export type TurnInParticipation = z.infer<typeof turnInParticipationSchema>;
 
-/** A registration's participations for the turn-in desk; `groupNames` maps a group id to its name. */
+/** Labels by id, with the category each belongs to. */
+export type LabelsById = ReadonlyMap<string, { categoryId: string; name: string }>;
+
+/**
+ * The name of a participation's label, for its own category only: a label that
+ * belongs to another category (the category changed) is not shown.
+ */
+export function labelNameOf(
+  participation: Pick<Participation, "categoryId" | "categoryLabelId">,
+  labels: LabelsById,
+): string | null {
+  if (!participation.categoryLabelId || !participation.categoryId) return null;
+  const label = labels.get(participation.categoryLabelId);
+  return label && label.categoryId === participation.categoryId ? label.name : null;
+}
+
+/**
+ * A registration's participations for the turn-in desk; `groupNames` maps a
+ * group id to its name and `labels` a label id to the label.
+ */
 export function turnInParticipationsOf(
   registration: { participations: Participation[] },
   groupNames: ReadonlyMap<string, string>,
+  labels: LabelsById = new Map(),
 ): TurnInParticipation[] {
   return registration.participations.map((p) => ({
     id: p.id,
@@ -120,6 +145,7 @@ export function turnInParticipationsOf(
     participantGroup: p.participantGroupId
       ? { id: p.participantGroupId, name: groupNames.get(p.participantGroupId) ?? "" }
       : null,
+    categoryLabelName: labelNameOf(p, labels),
     turnedInAt: p.turnedInAt,
   }));
 }
