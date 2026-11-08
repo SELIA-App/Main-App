@@ -8551,6 +8551,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 cursor: string;
+                travelGroupsVersion: string;
                 changes: {
                     registrationId: string;
                     active: boolean;
@@ -8559,6 +8560,44 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     boardedAt: string | null;
                     arrivedAt: string | null;
                     note: string | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
                     incomplete: boolean;
                 }[];
             };
@@ -8580,6 +8619,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             output: {
                 cursor: string;
+                travelGroupsVersion: string;
                 changes: {
                     registrationId: string;
                     active: boolean;
@@ -8588,6 +8628,44 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     willAttend: boolean;
                     logisticsCallStatus: "not_called" | "call_again" | "called";
                     transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                    payment: {
+                        all?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        accommodation?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                        transport?: {
+                            payerType?: "school" | "self" | "company" | "grant" | null | undefined;
+                            grantSource?: string | null | undefined;
+                            transactionType?: "bank-transfer" | "cash" | null | undefined;
+                            invoiceDetails?: {
+                                eik?: string | null | undefined;
+                                name?: string | null | undefined;
+                                address?: string | null | undefined;
+                                vat?: string | null | undefined;
+                                mol?: string | null | undefined;
+                            } | null | undefined;
+                        } | null | undefined;
+                    } | null;
                     incomplete: boolean;
                 }[];
             };

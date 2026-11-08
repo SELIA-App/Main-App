@@ -621,16 +621,23 @@ for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
 `GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
-`boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `incomplete`; `logistics:boarding|admin`, an escort only
+`boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
 (`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
 `scoring:certificates|admin`; rank and laureate come only with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
-`boardedAt`, `arrivedAt`, the staff `note`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
+`boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
 rows whose registration, boarding, payment or coach row was stamped after
 `since` less a 10 s overlap come back (every row without `since`), and a client
 applies them idempotently. A row the list does not have, one cancelled since or
-one on another coach makes the client reload the list instead. `incomplete` is the
+one on another coach makes the client reload the list instead. `payment` is the
+answers given at registration (`registration.payment`), so a change made on
+another desk shows without a reload. The boarding and Registry polls also carry
+`travelGroupsVersion`, a fingerprint of who is in which travel group and of each
+group's name and note: membership is derived and returning someone to their own
+group deletes the override, so no row's stamp can say it changed. When it differs
+from the previous poll's the client reloads the list. It is computed without
+`syncTravelGroupsFn`, so a poll never writes. `incomplete` is the
 list's `travel.incomplete`, so a registration completed on another desk loses its
 „Недовършена регистрация“ there too. A row another
 desk changed is highlighted for half the poll, 5 s (`useLiveHighlight`); one

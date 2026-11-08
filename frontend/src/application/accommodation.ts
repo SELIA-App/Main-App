@@ -510,11 +510,17 @@ export function useCreateParticipant(eventId: string) {
   });
 }
 
+/** Both come from the same stored JSON, so their keys are in the same order. */
+const samePaymentAnswers = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 /**
- * Who others mark aboard, what was paid on the bus and whose registration is
- * still incomplete, polled while the boarding page is open. Rows in `saving` are left alone; `onChanged` gets
- * the rows another desk changed. A passenger the list does not have, one
- * cancelled since, or one moved to another coach reloads the list instead.
+ * Who others mark aboard, what was paid on the bus, the payment answers given
+ * at registration and whose registration is still incomplete, polled while the
+ * boarding page is open. Rows in `saving` are left alone; `onChanged` gets the
+ * rows another desk changed. A passenger the list does not have, one cancelled
+ * since, one moved to another coach, or a change in the travel groups reloads
+ * the list instead.
  */
 export function useBoardingLiveChanges(
   eventId: string,
@@ -550,6 +556,7 @@ export function useBoardingLiveChanges(
             row.logistics.willAttend === c.willAttend &&
             row.logistics.logisticsCallStatus === c.logisticsCallStatus &&
             row.payment.transportOnBusStatus === c.transportOnBusStatus &&
+            samePaymentAnswers(row.registration.payment, c.payment) &&
             row.incomplete === c.incomplete)
         ) {
           continue;
@@ -557,6 +564,7 @@ export function useBoardingLiveChanges(
         patchRow(qc, eventId, c.registrationId, (prev) => ({
           ...prev,
           incomplete: c.incomplete,
+          registration: { ...prev.registration, payment: c.payment },
           logistics: {
             ...prev.logistics,
             boardedAt: c.boardedAt,
@@ -578,10 +586,12 @@ export function useBoardingLiveChanges(
 }
 
 /**
- * Who others register, mark aboard or not coming, their notes and whose
- * registration is still incomplete, polled while the Registry is open. Rows in `saving` are left alone; `onChanged`
- * gets the rows another desk changed. A participant the list does not have,
- * one cancelled since, or one moved to another coach reloads the list instead.
+ * Who others register, mark aboard or not coming, their notes, the payment
+ * answers given at registration and whose registration is still incomplete,
+ * polled while the Registry is open. Rows in `saving` are left alone;
+ * `onChanged` gets the rows another desk changed. A participant the list does
+ * not have, one cancelled since, one moved to another coach, or a change in the
+ * travel groups or their notes reloads the list instead.
  */
 export function useRegistryLiveChanges(
   eventId: string,
@@ -617,6 +627,7 @@ export function useRegistryLiveChanges(
             row.logistics.boardedAt === c.boardedAt &&
             row.logistics.arrivedAt === c.arrivedAt &&
             row.logistics.note === c.note &&
+            samePaymentAnswers(row.registration.payment, c.payment) &&
             row.incomplete === c.incomplete)
         ) {
           continue;
@@ -630,6 +641,7 @@ export function useRegistryLiveChanges(
           return {
             ...prev,
             incomplete: c.incomplete,
+            registration: { ...prev.registration, payment: c.payment },
             logistics: {
               ...prev.logistics,
               ...facts,

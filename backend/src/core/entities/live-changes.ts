@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
+import { paymentSchema } from "./registration";
 
 /**
  * What a desk on a phone polls instead of reloading the participant list: only
@@ -47,8 +48,16 @@ export const certificateChangesSchema = z.object({
 export type CertificateChanges = z.infer<typeof certificateChangesSchema>;
 
 /**
+ * A fingerprint of who is in which travel group and of each group's name and
+ * note. Sent with every poll, also without changes: when it differs from the
+ * previous one the desk reloads the list.
+ */
+const travelGroupsVersionSchema = z.string();
+
+/**
  * One participant's presence as the Registry works with it: coming or not,
- * boarded, arrived, the staff note, and their coach.
+ * boarded, arrived, the staff note, their coach, and how they said at
+ * registration they would pay.
  */
 export const registryChangeSchema = z.object({
   registrationId: z.uuid(),
@@ -58,6 +67,8 @@ export const registryChangeSchema = z.object({
   boardedAt: z.date().nullable(),
   arrivedAt: z.date().nullable(),
   note: z.string().nullable(),
+  /** The answers given at registration (`registration.payment`). */
+  payment: paymentSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
   incomplete: z.boolean(),
 });
@@ -65,13 +76,14 @@ export type RegistryChange = z.infer<typeof registryChangeSchema>;
 
 export const registryChangesSchema = z.object({
   cursor: z.date(),
+  travelGroupsVersion: travelGroupsVersionSchema,
   changes: z.array(registryChangeSchema),
 });
 export type RegistryChanges = z.infer<typeof registryChangesSchema>;
 
 /**
  * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid
- * on the bus, with their coach.
+ * on the bus, with their coach and how they said at registration they would pay.
  */
 export const boardingChangeSchema = z.object({
   registrationId: z.uuid(),
@@ -81,6 +93,8 @@ export const boardingChangeSchema = z.object({
   willAttend: z.boolean(),
   logisticsCallStatus: callStatusSchema,
   transportOnBusStatus: paymentStatusSchema.nullable(),
+  /** The answers given at registration (`registration.payment`). */
+  payment: paymentSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
   incomplete: z.boolean(),
 });
@@ -88,6 +102,7 @@ export type BoardingChange = z.infer<typeof boardingChangeSchema>;
 
 export const boardingChangesSchema = z.object({
   cursor: z.date(),
+  travelGroupsVersion: travelGroupsVersionSchema,
   changes: z.array(boardingChangeSchema),
 });
 export type BoardingChanges = z.infer<typeof boardingChangesSchema>;

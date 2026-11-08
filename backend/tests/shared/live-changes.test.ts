@@ -6,11 +6,20 @@ import {
   listRegistryChangesFn,
   listTurnInChangesFn,
 } from "../../src/app/shared/liveChangesFns";
+import {
+  assignTravelGroupFn,
+  setTravelGroupNoteFn,
+} from "../../src/app/accommodation/travelGroupFns";
+import { makeAccommodationDeps, registration as fullRegistration } from "../accommodation/fakes";
 
 const EVENT = "event-1";
 const at = (s: number) => new Date(Date.UTC(2026, 10, 4, 10, 0, s));
 const registration = (id: string, updatedAt: Date, extra: object = {}) =>
-  ({ id, status: "confirmed", turnedInAt: null, updatedAt, ...extra }) as never;
+  ({ id, status: "confirmed", turnedInAt: null, payment: null, updatedAt, ...extra }) as never;
+const noTravelGroups = {
+  travelGroupRepository: { listByEvent: async () => [] },
+  travelGroupOverrideRepository: { listByRegistrations: async () => [] },
+};
 
 describe("listTurnInChangesFn", () => {
   const registrations = [
@@ -78,6 +87,7 @@ describe("listBoardingChangesFn", () => {
       ],
     } as never,
     participantDirectory: { findById: async () => null },
+    ...noTravelGroups,
   };
   const admin = { type: "user" as const, subject: "admin", scopes: ["logistics:admin"] };
 
@@ -96,6 +106,7 @@ describe("listBoardingChangesFn", () => {
         willAttend: true,
         logisticsCallStatus: "called",
         transportOnBusStatus: null,
+        payment: null,
         incomplete: false,
       },
     ]);
@@ -165,6 +176,7 @@ describe("listRegistryChangesFn", () => {
     },
     busRepository: { listByEvent: async () => [{ id: "b1" }] as never },
     participantDirectory: { findById: async () => null },
+    ...noTravelGroups,
   };
 
   test("presence, the note and the coach of the rows changed since", async () => {
@@ -179,6 +191,7 @@ describe("listRegistryChangesFn", () => {
         boardedAt: at(5),
         arrivedAt: at(40),
         note: "с родител",
+        payment: null,
         incomplete: false,
       },
       {
@@ -189,6 +202,7 @@ describe("listRegistryChangesFn", () => {
         boardedAt: null,
         arrivedAt: null,
         note: null,
+        payment: null,
         incomplete: false,
       },
     ]);
@@ -235,5 +249,67 @@ describe("listRegistryChangesFn", () => {
       );
     expect(await incomplete(null)).toEqual({ [replacement]: true, legacy: true });
     expect(await incomplete("Петров")).toEqual({ [replacement]: false, legacy: true });
+  });
+});
+
+describe("the payment answers and the travel groups on the desks' polls", () => {
+  const admin = { type: "user" as const, subject: "admin", scopes: ["logistics:admin"] };
+  const answers = { all: { payerType: "self" as const, transactionType: "cash" as const } };
+  const setup = () =>
+    makeAccommodationDeps({
+      registrations: [
+        fullRegistration({ id: "a", schoolId: "school-1", payment: answers }),
+        fullRegistration({ id: "b", schoolId: "school-2" }),
+      ],
+      travelGroups: [
+        { id: "group-1", eventId: EVENT, schoolId: "school-1", ownerRegistrationId: null, name: "Първа", note: null },
+        { id: "group-2", eventId: EVENT, schoolId: "school-2", ownerRegistrationId: null, name: "Втора", note: null },
+      ],
+    }).dependencies as never as Parameters<typeof listBoardingChangesFn>[1] &
+      Parameters<typeof assignTravelGroupFn>[1];
+  const registryPoll = (deps: ReturnType<typeof setup>) =>
+    listRegistryChangesFn({ eventId: EVENT, now: at(50) }, deps);
+  const boardingPoll = (deps: ReturnType<typeof setup>) =>
+    listBoardingChangesFn({ eventId: EVENT, now: at(50), principal: admin }, deps);
+
+  test("both polls bring the answers given at registration", async () => {
+    const deps = setup();
+    const of = (changes: { registrationId: string; payment: unknown }[]) =>
+      changes.find((c) => c.registrationId === "a")?.payment;
+    expect(of((await registryPoll(deps)).changes)).toEqual(answers);
+    expect(of((await boardingPoll(deps)).changes)).toEqual(answers);
+  });
+
+  test("the group fingerprint stays while nothing changes, and both polls agree", async () => {
+    const deps = setup();
+    const first = (await registryPoll(deps)).travelGroupsVersion;
+    expect((await registryPoll(deps)).travelGroupsVersion).toBe(first);
+    expect((await boardingPoll(deps)).travelGroupsVersion).toBe(first);
+  });
+
+  test("a move to another group and the return to one's own both change it", async () => {
+    const deps = setup();
+    const version = async () => (await registryPoll(deps)).travelGroupsVersion;
+    const move = (travelGroupId: string | null) =>
+      assignTravelGroupFn(
+        { eventId: EVENT, registrationId: "a", travelGroupId, assignedBy: "x" },
+        deps,
+      );
+    const before = await version();
+    await move("group-2");
+    expect(await version()).not.toBe(before);
+    // Clearing deletes the override: no row is left to carry a timestamp.
+    await move(null);
+    expect(await version()).toBe(before);
+  });
+
+  test("a group's note changes it", async () => {
+    const deps = setup();
+    const before = (await boardingPoll(deps)).travelGroupsVersion;
+    await setTravelGroupNoteFn(
+      { eventId: EVENT, travelGroupId: "group-1", note: "пристигат в 14:00" },
+      deps,
+    );
+    expect((await boardingPoll(deps)).travelGroupsVersion).not.toBe(before);
   });
 });

@@ -24,13 +24,19 @@ export interface LiveStatus {
   intervalMs: number;
 }
 
+interface PollState {
+  cursor: string;
+  travelGroupsVersion?: string;
+}
+
 /**
  * Keeps a desk's list current with what others mark, for the phones these
  * desks run on over a poor connection: instead of reloading the list it polls
  * a small endpoint for the rows changed since the last poll and hands them to
  * `apply`. The first poll has no `since` and brings every row once. Polling
  * pauses while the page is hidden (TanStack Query stops intervals in the
- * background).
+ * background). A poll whose `travelGroupsVersion` differs from the previous
+ * one reloads the list: a group move or note is not a change of one row.
  */
 export function useLiveChanges<T>({
   key,
@@ -55,12 +61,18 @@ export function useLiveChanges<T>({
     enabled,
     refetchInterval: LIVE_POLL_MS,
     staleTime: 0,
-    // The previous poll's cursor is this query's data.
-    queryFn: async () => {
-      const since = qc.getQueryData<string>(queryKey);
-      const { cursor, changes } = await fetch(since);
+    // The previous poll's cursor and group fingerprint are this query's data.
+    queryFn: async (): Promise<PollState> => {
+      const previous = qc.getQueryData<PollState>(queryKey);
+      const { cursor, changes, travelGroupsVersion } = await fetch(previous?.cursor);
       if (changes.length > 0) applyRef.current(changes);
-      return cursor;
+      if (
+        previous?.travelGroupsVersion !== undefined &&
+        previous.travelGroupsVersion !== travelGroupsVersion
+      ) {
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+      }
+      return { cursor, travelGroupsVersion };
     },
   });
   return {

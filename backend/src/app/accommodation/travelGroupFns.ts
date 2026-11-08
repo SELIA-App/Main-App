@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   DomainError,
   type EventHotelRepository,
@@ -207,6 +208,71 @@ export async function syncTravelGroupsFn(
   return { groups, created };
 }
 
+/** registrationId → travelGroupId, from rows already read. */
+function membershipOf(
+  registrations: Registration[],
+  groups: TravelGroup[],
+  overrides: { registrationId: string; travelGroupId: string }[],
+): Map<string, string> {
+  const index: GroupIndex = {
+    bySchool: new Map(
+      groups
+        .filter((group) => group.schoolId !== null)
+        .map((group) => [group.schoolId as string, group.id]),
+    ),
+    byOwner: new Map(
+      groups
+        .filter((group) => group.ownerRegistrationId !== null)
+        .map((group) => [group.ownerRegistrationId as string, group.id]),
+    ),
+    byOverride: new Map(
+      overrides.map((row) => [row.registrationId, row.travelGroupId]),
+    ),
+  };
+  return resolveGroupMembership(registrations.map(toGroupable), index);
+}
+
+/**
+ * A short fingerprint of who is in which group, and of each group's name and
+ * note, for the desks' polls. Membership is derived and returning someone to
+ * their own group deletes the override, so no row's timestamp can say it
+ * changed; a desk compares this between polls instead. Read-only, unlike
+ * {@link listTravelGroupsFn}: a poll must not sync.
+ */
+export async function travelGroupsVersionOf(
+  eventId: string,
+  registrations: Registration[],
+  dependencies: {
+    travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
+    travelGroupOverrideRepository: Pick<
+      TravelGroupOverrideRepository,
+      "listByRegistrations"
+    >;
+  },
+): Promise<string> {
+  const active = registrations.filter(isActive);
+  const [groups, overrides] = await Promise.all([
+    dependencies.travelGroupRepository.listByEvent(eventId),
+    dependencies.travelGroupOverrideRepository.listByRegistrations(
+      active.map((row) => row.id),
+    ),
+  ]);
+  const membership = membershipOf(active, groups, overrides);
+  const groupById = new Map(groups.map((group) => [group.id, group]));
+  const lines = active
+    .map((registration) => {
+      const group = groupById.get(membership.get(registration.id) ?? "");
+      return JSON.stringify([
+        registration.id,
+        group?.id ?? null,
+        group?.name ?? null,
+        group?.note ?? null,
+      ]);
+    })
+    .sort();
+  return createHash("sha256").update(lines.join("\n")).digest("base64url");
+}
+
 /**
  * The event's groups with their derived members. Runs `syncTravelGroupsFn` first
  * so a group that appeared since the last run is never missing from a view.
@@ -227,26 +293,7 @@ export async function listTravelGroupsFn(
       registrations.map((row) => row.id),
     );
 
-  const index: GroupIndex = {
-    bySchool: new Map(
-      groups
-        .filter((group) => group.schoolId !== null)
-        .map((group) => [group.schoolId as string, group.id]),
-    ),
-    byOwner: new Map(
-      groups
-        .filter((group) => group.ownerRegistrationId !== null)
-        .map((group) => [group.ownerRegistrationId as string, group.id]),
-    ),
-    byOverride: new Map(
-      overrides.map((row) => [row.registrationId, row.travelGroupId]),
-    ),
-  };
-
-  const membership = resolveGroupMembership(
-    registrations.map(toGroupable),
-    index,
-  );
+  const membership = membershipOf(registrations, groups, overrides);
 
   const membersByGroup = new Map<string, Registration[]>(
     groups.map((group) => [group.id, []]),
