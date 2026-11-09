@@ -10,6 +10,7 @@ import type {
   OperationalParticipantDto,
   OperationalViewDto,
 } from "@/core/entities/accommodation";
+import { turnInLines } from "@/ui/lib/turnInUnits";
 import { type ApiClient, unwrap } from "../apiClient";
 
 /**
@@ -65,6 +66,11 @@ function toRegistration(
     participationRole: basics.participationRole,
     categoryId: basics.categoryId,
     subcategoryId: basics.subcategoryId,
+    additionalCategories: (basics.additionalCategories ?? []).map((c) => ({
+      id: c.categoryId,
+      name: c.name,
+    })),
+    categoryLabelId: admin?.categoryLabelId ?? null,
     grade: basics.grade,
     schoolId: basics.school?.id ?? null,
     participantGroupId: admin?.participantGroupId ?? null,
@@ -85,7 +91,6 @@ function toRegistration(
     accommodationType: accommodation?.accommodationType ?? null,
     attended: admin?.attended ?? false,
     certificateWritten: certificates?.certificateWritten ?? false,
-    handwrittenCertificate: certificates?.handwrittenCertificate ?? false,
     turnedInAt: turnIn?.turnedInAt ?? null,
     status: basics.status,
     cancellationReason:
@@ -218,17 +223,7 @@ export function toOperationalView(
   };
 }
 
-/** The shape of the former turn-in roster. */
-export function toTurnInParticipant(row: ParticipantRowDto): TurnInParticipantDto {
-  return {
-    registrationId: row.id,
-    code: row.basics.code,
-    fullName: [row.basics.givenName, row.basics.middleName, row.basics.familyName]
-      .filter((part): part is string => Boolean(part))
-      .join(" "),
-    categoryId: row.basics.categoryId,
-    subcategoryId: row.basics.subcategoryId,
-    turnedInAt: row.turnIn?.turnedInAt ?? null,
-    attended: row.turnIn?.attended ?? false,
-  };
+/** The turn-in roster: one line per participation (see `turnInLines`). */
+export function toTurnInParticipants(row: ParticipantRowDto): TurnInParticipantDto[] {
+  return turnInLines(row);
 }

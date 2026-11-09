@@ -1,3 +1,4 @@
+import { boardRowLabelNames, matchesLabelFilter } from "./categoryLabels.ts";
 import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
 export type BoardSort = "code" | "total";
@@ -30,8 +31,15 @@ export function validateScoringSearch(
 }
 
 export const participantLabel = (
-  p: Pick<ScoringBoardParticipant, "code" | "firstName">,
-) => (p.firstName ? `#${p.code} · ${p.firstName}` : `#${p.code}`);
+  p: Pick<ScoringBoardParticipant, "code" | "firstName"> & {
+    group?: { name: string } | null;
+  },
+) =>
+  p.group
+    ? `групата „${p.group.name}“`
+    : p.firstName
+      ? `#${p.code} · ${p.firstName}`
+      : `#${p.code}`;
 
 /** Tints for Duplicates: participants sharing a total (see `tieGroups`). */
 export const TIE_COLORS = [
@@ -72,7 +80,6 @@ export function tieGroups(
   return groups;
 }
 
-/** Search (code or first name), the "mine only" and Duplicates filters, then sort. */
 /** „Само непроверените“ or „Само непредалите“ (one at a time). */
 export type SubmissionFilter = "unchecked" | "not_turned_in";
 
@@ -87,6 +94,10 @@ export const isChecked = (
     ? p.finishedJurors >= p.maxExaminers
     : p.finishedJurors > 0;
 
+/**
+ * Search (code or first name), the "mine only" and Duplicates filters, then
+ * sort, „Няма да дойде“ last.
+ */
 export function visibleBoardRows<
   T extends Pick<
     ScoringBoardParticipant,
@@ -98,6 +109,10 @@ export function visibleBoardRows<
     | "turnedIn"
     | "finishedJurors"
     | "maxExaminers"
+    | "willAttend"
+    | "group"
+    | "scoringBlocked"
+    | "categoryLabelName"
   >,
 >(
   participants: T[],
@@ -110,6 +125,8 @@ export function visibleBoardRows<
     duplicatesOnly?: boolean;
     /** Only who turned in work not yet checked, or only who has not turned it in. */
     submission?: SubmissionFilter;
+    /** Only people with this label name (a group when any member has it); see `matchesLabelFilter`. */
+    label?: string;
     sort: BoardSort;
     direction: SortDirection;
   },
@@ -119,14 +136,32 @@ export function visibleBoardRows<
   const factor = options.direction === "asc" ? 1 : -1;
   return participants
     .filter((p) => {
-      if (
-        q &&
-        !p.code.toLowerCase().includes(q) &&
-        !(p.firstName ?? "").toLowerCase().includes(q)
-      ) {
+      // A group by its name or any member's code or name.
+      const searched = [
+        p.code,
+        p.firstName ?? "",
+        p.group?.name ?? "",
+        ...(p.group?.members.flatMap((m) => [m.code, m.firstName ?? ""]) ?? []),
+      ];
+      if (q && !searched.some((text) => text.toLowerCase().includes(q))) {
         return false;
       }
       if (ties && !ties.has(tieKey(p.total))) return false;
+      if (
+        options.label &&
+        !boardRowLabelNames(p).some((name) => matchesLabelFilter(name, options.label!))
+      ) {
+        return false;
+      }
+      // „Няма да дойде“, or a group category's row nobody can score yet, is no
+      // work to do: the work-to-do filters leave it out.
+      const notComing = p.willAttend === false || Boolean(p.scoringBlocked);
+      if (
+        notComing &&
+        (options.mineOnly || options.unscoredOnly || options.submission)
+      ) {
+        return false;
+      }
       if (options.unscoredOnly && isChecked(p)) return false;
       if (options.submission === "not_turned_in" && p.turnedIn) return false;
       if (options.submission === "unchecked" && !(p.turnedIn && !isChecked(p))) {
@@ -135,6 +170,12 @@ export function visibleBoardRows<
       return !options.mineOnly || (p.myState !== "finished" && !p.capacityReached);
     })
     .sort((a, b) => {
+      // Without a group first (to be put into one); „Няма да дойде“ last
+      // whichever the order, so it does not get in the way.
+      const place = (p: T) =>
+        p.scoringBlocked === "no_group" ? 0 : p.willAttend === false ? 2 : 1;
+      const last = place(a) - place(b);
+      if (last !== 0) return last;
       const byCode = a.code.localeCompare(b.code, "bg", { numeric: true });
       if (options.sort === "code") return factor * byCode;
       return factor * (a.total - b.total) || byCode;

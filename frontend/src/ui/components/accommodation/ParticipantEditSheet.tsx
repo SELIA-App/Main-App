@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm, type Control } from "react-hook-form";
@@ -11,6 +11,7 @@ import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
 import { schoolOption } from "@/ui/lib/schoolOption";
 import type {
   AccommodationType,
+  MainCategoryChangeIssues,
   Diet,
   EventParticipant,
   RegistrationDto,
@@ -53,6 +54,17 @@ import {
   TSHIRT_LABELS,
   dash,
 } from "./labels";
+import {
+  labelAfterCategoryChange,
+  labelMissingMessage,
+  labelRequired,
+  labelsOfCategory,
+  labelToSend,
+} from "@/ui/lib/categoryLabels";
+import { NON_STUDENT_CATEGORY_HINT, offersMainCategory } from "@/ui/lib/mainCategories";
+import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
+import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
+import { AdditionalCategories } from "./AdditionalCategories";
 import { LogisticsCallField } from "./LogisticsCallField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
@@ -70,6 +82,7 @@ const NONE = "__none__";
 const editSchema = z.object({
   participationRole: z.string().min(1, "Изберете роля"),
   categoryId: z.string(),
+  categoryLabelId: z.string(),
   grade: z
     .string()
     .refine((v) => v === "" || Number.isInteger(Number(v)), {
@@ -91,6 +104,7 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
   return {
     participationRole: r?.participationRole ?? "",
     categoryId: r?.categoryId ?? "",
+    categoryLabelId: r?.categoryLabelId ?? "",
     grade: r?.grade != null ? String(r.grade) : "",
     settlement: r?.settlement ?? "",
     region: r?.region ?? "",
@@ -105,8 +119,20 @@ function toDefaults(full: EventParticipant | undefined): EditValues {
 
 const s = <T,>(x: string): T | null => (x ? (x as T) : null);
 
-function toPayload(v: EditValues): RegistrationUpdate {
+function toPayload(
+  v: EditValues,
+  original: EditValues,
+  categories: Parameters<typeof labelToSend>[0],
+): RegistrationUpdate {
+  // The label is sent only when the edit touches the category or the label, so
+  // a person who registered before their category had labels is not refused.
+  const touchesLabel =
+    v.categoryId !== original.categoryId ||
+    v.categoryLabelId !== original.categoryLabelId;
   return {
+    ...(touchesLabel
+      ? { categoryLabelId: labelToSend(categories, v.categoryId, v.categoryLabelId) }
+      : {}),
     participationRole: v.participationRole as RegistrationDto["participationRole"],
     categoryId: s<string>(v.categoryId),
     grade: v.grade ? Number(v.grade) : null,
@@ -147,12 +173,15 @@ export function ParticipantEditSheet({
   full,
   mayWriteLogisticsCall,
   onOpenChange,
+  showAdditionalCategories = false,
 }: {
   eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   mayWriteLogisticsCall: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Shows „Допълнителни категории“; off on the screens that never show them. */
+  showAdditionalCategories?: boolean;
 }) {
   const open = row !== null;
   const queryClient = useQueryClient();
@@ -176,12 +205,26 @@ export function ParticipantEditSheet({
     full?.registration.schoolId,
   );
 
-  function onSubmit(values: EditValues) {
+  // The save the server held back because it touches other participations.
+  const [pendingChange, setPendingChange] = useState<{
+    values: EditValues;
+    issues: MainCategoryChangeIssues;
+  } | null>(null);
+
+  function save(values: EditValues, removeParticipationIds?: string[]) {
     if (!row) return;
+    const input = toPayload(values, toDefaults(full), categories.data ?? []);
+    if (removeParticipationIds?.length) {
+      input.removeParticipationIds = removeParticipationIds;
+    }
     update.mutate(
-      { id: row.registration.id, input: toPayload(values) },
+      { id: row.registration.id, input },
       {
         onSuccess: () => {
+          setPendingChange(null);
+          queryClient.invalidateQueries({
+            queryKey: ["events", eventId, "participations"],
+          });
           // The shared mutation refreshes `qk.participants` (the admin list it
           // was written for), but several editable fields — КЛАС, ТРАНСПОРТ,
           // НАСТАНЯВАНЕ — are also columns of the accommodation projection,
@@ -194,10 +237,32 @@ export function ParticipantEditSheet({
           toast.success("Регистрацията е обновена");
           onOpenChange(false);
         },
-        onError: (e) => toast.error(errMessage(e)),
+        onError: (e) => {
+          const issues = mainCategoryChangeIssues(e);
+          if (issues) setPendingChange({ values, issues });
+          else {
+            setPendingChange(null);
+            toast.error(errMessage(e));
+          }
+        },
       },
     );
   }
+
+  const onSubmit = (values: EditValues) => {
+    const original = toDefaults(full);
+    const touchesLabel =
+      values.categoryId !== original.categoryId ||
+      values.categoryLabelId !== original.categoryLabelId;
+    const missing = touchesLabel
+      ? labelMissingMessage(categories.data ?? [], values.categoryId, values.categoryLabelId)
+      : null;
+    if (missing) {
+      form.setError("categoryLabelId", { type: "required", message: missing });
+      return;
+    }
+    save(values);
+  };
 
   const participant = full?.participant;
   const paymentSections = PAYMENT_SECTIONS.filter(
@@ -288,34 +353,110 @@ export function ParticipantEditSheet({
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="categoryId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Категория</FormLabel>
-                        <Select
-                          value={field.value || NONE}
-                          onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Изберете категория…" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value={NONE}>— Без категория —</SelectItem>
-                            {(categories.data ?? []).map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {offersMainCategory(participationRole, form.watch("categoryId")) ? (
+                    <>
+                    <FormField
+                      control={form.control}
+                      name="categoryId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Категория</FormLabel>
+                          <Select
+                            value={field.value || NONE}
+                            onValueChange={(v) => {
+                              const next = v === NONE ? "" : v;
+                              field.onChange(next);
+                              // A label belongs to one category: a new category clears the choice.
+                              form.setValue(
+                                "categoryLabelId",
+                                labelAfterCategoryChange(
+                                  categories.data ?? [],
+                                  next,
+                                  form.getValues("categoryLabelId"),
+                                ),
+                                { shouldDirty: true },
+                              );
+                              form.clearErrors("categoryLabelId");
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Изберете категория…" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value={NONE}>— Без категория —</SelectItem>
+                              {mainCategoryChoices(
+                                categories.data ?? [],
+                                full?.registration.categoryId,
+                              ).map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {labelRequired(categories.data ?? [], form.watch("categoryId")) ? (
+                      <FormField
+                        control={form.control}
+                        name="categoryLabelId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Етикет</FormLabel>
+                            <Select
+                              value={field.value || NONE}
+                              onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="w-full">
+                                  <SelectValue placeholder="Изберете етикет…" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value={NONE}>— Няма —</SelectItem>
+                                {labelsOfCategory(
+                                  categories.data ?? [],
+                                  form.watch("categoryId"),
+                                ).map((l) => (
+                                  <SelectItem key={l.id} value={l.id}>
+                                    {l.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ) : null}
+
+                      {participationRole !== "student" ? (
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          {NON_STUDENT_CATEGORY_HINT} За да смените ролята, първо
+                          изберете „Без категория“.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground sm:col-span-2">
+                      {NON_STUDENT_CATEGORY_HINT}
+                    </p>
+                  )}
+
+                  {showAdditionalCategories && row ? (
+                    <div className="sm:col-span-2">
+                      <AdditionalCategories
+                        eventId={eventId}
+                        registrationId={row.registration.id}
+                        current={row.registration.additionalCategories}
+                      />
+                    </div>
+                  ) : null}
 
                   <FormField
                     control={form.control}
@@ -533,6 +674,12 @@ export function ParticipantEditSheet({
           </Button>
         </SheetFooter>
       </SheetContent>
+      <MainCategoryChangeDialog
+        issues={pendingChange?.issues ?? null}
+        pending={update.isPending}
+        onCancel={() => setPendingChange(null)}
+        onConfirm={(ids) => pendingChange && save(pendingChange.values, ids)}
+      />
     </Sheet>
   );
 }

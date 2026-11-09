@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
+import { participationSchema } from "./participation";
 import { personNameSchema } from "./person-name";
 
 export const registrationStatusSchema = z.enum([
@@ -197,7 +198,14 @@ export const paymentSchema = z.object({
 
 export type Payment = z.infer<typeof paymentSchema>;
 
-export const registrationDataSchema = z.object({
+/**
+ * The registration as it goes over the wire: flat, with the main
+ * participation's fields (`categoryId`, `subcategoryId`, `participantGroupId`,
+ * `turnedInAt`, `certificateWritten`) alongside the registration's own. The
+ * entity ({@link registrationSchema}) holds those under `participations`;
+ * {@link toRegistrationResponse} is the one place that flattens them.
+ */
+const registrationWireDataSchema = z.object({
   /**
    * The participant's global 5-digit id — the SAME across every event they
    * enter, and unique across participants (see `participants.code`).
@@ -209,6 +217,8 @@ export const registrationDataSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
+  /** The category's label chosen at registration; null when the category has none. */
+  categoryLabelId: z.uuid().nullable(),
   grade: z.number().int().nullable(),
   schoolId: z.uuid().nullable(),
   /** Team/group membership, set by group management — not by self-registration. */
@@ -239,7 +249,6 @@ export const registrationDataSchema = z.object({
   accommodationType: accommodationTypeSchema.nullable(),
   payment: paymentSchema.nullable(),
   certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
   /** When staff confirmed that the participant submitted their work. */
   turnedInAt: z.date().nullable(),
   status: registrationStatusSchema,
@@ -248,22 +257,76 @@ export const registrationDataSchema = z.object({
   cancelledBySubject: z.string().nullable(),
 });
 
+const mainParticipationFields = {
+  categoryId: true,
+  subcategoryId: true,
+  categoryLabelId: true,
+  participantGroupId: true,
+  certificateWritten: true,
+  turnedInAt: true,
+} as const;
+
+/** The registration's own data: everything except what moved to its participations. */
+export const registrationDataSchema =
+  registrationWireDataSchema.omit(mainParticipationFields);
 export type RegistrationData = z.infer<typeof registrationDataSchema>;
 
-export const registrationSchema = baseEntitySchema.merge(
-  registrationDataSchema,
-);
+/**
+ * A registration with its participations, the main one first (index 0; use
+ * `mainParticipation`). Every registration read returns them loaded.
+ */
+export const registrationSchema = baseEntitySchema
+  .merge(registrationDataSchema)
+  .extend({ participations: z.array(participationSchema) });
 export type Registration = z.infer<typeof registrationSchema>;
 
+/** The registration on the wire (flat; see {@link registrationWireDataSchema}). */
+export const registrationResponseSchema = baseEntitySchema.merge(
+  registrationWireDataSchema,
+);
+export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
+
 /**
- * A registration as its owner sees it: plus whether they have arrived, derived
- * from the arrival the Registry recorded (`participant_logistics.arrivedAt`).
+ * The single mapping from the entity to the wire shape: drops `participations`
+ * and puts the main participation's fields back on the registration.
  */
-export const participantRegistrationSchema = registrationSchema.extend({
-  attended: z.boolean(),
-});
+export function toRegistrationResponse(
+  registration: Registration,
+): RegistrationResponse {
+  const { participations, ...rest } = registration;
+  const main = participations[0];
+  if (!main?.isMain) {
+    throw new Error("Registration has no main participation loaded");
+  }
+  return {
+    ...rest,
+    categoryId: main.categoryId,
+    subcategoryId: main.subcategoryId,
+    categoryLabelId: main.categoryLabelId,
+    participantGroupId: main.participantGroupId,
+    turnedInAt: main.turnedInAt,
+    certificateWritten: main.certificateWritten,
+  };
+}
+
+/**
+ * A registration as its owner sees it, on the wire: plus whether they have
+ * arrived, derived from the arrival the Registry recorded
+ * (`participant_logistics.arrivedAt`).
+ */
+export const participantRegistrationResponseSchema =
+  registrationResponseSchema.extend({
+    attended: z.boolean(),
+    /**
+     * The additional categories staff added to the person, in the order added
+     * (read-only for them; the main category is `categoryId`).
+     */
+    additionalCategories: z.array(
+      z.object({ id: z.uuid(), name: z.string() }),
+    ),
+  });
 export type ParticipantRegistration = z.infer<
-  typeof participantRegistrationSchema
+  typeof participantRegistrationResponseSchema
 >;
 
 // Enrollment fields the caller supplies (no identity/status/attendance/work submission).
@@ -271,6 +334,8 @@ export const registrationFormBaseSchema = z.object({
   participationRole: participationRoleSchema,
   categoryId: z.uuid().nullish(),
   subcategoryId: z.uuid().nullish(),
+  /** Required when the chosen category has labels, empty otherwise. */
+  categoryLabelId: z.uuid().nullish(),
   grade: z.number().int().nullish(),
   schoolId: z.uuid().nullish(),
   region: z.string().nullish(),
@@ -577,6 +642,14 @@ export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 /** Staff editing a registration: enrollment fields (status, arrival and the certificate flags have their own writes). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
+  .extend({
+    /**
+     * Additional participations to remove along with a change of the main
+     * category (the ones that category's change would leave without a category
+     * they require). Never the main one; none that is turned in.
+     */
+    removeParticipationIds: z.array(z.uuid()).optional(),
+  })
   .superRefine(requireGrantSources);
 export type UpdateRegistration = z.infer<typeof updateRegistrationSchema>;
 
@@ -593,19 +666,23 @@ export type SetRegistrationStatus = z.infer<typeof setRegistrationStatusSchema>;
 /** Dedicated work-submission toggle; guarded by the `scoring:turn-in` desk. */
 export const setTurnedInSchema = z.object({
   turnedIn: z.boolean(),
+  /**
+   * The category whose participation is turned in or cleared (a group within
+   * it). Absent: the main participation.
+   */
+  categoryId: z.uuid().optional(),
 });
 export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 
-/** Dedicated certificate-flags write; guarded by `scoring:certificates`. */
-export const setCertificateSchema = z
-  .object({
-    certificateWritten: z.boolean().optional(),
-    handwrittenCertificate: z.boolean().optional(),
-  })
-  .refine(
-    (flags) => Object.keys(flags).length > 0,
-    "Посочете поне един сертификат",
-  );
+/** Dedicated certificate write; guarded by `scoring:certificates`. */
+export const setCertificateSchema = z.object({
+  certificateWritten: z.boolean(),
+  /**
+   * The category whose participation's certificate is marked. Absent: the main
+   * participation (a non-student's certificate for taking part).
+   */
+  categoryId: z.uuid().optional(),
+});
 export type SetCertificate = z.infer<typeof setCertificateSchema>;
 
 export const cancelMyRegistrationSchema = z.object({
@@ -620,12 +697,48 @@ export type AdminCancelRegistration = z.infer<
   typeof adminCancelRegistrationSchema
 >;
 
-export const createRegistrationInputSchema = registrationFormBaseSchema.extend({
-  logtoSubject: z.string().min(1),
-  eventId: z.uuid(),
-  // The participant's global id, resolved by the use case before insert.
-  code: z.string(),
-});
+/**
+ * What creates a registration: its own fields plus the data of its main
+ * participation, which the repository creates in the same transaction.
+ */
+export const createRegistrationInputSchema = registrationFormBaseSchema
+  .omit({ categoryId: true, subcategoryId: true, categoryLabelId: true })
+  .extend({
+    logtoSubject: z.string().min(1),
+    eventId: z.uuid(),
+    // The participant's global id, resolved by the use case before insert.
+    code: z.string(),
+    mainParticipation: z.object({
+      categoryId: z.uuid().nullish(),
+      subcategoryId: z.uuid().nullish(),
+      categoryLabelId: z.uuid().nullish(),
+      participantGroupId: z.uuid().nullish(),
+    }),
+  });
 export type CreateRegistrationInput = z.infer<
   typeof createRegistrationInputSchema
 >;
+
+/**
+ * Splits an edit body into what belongs to the registration and what belongs
+ * to its main participation (`categoryId`, `subcategoryId`, `categoryLabelId`), keeping the
+ * input schemas flat. Absent keys stay absent; `undefined` ones are dropped.
+ */
+export function splitMainParticipationFields<
+  T extends {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+    categoryLabelId?: string | null;
+  },
+>(input: T) {
+  const { categoryId, subcategoryId, categoryLabelId, ...registration } = input;
+  const participation: {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+    categoryLabelId?: string | null;
+  } = {};
+  if (categoryId !== undefined) participation.categoryId = categoryId;
+  if (subcategoryId !== undefined) participation.subcategoryId = subcategoryId;
+  if (categoryLabelId !== undefined) participation.categoryLabelId = categoryLabelId;
+  return { registration, participation };
+}

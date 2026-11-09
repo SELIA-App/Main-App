@@ -46,6 +46,12 @@ export type CreateParticipantGroupBody = z.infer<
 /** Assign (or clear, with null) a registration's group membership. */
 export const assignParticipantGroupBodySchema = z.object({
   participantGroupId: z.uuid().nullable(),
+  /**
+   * The category whose participation changes group. Taken from the group when
+   * one is given; to clear a group it names which of the person's groups, and
+   * absent means the main participation.
+   */
+  categoryId: z.uuid().optional(),
 });
 export type AssignParticipantGroupBody = z.infer<
   typeof assignParticipantGroupBodySchema

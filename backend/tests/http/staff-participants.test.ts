@@ -5,10 +5,12 @@ import { isDomainError, type ParticipantProfile } from "../../src/core";
 import { accommodationOpsRoutes } from "../../src/http/routes/accommodation-ops-routes";
 import { registrationRoutes } from "../../src/http/routes/registration-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
 const SCHOOL_ID = "33333333-3333-4333-8333-333333333333";
+const SUBCATEGORY_ID = "66666666-6666-4666-8666-666666666666";
 
 const profile = {
   givenName: "Мария",
@@ -24,7 +26,19 @@ const teacherBody = {
   form: { participationRole: "teacher", schoolId: SCHOOL_ID },
 };
 
-function setup(scopes: string[], existingAccount: ParticipantProfile | null = null) {
+/** A student, who is the only one with a main category. */
+const studentBody = {
+  ...teacherBody,
+  profile: { ...profile, birthdate: "2012-03-02" },
+  form: { participationRole: "student", schoolId: SCHOOL_ID, grade: 8 },
+};
+
+function setup(
+  scopes: string[],
+  existingAccount: ParticipantProfile | null = null,
+  categories: Record<string, Record<string, unknown>> = {},
+  labels: { id: string; categoryId: string; name: string }[] = [],
+) {
   const calls = {
     created: [] as unknown[],
     createdAccounts: [] as unknown[],
@@ -33,6 +47,8 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
     deletedAssignments: [] as string[][],
     deletedRoomAssignments: [] as string[][],
     updates: [] as unknown[],
+    /** Writes of the main participation's fields. */
+    participationUpdates: [] as unknown[],
   };
   const scope = {
     registrationRepository: {
@@ -40,17 +56,39 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
       findAdminCancelledBySubjectAndEvent: async () => null,
       create: async (input: Record<string, unknown>) => {
         calls.created.push(input);
-        return { id: REGISTRATION_ID, status: "confirmed", ...input };
+        // Like the real one: the registration starts with its main participation.
+        const { mainParticipation, ...fields } = input as {
+          mainParticipation?: {
+            categoryId?: string | null;
+            subcategoryId?: string | null;
+            categoryLabelId?: string | null;
+          };
+        } & Record<string, unknown>;
+        return withMainParticipation({
+          id: REGISTRATION_ID,
+          status: "confirmed",
+          ...fields,
+          categoryId: mainParticipation?.categoryId ?? null,
+          subcategoryId: mainParticipation?.subcategoryId ?? null,
+          categoryLabelId: mainParticipation?.categoryLabelId ?? null,
+        });
       },
-      get: async () => ({
-        id: REGISTRATION_ID,
-        eventId: EVENT_ID,
-        status: "confirmed",
-        transportationType: "organized_sofia",
-      }),
+      get: async () =>
+        withMainParticipation({
+          id: REGISTRATION_ID,
+          eventId: EVENT_ID,
+          status: "confirmed",
+          transportationType: "organized_sofia",
+        }),
       update: async (_id: string, input: Record<string, unknown>) => {
         calls.updates.push(input);
-        return { id: REGISTRATION_ID, ...input };
+        return withMainParticipation({ id: REGISTRATION_ID, ...input });
+      },
+    },
+    participationRepository: {
+      updateMain: async (_registrationId: string, fields: Record<string, unknown>) => {
+        calls.participationUpdates.push(fields);
+        return null;
       },
     },
     participantRepository: {
@@ -87,8 +125,14 @@ function setup(scopes: string[], existingAccount: ParticipantProfile | null = nu
   const dependencies = {
     ...scope,
     eventRepository: { get: async () => ({ id: EVENT_ID }) },
-    categoryRepository: { get: async () => null },
-    subcategoryRepository: { listByCategory: async () => [] },
+    categoryRepository: { get: async (id: string) => categories[id] ?? null },
+    subcategoryRepository: {
+      listByCategory: async () => [{ id: SUBCATEGORY_ID, minGrade: null, maxGrade: null }],
+    },
+    categoryLabelRepository: {
+      listByCategory: async (categoryId: string) =>
+        labels.filter((l) => l.categoryId === categoryId),
+    },
     participantDirectory: {
       lookupByExactIdentifier: async () => existingAccount,
       createUser: async (input: unknown) => {
@@ -149,6 +193,97 @@ describe("POST /events/:eventId/participants", () => {
       expect(calls.created).toHaveLength(1);
       expect(calls.arrivals).toEqual([]);
     }
+  });
+
+  test("refuses a „само допълнителна“ category as the main one", async () => {
+    const ONLY = "77777777-7777-4777-8777-777777777777";
+    const NORMAL = "88888888-8888-4888-8888-888888888888";
+    const { app, calls } = setup(["events:admin"], null, {
+      [ONLY]: { id: ONLY, eventId: EVENT_ID, name: "Групов рецитал", additionalOnly: true },
+      [NORMAL]: { id: NORMAL, eventId: EVENT_ID, name: "Рецитал", additionalOnly: false },
+    });
+    const withCategory = (categoryId: string) => ({
+      ...studentBody,
+      form: { ...studentBody.form, categoryId },
+    });
+
+    const refused = await post(app, withCategory(ONLY));
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { message: string }).message).toContain(
+      "само допълнителна",
+    );
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+
+    expect((await post(app, withCategory(NORMAL))).status).toBe(201);
+  });
+
+  test("a non-student cannot have a main category: refused with a Bulgarian 400, before anything is written", async () => {
+    const NORMAL = "88888888-8888-4888-8888-888888888888";
+    const { app, calls } = setup(["events:admin"], null, {
+      [NORMAL]: { id: NORMAL, eventId: EVENT_ID, name: "Рецитал", additionalOnly: false },
+    });
+    const response = await post(app, {
+      ...teacherBody,
+      form: { ...teacherBody.form, categoryId: NORMAL },
+    });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { message: string }).message).toContain(
+      "Допълнителни категории",
+    );
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+    // Without a category the teacher is registered, with an empty main participation.
+    expect((await post(app, teacherBody)).status).toBe(201);
+    expect(calls.created[0]).toMatchObject({ mainParticipation: { categoryId: null } });
+  });
+
+  test("a category with labels needs one of its labels; the label is saved on the main participation", async () => {
+    const GAME = "77777777-7777-4777-8777-777777777771";
+    const PLAIN = "77777777-7777-4777-8777-777777777772";
+    const DESIGN = "99999999-9999-4999-8999-999999999991";
+    const FOREIGN = "99999999-9999-4999-8999-999999999992";
+    const { app, calls } = setup(
+      ["events:admin"],
+      null,
+      {
+        [GAME]: { id: GAME, eventId: EVENT_ID, name: "Гейм дев" },
+        [PLAIN]: { id: PLAIN, eventId: EVENT_ID, name: "Рецитал" },
+      },
+      [{ id: DESIGN, categoryId: GAME, name: "Дизайн" }],
+    );
+    const withForm = (form: Record<string, unknown>) => ({
+      ...studentBody,
+      form: { ...studentBody.form, ...form },
+    });
+    const refuse = async (form: Record<string, unknown>, text: string) => {
+      const response = await post(app, withForm(form));
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { message: string }).message).toContain(text);
+    };
+
+    await refuse({ categoryId: GAME }, "Изберете етикет");
+    await refuse({ categoryId: GAME, categoryLabelId: FOREIGN }, "не е от избраната категория");
+    await refuse({ categoryId: PLAIN, categoryLabelId: DESIGN }, "няма етикети");
+    {
+      const response = await post(app, {
+        ...teacherBody,
+        form: { ...teacherBody.form, categoryLabelId: DESIGN },
+      });
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { message: string }).message).toContain(
+        "само заедно с категория",
+      );
+    }
+    // Refused before the account or the registration is made.
+    expect(calls.created).toHaveLength(0);
+    expect(calls.createdAccounts).toHaveLength(0);
+
+    expect((await post(app, withForm({ categoryId: GAME, categoryLabelId: DESIGN }))).status).toBe(201);
+    expect(calls.created[0]).toMatchObject({
+      mainParticipation: { categoryId: GAME, categoryLabelId: DESIGN },
+    });
+    expect((await post(app, withForm({ categoryId: PLAIN }))).status).toBe(201);
   });
 
   test("refuses anyone without a desk permission", async () => {

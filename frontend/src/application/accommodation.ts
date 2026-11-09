@@ -587,8 +587,8 @@ export function useBoardingLiveChanges(
 
 /**
  * Who others register, mark aboard or not coming, their notes, the payment
- * answers given at registration and whose registration is still incomplete,
- * polled while the Registry is open. Rows in `saving` are left alone;
+ * answers given at registration, whose registration is still incomplete and
+ * their additional categories, polled while the Registry is open. Rows in `saving` are left alone;
  * `onChanged` gets the rows another desk changed. A participant the list does
  * not have, one cancelled since, one moved to another coach, or a change in the
  * travel groups or their notes reloads the list instead.
@@ -620,6 +620,13 @@ export function useRegistryLiveChanges(
       const changed: string[] = [];
       for (const c of changes) {
         const row = byId.get(c.registrationId);
+        const additionalCategories = c.additionalCategories.map((extra) => ({
+          id: extra.categoryId,
+          name: extra.name,
+        }));
+        const sameAdditionalCategories =
+          JSON.stringify(row?.registration.additionalCategories ?? []) ===
+          JSON.stringify(additionalCategories);
         if (
           !row ||
           saving.has(c.registrationId) ||
@@ -628,9 +635,16 @@ export function useRegistryLiveChanges(
             row.logistics.arrivedAt === c.arrivedAt &&
             row.logistics.note === c.note &&
             samePaymentAnswers(row.registration.payment, c.payment) &&
-            row.incomplete === c.incomplete)
+            row.incomplete === c.incomplete &&
+            sameAdditionalCategories)
         ) {
           continue;
+        }
+        if (!sameAdditionalCategories) {
+          // An open panel reads its own list.
+          void qc.invalidateQueries({
+            queryKey: qk.participations(eventId, c.registrationId),
+          });
         }
         patchRow(qc, eventId, c.registrationId, (prev) => {
           const facts = {
@@ -641,7 +655,11 @@ export function useRegistryLiveChanges(
           return {
             ...prev,
             incomplete: c.incomplete,
-            registration: { ...prev.registration, payment: c.payment },
+            registration: {
+              ...prev.registration,
+              payment: c.payment,
+              additionalCategories,
+            },
             logistics: {
               ...prev.logistics,
               ...facts,

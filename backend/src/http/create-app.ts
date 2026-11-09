@@ -31,6 +31,7 @@ import { eventTypeRoutes } from "./routes/event-type-routes";
 import { healthRoutes } from "./routes/health-routes";
 import { meRoutes } from "./routes/me-routes";
 import { eventStatisticsRoutes } from "./routes/event-statistics-routes";
+import { participationRoutes } from "./routes/participation-routes";
 import { registrationRoutes } from "./routes/registration-routes";
 import { schoolRoutes } from "./routes/school-routes";
 import { scoringRoutes } from "./routes/scoring-routes";
@@ -154,6 +155,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", transportOptionRoutes(dependencies))
       .route("/", categoryRoutes(dependencies))
       .route("/", registrationRoutes(dependencies))
+      .route("/", participationRoutes(dependencies))
       .route("/", schoolRoutes(dependencies))
       .route("/", scoringRoutes(dependencies))
       .route("/", scoringConfigRoutes(dependencies))

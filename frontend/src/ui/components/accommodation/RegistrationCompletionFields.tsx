@@ -11,6 +11,12 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import {
+  labelAfterCategoryChange,
+  labelRequired,
+  labelsOfCategory,
+} from "@/ui/lib/categoryLabels";
+import { mainCategories } from "@/ui/lib/mainCategories";
+import {
   GRADES,
   withCompanion,
   type CompletionDraft,
@@ -76,7 +82,12 @@ export function RegistrationCompletionFields({
   onChange: (draft: CompletionDraft) => void;
   profile: Partial<CompletionProfileDto>;
   organised: boolean;
-  categories: { id: string; name: string }[];
+  categories: {
+    id: string;
+    name: string;
+    additionalOnly?: boolean;
+    labels?: { id: string; name: string }[];
+  }[];
   disabled?: boolean;
 }) {
   const set = <K extends keyof CompletionDraft>(key: K, value: CompletionDraft[K]) =>
@@ -150,11 +161,37 @@ export function RegistrationCompletionFields({
             id="completion-category"
             value={draft.categoryId}
             placeholder="Изберете категория"
-            options={categories.map((c) => [c.id, c.name])}
+            options={mainCategories(categories).map((c) => [c.id, c.name])}
             disabled={disabled}
-            onChange={(categoryId) => set("categoryId", categoryId)}
+            onChange={(categoryId) =>
+              // A label belongs to one category: a new category clears the choice.
+              onChange({
+                ...draft,
+                categoryId,
+                categoryLabelId: labelAfterCategoryChange(
+                  categories,
+                  categoryId,
+                  draft.categoryLabelId,
+                ),
+              })
+            }
           />
         </Field>
+        {labelRequired(categories, draft.categoryId) ? (
+          <Field id="completion-label" label="Етикет">
+            <Choice
+              id="completion-label"
+              value={draft.categoryLabelId}
+              placeholder="Изберете етикет"
+              options={labelsOfCategory(categories, draft.categoryId).map((l) => [
+                l.id,
+                l.name,
+              ])}
+              disabled={disabled}
+              onChange={(label) => set("categoryLabelId", label)}
+            />
+          </Field>
+        ) : null}
         <Field id="completion-tshirt" label="Тениска">
           <Choice
             id="completion-tshirt"

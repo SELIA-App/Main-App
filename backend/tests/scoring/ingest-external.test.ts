@@ -4,6 +4,7 @@ import {
   ingestExternalScoresFn,
   IngestValidationError,
 } from "../../src/app/scoring/ingestExternalScoresFn";
+import { withMainParticipation } from "../support/participations";
 import type {
   Category,
   CategoryRepository,
@@ -52,6 +53,7 @@ function makeDeps(opts: {
   groups: Record<string, ParticipantGroup>;
 }) {
   const store: Score[] = [];
+  const registrations = opts.registrations.map(withMainParticipation);
   const scoreRepository = {
     upsertScore: async (
       input: Omit<Score, "id" | "createdAt" | "updatedAt">,
@@ -105,9 +107,9 @@ function makeDeps(opts: {
     } as unknown as CriterionRepository,
     registrationRepository: {
       get: async (id: string) =>
-        opts.registrations.find((r) => r.id === id) ?? null,
+        registrations.find((r) => r.id === id) ?? null,
       listByEvent: async (eventId: string) =>
-        opts.registrations.filter(
+        registrations.filter(
           (registration) => registration.eventId === eventId,
         ),
     } as unknown as RegistrationRepository,
@@ -152,7 +154,7 @@ describe("ingestExternalScoresFn", () => {
       criteria: { auto: AUTO },
       registrations: [reg("r1", null), reg("r2", "g1"), reg("r3", "g1")],
       groups: {
-        "team-x": { id: "g1", eventId: "e1" } as unknown as ParticipantGroup,
+        "team-x": { id: "g1", eventId: "e1", categoryId: "cat" } as unknown as ParticipantGroup,
       },
     });
     const result = await ingestExternalScoresFn(
@@ -243,7 +245,7 @@ describe("ingestExternalScoresFn", () => {
       criteria: { auto: AUTO },
       registrations: [reg("r1", "g1"), reg("r2", "g1", null)],
       groups: {
-        "team-x": { id: "g1", eventId: "e1" } as unknown as ParticipantGroup,
+        "team-x": { id: "g1", eventId: "e1", categoryId: "cat" } as unknown as ParticipantGroup,
       },
     });
 

@@ -1,9 +1,13 @@
 import type {
+  AdditionalCategoryChanges,
   BoardingChanges,
   BusAssignmentRepository,
   BusRepository,
+  CategoryLabelRepository,
+  CategoryRepository,
   CertificateChanges,
   ParticipantDirectory,
+  ParticipantGroupRepository,
   ParticipantLogisticsRepository,
   ParticipantPaymentRepository,
   Principal,
@@ -14,9 +18,16 @@ import type {
   TurnInChanges,
   Registration,
 } from "../../core";
-import { isIncompleteRegistration, replacementIdsOf } from "../../core";
+import { loadChosenLabelsFn } from "../category/categoryLabelFns";
+import {
+  isIncompleteRegistration,
+  mainParticipation,
+  replacementIdsOf,
+  turnInParticipationsOf,
+} from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 import { travelGroupsVersionOf } from "../accommodation/travelGroupFns";
+import { additionalCategoriesOf } from "../registration/listParticipantsFn";
 
 /**
  * The rows a desk polls for instead of reloading the participant list (the
@@ -40,69 +51,131 @@ function changedSince(since: Date | undefined) {
     stamps.some((stamp) => stamp !== undefined && stamp.getTime() > from);
 }
 
+const by = <T extends { registrationId: string }>(rows: T[]) =>
+  new Map(rows.map((row) => [row.registrationId, row]));
+
+/** What {@link changedRegistrations} reads: every source a desk shows a field of. */
+export interface ChangeSources {
+  registrationRepository: Pick<RegistrationRepository, "listByEvent">;
+  participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
+  participantPaymentRepository: Pick<ParticipantPaymentRepository, "listByEvent">;
+  busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
+}
+
 /**
- * Work submission of the event's registrations, and whether each came (the
- * Registry's arrival), changed since `since`.
+ * The one answer to "which registrations of the event changed since": a
+ * registration is changed when any of its sources was stamped after `since` —
+ * the registration, any of its participations (turn-in, group, certificate),
+ * its logistics (coming, boarded, arrived, note), its payment state or its
+ * coach assignment. Every endpoint uses it and picks its own fields, so a desk
+ * may receive a row that changed for a reason it does not display; applying it
+ * is harmless. Without `since` every registration is changed.
+ */
+async function changedRegistrations(
+  payload: { eventId: string; since?: Date },
+  dependencies: ChangeSources,
+) {
+  const [registrations, logistics, payments, assignments] = await Promise.all([
+    dependencies.registrationRepository.listByEvent(payload.eventId),
+    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
+    dependencies.participantPaymentRepository.listByEvent(payload.eventId),
+    dependencies.busAssignmentRepository.listByEvent(payload.eventId),
+  ]);
+  const logisticsOf = by(logistics);
+  const paymentOf = by(payments);
+  const assignmentOf = by(assignments);
+  const isChanged = changedSince(payload.since);
+  const changed = registrations.filter((registration) =>
+    isChanged(
+      registration.updatedAt,
+      ...registration.participations.map((p) => p.updatedAt),
+      logisticsOf.get(registration.id)?.updatedAt,
+      paymentOf.get(registration.id)?.updatedAt,
+      assignmentOf.get(registration.id)?.updatedAt,
+    ),
+  );
+  return { registrations, changed, logisticsOf, paymentOf, assignmentOf };
+}
+
+/** The event's category names, read only when some row needs them. */
+async function categoryNamesFor(
+  eventId: string,
+  changed: Registration[],
+  categoryRepository: Pick<CategoryRepository, "listByEvent">,
+): Promise<Map<string, string>> {
+  if (changed.length === 0) return new Map();
+  const categories = await categoryRepository.listByEvent(eventId);
+  return new Map(categories.map((category) => [category.id, category.name]));
+}
+
+/**
+ * Work submission of the event's registrations, whether each came (the
+ * Registry's arrival) and whether each is marked „Няма да дойде“, changed
+ * since `since`.
  */
 export async function listTurnInChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
-  dependencies: {
-    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
-    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
+  dependencies: ChangeSources & {
+    participantGroupRepository: Pick<ParticipantGroupRepository, "getAll">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByIds">;
   },
 ): Promise<TurnInChanges> {
-  const changed = changedSince(payload.since);
-  const [registrations, logistics] = await Promise.all([
-    dependencies.registrationRepository.listByEvent(payload.eventId),
-    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
-  ]);
-  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
+  const { changed, logisticsOf } = await changedRegistrations(
+    payload,
+    dependencies,
+  );
+  const groupNames = new Map(
+    changed.length > 0
+      ? (
+          await dependencies.participantGroupRepository.getAll({
+            constraints: [
+              { field: "eventId", operator: "eq", value: payload.eventId },
+            ],
+          })
+        ).map((group) => [group.id, group.name])
+      : [],
+  );
+  const chosenLabels = await loadChosenLabelsFn(changed, dependencies);
   return {
     cursor: payload.now,
-    changes: registrations
-      .filter((registration) =>
-        changed(registration.updatedAt, logisticsOf.get(registration.id)?.updatedAt),
-      )
-      .map((registration) => ({
-        registrationId: registration.id,
-        active: isActive(registration.status),
-        turnedInAt: registration.turnedInAt,
-        attended: logisticsOf.get(registration.id)?.arrivedAt != null,
-      })),
+    changes: changed.map((registration) => ({
+      registrationId: registration.id,
+      active: isActive(registration.status),
+      turnedInAt: mainParticipation(registration).turnedInAt,
+      participations: turnInParticipationsOf(registration, groupNames, chosenLabels),
+      attended: logisticsOf.get(registration.id)?.arrivedAt != null,
+      willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
+    })),
   };
 }
 
 /**
- * Certificate flags of the event's registrations, and whether each came (the
- * Registry's arrival), changed since `since`. Rank and laureate are left out:
+ * Certificate marks of the event's registrations, per participation, and
+ * whether each came (the Registry's arrival), changed since `since`. Rank and laureate are left out:
  * they come from the scores, and the list brings them when it loads.
  */
 export async function listCertificateChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
-  dependencies: {
-    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
-    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
-  },
+  dependencies: ChangeSources,
 ): Promise<CertificateChanges> {
-  const changed = changedSince(payload.since);
-  const [registrations, logistics] = await Promise.all([
-    dependencies.registrationRepository.listByEvent(payload.eventId),
-    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
-  ]);
-  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
+  const { changed, logisticsOf } = await changedRegistrations(
+    payload,
+    dependencies,
+  );
   return {
     cursor: payload.now,
-    changes: registrations
-      .filter((registration) =>
-        changed(registration.updatedAt, logisticsOf.get(registration.id)?.updatedAt),
-      )
-      .map((registration) => ({
-        registrationId: registration.id,
-        active: isActive(registration.status),
-        certificateWritten: registration.certificateWritten,
-        handwrittenCertificate: registration.handwrittenCertificate,
-        attended: logisticsOf.get(registration.id)?.arrivedAt != null,
+    changes: changed.map((registration) => ({
+      registrationId: registration.id,
+      active: isActive(registration.status),
+      participations: registration.participations.map((p) => ({
+        id: p.id,
+        isMain: p.isMain,
+        categoryId: p.categoryId,
+        subcategoryId: p.subcategoryId,
+        certificateWritten: p.certificateWritten,
       })),
+      attended: logisticsOf.get(registration.id)?.arrivedAt != null,
+    })),
   };
 }
 
@@ -113,37 +186,33 @@ export async function listCertificateChangesFn(
  */
 export async function listRegistryChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
-  dependencies: {
-    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
-    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
-    busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
+  dependencies: ChangeSources & {
     busRepository: Pick<BusRepository, "listByEvent">;
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
     participantDirectory: Pick<ParticipantDirectory, "findById">;
     travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
     travelGroupOverrideRepository: Pick<TravelGroupOverrideRepository, "listByRegistrations">;
   },
 ): Promise<RegistryChanges> {
-  const changed = changedSince(payload.since);
-  const [registrations, logistics, assignments, buses] = await Promise.all([
-    dependencies.registrationRepository.listByEvent(payload.eventId),
-    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
-    dependencies.busAssignmentRepository.listByEvent(payload.eventId),
-    dependencies.busRepository.listByEvent(payload.eventId),
-  ]);
-  const logisticsOf = new Map(logistics.map((row) => [row.registrationId, row]));
-  const assignmentOf = new Map(assignments.map((row) => [row.registrationId, row]));
-  const busOf = coachOf(assignmentOf, buses);
-  const changedRows = registrations.filter((registration) =>
-    changed(
-      registration.updatedAt,
-      logisticsOf.get(registration.id)?.updatedAt,
-      assignmentOf.get(registration.id)?.updatedAt,
-    ),
+  const {
+    registrations,
+    changed: changedRows,
+    logisticsOf,
+    assignmentOf,
+  } = await changedRegistrations(payload, dependencies);
+  const busOf = coachOf(
+    assignmentOf,
+    await dependencies.busRepository.listByEvent(payload.eventId),
   );
   const incomplete = await incompleteOf(
     registrations,
     changedRows,
     dependencies.participantDirectory,
+  );
+  const categoryNames = await categoryNamesFor(
+    payload.eventId,
+    changedRows,
+    dependencies.categoryRepository,
   );
   return {
     cursor: payload.now,
@@ -164,8 +233,33 @@ export async function listRegistryChangesFn(
         note: row?.note ?? null,
         payment: registration.payment,
         incomplete: incomplete.get(registration.id) ?? false,
+        additionalCategories: additionalCategoriesOf(registration, categoryNames),
       };
     }),
+  };
+}
+
+/** The categories of the event's registrations, changed since `since`. */
+export async function listAdditionalCategoryChangesFn(
+  payload: { eventId: string; since?: Date; now: Date },
+  dependencies: ChangeSources & {
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
+  },
+): Promise<AdditionalCategoryChanges> {
+  const { changed } = await changedRegistrations(payload, dependencies);
+  const categoryNames = await categoryNamesFor(
+    payload.eventId,
+    changed,
+    dependencies.categoryRepository,
+  );
+  return {
+    cursor: payload.now,
+    changes: changed.map((registration) => ({
+      registrationId: registration.id,
+      active: isActive(registration.status),
+      categoryId: mainParticipation(registration).categoryId,
+      additionalCategories: additionalCategoriesOf(registration, categoryNames),
+    })),
   };
 }
 
@@ -218,31 +312,19 @@ function coachOf(
  */
 export async function listBoardingChangesFn(
   payload: { eventId: string; since?: Date; now: Date; principal: Principal },
-  dependencies: {
-    registrationRepository: Pick<RegistrationRepository, "listByEvent">;
-    participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
-    participantPaymentRepository: Pick<ParticipantPaymentRepository, "listByEvent">;
-    busAssignmentRepository: Pick<BusAssignmentRepository, "listByEvent">;
+  dependencies: ChangeSources & {
     busRepository: BusRepository;
     participantDirectory: Pick<ParticipantDirectory, "findById">;
     travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
     travelGroupOverrideRepository: Pick<TravelGroupOverrideRepository, "listByRegistrations">;
   },
 ): Promise<BoardingChanges> {
-  const changed = changedSince(payload.since);
-  const [registrations, logistics, payments, assignments, buses] = await Promise.all([
-    dependencies.registrationRepository.listByEvent(payload.eventId),
-    dependencies.participantLogisticsRepository.listByEvent(payload.eventId),
-    dependencies.participantPaymentRepository.listByEvent(payload.eventId),
-    dependencies.busAssignmentRepository.listByEvent(payload.eventId),
-    dependencies.busRepository.listByEvent(payload.eventId),
-  ]);
-  const by = <T extends { registrationId: string }>(rows: T[]) =>
-    new Map(rows.map((row) => [row.registrationId, row]));
-  const logisticsOf = by(logistics);
-  const paymentOf = by(payments);
-  const assignmentOf = by(assignments);
-  const busOf = coachOf(assignmentOf, buses);
+  const { registrations, changed, logisticsOf, paymentOf, assignmentOf } =
+    await changedRegistrations(payload, dependencies);
+  const busOf = coachOf(
+    assignmentOf,
+    await dependencies.busRepository.listByEvent(payload.eventId),
+  );
 
   let onCoach: (registrationId: string) => boolean = () => true;
   if (isEscortOnly(payload.principal)) {
@@ -254,16 +336,9 @@ export async function listBoardingChangesFn(
       bus !== null && assignmentOf.get(registrationId)?.busId === bus.id;
   }
 
-  const changedRows = registrations
-    .filter((registration) => onCoach(registration.id))
-    .filter((registration) =>
-      changed(
-        registration.updatedAt,
-        logisticsOf.get(registration.id)?.updatedAt,
-        paymentOf.get(registration.id)?.updatedAt,
-        assignmentOf.get(registration.id)?.updatedAt,
-      ),
-    );
+  const changedRows = changed.filter((registration) =>
+    onCoach(registration.id),
+  );
   const incomplete = await incompleteOf(
     registrations,
     changedRows,

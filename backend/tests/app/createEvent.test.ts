@@ -20,11 +20,13 @@ import type {
   Phase,
   PhaseRepository,
   Room,
+  RegistrationRepository,
   RoomRepository,
   ScoreRepository,
   Subcategory,
   SubcategoryRepository,
 } from "../../src/core";
+import { fakeCategoryLabelRepository } from "../support/category-labels";
 
 const TYPE_ID = "9bfe9877-c1d6-4bb0-b41a-d1bafadf4bdb";
 
@@ -36,6 +38,9 @@ const noScoringCopy = {
   } as any as CriterionRepository,
   eventScoringConfigRepository: {} as EventScoringConfigRepository,
   scoreRepository: {} as ScoreRepository,
+  registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
+  categoryLabelRepository: fakeCategoryLabelRepository([]),
+  participationRepository: { getAll: async () => [] },
 };
 
 const configuredEvent = {
@@ -89,6 +94,13 @@ const templateCategories: Category[] = [
     eventId: null,
     name: "Алгоритмично програмиране",
     slug: "algoritmichno-programirane",
+    isGroup: false,
+    maxGroupSize: null,
+    groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -98,6 +110,13 @@ const templateCategories: Category[] = [
     eventId: null,
     name: "Информационни технологии",
     slug: "informatsionni-tehnologii",
+    isGroup: false,
+    maxGroupSize: null,
+    groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },
@@ -165,6 +184,13 @@ describe("createEventFn — categories and subcategories copying", () => {
           eventTypeId: input.eventTypeId ?? null,
           name: input.name,
           slug: input.slug,
+          isGroup: false,
+          maxGroupSize: null,
+          groupFormingDeadline: null,
+          additionalOnly: false,
+          hiddenFromPublic: false,
+          allowedRoles: null,
+          requiresCategoryId: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -265,6 +291,13 @@ describe("createEventFn — categories and subcategories copying", () => {
         eventId: null,
         name: "Original Name",
         slug: "original-name",
+        isGroup: false,
+        maxGroupSize: null,
+        groupFormingDeadline: null,
+        additionalOnly: false,
+        hiddenFromPublic: false,
+        allowedRoles: null,
+        requiresCategoryId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -280,6 +313,13 @@ describe("createEventFn — categories and subcategories copying", () => {
           eventTypeId: null,
           name: input.name,
           slug: input.slug,
+          isGroup: false,
+          maxGroupSize: null,
+          groupFormingDeadline: null,
+          additionalOnly: false,
+          hiddenFromPublic: false,
+          allowedRoles: null,
+          requiresCategoryId: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -620,6 +660,7 @@ describe("createEventFn — copying from chosen events", () => {
       },
       {
         ...noCategories,
+        ...noScoringCopy,
         categoryRepository: {
           listByEventType: async () => [],
           listByEvent: async () => [],
@@ -628,6 +669,7 @@ describe("createEventFn — copying from chosen events", () => {
         eventHotelRepository: {} as EventHotelRepository,
         roomRepository: {} as RoomRepository,
         scoreRepository: {} as ScoreRepository,
+        registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
         phaseRepository: {
           listByEvent: async (eventId: string) => {
             listedPhasesFor.push(eventId);

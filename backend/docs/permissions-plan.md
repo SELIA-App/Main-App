@@ -221,6 +221,7 @@ An escort with no coach for the selected event sees "Не сте разпред�
 | Класиране (ranking + public export) | `scoring:admin`, `scoring:coordinator`, `scoring:jury` (assigned categories) |
 | Предадени работи | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
 | Групи участници | `scoring:coordinator`, `scoring:admin` |
+| Допълнителни категории | `scoring:coordinator`, `scoring:admin`, `events:admin` |
 | Сертификати | `scoring:certificates`, `scoring:admin` |
 | Настройка (phases, criteria, copy, CSV import), Жури (assignments) | `scoring:admin` |
 

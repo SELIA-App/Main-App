@@ -16,6 +16,8 @@ import {
   WorkNotTurnedInError,
 } from "../../src/app/scoring/juryScoringFns";
 import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
+import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   CategoryRepository,
   Criterion,
@@ -34,13 +36,13 @@ import type {
   ScoreRepository,
 } from "../../src/core";
 
-const REG = {
+const REG: { id: string; eventId: string; categoryId: string; subcategoryId: string | null; turnedInAt: Date | null } = {
   id: "r1",
   eventId: "e1",
   categoryId: "cat",
   subcategoryId: null,
   turnedInAt: new Date("2026-01-01T00:00:00Z"),
-} as unknown as Registration;
+};
 
 const criteria = [
   {
@@ -74,14 +76,18 @@ const config = {
 
 function makeDeps(opts: {
   assignments: Record<string, JuryAssignment[]>;
+  /** Registrations marked „Няма да дойде“. */
+  notComing?: string[];
   scores?: Score[];
   scoringConfig?: EventScoringConfig;
   currentPhase?: Phase | null;
-  registrations?: Registration[];
+  registrations?: (Registration | typeof REG)[];
   eventWindow?: { startsAt: Date | null; endsAt: Date | null };
 }) {
   const store: Score[] = [...(opts.scores ?? [])];
-  const registrations = opts.registrations ?? [REG];
+  const registrations = (opts.registrations ?? [REG]).map(
+    (r) => withMainParticipation(r as never),
+  );
   let seq = 0;
   const scoreRepository = {
     listByRegistration: async (rid: string) =>
@@ -157,6 +163,12 @@ function makeDeps(opts: {
             ] as unknown as Phase[])
           : [],
     } as unknown as PhaseRepository,
+    participantLogisticsRepository: {
+      findByRegistration: async (id: string) =>
+        (opts.notComing ?? []).includes(id)
+          ? ({ registrationId: id, willAttend: false } as never)
+          : null,
+    },
   };
   return { store, deps };
 }
@@ -399,6 +411,34 @@ describe("jury scoring", () => {
     await expect(
       finishScoresFn({ registrationId: "r1", jurySubject: "j1" }, ended.deps),
     ).rejects.toBeInstanceOf(ScoringWindowClosedError);
+  });
+
+  test("someone marked „Няма да дойде“ can be read but not scored, finished or corrected", async () => {
+    const { store, deps } = makeDeps({
+      assignments: assign("j1"),
+      notComing: ["r1"],
+      scores: [{ ...finishedScore("j1", "c1"), isFinished: false }],
+    });
+    const before = structuredClone(store);
+    await expect(
+      submitScoresFn(
+        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "c2", value: 5 }] },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    await expect(
+      finishScoresFn({ registrationId: "r1", jurySubject: "j1" }, deps),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    await expect(
+      correctMyScoresFn(
+        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "c1", value: 5 }] },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    expect(store).toEqual(before);
+    expect(
+      await getMyScoresFn({ registrationId: "r1", jurySubject: "j1" }, deps),
+    ).toHaveLength(1);
   });
 
   test("cannot finish until every criterion is scored", async () => {

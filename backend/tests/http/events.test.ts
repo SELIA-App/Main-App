@@ -71,6 +71,13 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       eventId: null,
       name: "Информатика",
       slug: "informatika",
+      isGroup: false,
+      maxGroupSize: null,
+      groupFormingDeadline: null,
+      additionalOnly: false,
+      hiddenFromPublic: false,
+      allowedRoles: null,
+      requiresCategoryId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -141,6 +148,13 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           eventTypeId: input.eventTypeId ?? null,
           name: input.name,
           slug: input.slug,
+          isGroup: false,
+          maxGroupSize: null,
+          groupFormingDeadline: null,
+          additionalOnly: false,
+          hiddenFromPublic: false,
+          allowedRoles: null,
+          requiresCategoryId: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -171,6 +185,11 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       getAll: async () => [],
       listByEventCategory: async () => [],
     };
+    const categoryLabelRepository = {
+      listByCategory: async () => [],
+      listByCategories: async () => [],
+      create: async () => ({}),
+    };
 
     const unitOfWork: UnitOfWork = {
       run: async <T>(work: (scope: any) => Promise<T>) => {
@@ -180,6 +199,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
           categoryRepository,
           subcategoryRepository,
           criterionRepository,
+          categoryLabelRepository,
           eventHotelRepository: { listByEvent: async () => [] },
           roomRepository: { listByEventHotels: async () => [] }
         };
@@ -196,6 +216,7 @@ describe("Event creation and category lifecycle HTTP routes", () => {
       categoryRepository,
       subcategoryRepository,
       criterionRepository,
+      categoryLabelRepository,
       registrationRepository: { listByEvent: async () => [] },
       schoolRepository: { listByIds: async () => [] },
       participantDirectory: { getProfiles: async () => new Map(), ensureAllIds: async () => {} }

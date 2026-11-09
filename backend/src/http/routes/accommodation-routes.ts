@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import { hotelBoardResponse, travelGroupsResponse } from "../registration-wire";
 import {
   addEventHotelFn,
   createBusFn,
@@ -624,9 +625,11 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         requireScopes("accommodation:admin"),
         async (c) =>
           c.json({
-            travelGroups: await listTravelGroupsFn(
-              { eventId: c.req.param("eventId") },
-              dependencies,
+            travelGroups: travelGroupsResponse(
+              await listTravelGroupsFn(
+                { eventId: c.req.param("eventId") },
+                dependencies,
+              ),
             ),
           }),
       )
@@ -740,9 +743,11 @@ export function accommodationRoutes(dependencies: ServerDependencies) {
         requireAnyScope("accommodation:rooms", "accommodation:admin"),
         async (c) =>
           c.json({
-            board: await listHotelGroupsFn(
-              { eventId: c.req.param("eventId") },
-              dependencies,
+            board: hotelBoardResponse(
+              await listHotelGroupsFn(
+                { eventId: c.req.param("eventId") },
+                dependencies,
+              ),
             ),
           }),
       )

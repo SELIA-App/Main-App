@@ -43,6 +43,8 @@ export function AdminParticipantFilterBar({
       if (!id || (filters.categoryId && r.registration?.categoryId !== filters.categoryId)) return null;
       return { value: id, label: r.subcategoryName ?? id };
     }));
+    const additionalCategories = distinct(rows.flatMap((r) =>
+      (r.registration?.additionalCategories ?? []).map((c) => ({ value: c.id, label: c.name }))));
     const buses = distinct(rows.map((r) => r.operational?.bus
       ? { value: r.operational.bus.id, label: r.operational.bus.name } : null));
     const schools = distinct(rows.map((r) => r.registration?.schoolId
@@ -59,6 +61,7 @@ export function AdminParticipantFilterBar({
       { key: "schoolId", label: "Училище", options: [...schools, { value: "none", label: "Без училище" }] },
       { key: "role", label: "Роля", options: roles },
       { key: "subcategoryId", label: "Възрастова група", options: subcategories },
+      { key: "additionalCategoryId", label: "Допълнителна категория", options: additionalCategories },
       { key: "city", label: "Град", options: cities },
       { key: "busId", label: "Автобус", options: [...buses, { value: "none", label: "Без автобус" }] },
       { key: "boarding", label: "Качен в автобуса", options: yesNo },

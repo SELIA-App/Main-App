@@ -22,11 +22,12 @@ import {
 } from "../../app/registration/updateRegistrationFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
-  participantRegistrationSchema,
+  participantRegistrationResponseSchema,
   registrationFormSchema,
   participantRegistrationProfileSchema,
-  registrationSchema,
+  registrationResponseSchema,
   teacherSubjectSchema,
+  toRegistrationResponse,
   updateMyRegistrationSchema,
   updateRegistrationSchema,
   setRegistrationStatusSchema,
@@ -50,6 +51,7 @@ import {
 import {
   exportParticipantsBodySchema,
   exportSchemaResponseSchema,
+  mainCategoryChangeConflictSchema,
   patchProfileFieldsSchema,
 } from "../openapi/schemas";
 import {
@@ -136,7 +138,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             201: envelope(
               "Created registration",
               "registration",
-              participantRegistrationSchema,
+              participantRegistrationResponseSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -181,7 +183,12 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             },
           );
           // A new registration has not arrived.
-          return c.json({ registration: { ...registration, attended: false } }, 201);
+          return c.json({
+              registration: {
+                ...toRegistrationResponse(registration),
+                attended: false,
+              },
+            }, 201);
         },
       )
 
@@ -199,7 +206,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Your registration",
               "registration",
-              participantRegistrationSchema,
+              participantRegistrationResponseSchema,
             ),
             401: errors[401](),
             403: errors[403](),
@@ -240,12 +247,13 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Updated registration",
               "registration",
-              participantRegistrationSchema,
+              participantRegistrationResponseSchema,
             ),
-            400: errors[400](),
+            400: errors[400]("Invalid data, or a „само допълнителна“ category as the main one"),
             401: errors[401](),
             403: errors[403](),
             404: errors[404]("Not registered"),
+            409: errors[409]("The main category cannot change while additional participations depend on it"),
           },
         }),
         requireUser(),
@@ -276,17 +284,16 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               return c.json({ message: profileError }, 400);
             }
           }
-          const registration = await updateMyRegistrationFn(
-            {
-              subject: c.get("principal").subject,
-              eventId: c.req.param("eventId"),
-              input,
-            },
-            {
-              registrationRepository: dependencies.registrationRepository,
-              transportOptionGroupRepository:
-                dependencies.transportOptionGroupRepository,
-            },
+          // The category and the rest are separate rows: write them together.
+          const registration = await dependencies.unitOfWork.run((scope) =>
+            updateMyRegistrationFn(
+              {
+                subject: c.get("principal").subject,
+                eventId: c.req.param("eventId"),
+                input,
+              },
+              scope,
+            ),
           );
           if (!registration) {
             return c.json(
@@ -313,7 +320,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Cancelled registration",
               "registration",
-              participantRegistrationSchema,
+              participantRegistrationResponseSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -366,7 +373,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "The registration",
               "registration",
-              registrationSchema,
+              registrationResponseSchema,
             ),
             401: errors[401](),
             403: errors[403](),
@@ -382,7 +389,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
-          return c.json({ registration });
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
 
@@ -399,7 +406,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Cancelled registration",
               "registration",
-              registrationSchema,
+              registrationResponseSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -429,7 +436,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
-          return c.json({ registration });
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
 
@@ -445,20 +452,28 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             "Setting `transportationType` to `personal` also takes the participant off " +
             "their coach; setting `accommodationType` to `personal` takes them out of " +
             "their room. The status has its own route; phone and e-mail are never " +
-            "editable by staff. Work submission is managed separately under `scoring:turn-in`.",
+            "editable by staff. Work submission is managed separately under `scoring:turn-in`. " +
+            "A `categoryId` that is „само допълнителна“ is refused (400). Changing the main category " +
+            "that additional participations require is refused (409, body `{ message, issues }`: `issues.participations` " +
+            "lists all of the person's participations, `issues.affectedParticipationIds` the ones needing a decision) " +
+            "until `removeParticipationIds` lists them; those are removed with their scores in the same transaction. " +
+            "Changing the main category is also refused (409, `{ message }`) while the main participation is turned in or has scores: the turn-in is removed first.",
           security: bearer,
           parameters: [pathParam("id", "Registration id.")],
           responses: {
             200: envelope(
               "Updated registration",
               "registration",
-              registrationSchema,
+              registrationResponseSchema,
             ),
             400: errors[400](),
             401: errors[401](),
             403: errors[403]("Missing permission"),
-            404: errors[404]("Registration"),
-            409: errors[409]("Cancelled registrations cannot be edited"),
+            404: errors[404]("Registration or participation"),
+            409: jsonResponse(
+              "Cancelled registration, additional participations affected by a main-category change, or a main participation that is turned in or scored",
+              mainCategoryChangeConflictSchema.partial({ issues: true }),
+            ),
           },
         }),
         requireAnyScope("events:admin", ...ACCOMMODATION_DESKS),
@@ -471,7 +486,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
-          return c.json({ registration });
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
 
@@ -488,7 +503,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Updated registration",
               "registration",
-              registrationSchema,
+              registrationResponseSchema,
             ),
             400: errors[400](),
             401: errors[401](),
@@ -507,7 +522,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
           if (!registration) {
             return c.json({ message: "Регистрацията не е намерена" }, 404);
           }
-          return c.json({ registration });
+          return c.json({ registration: toRegistrationResponse(registration) });
         },
       )
 
@@ -564,7 +579,7 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             200: envelope(
               "Registrations",
               "registrations",
-              z.array(registrationSchema),
+              z.array(registrationResponseSchema),
             ),
             401: errors[401](),
             403: errors[403](),
@@ -576,7 +591,9 @@ export function registrationRoutes(dependencies: ServerDependencies) {
             { eventId: c.req.param("eventId") },
             { registrationRepository: dependencies.registrationRepository },
           );
-          return c.json({ registrations });
+          return c.json({
+            registrations: registrations.map(toRegistrationResponse),
+          });
         },
       )
 

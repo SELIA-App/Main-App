@@ -7,12 +7,15 @@ import type {
 } from "../../entities";
 
 export interface ScoringGateway {
-  /** The jury member's scoring context for one registration. */
-  getContext(registrationId: string): Promise<ScoringContextDto>;
+  /**
+   * The jury member's scoring context for one registration. `categoryId` is the
+   * category being scored; absent means the main category.
+   */
+  getContext(registrationId: string, categoryId?: string): Promise<ScoringContextDto>;
   /** Save per-criterion values as a draft. */
   submit(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** Mark the caller's scoring of this registration complete. */
-  finish(registrationId: string): Promise<void>;
+  finish(registrationId: string, categoryId?: string): Promise<void>;
   /** Correct the caller's own finished values; they stay finished. */
   correctMine(registrationId: string, scores: ScoreInput[]): Promise<void>;
   /** The selected event's window state and the caller's tabs. */
@@ -31,7 +34,7 @@ export interface ScoringGateway {
     since?: string,
   ): Promise<ScoringBoardChangesDto>;
   /** A juror marks a participant's work turned in. */
-  markTurnedIn(registrationId: string): Promise<void>;
+  markTurnedIn(registrationId: string, categoryId?: string): Promise<void>;
   /** An organizer corrects a juror's existing scores. */
   correctJurorScores(
     registrationId: string,

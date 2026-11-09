@@ -16,3 +16,4 @@ export * from "./system-gateway";
 export * from "./schedule-gateway";
 export * from "./team-gateway";
 export * from "./role-accounts-gateway";
+export * from "./participations-gateway";

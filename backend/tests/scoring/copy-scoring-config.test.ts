@@ -12,11 +12,13 @@ import type {
   EventScoringConfigRepository,
   Phase,
   PhaseRepository,
+  RegistrationRepository,
   Score,
   ScoreRepository,
   Subcategory,
   SubcategoryRepository,
 } from "../../src/core";
+import { fakeCategoryLabelRepository, labelRow, participationsUsing } from "../support/category-labels";
 
 const S = "event-source";
 const T = "event-target";
@@ -59,7 +61,7 @@ function fakeRepo<TRow extends { id: string; eventId: string | null }>(
   };
 }
 
-function setup(scores: Score[] = []) {
+function setup(scores: Score[] = [], labels = fakeCategoryLabelRepository([]), used: string[] = []) {
   // Each event owns its categories and grade groups, so the ids differ.
   const categories = [
     { id: "s-it", eventId: S, slug: "it", name: "ИТ" },
@@ -90,6 +92,8 @@ function setup(scores: Score[] = []) {
     categoryRepository: {
       listByEvent: async (eventId: string) => categories.filter((c) => c.eventId === eventId),
     } as unknown as CategoryRepository,
+    categoryLabelRepository: labels,
+    participationRepository: participationsUsing(used.map((id) => ({ categoryLabelId: id }))),
     subcategoryRepository: {
       listByCategory: async (categoryId: string) => groups.filter((g) => g.categoryId === categoryId),
     } as unknown as SubcategoryRepository,
@@ -99,6 +103,7 @@ function setup(scores: Score[] = []) {
     scoreRepository: {
       findOne: async () => scores[0] ?? null,
     } as unknown as ScoreRepository,
+    registrationRepository: { listByEvent: async () => [] } as unknown as RegistrationRepository,
   };
   return { deps, phaseRepo, criterionRepo, configRepo };
 }
@@ -109,7 +114,7 @@ describe("copyScoringConfigFn", () => {
 
     const result = await copyScoringConfigFn({ sourceEventId: S, targetEventId: T }, deps);
 
-    expect(result).toEqual({ phases: 2, criteria: 2, configs: 1, skippedCategories: ["Изкуство"] });
+    expect(result).toEqual({ phases: 2, criteria: 2, configs: 1, skippedCategories: ["Изкуство"], skippedRequirements: [] });
 
     // An existing phase with the same slug is reused and updated, not duplicated.
     const targetPhases = phaseRepo.rows.filter((r) => r.eventId === T);
@@ -136,5 +141,29 @@ describe("copyScoringConfigFn", () => {
       copyScoringConfigFn({ sourceEventId: S, targetEventId: T }, deps),
     ).rejects.toBeInstanceOf(ScoringSetupHasScoresError);
     expect(criterionRepo.rows.find((c) => c.id === "tc1")).toBeDefined();
+  });
+});
+
+describe("copyScoringConfigFn: labels", () => {
+  test("a matched category gets the source's labels by name; one in use is never deleted", async () => {
+    const labels = fakeCategoryLabelRepository([
+      labelRow("s-it", "Дизайн", { id: "s-design", sortOrder: 0 }),
+      labelRow("s-it", "Концепция", { id: "s-concept", sortOrder: 1 }),
+      labelRow("t-it", "Концепция", { id: "t-concept", sortOrder: 7 }),
+      labelRow("t-it", "Стар", { id: "t-old", sortOrder: 0 }),
+      labelRow("t-it", "Избран", { id: "t-used", sortOrder: 2 }),
+      // The category with no counterpart in the target is not copied anywhere.
+      labelRow("s-art", "Акварел", { id: "s-water" }),
+    ]);
+    const { deps } = setup([], labels, ["t-used"]);
+
+    await copyScoringConfigFn({ sourceEventId: S, targetEventId: T }, deps);
+
+    const target = await labels.listByCategory("t-it");
+    expect(target.map((l) => l.name)).toEqual(["Дизайн", "Концепция", "Избран"]);
+    // The label that was already there keeps its id, so the choices on it stay.
+    expect(target.find((l) => l.name === "Концепция")!.id).toBe("t-concept");
+    expect(target.some((l) => l.id === "t-old")).toBe(false);
+    expect(labels.rows.some((l) => l.name === "Акварел" && l.categoryId !== "s-art")).toBe(false);
   });
 });

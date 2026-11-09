@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
+import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
 import { paymentSchema } from "./registration";
 
 /**
@@ -14,14 +15,18 @@ export const liveChangesQuerySchema = z.object({
 });
 
 /**
- * One registration's work submission, and whether they came (the Registry).
- * `active` false: cancelled since.
+ * One registration's work submission, whether they came (the Registry) and
+ * whether they are marked „Няма да дойде“. `active` false: cancelled since.
  */
 export const turnInChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
+  /** The main participation's turn-in, as before. */
   turnedInAt: z.date().nullable(),
+  /** Every participation, the main one first, each turned in on its own. */
+  participations: z.array(turnInParticipationSchema),
   attended: z.boolean(),
+  willAttend: z.boolean(),
 });
 export type TurnInChange = z.infer<typeof turnInChangeSchema>;
 
@@ -31,12 +36,21 @@ export const turnInChangesSchema = z.object({
 });
 export type TurnInChanges = z.infer<typeof turnInChangesSchema>;
 
-/** One registration's certificate flags and whether they came (the Registry). */
+/** A participation's written mark, as the certificates page polls it (rank and laureate come with the list). */
+export const certificateChangeParticipationSchema = z.object({
+  id: z.uuid(),
+  isMain: z.boolean(),
+  categoryId: z.uuid().nullable(),
+  subcategoryId: z.uuid().nullable(),
+  certificateWritten: z.boolean(),
+});
+
+/** One registration's certificates, per participation, and whether they came (the Registry). */
 export const certificateChangeSchema = z.object({
   registrationId: z.uuid(),
   active: z.boolean(),
-  certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
+  /** Every participation, the main one first. */
+  participations: z.array(certificateChangeParticipationSchema),
   attended: z.boolean(),
 });
 export type CertificateChange = z.infer<typeof certificateChangeSchema>;
@@ -71,6 +85,7 @@ export const registryChangeSchema = z.object({
   payment: paymentSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
   incomplete: z.boolean(),
+  additionalCategories: z.array(additionalCategoryRefSchema),
 });
 export type RegistryChange = z.infer<typeof registryChangeSchema>;
 
@@ -80,6 +95,22 @@ export const registryChangesSchema = z.object({
   changes: z.array(registryChangeSchema),
 });
 export type RegistryChanges = z.infer<typeof registryChangesSchema>;
+
+/** One registration's categories, as the „Допълнителни категории“ screen shows them. */
+export const additionalCategoryChangeSchema = z.object({
+  registrationId: z.uuid(),
+  active: z.boolean(),
+  /** The main category. */
+  categoryId: z.uuid().nullable(),
+  additionalCategories: z.array(additionalCategoryRefSchema),
+});
+export type AdditionalCategoryChange = z.infer<typeof additionalCategoryChangeSchema>;
+
+export const additionalCategoryChangesSchema = z.object({
+  cursor: z.date(),
+  changes: z.array(additionalCategoryChangeSchema),
+});
+export type AdditionalCategoryChanges = z.infer<typeof additionalCategoryChangesSchema>;
 
 /**
  * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid

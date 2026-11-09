@@ -7,6 +7,7 @@ import {
   type Registration,
   type RegistrationRepository,
   type SubcategoryRepository,
+  mainParticipation,
 } from "../../core";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
@@ -167,8 +168,11 @@ export async function getEventStatisticsFn(
       gradeGroups: await subcategoryRepository.listByCategory(category.id),
     })),
   );
+  // Names of the categories the public may see; a hidden one has no name here.
   const categoryNames = new Map(
-    categories.map((category) => [category.id, category.name]),
+    categories
+      .filter((category) => !category.hiddenFromPublic)
+      .map((category) => [category.id, category.name]),
   );
 
   const roleCounts = new Map<ParticipationRole, number>(
@@ -190,25 +194,31 @@ export async function getEventStatisticsFn(
     }
   }
 
+  // A person counts once in a category, whether it is their main one or an
+  // additional one. Only students hold a main category in the count (as
+  // before); an additional category counts whoever takes part, of any role, and
+  // that never reaches `byRole` or `summary`, which count each person once.
   const categoryTotals = new Map<string, number>();
   const subcategoryCounts = new Map<string, number>();
   for (const registration of confirmed) {
-    if (
-      registration.participationRole === "student" &&
-      registration.categoryId
-    ) {
-      categoryTotals.set(
-        registration.categoryId,
-        (categoryTotals.get(registration.categoryId) ?? 0) + 1,
-      );
-      if (registration.subcategoryId) {
-        const key = `${registration.categoryId}:${registration.subcategoryId}`;
+    for (const participation of registration.participations) {
+      const { categoryId, subcategoryId } = participation;
+      if (!categoryId) continue;
+      if (participation.isMain && registration.participationRole !== "student") {
+        continue;
+      }
+      categoryTotals.set(categoryId, (categoryTotals.get(categoryId) ?? 0) + 1);
+      if (subcategoryId) {
+        const key = `${categoryId}:${subcategoryId}`;
         subcategoryCounts.set(key, (subcategoryCounts.get(key) ?? 0) + 1);
       }
     }
   }
 
-  const categoryStatistics = categoryConfigurations.map(
+  // A category hidden from public data is left out entirely, divisions included.
+  const categoryStatistics = categoryConfigurations
+    .filter(({ category }) => !category.hiddenFromPublic)
+    .map(
     ({ category, gradeGroups }): EventCategoryStatistics => ({
       name: category.name,
       total: categoryTotals.get(category.id) ?? 0,
@@ -235,7 +245,11 @@ export async function getEventStatisticsFn(
         familyName: participant?.familyName ?? null,
         settlement: registration.settlement,
         grade: registration.grade,
-        category: getCategoryName(registration, categoryNames),
+        category: getCategoryName(
+          registration.participationRole,
+          mainParticipation(registration).categoryId,
+          categoryNames,
+        ),
         isConfirmed: registration.status === "confirmed",
       };
     },
@@ -280,24 +294,14 @@ export async function getEventStatisticsFn(
 }
 
 function getCategoryName(
-  registration: {
-    participationRole:
-      | "student"
-      | "teacher"
-      | "director"
-      | "parent"
-      | "chaperone"
-      | "driver";
-    categoryId: string | null;
-  },
+  participationRole: Registration["participationRole"],
+  categoryId: string | null,
   categoryNames: Map<string, string>,
 ): string | null {
   const roleName =
-    registration.participationRole === "driver"
-      ? "chaperone"
-      : registration.participationRole;
+    participationRole === "driver" ? "chaperone" : participationRole;
   if (roleName === "student") {
-    return categoryNames.get(registration.categoryId ?? "") ?? null;
+    return categoryNames.get(categoryId ?? "") ?? null;
   }
   switch (roleName) {
     case "teacher":

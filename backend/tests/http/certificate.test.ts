@@ -1,33 +1,49 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import type { ServerDependencies } from "../../src/bootstrap/create-server-dependencies";
-import type { Registration } from "../../src/core";
+import { isDomainError, type Registration } from "../../src/core";
 import { certificateRoutes } from "../../src/http/routes/certificate-routes";
 import type { AppEnv } from "../../src/http/types";
+import { additionalParticipationOf, withMainParticipation } from "../support/participations";
 
 const REGISTRATION_ID = "22222222-2222-4222-8222-222222222222";
+const CATEGORY_ID = "44444444-4444-4444-8444-444444444444";
+const OTHER_CATEGORY_ID = "55555555-5555-4555-8555-555555555555";
 
 const registration = {
-  id: REGISTRATION_ID,
-  status: "confirmed",
-  certificateWritten: false,
-  handwrittenCertificate: false,
-} as Registration;
+  ...withMainParticipation({
+    id: REGISTRATION_ID,
+    status: "confirmed",
+  }),
+} as unknown as Registration;
+registration.participations.push(
+  additionalParticipationOf(REGISTRATION_ID, "extra-1", CATEGORY_ID),
+);
 
 function createTestApp(scopes: string[], status = "confirmed") {
-  const updates: Record<string, unknown>[] = [];
+  /** Writes of a participation's certificate flag, with the participation id. */
+  const updates: { id: string; fields: Record<string, unknown> }[] = [];
   const dependencies = {
     registrationRepository: {
       get: async (id: string) =>
         id === REGISTRATION_ID ? { ...registration, status } : null,
-      update: async (_id: string, input: Record<string, unknown>) => {
-        updates.push(input);
-        return { ...registration, ...input };
+    },
+    participationRepository: {
+      update: async (id: string, fields: Record<string, unknown>) => {
+        updates.push({ id, fields });
+        return null;
       },
+    },
+    unitOfWork: {
+      run: (work: (scope: unknown) => Promise<unknown>) => work(dependencies),
     },
   } as unknown as ServerDependencies;
 
-  const app = new Hono<AppEnv>();
+  const app = new Hono<AppEnv>().onError((error, c) =>
+    isDomainError(error)
+      ? c.json({ message: error.message }, error.status)
+      : c.json({ message: String(error) }, 500),
+  );
   app.use("*", async (c, next) => {
     c.set("principal", { type: "user", subject: "staff-1", scopes });
     return next();
@@ -44,13 +60,31 @@ const patch = (app: Hono<AppEnv>, body: unknown, id = REGISTRATION_ID) =>
   });
 
 describe("certificate route", () => {
-  test("scoring:certificates and scoring:admin set the flags", async () => {
+  test("scoring:certificates and scoring:admin mark the main participation without a category", async () => {
     for (const scope of ["scoring:certificates", "scoring:admin"]) {
       const { app, updates } = createTestApp([scope]);
       const response = await patch(app, { certificateWritten: true });
       expect(response.status).toBe(200);
-      expect(updates).toEqual([{ certificateWritten: true }]);
+      expect(updates).toEqual([
+        { id: `${REGISTRATION_ID}-main`, fields: { certificateWritten: true } },
+      ]);
     }
+  });
+
+  test("a category marks the participation in it, and only that one", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"]);
+    const response = await patch(app, { certificateWritten: true, categoryId: CATEGORY_ID });
+    expect(response.status).toBe(200);
+    expect(updates).toEqual([{ id: "extra-1", fields: { certificateWritten: true } }]);
+    const body = (await response.json()) as { registration: Record<string, unknown> };
+    expect(body.registration).not.toHaveProperty("handwrittenCertificate");
+  });
+
+  test("a category the person is not in is a 409 and writes nothing", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"]);
+    const response = await patch(app, { certificateWritten: true, categoryId: OTHER_CATEGORY_ID });
+    expect(response.status).toBe(409);
+    expect(updates).toHaveLength(0);
   });
 
   test("other permissions are refused", async () => {
@@ -61,14 +95,21 @@ describe("certificate route", () => {
     }
   });
 
-  test("an empty body and an unknown registration fail", async () => {
+  test("a cancelled registration is refused", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"], "cancelled_by_admin");
+    expect((await patch(app, { certificateWritten: true })).status).toBe(409);
+    expect(updates).toHaveLength(0);
+  });
+
+  test("an empty body, the removed handwritten flag and an unknown registration fail", async () => {
     const { app } = createTestApp(["scoring:certificates"]);
     expect((await patch(app, {})).status).toBe(400);
+    expect((await patch(app, { handwrittenCertificate: true })).status).toBe(400);
     expect(
       (
         await patch(
           app,
-          { handwrittenCertificate: true },
+          { certificateWritten: true },
           "33333333-3333-4333-8333-333333333333",
         )
       ).status,

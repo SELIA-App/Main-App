@@ -89,6 +89,13 @@ function buildTestApp() {
     eventTypeId: null,
     name: "Algorithms",
     slug: "algorithms",
+    isGroup: false,
+    maxGroupSize: null,
+    groupFormingDeadline: null,
+    additionalOnly: false,
+    hiddenFromPublic: false,
+    allowedRoles: null,
+    requiresCategoryId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -155,6 +162,10 @@ function buildTestApp() {
     },
     criterionRepository: {
       getAll: async () => [],
+    },
+    categoryLabelRepository: {
+      listByCategory: async () => [],
+      listByCategories: async () => [],
     },
     schoolRepository: {
       searchSchools: async () => [mockSchool],

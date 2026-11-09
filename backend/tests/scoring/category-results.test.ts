@@ -5,6 +5,7 @@ import {
   SubcategoryNotFoundError,
 } from "../../src/app/scoring/getCategoryResultsFn";
 import { ScoringAccessError } from "../../src/app/scoring/juryScoringFns";
+import { withMainParticipation } from "../support/participations";
 import type {
   CategoryRepository,
   Criterion,
@@ -30,6 +31,7 @@ const reg = (
   categoryId: string,
   subcategoryId: string | null,
   turnedInAt: Date | null = new Date("2026-01-01T00:00:00Z"),
+  status = "confirmed",
 ) =>
   ({
     id,
@@ -37,6 +39,7 @@ const reg = (
     categoryId,
     subcategoryId,
     turnedInAt,
+    status,
   }) as unknown as Registration;
 
 const crit = (
@@ -81,6 +84,11 @@ function makeDeps(opts: {
   phases?: Phase[];
   topN?: number | null;
   assignments?: Pick<JuryAssignment, "categoryId" | "subcategoryId" | "jurySubject">[];
+  /** The category is scored by Participant group. */
+  isGroup?: boolean;
+  groups?: { id: string; name: string }[];
+  /** Registrations marked „Няма да дойде“. */
+  notComing?: string[];
 }) {
   return {
     juryAssignmentRepository: {
@@ -88,11 +96,21 @@ function makeDeps(opts: {
         (opts.assignments ?? []).filter((a) => a.jurySubject === jurySubject),
     } as unknown as JuryAssignmentRepository,
     registrationRepository: {
-      listByEvent: async () => opts.registrations,
+      listByEvent: async () => opts.registrations.map(withMainParticipation),
     } as unknown as RegistrationRepository,
     categoryRepository: {
-      get: async () => null,
+      get: async () => (opts.isGroup ? { isGroup: true } : null),
     } as unknown as CategoryRepository,
+    participantGroupRepository: {
+      listByEventCategory: async () => opts.groups ?? [],
+    } as never,
+    participantLogisticsRepository: {
+      listByEvent: async () =>
+        (opts.notComing ?? []).map((registrationId) => ({
+          registrationId,
+          willAttend: false,
+        })),
+    } as never,
     criterionRepository: {
       listByEventCategory: async () => opts.criteria,
     } as unknown as CriterionRepository,
@@ -201,6 +219,60 @@ describe("category results", () => {
     expect(registrations.map((r) => r.id)).toEqual(["turned-in"]);
   });
 
+  test("a cancelled or substituted registration that turned in is not ranked", async () => {
+    const deps = makeDeps({
+      registrations: [
+        reg("active", "cat", null),
+        reg("cancelled", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_admin"),
+        reg("left", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_participant"),
+      ],
+      criteria: [crit("cc1", null)],
+      scores: [
+        score("active", "cc1", "j1", 5),
+        score("cancelled", "cc1", "j1", 10),
+        score("left", "cc1", "j1", 9),
+      ],
+    });
+
+    const { results, registrations } = await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat" },
+      deps,
+    );
+
+    expect(results.participants.map((p) => p.registrationId)).toEqual(["active"]);
+    expect(registrations.map((r) => r.id)).toEqual(["active"]);
+  });
+
+  test("a cancelled registration is not counted for Top-N", async () => {
+    const phases = [
+      { id: "p1", order: 1, topNOnly: false },
+      { id: "p2", order: 2, topNOnly: true },
+    ] as unknown as Phase[];
+    const deps = makeDeps({
+      registrations: [
+        reg("r1", "cat", null),
+        reg("gone", "cat", null, new Date("2026-01-01T00:00:00Z"), "cancelled_by_admin"),
+        reg("r2", "cat", null),
+      ],
+      criteria: [crit("base", null, "p1"), crit("final", null, "p2")],
+      scores: [
+        score("gone", "base", "j1", 10),
+        score("r1", "base", "j1", 9),
+        score("r2", "base", "j1", 8),
+      ],
+      currentPhaseId: "p2",
+      phases,
+      topN: 2,
+    });
+
+    const { results } = await getCategoryResultsFn(
+      { eventId: "e1", categoryId: "cat" },
+      deps,
+    );
+
+    expect(results.topNRegistrationIds).toEqual(["r1", "r2"]);
+  });
+
   test("freezes Top-N membership before the current Top-N phase", async () => {
     const phases = [
       { id: "p1", order: 1, topNOnly: false },
@@ -243,6 +315,46 @@ describe("category results", () => {
         (participant) => participant.registrationId === "r3",
       )?.rank,
     ).toBeNull();
+  });
+
+  test("a Top-N set for the whole category advances each division on its own", async () => {
+    const deps = {
+      ...makeDeps({
+        registrations: [
+          reg("r1", "cat", "sub-a"),
+          reg("r2", "cat", "sub-a"),
+          reg("r3", "cat", "sub-b"),
+          reg("r4", "cat", "sub-b"),
+        ],
+        criteria: [crit("base", null, "p1"), crit("final", null, "p2")],
+        scores: [
+          score("r1", "base", "j1", 10),
+          score("r2", "base", "j1", 9),
+          score("r3", "base", "j1", 5),
+          score("r4", "base", "j1", 4),
+        ],
+        currentPhaseId: "p2",
+        phases: [
+          { id: "p1", order: 1, topNOnly: false },
+          { id: "p2", order: 2, topNOnly: true },
+        ] as unknown as Phase[],
+        subcategories: {
+          "sub-a": { id: "sub-a", categoryId: "cat" },
+          "sub-b": { id: "sub-b", categoryId: "cat" },
+        } as never,
+      }),
+      eventScoringConfigRepository: {
+        findScope: async (_event: string, _category: string, subcategory: string | null) =>
+          subcategory ? null : { maxExaminers: 1, topN: 1 },
+      } as unknown as EventScoringConfigRepository,
+    };
+
+    const topOf = async (subcategoryId: string) =>
+      (await getSubcategoryResultsFn({ eventId: "e1", subcategoryId }, deps)).results
+        .topNRegistrationIds;
+
+    expect(await topOf("sub-a")).toEqual(["r1"]);
+    expect(await topOf("sub-b")).toEqual(["r3"]);
   });
 
   test("a juror reads only categories they have an assignment in", async () => {

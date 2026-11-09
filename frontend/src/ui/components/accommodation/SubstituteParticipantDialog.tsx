@@ -213,6 +213,7 @@ export function SubstituteParticipantDialog({
     const completion = completionInput(draft, {
       profile: chosen?.profile ?? {},
       organised,
+      categories: categories.data ?? [],
     });
     if ("error" in completion) return completion.error;
     return {

@@ -4,6 +4,7 @@ import type {
   RegistrationCompletionViewDto,
 } from "@/core/entities/accommodation";
 import type { Diet, GuardianType, TshirtGender, TshirtSize } from "@/core/entities";
+import { labelMissingMessage, labelToSend } from "@/ui/lib/categoryLabels";
 import {
   normalizePhoneNumber,
   validateBirthdateAndAge,
@@ -18,6 +19,8 @@ export interface CompletionDraft {
   birthdate: string;
   gender: "" | "male" | "female";
   categoryId: string;
+  /** Chosen when the category has labels, empty otherwise. */
+  categoryLabelId: string;
   grade: string;
   tshirtSize: "" | TshirtSize;
   tshirtGender: "" | TshirtGender;
@@ -41,6 +44,7 @@ export function completionDraft(
     birthdate: "",
     gender: "",
     categoryId: registration.categoryId ?? "",
+    categoryLabelId: registration.categoryLabelId ?? "",
     grade: registration.grade ? String(registration.grade) : "",
     tshirtSize: registration.tshirtSize ?? "",
     tshirtGender: registration.tshirtGender ?? profile.gender ?? "",
@@ -62,9 +66,15 @@ const clean = (value: string) => value.trim().replace(/[\s ]+/g, " ");
  */
 export function completionInput(
   draft: CompletionDraft,
-  context: { profile: Partial<CompletionProfileDto>; organised: boolean },
+  context: {
+    profile: Partial<CompletionProfileDto>;
+    organised: boolean;
+    /** The event's categories, for the label the chosen one asks for. */
+    categories?: { id: string; labels?: readonly { id: string; name: string }[] }[];
+  },
 ): { input: RegistrationCompletionInput } | { error: string } {
   const { profile } = context;
+  const categories = context.categories ?? [];
   const birthdate = profile.birthdate || draft.birthdate;
   const companion = withCompanion(draft.guardianType);
   const error =
@@ -75,6 +85,7 @@ export function completionInput(
     (!profile.gender && !draft.gender ? "Изберете пол" : null) ??
     (draft.grade ? null : "Изберете клас") ??
     (draft.categoryId ? null : "Изберете категория") ??
+    labelMissingMessage(categories, draft.categoryId, draft.categoryLabelId) ??
     (draft.tshirtSize && draft.tshirtGender ? null : "Изберете размер и кройка на тениската") ??
     (context.organised && !draft.diet ? "Изберете хранителен режим" : null) ??
     validateParentName(draft.parentName) ??
@@ -88,6 +99,7 @@ export function completionInput(
       ...(profile.birthdate ? {} : { birthdate: draft.birthdate }),
       ...(profile.gender ? {} : { gender: draft.gender as "male" | "female" }),
       categoryId: draft.categoryId,
+      categoryLabelId: labelToSend(categories, draft.categoryId, draft.categoryLabelId),
       grade: Number(draft.grade),
       tshirtSize: draft.tshirtSize as TshirtSize,
       tshirtGender: draft.tshirtGender as TshirtGender,

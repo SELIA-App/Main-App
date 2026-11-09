@@ -3,7 +3,7 @@ import { ApiError, type ApiClient, unwrap } from "../apiClient";
 import {
   fetchParticipantList,
   toEventParticipant,
-  toTurnInParticipant,
+  toTurnInParticipants,
 } from "./participant-list";
 
 export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
@@ -27,14 +27,14 @@ export function createRegistrationGateway(api: ApiClient): RegistrationGateway {
     },
     async listTurnIns(eventId) {
       const { participants } = await fetchParticipantList(api, eventId);
-      return participants.map(toTurnInParticipant);
+      return participants.flatMap(toTurnInParticipants);
     },
-    async setTurnedIn(id, turnedIn) {
+    async setTurnedIn(id, turnedIn, categoryId) {
       return (
         await unwrap(
           api.registrations[":id"]["turn-in"].$patch({
             param: { id },
-            json: { turnedIn },
+            json: categoryId ? { turnedIn, categoryId } : { turnedIn },
           }),
         )
       ).registration;

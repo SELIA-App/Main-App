@@ -7,9 +7,11 @@ import {
   type PaymentInfo,
   type RegistrationForm,
   type SchoolCityDto,
+  type CategoryDto,
   type SubcategoryDto,
   type TransportOptionGroupDto
 } from '@/core/entities';
+import { labelToSend } from '@/ui/lib/categoryLabels';
 import { useAuth } from '../hooks/useAuth';
 import { PageHeader } from '../components/admin/PageHeader';
 import { RegistrationLayout } from '../components/RegistrationLayout';
@@ -195,6 +197,7 @@ function buildPayload(
   { me, chaperone, accommodation, transport, payment }: RegistrationFormValue,
   cities: SchoolCityDto[],
   subcategories: SubcategoryDto[],
+  categories: CategoryDto[],
   transportOptions: TransportOptionGroupDto[] = []
 ): RegistrationForm {
   const isDriver = me.role === 'driver';
@@ -214,6 +217,7 @@ function buildPayload(
     payload.categoryId = me.category;
     payload.grade = Number(me.grade!);
     payload.subcategoryId = resolveSubcategory(payload.grade, subcategories)?.id;
+    payload.categoryLabelId = labelToSend(categories, me.category, me.categoryLabel);
   }
 
   payload.schoolId = me.school;
@@ -363,7 +367,9 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
     const previousCategoryId = previousCategoryRef.current;
 
     if (categoryId !== previousCategoryId) {
-      form.clearErrors('me.grade');
+      // A label belongs to one category: changing it clears the choice.
+      form.setValue('me.categoryLabel', undefined, { shouldDirty: true, shouldTouch: false });
+      form.clearErrors(['me.grade', 'me.categoryLabel']);
       const gradeValue = form.getValues('me.grade');
       const grade = Number(gradeValue);
 
@@ -558,6 +564,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
         value,
         cities.data ?? [],
         subcategories.data ?? [],
+        categories.data ?? [],
         transportOptions.data ?? []
       );
 

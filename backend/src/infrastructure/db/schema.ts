@@ -188,6 +188,23 @@ export const categories = pgTable(
     }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    // Scored by Participant group (ADR 0013); individual by default.
+    isGroup: boolean("is_group").notNull().default(false),
+    maxGroupSize: integer("max_group_size"),
+    // Until when groups can be formed and changed; after it the scoring admin only.
+    groupFormingDeadline: timestamp("group_forming_deadline", { withTimezone: true }),
+    // Multi-category support (schema only for now, no entity or API exposure):
+    // taken only as an additional category, never as the main one.
+    additionalOnly: boolean("additional_only").notNull().default(false),
+    // Not offered on the public registration form.
+    hiddenFromPublic: boolean("hidden_from_public").notNull().default(false),
+    // Roles allowed to take part; NULL means no restriction.
+    allowedRoles: participationRole("allowed_roles").array(),
+    // A participation here needs one in this category first.
+    requiresCategoryId: uuid("requires_category_id").references(
+      (): AnyPgColumn => categories.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -302,9 +319,15 @@ export const registrations = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     participationRole: participationRole("participation_role").notNull(),
+    /**
+     * @deprecated Moved to `participations` (main row). Never written and never
+     * exposed on the entity; kept only until the separately approved drop
+     * migration.
+     */
     categoryId: uuid("category_id").references(() => categories.id, {
       onDelete: "set null",
     }),
+    /** @deprecated Moved to `participations`; see `categoryId`. */
     subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
       onDelete: "set null",
     }),
@@ -313,7 +336,7 @@ export const registrations = pgTable(
     schoolId: uuid("school_id").references(() => schools.id, {
       onDelete: "set null",
     }),
-    /** Team/group membership (e.g. an IT project team), for group scoring. */
+    /** @deprecated Moved to `participations`; see `categoryId`. */
     participantGroupId: uuid("participant_group_id").references(
       () => participantGroups.id,
       { onDelete: "set null" },
@@ -340,12 +363,13 @@ export const registrations = pgTable(
       jsonb("payment").$type<
         Partial<Record<"all" | "transport" | "accommodation", PaymentInfo>>
       >(),
-    /** Staff marked the participant's certificate as written. */
+    /** @deprecated Moved to `participations`; see `categoryId`. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
-    /** The certificate must be written by hand (not printed). */
+    /** @deprecated No longer read or written (every certificate is handwritten); dropped by a later migration. */
     handwrittenCertificate: boolean("handwritten_certificate")
       .notNull()
       .default(false),
+    /** @deprecated Moved to `participations`; see `categoryId`. */
     turnedInAt: timestamp("turned_in_at", { withTimezone: true }),
     status: registrationStatus("status").notNull().default("confirmed"),
     cancellationReason: text("cancellation_reason"),
@@ -590,6 +614,93 @@ export const participantGroups = pgTable(
       table.eventId,
       table.categoryId,
     ),
+  ],
+);
+
+/**
+ * A category's labels („Етикет“): the choices a participant makes at
+ * registration (game-dev: design or concept). Only help the jury form groups.
+ */
+export const categoryLabels = pgTable(
+  "category_labels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("category_labels_category_name_unique").on(
+      table.categoryId,
+      table.name,
+    ),
+  ],
+);
+
+/**
+ * One registration's taking part in one category. Every registration has exactly
+ * one main participation (`isMain`, possibly without a category: a non-student,
+ * or a substitute before completion). Scoring state that belongs to the work
+ * (turn-in, group, certificate) lives here, not on the registration.
+ */
+export const participations = pgTable(
+  "participations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    registrationId: uuid("registration_id")
+      .notNull()
+      .references(() => registrations.id, { onDelete: "cascade" }),
+    isMain: boolean("is_main").notNull(),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    subcategoryId: uuid("subcategory_id").references(() => subcategories.id, {
+      onDelete: "set null",
+    }),
+    /** Scoring team the participation belongs to (e.g. an IT project team). */
+    participantGroupId: uuid("participant_group_id").references(
+      () => participantGroups.id,
+      { onDelete: "set null" },
+    ),
+    categoryLabelId: uuid("category_label_id").references(
+      () => categoryLabels.id,
+      { onDelete: "set null" },
+    ),
+    /** When staff confirmed that the participant submitted their work. */
+    turnedInAt: timestamp("turned_in_at", { withTimezone: true }),
+    /** Who recorded the turn-in (Logto subject). */
+    turnedInBySubject: text("turned_in_by_subject"),
+    /** Staff marked the participant's certificate as written. */
+    certificateWritten: boolean("certificate_written").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("participations_registration_main_unique")
+      .on(table.registrationId)
+      .where(sql`${table.isMain}`),
+    uniqueIndex("participations_registration_category_unique").on(
+      table.registrationId,
+      table.categoryId,
+    ),
+    check(
+      "participations_main_or_category",
+      sql`${table.isMain} or ${table.categoryId} is not null`,
+    ),
+    index("participations_category_idx").on(table.categoryId),
+    index("participations_group_idx").on(table.participantGroupId),
   ],
 );
 

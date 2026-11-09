@@ -66,6 +66,23 @@ test("'mine only' hides what I finished and what is already full", () => {
   );
 });
 
+test("„Няма да дойде“ goes last in either order and out of the work-to-do filters", () => {
+  const rows = [
+    row("1", 0, { willAttend: false, turnedIn: false }),
+    row("2", 9, { turnedIn: true }),
+    row("3", 4, { turnedIn: true }),
+  ];
+  const codes = (options) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, sort: "code", direction: "asc", ...options }).map(
+      (r) => r.code,
+    );
+  assert.deepEqual(codes({}), ["2", "3", "1"]);
+  assert.deepEqual(codes({ direction: "desc" }), ["3", "2", "1"]);
+  assert.deepEqual(codes({ sort: "total", direction: "asc" }), ["3", "2", "1"]);
+  assert.deepEqual(codes({ mineOnly: true }), ["2", "3"]);
+  assert.deepEqual(codes({ submission: "not_turned_in" }), []);
+});
+
 test("'duplicates only' keeps the participants sharing a total", () => {
   const rows = [row("1", 10), row("2", 10), row("3", 7), row("4", 0), row("5", 0)];
   assert.deepEqual(
@@ -167,4 +184,22 @@ test("an invalid points value says why; the value itself is left as typed", () =
   assert.equal(formatPoints(7), "7,0");
   assert.equal(formatPoints(7.25), "7,3");
   assert.equal(formatPoints(null), "—");
+});
+
+test("the label filter narrows the rows; a group passes when any member has the label", () => {
+  const rows = [
+    row("1", 5, { categoryLabelName: "Дизайн" }),
+    row("2", 4, { categoryLabelName: "Концепция" }),
+    row("3", 3, { categoryLabelName: null }),
+    row("4", 2, {
+      group: { id: "g", name: "Ракета", members: [{ categoryLabelName: "Концепция" }, { categoryLabelName: null }] },
+    }),
+  ];
+  const codes = (label) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, label, sort: "code", direction: "asc" }).map((r) => r.code);
+  assert.deepEqual(codes(undefined), ["1", "2", "3", "4"]);
+  assert.deepEqual(codes("__all__"), ["1", "2", "3", "4"]);
+  assert.deepEqual(codes("Дизайн"), ["1"]);
+  assert.deepEqual(codes("Концепция"), ["2", "4"]);
+  assert.deepEqual(codes("__none__"), ["3", "4"]);
 });

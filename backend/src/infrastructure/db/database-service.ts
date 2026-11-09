@@ -39,19 +39,26 @@ type Executor = Database | Transaction;
 const SERIALIZABLE_MAX_ATTEMPTS = 3;
 
 /**
- * Recognizes a Postgres error by SQLSTATE code without coupling to a driver
- * type (postgres.js surfaces `code` on the thrown error).
+ * The driver's error behind a failed query: drizzle wraps it, keeping it as
+ * `cause`; a failure at COMMIT comes from postgres.js unwrapped.
  */
+function driverError(error: unknown): { code?: unknown; constraint_name?: unknown } | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const direct = error as { code?: unknown; cause?: unknown };
+  if (typeof direct.code === "string") return direct;
+  return direct.cause && typeof direct.cause === "object"
+    ? (direct.cause as { code?: unknown; constraint_name?: unknown })
+    : undefined;
+}
+
+/** A Postgres error's SQLSTATE code, without coupling to a driver type. */
 function pgErrorCode(error: unknown): string | undefined {
-  if (error && typeof error === "object" && "code" in error) {
-    const code = (error as { code?: unknown }).code;
-    if (typeof code === "string") return code;
-  }
-  return undefined;
+  const code = driverError(error)?.code;
+  return typeof code === "string" ? code : undefined;
 }
 
 /** 40001 = serialization_failure, 40P01 = deadlock_detected — both retryable. */
-function isSerializationFailure(error: unknown): boolean {
+export function isSerializationFailure(error: unknown): boolean {
   const code = pgErrorCode(error);
   return code === "40001" || code === "40P01";
 }
@@ -61,12 +68,9 @@ function isSerializationFailure(error: unknown): boolean {
  * {@link UniqueConstraintError} so inner layers can react without knowing pg
  * codes. Any other error passes through unchanged.
  */
-function translateWriteError(error: unknown): unknown {
+export function translateWriteError(error: unknown): unknown {
   if (pgErrorCode(error) === "23505") {
-    const constraint =
-      error && typeof error === "object" && "constraint_name" in error
-        ? (error as { constraint_name?: unknown }).constraint_name
-        : undefined;
+    const constraint = driverError(error)?.constraint_name;
     return new UniqueConstraintError(
       typeof constraint === "string" ? constraint : undefined,
     );
@@ -90,6 +94,8 @@ const TABLES: Record<string, PgTable> = {
   event_scoring_configs: schema.eventScoringConfigs,
   jury_assignments: schema.juryAssignments,
   participant_groups: schema.participantGroups,
+  participations: schema.participations,
+  category_labels: schema.categoryLabels,
   // Accommodation & logistics
   hotels: schema.hotels,
   event_hotels: schema.eventHotels,

@@ -34,6 +34,8 @@ export type RegistrationUpdate = Omit<
   tshirtGender?: RegistrationDto["tshirtGender"];
   transportationType?: RegistrationDto["transportationType"];
   accommodationType?: RegistrationDto["accommodationType"];
+  /** Additional participations to drop together with a main category change. */
+  removeParticipationIds?: string[];
 };
 
 export type RegistrationStatusUpdate = Exclude<
@@ -41,10 +43,14 @@ export type RegistrationStatusUpdate = Exclude<
   "cancelled_by_participant" | "cancelled_by_admin"
 >;
 
-/** The two certificate flags, set through their own endpoint. */
-export type CertificateUpdate =
-  | { certificateWritten: boolean }
-  | { handwrittenCertificate: boolean };
+/**
+ * The written mark of one participation, set through its own endpoint: the one
+ * in `categoryId`, or the main participation when it is absent.
+ */
+export interface CertificateUpdate {
+  certificateWritten: boolean;
+  categoryId?: string;
+}
 
 export type AdminParticipantProfileUpdate = {
   givenName?: string;
@@ -96,9 +102,10 @@ export interface RegistrationGateway {
   ): Promise<ParticipantListDto>;
   /** The list in the former admin shape, cancelled rows included (`events:admin`). */
   listParticipants(eventId: string): Promise<EventParticipant[]>;
-  /** The list in the former turn-in roster shape. */
+  /** The turn-in roster: one line per participation. */
   listTurnIns(eventId: string): Promise<TurnInParticipantDto[]>;
-  setTurnedIn(id: string, turnedIn: boolean): Promise<RegistrationDto>;
+  /** `categoryId` picks which of the person's participations; absent means the main one. */
+  setTurnedIn(id: string, turnedIn: boolean, categoryId?: string): Promise<RegistrationDto>;
   /** `GET /events/:eventId/turn-ins/changes?since=`: only the changed rows. */
   turnInChanges(eventId: string, since?: string): Promise<LiveChangesDto<TurnInChangeDto>>;
   setCertificate(id: string, input: CertificateUpdate): Promise<RegistrationDto>;

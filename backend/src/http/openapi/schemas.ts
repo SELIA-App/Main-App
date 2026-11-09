@@ -8,7 +8,7 @@ import {
   singlePersonNameSchema,
   participantGroupSchema,
   participationRoleSchema,
-  registrationSchema,
+  registrationResponseSchema,
   registrationCompletionSchema,
   registrationStatusSchema,
   substitutionNewcomerSchema,
@@ -211,9 +211,11 @@ const scoringBoardParticipantSchema = z.object({
   firstName: z.string().nullable(),
   subcategoryId: z.string().nullable(),
   subcategoryName: z.string().nullable(),
+  categoryLabelName: z.string().nullable(),
   turnedIn: z.boolean(),
   turnedInAt: z.iso.datetime().nullable(),
   attended: z.boolean(),
+  willAttend: z.boolean(),
   pointStep: z.number(),
   criterionIds: z.array(z.string()),
   myScores: z.record(z.string(), z.number()).nullable(),
@@ -236,11 +238,30 @@ const scoringBoardParticipantSchema = z.object({
       }),
     )
     .nullable(),
+  group: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      members: z.array(
+        z.object({
+          registrationId: z.string(),
+          code: z.string(),
+          firstName: z.string().nullable(),
+          subcategoryName: z.string().nullable(),
+          categoryLabelName: z.string().nullable(),
+          attended: z.boolean(),
+          willAttend: z.boolean(),
+        }),
+      ),
+    })
+    .nullable(),
+  scoringBlocked: z.enum(["no_group", "member_not_coming"]).nullable(),
 });
 
 /** `ScoringBoard` — src/app/scoring/scoringBoardFns.ts */
 export const scoringBoardSchema = z.object({
   scope: scoringBoardScopeSchema.extend({ eventId: z.string() }),
+  isGroup: z.boolean(),
   isAdmin: z.boolean(),
   seesAll: z.boolean(),
   window: z.enum(["active", "not_started", "ended"]),
@@ -347,6 +368,15 @@ export const scopeResultsSchema = z.object({
   criteria: z.array(z.record(z.string(), z.unknown())),
   results: categoryResultsSchema,
   registrations: z.array(z.object({ id: z.string(), code: z.string() })),
+  groups: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      registrationIds: z.array(z.string()),
+      /** A member is marked „Няма да дойде“: no place, shown under „Чакат оправяне“. */
+      awaitingFix: z.boolean(),
+    }),
+  ),
 });
 
 /** Result of `ingestExternalScoresFn` — src/app/scoring/ingestExternalScoresFn.ts */
@@ -372,7 +402,7 @@ export const travelGroupWithMembersSchema = z.object({
     ownerRegistrationId: z.string().nullable(),
     name: z.string(),
   }),
-  members: z.array(registrationSchema),
+  members: z.array(registrationResponseSchema),
 });
 
 /** `HotelGroupsView` — src/app/accommodation/travelGroupFns.ts */
@@ -384,7 +414,7 @@ export const hotelGroupsViewSchema = z.object({
   groups: z.array(
     z.object({
       group: z.record(z.string(), z.unknown()),
-      members: z.array(registrationSchema),
+      members: z.array(registrationResponseSchema),
       placement: z.record(z.string(), z.unknown()),
     }),
   ),
@@ -410,7 +440,7 @@ export const hotelGroupsViewSchema = z.object({
 
 /** `OperationalParticipant` — src/app/accommodation/viewFns.ts */
 export const operationalParticipantSchema = z.object({
-  registration: registrationSchema,
+  registration: registrationResponseSchema,
   participant: participantProfileSchema.nullable(),
   guardian: z
     .object({
@@ -518,6 +548,7 @@ export const copyScoringConfigResultSchema = z.object({
   criteria: z.number().int().nonnegative(),
   configs: z.number().int().nonnegative(),
   skippedCategories: z.array(z.string()),
+  skippedRequirements: z.array(z.string()),
 });
 
 /** `CopyEventHotelsResult` — src/app/accommodation/copyEventHotelsFn.ts */
@@ -597,3 +628,27 @@ export const substituteParticipantResponseSchema = z.object({
 export type SubstituteParticipantResponse = z.infer<
   typeof substituteParticipantResponseSchema
 >;
+
+/**
+ * The 409 body of `PATCH /registrations/:id` when a main-category change
+ * leaves additional participations without a category they require —
+ * `MainCategoryChangeIssues`, src/app/participation/mainCategoryChange.ts
+ */
+export const mainCategoryChangeConflictSchema = z.object({
+  message: z.string(),
+  issues: z.object({
+    code: z.literal("main_category_change_affects_participations"),
+    affectedParticipationIds: z.array(z.uuid()),
+    participations: z.array(
+      z.object({
+        id: z.uuid(),
+        isMain: z.boolean(),
+        categoryId: z.uuid().nullable(),
+        categoryName: z.string().nullable(),
+        subcategoryId: z.uuid().nullable(),
+        turnedInAt: z.date().nullable(),
+        affected: z.boolean(),
+      }),
+    ),
+  }),
+});

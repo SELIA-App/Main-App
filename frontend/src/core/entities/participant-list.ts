@@ -27,6 +27,34 @@ export type FieldGroup =
   | "turnIn"
   | "admin";
 
+/** One participation as the turn-in desk sees it (`turnInParticipationSchema`). */
+export interface TurnInParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  participantGroup: { id: string; name: string } | null;
+  /** The participation's label in this category; helps form groups, not a ranking field. */
+  categoryLabelName: string | null;
+  turnedInAt: string | null;
+}
+
+/**
+ * One certificate line: a participation with its own written mark and its own
+ * category's rank (`certificateParticipationSchema`). A non-student's empty
+ * main participation is their certificate for taking part.
+ */
+export interface CertificateParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  categoryName?: string | null;
+  subcategoryId: string | null;
+  certificateWritten: boolean;
+  rank: number | null;
+  laureate: boolean;
+}
+
 export interface ParticipantRowDto {
   /** The registration id. */
   id: string;
@@ -42,6 +70,8 @@ export interface ParticipantRowDto {
     grade: number | null;
     categoryId: string | null;
     subcategoryId: string | null;
+    /** The additional categories, in the order they were added. */
+    additionalCategories: { participationId: string; categoryId: string; name: string }[];
     status: RegistrationStatus;
   };
   travel?: {
@@ -94,20 +124,32 @@ export interface ParticipantRowDto {
     teacherSubject: string | null;
   };
   certificates?: {
+    /** The main participation's mark, rank and laureate status. */
     certificateWritten: boolean;
-    handwrittenCertificate: boolean;
     rank: number | null;
     laureate: boolean;
+    /** Every participation, the main one first, each with its own mark, rank and laureate status. */
+    participations: CertificateParticipationDto[];
     /** Came to the competition (the Registry recorded the arrival). */
     attended: boolean;
     /** The account is on the event's team or its jury. */
     teamOrJury: boolean;
   };
-  turnIn?: { turnedInAt: string | null; attended: boolean };
+  turnIn?: {
+    /** The main participation's turn-in and group. */
+    turnedInAt: string | null;
+    attended: boolean;
+    willAttend: boolean;
+    participantGroup: { id: string; name: string } | null;
+    /** Every participation, the main one first, each turned in and grouped on its own. */
+    participations: TurnInParticipationDto[];
+  };
   admin?: {
     logtoSubject: string;
     attended: boolean;
     participantGroupId: string | null;
+    /** The main participation's label, for editing it. */
+    categoryLabelId: string | null;
     cancellationReason: string | null;
     cancelledAt: string | null;
     cancelledBySubject: string | null;

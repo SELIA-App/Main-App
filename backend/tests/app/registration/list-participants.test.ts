@@ -31,8 +31,9 @@ const profile = (id: string, name: string): ParticipantProfile => ({
   customData: {},
 });
 
-function setup() {
+function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []) {
   const { dependencies } = makeAccommodationDeps({
+    categoryLabels,
     schools: [
       { id: "s1", fullName: "School One", shortName: "S1", settlement: "Sofia" },
     ],
@@ -41,6 +42,7 @@ function setup() {
         id: "r1",
         schoolId: "s1",
         categoryId: "cat",
+        categoryLabelId: "l-design",
         turnedInAt: new Date("2026-01-01T00:00:00Z"),
       }),
       registration({
@@ -86,7 +88,7 @@ function setup() {
       listByScope: async () => [],
       ensureAllIds: async () => {},
     },
-    categoryRepository: { get: async () => null },
+    categoryRepository: { get: async () => null, listByEvent: async () => [] },
     criterionRepository: {
       listByEventCategory: async () => [
         { id: "c1", categoryId: "cat", subcategoryId: null, phaseId: null, isAutomatic: false },
@@ -98,11 +100,15 @@ function setup() {
     eventScoringConfigRepository: {
       findScope: async () => ({ maxExaminers: 1, topN: 1 }),
     },
-    subcategoryRepository: { get: async () => null },
+    subcategoryRepository: { get: async () => null, listByEvent: async () => [] },
     eventRepository: { get: async () => ({ currentPhaseId: null }) },
     phaseRepository: { get: async () => null, listByEvent: async () => [] },
     eventTeamRepository: { listByEvent: async () => [{ memberSubject: "sub-r2" }] },
     juryAssignmentRepository: { listByEvent: async () => [{ jurySubject: "j1" }] },
+    participantGroupRepository: {
+      getAll: async () => [],
+      listByEventCategory: async () => [],
+    },
   } as never;
 }
 
@@ -169,6 +175,38 @@ describe("listParticipantsFn", () => {
     expect(json).not.toContain("@example.com");
     expect(json).not.toContain("0888123456");
     expect(participants[0]!.turnIn?.turnedInAt).toEqual(new Date("2026-01-01T00:00:00Z"));
+  });
+
+  test("the turn-in group carries each participation's label name, for its own category", async () => {
+    const result = await listParticipantsFn(
+      { eventId: EVENT, scopes: ["scoring:turn-in"], subject: "staff", includeCancelled: false },
+      setup([
+        { id: "l-design", categoryId: "cat", name: "Дизайн", sortOrder: 0 },
+        { id: "l-other", categoryId: "other", name: "Чужд", sortOrder: 0 },
+      ]),
+    );
+    const names = new Map(
+      result.participants.map((row) => [
+        row.id,
+        row.turnIn?.participations.map((p) => p.categoryLabelName),
+      ]),
+    );
+    expect(names.get("r1")).toEqual(["Дизайн"]);
+    expect(names.get("r2")).toEqual([null]);
+    // Only the turn-in group has it; nothing else carries a label.
+    const basics = await list(["logistics:admin"]);
+    expect(JSON.stringify(basics.participants)).not.toContain("Дизайн");
+  });
+
+  test("a label of another category than the participation's is not shown", async () => {
+    const result = await listParticipantsFn(
+      { eventId: EVENT, scopes: ["scoring:turn-in"], subject: "staff", includeCancelled: false },
+      setup([{ id: "l-design", categoryId: "other", name: "Чужд", sortOrder: 0 }]),
+    );
+    expect(
+      result.participants.find((row) => row.id === "r1")?.turnIn?.participations[0]
+        ?.categoryLabelName,
+    ).toBeNull();
   });
 
   test("certificates carry the server-side rank and laureate", async () => {

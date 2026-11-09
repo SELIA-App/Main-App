@@ -1,3 +1,5 @@
+import { labelRequired, labelsOfCategory } from "@/ui/lib/categoryLabels";
+import { mainCategories } from "@/ui/lib/mainCategories";
 import {
   TRANSPORT_ROUTE_LABELS,
   CYRILLIC_NAME_PATTERN,
@@ -208,6 +210,7 @@ export type RegistrationFormValue = {
     teacherSubject?: string;
     school?: string;
     category?: string;
+    categoryLabel?: string;
     grade?: string;
     shirt: {
       size?: (typeof ShirtSize)[number];
@@ -623,9 +626,29 @@ export const getRegistrationFormFields = (
           hidden: value.me.role !== 'student',
           className: 'w-full',
           placeholder: categories.isLoading ? 'Зареждане…' : 'Изберете категория…',
-          options: (categories.data ?? []).map(c => ({
+          options: mainCategories(categories.data ?? []).map(c => ({
             value: c.id,
             label: c.name
+          }))
+        },
+        {
+          type: FormFieldType.Select,
+          name: 'categoryLabel',
+          label: 'Етикет',
+          rules: {
+            required: 'Изберете етикет',
+            // A choice left in a saved draft may belong to another category.
+            validate: (label: string) =>
+              labelsOfCategory(categories.data ?? [], value.me.category).some(l => l.id === label) ||
+              'Изберете етикет'
+          },
+          // Only when the chosen category has labels, and then required.
+          hidden: value.me.role !== 'student' || !labelRequired(categories.data ?? [], value.me.category),
+          className: 'w-full',
+          placeholder: 'Изберете етикет…',
+          options: labelsOfCategory(categories.data ?? [], value.me.category).map(l => ({
+            value: l.id,
+            label: l.name
           }))
         },
         {

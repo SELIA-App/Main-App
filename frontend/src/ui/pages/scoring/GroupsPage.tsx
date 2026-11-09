@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { isScoringAdmin, useMe } from "@/application/me";
 import { useParticipantRows } from "@/application/registrations";
 import { useAccessibleCategories } from "@/application/scoring";
 import {
@@ -29,17 +30,33 @@ import {
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { Badge } from "@/ui/components/ui/badge";
+import { WarningHint } from "@/ui/components/scoring/WarningHint";
+import { formatSofiaDateTime } from "@/lib/datetime";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { categoryMembers } from "@/ui/lib/turnInUnits";
+import {
+  ALL_LABELS,
+  NO_LABEL,
+  labelMix,
+  matchesLabelFilter,
+} from "@/ui/lib/categoryLabels";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 const NO_GROUP = "__none__";
 
+const NOT_COMING_IN_GROUP =
+  "Член на групата е отбелязан „Няма да дойде“. Махнете го от групата, за да може тя да предава и да се оценява.";
+
 /**
- * Participant groups (teams) per category, one tab each for the categories
- * the viewer works in: create and delete them and put participants in them.
- * Membership comes with the groups list, because the participant list shows
- * it only to `events:admin`.
+ * Participant groups per category, one tab each for the group categories the
+ * viewer works in: create and delete them and put participants in them. Membership
+ * comes with the groups list, because the participant list shows it only to
+ * `events:admin`. The server's rules show here too: no one marked „Няма да
+ * дойде“ into a group, none into a full one, a group that has turned in keeps
+ * its members, and after the category's deadline only the scoring admin
+ * changes groups (then any group).
  */
 export function GroupsPage() {
   const { eventId } = useScopedEvent();
@@ -47,9 +64,21 @@ export function GroupsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
-  const tabs = categories.data ?? [];
+  // Narrows the people by label while forming groups; never changes the groups.
+  const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
+  const tabs = (categories.data ?? []).filter((c) => c.isGroup);
   const categoryId =
     tabs.find((c) => c.id === selectedId)?.id ?? tabs[0]?.id ?? "";
+
+  const category = tabs.find((c) => c.id === categoryId);
+  const me = useMe();
+  const isAdmin = isScoringAdmin(me.data);
+  const deadline = category?.groupFormingDeadline ?? null;
+  const closed = deadline !== null && Date.now() > new Date(deadline).getTime();
+  // After the deadline the admin changes any group; before it nobody a turned-in one.
+  const mayEdit = !closed || isAdmin;
+  const overridesTurnIn = closed && isAdmin;
+  const maxSize = category?.maxGroupSize ?? null;
 
   const groups = useParticipantGroups(eventId || undefined, categoryId || undefined);
   const participants = useParticipantRows(eventId || undefined);
@@ -62,11 +91,32 @@ export function GroupsPage() {
       g.registrationIds.map((id) => [id, g.id] as const),
     ),
   );
-  const members = (participants.data?.participants ?? [])
-    .filter((p) => p.basics.categoryId === categoryId)
-    .sort((a, b) =>
-      a.basics.code.localeCompare(b.basics.code, "bg", { numeric: true }),
-    );
+  // Everyone with a participation in this category; its turn-in is read from
+  // that participation, not from the person's main one.
+  const memberEntries = categoryMembers(
+    participants.data?.participants ?? [],
+    categoryId,
+  ).sort((a, b) =>
+    a.row.basics.code.localeCompare(b.row.basics.code, "bg", { numeric: true }),
+  );
+  const members = memberEntries.map((m) => m.row);
+  // Their label in this category helps the jury mix a group (e.g. design and concept).
+  const labelNames = (category?.labels ?? []).map((l) => l.name);
+  const labelOf = new Map(
+    memberEntries.map((m) => [m.row.id, m.participation.categoryLabelName] as const),
+  );
+  const notComing = new Set(
+    members.filter((p) => p.turnIn?.willAttend === false).map((p) => p.id),
+  );
+  const turnedIn = new Set(
+    memberEntries.filter((m) => m.participation.turnedInAt).map((m) => m.row.id),
+  );
+  const groupTurnedIn = (groupId: string) =>
+    (groups.data ?? [])
+      .find((g) => g.id === groupId)
+      ?.registrationIds.some((id) => turnedIn.has(id)) ?? false;
+  const lockedGroup = (groupId: string | undefined) =>
+    groupId !== undefined && groupTurnedIn(groupId) && !overridesTurnIn;
   const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // Every token must appear, so "иван 12" narrows.
   const shown = members.filter((p) => {
@@ -74,7 +124,10 @@ export function GroupsPage() {
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    return tokens.every((token) => haystack.includes(token));
+    return (
+      tokens.every((token) => haystack.includes(token)) &&
+      matchesLabelFilter(labelOf.get(p.id), labelFilter)
+    );
   });
 
   const onCreate = (e: FormEvent) => {
@@ -92,7 +145,7 @@ export function GroupsPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Групи участници"
-        description="Отбори по категории: създайте групи и разпределете участниците в тях."
+        description="Създайте групи в груповите категории и разпределете участниците в тях."
       />
 
       {categories.isLoading ? (
@@ -100,7 +153,7 @@ export function GroupsPage() {
       ) : tabs.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Няма категории в това състезание.
+            Няма групови категории в това състезание.
           </CardContent>
         </Card>
       ) : tabs.length > 1 ? (
@@ -109,6 +162,7 @@ export function GroupsPage() {
           onValueChange={(id) => {
             setSelectedId(id);
             setName("");
+            setLabelFilter(ALL_LABELS);
           }}
         >
           <ModuleTabsList>
@@ -131,8 +185,24 @@ export function GroupsPage() {
             <CardHeader>
               <CardTitle className="text-base">Групи</CardTitle>
               <CardDescription>
-                Група с участници не може да бъде изтрита.
+                Груповата категория предава и се оценява по групи: всички членове
+                получават оценките на групата. Група с участници не може да бъде
+                изтрита.
+                {maxSize !== null ? ` Най-много ${maxSize} членове в група.` : ""}
               </CardDescription>
+              {deadline ? (
+                <p
+                  className={
+                    closed
+                      ? "rounded-md bg-[color-mix(in_oklab,var(--warning)_14%,transparent)] px-3 py-2 text-sm"
+                      : "text-sm text-muted-foreground"
+                  }
+                >
+                  {closed
+                    ? `Срокът за промяна на групите изтече на ${formatSofiaDateTime(deadline)}. Вече само Админ оценяване може да ги променя.`
+                    : `Групите могат да се променят до ${formatSofiaDateTime(deadline)}.`}
+                </p>
+              ) : null}
             </CardHeader>
             <CardContent className="space-y-3">
               <form onSubmit={onCreate} className="flex max-w-md gap-2">
@@ -142,7 +212,10 @@ export function GroupsPage() {
                   placeholder="Име на нова група"
                   aria-label="Име на нова група"
                 />
-                <Button type="submit" disabled={!name.trim() || create.isPending}>
+                <Button
+                  type="submit"
+                  disabled={!mayEdit || !name.trim() || create.isPending}
+                >
                   Добави
                 </Button>
               </form>
@@ -158,15 +231,31 @@ export function GroupsPage() {
                       className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                     >
                       <span className="font-medium">{g.name}</span>
-                      <span className="ml-auto text-muted-foreground">
-                        {g.registrationIds.length} участници
+                      {labelNames.length > 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          {labelMix(
+                            g.registrationIds.map((id) => labelOf.get(id)),
+                            labelNames,
+                          )}
+                        </span>
+                      ) : null}
+                      {g.registrationIds.some((id) => notComing.has(id)) ? (
+                        <WarningHint text={NOT_COMING_IN_GROUP} />
+                      ) : null}
+                      {groupTurnedIn(g.id) ? (
+                        <Badge variant="success">Предала</Badge>
+                      ) : null}
+                      <span className="ml-auto tabular-nums text-muted-foreground">
+                        {maxSize !== null
+                          ? `${g.registrationIds.length} / ${maxSize} участници`
+                          : `${g.registrationIds.length} участници`}
                       </span>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         aria-label={`Изтрий група ${g.name}`}
-                        disabled={remove.isPending}
+                        disabled={!mayEdit || remove.isPending}
                         onClick={() =>
                           remove.mutate(g.id, {
                             onError: (error) => toast.error(errMessage(error)),
@@ -185,6 +274,22 @@ export function GroupsPage() {
           <Card>
             <CardHeader className="flex flex-wrap items-center gap-3">
               <CardTitle className="text-base">Участници</CardTitle>
+              {labelNames.length > 0 ? (
+                <Select value={labelFilter} onValueChange={setLabelFilter}>
+                  <SelectTrigger className="w-48" aria-label="Филтър по етикет">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_LABELS}>Всички етикети</SelectItem>
+                    {labelNames.map((label) => (
+                      <SelectItem key={label} value={label}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={NO_LABEL}>Без етикет</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : null}
               <div className="relative ml-auto w-full sm:w-72">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -204,11 +309,14 @@ export function GroupsPage() {
                 </p>
               ) : shown.length === 0 ? (
                 <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-                  Няма участници по това търсене.
+                  Няма участници по това търсене или етикет.
                 </p>
               ) : (
                 <ul className="divide-y">
-                  {shown.map((p) => (
+                  {shown.map((p) => {
+                    const current = groupOf.get(p.id);
+                    const isNotComing = notComing.has(p.id);
+                    return (
                     <li
                       key={p.id}
                       className="flex flex-wrap items-center gap-3 px-6 py-2 text-sm"
@@ -216,12 +324,26 @@ export function GroupsPage() {
                       <span className="w-16 font-mono tabular-nums">
                         {p.basics.code}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-medium">
-                        {p.basics.name ?? "—"}
+                      <span className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className="truncate font-medium">
+                          {p.basics.name ?? "—"}
+                        </span>
+                        {labelOf.get(p.id) ? (
+                          <Badge variant="outline" className="shrink-0">
+                            {labelOf.get(p.id)}
+                          </Badge>
+                        ) : null}
+                        {isNotComing ? (
+                          <Badge variant="neutral" className="shrink-0">
+                            Няма да дойде
+                          </Badge>
+                        ) : null}
                       </span>
                       <Select
-                        value={groupOf.get(p.id) ?? NO_GROUP}
-                        disabled={assign.isPending}
+                        value={current ?? NO_GROUP}
+                        disabled={
+                          !mayEdit || assign.isPending || lockedGroup(current)
+                        }
                         onValueChange={(value) =>
                           assign.mutate(
                             {
@@ -240,15 +362,31 @@ export function GroupsPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value={NO_GROUP}>Без група</SelectItem>
-                          {(groups.data ?? []).map((g) => (
-                            <SelectItem key={g.id} value={g.id}>
-                              {g.name}
-                            </SelectItem>
-                          ))}
+                          {(groups.data ?? []).map((g) => {
+                            const full =
+                              maxSize !== null &&
+                              g.id !== current &&
+                              g.registrationIds.length >= maxSize;
+                            return (
+                              <SelectItem
+                                key={g.id}
+                                value={g.id}
+                                // Nobody marked „Няма да дойде“ goes into a group.
+                                disabled={
+                                  g.id !== current &&
+                                  (isNotComing || full || lockedGroup(g.id))
+                                }
+                              >
+                                {g.name}
+                                {full ? " (пълна)" : ""}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </CardContent>

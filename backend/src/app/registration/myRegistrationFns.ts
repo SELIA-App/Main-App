@@ -1,13 +1,36 @@
 import type {
+  CategoryLabelRepository,
+  CategoryRepository,
+  CriterionRepository,
   ParticipantLogisticsRepository,
   ParticipantRegistration,
+  ParticipationRepository,
   Registration,
   RegistrationRepository,
+  ScoreRepository,
   TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
-import { DomainError, registrationFormSchema } from "../../core";
+import {
+  DomainError,
+  mainParticipation,
+  registrationFormSchema,
+  splitMainParticipationFields,
+  toRegistrationResponse,
+} from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { resolveMainLabelChangeFn } from "../category/categoryLabelRule";
+import {
+  assertMainCategoryFitsRole,
+  assertMainCategoryIdAllowedFn,
+} from "../category/mainCategoryRule";
+import {
+  assertMainParticipationHasNoWork,
+  assertNotHeldAsAdditional,
+  MAIN_CATEGORY_HAS_WORK_FOR_PARTICIPANT,
+  MainCategoryChangeBlockedError,
+  participationsLeftWithoutRequirement,
+} from "../participation/mainCategoryChange";
 
 export class InvalidRegistrationUpdateError extends DomainError {
   readonly status = 400 as const;
@@ -82,13 +105,31 @@ export async function withAttendedFn(
   registration: Registration,
   dependencies: {
     participantLogisticsRepository: ParticipantLogisticsRepository;
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
   },
 ): Promise<ParticipantRegistration> {
   const logistics =
     await dependencies.participantLogisticsRepository.findByRegistration(
       registration.id,
     );
-  return { ...registration, attended: logistics?.arrivedAt != null };
+  const additional = registration.participations.filter((p) => !p.isMain);
+  // Names are read only when there is something to name.
+  const categoryNames = new Map(
+    additional.length > 0
+      ? (await dependencies.categoryRepository.listByEvent(registration.eventId)).map(
+          (category) => [category.id, category.name],
+        )
+      : [],
+  );
+  return {
+    ...toRegistrationResponse(registration),
+    attended: logistics?.arrivedAt != null,
+    additionalCategories: additional.flatMap((p) =>
+      p.categoryId
+        ? [{ id: p.categoryId, name: categoryNames.get(p.categoryId) ?? "—" }]
+        : [],
+    ),
+  };
 }
 
 /** The caller's own registrations across all events (active or cancelled by admin). */
@@ -117,6 +158,11 @@ export async function updateMyRegistrationFn(
   payload: { subject: string; eventId: string; input: UpdateMyRegistration },
   dependencies: Dependencies & {
     transportOptionGroupRepository: TransportOptionGroupRepository;
+    participationRepository: Pick<ParticipationRepository, "updateMain">;
+    categoryRepository: Pick<CategoryRepository, "get">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
+    criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+    scoreRepository: Pick<ScoreRepository, "getAll">;
   },
 ): Promise<Registration | null> {
   const existing =
@@ -130,9 +176,83 @@ export async function updateMyRegistrationFn(
     payload.input,
     dependencies,
   );
-  const result = registrationFormSchema.safeParse({ ...existing, ...input });
+  // Judged flat, as the form is: the category and bracket come from the main participation.
+  const result = registrationFormSchema.safeParse({
+    ...toRegistrationResponse(existing),
+    ...input,
+  });
   if (!result.success) {
     throw new InvalidRegistrationUpdateError(result.error.issues);
   }
-  return dependencies.registrationRepository.update(existing.id, input);
+  const { registration, participation } = splitMainParticipationFields(input);
+  assertMainCategoryFitsRole(
+    {
+      participationRole: input.participationRole ?? existing.participationRole,
+      categoryId:
+        participation.categoryId !== undefined
+          ? participation.categoryId
+          : mainParticipation(existing).categoryId,
+    },
+    {
+      participationRole: existing.participationRole,
+      categoryId: mainParticipation(existing).categoryId,
+    },
+  );
+  await guardOwnMainCategoryChange(existing, participation.categoryId, dependencies);
+  // Undefined: the edit touches neither the category nor the label.
+  const categoryLabelId = await resolveMainLabelChangeFn(
+    mainParticipation(existing),
+    input,
+    dependencies,
+  );
+  if (categoryLabelId === undefined) delete participation.categoryLabelId;
+  else participation.categoryLabelId = categoryLabelId;
+  if (Object.keys(participation).length > 0) {
+    await dependencies.participationRepository.updateMain(
+      existing.id,
+      participation,
+    );
+  }
+  return dependencies.registrationRepository.update(existing.id, registration);
+}
+
+/**
+ * A participant changing their own main category: it must be allowed as a main
+ * one, must not be one they already hold as an additional one, and is refused
+ * while additional participations depend on the current main category — only
+ * the staff decide about those — and while the main participation has a
+ * turn-in or scores (the same refusal as the staff edit, worded for them).
+ */
+async function guardOwnMainCategoryChange(
+  existing: Registration,
+  newCategoryId: string | null | undefined,
+  dependencies: {
+    categoryRepository: Pick<CategoryRepository, "get">;
+    criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+    scoreRepository: Pick<ScoreRepository, "getAll">;
+  },
+): Promise<void> {
+  const currentCategoryId = mainParticipation(existing).categoryId;
+  if (newCategoryId === undefined || newCategoryId === currentCategoryId) return;
+  if (currentCategoryId) {
+    await assertMainParticipationHasNoWork(
+      existing,
+      currentCategoryId,
+      dependencies,
+      MAIN_CATEGORY_HAS_WORK_FOR_PARTICIPANT,
+    );
+  }
+  if (newCategoryId) {
+    await assertMainCategoryIdAllowedFn(
+      { categoryId: newCategoryId, currentCategoryId },
+      dependencies,
+    );
+    assertNotHeldAsAdditional(existing, newCategoryId);
+  }
+  const affected = await participationsLeftWithoutRequirement(
+    existing,
+    { newMainCategoryId: newCategoryId, removedIds: new Set() },
+    dependencies,
+  );
+  if (affected.length > 0) throw new MainCategoryChangeBlockedError();
 }

@@ -7,7 +7,9 @@ import type {
   RegistrationRepository,
   ScoreRepository,
 } from "../../core";
+import { participationIn } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
+import { isActive } from "./scoringUnit";
 
 export interface TopNQualificationDependencies {
   eventRepository: EventRepository;
@@ -40,6 +42,10 @@ export async function getTopNQualification(
   },
   deps: TopNQualificationDependencies,
 ): Promise<TopNQualification> {
+  // A group category qualifies groups across the whole category.
+  const category = await deps.categoryRepository.get(scope.categoryId);
+  const isGroup = category?.isGroup === true;
+  if (isGroup) scope = { ...scope, subcategoryId: null };
   const event = await deps.eventRepository.get(scope.eventId);
   if (!event?.currentPhaseId) {
     return { restricted: false, registrationIds: new Set() };
@@ -68,9 +74,9 @@ export async function getTopNQualification(
   if (!config?.topN) {
     return { restricted: false, registrationIds: new Set() };
   }
-  // A category-level fallback advances the category as a whole. Only an exact
-  // subcategory config creates a separate subcategory qualification pool.
-  const qualificationSubcategoryId = exactConfig ? scope.subcategoryId : null;
+  // A division has its own ranking, so it advances on its own, also when the
+  // Top-N is set only for the whole category.
+  const qualificationSubcategoryId = scope.subcategoryId;
 
   const allCriteria = await deps.criterionRepository.listByEventCategory(scope.eventId, scope.categoryId);
   let scopedCriteria = allCriteria.filter(
@@ -95,10 +101,11 @@ export async function getTopNQualification(
     await deps.registrationRepository.listByEvent(scope.eventId)
   ).filter(
     (registration) =>
-      registration.turnedInAt !== null &&
-      registration.categoryId === scope.categoryId &&
+      isActive(registration) &&
+      participationIn(registration, scope.categoryId)?.turnedInAt != null &&
       (qualificationSubcategoryId === null ||
-        registration.subcategoryId === qualificationSubcategoryId),
+        participationIn(registration, scope.categoryId)?.subcategoryId ===
+          qualificationSubcategoryId),
   );
   const registrationIds = registrations.map((registration) => registration.id);
   const scores =
@@ -123,10 +130,26 @@ export async function getTopNQualification(
     })),
     maxExaminers: config.maxExaminers,
     topN: config.topN,
+    groupOf: isGroup
+      ? groupOfRegistrations(registrations, scope.categoryId)
+      : undefined,
   });
 
   return {
     restricted: true,
     registrationIds: new Set(results.topNRegistrationIds),
   };
+}
+
+/** Registration id → its Participant group in this category, for the members that have one. */
+export function groupOfRegistrations(
+  registrations: { id: string; participations: Parameters<typeof participationIn>[0]["participations"] }[],
+  categoryId: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    registrations.flatMap((r) => {
+      const groupId = participationIn(r, categoryId)?.participantGroupId;
+      return groupId ? [[r.id, groupId] as const] : [];
+    }),
+  );
 }

@@ -12,9 +12,11 @@ import type { CategoryRepository } from "./category-repository";
 import type { EventRepository } from "./event-repository";
 import type { EventTypeRepository } from "./event-type-repository";
 import type { ParticipantRepository } from "./participant-repository";
+import type { ParticipationRepository } from "./participation-repository";
 import type { RegistrationRepository } from "./registration-repository";
 import type { SchoolRepository } from "./school-repository";
 import type { SubcategoryRepository } from "./subcategory-repository";
+import type { CategoryLabelRepository } from "./category-label-repository";
 import type { ScoreRepository } from "./score-repository";
 import type { CriterionRepository } from "./criterion-repository";
 import type { PhaseRepository } from "./phase-repository";
@@ -44,9 +46,15 @@ export interface RepositoryHost {
   getSubcategoryRepository(
     databaseService: DatabaseService,
   ): SubcategoryRepository;
+  getCategoryLabelRepository(
+    databaseService: DatabaseService,
+  ): CategoryLabelRepository;
   getRegistrationRepository(
     databaseService: DatabaseService,
   ): RegistrationRepository;
+  getParticipationRepository(
+    databaseService: DatabaseService,
+  ): ParticipationRepository;
   getParticipantRepository(
     databaseService: DatabaseService,
   ): ParticipantRepository;

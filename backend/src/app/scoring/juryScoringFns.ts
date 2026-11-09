@@ -6,14 +6,24 @@ import {
   type EventScoringConfigRepository,
   type EventRepository,
   type JuryAssignmentRepository,
+  type ParticipantLogisticsRepository,
   type Registration,
   type RegistrationRepository,
   type PhaseRepository,
   type Score,
   type ScoreRepository,
   type ScoreSubmitItem,
+  mainParticipation,
+  participationIn,
 } from "../../core";
+import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
 import { splitByPhaseLock } from "./phaseLock";
+import {
+  assertUnitAttendance,
+  NotInCategoryError,
+  scoringUnitOf,
+  type ScoringUnit,
+} from "./scoringUnit";
 import { assertScoringWindowOpen } from "./scoringWindow";
 import { getTopNQualification } from "./topNQualification";
 import { hasAtMostOneDecimal, oneDecimalMessage } from "./pointsPrecision";
@@ -119,7 +129,13 @@ interface Deps {
   scoreRepository: ScoreRepository;
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
+  /** „Няма да дойде“ locks a participant's scores (written, not read). */
+  participantLogisticsRepository: Pick<
+    ParticipantLogisticsRepository,
+    "findByRegistration"
+  >;
 }
+
 
 interface Scope {
   /** The criteria the jury member may score now. */
@@ -132,40 +148,36 @@ interface Scope {
 
 /** Value lands on the point-step grid (tolerant of float noise). */
 /**
- * Resolves the jury criteria + settings for a registration. Subcategory criteria
- * take precedence over category criteria; config falls back category-level.
+ * Resolves the jury criteria + settings for a category and division. Subcategory
+ * criteria take precedence over category criteria; config falls back
+ * category-level.
  */
 async function resolveScope(
-  registration: Registration,
+  eventId: string,
+  categoryId: string,
+  subcategoryId: string | null,
   deps: Deps,
 ): Promise<Scope> {
-  if (!registration.categoryId) {
-    throw new RegistrationNotScorableError();
-  }
   const all = (
-    await deps.criterionRepository.listByEventCategory(
-      registration.eventId, registration.categoryId 
-    )
+    await deps.criterionRepository.listByEventCategory(eventId, categoryId)
   ).filter((c) => !c.isAutomatic);
 
   let juryCriteria = all.filter((c) => c.subcategoryId === null);
-  if (registration.subcategoryId) {
-    const sub = all.filter(
-      (c) => c.subcategoryId === registration.subcategoryId,
-    );
+  if (subcategoryId) {
+    const sub = all.filter((c) => c.subcategoryId === subcategoryId);
     if (sub.length > 0) juryCriteria = sub;
   }
 
   const scoped = await deps.eventScoringConfigRepository.findScope(
-    registration.eventId,
-    registration.categoryId,
-    registration.subcategoryId ?? null,
+    eventId,
+    categoryId,
+    subcategoryId,
   );
   const fallback =
-    !scoped && registration.subcategoryId
+    !scoped && subcategoryId
       ? await deps.eventScoringConfigRepository.findScope(
-          registration.eventId,
-          registration.categoryId,
+          eventId,
+          categoryId,
           null,
         )
       : null;
@@ -179,35 +191,115 @@ async function resolveScope(
   };
 }
 
+/** What names the category a registration is scored in. */
+export interface ScoredCategoryAsk {
+  /** Asked for outright (the scope of a read, or of a turn-in). */
+  categoryId?: string;
+  /** The scores written: their criteria all belong to one category. */
+  items?: ScoreSubmitItem[];
+}
+
+/**
+ * The category a registration is scored in: the one asked for, else the one
+ * the scored criteria belong to, else the main one. A person takes part in
+ * several categories and each criterion belongs to one, so the category is what
+ * keeps a person's other participations out of the way.
+ */
+export async function resolveScoredCategoryId(
+  registration: Registration,
+  ask: ScoredCategoryAsk,
+  deps: { criterionRepository: Pick<CriterionRepository, "listByEventCategory"> },
+): Promise<string> {
+  if (ask.categoryId) return ask.categoryId;
+  const heldCategoryIds = [
+    ...new Set(
+      registration.participations
+        .map((p) => p.categoryId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  if (ask.items && ask.items.length > 0 && heldCategoryIds.length > 0) {
+    // Which of the person's categories each criterion belongs to; one that
+    // belongs to none of them does not apply to this person.
+    const owner = new Map<string, string>();
+    for (const categoryId of heldCategoryIds) {
+      if (ask.items.every((item) => owner.has(item.criterionId))) break;
+      for (const criterion of await deps.criterionRepository.listByEventCategory(
+        registration.eventId,
+        categoryId,
+      )) {
+        owner.set(criterion.id, categoryId);
+      }
+    }
+    const categoryIds = new Set<string>();
+    for (const item of ask.items) {
+      const categoryId = owner.get(item.criterionId);
+      if (!categoryId) {
+        throw new ScoreValidationError(
+          `Критерият ${item.criterionId} не се отнася за този участник`,
+        );
+      }
+      categoryIds.add(categoryId);
+    }
+    if (categoryIds.size > 1) {
+      throw new ScoreValidationError(
+        "Оценките са за критерии от различни категории. Запишете ги поотделно.",
+      );
+    }
+    return [...categoryIds][0]!;
+  }
+  const main = mainParticipation(registration).categoryId;
+  if (!main) throw new RegistrationNotScorableError();
+  return main;
+}
+
 async function loadScorable(
   registrationId: string,
   jurySubject: string,
   deps: Deps,
-): Promise<{ registration: Registration; scope: Scope }> {
+  ask: ScoredCategoryAsk = {},
+): Promise<{
+  registration: Registration;
+  unit: ScoringUnit;
+  scope: Scope;
+  categoryId: string;
+}> {
   const registration = await deps.registrationRepository.get(registrationId);
   if (!registration) throw new RegistrationNotFoundError();
-  if (registration.turnedInAt === null) throw new WorkNotTurnedInError();
+  const categoryId = await resolveScoredCategoryId(registration, ask, deps);
+  // In a group category the group is the unit, and has no subcategory of its own.
+  const unit = await scoringUnitOf(registration, categoryId, deps);
+  const participation = participationIn(registration, categoryId);
+  if (!participation) throw new NotInCategoryError();
+  if (participation.turnedInAt === null) throw new WorkNotTurnedInError();
+  const subcategoryIds = new Set(
+    unit.members.map(
+      (member) => participationIn(member, categoryId)?.subcategoryId ?? null,
+    ),
+  );
 
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
     jurySubject,
   );
+  // A juror of one subcategory scores the groups with a member in it.
   const matchingAssignments = assignments.filter(
     (a) =>
-      a.categoryId === registration.categoryId &&
-      (a.subcategoryId === null ||
-        a.subcategoryId === registration.subcategoryId),
+      a.categoryId === categoryId &&
+      (a.subcategoryId === null || subcategoryIds.has(a.subcategoryId)),
   );
   if (matchingAssignments.length === 0) throw new ScoringAccessError();
 
-  const scope = await resolveScope(registration, deps);
-  if (!registration.categoryId) throw new RegistrationNotScorableError();
+  // A group has no subcategory of its own: score it against the category's.
+  const subcategoryId = unit.isGroup ? null : (participation.subcategoryId ?? null);
+  const scope = await resolveScope(
+    registration.eventId,
+    categoryId,
+    subcategoryId,
+    deps,
+  );
   const qualification = await getTopNQualification(
-    {
-      eventId: registration.eventId,
-      categoryId: registration.categoryId,
-      subcategoryId: registration.subcategoryId ?? null,
-    },
+    { eventId: registration.eventId, categoryId, subcategoryId },
     deps,
   );
   if (
@@ -233,8 +325,31 @@ async function loadScorable(
   );
   return {
     registration,
+    unit,
+    categoryId,
     scope: { ...scope, juryCriteria: editable, lockedCriteria: locked },
   };
+}
+
+/**
+ * One jury score written for the unit: the participant, or every member of
+ * their group alike (ADR 0013). Returns the target registration's row.
+ */
+async function upsertForUnit(
+  unit: ScoringUnit,
+  registrationId: string,
+  input: Omit<Parameters<ScoreRepository["upsertScore"]>[0], "registrationId">,
+  deps: Pick<Deps, "scoreRepository">,
+): Promise<Score> {
+  let target: Score | null = null;
+  for (const member of unit.members) {
+    const row = await deps.scoreRepository.upsertScore({
+      ...input,
+      registrationId: member.id,
+    });
+    if (member.id === registrationId) target = row;
+  }
+  return target!;
 }
 
 /**
@@ -302,13 +417,14 @@ export interface ScoringContext {
  * criteria (with ids + max), the point step, and their own current values.
  */
 export async function getScoringContextFn(
-  payload: { registrationId: string; jurySubject: string },
+  payload: { registrationId: string; jurySubject: string; categoryId?: string },
   deps: Deps,
 ): Promise<ScoringContext> {
   const { registration, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+    { categoryId: payload.categoryId },
   );
   const mine = await myScoresOf(
     payload.registrationId,
@@ -351,13 +467,14 @@ export async function getScoringContextFn(
 
 /** Read the current jury member's own scores for a registration (resume). */
 export async function getMyScoresFn(
-  payload: { registrationId: string; jurySubject: string },
+  payload: { registrationId: string; jurySubject: string; categoryId?: string },
   deps: Deps,
 ): Promise<Score[]> {
   const { scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+    { categoryId: payload.categoryId },
   );
   const criterionIds = new Set(
     [...scope.juryCriteria, ...scope.lockedCriteria].map(
@@ -389,11 +506,13 @@ export async function submitScoresFn(
   },
   deps: Deps,
 ): Promise<{ scores: Score[]; changed: boolean }> {
-  const { registration, scope } = await loadScorable(
+  const { registration, unit, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+    { items: payload.items },
   );
+  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
@@ -415,14 +534,18 @@ export async function submitScoresFn(
     }
     changed = true;
     scores.push(
-      await deps.scoreRepository.upsertScore({
-        registrationId: registration.id,
-        criterionId: item.criterionId,
-        jurySubject: payload.jurySubject,
-        value: item.value,
-        isFinished: false,
-        source: "jury",
-      }),
+      await upsertForUnit(
+        unit,
+        registration.id,
+        {
+          criterionId: item.criterionId,
+          jurySubject: payload.jurySubject,
+          value: item.value,
+          isFinished: false,
+          source: "jury",
+        },
+        deps,
+      ),
     );
   }
   return { scores, changed };
@@ -434,14 +557,16 @@ export async function submitScoresFn(
  * already finished. Only while the event is running.
  */
 export async function finishScoresFn(
-  payload: { registrationId: string; jurySubject: string },
+  payload: { registrationId: string; jurySubject: string; categoryId?: string },
   deps: Deps,
 ): Promise<Score[]> {
-  const { registration, scope } = await loadScorable(
+  const { registration, unit, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+    { categoryId: payload.categoryId },
   );
+  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
@@ -485,14 +610,18 @@ export async function finishScoresFn(
   for (const id of criterionIds) {
     const existing = mine.get(id)!;
     finished.push(
-      await deps.scoreRepository.upsertScore({
-        registrationId: registration.id,
-        criterionId: id,
-        jurySubject: payload.jurySubject,
-        value: existing.value,
-        isFinished: true,
-        source: "jury",
-      }),
+      await upsertForUnit(
+        unit,
+        registration.id,
+        {
+          criterionId: id,
+          jurySubject: payload.jurySubject,
+          value: existing.value,
+          isFinished: true,
+          source: "jury",
+        },
+        deps,
+      ),
     );
   }
   return finished;
@@ -512,11 +641,13 @@ export async function correctMyScoresFn(
   },
   deps: Deps,
 ): Promise<{ scores: Score[]; changed: boolean }> {
-  const { registration, scope } = await loadScorable(
+  const { registration, unit, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
+    { items: payload.items },
   );
+  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
   assertScoringWindowOpen(
     await deps.eventRepository.get(registration.eventId),
     new Date(),
@@ -538,14 +669,18 @@ export async function correctMyScoresFn(
     }
     changed = true;
     scores.push(
-      await deps.scoreRepository.upsertScore({
-        registrationId: registration.id,
-        criterionId: item.criterionId,
-        jurySubject: payload.jurySubject,
-        value: item.value,
-        isFinished: true,
-        source: "jury",
-      }),
+      await upsertForUnit(
+        unit,
+        registration.id,
+        {
+          criterionId: item.criterionId,
+          jurySubject: payload.jurySubject,
+          value: item.value,
+          isFinished: true,
+          source: "jury",
+        },
+        deps,
+      ),
     );
   }
   return { scores, changed };

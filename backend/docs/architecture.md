@@ -137,12 +137,92 @@ juror's state and the examiner cap count only the open criteria
 any phase, keeping their draft/finished state, with `PUT
 /registrations/:registrationId/scores/jurors/:jurySubject` at any time.
 
-Participant groups (teams) are managed per category through
+Participant groups are managed per category through
 `GET|POST /events/:eventId/categories/:categoryId/participant-groups`,
 `DELETE /participant-groups/:id` and `PATCH /registrations/:registrationId/participant-group`
 (`scoring:admin` or `scoring:coordinator`). The list returns each group with its
 members' registration ids, because membership is otherwise visible only in the
 participant list's Admin group (`events:admin`).
+
+**Group categories** ([ADR 0013](../../docs/adr/0013-group-scores-copied-to-every-member.md)).
+A category is individual by default; `PUT /events/:eventId/categories/:categoryId/grouping`
+(`scoring:admin`, `setCategoryGroupingFn`, migration `0032`: `categories.is_group`,
+`max_group_size`, `group_forming_deadline`) makes it a group category, scored
+by Participant group. The kind does not change once anything in the category
+is turned in (`CategoryKindLockedError`), and a group category takes no
+subcategory criteria or scoring settings (`GroupCategorySubcategorySettingsError`,
+also on the criterion and config writes). The unit of turn-in and scoring is
+resolved once (`app/scoring/scoringUnit.ts`): in a group category it is every
+active member of the registration's group, and a registration without one is
+refused (`NoParticipantGroupError`). Turn-in (`PATCH …/turn-in`,
+`POST …/scoring/turn-in`) sets or clears the whole group, refuses while a member
+is marked „Няма да дойде“, and does not clear a group with scores
+(`GroupScoredError`). Each score write (`…/scores`, `…/scores/finish`,
+`…/my-scores`, `…/scores/jurors/:jurySubject`) is written to every member alike,
+in one unit of work, against the category-level criteria and settings; a juror
+assigned to a subcategory scores the groups with a member in it. The board lists
+one row per group (its first member by code stands for it, carrying `group` with
+the members, and the latest change of any member), plus each member-less row
+with `scoringBlocked: "no_group"`; a member marked „Няма да дойде“ makes it
+`"member_not_coming"`. Results rank the group as a whole: members share their
+total and place, Top-N counts groups (`computeCategoryResults`' `groupOf`),
+`groups` lists them, and a group category has no subcategory results (409).
+Membership (`assignRegistrationToGroupFn`, serializable) refuses someone marked
+„Няма да дойде“, a full group, a group of another category, and, before the
+category's forming deadline, a group that has turned in; after the deadline only
+`scoring:admin` changes groups, any group, and creating or deleting a group
+follows the same deadline. In a group category a member who leaves loses their
+copy of the group's scores and its turn-in, and one who joins gets both.
+
+**Scoring by participation** ([ADR 0014](../../docs/adr/0014-all-participations-in-one-table.md)).
+A person may compete in several categories; inside scoring a registration is
+always looked at through its participation in the category in question
+(`participationIn(registration, categoryId)` in `core/entities/participation.ts`),
+never through the main one (`mainParticipation` stays for display and logistics:
+the participant list's display fields, statistics, export, Registry). Scores stay
+keyed by registration and criterion; a criterion belongs to one category, so
+nothing mixes. Consequences:
+
+- The board, the results and the Top-N qualification list everyone who has a
+  participation in the category, main or additional, each on one row; the
+  turn-in, division and group on a row are that participation's.
+  `…/scoring-board/changes` follows the same category (another category's
+  turn-in does not stamp the row).
+- The scoring unit is resolved from a participation
+  (`scoringUnitOf(registration, categoryId, deps)`): in a group category its
+  members are the active registrations whose participation in that category has
+  the group. A category the person is not in is `NotInCategoryError` (409).
+- Turn-in is per participation: `PATCH /registrations/:id/turn-in` takes an
+  optional `categoryId` in the body (absent: the main participation); a group
+  turns in together within its category only, and clearing looks only at that
+  category's scores. A juror's `POST …/scoring/turn-in` takes the same as an
+  optional query `categoryId`.
+- Jury scoring takes the category from the scored criteria (all of one
+  category, else 400): `POST …/scores`, `PUT …/my-scores` and the organizer's
+  correction. The calls without criteria (`GET …/scoring`, `GET …/my-scores`,
+  `POST …/scores/finish`) take an optional query `categoryId`, absent meaning
+  the main one. The assignment check and the turned-in gate use that category's
+  participation.
+- `PATCH /registrations/:registrationId/participant-group`: the group's own
+  category selects the participation; someone with no participation in it is
+  refused (409). To clear a group the body names `categoryId` (absent: the main
+  one). Scores are copied and removed only for that category's criteria.
+- External scores and the CSV import resolve the person through the criterion's
+  (or requested) category's participation; a group's external id must belong to
+  the criterion's category.
+- „Няма да дойде“ applies to the person, so it blocks every group they are in.
+- A substitution is refused (`SourceTurnedInError`) when any participation of
+  the source is turned in. Changing the main category is refused (409) while the
+  main participation is turned in or has scores; the turn-in is removed first.
+- A group with a member marked „Няма да дойде“ gets no place in the results and
+  is left out of the ranking's places (the others' places are computed without
+  it); it still counts for Top-N. The `groups` entries of the results carry
+  `awaitingFix` for it. It is derived from the attendance marks; nothing is
+  stored. An individual marked after being scored stays ranked.
+- The participant list's Turn-in group and `GET /events/:eventId/turn-ins/changes`
+  carry `participations` (every participation, main first: `id`, `isMain`,
+  `categoryId`, `subcategoryId`, `participantGroup`, `turnedInAt`); the flat
+  fields describe the main one.
 
 The open board stays current by polling, like the desks (see "Live changes
 on the desks"): every 10 s it asks `GET /events/:eventId/scoring-board/changes?
@@ -189,6 +269,21 @@ rows list all registrations (including waitlisted and cancelled ones, marked
 with `isConfirmed: false`). It counts bus drivers as chaperones. A participant
 who cancelled and registered again appears once: only their most recently
 created registration is counted and listed.
+
+*Additional categories in the statistics.* A category with `hiddenFromPublic`
+is left out entirely (its entry, its divisions, and its name in the participant
+rows' `category`). A category that is not hidden shows the confirmed people with
+a participation in it, main or additional, so a visible additional category has
+its own `total`; its divisions are listed like grade groups, counted by the
+participation's division. Only students count in a main category (as before); an
+additional category counts anyone with a participation, teachers and directors
+included. `summary.totalParticipants`, `schoolCount`, `settlementCount`,
+`byRole` and `bySettlement` are built from the registrations, one per person, and
+never from participations, so a person in several categories counts once and a
+teacher in an additional category is only in that category's `total`, never in the
+students' figure. The internal Статистика page does not call this endpoint; it
+computes its numbers from the participant list (hidden categories included) and
+adds a line per additional category (`ui/lib/additionalCategoryStats.ts`).
 
 `GET /events/:idOrSlug/confirmed-count` is the public, aggregate-only
 counterpart: it returns just `{ confirmedCount }` (registrations with status
@@ -291,7 +386,8 @@ its two names gets them in the same request. `at: "coach"` needs the coach
 the screen saw (409 otherwise) and the newcomer counts as boarded; the rest of the
 registration waits. `at: "registry"` (only `accommodation:arrivals|admin` and
 `events:admin`) carries the completion, works without a coach, and the newcomer
-counts as arrived. The source is cancelled (`cancelled_by_admin`) with the snapshot
+counts as arrived. A source who has turned in (`turnedInAt` set) is refused with 409 until the
+turn-in is removed (checked before and again inside the transaction). The source is cancelled (`cancelled_by_admin`) with the snapshot
 metadata (`bus:none|none` when there was no coach); the newcomer keeps its payments,
 transport, accommodation, invoice details, travel group and coach (pinned), never
 its T-shirt, diet or parent. The completion
@@ -397,10 +493,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    (`EventHasRegistrationsError`). Only empty events (0 participants) can be
    deleted, requiring the `events:delete` permission, exact name matching, and a 10–500
    character justification reason.
-2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if registrations
-   exist (`CategoryHasRegistrationsError`).
+2. **Categories (`deleteCategoryFn`)**: Cannot be deleted if participations
+   (cancelled registrations' included) exist (`CategoryHasRegistrationsError`).
 3. **Subcategories (`deleteSubcategoryFn`, `updateSubcategoryFn`)**: Cannot be
-   deleted if registrations exist (`SubcategoryHasRegistrationsError`). Grade
+   deleted if participations exist (`SubcategoryHasRegistrationsError`). Grade
    brackets (`minGrade`, `maxGrade`) cannot be altered if existing registrations
    fall outside the proposed range.
 4. **Scoring Criteria (`updateCategoryFn`, `updateCriterionFn`, `deleteCriterionFn`, `syncEventCategoryCriteriaFn`)**:
@@ -424,7 +520,10 @@ throw domain errors mapped to HTTP `409 Conflict`:
    frozen against scores from the current and later phases: those scores may
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
-   Registrations also carry a nullable `turnedInAt` timestamp. Staff with the
+   A division advances on its own, also when the Top-N is set only for the
+   whole category; a group category advances as a whole.
+   A participation also carries a nullable `turnedInAt` timestamp (and who set
+   it, `turnedInBySubject`). Staff with the
    `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
    (`GET /events/:eventId/participants`) and set or clear the marker through
    `PATCH /registrations/:id/turn-in`; the server records the current time when
@@ -453,11 +552,13 @@ throw domain errors mapped to HTTP `409 Conflict`:
 7. **Buses (`deleteBusFn`)**: Cannot be deleted if passengers are assigned
    (`InventoryInUseError`).
 8. **Participant Groups (`deleteParticipantGroupFn`)**: Cannot be deleted if
-   members are assigned (`GroupHasMembersError`).
+   members are assigned, i.e. a participation points at it (`GroupHasMembersError`).
 
 Event creation and category lifecycle: creating an event with an event type
 atomically copies its categories and subcategories (grade groups) into event-owned
-rows within the same UnitOfWork transaction, alongside accommodation defaults.
+rows within the same UnitOfWork transaction, alongside accommodation defaults;
+the category settings (group settings, „само допълнителна“, hidden from public,
+allowed roles, required category) are copied with them.
 After creation, the event configuration is completely independent of the event
 type template, and `eventTypeId` is immutable (cannot be modified via update).
 All events own their category configuration directly.
@@ -480,20 +581,239 @@ admin roster. An administrator-cancelled registration blocks future attempts
 for that participant and event in the registration use case. The admin
 participant projection includes both current and cancelled attempts.
 
+### Registrations and participations
+
+Data model. A **registration** is one person's place in one event (the
+`registrations` table: identity, role, school, guardian, transport, payment,
+status). What belongs to the person's *work* lives on a **participation**
+(`participations`, `core/entities/participation.ts`): the category, the grade
+bracket (`subcategoryId`), the Participant group, the turn-in (`turnedInAt`, and
+`turnedInBySubject`, the account that recorded it) and `certificateWritten`.
+Every registration has exactly one **main** participation (`isMain`), possibly
+without a category (a non-student, or a substitute before completion). Any
+number of **additional** participations follow (one row per
+`(registration, category)`, enforced by a unique index); they are added by
+staff on site, never offered at registration. `categories` carries the settings
+`additional_only`, `hidden_from_public`, `allowed_roles` and
+`requires_category_id` (see below); `category_labels` holds a category's labels
+(see **Labels** below). The scoring readers (board, ranking, turn-in, groups) still look at
+the main participation only, so until they move to participations an additional
+one exists without being scored.
+
+**Category settings** (`Category` entity, `PATCH /categories/:id` and, with the
+labels in the same transaction, the two `POST …/categories` that create one,
+`events:admin`, templates `system:admin`):
+`additionalOnly` („Само допълнителна“), `hiddenFromPublic` (stored; nothing hides
+it yet), `allowedRoles` (null: no restriction; otherwise at least one role) and
+`requiresCategoryId`. A required category must be another category of the same
+event; for a template (an event type's category) it must be another template of
+the same event type, so it can be remapped when the template is copied. It
+cannot be the category itself and the requirements cannot form a circle
+(`InvalidRequiredCategoryError`, 400).
+
+**„Само допълнителна“ is enforced on the server** by one shared check,
+`assertMainCategoryAllowed` / `assertMainCategoryIdAllowedFn`
+(`app/category/mainCategoryRule.ts`), run by every writer of a main category:
+`createRegistrationFn`, `createParticipantByStaffFn`, `updateRegistrationFn`,
+`updateMyRegistrationFn`, and completion and substitution (`resolveCompletion`,
+used by `prepareCompletionFn` and `substituteParticipantFn`). It fails with
+`AdditionalOnlyCategoryError` (400). A category the main participation already
+has is not rejected, so an unrelated edit of a registration holding such a legacy
+value passes. Setting `additionalOnly` on a category does not touch existing main
+participations in it.
+
+**Labels** („Етикети“; `category_labels`, `CategoryLabelRepository`). A category
+may have an ordered list of labels (`name` unique within the category, `sortOrder`);
+a participant picks one at registration and the jury then forms groups across them
+(game-dev: design or concept, teams of up to 5 from both). A label has **no effect
+on ranking** and appears in no ranking, results, awards or export response.
+
+- `Category` responses (`categoryWithCriteriaSchema`: `GET /events/:eventId/categories`,
+  `GET /event-types/:typeId/categories`, create, `PATCH /categories/:id`) carry
+  `labels: [{ id, name, sortOrder }]`, ordered; they are loaded in one batched read
+  for all the categories (`loadCriteriaForCategoriesFn`), so the registration form
+  needs no extra route.
+- `PUT /categories/:id/labels` (`events:admin`; event categories and templates alike)
+  takes `{ labels: [{ id?, name }] }`, the whole list in its order: an entry with an
+  `id` renames and moves that label, one without adds one, a label left out is
+  removed. One serializable unit of work (`setCategoryLabelsFn`). Names are trimmed,
+  non-empty, at most 60 characters and unique within the category (case aside), at
+  most 20 labels (400); an `id` that is not the category's (400); removing a label
+  that some participation has chosen is refused with 409
+  (`CategoryLabelInUseError`, „Етикет „…“ е избран от участници и не може да бъде
+  премахнат“). Two labels may swap names in one save. In the audit catalog (module
+  `events`).
+- `categoryLabelId` is a field of the **main** participation (`participations.category_label_id`),
+  in the registration inputs next to `categoryId` and `subcategoryId`, on the flat
+  registration response, and in the completion body. **One shared rule**,
+  `assertMainLabelAllowed` / `assertMainLabelIdAllowedFn`
+  (`app/category/categoryLabelRule.ts`), is run by every writer of a main category:
+  `createRegistrationFn`, `createParticipantByStaffFn`, `updateRegistrationFn`,
+  `updateMyRegistrationFn` (both through `resolveMainLabelChangeFn`), and completion
+  and substitution (`resolveCompletion`). If the category has labels, one of **its**
+  labels is required (`CategoryLabelRequiredError`); a label of another category
+  is refused (`ForeignCategoryLabelError`); if the category has none, or there is
+  no category, the label must be empty (`CategoryHasNoLabelsError`); all 400 with
+  a Bulgarian message. In an edit, when the category changes the label must be
+  re-given (the old one is dropped, so a category with labels refuses an edit
+  that gives none); an edit touching neither the category nor the label is not
+  checked, so a person who registered before labels were added to their category
+  can still be edited.
+- **Substitution** copies no label: the newcomer has none until completion, which
+  asks for one when the category has labels.
+- **Copying**: event creation from a template copies the template's labels to the
+  event's own category; `copyScoringConfigFn` gives each matched category the
+  source's labels **by name** (`copyCategoryLabelsFn`): a label the target has keeps
+  its id and takes the source's position, a missing one is added, one the source
+  lacks is deleted unless a participation has chosen it.
+- **Reads** show the participation's label name, for that participation's category
+  only (`labelNameOf` hides a label of another category): the participant list's
+  `turnIn.participations[].categoryLabelName` (only the labels people chose are
+  read, in one batched read), the same entries in the turn-in live changes, and the
+  scoring board's rows and group members (`categoryLabelName`; a group's own row has
+  none). The participant list's `admin` group also carries `categoryLabelId` of the
+  main participation, for the edit sheet. Results and ranking responses do not
+  carry labels. Additional participations have no label (the field is main-only).
+  A label rename does not stamp participations, so a desk polling live changes shows
+  the new name at its next full load.
+
+**Additional participations** (`app/participation/participationFns.ts`, routes in
+`participation-routes.ts`; `scoring:admin`, `scoring:coordinator` or `events:admin`,
+and for listing and adding also `accommodation:arrivals` or `accommodation:admin`):
+
+- `GET /events/:eventId/participants/:registrationId/participations` lists them,
+  main first, with `categoryName` and `subcategoryName`, and `offeredCategories`:
+  the „само допълнителна“ categories the person passes the add rules of below, the
+  only ones the add control offers (`POST` itself still takes any category of the
+  event that passes those rules).
+- `POST …/participations` `{ categoryId }` (serializable unit of work) refuses a
+  cancelled registration (409); a category that is not the event's (400); a
+  category the person already has, main included, a role not in `allowed_roles`,
+  and a category whose `requires_category_id` the person lacks (any participation
+  satisfies it) (409, `ParticipationRuleError`). The division is resolved from the
+  grade with the same rule as the main one (`bracketsForGrade`): a student in a
+  category with grade brackets needs exactly one that fits (else 409); a category
+  without brackets, and non-students, get none.
+- `DELETE …/participations/:participationId` removes it and the person's scores on
+  that category's criteria in the same transaction (scores hang on registration
+  and criterion). Refused (409) for the main participation, one with `turnedInAt`,
+  one that another of the person's participations requires, or a cancelled
+  registration.
+- Both writes are in the audit catalog (module `scoring`, object the participant).
+
+**Where additional categories are shown.** Read-only, by name, to everyone who
+can open a participant: `basics.additionalCategories` of the participant list
+(`[{ participationId, categoryId, name }]`, in the order added) is in the Basics
+field group, so no extra permission is needed; the participation list route
+feeds only the add/remove controls, which also show divisions and turn-ins. It
+is a column („Допълнителни категории“) of the expanded Участници table and a
+filter of the simple one. `AdditionalCategories` shows the list in the side
+panels of Участници (`ParticipantDetailsSheet`, shared with the expanded table),
+in the Registry's participant card and edit sheet, and in the panel of the
+Scoring module's „Допълнителни категории“ screen. It adds the add control for
+`scoring:admin`, `scoring:coordinator`, `events:admin`, `accommodation:arrivals`
+and `accommodation:admin`, and the remove control only for the first three,
+because removing deletes scores. The accommodation Участници desk, rooms, hotels
+and the coach screens never show it (`useParticipantSheets` option
+`additionalCategories`, off by default). A person's own registration (`participantRegistrationResponseSchema`)
+carries `additionalCategories: [{ id, name }]` for their detail page. The
+participant export has one optional column, `additionalCategories`, listing all
+names; they are not in the Registry, accommodation, coaches, badges or printed
+lists.
+
+**Changing the main category.** Only `PATCH /registrations/:id` may decide about
+additional participations. The body takes an optional `removeParticipationIds`.
+When the edit changes the main category (or removes participations), any
+remaining additional participation whose category requires a category the person
+had and would no longer have (`participationsLeftWithoutRequirement`, chains
+included) must be listed for removal; otherwise the response is 409 with
+`{ message, issues }`, where `issues` is `{ code:
+"main_category_change_affects_participations", affectedParticipationIds,
+participations: [{ id, isMain, categoryId, categoryName, subcategoryId,
+turnedInAt, affected }] }` (all of the person's participations, main first).
+Listed participations are removed (with their scores, refused if turned in) in the
+same unit of work. The new main category may not be one the person already holds as
+additional (409). The person's own `PATCH /events/:eventId/registrations/me` is
+refused (409) whenever a participation would be affected. The admin edit is also refused (409) while the main participation
+has a turn-in or scores in its current category; the person's own edit is refused
+(409) for the same reason, through the same check
+(`assertMainParticipationHasNoWork`), with wording that sends them to the organizers.
+
+**Copying.** Creating an event from an event type copies each template's group
+settings (`isGroup`, `maxGroupSize`, `groupFormingDeadline`) and `additionalOnly`,
+`hiddenFromPublic`, `allowedRoles`, and remaps `requiresCategoryId` to the event's
+own copy (`copyCategorySettings.ts`). `copyScoringConfigFn` does the same onto the
+matched target categories; the group settings go through `setCategoryGroupingFn`
+(so a category with turned-in work cannot change kind, and a group category may
+have no subcategory criteria), and a requirement whose category has no
+counterpart is cleared and reported in `skippedRequirements`.
+
+- The `Registration` entity has `participations: Participation[]`, ordered main
+  first, then oldest first; use `mainParticipation(registration)`, never
+  `participations[0]`. The registration repository loads them with every read
+  (one batched query, not one per registration), except reads that name
+  `columns`. It refuses constraints on and updates of the moved fields: they go
+  through `participationRepository` (`updateMain` bumps `updatedAt`), as do the
+  existence guards on categories, subcategories and groups.
+- `registrationRepository.create` takes the main participation's data
+  (`mainParticipation: { categoryId, subcategoryId, … }`) and writes both rows in
+  one transaction (a savepoint inside a unit of work), so no caller can forget it.
+- The API stays flat: `categoryId`, `subcategoryId`, `participantGroupId`,
+  `turnedInAt` and `certificateWritten` are still on the registration in every
+  response, put there from the main participation by `toRegistrationResponse` at
+  the route boundary. Input bodies are unchanged; use cases split the moved
+  fields out (`splitMainParticipationFields`) before updating the registration.
+- Migration `0033_participations` creates the tables and copies one main
+  participation per registration (cancelled ones included) from the old columns.
+  Those columns (`registrations.category_id`, `subcategory_id`,
+  `participant_group_id`, `turned_in_at`, `certificate_written`) are kept but
+  `@deprecated`: never written, never read, never exposed. A later, separately
+  approved migration drops them. `handwritten_certificate` stays on the
+  registration too, `@deprecated` the same way: every certificate is handwritten,
+  so it is not read, written or exposed any more.
+- Migration `0034_non_students_main_empty` (data only) makes a non-student's main
+  participation empty: for every registration whose role is not `student` and
+  whose main participation has a category, it adds an additional participation
+  with that category, division, group, label and turn-in and empties those
+  fields on the main one. `certificate_written` stays on the main one, which is
+  the non-student's certificate for taking part. Scores are untouched.
+- Only a student has a main category. One shared rule
+  (`assertMainCategoryFitsRole` in `app/category/mainCategoryRule.ts`) refuses
+  a main category for any other role with a 400, in the self-registration, the
+  staff „Добави участник", the staff edit and the participant's own edit. A
+  change of role to a non-student is refused (400) while the main participation
+  still has a category, until it is cleared; a person who already holds an old
+  value is not refused for an unrelated edit. Registry completion and
+  substitution are for students only.
+
 ### Certificates
 
-Two staff flags on the registration back the Сертификати page of the scoring
-module (`/scoring/:eventSlug/certificates`): `certificateWritten` (the
-certificate has been written) and `handwrittenCertificate` (it must be written
-by hand). Both are set through their own endpoint,
-`PATCH /registrations/:id/certificate` (`scoring:certificates` or
-`scoring:admin`); `PATCH /registrations/:id` no longer carries them. The page
-reads the flags, rank, laureate and attendance from the Certificates group of
-the participant list, where the server computes rank and laureate from the
-category results and derives attendance from the Registry's arrival, and marks
-`teamOrJury` when the account is on the event's team or has a jury assignment
-in it. Besides the category tabs (students with a category), the page has
-„Не ученици“: every other registration except those marked `teamOrJury`.
+A certificate is marked on a participation: `certificateWritten` lives on each
+participation, and „Ръкописен“ no longer exists (every certificate is
+handwritten). It is set through its own endpoint,
+`PATCH /registrations/:id/certificate` with `{ certificateWritten, categoryId? }`
+(`scoring:certificates` or `scoring:admin`; `PATCH /registrations/:id` does not
+carry it). Without `categoryId` it marks the main participation, a
+non-student's certificate for taking part; with one, the person's participation
+in that category, and a category they are not in answers 409. The Сертификати
+page of the scoring module (`/scoring/:eventSlug/certificates`) reads the
+Certificates group of the participant list: besides the main participation's
+`certificateWritten`, `rank` and `laureate`, `participations` lists every
+participation (`id`, `isMain`, `categoryId`, `categoryName`, `subcategoryId`,
+`certificateWritten`, `rank`, `laureate`), the main one first. Rank and laureate
+come from that participation's own division's results (its category's when it has
+no division or the category is a group category), computed once per scope
+for the whole list (a group that awaits a fix has no rank). The group also
+derives `attended` from the Registry's arrival and marks `teamOrJury` when the
+account is on the event's team or has a jury assignment in it. The page has the
+tabs „Всички“ (every participation in a category, so a student in two
+categories has two rows; not the „Не ученици“ certificates), one tab per
+category (everyone with a participation in it, students and non-students, each
+with that participation's own rank, laureate status and mark) and „Не ученици“
+(only the certificate for taking part: one row per non-student, their empty
+main participation, without the event's team and jury). A teacher in Анекдот
+therefore has a row in „Не ученици“ and another in Анекдот's tab, with two
+separate marks.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 
@@ -562,7 +882,12 @@ the still-open questions are in
   boarding at once). While it is set the coach's own writes are refused with
   409 — boarding, Logistics' call status and transport paid on the bus — so
   only a substitution can be recorded for them there; the desks' fields stay
-  free.
+  free. Scoring is locked too: turn-in (`setRegistrationTurnedInFn`,
+  `markTurnedInByJuryFn`) and every score write (`submitScoresFn`,
+  `finishScoresFn`, `correctMyScoresFn`, `correctJurorScoresFn`) throw
+  `NotComingLockedError` (409); scores already recorded stay and can still be
+  read. The board's rows and the Turn-in group carry `willAttend`, and both
+  screens show such a participant grey at the bottom with „Няма да дойде“.
 
 `participation_role` includes `driver` ("Шофьор на групата", migration `0012`).
 A driver is a member of the school's travel group but is **not** an
@@ -616,23 +941,37 @@ role whose only permission is `logistics:boarding` („Придружител а
 escorts who lack it (without it, 409 naming them). The coach list
 (`GET /events/:eventId/buses`) names each coach's `escorts`.
 
-**Live changes on the desks.** The turn-in, boarding, certificates and
-Registry desks (and the scoring board, whose endpoint is described with the
+**Live changes on the desks.** The turn-in, boarding, certificates,
+additional categories and Registry desks (and the scoring board, whose endpoint is described with the
 scoring module above) run mostly on phones over a poor connection, so after loading the participant list once they
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
-`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`;
+`GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`, `willAttend`;
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
 `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
-(`active`, `certificateWritten`, `handwrittenCertificate`, `attended`;
-`scoring:certificates|admin`; rank and laureate come only with the list) and
+(`active`, `attended` and `participations`: `id`, `isMain`, `categoryId`,
+`subcategoryId`, `certificateWritten` of each, so a mark on one participation
+never moves another; `scoring:certificates|admin`; rank and laureate come only
+with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
-`boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
-rows whose registration, boarding, payment or coach row was stamped after
-`since` less a 10 s overlap come back (every row without `since`), and a client
-applies them idempotently. A row the list does not have, one cancelled since or
+`boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`,
+`additionalCategories`; `accommodation:arrivals|admin`) and
+`GET /events/:eventId/additional-categories/changes` (`active`, the main
+`categoryId`, `additionalCategories`; `scoring:admin|coordinator`, `events:admin`,
+for the Scoring module's „Допълнителни категории“ screen). `since` is the previous answer's `cursor` (the server's time);
+a registration comes back when any of its sources was stamped after `since`
+less a 10 s overlap (every one without `since`): the registration, any of its
+participations (turn-in, group, certificate), its logistics (coming, boarded,
+arrived, note), its payment state or its coach assignment. Removing an additional
+participation stamps the registration, because the deleted row can no longer say
+it changed. One shared function
+(`changedRegistrations`) answers that for all five endpoints, and each only
+picks its fields, so a desk may receive a row that changed for a reason it does
+not show; a client applies rows idempotently, so that is harmless. The scoring
+board keeps its own logic (it also stamps scores and collapses groups) but
+counts participation stamps too. A row the list does not have, one cancelled since or
 one on another coach makes the client reload the list instead. `payment` is the
 answers given at registration (`registration.payment`), so a change made on
 another desk shows without a reload. The boarding and Registry polls also carry
@@ -671,7 +1010,9 @@ or later by a scoring admin with
 Each event owns its categories and grade groups, so the copy matches them by
 slug (then name) and grade groups by name; phases are matched by slug and
 updated, the matched categories' criteria are replaced and their settings
-upserted. Source categories with no match are reported back as skipped. The
+upserted. The matched categories' own settings are copied too: group kind,
+largest group, „само допълнителна“, hidden from public, the
+allowed roles and the required category (remapped). Source categories with no match are reported back as skipped. The
 copy is refused with 409 once the target event has any score, since replacing
 criteria would drop them.
 

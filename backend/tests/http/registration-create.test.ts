@@ -4,6 +4,7 @@ import type { ServerDependencies } from "../../src/bootstrap/create-server-depen
 import type { ParticipantProfile } from "../../src/core";
 import { registrationRoutes } from "../../src/http/routes/registration-routes";
 import type { AppEnv } from "../../src/http/types";
+import { withMainParticipation } from "../support/participations";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const SCHOOL_ID = "22222222-2222-4222-8222-222222222222";
@@ -76,9 +77,26 @@ function createTestApp(
       findAdminCancelledBySubjectAndEvent: async () => null,
       create: async (input: Record<string, unknown>) => {
         createCalls += 1;
-        return { id: "registration-1", ...input };
+        // Like the real one: the registration starts with its main participation.
+        const { mainParticipation, ...fields } = input as {
+          mainParticipation?: { categoryId?: string | null; subcategoryId?: string | null };
+        } & Record<string, unknown>;
+        return withMainParticipation({
+          id: "registration-1",
+          ...fields,
+          categoryId: mainParticipation?.categoryId ?? null,
+          subcategoryId: mainParticipation?.subcategoryId ?? null,
+        });
       },
     },
+    categoryRepository: {
+      get: async (id: string) => ({
+        id,
+        name: "Рецитал",
+        additionalOnly: false,
+      }),
+    },
+    categoryLabelRepository: { listByCategory: async () => [] },
     participantRepository: {
       ensureCode: async () => "12345",
     },

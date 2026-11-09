@@ -14,6 +14,7 @@ import type {
   NewAccountInput,
   ParticipantGroupDto,
   PhaseDto,
+  CategoryGroupingInput,
   ScoreCriterion,
   SignInCredentials,
   UpdatePhaseInput,
@@ -53,6 +54,13 @@ export interface ScoringAdminGateway {
   /** The event's current scoring phase (`null`: no phase). */
   setCurrentPhase(eventId: string, phaseId: string | null): Promise<void>;
 
+  /** Make a category individual or group, with its group size and forming deadline. */
+  setCategoryGrouping(
+    eventId: string,
+    categoryId: string,
+    input: CategoryGroupingInput,
+  ): Promise<void>;
+
   /** Replace an event category's criteria (in order); returns the saved list. */
   setCriteria(
     eventId: string,
@@ -73,6 +81,8 @@ export interface ScoringAdminGateway {
     configs: number;
     /** Source categories this event has no match for. */
     skippedCategories: string[];
+    /** Categories whose required category has no counterpart in this event. */
+    skippedRequirements: string[];
   }>;
 
   listGroups(eventId: string, categoryId: string): Promise<ParticipantGroupDto[]>;
@@ -83,7 +93,11 @@ export interface ScoringAdminGateway {
   ): Promise<void>;
   deleteGroup(id: string): Promise<void>;
   /** Put a registration in a group, or out of any (`null`). */
-  assignGroup(registrationId: string, groupId: string | null): Promise<void>;
+  /**
+   * With a group the category comes from the group; to clear, `categoryId`
+   * says which of the person's groups (absent: the main one).
+   */
+  assignGroup(registrationId: string, groupId: string | null, categoryId?: string): Promise<void>;
 
   importAutomaticScores(
     eventId: string,

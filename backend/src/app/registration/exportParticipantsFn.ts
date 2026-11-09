@@ -9,6 +9,7 @@ import {
   type SchoolRepository,
   type SubcategoryRepository,
   type TransportOptionGroupRepository,
+  mainParticipation,
 } from "../../core";
 import { listOperationalParticipantsFn } from "../accommodation/viewFns";
 import { generateExcelWorkbook } from "../export/excel-generator";
@@ -16,6 +17,7 @@ import {
   participantExportDefinition,
   type ParticipantExportRow,
 } from "../export/participant-export-definition";
+import { additionalCategoriesOf } from "./listParticipantsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
 export class ExportEventNotFoundError extends DomainError {
@@ -108,10 +110,10 @@ export async function exportParticipantsFn(
       if (arrived !== filters.attended) return false;
     }
     if (filters?.categoryId) {
-      if (reg.categoryId !== filters.categoryId) return false;
+      if (mainParticipation(reg).categoryId !== filters.categoryId) return false;
     }
     if (filters?.subcategoryId) {
-      if (reg.subcategoryId !== filters.subcategoryId) return false;
+      if (mainParticipation(reg).subcategoryId !== filters.subcategoryId) return false;
     }
     return true;
   });
@@ -176,19 +178,24 @@ export async function exportParticipantsFn(
       .join("; ");
 
   // 4. Build export data rows
-  const rows: ParticipantExportRow[] = filteredRegistrations.map((registration) => ({
-    registration,
-    participant: profileBySubject.get(registration.logtoSubject) ?? null,
-    school: registration.schoolId ? schoolById.get(registration.schoolId) ?? null : null,
-    categoryName: registration.categoryId
-      ? categoryById.get(registration.categoryId)?.name ?? null
-      : null,
-    subcategoryName: registration.subcategoryId
-      ? subcategoryById.get(registration.subcategoryId)?.name ?? null
-      : null,
-    operational: operationalById.get(registration.id) ?? null,
-    transportAnswers: transportAnswersOf(registration.transportationOptions),
-  }));
+  const rows: ParticipantExportRow[] = filteredRegistrations.map((registration) => {
+    const { categoryId, subcategoryId } = mainParticipation(registration);
+    return {
+      registration,
+      participant: profileBySubject.get(registration.logtoSubject) ?? null,
+      school: registration.schoolId ? schoolById.get(registration.schoolId) ?? null : null,
+      categoryName: categoryId ? categoryById.get(categoryId)?.name ?? null : null,
+      subcategoryName: subcategoryId
+        ? subcategoryById.get(subcategoryId)?.name ?? null
+        : null,
+      additionalCategoryNames: additionalCategoriesOf(
+        registration,
+        new Map(categories.map((c) => [c.id, c.name])),
+      ).map((c) => c.name),
+      operational: operationalById.get(registration.id) ?? null,
+      transportAnswers: transportAnswersOf(registration.transportationOptions),
+    };
+  });
 
   // 5. Generate Excel workbook
   const buffer = await generateExcelWorkbook(participantExportDefinition, rows, {

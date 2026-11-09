@@ -1,4 +1,9 @@
-import type { CategoryRepository, CategoryWithCriteria, CriterionRepository } from "../../core";
+import type {
+  CategoryLabelRepository,
+  CategoryRepository,
+  CategoryWithCriteria,
+  CriterionRepository,
+} from "../../core";
 import { loadCriteriaForCategoriesFn } from "./loadCriteriaForCategoriesFn";
 
 interface Payload {
@@ -8,6 +13,7 @@ interface Payload {
 interface Dependencies {
   categoryRepository: CategoryRepository;
   criterionRepository: CriterionRepository;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategories">;
 }
 
 export async function listCategoriesByEventTypeFn(

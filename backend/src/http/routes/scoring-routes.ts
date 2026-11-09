@@ -21,7 +21,8 @@ import {
   liveChangesQuerySchema,
   type Principal,
   principalHasScopes,
-  registrationSchema,
+  registrationResponseSchema,
+  toRegistrationResponse,
   scoreSchema,
   scoreSubmitSchema,
 } from "../../core";
@@ -48,6 +49,9 @@ const boardQuerySchema = z.object({
   categoryId: z.uuid(),
   subcategoryId: z.uuid().optional(),
 });
+
+/** Which participation a jury call is about; absent, the main one (or, for scores written, the criteria's category). */
+const participationQuerySchema = z.object({ categoryId: z.uuid().optional() });
 
 const boardChangesQuerySchema = boardQuerySchema.extend(
   liveChangesQuerySchema.shape,
@@ -91,13 +95,15 @@ export function scoringRoutes(dependencies: ServerDependencies) {
     scoreRepository: dependencies.scoreRepository,
     eventRepository: dependencies.eventRepository,
     phaseRepository: dependencies.phaseRepository,
+    participantLogisticsRepository: dependencies.participantLogisticsRepository,
   };
 
   const boardDeps = {
     ...scoringDeps,
     subcategoryRepository: dependencies.subcategoryRepository,
     participantDirectory: dependencies.participantDirectory,
-    participantLogisticsRepository: dependencies.participantLogisticsRepository,
+    participantGroupRepository: dependencies.participantGroupRepository,
+    categoryLabelRepository: dependencies.categoryLabelRepository,
   };
 
   // The scoring module's entry points: which event it is about, then one
@@ -223,36 +229,47 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         description:
           "Lets a juror record a submission the desk missed, so the participant " +
           "can be scored. Only sets it (clearing stays with `scoring:turn-in`) and " +
-          `only while the event runs. ${juryScope}`,
+          "only while the event runs; in a group category for the whole Participant " +
+          `group. ${juryScope}`,
         security: bearer,
         parameters: [pathParam("registrationId", "Registration id.")],
         responses: {
-          200: envelope("Updated registration", "registration", registrationSchema),
+          200: envelope("Updated registration", "registration", registrationResponseSchema),
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration cancelled or not scorable, or the event is not running",
+            "Registration cancelled, not scorable, marked „Няма да дойде“ (or a group member is) or without a group in a group category, or the event is not running",
           ),
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
-        const { registration, changed } = await markTurnedInByJuryFn(
-          { registrationId: c.req.param("registrationId") },
-          viewerOf(c.get("principal")),
-          boardDeps,
-        );
+        // A group's members are marked together.
+        const { registration, changed, memberIds } =
+          await dependencies.unitOfWork.run((scope) =>
+            markTurnedInByJuryFn(
+              {
+                registrationId: c.req.param("registrationId"),
+                categoryId: c.req.valid("query").categoryId,
+              },
+              viewerOf(c.get("principal")),
+              scope,
+            ),
+          );
         if (changed) {
-          dependencies.scoringActivityLog.scoringChanged({
-            registrationId: registration.id,
-            kind: "turned_in",
-            actorSubject: c.get("principal").subject,
-          });
+          for (const registrationId of memberIds) {
+            dependencies.scoringActivityLog.scoringChanged({
+              registrationId,
+              kind: "turned_in",
+              actorSubject: c.get("principal").subject,
+            });
+          }
         } else {
           c.set("auditSkip", true);
         }
-        return c.json({ registration });
+        return c.json({ registration: toRegistrationResponse(registration) });
       },
     )
 
@@ -276,7 +293,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Registration"),
-          409: errors[409]("Registration is not scorable"),
+          409: errors[409]("Registration is not scorable, or marked „Няма да дойде“"),
         },
       }),
       requireScopes("scoring:admin"),
@@ -325,10 +342,12 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         const context = await getScoringContextFn(
           {
             registrationId: c.req.param("registrationId"),
+            categoryId: c.req.valid("query").categoryId,
             jurySubject: c.get("principal").subject,
           },
           scoringDeps,
@@ -356,10 +375,12 @@ export function scoringRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         const scores = await getMyScoresFn(
           {
             registrationId: c.req.param("registrationId"),
+            categoryId: c.req.valid("query").categoryId,
             jurySubject: c.get("principal").subject,
           },
           scoringDeps,
@@ -386,7 +407,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Not finished yet, the criterion's phase is locked, or the event is not running",
+            "Not finished yet, marked „Няма да дойде“, the criterion's phase is locked, or the event is not running",
           ),
         },
       }),
@@ -433,7 +454,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
           409: errors[409](
-            "Registration is not scorable, already finished by the caller, or the criterion's phase is locked",
+            "Registration is not scorable or marked „Няма да дойде“, already finished by the caller, or the criterion's phase is locked",
           ),
         },
       }),
@@ -480,10 +501,11 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403]("Not assigned to this scope"),
           404: errors[404]("Registration"),
-          409: errors[409]("Scores cannot be finished yet"),
+          409: errors[409]("Scores cannot be finished yet, or marked „Няма да дойде“"),
         },
       }),
       requireScopes("scoring:jury"),
+      validateQuery(participationQuerySchema, "Невалидни параметри"),
       async (c) => {
         // Serializable: the examiner cap is a read-count-then-write invariant, so
         // concurrent finishes for the same scope must not both slip past it.
@@ -492,6 +514,7 @@ export function scoringRoutes(dependencies: ServerDependencies) {
             finishScoresFn(
               {
                 registrationId: c.req.param("registrationId"),
+                categoryId: c.req.valid("query").categoryId,
                 jurySubject: c.get("principal").subject,
               },
               scope,

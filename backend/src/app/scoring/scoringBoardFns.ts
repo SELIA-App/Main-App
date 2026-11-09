@@ -1,4 +1,5 @@
 import type {
+  CategoryLabelRepository,
   CategoryRepository,
   Criterion,
   CriterionRepository,
@@ -7,7 +8,9 @@ import type {
   JuryAssignment,
   JuryAssignmentRepository,
   ParticipantDirectory,
+  ParticipantGroupRepository,
   ParticipantLogisticsRepository,
+  ParticipationRepository,
   PhaseRepository,
   Registration,
   RegistrationRepository,
@@ -18,13 +21,26 @@ import type {
   ScoringChangeKind,
   SubcategoryRepository,
 } from "../../core";
+import {
+  labelNameOf,
+  mainParticipation,
+  participationIn,
+  type Participation,
+} from "../../core";
 import { OVERLAP_MS } from "../shared/liveChangesFns";
 import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { CancelledRegistrationImmutableError } from "../registration/updateRegistrationFn";
+import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
+import {
+  assertUnitAttendance,
+  scoringUnitOf,
+  unitParticipations,
+} from "./scoringUnit";
 import {
   RegistrationNotFoundError,
   RegistrationNotScorableError,
+  resolveScoredCategoryId,
   ScoreValidationError,
   ScoringAccessError,
 } from "./juryScoringFns";
@@ -49,6 +65,8 @@ interface Deps {
   scoreRepository: ScoreRepository;
   participantDirectory: ParticipantDirectory;
   participantLogisticsRepository: ParticipantLogisticsRepository;
+  participantGroupRepository: Pick<ParticipantGroupRepository, "listByEventCategory">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
 }
 
 /** Where a juror stands on a participant: nothing, a draft, or finished. */
@@ -197,10 +215,18 @@ export interface ScoringBoardParticipant {
   firstName: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
+  /**
+   * The participation's label („Етикет“) in this category, to help the jury
+   * form groups; null when it has none (and for a group row, whose members
+   * carry theirs).
+   */
+  categoryLabelName: string | null;
   turnedIn: boolean;
   turnedInAt: Date | null;
   /** The Registry recorded the arrival; turned in without it needs a look. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
   pointStep: number;
   /** The jury criteria that apply to this participant for the viewer. */
   criterionIds: string[];
@@ -218,10 +244,38 @@ export interface ScoringBoardParticipant {
   capacityReached: boolean;
   /** Every assigned or scoring juror (admin only). */
   jurors: ScoringBoardJuror[] | null;
+  /**
+   * A group category: the row is the Participant group (its first member by
+   * code stands for it), scored once for every member. Null otherwise.
+   */
+  group: ScoringBoardGroup | null;
+  /**
+   * Why this row cannot be turned in or scored in a group category: no group
+   * yet, or a member marked „Няма да дойде“. Null when nothing blocks it.
+   */
+  scoringBlocked: "no_group" | "member_not_coming" | null;
+}
+
+export interface ScoringBoardGroupMember {
+  registrationId: string;
+  code: string;
+  firstName: string | null;
+  subcategoryName: string | null;
+  categoryLabelName: string | null;
+  attended: boolean;
+  willAttend: boolean;
+}
+
+export interface ScoringBoardGroup {
+  id: string;
+  name: string;
+  members: ScoringBoardGroupMember[];
 }
 
 export interface ScoringBoard {
   scope: ScoringBoardScope & { eventId: string };
+  /** The category is scored by Participant group: one row per group. */
+  isGroup: boolean;
   /** `scoring:admin`: may correct jurors' scores. */
   isAdmin: boolean;
   /** Admin or coordinator: every juror's scores are included (read-only unless admin). */
@@ -335,7 +389,7 @@ interface BoardPayload {
 
 /**
  * The board, plus when each registration of the scope last changed (its own
- * row, its arrival, any of its scores) and every registration of the scope,
+ * row, its participations, its arrival, any of its scores) and every registration of the scope,
  * listed or not, for {@link getScoringBoardChangesFn}.
  */
 async function buildScoringBoard(
@@ -382,37 +436,69 @@ async function buildScoringBoard(
     ? await deps.juryAssignmentRepository.listByEvent(eventId)
     : [];
 
-  // The scope's registrations, cancelled ones included.
-  const inScope = (
+  // A group category is scored by Participant group, as one (ADR 0013).
+  const isGroup = category?.isGroup === true;
+  // Everyone taking part in the category, main or additional, is looked at
+  // through that one participation.
+  const part = (r: Registration): Participation =>
+    participationIn(r, categoryId)!;
+  const inCategory = (
     await deps.registrationRepository.listByEvent(eventId)
-  ).filter(
+  ).filter((r) => participationIn(r, categoryId) !== undefined);
+  const activeMembers = new Map<string, Registration[]>();
+  if (isGroup) {
+    for (const r of inCategory) {
+      const groupId = part(r).participantGroupId;
+      if (!groupId) continue;
+      if (r.status !== "confirmed" && r.status !== "waitlisted") continue;
+      activeMembers.set(groupId, [...(activeMembers.get(groupId) ?? []), r]);
+    }
+  }
+  /** Whose subcategories count for a registration: its group's, in a group category. */
+  const unitOf = (r: Registration): Registration[] => {
+    const groupId = part(r).participantGroupId;
+    return (isGroup && groupId ? activeMembers.get(groupId) : undefined) ?? [r];
+  };
+  const coversUnit = (a: JuryAssignment, r: Registration) =>
+    unitOf(r).some((m) => covers(a, categoryId, part(m).subcategoryId ?? null));
+
+  // The scope's registrations, cancelled ones included. A group is in a
+  // subcategory's scope when any member is.
+  const inScope = inCategory.filter(
     (r) =>
-      r.categoryId === categoryId &&
-      (subcategoryId === null || r.subcategoryId === subcategoryId) &&
+      (subcategoryId === null ||
+        unitOf(r).some((m) => part(m).subcategoryId === subcategoryId)) &&
       // A juror assigned to one subcategory sees only that subcategory.
-      (seesAll(viewer) ||
-        myAssignments.some((a) => covers(a, categoryId, r.subcategoryId))),
+      (seesAll(viewer) || myAssignments.some((a) => coversUnit(a, r))),
   );
   const registrations = inScope.filter(
     (r) => r.status === "confirmed" || r.status === "waitlisted",
   );
 
-  // Each subcategory is scored (criteria, config, Top-N) on its own.
+  // Each subcategory is scored (criteria, config, Top-N) on its own; a
+  // group category only as a whole.
   const groups = new Map<string | null, Registration[]>();
   for (const r of registrations) {
-    const key = r.subcategoryId ?? null;
+    const key = isGroup ? null : (part(r).subcategoryId ?? null);
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
 
-  const scores = await deps.scoreRepository.listByRegistrationIds(
-    registrations.map((r) => r.id),
-  );
+  // Only this category's scores: a person's other categories do not count here.
+  const categoryCriterionIds = new Set(allCriteria.map((c) => c.id));
+  const scores = (
+    await deps.scoreRepository.listByRegistrationIds(
+      registrations.map((r) => r.id),
+    )
+  ).filter((s) => categoryCriterionIds.has(s.criterionId));
   const logistics =
     await deps.participantLogisticsRepository.listByEvent(eventId);
   const arrived = new Set(
     logistics
       .filter((l) => l.arrivedAt !== null)
       .map((l) => l.registrationId),
+  );
+  const notComing = new Set(
+    logistics.filter((l) => !l.willAttend).map((l) => l.registrationId),
   );
   const changedAt = new Map<string, number>();
   const stamp = (registrationId: string, at: Date | undefined) => {
@@ -422,7 +508,11 @@ async function buildScoringBoard(
       changedAt.set(registrationId, ms);
     }
   };
-  for (const r of inScope) stamp(r.id, r.updatedAt);
+  for (const r of inScope) {
+    stamp(r.id, r.updatedAt);
+    // Turn-in and group are stamped on the participation in this category.
+    stamp(r.id, part(r).updatedAt);
+  }
   for (const l of logistics) stamp(l.registrationId, l.updatedAt);
   for (const s of scores) stamp(s.registrationId, s.updatedAt);
   const scoresByReg = new Map<string, Score[]>();
@@ -433,7 +523,7 @@ async function buildScoringBoard(
     ]);
   }
 
-  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "firstName" | "subcategoryName" | "registrationId"> }[] = [];
+  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "firstName" | "subcategoryName" | "categoryLabelName" | "registrationId"> }[] = [];
   const usedCriterionIds = new Set<string>();
   let hasAutomatic = false;
   let topNRestricted = false;
@@ -489,9 +579,11 @@ async function buildScoringBoard(
     const myCriteria = assigned
       ? forAssignmentPhases(
           juryCriteria,
-          myAssignments.filter((a) =>
-            covers(a, categoryId, groupSubcategoryId),
-          ),
+          isGroup
+            ? myAssignments
+            : myAssignments.filter((a) =>
+                covers(a, categoryId, groupSubcategoryId),
+              ),
         )
       : [];
     const { editable: myEditable, locked: myLocked } = splitByPhaseLock(
@@ -533,7 +625,7 @@ async function buildScoringBoard(
       if (seesAll(viewer)) {
         const subjects = new Set<string>([
           ...eventAssignments
-            .filter((a) => covers(a, categoryId, registration.subcategoryId))
+            .filter((a) => coversUnit(a, registration))
             .map((a) => a.jurySubject),
           ...regScores.map((s) => s.jurySubject),
         ]);
@@ -556,10 +648,11 @@ async function buildScoringBoard(
       shown.push({
         registration,
         row: {
-          subcategoryId: registration.subcategoryId ?? null,
-          turnedIn: registration.turnedInAt !== null,
-          turnedInAt: registration.turnedInAt,
+          subcategoryId: part(registration).subcategoryId ?? null,
+          turnedIn: part(registration).turnedInAt !== null,
+          turnedInAt: part(registration).turnedInAt,
           attended: arrived.has(registration.id),
+          willAttend: !notComing.has(registration.id),
           pointStep,
           criterionIds: shownCriteria.map((c) => c.id),
           myScores,
@@ -576,6 +669,9 @@ async function buildScoringBoard(
             maxExaminers > 0 &&
             finishedJurors >= maxExaminers,
           jurors,
+          group: null,
+          scoringBlocked:
+            isGroup && !part(registration).participantGroupId ? "no_group" : null,
         },
       });
     }
@@ -594,7 +690,7 @@ async function buildScoringBoard(
   );
   const subcategoryNames = new Map<string, string | null>();
   for (const id of new Set(
-    shown.map((s) => s.registration.subcategoryId).filter(Boolean),
+    shown.map((s) => part(s.registration).subcategoryId).filter(Boolean),
   )) {
     subcategoryNames.set(
       id!,
@@ -602,7 +698,30 @@ async function buildScoringBoard(
     );
   }
 
+  const labels = new Map(
+    (await deps.categoryLabelRepository.listByCategory(categoryId)).map(
+      (label) => [label.id, { categoryId: label.categoryId, name: label.name }] as const,
+    ),
+  );
+  const rows: ScoringBoardParticipant[] = shown.map(({ registration, row }) => {
+    const { subcategoryId } = part(registration);
+    return {
+      registrationId: registration.id,
+      code: registration.code,
+      firstName: givenNames.get(registration.logtoSubject) ?? null,
+      subcategoryName: subcategoryId
+        ? (subcategoryNames.get(subcategoryId) ?? null)
+        : null,
+      categoryLabelName: labelNameOf(part(registration), labels),
+      ...row,
+    };
+  });
+  const participants = isGroup
+    ? await collapseIntoGroups(rows, shown, changedAt, eventId, categoryId, deps)
+    : rows;
+
   const board: ScoringBoard = {
+    isGroup,
     scope: {
       eventId,
       categoryId,
@@ -623,19 +742,79 @@ async function buildScoringBoard(
     topNRestricted,
     currentPhaseName: currentPhase?.name ?? null,
     lockedCriterionIds: [...lockedCriterionIds],
-    participants: shown
-      .map(({ registration, row }) => ({
-        registrationId: registration.id,
-        code: registration.code,
-        firstName: givenNames.get(registration.logtoSubject) ?? null,
-        subcategoryName: registration.subcategoryId
-          ? (subcategoryNames.get(registration.subcategoryId) ?? null)
-          : null,
-        ...row,
-      }))
-      .sort((a, b) => a.code.localeCompare(b.code, "bg", { numeric: true })),
+    participants: participants.sort((a, b) =>
+      a.code.localeCompare(b.code, "bg", { numeric: true }),
+    ),
   };
   return { board, changedAt, inScope };
+}
+
+/**
+ * A group category's rows: one per Participant group, its first member by
+ * code standing for it (every member has the same scores), with the members
+ * listed and the latest change of any member; who has no group stays a row of
+ * their own, blocked. A member marked „Няма да дойде“ blocks the group.
+ */
+async function collapseIntoGroups(
+  rows: ScoringBoardParticipant[],
+  shown: { registration: Registration }[],
+  changedAt: Map<string, number>,
+  eventId: string,
+  categoryId: string,
+  deps: Pick<Deps, "participantGroupRepository">,
+): Promise<ScoringBoardParticipant[]> {
+  const groupOf = new Map(
+    shown.map(({ registration }) => [
+      registration.id,
+      participationIn(registration, categoryId)?.participantGroupId ?? null,
+    ]),
+  );
+  const names = new Map(
+    (
+      await deps.participantGroupRepository.listByEventCategory(eventId, categoryId)
+    ).map((group) => [group.id, group.name]),
+  );
+  const byGroup = new Map<string, ScoringBoardParticipant[]>();
+  const result: ScoringBoardParticipant[] = [];
+  for (const row of rows) {
+    const groupId = groupOf.get(row.registrationId);
+    if (!groupId) {
+      result.push(row);
+      continue;
+    }
+    byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), row]);
+  }
+  for (const [groupId, members] of byGroup) {
+    members.sort((a, b) => a.code.localeCompare(b.code, "bg", { numeric: true }));
+    const lead = members[0]!;
+    const latest = Math.max(
+      ...members.map((m) => changedAt.get(m.registrationId) ?? -Infinity),
+    );
+    if (latest > -Infinity) changedAt.set(lead.registrationId, latest);
+    result.push({
+      ...lead,
+      categoryLabelName: null,
+      attended: members.every((m) => m.attended),
+      willAttend: true,
+      group: {
+        id: groupId,
+        name: names.get(groupId) ?? "",
+        members: members.map((m) => ({
+          registrationId: m.registrationId,
+          code: m.code,
+          firstName: m.firstName,
+          subcategoryName: m.subcategoryName,
+          categoryLabelName: m.categoryLabelName,
+          attended: m.attended,
+          willAttend: m.willAttend,
+        })),
+      },
+      scoringBlocked: members.some((m) => !m.willAttend)
+        ? "member_not_coming"
+        : null,
+    });
+  }
+  return result;
 }
 
 // --- Board changes: what the board polls for ---------------------------------
@@ -694,8 +873,16 @@ export async function getScoringBoardChangesFn(
     board.participants.map((p) => [p.registrationId, p]),
   );
   const changes = board.participants.filter((p) => changed(p.registrationId));
+  // A group's other members are listed through it.
+  const throughGroup = new Set(
+    board.participants.flatMap(
+      (p) => p.group?.members.map((m) => m.registrationId) ?? [],
+    ),
+  );
   const removed = inScope
-    .filter((r) => !listed.has(r.id) && changed(r.id))
+    .filter(
+      (r) => !listed.has(r.id) && !throughGroup.has(r.id) && changed(r.id),
+    )
     .map((r) => r.id);
 
   const entries =
@@ -755,16 +942,22 @@ async function displayNames(
  * A juror marks a participant's work as turned in from the scoring table, so
  * they can score someone the submission desk missed. Only forward (clearing
  * stays with `scoring:turn-in`), only within the juror's assignment, and only
- * while the event runs. `changed` is false when it was already turned in.
+ * while the event runs. `changed` is false when it was already turned in. In a
+ * group category it marks the whole group (run it in a unit of work).
  */
 export async function markTurnedInByJuryFn(
-  payload: { registrationId: string },
+  /** `categoryId`: the participation to turn in; absent, the main one. */
+  payload: { registrationId: string; categoryId?: string },
   viewer: ScoringViewer,
   deps: Pick<
     Deps,
-    "registrationRepository" | "juryAssignmentRepository" | "eventRepository"
-  >,
-): Promise<{ registration: Registration; changed: boolean }> {
+    | "registrationRepository"
+    | "juryAssignmentRepository"
+    | "eventRepository"
+    | "participantLogisticsRepository"
+    | "categoryRepository"
+  > & { participationRepository: Pick<ParticipationRepository, "update"> },
+): Promise<{ registration: Registration; changed: boolean; memberIds: string[] }> {
   const registration = await deps.registrationRepository.get(
     payload.registrationId,
   );
@@ -775,14 +968,21 @@ export async function markTurnedInByJuryFn(
   ) {
     throw new CancelledRegistrationImmutableError();
   }
-  if (!registration.categoryId) throw new RegistrationNotScorableError();
+  const categoryId =
+    payload.categoryId ?? mainParticipation(registration).categoryId;
+  if (!categoryId) throw new RegistrationNotScorableError();
+  const unit = await scoringUnitOf(registration, categoryId, deps);
+  const own = participationIn(registration, categoryId)!;
+  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
   const assignments = await deps.juryAssignmentRepository.listByJury(
     registration.eventId,
     viewer.subject,
   );
   if (
     !assignments.some((a) =>
-      covers(a, registration.categoryId!, registration.subcategoryId ?? null),
+      unit.members.some((member) =>
+        covers(a, categoryId, participationIn(member, categoryId)?.subcategoryId ?? null),
+      ),
     )
   ) {
     throw new ScoringAccessError();
@@ -791,13 +991,23 @@ export async function markTurnedInByJuryFn(
     await deps.eventRepository.get(registration.eventId),
     viewer.now,
   );
-  if (registration.turnedInAt !== null) {
-    return { registration, changed: false };
+  const memberIds = unit.members.map((member) => member.id);
+  if (own.turnedInAt !== null) {
+    return { registration, changed: false, memberIds };
   }
-  const updated = await deps.registrationRepository.update(registration.id, {
-    turnedInAt: viewer.now,
-  });
-  return { registration: updated ?? registration, changed: true };
+  // The juror's own subject is recorded as who turned the work in.
+  for (const participation of unitParticipations(unit)) {
+    await deps.participationRepository.update(participation.id, {
+      turnedInAt: viewer.now,
+      turnedInBySubject: viewer.subject,
+    });
+  }
+  return {
+    registration:
+      (await deps.registrationRepository.get(registration.id)) ?? registration,
+    changed: true,
+    memberIds,
+  };
 }
 
 /**
@@ -818,19 +1028,31 @@ export async function correctJurorScoresFn(
     | "criterionRepository"
     | "eventScoringConfigRepository"
     | "scoreRepository"
+    | "participantLogisticsRepository"
+    | "categoryRepository"
   >,
 ): Promise<{ scores: Score[]; changed: boolean }> {
   const registration = await deps.registrationRepository.get(
     payload.registrationId,
   );
   if (!registration) throw new RegistrationNotFoundError();
-  if (!registration.categoryId) throw new RegistrationNotScorableError();
-  const subcategoryId = registration.subcategoryId ?? null;
+  // The category is the one the corrected criteria belong to.
+  const categoryId = await resolveScoredCategoryId(
+    registration,
+    { items: payload.items },
+    deps,
+  );
+  // A group's scores are corrected for every member alike (ADR 0013).
+  const unit = await scoringUnitOf(registration, categoryId, deps);
+  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
+  const subcategoryId = unit.isGroup
+    ? null
+    : (participationIn(registration, categoryId)?.subcategoryId ?? null);
 
   const criteria = juryCriteriaFor(
     await deps.criterionRepository.listByEventCategory(
       registration.eventId,
-      registration.categoryId,
+      categoryId,
     ),
     subcategoryId,
   );
@@ -871,16 +1093,19 @@ export async function correctJurorScoresFn(
       continue;
     }
     changed = true;
-    scores.push(
-      await deps.scoreRepository.upsertScore({
-        registrationId: registration.id,
+    let target: Score | null = null;
+    for (const member of unit.members) {
+      const row = await deps.scoreRepository.upsertScore({
+        registrationId: member.id,
         criterionId: item.criterionId,
         jurySubject: payload.jurySubject,
         value: item.value,
         isFinished: current.isFinished,
         source: "jury",
-      }),
-    );
+      });
+      if (member.id === registration.id) target = row;
+    }
+    scores.push(target!);
   }
   return { scores, changed };
 }

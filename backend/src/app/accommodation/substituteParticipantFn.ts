@@ -7,6 +7,7 @@ import {
   type AuditLogRepository,
   type BusAssignmentRepository,
   type BusRepository,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type LoggerService,
   type ParticipantDirectory,
@@ -89,6 +90,16 @@ export class SourceAlreadyArrivedError extends DomainError {
   }
 }
 
+/** Someone who has turned in work cannot be replaced until the turn-in is removed. */
+export class SourceTurnedInError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Участникът вече е предал и не може да бъде заменен. Първо махнете предаването.",
+  ) {
+    super(message);
+  }
+}
+
 export interface SubstituteParticipantPayload {
   eventId: string;
   sourceRegistrationId: string;
@@ -113,6 +124,7 @@ export interface SubstituteParticipantDependencies {
   participantLogisticsRepository: ParticipantLogisticsRepository;
   busAssignmentRepository: BusAssignmentRepository;
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
   subcategoryRepository: SubcategoryRepository;
   participantRepository?: ParticipantRepository;
   busRepository?: BusRepository;
@@ -234,7 +246,7 @@ async function resolveCompletionFor(
   profile: { middleName: string | null; birthdate: string | null; gender: string | null },
   repositories: Pick<
     SubstituteParticipantDependencies,
-    "categoryRepository" | "subcategoryRepository"
+    "categoryRepository" | "categoryLabelRepository" | "subcategoryRepository"
   >,
   today: Date,
 ): Promise<ResolvedCompletion> {
@@ -243,6 +255,9 @@ async function resolveCompletionFor(
     profile,
     category: await repositories.categoryRepository.get(completion.categoryId),
     subcategories: await repositories.subcategoryRepository.listByCategory(
+      completion.categoryId,
+    ),
+    labels: await repositories.categoryLabelRepository.listByCategory(
       completion.categoryId,
     ),
     today,
@@ -274,6 +289,9 @@ export async function substituteParticipantFn(
     source.status === "cancelled_by_participant"
   ) {
     throw new CancelledOperationalRegistrationError();
+  }
+  if (source.participations.some((p) => p.turnedInAt !== null)) {
+    throw new SourceTurnedInError();
   }
   if (source.participationRole !== "student") {
     throw new InvalidSubstitutionError("Могат да се заменят само ученици");
@@ -424,6 +442,9 @@ export async function substituteParticipantFn(
         ) {
           throw new CancelledOperationalRegistrationError();
         }
+        if (freshSource.participations.some((p) => p.turnedInAt !== null)) {
+          throw new SourceTurnedInError();
+        }
         if (freshSource.participationRole !== "student") {
           throw new InvalidSubstitutionError("Могат да се заменят само ученици");
         }
@@ -510,8 +531,16 @@ export async function substituteParticipantFn(
           ...freshCompletion?.registration,
         };
 
-        const replacement =
-          await scope.registrationRepository.create(registrationData);
+        // The newcomer's own category and bracket come with a completion;
+        // without one the main participation starts empty (ADR 0011).
+        const replacement = await scope.registrationRepository.create({
+          ...registrationData,
+          mainParticipation: {
+            categoryId: freshCompletion?.participation.categoryId ?? null,
+            subcategoryId: freshCompletion?.participation.subcategoryId ?? null,
+            categoryLabelId: freshCompletion?.participation.categoryLabelId ?? null,
+          },
+        });
 
         // Cancel source with snapshot metadata (R1, F6)
         const bus = busId ? await scope.busRepository.get(busId) : null;

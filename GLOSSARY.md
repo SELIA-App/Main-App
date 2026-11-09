@@ -89,7 +89,7 @@ One person on an Event team.
 _Avoid_: Staff member (unless they also are Staff), volunteer
 
 **Subcategory**:
-An optional label within a category that, when the category defines any, a participant must pick at registration. Configured together with the category.
+A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade.
 _Avoid_: Age group (as a separate concept)
 
 ## On-site
@@ -107,11 +107,11 @@ Whether staff have reached a participant by phone before the event: not called, 
 _Avoid_: Phone contact, „Телефонна връзка“, „Прозвъняване“
 
 **Not coming**:
-Staff knowing that a participant will not attend the event. One fact for every module: marked on the coach, at the desks or at the Registry, it shows everywhere. It is not a cancellation: the participant keeps their place in the travel group, room and coach until that is settled. On the coach only a Substitution can be recorded for them until the mark is undone. In the UI: „Няма да дойде“.
+Staff knowing that a participant will not attend the event. One fact for every module: marked on the coach, at the desks or at the Registry, it shows everywhere. It is not a cancellation: the participant keeps their place in the travel group, room and coach until that is settled. On the coach only a Substitution can be recorded for them until the mark is undone. In Scoring their work can be neither turned in nor scored until then; what was already recorded stays. Recording their Arrival undoes the mark. In the UI: „Няма да дойде“.
 _Avoid_: Cancelled, absent, no-show
 
 **Substitution**:
-One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived.
+One participant coming and attending in place of another already-registered participant, recorded on the coach or at the Registry. On the coach it is recorded quickly and the newcomer counts as boarded; the rest of their data follows as an Incomplete registration. At the Registry everything is taken at once and the newcomer counts as arrived. Someone who has turned in their work cannot be substituted until the turn-in is removed.
 _Avoid_: Replacement, swap
 
 **Incomplete registration**:
@@ -136,8 +136,20 @@ _Avoid_: Team, observer
 One round of scoring in an event (e.g. essay, test, top 10); an earlier phase narrows who goes on to the next. While a phase is current, jurors can score or correct only that phase's criteria and those that belong to no phase. Earlier phases' scores are locked for them, and only an admin can still correct them. In the UI: „Етап“.
 _Avoid_: Round, stage
 
+**Main category**:
+The category a person registers in. Exactly one per registration, and it may be empty (a non-student, or a substitute before the registration is completed). Some categories are only ever additional and cannot be a main category. Changing it is done by an admin or coordinator, who also decides what happens to the additional categories that depend on it.
+_Avoid_: Primary category, category (alone, when both kinds matter)
+
+**Additional category**:
+A separate competition with its own criteria, jury and ranking, in which someone takes part beside their main category. Staff add it on site; it is not offered at registration. A category may be open only to some roles, or require that the person already takes part in another one (a group recital requires the recital). In the UI: „Допълнителна категория“.
+_Avoid_: Second category, extra category
+
+**Label**:
+A choice a participant makes at registration when their category has labels, for example „Дизайн“ or „Концепция“ in game development. It only helps the jury form groups that mix the choices, so it is shown beside people and in the groups screen and the scoring board, and can be filtered there. It has no effect on the ranking and is never shown in it. A category either has labels, and then each participant picks one, or has none. Staff manage a category's labels in its settings; one that participants have chosen cannot be removed. In the UI: „Етикет“.
+_Avoid_: Tag, variant, role, subcategory (that is the grade bracket)
+
 **Participant group**:
-Participants of one category who are turned in, scored and ranked together, as one. A category is either a group category or an individual one, never mixed. In the UI: „Група“.
+A person's group in a category: participants of one category who are turned in, scored and ranked together, as one. Each Juror scores the group once and every member gets those scores. A person who competes in several group categories can be in a different group in each, and in at most one per category. Certificates stay personal. A group with a member marked Not coming cannot be scored, and until that is fixed it has no place in the ranking; it waits in „Чакат оправяне“. A category is either a group category or an individual one, never mixed; in a group category no one is turned in or scored without a group, and a group's members are fixed once it has turned in. In the UI: „Група“.
 _Avoid_: Team, group (alone), travel group (that is accommodation)
 
 **Duplicate**:

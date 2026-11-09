@@ -10,6 +10,13 @@ export function createCategoryGateway(api: ApiClient): CategoryGateway {
         )
       ).category;
     },
+    async setLabels(id, labels) {
+      return (
+        await unwrap(
+          api.categories[":id"].labels.$put({ param: { id }, json: { labels } }),
+        )
+      ).labels;
+    },
     async remove(id) {
       await unwrap(api.categories[":id"].$delete({ param: { id } }));
     },

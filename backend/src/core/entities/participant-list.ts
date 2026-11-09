@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { arrivalStatusSchema, callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
+import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
 import {
   accommodationTypeSchema,
   dietSchema,
@@ -106,6 +107,12 @@ export const participantBasicsSchema = z.object({
   grade: z.number().int().nullable(),
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
+  /**
+   * The additional categories the person takes part in, in the order they were
+   * added (the main one is `categoryId`). In Basics, so everyone who can open a
+   * participant's panel can read them; adding and removing is separate.
+   */
+  additionalCategories: z.array(additionalCategoryRefSchema),
   status: registrationStatusSchema,
 });
 
@@ -186,13 +193,34 @@ export const participantPersonalSchema = z.object({
   teacherSubject: z.string().nullable(),
 });
 
-export const participantCertificatesSchema = z.object({
+/**
+ * One certificate line: a participation with its own written mark, rank and
+ * laureate status in its own category. A non-student's empty main participation
+ * is their certificate for taking part (no category, no rank).
+ */
+export const certificateParticipationSchema = z.object({
+  id: z.uuid(),
+  isMain: z.boolean(),
+  categoryId: z.uuid().nullable(),
+  categoryName: z.string().nullable().optional(),
+  subcategoryId: z.uuid().nullable(),
   certificateWritten: z.boolean(),
-  handwrittenCertificate: z.boolean(),
-  /** Dense rank in the category; null when unranked. */
+  /** Dense rank in the category; null when unranked (or the group awaits a fix). */
   rank: z.number().int().nullable(),
   /** Inside the category's tie-inclusive top-N. */
   laureate: z.boolean(),
+});
+export type CertificateParticipation = z.infer<typeof certificateParticipationSchema>;
+
+export const participantCertificatesSchema = z.object({
+  /** The main participation's mark; see `participations` for every line. */
+  certificateWritten: z.boolean(),
+  /** The main participation's rank in its category; null when unranked. */
+  rank: z.number().int().nullable(),
+  /** The main participation's laureate status. */
+  laureate: z.boolean(),
+  /** Every participation, the main one first, each with its own mark, rank and laureate status. */
+  participations: z.array(certificateParticipationSchema),
   /** Came to the competition: the Registry recorded the arrival. */
   attended: z.boolean(),
   /** The account is on the event's team or its jury. */
@@ -203,12 +231,23 @@ export const participantTurnInSchema = z.object({
   turnedInAt: z.date().nullable(),
   /** Came to the competition: the Registry recorded the arrival. */
   attended: z.boolean(),
+  /** False: marked „Няма да дойде“, so their work cannot be turned in. */
+  willAttend: z.boolean(),
+  /** Their Participant group, turned in with them in a group category. */
+  participantGroup: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /**
+   * Every participation, the main one first, each with its own category, group
+   * and turn-in. The flat fields above describe the main one.
+   */
+  participations: z.array(turnInParticipationSchema),
 });
 
 export const participantAdminSchema = z.object({
   logtoSubject: z.string(),
   attended: z.boolean(),
   participantGroupId: z.uuid().nullable(),
+  /** The main participation's label, for editing it; staff's names for it are on `turnIn`. */
+  categoryLabelId: z.uuid().nullable(),
   cancellationReason: z.string().nullable(),
   cancelledAt: z.date().nullable(),
   cancelledBySubject: z.string().nullable(),

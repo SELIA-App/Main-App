@@ -12,6 +12,7 @@ import type {
   ScoringBoardParticipant,
   ScoringState,
 } from "@/core/entities";
+import { GroupMembersSheet } from "./GroupMembersSheet";
 import { PhaseLockInfo } from "./PhaseLockInfo";
 import { WarningHint } from "./WarningHint";
 import { Badge } from "@/ui/components/ui/badge";
@@ -19,6 +20,13 @@ import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import {
   Table,
   TableBody,
@@ -29,6 +37,11 @@ import {
 } from "@/ui/components/ui/table";
 import { formatSofiaDateTime, formatSofiaRelativeDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
+import {
+  ALL_LABELS,
+  NO_LABEL,
+  boardLabelNames,
+} from "@/ui/lib/categoryLabels";
 import {
   type BoardSort,
   type SortDirection,
@@ -53,6 +66,11 @@ const STATE_VARIANT: Record<ScoringState, "neutral" | "warning" | "success"> = {
   finished: "success",
 };
 
+
+export const GROUP_NOT_COMING_HINT =
+  "Член на групата е отбелязан „Няма да дойде“, затова групата не може да предава и да се оценява. Махнете го от групата в „Групи участници“ или махнете отбелязването.";
+const NO_GROUP_HINT =
+  "Участникът няма група. В груповата категория се оценява само цялата група — първо го сложете в група в „Групи участници“.";
 
 export function ScoringBoardTable({
   board,
@@ -91,8 +109,14 @@ export function ScoringBoardTable({
 }) {
   const [query, setQuery] = useState("");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  // Narrows the rows by label (the jury forms groups from them); no part of the ranking.
+  const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
   const [submission, setSubmission] = useState<SubmissionFilter | undefined>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // The group whose members the side panel lists.
+  const [membersOf, setMembersOf] = useState<string | null>(null);
+  const shownGroup =
+    board.participants.find((p) => p.group?.id === membersOf)?.group ?? null;
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Ctrl/⌘+F jumps to the participant search instead of the browser's find.
@@ -123,10 +147,11 @@ export function ScoringBoardTable({
         unscoredOnly,
         duplicatesOnly,
         submission,
+        label: labelFilter,
         sort,
         direction,
       }),
-    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, sort, direction],
+    [board, query, mineOnly, unscoredOnly, duplicatesOnly, submission, labelFilter, sort, direction],
   );
 
   const { isAdmin, seesAll, canScore } = board;
@@ -140,10 +165,13 @@ export function ScoringBoardTable({
   const showSubcategory =
     board.scope.subcategoryId === null &&
     board.participants.some((p) => p.subcategoryName);
+  const labelNames = useMemo(() => boardLabelNames(board.participants), [board]);
+  const showLabel = board.participants.some((p) => p.categoryLabelName);
   const columnCount =
     (seesAll ? 1 : 0) +
     2 +
     (showSubcategory ? 1 : 0) +
+    (showLabel ? 1 : 0) +
     board.criteria.length +
     (showMine ? 1 : 0) +
     (board.hasAutomatic ? 1 : 0) +
@@ -213,6 +241,22 @@ export function ScoringBoardTable({
             </Label>
           </div>
         ))}
+        {labelNames.length > 0 && (
+          <Select value={labelFilter} onValueChange={setLabelFilter}>
+            <SelectTrigger className="w-44 bg-card" aria-label="Филтър по етикет">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_LABELS}>Всички етикети</SelectItem>
+              {labelNames.map((label) => (
+                <SelectItem key={label} value={label}>
+                  {label}
+                </SelectItem>
+              ))}
+              <SelectItem value={NO_LABEL}>Без етикет</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         {(ties.size > 0 || duplicatesOnly) && (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -271,6 +315,7 @@ export function ScoringBoardTable({
               </TableHead>
               <TableHead>Име</TableHead>
               {showSubcategory && <TableHead>Подкатегория</TableHead>}
+              {showLabel && <TableHead>Етикет</TableHead>}
               {board.criteria.map((c) => (
                 <TableHead
                   key={c.id}
@@ -330,8 +375,12 @@ export function ScoringBoardTable({
             )}
             {rows.map((p) => {
               const group = ties.get(tieKey(p.total));
+              // „Няма да дойде“: grey and faded at the bottom, nothing to do.
+              const notComing = !p.willAttend;
+              // A group category's row nobody can turn in or score yet.
+              const blocked = p.scoringBlocked !== null;
               const tint =
-                group === undefined
+                group === undefined || notComing
                   ? undefined
                   : TIE_COLORS[group % TIE_COLORS.length];
               const isExpanded = expanded.has(p.registrationId);
@@ -341,6 +390,7 @@ export function ScoringBoardTable({
                     className={cn(
                       tint,
                       !p.turnedIn && "text-muted-foreground",
+                      notComing && "bg-muted/50 text-muted-foreground opacity-60",
                       isHighlighted(p.registrationId) && "live-highlight-row",
                     )}
                   >
@@ -374,12 +424,47 @@ export function ScoringBoardTable({
                       </TableCell>
                     )}
                     <TableCell className="font-mono font-medium tabular-nums">
-                      #{p.code}
+                      {p.group ? "—" : `#${p.code}`}
                     </TableCell>
-                    <TableCell>{p.firstName ?? "—"}</TableCell>
+                    <TableCell>
+                      {p.group ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="text-left font-medium underline-offset-4 hover:underline"
+                            title="Покажи членовете на групата"
+                            onClick={() => setMembersOf(p.group!.id)}
+                          >
+                            {p.group.name || "Група"}
+                          </button>
+                          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                            {p.group.members.length}{" "}
+                            {p.group.members.length === 1 ? "член" : "членове"}
+                          </span>
+                          {p.scoringBlocked === "member_not_coming" && (
+                            <WarningHint text={GROUP_NOT_COMING_HINT} />
+                          )}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          {p.firstName ?? "—"}
+                          {p.scoringBlocked === "no_group" && (
+                            <>
+                              <Badge variant="warning">Без група</Badge>
+                              <WarningHint text={NO_GROUP_HINT} />
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </TableCell>
                     {showSubcategory && (
                       <TableCell className="text-xs">
                         {p.subcategoryName ?? "—"}
+                      </TableCell>
+                    )}
+                    {showLabel && (
+                      <TableCell className="text-xs">
+                        {p.categoryLabelName ?? "—"}
                       </TableCell>
                     )}
                     {board.criteria.map((c) => (
@@ -409,16 +494,27 @@ export function ScoringBoardTable({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {!p.turnedIn ? (
+                        {notComing ? (
+                          <Badge
+                            variant="neutral"
+                            title="Отбелязан е, че няма да дойде. Работата му не може да се предава или оценява, докато отбелязването не се махне."
+                          >
+                            Няма да дойде
+                          </Badge>
+                        ) : !p.turnedIn ? (
                           <Badge variant="neutral">Не е предал</Badge>
                         ) : (
                           <>
                             {!p.attended && (
                               <Badge
                                 variant="warning"
-                                title="Предал е, но не е отбелязан като пристигнал в Регистратурата"
+                                title={
+                                  p.group
+                                    ? "Групата е предала, но не всички членове са отбелязани като пристигнали в Регистратурата"
+                                    : "Предал е, но не е отбелязан като пристигнал в Регистратурата"
+                                }
                               >
-                                Не е пристигнал
+                                {p.group ? "Не всички са пристигнали" : "Не е пристигнал"}
                               </Badge>
                             )}
                             {p.myState && (
@@ -453,6 +549,7 @@ export function ScoringBoardTable({
                           variant="outline"
                           size="sm"
                           onClick={() => onMarkTurnedIn(p)}
+                          disabled={notComing || blocked}
                         >
                           Предал
                         </Button>
@@ -474,7 +571,11 @@ export function ScoringBoardTable({
                               variant={p.myState === "finished" ? "ghost" : "outline"}
                               size="sm"
                               onClick={() => onScore(p)}
-                              disabled={p.capacityReached}
+                              // A finished one can still be looked at.
+                              disabled={
+                                p.capacityReached ||
+                                ((notComing || blocked) && p.myState !== "finished")
+                              }
                             >
                               {p.capacityReached
                                 ? "Недостъпно"
@@ -487,6 +588,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrectMine(p)}
+                                disabled={notComing || blocked}
                               >
                                 Коригирай
                               </Button>
@@ -514,7 +616,7 @@ export function ScoringBoardTable({
                         >
                           <TableCell />
                           <TableCell
-                            colSpan={2 + (showSubcategory ? 1 : 0)}
+                            colSpan={2 + (showSubcategory ? 1 : 0) + (showLabel ? 1 : 0)}
                             className="pl-6"
                           >
                             {judgeNames.get(juror.subject) ?? juror.subject}
@@ -546,6 +648,7 @@ export function ScoringBoardTable({
                                 variant="destructive"
                                 size="sm"
                                 onClick={() => onCorrect(p, juror)}
+                                disabled={notComing || blocked}
                               >
                                 Коригирай
                               </Button>
@@ -569,6 +672,12 @@ export function ScoringBoardTable({
           </TableBody>
         </Table>
       </div>
+      <GroupMembersSheet
+        group={shownGroup}
+        onOpenChange={(open) => {
+          if (!open) setMembersOf(null);
+        }}
+      />
     </div>
   );
 }

@@ -22,10 +22,12 @@ import {
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { GROUP_NOT_COMING_HINT } from "@/ui/components/scoring/ScoringBoardTable";
+import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { formatPoints, TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
+import { awaitingFixGroups, rankingRows, type RankingRow } from "@/ui/lib/rankingRows";
 
-const ALL = "__all__";
 
 /**
  * Ranking of the selected event, with the public CSV export. A juror sees only
@@ -82,48 +84,46 @@ export function RankingPage() {
   );
 }
 
-/** One category's ranking, optionally narrowed to a grade group. */
+/** One category's ranking, or one division's when it has divisions. */
 function CategoryRanking({
   eventId,
   category,
 }: {
   eventId: string;
-  category: { id: string; name: string };
+  category: { id: string; name: string; isGroup?: boolean };
 }) {
-  const [subcategoryId, setSubcategoryId] = useState(ALL);
-  const subcategories = useSubcategories(category.id);
+  // A division has its own ranking; a group category has none and is ranked whole.
+  const isGroup = category.isGroup === true;
+  const subcategories = useSubcategories(isGroup ? undefined : category.id);
+  const divisions = isGroup ? [] : (subcategories.data ?? []);
+  const [divisionId, setDivisionId] = useState<string>();
+  const division = divisions.find((s) => s.id === divisionId) ?? divisions[0];
+  const divisionsLoading = !isGroup && subcategories.isLoading;
 
-  const useSub = subcategoryId !== ALL;
   const catResults = useCategoryResults(
     eventId || undefined,
-    useSub ? undefined : category.id,
+    division || divisionsLoading ? undefined : category.id,
   );
-  const subResults = useSubcategoryResults(
-    eventId || undefined,
-    useSub ? subcategoryId : undefined,
-  );
-  const active = useSub ? subResults : catResults;
+  const subResults = useSubcategoryResults(eventId || undefined, division?.id);
+  const active = division ? subResults : catResults;
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Select
-          value={subcategoryId}
-          onValueChange={setSubcategoryId}
-          disabled={(subcategories.data ?? []).length === 0}
-        >
-          <SelectTrigger className="w-56 bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Цялата категория</SelectItem>
-            {(subcategories.data ?? []).map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {division ? (
+          <Select value={division.id} onValueChange={setDivisionId}>
+            <SelectTrigger className="w-56 bg-card" aria-label="Подкатегория">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {divisions.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         {active.data ? (
           <Button
             variant="outline"
@@ -135,7 +135,7 @@ function CategoryRanking({
         ) : null}
       </div>
 
-      {active.isLoading ? (
+      {active.isLoading || divisionsLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : active.isError ? (
         <Card>
@@ -160,16 +160,27 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
 
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
   const topN = new Set(data.results.topNRegistrationIds);
-  const rows = orderParticipants(data.results.participants, topN);
-  // Duplicates among the official results, tinted as on the board.
-  const ties = tieGroups(data.results.ranking);
+  // A group category: one place per group, its members under its name.
+  const units = rankingRows(data);
+  const rows = orderParticipants(
+    units.map((u) => u.result),
+    topN,
+  );
+  const unitOf = new Map(units.map((u) => [u.result.registrationId, u]));
+  const hasGroups = (data.groups ?? []).length > 0;
+  // Duplicates among the official results (groups, not their members), tinted as on the board.
+  const ties = tieGroups(
+    units.filter((u) => u.result.status === "official").map((u) => u.result),
+  );
   const tieTint = (r: ParticipantResultDto) => {
     if (r.status !== "official") return "";
     const group = ties.get(tieKey(r.total));
     return group === undefined ? "" : TIE_COLORS[group % TIE_COLORS.length];
   };
 
-  if (rows.length === 0) {
+  const awaiting = awaitingFixGroups(data);
+
+  if (rows.length === 0 && awaiting.length === 0) {
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -180,13 +191,17 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
   }
 
   return (
+    <div className="space-y-4">
+    {rows.length > 0 && (
     <Card>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="px-4 py-2 font-medium">Място</th>
-              <th className="px-4 py-2 font-medium">Номер</th>
+              <th className="px-4 py-2 font-medium">
+                {hasGroups ? "Група" : "Номер"}
+              </th>
               {juryCriteria.map((c) => (
                 <th key={c.id} className="px-4 py-2 text-right font-medium">
                   {c.name}
@@ -211,8 +226,11 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 <td className={`px-4 py-2 tabular-nums ${tieTint(r)}`}>
                   {r.rank ?? "—"}
                 </td>
-                <td className="px-4 py-2 font-mono tabular-nums">
-                  #{codeOf(r.registrationId)}
+                <td className="px-4 py-2">
+                  <UnitLabel
+                    unit={unitOf.get(r.registrationId)}
+                    code={codeOf(r.registrationId)}
+                  />
                 </td>
                 {juryCriteria.map((c) => (
                   <td
@@ -243,7 +261,42 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
         </table>
       </CardContent>
     </Card>
+    )}
+    {awaiting.length > 0 && (
+      <Card>
+        <CardContent className="space-y-2 p-4">
+          <h3 className="text-sm font-medium">Чакат оправяне</h3>
+          <ul className="divide-y text-sm">
+            {awaiting.map((g) => (
+              <li key={g.id} className="flex items-center gap-2 py-2">
+                <WarningHint text={GROUP_NOT_COMING_HINT} />
+                <span className="font-medium">{g.name || "Група"}</span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {g.codes.map((c) => `#${c}`).join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    )}
+    </div>
   );
+}
+
+/** The participant's number, or the group's name with its members' numbers. */
+function UnitLabel({ unit, code }: { unit: RankingRow | undefined; code: string }) {
+  if (unit?.group) {
+    return (
+      <span className="block leading-tight">
+        <span className="font-medium">{unit.group.name || "Група"}</span>
+        <span className="block font-mono text-xs text-muted-foreground tabular-nums">
+          {unit.group.codes.map((c) => `#${c}`).join(", ")}
+        </span>
+      </span>
+    );
+  }
+  return <span className="font-mono tabular-nums">#{code}</span>;
 }
 
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
@@ -260,8 +313,12 @@ function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
 function exportCsv(data: ScopeResultsDto, scopeName: string) {
   const codeOf = new Map(data.registrations.map((r) => [r.id, r.code]));
   const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
+  const units = rankingRows(data);
+  const unitOf = new Map(units.map((u) => [u.result.registrationId, u]));
+  const hasGroups = (data.groups ?? []).length > 0;
   const header = [
     "Място",
+    ...(hasGroups ? ["Група"] : []),
     "Номер",
     ...juryCriteria.map((c) => c.name),
     "Жури",
@@ -270,10 +327,16 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
     "Статус",
   ];
   const topN = new Set(data.results.topNRegistrationIds);
-  const rows = orderParticipants(data.results.participants, topN)
+  const rows = orderParticipants(
+    units.map((u) => u.result),
+    topN,
+  )
     .map((r) => [
       r.rank ?? "",
-      codeOf.get(r.registrationId) ?? r.registrationId,
+      ...(hasGroups ? [unitOf.get(r.registrationId)?.group?.name ?? ""] : []),
+      unitOf.get(r.registrationId)?.group?.codes.join(" ") ??
+        codeOf.get(r.registrationId) ??
+        r.registrationId,
       ...juryCriteria.map((c) => r.criteriaAverages[c.id]?.toFixed(2) ?? ""),
       r.juryTotal.toFixed(2),
       r.externalTotal.toFixed(2),

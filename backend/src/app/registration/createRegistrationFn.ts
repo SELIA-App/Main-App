@@ -1,6 +1,8 @@
 import {
   DomainError,
   UniqueConstraintError,
+  type CategoryLabelRepository,
+  type CategoryRepository,
   type EventRepository,
   type ParticipantRepository,
   type Registration,
@@ -9,6 +11,11 @@ import {
   type TransportOptionGroupRepository,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
+import {
+  assertMainCategoryFitsRole,
+  assertMainCategoryIdAllowedFn,
+} from "../category/mainCategoryRule";
 
 export class RegistrationConflictError extends DomainError {
   readonly status = 409 as const;
@@ -42,6 +49,8 @@ interface Dependencies {
   registrationRepository: RegistrationRepository;
   eventRepository: EventRepository;
   participantRepository: ParticipantRepository;
+  categoryRepository: Pick<CategoryRepository, "get">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   transportOptionGroupRepository: TransportOptionGroupRepository;
 }
 
@@ -85,6 +94,20 @@ export async function createRegistrationFn(
     throw new RegistrationClosedError("Регистрацията е приключила");
   }
 
+  assertMainCategoryFitsRole(normalizedForm);
+  await assertMainCategoryIdAllowedFn(
+    { categoryId: normalizedForm.categoryId },
+    dependencies,
+  );
+
+  await assertMainLabelIdAllowedFn(
+    {
+      categoryId: normalizedForm.categoryId,
+      categoryLabelId: normalizedForm.categoryLabelId,
+    },
+    dependencies,
+  );
+
   await assertTransportOptionsFn(
     {
       eventId,
@@ -115,12 +138,20 @@ export async function createRegistrationFn(
   // The check above wins the common case; a concurrent duplicate can still slip
   // past it and be rejected by the (event, subject) unique index. Translate that
   // lost race into the same 409 instead of leaking a 500.
+  const { categoryId, subcategoryId, categoryLabelId, ...registrationFields } =
+    normalizedForm;
   try {
+    // The repository creates the main participation with the registration.
     return await registrationRepository.create({
-      ...normalizedForm,
+      ...registrationFields,
       logtoSubject: subject,
       eventId,
       code,
+      mainParticipation: {
+        categoryId: categoryId ?? null,
+        subcategoryId: subcategoryId ?? null,
+        categoryLabelId: categoryLabelId ?? null,
+      },
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) {

@@ -78,6 +78,8 @@ export interface RegistrationDto {
   participationRole: ParticipationRole;
   categoryId: string | null;
   subcategoryId: string | null;
+  /** The category's label chosen at registration; null when the category has none. */
+  categoryLabelId: string | null;
   grade: number | null;
   schoolId: string | null;
   region: string | null;
@@ -96,7 +98,6 @@ export interface RegistrationDto {
   transportationOptions: TransportationOptions | null;
   accommodationType: AccommodationType | null;
   certificateWritten: boolean;
-  handwrittenCertificate: boolean;
   turnedInAt: string | null;
   status: RegistrationStatus;
   cancellationReason: string | null;
@@ -113,12 +114,25 @@ export interface RegistrationDto {
  */
 export interface RegistrationWithAttendanceDto extends RegistrationDto {
   attended: boolean;
+  /**
+   * The additional categories staff added to the person, in the order added
+   * (`id` is the category's). The main category is `categoryId`.
+   */
+  additionalCategories?: AdditionalCategoryRef[];
+}
+
+/** One additional category of a person, by the category's id and name. */
+export interface AdditionalCategoryRef {
+  id: string;
+  name: string;
 }
 
 export interface RegistrationForm {
   participationRole: ParticipationRole;
   categoryId?: string | null;
   subcategoryId?: string | null;
+  /** Required when the chosen category has labels, empty otherwise. */
+  categoryLabelId?: string | null;
   grade?: number | null;
   schoolId?: string | null;
   region: string;
@@ -268,9 +282,17 @@ export const REGISTRATION_STATUS_COLORS: Record<RegistrationStatus, string> = {
   cancelled_by_admin: "var(--brand-red)",
 };
 
-/** Minimal roster row returned to users with `scoring:turn-in`. */
+/**
+ * Minimal roster line for users with `scoring:turn-in`: one per participation,
+ * so a person in two categories has two lines. Category, division, turn-in and
+ * group are that participation's; arrival and „Няма да дойде“ are the person's.
+ */
 export interface TurnInParticipantDto {
   registrationId: string;
+  /** The participation this line is; its key on the desk. */
+  participationId: string;
+  /** The person's main participation. */
+  isMain: boolean;
   code: string;
   fullName: string;
   categoryId: string | null;
@@ -278,4 +300,8 @@ export interface TurnInParticipantDto {
   turnedInAt: string | null;
   /** The Registry recorded the arrival. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
+  /** Their Participant group, turned in with them in a group category. */
+  participantGroup: { id: string; name: string } | null;
 }

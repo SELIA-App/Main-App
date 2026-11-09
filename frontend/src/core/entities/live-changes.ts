@@ -1,4 +1,5 @@
 import type { CallStatus, PaymentStatus } from "./accommodation";
+import type { TurnInParticipationDto } from "./participant-list";
 import type { Payment } from "./registration";
 
 /**
@@ -16,21 +17,38 @@ export interface LiveChangesDto<T> {
   travelGroupsVersion?: string;
 }
 
-/** One registration's work submission and arrival; `active` false once cancelled. */
+/**
+ * One registration's work submission, arrival and „Няма да дойде“; `active`
+ * false once cancelled.
+ */
 export interface TurnInChangeDto {
   registrationId: string;
   active: boolean;
+  /** The main participation's turn-in. */
   turnedInAt: string | null;
+  /** Every participation, the main one first, each turned in on its own. */
+  participations: TurnInParticipationDto[];
   /** The Registry recorded the arrival. */
   attended: boolean;
+  /** False: marked „Няма да дойде“, so nothing can be turned in or scored. */
+  willAttend: boolean;
 }
 
-/** One registration's certificate flags and whether they came (the Registry). */
+/** A participation's written mark, as the certificates page polls it. */
+export interface CertificateChangeParticipationDto {
+  id: string;
+  isMain: boolean;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  certificateWritten: boolean;
+}
+
+/** One registration's certificates, per participation, and whether they came (the Registry). */
 export interface CertificateChangeDto {
   registrationId: string;
   active: boolean;
-  certificateWritten: boolean;
-  handwrittenCertificate: boolean;
+  /** Every participation, the main one first. */
+  participations: CertificateChangeParticipationDto[];
   attended: boolean;
 }
 
@@ -47,6 +65,16 @@ export interface RegistryChangeDto {
   payment: Payment | null;
   /** „Недовършена регистрация“. */
   incomplete: boolean;
+  additionalCategories: { participationId: string; categoryId: string; name: string }[];
+}
+
+/** One registration's categories, as the „Допълнителни категории“ screen shows them. */
+export interface AdditionalCategoryChangeDto {
+  registrationId: string;
+  active: boolean;
+  /** The main category. */
+  categoryId: string | null;
+  additionalCategories: { participationId: string; categoryId: string; name: string }[];
 }
 
 /**

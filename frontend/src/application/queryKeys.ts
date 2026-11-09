@@ -33,12 +33,16 @@ export const qk = {
     ["events", eventId, "participant-rows", "with-cancelled"] as const,
   participantGroups: (eventId: string, categoryId: string) =>
     ["events", eventId, "participant-groups", categoryId] as const,
+  participations: (eventId: string, registrationId: string) =>
+    ["events", eventId, "participations", registrationId] as const,
   turnIns: (eventId: string) => ["events", eventId, "turn-ins"] as const,
   myRegistration: (eventId: string) =>
     ["events", eventId, "registration", "me"] as const,
   myRegistrations: ["me", "registrations"] as const,
-  scoringContext: (registrationId: string) =>
-    ["registrations", registrationId, "scoring"] as const,
+  scoringContext: (registrationId: string, categoryId?: string) =>
+    categoryId
+      ? (["registrations", registrationId, "scoring", categoryId] as const)
+      : (["registrations", registrationId, "scoring"] as const),
   scoringOverview: (eventId: string) =>
     ["scoring", "overview", eventId] as const,
   /** Prefix of every board, to refresh them all after a score/turn-in change. */

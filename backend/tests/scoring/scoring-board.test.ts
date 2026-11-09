@@ -1,3 +1,4 @@
+import { fakeCategoryLabelRepository, labelRow } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import {
   correctJurorScoresFn,
@@ -11,9 +12,15 @@ import {
   ScoringAccessError,
 } from "../../src/app/scoring/juryScoringFns";
 import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
+import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { createInMemoryScoringActivityLog } from "../../src/infrastructure/cache/scoring-activity-log";
+import {
+  fakeParticipationRepository,
+  withMainParticipation,
+} from "../support/participations";
 import type {
   Category,
+  CategoryLabel,
   Criterion,
   Event,
   JuryAssignment,
@@ -53,9 +60,15 @@ const criterion = (
 
 const registration = (
   id: string,
-  extra: Partial<Registration> = {},
+  extra: {
+    turnedInAt?: Date | null;
+    subcategoryId?: string | null;
+    categoryId?: string;
+    categoryLabelId?: string | null;
+    status?: Registration["status"];
+  } = {},
 ): Registration =>
-  ({
+  withMainParticipation({
     id,
     eventId: "e1",
     code: id.replace("r", "10"),
@@ -107,6 +120,9 @@ function makeDeps(opts: {
   categories?: Category[];
   /** Registrations the Registry recorded as arrived. */
   arrived?: string[];
+  /** Registrations marked „Няма да дойде“. */
+  notComing?: string[];
+  labels?: CategoryLabel[];
 }) {
   const events = opts.events ?? [event("e1", -1, 8)];
   const registrations = opts.registrations ?? [];
@@ -151,12 +167,11 @@ function makeDeps(opts: {
       get: async (id: string) => registrations.find((r) => r.id === id) ?? null,
       listByEvent: async (eventId: string) =>
         registrations.filter((r) => r.eventId === eventId),
-      update: async (id: string, data: Partial<Registration>) => {
-        const row = registrations.find((r) => r.id === id)!;
-        Object.assign(row, data);
-        return row;
-      },
     },
+    categoryLabelRepository: fakeCategoryLabelRepository(opts.labels ?? []),
+    participationRepository: fakeParticipationRepository(
+      () => registrations as never,
+    ),
     scoreRepository: {
       listByRegistration: async (id: string) =>
         store.filter((s) => s.registrationId === id),
@@ -176,11 +191,22 @@ function makeDeps(opts: {
       },
     },
     participantLogisticsRepository: {
-      listByEvent: async () =>
-        (opts.arrived ?? []).map((registrationId) => ({
+      listByEvent: async () => [
+        ...(opts.arrived ?? []).map((registrationId) => ({
           registrationId,
           arrivedAt: NOW,
+          willAttend: true,
         })),
+        ...(opts.notComing ?? []).map((registrationId) => ({
+          registrationId,
+          arrivedAt: null,
+          willAttend: false,
+        })),
+      ],
+      findByRegistration: async (registrationId: string) =>
+        (opts.notComing ?? []).includes(registrationId)
+          ? { registrationId, arrivedAt: null, willAttend: false }
+          : null,
     },
     participantDirectory: {
       ensureAllIds: async () => {},
@@ -350,6 +376,27 @@ describe("getScoringBoardFn", () => {
     expect(r1.myState).toBe("todo");
   });
 
+  test("each participant carries the name of their label in this category", async () => {
+    const { deps } = makeDeps({
+      registrations: [
+        registration("r1", { categoryLabelId: "l-design" }),
+        registration("r2", { categoryLabelId: "l-concept" }),
+        registration("r3"),
+      ],
+      assignments: [assignment("j1")],
+      labels: [
+        labelRow("cat", "Дизайн", { id: "l-design" }),
+        labelRow("cat", "Концепция", { id: "l-concept" }),
+      ],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.participants.map((p) => [p.registrationId, p.categoryLabelName])).toEqual([
+      ["r1", "Дизайн"],
+      ["r2", "Концепция"],
+      ["r3", null],
+    ]);
+  });
+
   test("each participant carries whether the Registry recorded the arrival", async () => {
     const { deps } = makeDeps({
       registrations: [registration("r1"), registration("r2")],
@@ -360,6 +407,21 @@ describe("getScoringBoardFn", () => {
     expect(board.participants.map((p) => [p.registrationId, p.attended])).toEqual([
       ["r1", false],
       ["r2", true],
+    ]);
+  });
+
+  test("each participant carries whether they are marked „Няма да дойде“", async () => {
+    const { deps } = makeDeps({
+      registrations: [registration("r1"), registration("r2"), registration("r3")],
+      assignments: [assignment("j1")],
+      arrived: ["r2"],
+      notComing: ["r3"],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.participants.map((p) => [p.registrationId, p.willAttend])).toEqual([
+      ["r1", true],
+      ["r2", true],
+      ["r3", false],
     ]);
   });
 
@@ -443,7 +505,7 @@ describe("markTurnedInByJuryFn", () => {
     });
     const first = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
     expect(first.changed).toBe(true);
-    expect(registrations[0].turnedInAt).toEqual(NOW);
+    expect(registrations[0].participations[0].turnedInAt).toEqual(NOW);
 
     const again = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
     expect(again.changed).toBe(false);
@@ -457,6 +519,18 @@ describe("markTurnedInByJuryFn", () => {
     await expect(
       markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
     ).rejects.toBeInstanceOf(ScoringAccessError);
+  });
+
+  test("refuses someone marked „Няма да дойде“", async () => {
+    const { deps, registrations } = makeDeps({
+      registrations: [registration("r1", { turnedInAt: null })],
+      assignments: [assignment("j1")],
+      notComing: ["r1"],
+    });
+    await expect(
+      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    expect(registrations[0].participations[0].turnedInAt).toBeNull();
   });
 
   test("refuses outside the event's run", async () => {
@@ -508,6 +582,25 @@ describe("correctJurorScoresFn", () => {
       deps,
     );
     expect(result.changed).toBe(false);
+  });
+
+  test("refuses someone marked „Няма да дойде“", async () => {
+    const { deps, store } = makeDeps({
+      registrations: [registration("r1")],
+      scores: [score("j1", "r1", "c1", 6)],
+      notComing: ["r1"],
+    });
+    await expect(
+      correctJurorScoresFn(
+        {
+          registrationId: "r1",
+          jurySubject: "j1",
+          items: [{ criterionId: "c1", value: 7 }],
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(NotComingLockedError);
+    expect(store[0].value).toBe(6);
   });
 
   test("never scores on a juror's behalf", async () => {

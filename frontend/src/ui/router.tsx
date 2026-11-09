@@ -33,6 +33,7 @@ import { validateAssignmentSearch } from "./lib/assignmentSearch";
 import { EventHistoryPage } from "./pages/events/EventHistoryPage";
 import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
 import { AwardsPage } from "./pages/scoring/AwardsPage";
+import { AdditionalCategoriesPage } from "./pages/scoring/AdditionalCategoriesPage";
 import { CertificatesPage } from "./pages/scoring/CertificatesPage";
 import { GroupsPage } from "./pages/scoring/GroupsPage";
 import { JuryPage } from "./pages/scoring/JuryPage";
@@ -562,6 +563,12 @@ const scoringGroupsRoute = createRoute({
   component: GroupsPage,
 });
 
+const scoringAdditionalCategoriesRoute = createRoute({
+  getParentRoute: () => scoringEventRoute,
+  path: "additional-categories",
+  component: AdditionalCategoriesPage,
+});
+
 const scoringCertificatesRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "certificates",
@@ -865,6 +872,7 @@ const routeTree = rootRoute.addChildren([
       scoringAwardsRoute,
       turnInRoute,
       scoringGroupsRoute,
+      scoringAdditionalCategoriesRoute,
       scoringCertificatesRoute,
       scoringSetupRoute,
       scoringJuryRoute,

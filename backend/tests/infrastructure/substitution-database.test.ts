@@ -73,6 +73,11 @@ test("serialization failure retries admin status check against newly cancelled s
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,
+    participationRepository: {} as never,
+    categoryRepository: {} as never,
+    categoryLabelRepository: {} as never,
+    criterionRepository: {} as never,
+    scoreRepository: {} as never,
     busAssignmentRepository: {} as never,
     roomAssignmentRepository: {} as never,
   };

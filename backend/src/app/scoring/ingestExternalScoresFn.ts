@@ -8,7 +8,9 @@ import {
   type ParticipantGroupRepository,
   type RegistrationRepository,
   type ScoreRepository,
+  participationIn,
 } from "../../core";
+import { isActive } from "./scoringUnit";
 
 /** Bad ingest payload (unknown/foreign criterion, non-automatic, unknown group). */
 export class IngestValidationError extends DomainError {
@@ -82,7 +84,13 @@ export async function ingestExternalScoresFn(
           `Регистрацията ${item.registrationId} не е намерена в това състезание`,
         );
       }
-      if (registration.turnedInAt === null) {
+      // A cancelled registration fails like one that has not turned in.
+      // Resolved through the criterion's category: a person has one
+      // participation, and so one turn-in, per category.
+      if (
+        !isActive(registration) ||
+        participationIn(registration, criterion.categoryId)?.turnedInAt == null
+      ) {
         throw new IngestValidationError(
           `Работата за регистрация ${item.registrationId} все още не е предадена`,
         );
@@ -98,10 +106,19 @@ export async function ingestExternalScoresFn(
           `Групата „${item.participantGroupExternalId}“ не е намерена в това състезание`,
         );
       }
+      if (group.categoryId !== criterion.categoryId) {
+        throw new IngestValidationError(
+          `Групата „${item.participantGroupExternalId}“ не е от категорията на критерий „${criterion.name}“`,
+        );
+      }
       const members = (
         await deps.registrationRepository.listByEvent(eventId)
       ).filter(
-        (r) => r.participantGroupId === group.id && r.turnedInAt !== null,
+        (r) =>
+          isActive(r) &&
+          participationIn(r, criterion.categoryId)?.participantGroupId ===
+            group.id &&
+          participationIn(r, criterion.categoryId)?.turnedInAt != null,
       );
       targetIds = members.map((r) => r.id);
     }
@@ -168,8 +185,7 @@ export async function importAutomaticScoresFn(
     registrations
       .filter(
         (registration) =>
-          registration.categoryId === payload.categoryId &&
-          registration.turnedInAt !== null &&
+          participationIn(registration, payload.categoryId)?.turnedInAt != null &&
           (registration.status === "confirmed" ||
             registration.status === "waitlisted"),
       )

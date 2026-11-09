@@ -9,19 +9,33 @@ import {
   type EventScoringConfigRepository,
   type EventRepository,
   type JuryAssignmentRepository,
+  type ParticipantGroupRepository,
   type PhaseRepository,
   type RegistrationRepository,
   type Score,
   type ScoreRepository,
   type SubcategoryRepository,
+  participationIn,
+  type ParticipantLogisticsRepository,
 } from "../../core";
 import { computeCategoryResults } from "./computeCategoryResults";
 import { ScoringAccessError } from "./juryScoringFns";
-import { getTopNQualification } from "./topNQualification";
+import { isActive } from "./scoringUnit";
+import { getTopNQualification, groupOfRegistrations } from "./topNQualification";
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
   constructor(message = "Подкатегорията не е намерена") {
+    super(message);
+  }
+}
+
+/** A group category is ranked as a whole: subcategories do not split groups. */
+export class GroupCategorySubcategoryResultsError extends DomainError {
+  readonly status = 409 as const;
+  constructor(
+    message = "Груповата категория се класира само като цяло, не по подкатегории.",
+  ) {
     super(message);
   }
 }
@@ -35,6 +49,9 @@ interface Deps {
   subcategoryRepository: SubcategoryRepository;
   eventRepository: EventRepository;
   phaseRepository: PhaseRepository;
+  participantGroupRepository: Pick<ParticipantGroupRepository, "listByEventCategory">;
+  /** „Няма да дойде“ of a group member sends the group to „Чакат оправяне“. */
+  participantLogisticsRepository: Pick<ParticipantLogisticsRepository, "listByEvent">;
   /** Needed only when `jurySubject` is passed. */
   juryAssignmentRepository?: JuryAssignmentRepository;
 }
@@ -45,6 +62,18 @@ export interface ScopeResults {
   results: CategoryResults;
   /** Registration id → code, so results can be displayed without a second call. */
   registrations: { id: string; code: string }[];
+  /** A group category's Participant groups that turned in; empty otherwise. */
+  groups: {
+    id: string;
+    name: string;
+    registrationIds: string[];
+    /**
+     * A member is marked „Няма да дойде“: the group has no place and is not
+     * among the ranking's places until the member is taken out or the mark is
+     * undone (it still counts for Top-N). Derived, never stored.
+     */
+    awaitingFix: boolean;
+  }[];
 }
 
 const toEngineCriterion = (c: Criterion): EngineCriterion => ({
@@ -68,6 +97,9 @@ async function computeScopeResults(
   deps: Deps,
 ): Promise<ScopeResults> {
   const { eventId, categoryId, subcategoryId } = scope;
+  const category = await deps.categoryRepository.get(categoryId);
+  const isGroup = category?.isGroup === true;
+  if (isGroup && subcategoryId) throw new GroupCategorySubcategoryResultsError();
 
   const all = await deps.criterionRepository.listByEventCategory(eventId, categoryId);
   let criteria = all.filter((c) => c.subcategoryId === null);
@@ -81,9 +113,11 @@ async function computeScopeResults(
     await deps.registrationRepository.listByEvent(eventId)
   ).filter(
     (r) =>
-      r.turnedInAt !== null &&
-      r.categoryId === categoryId &&
-      (subcategoryId ? r.subcategoryId === subcategoryId : true),
+      isActive(r) &&
+      participationIn(r, categoryId)?.turnedInAt != null &&
+      (subcategoryId
+        ? participationIn(r, categoryId)?.subcategoryId === subcategoryId
+        : true),
   );
   const registrationIds = registrations.map((r) => r.id);
 
@@ -105,6 +139,23 @@ async function computeScopeResults(
       : null;
   const config = scoped ?? fallback;
 
+  // Groups with a member marked „Няма да дойде“ have no place (derived, not stored).
+  const groupOf = isGroup ? groupOfRegistrations(registrations, categoryId) : {};
+  const awaitingGroupIds = new Set<string>();
+  if (isGroup) {
+    const notComing = new Set(
+      (await deps.participantLogisticsRepository.listByEvent(eventId))
+        .filter((l) => !l.willAttend)
+        .map((l) => l.registrationId),
+    );
+    for (const r of registrations) {
+      if (notComing.has(r.id) && groupOf[r.id]) awaitingGroupIds.add(groupOf[r.id]!);
+    }
+  }
+  const noPlaceRegistrationIds = registrations
+    .filter((r) => awaitingGroupIds.has(groupOf[r.id] ?? ""))
+    .map((r) => r.id);
+
   const qualification = await getTopNQualification(scope, deps);
   const fixedTopNRegistrationIds = qualification.restricted
     ? [...qualification.registrationIds]
@@ -117,7 +168,22 @@ async function computeScopeResults(
     topN: config?.topN ?? null,
     rankingRegistrationIds: fixedTopNRegistrationIds,
     fixedTopNRegistrationIds,
+    groupOf: isGroup ? groupOf : undefined,
+    noPlaceRegistrationIds,
   });
+
+  const groups = isGroup
+    ? (await deps.participantGroupRepository.listByEventCategory(eventId, categoryId))
+        .map((group) => ({
+          id: group.id,
+          name: group.name,
+          registrationIds: registrations
+            .filter((r) => groupOf[r.id] === group.id)
+            .map((r) => r.id),
+          awaitingFix: awaitingGroupIds.has(group.id),
+        }))
+        .filter((group) => group.registrationIds.length > 0)
+    : [];
 
   return {
     scope,
@@ -127,6 +193,7 @@ async function computeScopeResults(
       id: registration.id,
       code: registration.code,
     })),
+    groups,
   };
 }
 

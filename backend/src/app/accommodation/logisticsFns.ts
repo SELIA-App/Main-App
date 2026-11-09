@@ -174,8 +174,11 @@ export class BoardedNotComingError extends DomainError {
   }
 }
 
-/** Refuses a coach write for a participant marked „Няма да дойде“. */
-async function assertNotMarkedNotComing(
+/**
+ * Refuses a write for a participant marked „Няма да дойде“: the coach's own
+ * writes, and turn-in and scoring (whose message says so).
+ */
+export async function assertNotMarkedNotComing(
   registrationId: string,
   dependencies: {
     participantLogisticsRepository: Pick<
@@ -183,13 +186,18 @@ async function assertNotMarkedNotComing(
       "findByRegistration"
     >;
   },
+  message?: string,
 ): Promise<void> {
   const state =
     await dependencies.participantLogisticsRepository.findByRegistration(
       registrationId,
     );
-  if (state?.willAttend === false) throw new NotComingLockedError();
+  if (state?.willAttend === false) throw new NotComingLockedError(message);
 }
+
+/** {@link NotComingLockedError}'s message for turn-in and scoring. */
+export const NOT_COMING_SCORING_MESSAGE =
+  "Участникът е отбелязан „Няма да дойде“: работата му не може да се предава или оценява, докато отбелязването не се махне.";
 
 /**
  * The bus view marking someone aboard, or correcting a mis-scan. Someone marked

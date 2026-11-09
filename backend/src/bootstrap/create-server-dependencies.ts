@@ -27,6 +27,7 @@ import type {
   ParticipantRepository,
   PhaseRepository,
   RateLimitService,
+  ParticipationRepository,
   RegistrationRepository,
   RepositoryHost,
   SchoolRepository,
@@ -34,6 +35,7 @@ import type {
   ScoringActivityLog,
   ServiceHost,
   SubcategoryRepository,
+  CategoryLabelRepository,
   SubstitutionStrategy,
   ScheduleCache,
   ScheduleEntryChangeRepository,
@@ -66,7 +68,9 @@ export interface ServerDependencies {
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
   subcategoryRepository: SubcategoryRepository;
+  categoryLabelRepository: CategoryLabelRepository;
   registrationRepository: RegistrationRepository;
+  participationRepository: ParticipationRepository;
   participantRepository: ParticipantRepository;
   schoolRepository: SchoolRepository;
   scoreRepository: ScoreRepository;
@@ -119,8 +123,12 @@ export function createServerDependencies(): ServerDependencies {
     repositoryHost.getCategoryRepository(databaseService);
   const subcategoryRepository =
     repositoryHost.getSubcategoryRepository(databaseService);
+  const categoryLabelRepository =
+    repositoryHost.getCategoryLabelRepository(databaseService);
   const registrationRepository =
     repositoryHost.getRegistrationRepository(databaseService);
+  const participationRepository =
+    repositoryHost.getParticipationRepository(databaseService);
   const participantRepository =
     repositoryHost.getParticipantRepository(databaseService);
   const schoolRepository = repositoryHost.getSchoolRepository(databaseService);
@@ -173,7 +181,9 @@ export function createServerDependencies(): ServerDependencies {
     eventRepository,
     categoryRepository,
     subcategoryRepository,
+    categoryLabelRepository,
     registrationRepository,
+    participationRepository,
     participantRepository,
     schoolRepository,
     scoreRepository,

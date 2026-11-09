@@ -3,8 +3,10 @@ import {
   fieldGroupsFor,
   isIncompleteRegistration,
   replacementIdsOf,
+  type CategoryLabelRepository,
   type EventTeamRepository,
   type JuryAssignmentRepository,
+  type ParticipantGroupRepository,
   isBoardingOnly,
   type FieldGroup,
   type ParticipantList,
@@ -12,13 +14,19 @@ import {
   type ParticipantRow,
   type Registration,
   type RegistrationStatus,
+  mainParticipation,
+  turnInParticipationsOf,
 } from "../../core";
 import {
   listOperationalParticipantsFn,
   type OperationalParticipant,
 } from "../accommodation/viewFns";
+import { loadChosenLabelsFn } from "../category/categoryLabelFns";
 import { findEscortedBusFn } from "../accommodation/escortFns";
-import { getCategoryResultsFn } from "../scoring/getCategoryResultsFn";
+import {
+  getCategoryResultsFn,
+  getSubcategoryResultsFn,
+} from "../scoring/getCategoryResultsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
 /** Only `events:admin` may list cancelled registrations. */
@@ -32,7 +40,12 @@ export class CancelledParticipantsAccessError extends DomainError {
 type Dependencies = Parameters<typeof listOperationalParticipantsFn>[1] &
   Parameters<typeof getCategoryResultsFn>[1] & {
     eventTeamRepository: Pick<EventTeamRepository, "listByEvent">;
+    categoryLabelRepository: Pick<CategoryLabelRepository, "listByIds">;
     juryAssignmentRepository: Pick<JuryAssignmentRepository, "listByEvent">;
+    participantGroupRepository: Pick<
+      ParticipantGroupRepository,
+      "getAll" | "listByEventCategory"
+    >;
   };
 
 interface Payload {
@@ -104,6 +117,24 @@ export async function listParticipantsFn(
     }
   }
 
+  // The turn-in desk names each participant's group.
+  const groupNames = new Map(
+    has("turnIn")
+      ? (
+          await dependencies.participantGroupRepository.getAll({
+            constraints: [
+              { field: "eventId", operator: "eq", value: payload.eventId },
+            ],
+          })
+        ).map((group) => [group.id, group.name])
+      : [],
+  );
+
+  // Its label, for the groups screen; only the labels someone chose are read.
+  const chosenLabels = has("turnIn")
+    ? await loadChosenLabelsFn(registrations, dependencies)
+    : new Map();
+
   const historicalRegistrations = hasOperational
     ? (operationalView?.historicalSubstitutions.map((h) => h.registration) ?? [])
     : [];
@@ -118,7 +149,13 @@ export async function listParticipantsFn(
   const schools = await loadSchools(registrationsToLoad, dependencies);
   const ranks = has("certificates")
     ? await loadRanks(payload.eventId, registrations, dependencies)
-    : new Map<string, { rank: number | null; laureate: boolean }>();
+    : new Map<string, ParticipationRank>();
+  // Every row names its additional categories, so the names are always read.
+  const categoryNames = new Map(
+    (await dependencies.categoryRepository.listByEvent(payload.eventId)).map(
+      (category) => [category.id, category.name],
+    ),
+  );
   const teamOrJury = has("certificates")
     ? await loadTeamOrJury(payload.eventId, dependencies)
     : new Set<string>();
@@ -145,8 +182,9 @@ export async function listParticipantsFn(
         school: school ?? null,
         settlement: registration.settlement,
         grade: registration.grade,
-        categoryId: registration.categoryId,
-        subcategoryId: registration.subcategoryId,
+        categoryId: mainParticipation(registration).categoryId,
+        subcategoryId: mainParticipation(registration).subcategoryId,
+        additionalCategories: additionalCategoriesOf(registration, categoryNames),
         status: registration.status,
       },
     };
@@ -216,20 +254,39 @@ export async function listParticipantsFn(
       };
     }
     if (has("certificates")) {
-      const rank = ranks.get(registration.id);
+      const participations = registration.participations.map((p) => {
+        const rank = ranks.get(rankKey(registration.id, p.categoryId));
+        return {
+          id: p.id,
+          isMain: p.isMain,
+          categoryId: p.categoryId,
+          categoryName: p.categoryId ? (categoryNames.get(p.categoryId) ?? null) : null,
+          subcategoryId: p.subcategoryId,
+          certificateWritten: p.certificateWritten,
+          rank: rank?.rank ?? null,
+          laureate: rank?.laureate ?? false,
+        };
+      });
+      const main = participations[0]!;
       row.certificates = {
-        certificateWritten: registration.certificateWritten,
-        handwrittenCertificate: registration.handwrittenCertificate,
-        rank: rank?.rank ?? null,
-        laureate: rank?.laureate ?? false,
+        certificateWritten: main.certificateWritten,
+        rank: main.rank,
+        laureate: main.laureate,
+        participations,
         attended: view?.logistics.arrivedAt != null,
         teamOrJury: teamOrJury.has(registration.logtoSubject),
       };
     }
     if (has("turnIn")) {
+      const groupId = mainParticipation(registration).participantGroupId;
       row.turnIn = {
-        turnedInAt: registration.turnedInAt,
+        turnedInAt: mainParticipation(registration).turnedInAt,
         attended: view?.logistics.arrivedAt != null,
+        willAttend: view?.logistics.willAttend ?? true,
+        participantGroup: groupId
+          ? { id: groupId, name: groupNames.get(groupId) ?? "" }
+          : null,
+        participations: turnInParticipationsOf(registration, groupNames, chosenLabels),
       };
     }
     if (has("admin")) {
@@ -241,7 +298,8 @@ export async function listParticipantsFn(
       row.admin = {
         logtoSubject: registration.logtoSubject,
         attended: view?.logistics.arrivedAt != null,
-        participantGroupId: registration.participantGroupId,
+        participantGroupId: mainParticipation(registration).participantGroupId,
+        categoryLabelId: mainParticipation(registration).categoryLabelId,
         cancellationReason: registration.cancellationReason,
         cancelledAt: registration.cancelledAt,
         cancelledBySubject: registration.cancelledBySubject,
@@ -270,6 +328,24 @@ export async function listParticipantsFn(
     participants: rows,
     ...(hasOperational ? { historicalSubstitutions } : {}),
   };
+}
+
+/** The names of a registration's additional categories, in the order they were added. */
+export function additionalCategoriesOf(
+  registration: Pick<Registration, "participations">,
+  categoryNames: ReadonlyMap<string, string>,
+): ParticipantRow["basics"]["additionalCategories"] {
+  return registration.participations.flatMap((participation) =>
+    !participation.isMain && participation.categoryId
+      ? [
+          {
+            participationId: participation.id,
+            categoryId: participation.categoryId,
+            name: categoryNames.get(participation.categoryId) ?? "—",
+          },
+        ]
+      : [],
+  );
 }
 
 /** An escort sees only the passengers of the coach they escort (none without). */
@@ -367,29 +443,80 @@ async function loadSchools(
   );
 }
 
-/** Rank and laureate per registration, from each category's results. */
+interface ParticipationRank {
+  rank: number | null;
+  laureate: boolean;
+}
+
+const rankKey = (registrationId: string, categoryId: string | null) =>
+  `${registrationId}:${categoryId ?? ""}`;
+
+/**
+ * Rank and laureate per participation (registration and category). A division
+ * has its own ranking, so someone in one is ranked within it; a group category
+ * is ranked as a whole. Computed once per scope. A group that awaits a fix has
+ * no place.
+ */
 async function loadRanks(
   eventId: string,
   registrations: Registration[],
   dependencies: Dependencies,
-): Promise<Map<string, { rank: number | null; laureate: boolean }>> {
+): Promise<Map<string, ParticipationRank>> {
+  const participations = registrations.flatMap((r) => r.participations);
   const categoryIds = [
     ...new Set(
-      registrations
-        .map((registration) => registration.categoryId)
+      participations
+        .map((p) => p.categoryId)
         .filter((id): id is string => id !== null),
     ),
   ];
-  const ranks = new Map<string, { rank: number | null; laureate: boolean }>();
-  for (const categoryId of categoryIds) {
-    const { results } = await getCategoryResultsFn(
-      { eventId, categoryId },
-      dependencies,
+  const groupCategories = new Set(
+    (
+      await mapConcurrent(categoryIds, 4, (id) =>
+        dependencies.categoryRepository.get(id),
+      )
+    )
+      .filter((category) => category?.isGroup === true)
+      .map((category) => category!.id),
+  );
+  const scopes = new Map<
+    string,
+    { categoryId: string; subcategoryId: string | null }
+  >();
+  for (const { categoryId, subcategoryId } of participations) {
+    if (categoryId === null) continue;
+    const division = groupCategories.has(categoryId) ? null : subcategoryId;
+    scopes.set(`${categoryId}|${division ?? ""}`, {
+      categoryId,
+      subcategoryId: division,
+    });
+  }
+  // Whole-category scopes first: they include people in a division, whose own
+  // division's result must be the one that stays.
+  const ordered = [...scopes.values()].sort(
+    (a, b) => Number(a.subcategoryId !== null) - Number(b.subcategoryId !== null),
+  );
+  const ranks = new Map<string, ParticipationRank>();
+  const computed = await mapConcurrent(
+    ordered,
+    4,
+    async ({ categoryId, subcategoryId }) => ({
+      categoryId,
+      scope: subcategoryId
+        ? await getSubcategoryResultsFn({ eventId, subcategoryId }, dependencies)
+        : await getCategoryResultsFn({ eventId, categoryId }, dependencies),
+    }),
+  );
+  for (const { categoryId, scope } of computed) {
+    const laureates = new Set(scope.results.topNRegistrationIds);
+    const awaitingFix = new Set(
+      scope.groups
+        .filter((group) => group.awaitingFix)
+        .flatMap((group) => group.registrationIds),
     );
-    const laureates = new Set(results.topNRegistrationIds);
-    for (const participant of results.participants) {
-      ranks.set(participant.registrationId, {
-        rank: participant.rank,
+    for (const participant of scope.results.participants) {
+      ranks.set(rankKey(participant.registrationId, categoryId), {
+        rank: awaitingFix.has(participant.registrationId) ? null : participant.rank,
         laureate: laureates.has(participant.registrationId),
       });
     }

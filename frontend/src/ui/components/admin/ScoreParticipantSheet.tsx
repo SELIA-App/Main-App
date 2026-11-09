@@ -30,10 +30,17 @@ import {
 interface ScoreParticipantSheetProps {
   /** The registration to score; `null` keeps the sheet closed. */
   registrationId: string | null;
+  /** The category being scored; absent means the person's main category. */
+  categoryId?: string;
   /** The participant's code, shown large. */
   participantCode?: string;
   /** The participant's name, shown smaller under the code. */
   participantName?: string | null;
+  /**
+   * A group category: the Participant group scored, shown instead of the
+   * code, with its members under it. Every member gets these scores.
+   */
+  group?: { name: string; members: string[] } | null;
   /** The event runs, so finished scores may be corrected. */
   canCorrect?: boolean;
   /** Open straight in correction mode (the board's „Коригирай“). */
@@ -64,8 +71,10 @@ const timeFormat = new Intl.DateTimeFormat("bg-BG", {
 
 export function ScoreParticipantSheet({
   registrationId,
+  categoryId,
   participantCode,
   participantName,
+  group = null,
   canCorrect = false,
   startInCorrection = false,
   currentPhaseName = null,
@@ -73,10 +82,10 @@ export function ScoreParticipantSheet({
   onFinished,
 }: ScoreParticipantSheetProps) {
   const open = registrationId !== null;
-  const context = useScoringContext(registrationId ?? undefined, open);
-  const submit = useSubmitScores(registrationId ?? "");
-  const finish = useFinishScores(registrationId ?? "");
-  const correctMine = useCorrectMyScores(registrationId ?? "");
+  const context = useScoringContext(registrationId ?? undefined, open, categoryId);
+  const submit = useSubmitScores(registrationId ?? "", categoryId);
+  const finish = useFinishScores(registrationId ?? "", categoryId);
+  const correctMine = useCorrectMyScores(registrationId ?? "", categoryId);
   // Finished scores are read-only until the juror chooses to correct them.
   const [correcting, setCorrecting] = useState(false);
 
@@ -231,12 +240,22 @@ export function ScoreParticipantSheet({
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            Оценяване на участник
+            {group ? "Оценяване на група" : "Оценяване на участник"}
             {readOnly && !correcting && <Badge variant="success">Оценено</Badge>}
             {correcting && <Badge variant="warning">Корекция</Badge>}
           </SheetTitle>
           <SheetDescription asChild>
-            {participantCode ? (
+            {group ? (
+              <div>
+                <p className="text-2xl font-bold tracking-tight text-foreground">
+                  {group.name || "Група"}
+                </p>
+                <p className="text-sm">{group.members.join(", ")}</p>
+                <p className="mt-1 text-xs">
+                  Всички членове на групата получават тези оценки.
+                </p>
+              </div>
+            ) : participantCode ? (
               <div>
                 <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
                   #{participantCode}

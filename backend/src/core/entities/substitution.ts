@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAtLeastAge } from "./birthdate";
+import { mainParticipation } from "./participation";
 import {
   participantRegistrationProfileSchema,
   personNameSchema,
@@ -54,6 +55,8 @@ export const registrationCompletionSchema = z.object({
   birthdate: participantRegistrationProfileSchema.shape.birthdate.optional(),
   gender: z.enum(["male", "female"]).optional(),
   categoryId: z.uuid(),
+  /** Required when the category has labels, empty otherwise. */
+  categoryLabelId: z.uuid().nullish(),
   grade: z.number().int().min(1).max(12),
   tshirtSize: tshirtSizeSchema,
   tshirtGender: tshirtGenderSchema,
@@ -80,6 +83,7 @@ export const registrationCompletionViewSchema = z.object({
   }),
   registration: z.object({
     categoryId: z.uuid().nullable(),
+    categoryLabelId: z.uuid().nullable(),
     grade: z.number().int().nullable(),
     tshirtSize: tshirtSizeSchema.nullable(),
     tshirtGender: tshirtGenderSchema.nullable(),
@@ -132,7 +136,7 @@ export function lacksCompletionData(
   registration: Pick<
     Registration,
     | "participationRole"
-    | "categoryId"
+    | "participations"
     | "grade"
     | "tshirtSize"
     | "tshirtGender"
@@ -152,7 +156,7 @@ export function lacksCompletionData(
   return (
     (profile !== null &&
       (!profile.middleName || !profile.birthdate || !profileGender(profile.gender))) ||
-    !registration.categoryId ||
+    !mainParticipation(registration).categoryId ||
     registration.grade === null ||
     !registration.tshirtSize ||
     !registration.tshirtGender ||

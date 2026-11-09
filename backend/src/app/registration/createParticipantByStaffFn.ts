@@ -4,6 +4,7 @@ import {
   isAtLeastAge,
   normalizeLogtoPhone,
   participantRegistrationProfileSchema,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type DeskParticipantBody,
   type EventRepository,
@@ -15,6 +16,12 @@ import {
   type UnitOfWork,
 } from "../../core";
 import { assertTransportOptionsFn } from "../accommodation/transportOptionFns";
+import { assertMainLabelIdAllowedFn } from "../category/categoryLabelRule";
+import {
+  assertMainCategoryAllowed,
+  assertMainCategoryFitsRole,
+} from "../category/mainCategoryRule";
+import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
   assertPaymentFieldsAllowed,
   setArrivalStatusFn,
@@ -55,6 +62,7 @@ interface Dependencies {
   participantDirectory: ParticipantDirectory;
   eventRepository: EventRepository;
   categoryRepository: CategoryRepository;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   subcategoryRepository: SubcategoryRepository;
   registrationRepository: RegistrationRepository;
 }
@@ -109,6 +117,7 @@ export async function createParticipantByStaffFn(
   if (!(await dependencies.eventRepository.get(eventId))) {
     throw new EventNotFoundError();
   }
+  assertMainCategoryFitsRole(form);
   const subcategoryId = await resolveCategory(eventId, form, dependencies);
 
   if (existingAccount) {
@@ -141,8 +150,6 @@ export async function createParticipantByStaffFn(
       const code = await scope.participantRepository.ensureCode(account.id);
       const created = await scope.registrationRepository.create({
         participationRole: form.participationRole,
-        categoryId: form.categoryId ?? null,
-        subcategoryId,
         grade: form.grade ?? null,
         schoolId: form.schoolId ?? null,
         region: form.region ?? school?.region ?? null,
@@ -163,6 +170,11 @@ export async function createParticipantByStaffFn(
         logtoSubject: account.id,
         eventId,
         code,
+        mainParticipation: {
+          categoryId: form.categoryId ?? null,
+          subcategoryId,
+          categoryLabelId: form.categoryLabelId ?? null,
+        },
       });
       if (body.note) {
         await scope.participantLogisticsRepository.upsertState({
@@ -247,23 +259,34 @@ function assertRoleRules(
 async function resolveCategory(
   eventId: string,
   form: DeskParticipantBody["form"],
-  repositories: Pick<Dependencies, "categoryRepository" | "subcategoryRepository">,
+  repositories: Pick<
+    Dependencies,
+    "categoryRepository" | "categoryLabelRepository" | "subcategoryRepository"
+  >,
 ): Promise<string | null> {
-  if (!form.categoryId) return null;
+  if (!form.categoryId) {
+    await assertMainLabelIdAllowedFn(
+      { categoryId: null, categoryLabelId: form.categoryLabelId },
+      repositories,
+    );
+    return null;
+  }
   const category = await repositories.categoryRepository.get(form.categoryId);
   if (!category || category.eventId !== eventId) {
     throw new StaffParticipantRuleError("Категорията не принадлежи на състезанието");
   }
+  assertMainCategoryAllowed(category);
+  await assertMainLabelIdAllowedFn(
+    { categoryId: category.id, categoryLabelId: form.categoryLabelId },
+    repositories,
+  );
   if (form.participationRole !== "student" || form.grade == null) {
     return form.subcategoryId ?? null;
   }
   const grade = form.grade;
-  const brackets = (
-    await repositories.subcategoryRepository.listByCategory(form.categoryId)
-  ).filter(
-    (s) =>
-      (s.minGrade === null || grade >= s.minGrade) &&
-      (s.maxGrade === null || grade <= s.maxGrade),
+  const brackets = bracketsForGrade(
+    await repositories.subcategoryRepository.listByCategory(form.categoryId),
+    grade,
   );
   if (brackets.length !== 1) {
     throw new StaffParticipantRuleError(

@@ -29,6 +29,7 @@ import {
 import { PhoneCell } from "./PhoneCell";
 import { Button } from "@/ui/components/ui/button";
 import { Pencil } from "lucide-react";
+import { AdditionalCategories } from "./AdditionalCategories";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -68,13 +69,16 @@ function CallStatusValue({ status }: { status: CallStatus }) {
  * carries everything the card needs.
  */
 export function ParticipantCardSheet({
+  eventId,
   row,
   full,
   categoryName,
   onOpenChange,
   onEdit,
   showAccommodationCall,
+  showAdditionalCategories = false,
 }: {
+  eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   categoryName: (id: string | null) => string;
@@ -83,6 +87,11 @@ export function ParticipantCardSheet({
   onEdit?: () => void;
   /** The desks' call status reaches only those with the Accommodation fields. */
   showAccommodationCall: boolean;
+  /**
+   * Shows „Допълнителни категории“. Only the Registry turns it on; the
+   * participant list, rooms, hotels and coach screens never show them.
+   */
+  showAdditionalCategories?: boolean;
 }) {
   const open = row !== null;
   const registration = full?.registration;
@@ -194,6 +203,14 @@ export function ParticipantCardSheet({
                   <DefItem label="Дата на раждане" value={dash(participant?.birthdate)} />
                 </div>
               </div>
+
+              {showAdditionalCategories ? (
+                <AdditionalCategories
+                  eventId={eventId}
+                  registrationId={row.registration.id}
+                  current={row.registration.additionalCategories}
+                />
+              ) : null}
 
               <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <div className="space-y-3">

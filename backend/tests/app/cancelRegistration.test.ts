@@ -1,3 +1,4 @@
+import { noLabels } from "../support/category-labels";
 import { describe, expect, test } from "bun:test";
 import {
   cancelMyRegistrationFn,
@@ -9,11 +10,18 @@ import {
   CancelledRegistrationImmutableError,
 } from "../../src/app/registration/updateRegistrationFn";
 import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
+import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import {
   createRegistrationFn,
   RegistrationConflictError,
 } from "../../src/app/registration/createRegistrationFn";
+import {
+  withMainParticipation,
+} from "../support/participations";
 import type {
+  CategoryRepository,
+  CriterionRepository,
+  ScoreRepository,
   Event,
   EventRepository,
   ParticipantRepository,
@@ -42,19 +50,16 @@ const mockEvent = (overrides: Partial<Event> = {}): Event =>
   }) as Event;
 
 const mockRegistration = (
-  overrides: Partial<Registration> = {},
+  overrides: Partial<Registration> & { turnedInAt?: Date | null } = {},
 ): Registration =>
-  ({
+  withMainParticipation({
     id: "reg-1",
     code: "12345",
     logtoSubject: "user-1",
     eventId: "event-1",
     participationRole: "student",
-    categoryId: null,
-    subcategoryId: null,
     grade: 10,
     schoolId: null,
-    participantGroupId: null,
     region: null,
     settlement: null,
     diet: null,
@@ -77,7 +82,7 @@ const mockRegistration = (
     createdAt: new Date("2026-09-05T10:00:00Z"),
     updatedAt: new Date("2026-09-05T10:00:00Z"),
     ...overrides,
-  }) as Registration;
+  }) as unknown as Registration;
 
 describe("cancelMyRegistrationFn (participant self-service cancellation)", () => {
   test("successfully cancels registration within the open period", async () => {
@@ -327,21 +332,43 @@ describe("cancelRegistrationFn (administrator cancellation)", () => {
 });
 
 describe("registration staff edits", () => {
+  const turnInDependencies = (
+    registration: Registration,
+    updates: Record<string, unknown>[],
+    logistics: unknown = null,
+  ) => ({
+    registrationRepository: {
+      get: async () => registration,
+      listByEvent: async () => [registration],
+    },
+    participationRepository: {
+      update: async (_id: string, input: Record<string, unknown>) => {
+        updates.push(input);
+        return null;
+      },
+    },
+    criterionRepository: { listByEventCategory: async () => [] },
+    participantLogisticsRepository: {
+      findByRegistration: async () => logistics as never,
+    },
+    categoryRepository: { get: async () => null },
+    categoryLabelRepository: noLabels,
+    scoreRepository: { listByRegistrationIds: async () => [] },
+  });
+
   test("records the server time when work is marked as turned in", async () => {
     const registration = mockRegistration({ turnedInAt: null });
-    let update: Partial<Registration> | undefined;
+    const updates: Record<string, unknown>[] = [];
     const before = Date.now();
 
-    await setRegistrationTurnedInFn("reg-1", true, {
-      registrationRepository: {
-        get: async () => registration,
-        update: async (_id: string, input: Partial<Registration>) => {
-          update = input;
-          return { ...registration, ...input };
-        },
-      } as unknown as RegistrationRepository,
-    });
+    await setRegistrationTurnedInFn(
+      "reg-1",
+      true,
+      turnInDependencies(registration, updates),
+      "staff-1",
+    );
 
+    const update = updates[0];
     expect(update?.turnedInAt).toBeInstanceOf(Date);
     expect((update?.turnedInAt as Date).getTime()).toBeGreaterThanOrEqual(
       before,
@@ -354,20 +381,33 @@ describe("registration staff edits", () => {
 
   test("clears the timestamp when work is marked as not turned in", async () => {
     const registration = mockRegistration({ turnedInAt: new Date() });
-    let update: Partial<Registration> | undefined;
+    const updates: Record<string, unknown>[] = [];
 
-    await setRegistrationTurnedInFn("reg-1", false, {
-      registrationRepository: {
-        get: async () => registration,
-        update: async (_id: string, input: Partial<Registration>) => {
-          update = input;
-          return { ...registration, ...input };
-        },
-      } as unknown as RegistrationRepository,
-    });
+    await setRegistrationTurnedInFn(
+      "reg-1",
+      false,
+      turnInDependencies(registration, updates),
+      "staff-1",
+    );
 
-    expect(update?.turnedInAt).toBeNull();
-    expect(update).not.toHaveProperty("turnedIn");
+    expect(updates[0]?.turnedInAt).toBeNull();
+    expect(updates[0]).not.toHaveProperty("turnedIn");
+  });
+
+  test("refuses to set or clear turn-in for someone marked „Няма да дойде“", async () => {
+    const registration = mockRegistration({ turnedInAt: null });
+    const updates: Record<string, unknown>[] = [];
+    for (const turnedIn of [true, false]) {
+      await expect(
+        setRegistrationTurnedInFn(
+          "reg-1",
+          turnedIn,
+          turnInDependencies(registration, updates, { willAttend: false }),
+          "staff-1",
+        ),
+      ).rejects.toBeInstanceOf(NotComingLockedError);
+    }
+    expect(updates).toHaveLength(0);
   });
 
   test("throws CancelledRegistrationImmutableError when trying to edit participant-cancelled registration", async () => {
@@ -379,6 +419,11 @@ describe("registration staff edits", () => {
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
+          participationRepository: { updateMain: async () => null, delete: async () => {} },
+          categoryRepository: {} as unknown as CategoryRepository,
+          categoryLabelRepository: noLabels,
+          criterionRepository: {} as unknown as CriterionRepository,
+          scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -399,6 +444,11 @@ describe("registration staff edits", () => {
         {
           busAssignmentRepository: {} as unknown as BusAssignmentRepository,
           roomAssignmentRepository: {} as unknown as RoomAssignmentRepository,
+          participationRepository: { updateMain: async () => null, delete: async () => {} },
+          categoryRepository: {} as unknown as CategoryRepository,
+          categoryLabelRepository: noLabels,
+          criterionRepository: {} as unknown as CriterionRepository,
+          scoreRepository: {} as unknown as ScoreRepository,
           registrationRepository: {
             get: async () => cancelled,
           } as unknown as RegistrationRepository,
@@ -425,7 +475,11 @@ describe("createRegistrationFn — re-registration policies", () => {
         findBySubjectAndEvent: async () => null,
         findAdminCancelledBySubjectAndEvent: async () => adminCancelled,
       } as unknown as RegistrationRepository,
-      participantRepository: {
+      categoryRepository: {
+      get: async () => null,
+    } as unknown as CategoryRepository,
+      categoryLabelRepository: noLabels,
+    participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,
       transportOptionGroupRepository: {
@@ -463,7 +517,11 @@ describe("createRegistrationFn — re-registration policies", () => {
           return { id: "new-reg-id", ...data } as unknown as Registration;
         },
       } as unknown as RegistrationRepository,
-      participantRepository: {
+      categoryRepository: {
+      get: async () => null,
+    } as unknown as CategoryRepository,
+      categoryLabelRepository: noLabels,
+    participantRepository: {
         ensureCode: async () => "12345",
       } as unknown as ParticipantRepository,
       transportOptionGroupRepository: {

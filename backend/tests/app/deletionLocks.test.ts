@@ -37,14 +37,14 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
-        getAll: async () => [{ id: "reg-1", categoryId: "cat-1" }],
+      const participationRepository = {
+        getAll: async () => [{ id: "reg-1-main", registrationId: "reg-1", categoryId: "cat-1" }],
       } as any;
 
       await expect(
         deleteCategoryFn(
           { id: "cat-1" },
-          { categoryRepository, registrationRepository },
+          { categoryRepository, participationRepository },
         ),
       ).rejects.toBeInstanceOf(CategoryHasRegistrationsError);
 
@@ -58,13 +58,13 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
+      const participationRepository = {
         getAll: async () => [],
       } as any;
 
       await deleteCategoryFn(
         { id: "cat-1" },
-        { categoryRepository, registrationRepository },
+        { categoryRepository, participationRepository },
       );
 
       expect(deletedIds).toEqual(["cat-1"]);
@@ -79,14 +79,14 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
-        getAll: async () => [{ id: "reg-1", subcategoryId: "subcat-1" }],
+      const participationRepository = {
+        getAll: async () => [{ id: "reg-1-main", registrationId: "reg-1", subcategoryId: "subcat-1" }],
       } as any;
 
       await expect(
         deleteSubcategoryFn(
           { id: "subcat-1" },
-          { subcategoryRepository, registrationRepository },
+          { subcategoryRepository, participationRepository },
         ),
       ).rejects.toBeInstanceOf(SubcategoryHasRegistrationsError);
 
@@ -100,13 +100,13 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
+      const participationRepository = {
         getAll: async () => [],
       } as any;
 
       await deleteSubcategoryFn(
         { id: "subcat-1" },
-        { subcategoryRepository, registrationRepository },
+        { subcategoryRepository, participationRepository },
       );
 
       expect(deletedIds).toEqual(["subcat-1"]);
@@ -158,21 +158,25 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
   });
 
   describe("deleteParticipantGroupFn", () => {
+    const editor = { isAdmin: false, now: new Date() };
+    const categoryRepository = { get: async () => null } as any;
     test("rejects deletion with 409 if group has members", async () => {
       const deletedIds: string[] = [];
       const participantGroupRepository = {
+        get: async (id: string) => ({ id, categoryId: "cat-1" }),
         delete: async (id: string) => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
-        getAll: async () => [{ id: "reg-1", participantGroupId: "grp-1" }],
+      const participationRepository = {
+        getAll: async () => [{ id: "reg-1-main", registrationId: "reg-1", participantGroupId: "grp-1" }],
       } as any;
 
       await expect(
         deleteParticipantGroupFn(
           { id: "grp-1" },
-          { participantGroupRepository, registrationRepository },
+          editor,
+          { participantGroupRepository, participationRepository, categoryRepository },
         ),
       ).rejects.toBeInstanceOf(GroupHasMembersError);
 
@@ -182,17 +186,19 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
     test("successfully deletes when group has 0 members", async () => {
       const deletedIds: string[] = [];
       const participantGroupRepository = {
+        get: async (id: string) => ({ id, categoryId: "cat-1" }),
         delete: async (id: string) => {
           deletedIds.push(id);
         },
       } as any;
-      const registrationRepository = {
+      const participationRepository = {
         getAll: async () => [],
       } as any;
 
       await deleteParticipantGroupFn(
         { id: "grp-1" },
-        { participantGroupRepository, registrationRepository },
+        editor,
+        { participantGroupRepository, participationRepository, categoryRepository },
       );
 
       expect(deletedIds).toEqual(["grp-1"]);
@@ -450,7 +456,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
       await expect(
         updateCriterionFn(
           { id: "crit-1", input: { maxPoints: 80 } },
-          { criterionRepository, scoreRepository },
+          { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
         ),
       ).rejects.toBeInstanceOf(CriterionHasScoresError);
     });
@@ -475,7 +481,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       const result = await updateCriterionFn(
         { id: "crit-1", input: { maxPoints: 120 } },
-        { criterionRepository, scoreRepository },
+        { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
       );
 
       expect(result).not.toBeNull();
@@ -503,7 +509,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
 
       const result = await updateCriterionFn(
         { id: "crit-1", input: { position: 1, name: "Algorithms V2" } },
-        { criterionRepository, scoreRepository },
+        { criterionRepository, scoreRepository, categoryRepository: { get: async () => null } as any },
       );
 
       expect(result).not.toBeNull();
@@ -524,6 +530,11 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
         update: async () => ({}),
       } as any;
 
+      const participationRepository = {
+        getAll: async () => [
+          { id: "reg-1-main", registrationId: "reg-1", subcategoryId: "sub-1" },
+        ],
+      } as any;
       const registrationRepository = {
         getAll: async () => [
           { id: "reg-1", subcategoryId: "sub-1", grade: 8 },
@@ -534,7 +545,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
       await expect(
         updateSubcategoryFn(
           { id: "sub-1", input: { minGrade: 10, maxGrade: 11 } },
-          { subcategoryRepository, registrationRepository },
+          { subcategoryRepository, registrationRepository, participationRepository },
         ),
       ).rejects.toBeInstanceOf(SubcategoryHasRegistrationsError);
     });
@@ -554,6 +565,11 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
         },
       } as any;
 
+      const participationRepository = {
+        getAll: async () => [
+          { id: "reg-1-main", registrationId: "reg-1", subcategoryId: "sub-1" },
+        ],
+      } as any;
       const registrationRepository = {
         getAll: async () => [
           { id: "reg-1", subcategoryId: "sub-1", grade: 8 },
@@ -563,7 +579,7 @@ describe("Deletion Locks (Pre-flight participant checks)", () => {
       // Expanding bracket to 7-9 is valid for an 8th grader
       const result = await updateSubcategoryFn(
         { id: "sub-1", input: { name: "7-9 клас", minGrade: 7 } },
-        { subcategoryRepository, registrationRepository },
+        { subcategoryRepository, registrationRepository, participationRepository },
       );
 
       expect(result).not.toBeNull();

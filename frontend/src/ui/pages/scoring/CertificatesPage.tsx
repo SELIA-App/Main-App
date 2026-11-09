@@ -8,10 +8,9 @@ import { qk } from "@/application/queryKeys";
 import {
   useCertificateLiveChanges,
   useParticipantRows,
-  useSetCertificateFlags,
+  useSetCertificate,
 } from "@/application/registrations";
 import { PARTICIPATION_ROLE_LABELS, type ParticipantRowDto } from "@/core/entities";
-import type { CertificateUpdate } from "@/core/ports";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
@@ -26,10 +25,18 @@ import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
+import {
+  certificateTarget,
+  tabLines,
+  type CertificateLine,
+  type CertificateTab,
+} from "@/ui/lib/certificateLines";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 
+/** One line of the list: a participation of a person, marked on its own. */
 interface Row {
   p: ParticipantRowDto;
+  line: CertificateLine;
   name: string;
   role: string;
   grade: number | null;
@@ -60,8 +67,6 @@ interface Filters {
   attended?: string;
   /** `yes` | `no` */
   written?: string;
-  /** `yes` only — the chip narrows to handwritten certificates. */
-  handwritten?: string;
 }
 
 const RANK_BADGE =
@@ -84,7 +89,6 @@ function haystack(r: Row): string {
 }
 
 function matches(r: Row, f: Filters): boolean {
-  const flags = r.p.certificates;
   const yesNo = (v: string | undefined, actual: boolean) =>
     !v || actual === (v === "yes");
   if (f.categoryId && r.categoryId !== f.categoryId) return false;
@@ -95,14 +99,16 @@ function matches(r: Row, f: Filters): boolean {
   if (f.ranking === "ranked" && r.rank === null) return false;
   if (f.ranking === "unranked" && r.rank !== null) return false;
   if (!yesNo(f.attended, r.attended)) return false;
-  if (!yesNo(f.written, flags?.certificateWritten ?? false)) return false;
-  if (!yesNo(f.handwritten, flags?.handwrittenCertificate ?? false)) return false;
+  if (!yesNo(f.written, r.line.certificateWritten)) return false;
   const t = f.search?.trim().toLowerCase();
   if (!t) return true;
   // Every token must appear, so "иван пловдив" narrows.
   const h = haystack(r);
   return t.split(/\s+/).every((token) => h.includes(token));
 }
+
+/** A line's key: a person has one line per participation. */
+const keyOf = (r: Row) => r.line.participationId;
 
 /** The category tab that shows every category. */
 const ALL = "__all__";
@@ -129,18 +135,19 @@ function fullName(basics: ParticipantRowDto["basics"]): string {
 }
 
 /**
- * Worklist for the people writing certificates: every competing student with
- * their school, city and rank, plus the two flags they flip while working
- * (certificate written / must be handwritten). „Не ученици“ lists the other
- * registrations, except those of the event's team and jury. Flags, rank and
- * laureate come from the participant list's Certificates group.
+ * Worklist for the people writing certificates: one line per participation in
+ * a category, with the person's school, city and that participation's own rank,
+ * and the mark they flip while working (certificate written). „Не ученици“
+ * lists only the certificate for taking part, one line per non-student except
+ * the event's team and jury. The mark, rank and laureate status come from the
+ * participant list's Certificates group, per participation.
  */
 export function CertificatesPage() {
   const isMobile = useIsMobile();
   const { eventId } = useScopedEvent();
   const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
-  const setFlags = useSetCertificateFlags(eventId);
+  const setCertificate = useSetCertificate(eventId);
   const [filters, setFilters] = useState<Filters>({});
   const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
 
@@ -155,32 +162,38 @@ export function CertificatesPage() {
     (categories.data ?? []).map((c) => [c.id, c.name]),
   );
   const subcategoryName = new Map(subcategories.map((s) => [s.id, s.name]));
-  const toRow = (p: ParticipantRowDto): Row => {
+  const toRow = (p: ParticipantRowDto, line: CertificateLine): Row => {
     const { basics } = p;
     return {
       p,
+      line,
       name: fullName(basics),
       role: PARTICIPATION_ROLE_LABELS[basics.participationRole],
       grade: basics.grade,
       city: basics.settlement ?? basics.school?.settlement ?? "",
       school: basics.school?.name ?? "",
-      categoryId: basics.categoryId ?? "",
-      category: basics.categoryId
-        ? (categoryName.get(basics.categoryId) ?? "")
+      categoryId: line.categoryId ?? "",
+      category: line.categoryId
+        ? (categoryName.get(line.categoryId) ?? line.categoryName ?? "")
         : "",
-      subcategoryId: basics.subcategoryId,
-      subcategory: basics.subcategoryId
-        ? (subcategoryName.get(basics.subcategoryId) ?? "")
+      subcategoryId: line.subcategoryId,
+      subcategory: line.subcategoryId
+        ? (subcategoryName.get(line.subcategoryId) ?? "")
         : "",
-      rank: p.certificates?.rank ?? null,
-      top: p.certificates?.laureate ?? false,
-      attended: p.certificates?.attended ?? false,
+      rank: line.rank,
+      top: line.laureate,
+      attended: line.attended,
     };
   };
   const list = participants.data?.participants ?? [];
-  const students: Row[] = list
-    .filter((p) => p.basics.categoryId)
-    .map(toRow)
+  const rowsOf = (tabToShow: CertificateTab): Row[] => {
+    const byRegistration = new Map(list.map((p) => [p.id, p]));
+    return tabLines(list, tabToShow).map((line) =>
+      toRow(byRegistration.get(line.registrationId)!, line),
+    );
+  };
+  // Every participation in a category: a student in two categories has two lines.
+  const students: Row[] = rowsOf({ kind: "all" })
     // Default order for writing: category, then best rank first.
     .sort(
       (a, b) =>
@@ -188,14 +201,10 @@ export function CertificatesPage() {
         (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
         byBg(a.name, b.name),
     );
-  // Everyone else who registered; the event's team and jury get none.
-  const others: Row[] = list
-    .filter(
-      (p) =>
-        p.basics.participationRole !== "student" && !p.certificates?.teamOrJury,
-    )
-    .map(toRow)
-    .sort((a, b) => byBg(a.role, b.role) || byBg(a.name, b.name));
+  // The certificate for taking part, one per non-student; the event's team and jury get none.
+  const others: Row[] = rowsOf({ kind: "others" }).sort(
+    (a, b) => byBg(a.role, b.role) || byBg(a.name, b.name),
+  );
 
   const tab = filters.others ? OTHERS : (filters.categoryId ?? ALL);
   // Counts follow the tab.
@@ -206,19 +215,14 @@ export function CertificatesPage() {
       : students;
   const live = useLiveHighlight();
   // Changed by another desk while on screen: stays while highlighted.
-  const rows = inTab.filter((r) => live.isKept(r.p.id) || matches(r, filters));
-  useEffect(() => live.setVisible(rows.map((r) => r.p.id)));
+  const rows = inTab.filter((r) => live.isKept(keyOf(r)) || matches(r, filters));
+  useEffect(() => live.setVisible(rows.map(keyOf)));
   /** Kept on screen only while highlighted: a ring counts down to its going. */
   const leavingRing = (r: Row) =>
-    live.isKept(r.p.id) && !matches(r, filters) ? (
-      <LeavingRing startedAt={live.startedAt(r.p.id)} />
+    live.isKept(keyOf(r)) && !matches(r, filters) ? (
+      <LeavingRing startedAt={live.startedAt(keyOf(r))} />
     ) : null;
-  const writtenCount = inTab.filter(
-    (r) => r.p.certificates?.certificateWritten,
-  ).length;
-  const handwrittenCount = inTab.filter(
-    (r) => r.p.certificates?.handwrittenCertificate,
-  ).length;
+  const writtenCount = inTab.filter((r) => r.line.certificateWritten).length;
   const hasFilters = Object.entries(filters).some(
     ([key, value]) => !TAB_FILTERS.includes(key as keyof Filters) && Boolean(value),
   );
@@ -228,7 +232,7 @@ export function CertificatesPage() {
     ...new Set(students.map((r) => r.grade).filter((g) => g !== null)),
   ].sort((a, b) => a - b);
   const roles = [
-    ...new Set(others.map((r) => r.p.basics.participationRole)),
+    ...new Set(inTab.map((r) => r.p.basics.participationRole)),
   ].map((role) => ({ value: role, label: PARTICIPATION_ROLE_LABELS[role] }));
   const subcategoryOptions = filters.categoryId
     ? subcategories.filter((s) => s.categoryId === filters.categoryId)
@@ -241,11 +245,16 @@ export function CertificatesPage() {
     onChanged: live.highlight,
   });
 
-  async function toggle(id: string, input: CertificateUpdate) {
+  async function toggle(r: Row, certificateWritten: boolean) {
+    const id = keyOf(r);
     setSaving((prev) => new Set(prev).add(id));
     try {
       // Each click awaits its own call: `mutate`'s callbacks fire only for the latest.
-      await setFlags.mutateAsync({ id, input });
+      await setCertificate.mutateAsync({
+        registrationId: r.line.registrationId,
+        participationId: r.line.participationId,
+        input: { certificateWritten, ...certificateTarget(r.line) },
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
     } finally {
@@ -263,9 +272,9 @@ export function CertificatesPage() {
       search: f.search,
       attended: f.attended,
       written: f.written,
-      handwritten: f.handwritten,
+      role: f.role,
       ...(id === OTHERS
-        ? { others: true, role: f.role }
+        ? { others: true }
         : {
             categoryId: id === ALL ? undefined : id,
             grade: f.grade,
@@ -381,48 +390,22 @@ export function CertificatesPage() {
         ),
     },
     {
-      id: "handwritten",
-      header: "РЪКОПИСЕН",
-      size: 124,
-      accessorFn: (r) => r.p.certificates?.handwrittenCertificate ?? false,
-      cell: ({ row }) => {
-        const p = row.original.p;
-        return (
-          <Checkbox
-            className="size-5"
-            aria-label={`Ръкописен сертификат за ${row.original.name}`}
-            checked={p.certificates?.handwrittenCertificate ?? false}
-            onCheckedChange={(checked) =>
-              void toggle(p.id, { handwrittenCertificate: checked === true })
-            }
-          />
-        );
-      },
-    },
-    {
       id: "written",
       header: "НАПИСАН",
       size: 112,
-      accessorFn: (r) => r.p.certificates?.certificateWritten ?? false,
-      cell: ({ row }) => {
-        const p = row.original.p;
-        return (
-          <Checkbox
-            className="size-5"
-            aria-label={`Написан сертификат за ${row.original.name}`}
-            checked={p.certificates?.certificateWritten ?? false}
-            onCheckedChange={(checked) =>
-              void toggle(p.id, { certificateWritten: checked === true })
-            }
-          />
-        );
-      },
+      accessorFn: (r) => r.line.certificateWritten,
+      cell: ({ row }) => (
+        <Checkbox
+          className="size-5"
+          aria-label={`Написан сертификат за ${row.original.name}${row.original.category ? `, ${row.original.category}` : ""}`}
+          checked={row.original.line.certificateWritten}
+          onCheckedChange={(checked) => void toggle(row.original, checked === true)}
+        />
+      ),
     },
   ];
-  const columns = allColumns.filter((column) =>
-    filters.others
-      ? !STUDENT_COLUMNS.includes(column.id!)
-      : column.id !== "role",
+  const columns = allColumns.filter(
+    (column) => !filters.others || !STUDENT_COLUMNS.includes(column.id!),
   );
 
   return (
@@ -432,7 +415,7 @@ export function CertificatesPage() {
         title="Сертификати"
         // On a phone beside the title; on a computer beside the count.
         badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
-        description="Списък за писане на сертификати: класиране, училище и отметка за написан сертификат. В „Не ученици“ са останалите регистрирани без екипа и журито."
+        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито."
         actions={
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
@@ -490,7 +473,7 @@ export function CertificatesPage() {
             }))}
           />
         ) : null}
-        {filters.others ? (
+        {roles.length > 1 ? (
           <FilterSelect
             label="Роля"
             allLabel="Всички роли"
@@ -498,7 +481,8 @@ export function CertificatesPage() {
             onChange={(role) => set({ role })}
             options={roles}
           />
-        ) : (
+        ) : null}
+        {filters.others ? null : (
           <>
             <FilterSelect
               label="Клас"
@@ -566,18 +550,6 @@ export function CertificatesPage() {
             >
               Написани
             </FilterChip>
-            <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-            <FilterChip
-              active={filters.handwritten === "yes"}
-              count={handwrittenCount}
-              onClick={() =>
-                set({
-                  handwritten: filters.handwritten === "yes" ? undefined : "yes",
-                })
-              }
-            >
-              Ръкописни
-            </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Показани {rows.length} от {inTab.length}
               {hasFilters ? (
@@ -600,23 +572,23 @@ export function CertificatesPage() {
             <CertificateCards
               rows={rows}
               others={Boolean(filters.others)}
-              isSaving={(r) => saving.has(r.p.id)}
-              isHighlighted={(r) => live.isHighlighted(r.p.id)}
+              isSaving={(r) => saving.has(keyOf(r))}
+              isHighlighted={(r) => live.isHighlighted(keyOf(r))}
               leavingRing={leavingRing}
-              onToggle={(r, input) => void toggle(r.p.id, input)}
+              onToggle={(r, certificateWritten) => void toggle(r, certificateWritten)}
             />
           ) : (
             <OpsTable
               columns={columns}
               rows={rows}
-              rowKey={(r) => r.p.id}
+              rowKey={keyOf}
               rowTint={(r) =>
                 [
-                  r.p.certificates?.certificateWritten ? "bg-success/10" : "",
-                  live.isHighlighted(r.p.id) ? "live-highlight-bg" : "",
+                  r.line.certificateWritten ? "bg-success/10" : "",
+                  live.isHighlighted(keyOf(r)) ? "live-highlight-bg" : "",
                 ].join(" ")
               }
-              rowOverlay={(r) => (live.isHighlighted(r.p.id) ? "live-highlight-ring" : "")}
+              rowOverlay={(r) => (live.isHighlighted(keyOf(r)) ? "live-highlight-ring" : "")}
               primaryColumnId="name"
               emptyLabel={
                 filters.others
@@ -644,7 +616,7 @@ function AttendedChip({ attended }: { attended: boolean }) {
   );
 }
 
-/** Phone: one card per person, the two flags full-width tap targets. */
+/** Phone: one card per line, the mark a full-width tap target. */
 function CertificateCards({
   rows,
   others,
@@ -661,7 +633,7 @@ function CertificateCards({
   isHighlighted: (r: Row) => boolean;
   /** The countdown beside the name of a row about to leave the filters. */
   leavingRing: (r: Row) => ReactNode;
-  onToggle: (r: Row, input: CertificateUpdate) => void;
+  onToggle: (r: Row, certificateWritten: boolean) => void;
 }) {
   if (rows.length === 0) {
     return (
@@ -673,17 +645,21 @@ function CertificateCards({
   return (
     <ul className="space-y-2">
       {rows.map((r) => {
-        const written = r.p.certificates?.certificateWritten ?? false;
-        const handwritten = r.p.certificates?.handwrittenCertificate ?? false;
+        const written = r.line.certificateWritten;
         const where = others
           ? r.role
-          : [r.category, r.subcategory, r.grade === null ? null : `${r.grade} клас`]
+          : [
+              r.category,
+              r.subcategory,
+              r.p.basics.participationRole === "student" ? null : r.role,
+              r.grade === null ? null : `${r.grade} клас`,
+            ]
               .filter(Boolean)
               .join(" · ");
         const school = [r.school, r.city].filter(Boolean).join(", ");
         return (
           <li
-            key={r.p.id}
+            key={keyOf(r)}
             className={`space-y-3 rounded-lg border border-border bg-card p-3 ${written ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -719,21 +695,11 @@ function CertificateCards({
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant={handwritten ? "default" : "outline"}
+                variant={written ? "secondary" : "default"}
                 className="min-h-11 flex-1"
                 disabled={isSaving(r)}
-                aria-pressed={handwritten}
-                onClick={() => onToggle(r, { handwrittenCertificate: !handwritten })}
-              >
-                {handwritten ? <Check /> : null} Ръкописен
-              </Button>
-              <Button
-                type="button"
-                variant={written ? "secondary" : "default"}
-                className="min-h-11 flex-[2]"
-                disabled={isSaving(r)}
                 aria-pressed={written}
-                onClick={() => onToggle(r, { certificateWritten: !written })}
+                onClick={() => onToggle(r, !written)}
               >
                 {written ? (
                   <>

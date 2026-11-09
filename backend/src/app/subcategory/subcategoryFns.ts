@@ -1,6 +1,7 @@
 import {
   DomainError,
   type CreateSubcategoryInput,
+  type ParticipationRepository,
   type RegistrationRepository,
   type Subcategory,
   type SubcategoryRepository,
@@ -39,7 +40,8 @@ export async function updateSubcategoryFn(
   payload: { id: string; input: UpdateSubcategoryBody },
   dependencies: {
     subcategoryRepository: SubcategoryRepository;
-    registrationRepository?: RegistrationRepository;
+    registrationRepository?: Pick<RegistrationRepository, "getAll">;
+    participationRepository?: Pick<ParticipationRepository, "getAll">;
   },
 ): Promise<Subcategory | null> {
   const current = await dependencies.subcategoryRepository.get(payload.id);
@@ -48,6 +50,7 @@ export async function updateSubcategoryFn(
   // Validate grade boundaries against existing registrations
   if (
     dependencies.registrationRepository &&
+    dependencies.participationRepository &&
     (payload.input.minGrade !== undefined || payload.input.maxGrade !== undefined)
   ) {
     const newMin =
@@ -59,9 +62,23 @@ export async function updateSubcategoryFn(
         ? payload.input.maxGrade
         : current.maxGrade;
 
-    const registrations = await dependencies.registrationRepository.getAll({
+    const participations = await dependencies.participationRepository.getAll({
       constraints: [{ field: "subcategoryId", operator: "eq", value: payload.id }],
     });
+    // Only the grades are needed, so the registrations are read light.
+    const registrations =
+      participations.length === 0
+        ? []
+        : await dependencies.registrationRepository.getAll({
+            constraints: [
+              {
+                field: "id",
+                operator: "in",
+                value: participations.map((p) => p.registrationId),
+              },
+            ],
+            columns: ["id", "grade"],
+          });
 
     if (registrations.length > 0) {
       for (const reg of registrations) {
@@ -86,13 +103,13 @@ export async function deleteSubcategoryFn(
   payload: { id: string },
   dependencies: {
     subcategoryRepository: SubcategoryRepository;
-    registrationRepository: RegistrationRepository;
+    participationRepository: Pick<ParticipationRepository, "getAll">;
   },
 ): Promise<void> {
-  const registrations = await dependencies.registrationRepository.getAll({
+  const participations = await dependencies.participationRepository.getAll({
     constraints: [{ field: "subcategoryId", operator: "eq", value: payload.id }],
   });
-  if (registrations.length > 0) {
+  if (participations.length > 0) {
     throw new SubcategoryHasRegistrationsError();
   }
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TurnInChangeDto, TurnInParticipantDto } from "@/core/entities";
+import { applyTurnInChanges, setLineTurnedIn } from "@/ui/lib/turnInUnits";
 import { gateways } from "@/services/container";
 import {
   useLiveChanges,
@@ -20,8 +21,8 @@ export function useTurnInParticipants(
 }
 
 /**
- * What other desks mark, and arrivals at the Registry, polled while the page
- * is open. Rows in `saving` are
+ * What other desks mark, arrivals at the Registry and „Няма да дойде“, polled
+ * while the page is open. Rows in `saving` are
  * left alone: the desk's own click shows already and its answer follows.
  * `onChanged` gets the rows whose state another desk changed. A registration
  * the list does not have yet, or one cancelled since, reloads the list instead.
@@ -40,33 +41,14 @@ export function useTurnInLiveChanges(
     apply: (changes) => {
       const rows = queryClient.getQueryData<TurnInParticipantDto[]>(key);
       if (!rows) return;
-      const byId = new Map(rows.map((row) => [row.registrationId, row]));
-      if (changes.some((c) => byId.has(c.registrationId) !== c.active)) {
+      const result = applyTurnInChanges(rows, changes, saving);
+      if (result.reload) {
         void queryClient.invalidateQueries({ queryKey: key, exact: true });
         return;
       }
-      const updates = new Map(
-        changes
-          .filter((c) => {
-            const row = byId.get(c.registrationId);
-            return (
-              c.active &&
-              row !== undefined &&
-              !saving.has(c.registrationId) &&
-              (row.turnedInAt !== c.turnedInAt || row.attended !== c.attended)
-            );
-          })
-          .map((c) => [c.registrationId, c]),
-      );
-      const changed = [...updates.keys()];
-      if (changed.length === 0) return;
-      queryClient.setQueryData<TurnInParticipantDto[]>(key, (prev) =>
-        prev?.map((row) => {
-          const c = updates.get(row.registrationId);
-          return c ? { ...row, turnedInAt: c.turnedInAt, attended: c.attended } : row;
-        }),
-      );
-      onChanged?.(changed);
+      if (result.changed.length === 0) return;
+      queryClient.setQueryData<TurnInParticipantDto[]>(key, result.rows);
+      onChanged?.(result.changed);
     },
   });
 }
@@ -79,28 +61,39 @@ export function useTurnInLiveChanges(
 export function useSetTurnedIn(eventId: string) {
   const queryClient = useQueryClient();
   const key = qk.turnIns(eventId);
-  const patch = (registrationId: string, turnedInAt: string | null) =>
+  const patch = (participationId: string, turnedInAt: string | null) =>
     queryClient.setQueryData<TurnInParticipantDto[]>(key, (rows) =>
-      rows?.map((row) =>
-        row.registrationId === registrationId ? { ...row, turnedInAt } : row,
-      ),
+      rows ? setLineTurnedIn(rows, participationId, turnedInAt) : rows,
     );
   return useMutation({
-    mutationFn: (input: { registrationId: string; turnedIn: boolean }) =>
-      gateways.registrations.setTurnedIn(input.registrationId, input.turnedIn),
-    onMutate: async ({ registrationId, turnedIn }) => {
+    mutationFn: (input: {
+      registrationId: string;
+      participationId: string;
+      isMain: boolean;
+      categoryId: string;
+      turnedIn: boolean;
+    }) =>
+      gateways.registrations.setTurnedIn(
+        input.registrationId,
+        input.turnedIn,
+        input.categoryId,
+      ),
+    onMutate: async ({ participationId, turnedIn }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient
         .getQueryData<TurnInParticipantDto[]>(key)
-        ?.find((row) => row.registrationId === registrationId)?.turnedInAt;
-      patch(registrationId, turnedIn ? new Date().toISOString() : null);
+        ?.find((row) => row.participationId === participationId)?.turnedInAt;
+      patch(participationId, turnedIn ? new Date().toISOString() : null);
       return { previous: previous ?? null };
     },
-    onError: (_error, { registrationId }, context) => {
-      if (context) patch(registrationId, context.previous);
+    onError: (_error, { participationId }, context) => {
+      if (context) patch(participationId, context.previous);
     },
     onSuccess: (registration, input) => {
-      patch(input.registrationId, registration.turnedInAt);
+      // The answer carries only the main participation's time; for another
+      // one the list reloads to get the server's.
+      if (input.isMain) patch(input.participationId, registration.turnedInAt);
+      else void queryClient.invalidateQueries({ queryKey: key, exact: true });
       void queryClient.invalidateQueries({
         queryKey: qk.participants(eventId),
       });

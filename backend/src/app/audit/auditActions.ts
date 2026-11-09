@@ -146,6 +146,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: bodyName("name"),
   },
   "PATCH /categories/:id": { module: "events", object: param("category", "id") },
+  "PUT /categories/:id/labels": {
+    module: "events",
+    object: param("category", "id"),
+  },
   "DELETE /categories/:id": {
     module: "events",
     object: param("category", "id"),
@@ -347,6 +351,10 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     module: "scoring",
     object: param("category", "categoryId"),
   },
+  "PUT /events/:eventId/categories/:categoryId/grouping": {
+    module: "scoring",
+    object: param("category", "categoryId"),
+  },
   "PUT /events/:eventId/current-phase": {
     module: "scoring",
     object: param("event", "eventId"),
@@ -408,6 +416,16 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   },
   "PATCH /registrations/:id/turn-in": { module: "scoring", object: registration },
   "PATCH /registrations/:id/certificate": { module: "scoring", object: registration },
+  // An additional participation of a person; its category is in the body, or,
+  // for a removal, in the participation id.
+  "POST /events/:eventId/participants/:registrationId/participations": {
+    module: "scoring",
+    object: participant,
+  },
+  "DELETE /events/:eventId/participants/:registrationId/participations/:participationId": {
+    module: "scoring",
+    object: participant,
+  },
   "POST /events/:eventId/scores/import": { module: "scoring" },
   "POST /events/:eventId/scores/ingest": { module: "scoring" },
 

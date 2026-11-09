@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   OVERLAP_MS,
+  listAdditionalCategoryChangesFn,
   listBoardingChangesFn,
   listCertificateChangesFn,
   listRegistryChangesFn,
@@ -10,16 +11,87 @@ import {
   assignTravelGroupFn,
   setTravelGroupNoteFn,
 } from "../../src/app/accommodation/travelGroupFns";
+import { additionalParticipationOf, withMainParticipation } from "../support/participations";
 import { makeAccommodationDeps, registration as fullRegistration } from "../accommodation/fakes";
 
 const EVENT = "event-1";
 const at = (s: number) => new Date(Date.UTC(2026, 10, 4, 10, 0, s));
 const registration = (id: string, updatedAt: Date, extra: object = {}) =>
-  ({ id, status: "confirmed", turnedInAt: null, payment: null, updatedAt, ...extra }) as never;
+  withMainParticipation({
+    id,
+    status: "confirmed",
+    turnedInAt: null,
+    payment: null,
+    updatedAt,
+    ...extra,
+  }) as never;
+const noPayments = { participantPaymentRepository: { listByEvent: async () => [] } };
+const noAssignments = { busAssignmentRepository: { listByEvent: async () => [] } };
+const noCategories = { listByEvent: async () => [] };
 const noTravelGroups = {
   travelGroupRepository: { listByEvent: async () => [] },
   travelGroupOverrideRepository: { listByRegistrations: async () => [] },
 };
+
+describe("listAdditionalCategoryChangesFn", () => {
+  const with_ = additionalParticipationOf("r2", "p2", "poetry");
+  with_.updatedAt = at(30);
+  const registrations = [
+    registration("r1", at(0)),
+    {
+      ...(registration("r2", at(0), { categoryId: "recital" }) as object),
+      participations: [
+        ...(registration("r2", at(0), { categoryId: "recital" }) as never as {
+          participations: unknown[];
+        }).participations,
+        with_,
+      ],
+    } as never,
+    registration("r3", at(40), { status: "cancelled_by_admin" }),
+  ];
+  let categoryReads = 0;
+  const deps = {
+    registrationRepository: { listByEvent: async () => registrations },
+    participantLogisticsRepository: { listByEvent: async () => [] },
+    categoryRepository: {
+      listByEvent: async () => {
+        categoryReads++;
+        return [{ id: "poetry", name: "Поезия" }] as never;
+      },
+    },
+    ...noPayments,
+    ...noAssignments,
+  };
+
+  test("brings a registration whose additional participation was added since", async () => {
+    const { changes, cursor } = await listAdditionalCategoryChangesFn(
+      { eventId: EVENT, since: at(25), now: at(50) },
+      deps,
+    );
+    expect(cursor).toEqual(at(50));
+    expect(changes).toEqual([
+      {
+        registrationId: "r2",
+        active: true,
+        categoryId: "recital",
+        additionalCategories: [
+          { participationId: "p2", categoryId: "poetry", name: "Поезия" },
+        ],
+      },
+      { registrationId: "r3", active: false, categoryId: null, additionalCategories: [] },
+    ]);
+  });
+
+  test("reads no categories when nothing changed", async () => {
+    categoryReads = 0;
+    const { changes } = await listAdditionalCategoryChangesFn(
+      { eventId: EVENT, since: at(100), now: at(120) },
+      deps,
+    );
+    expect(changes).toEqual([]);
+    expect(categoryReads).toBe(0);
+  });
+});
 
 describe("listTurnInChangesFn", () => {
   const registrations = [
@@ -29,10 +101,17 @@ describe("listTurnInChangesFn", () => {
   ];
   const deps = {
     registrationRepository: { listByEvent: async () => registrations },
+    participantGroupRepository: { getAll: async () => [] },
+    categoryLabelRepository: { listByIds: async () => [] },
     participantLogisticsRepository: {
       listByEvent: async () =>
-        [{ registrationId: "r1", arrivedAt: at(32), updatedAt: at(32) }] as never,
+        [
+          { registrationId: "r1", arrivedAt: at(32), willAttend: true, updatedAt: at(32) },
+          { registrationId: "r2", arrivedAt: null, willAttend: false, updatedAt: at(1) },
+        ] as never,
     },
+    ...noPayments,
+    ...noAssignments,
   };
 
   test("every registration without `since`, the cursor being now", async () => {
@@ -41,13 +120,24 @@ describe("listTurnInChangesFn", () => {
     expect(result.changes.map((c) => c.registrationId)).toEqual(["r1", "r2", "r3"]);
   });
 
-  test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive", async () => {
+  test("only the ones changed since (an arrival too), with an overlap, cancelled ones inactive, „Няма да дойде“ carried", async () => {
     const since = new Date(at(25).getTime() + OVERLAP_MS);
     const { changes } = await listTurnInChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
+    const main = (id: string, turnedInAt: Date | null) => [
+      {
+        id: `${id}-main`,
+        isMain: true,
+        categoryId: null,
+        subcategoryId: null,
+        participantGroup: null,
+        categoryLabelName: null,
+        turnedInAt,
+      },
+    ];
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, turnedInAt: null, attended: true },
-      { registrationId: "r2", active: true, turnedInAt: at(30), attended: false },
-      { registrationId: "r3", active: false, turnedInAt: null, attended: false },
+      { registrationId: "r1", active: true, turnedInAt: null, participations: main("r1", null), attended: true, willAttend: true },
+      { registrationId: "r2", active: true, turnedInAt: at(30), participations: main("r2", at(30)), attended: false, willAttend: false },
+      { registrationId: "r3", active: false, turnedInAt: null, participations: main("r3", null), attended: false, willAttend: true },
     ]);
   });
 });
@@ -125,27 +215,108 @@ describe("listBoardingChangesFn", () => {
   });
 });
 
+describe("listTurnInChangesFn: labels", () => {
+  test("a changed participation carries its label name, for its own category", async () => {
+    const labelled = [
+      registration("r1", at(0), { categoryId: "cat", categoryLabelId: "l-design" }),
+      registration("r2", at(0), { categoryId: "cat", categoryLabelId: "l-other" }),
+    ];
+    const { changes } = await listTurnInChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        registrationRepository: { listByEvent: async () => labelled },
+        participantGroupRepository: { getAll: async () => [] },
+        categoryLabelRepository: {
+          listByIds: async () => [
+            { id: "l-design", categoryId: "cat", name: "Дизайн" },
+            { id: "l-other", categoryId: "elsewhere", name: "Чужд" },
+          ],
+        } as never,
+        participantLogisticsRepository: { listByEvent: async () => [] },
+        ...noPayments,
+        ...noAssignments,
+      },
+    );
+    expect(changes.map((c) => c.participations.map((p) => p.categoryLabelName))).toEqual([
+      ["Дизайн"],
+      [null],
+    ]);
+  });
+});
+
 describe("listCertificateChangesFn", () => {
   const deps = {
     registrationRepository: {
       listByEvent: async () => [
-        registration("r1", at(0), { certificateWritten: true, handwrittenCertificate: false }),
-        registration("r2", at(30), { certificateWritten: false, handwrittenCertificate: true }),
+        registration("r1", at(0), { certificateWritten: true }),
+        registration("r2", at(30), { certificateWritten: false }),
       ],
     },
     participantLogisticsRepository: {
       listByEvent: async () =>
         [{ registrationId: "r1", arrivedAt: at(31), updatedAt: at(31) }] as never,
     },
+    ...noPayments,
+    ...noAssignments,
   };
 
   test("a new flag or a new arrival counts", async () => {
     const since = new Date(at(20).getTime() + OVERLAP_MS);
     const { changes } = await listCertificateChangesFn({ eventId: EVENT, since, now: at(50) }, deps);
     expect(changes).toEqual([
-      { registrationId: "r1", active: true, certificateWritten: true, handwrittenCertificate: false, attended: true },
-      { registrationId: "r2", active: true, certificateWritten: false, handwrittenCertificate: true, attended: false },
+      {
+        registrationId: "r1",
+        active: true,
+        participations: [
+          { id: "r1-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: true },
+        ],
+        attended: true,
+      },
+      {
+        registrationId: "r2",
+        active: true,
+        participations: [
+          { id: "r2-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: false },
+        ],
+        attended: false,
+      },
     ]);
+  });
+
+  test("every participation is listed with its own mark, the main one first", async () => {
+    const withExtra = registration("r3", at(30), { certificateWritten: true }) as {
+      participations: unknown[];
+    };
+    withExtra.participations.push(
+      additionalParticipationOf("r3", "r3-extra", "cat-1", { certificateWritten: false }),
+    );
+    const { changes } = await listCertificateChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        ...deps,
+        registrationRepository: { listByEvent: async () => [withExtra as never] },
+      },
+    );
+    expect(
+      changes[0]!.participations.map((p) => [p.id, p.isMain, p.categoryId, p.certificateWritten]),
+    ).toEqual([
+      ["r3-main", true, null, true],
+      ["r3-extra", false, "cat-1", false],
+    ]);
+  });
+
+  test("a mark on an additional participation alone makes the registration changed", async () => {
+    const r = registration("r4", at(0)) as { participations: { updatedAt: Date }[] };
+    r.participations.push(
+      additionalParticipationOf("r4", "r4-extra", "cat-1", { certificateWritten: true }),
+    );
+    r.participations[1]!.updatedAt = at(45);
+    const since = new Date(at(20).getTime() + OVERLAP_MS);
+    const { changes } = await listCertificateChangesFn(
+      { eventId: EVENT, since, now: at(50) },
+      { ...deps, registrationRepository: { listByEvent: async () => [r as never] } },
+    );
+    expect(changes.map((c) => c.registrationId)).toEqual(["r4"]);
   });
 });
 
@@ -167,6 +338,7 @@ describe("listRegistryChangesFn", () => {
           },
         ] as never,
     },
+    ...noPayments,
     busAssignmentRepository: {
       listByEvent: async () =>
         [
@@ -176,8 +348,27 @@ describe("listRegistryChangesFn", () => {
     },
     busRepository: { listByEvent: async () => [{ id: "b1" }] as never },
     participantDirectory: { findById: async () => null },
+    categoryRepository: noCategories,
     ...noTravelGroups,
   };
+
+  test("brings the additional categories, by name", async () => {
+    const withExtra = registration("r9", at(45)) as { participations: unknown[] };
+    withExtra.participations.push(additionalParticipationOf("r9", "p9", "poetry"));
+    const { changes } = await listRegistryChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        ...deps,
+        registrationRepository: { listByEvent: async () => [withExtra as never] },
+        categoryRepository: {
+          listByEvent: async () => [{ id: "poetry", name: "Поезия" }] as never,
+        },
+      },
+    );
+    expect(changes[0]!.additionalCategories).toEqual([
+      { participationId: "p9", categoryId: "poetry", name: "Поезия" },
+    ]);
+  });
 
   test("presence, the note and the coach of the rows changed since", async () => {
     const since = new Date(at(30).getTime() + OVERLAP_MS);
@@ -193,6 +384,7 @@ describe("listRegistryChangesFn", () => {
         note: "с родител",
         payment: null,
         incomplete: false,
+        additionalCategories: [],
       },
       {
         registrationId: "r2",
@@ -204,6 +396,7 @@ describe("listRegistryChangesFn", () => {
         note: null,
         payment: null,
         incomplete: false,
+        additionalCategories: [],
       },
     ]);
   });
@@ -266,6 +459,7 @@ describe("the payment answers and the travel groups on the desks' polls", () => 
         { id: "group-2", eventId: EVENT, schoolId: "school-2", ownerRegistrationId: null, name: "Втора", note: null },
       ],
     }).dependencies as never as Parameters<typeof listBoardingChangesFn>[1] &
+      Parameters<typeof listRegistryChangesFn>[1] &
       Parameters<typeof assignTravelGroupFn>[1];
   const registryPoll = (deps: ReturnType<typeof setup>) =>
     listRegistryChangesFn({ eventId: EVENT, now: at(50) }, deps);

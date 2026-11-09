@@ -5,8 +5,9 @@ import { listTurnInChangesFn } from "../../app/shared/liveChangesFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   liveChangesQuerySchema,
-  registrationSchema,
+  registrationResponseSchema,
   setTurnedInSchema,
+  toRegistrationResponse,
   turnInChangesSchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -30,7 +31,7 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.scoring],
         summary: "Work submission changes since the last poll",
         description:
-          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt` and `attended`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "What the turn-in desk polls instead of reloading the participant list: per registration only `active`, `turnedInAt` (the main participation), `participations` (every participation with its category, division, Participant group and own `turnedInAt`), `attended` and `willAttend`, for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -62,39 +63,48 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         tags: [Tags.turnIn],
         summary: "Set a registration's work-submission state",
         description:
-          "Sets the submission timestamp to the server time, or clears it. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
+          "Sets the submission timestamp to the server time, or clears it, on the participation in `categoryId` (absent: the main one; 409 if the person does not take part in it). Each category is turned in on its own: it never touches the same person's other participations. Refused (409) for someone marked „Няма да дойде“ until the mark is undone. In a group category it sets or clears the whole Participant group at once: refused (409) without a group, while a member is marked „Няма да дойде“, and clearing once the group has scores. Requires `scoring:turn-in`, `scoring:coordinator` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("id", "Registration id.")],
         responses: {
           200: envelope(
             "Updated registration",
             "registration",
-            registrationSchema,
+            registrationResponseSchema,
           ),
           400: errors[400](),
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Registration"),
-          409: errors[409]("Cancelled registrations cannot be edited"),
+          409: errors[409]("Cancelled, marked „Няма да дойде“, without a group in a group category, a scored group, or a category the person does not take part in"),
         },
       }),
       requireAnyScope("scoring:turn-in", "scoring:coordinator", "scoring:admin"),
       validateJson(setTurnedInSchema, "Невалидна стойност за предадена работа"),
       async (c) => {
-        const registration = await setRegistrationTurnedInFn(
-          c.req.param("id"),
-          c.req.valid("json").turnedIn,
-          { registrationRepository: dependencies.registrationRepository },
+        // A group's members are written together.
+        const result = await dependencies.unitOfWork.run((scope) =>
+          setRegistrationTurnedInFn(
+            c.req.param("id"),
+            c.req.valid("json").turnedIn,
+            scope,
+            c.get("principal").subject,
+            c.req.valid("json").categoryId,
+          ),
         );
-        if (!registration) {
+        if (!result) {
           return c.json({ message: "Регистрацията не е намерена" }, 404);
         }
-        dependencies.scoringActivityLog.scoringChanged({
-          registrationId: registration.id,
-          kind: "turned_in",
-          actorSubject: c.get("principal").subject,
+        for (const registrationId of result.memberIds) {
+          dependencies.scoringActivityLog.scoringChanged({
+            registrationId,
+            kind: "turned_in",
+            actorSubject: c.get("principal").subject,
+          });
+        }
+        return c.json({
+          registration: toRegistrationResponse(result.registration),
         });
-        return c.json({ registration });
       },
     );
 }

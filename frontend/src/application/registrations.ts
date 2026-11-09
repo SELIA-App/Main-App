@@ -21,11 +21,12 @@ import {
   type LiveChangeOptions,
   type LiveStatus,
 } from "./liveChanges";
+import {
+  applyCertificateChanges,
+  setParticipationWritten,
+  writtenOf,
+} from "@/ui/lib/certificateLines";
 import { qk } from "./queryKeys";
-
-type CertificateFlags = NonNullable<
-  ParticipantListDto["participants"][number]["certificates"]
->;
 
 export function useRegisterForEvent(eventId: string) {
   const qc = useQueryClient();
@@ -177,50 +178,61 @@ export function useAdminSetRegistrationStatus(eventId: string) {
 }
 
 /**
- * Flip a registration's certificate flags (`scoring:certificates|admin`).
+ * Mark one participation's certificate as written (`scoring:certificates|admin`).
  * Optimistic and cache-patching rather than invalidating: the participant list
  * resolves every Logto profile and the category results, so refetching it per
- * checkbox click would make a 400-row worklist crawl.
+ * checkbox click would make a 400-row worklist crawl. Only the clicked
+ * participation changes; the person's other lines stay as they are.
  */
-export function useSetCertificateFlags(eventId: string) {
+export function useSetCertificate(eventId: string) {
   const qc = useQueryClient();
   const key = qk.participantRows(eventId);
   const patch = (
-    id: string,
-    change: (certificates: CertificateFlags) => CertificateFlags,
+    registrationId: string,
+    participationId: string,
+    certificateWritten: boolean,
   ) =>
     qc.setQueryData<ParticipantListDto>(key, (list) =>
       list && {
         ...list,
-        participants: list.participants.map((row) =>
-          row.id === id && row.certificates
-            ? { ...row, certificates: change(row.certificates) }
-            : row,
+        participants: setParticipationWritten(
+          list.participants,
+          registrationId,
+          participationId,
+          certificateWritten,
         ),
       },
     );
   return useMutation({
-    mutationFn: (vars: { id: string; input: CertificateUpdate }) =>
-      gateways.registrations.setCertificate(vars.id, vars.input),
-    onMutate: async ({ id, input }) => {
+    mutationFn: (vars: {
+      registrationId: string;
+      participationId: string;
+      input: CertificateUpdate;
+    }) => gateways.registrations.setCertificate(vars.registrationId, vars.input),
+    onMutate: async ({ registrationId, participationId, input }) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc
-        .getQueryData<ParticipantListDto>(key)
-        ?.participants.find((row) => row.id === id)?.certificates;
-      patch(id, (c) => ({ ...c, ...input }));
+      const previous = writtenOf(
+        qc.getQueryData<ParticipantListDto>(key)?.participants ?? [],
+        registrationId,
+        participationId,
+      );
+      patch(registrationId, participationId, input.certificateWritten);
       return { previous };
     },
-    onError: (_error, { id }, context) => {
-      if (context?.previous) patch(id, () => context.previous!);
+    onError: (_error, { registrationId, participationId }, context) => {
+      if (context?.previous !== undefined) {
+        patch(registrationId, participationId, context.previous);
+      }
     },
   });
 }
 
 /**
  * What other desks tick on the certificates page, polled while it is open.
- * Rows in `saving` are left alone; `onChanged` gets the rows another desk
- * changed. A registration the list does not have, or one cancelled since,
- * reloads the list instead.
+ * Lines in `saving` (by participation id) are left alone; `onChanged` gets the
+ * participation ids another desk changed. A registration the list does not
+ * have, one cancelled since, or a participation added or removed reloads the
+ * list instead.
  */
 export function useCertificateLiveChanges(
   eventId: string,
@@ -236,47 +248,16 @@ export function useCertificateLiveChanges(
     apply: (changes) => {
       const list = qc.getQueryData<ParticipantListDto>(key);
       if (!list) return;
-      const byId = new Map(list.participants.map((row) => [row.id, row]));
-      if (changes.some((c) => byId.has(c.registrationId) !== c.active)) {
+      const applied = applyCertificateChanges(list.participants, changes, saving);
+      if (applied.reload) {
         void qc.invalidateQueries({ queryKey: key, exact: true });
         return;
       }
-      const updates = new Map(
-        changes
-          .filter((c) => {
-            const flags = byId.get(c.registrationId)?.certificates;
-            return (
-              c.active &&
-              flags !== undefined &&
-              !saving.has(c.registrationId) &&
-              (flags.certificateWritten !== c.certificateWritten ||
-                flags.handwrittenCertificate !== c.handwrittenCertificate ||
-                flags.attended !== c.attended)
-            );
-          })
-          .map((c) => [c.registrationId, c]),
-      );
-      if (updates.size === 0) return;
+      if (applied.changed.length === 0) return;
       qc.setQueryData<ParticipantListDto>(key, (prev) =>
-        prev && {
-          ...prev,
-          participants: prev.participants.map((row) => {
-            const c = updates.get(row.id);
-            return c && row.certificates
-              ? {
-                  ...row,
-                  certificates: {
-                    ...row.certificates,
-                    certificateWritten: c.certificateWritten,
-                    handwrittenCertificate: c.handwrittenCertificate,
-                    attended: c.attended,
-                  },
-                }
-              : row;
-          }),
-        },
+        prev && { ...prev, participants: applied.rows },
       );
-      onChanged?.([...updates.keys()]);
+      onChanged?.(applied.changed);
     },
   });
 }

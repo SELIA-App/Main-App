@@ -3,6 +3,7 @@ import type {
   QueryOptions,
   Registration,
 } from "../../src/core";
+import { fakeParticipationRepository, withMainParticipation } from "../support/participations";
 import { StudentToStudentSubstitutionStrategy } from "../../src/services/substitution/student-to-student-strategy";
 
 /**
@@ -129,6 +130,7 @@ export function makeAccommodationDeps(
     payments?: Row[];
     categories?: Row[];
     subcategories?: Row[];
+    categoryLabels?: Row[];
     participants?: Row[];
     auditLogs?: Row[];
   } = {},
@@ -149,6 +151,7 @@ export function makeAccommodationDeps(
   const payments = memRepo(seed.payments ?? [], "pay");
   const categories = memRepo(seed.categories ?? [], "cat");
   const subcategories = memRepo(seed.subcategories ?? [], "subcat");
+  const categoryLabels = memRepo(seed.categoryLabels ?? [], "label");
   const participants = memRepo(seed.participants ?? [], "part");
   const auditLogs = memRepo(seed.auditLogs ?? [], "audit");
 
@@ -198,6 +201,26 @@ export function makeAccommodationDeps(
   const dependencies = {
     registrationRepository: {
       ...registrations,
+      // Like the real one: the registration starts with its main participation.
+      create: async (data: Record<string, unknown>) => {
+        const { mainParticipation, ...fields } = data as {
+          mainParticipation?: {
+            categoryId?: string | null;
+            subcategoryId?: string | null;
+            categoryLabelId?: string | null;
+          };
+        } & Record<string, unknown>;
+        if (fields.participations) return registrations.create(fields);
+        const id = `reg-${registrations.rows.size + 1}-${Math.random().toString(36).slice(2, 8)}`;
+        const flat = withMainParticipation({
+          id,
+          ...fields,
+          categoryId: mainParticipation?.categoryId ?? null,
+          subcategoryId: mainParticipation?.subcategoryId ?? null,
+          categoryLabelId: mainParticipation?.categoryLabelId ?? null,
+        });
+        return registrations.create(flat);
+      },
       listByEvent: listBy(registrations, "eventId"),
       findBySubjectAndEvent: async (logtoSubject: string, eventId: string) =>
         registrations.findOne([
@@ -329,9 +352,20 @@ export function makeAccommodationDeps(
       upsertState: (input: Record<string, unknown>) =>
         payments.upsertOn("registrationId", input),
     },
+    participationRepository: fakeParticipationRepository(
+      () => [...registrations.rows.values()] as never,
+    ),
     categoryRepository: {
       ...categories,
       listByEvent: listBy(categories, "eventId"),
+    },
+    categoryLabelRepository: {
+      ...categoryLabels,
+      listByCategory: listBy(categoryLabels, "categoryId"),
+      listByCategories: async (ids: string[]) =>
+        [...categoryLabels.rows.values()].filter((l) => ids.includes(l.categoryId as string)),
+      listByIds: async (ids: string[]) =>
+        [...categoryLabels.rows.values()].filter((l) => ids.includes(l.id)),
     },
     subcategoryRepository: {
       ...subcategories,
@@ -480,9 +514,18 @@ export function makeAccommodationDeps(
 
 /** A registration with only the fields the accommodation module reads. */
 export function registration(
-  overrides: Partial<Registration> & { id: string },
+  overrides: Partial<Omit<Registration, "participations">> & {
+    id: string;
+    /** Fields of the main participation, written the short way. */
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+    categoryLabelId?: string | null;
+    participantGroupId?: string | null;
+    turnedInAt?: Date | null;
+    certificateWritten?: boolean;
+  },
 ): Registration {
-  return {
+  return withMainParticipation({
     code: overrides.code ?? overrides.id,
     logtoSubject: overrides.logtoSubject ?? `sub-${overrides.id}`,
     eventId: overrides.eventId ?? "event-1",
@@ -509,5 +552,5 @@ export function registration(
     createdAt: new Date(0),
     updatedAt: new Date(0),
     ...overrides,
-  } as Registration;
+  }) as unknown as Registration;
 }

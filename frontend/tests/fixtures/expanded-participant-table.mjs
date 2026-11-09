@@ -58,7 +58,7 @@ function participant(code, { basics = {}, travel = {}, accommodation = {}, perso
     id: `reg-${code}`,
     basics: {
       code, name: null, givenName: null, middleName: null, familyName: null, participationRole: 'student',
-      school: null, settlement: null, grade: null, categoryId: null, subcategoryId: null, status, ...basics,
+      school: null, settlement: null, grade: null, categoryId: null, subcategoryId: null, additionalCategories: [], status, ...basics,
     },
     travel: {
       phone: null, guardian: null, transportationType: null, transportationOptions: null, hotel: null, bus: null,
@@ -75,7 +75,7 @@ function participant(code, { basics = {}, travel = {}, accommodation = {}, perso
       region: null, parentName: null, parentPhoneNumber: null, teacherSubject: null, ...personal,
     },
     certificates: {
-      certificateWritten: false, handwrittenCertificate: false, rank: null, laureate: false, attended: false, teamOrJury: false,
+      certificateWritten: false, rank: null, laureate: false, participations: [], attended: false, teamOrJury: false,
       ...certificates,
     },
     turnIn: { turnedInAt: null, attended: false, ...turnIn },

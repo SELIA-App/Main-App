@@ -61,7 +61,11 @@ export function CompleteRegistrationDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!participant || !view.data || !draft) return;
-    const result = completionInput(draft, { profile: view.data.profile, organised });
+    const result = completionInput(draft, {
+      profile: view.data.profile,
+      organised,
+      categories: categories.data ?? [],
+    });
     if ("error" in result) {
       toast.error(result.error);
       return;

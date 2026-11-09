@@ -1,3 +1,4 @@
+import { mainParticipationOf, withMainParticipation } from "../support/participations";
 import { describe, expect, test } from "bun:test";
 import {
   EventStatisticsNotFoundError,
@@ -35,8 +36,14 @@ const event = (overrides: Partial<Event> = {}): Event =>
     ...overrides,
   }) as Event;
 
-const category = (id: string, name: string, owner = EVENT_ID): Category =>
+const category = (
+  id: string,
+  name: string,
+  owner = EVENT_ID,
+  extra: Partial<Category> = {},
+): Category =>
   ({
+    ...extra,
     id,
     eventId: owner,
     eventTypeId: owner ? null : "type-1",
@@ -64,19 +71,19 @@ const gradeGroup = (
 function registration(
   id: string,
   participationRole: ParticipationRole,
-  overrides: Partial<Registration> = {},
+  overrides: Partial<Registration> & {
+    categoryId?: string | null;
+    subcategoryId?: string | null;
+  } = {},
 ): Registration {
-  return {
+  return withMainParticipation({
     id,
     code: `code-${id}`,
     logtoSubject: `subject-${id}`,
     eventId: EVENT_ID,
     participationRole,
-    categoryId: null,
-    subcategoryId: null,
     grade: null,
     schoolId: null,
-    participantGroupId: null,
     region: null,
     settlement: null,
     diet: null,
@@ -96,7 +103,7 @@ function registration(
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
-  } as Registration;
+  }) as unknown as Registration;
 }
 
 function profile(
@@ -830,5 +837,74 @@ describe("getEventStatisticsFn", () => {
       getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies),
     ).rejects.toThrow("429 Too Many Requests");
     expect(callCount).toBeLessThanOrEqual(15);
+  });
+
+  describe("additional categories", () => {
+    const addTo = (
+      reg: Registration,
+      categoryId: string,
+      subcategoryId: string | null = null,
+    ) => {
+      reg.participations.push(
+        mainParticipationOf(`${reg.id}-${categoryId}`, {
+          categoryId,
+          subcategoryId,
+        }) as never,
+      );
+      (reg.participations.at(-1) as { isMain: boolean }).isMain = false;
+      return reg;
+    };
+
+    test("a hidden category and its divisions do not appear at all", async () => {
+      const main = category("main", "Програмиране");
+      const hidden = category("hidden", "Скрита", EVENT_ID, {
+        hiddenFromPublic: true,
+      });
+      const student = addTo(
+        registration("s", "student", { categoryId: main.id }),
+        hidden.id,
+        "hidden-div",
+      );
+      const { dependencies } = fixture({
+        registrations: [student],
+        eventCategories: [main, hidden],
+        gradeGroups: { [hidden.id]: [gradeGroup("hidden-div", hidden.id, "Д")] },
+      });
+      const result = await getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies);
+      expect(result.categories.map((c) => c.name)).toEqual(["Програмиране"]);
+      expect(JSON.stringify(result)).not.toContain("Скрита");
+      expect(result.participants[0]?.category).toBe("Програмиране");
+    });
+
+    test("a visible additional category counts its people, divisions like grade groups, and nobody twice overall", async () => {
+      const main = category("main", "Рецитал");
+      const extra = category("extra", "Анекдот", EVENT_ID, { hiddenFromPublic: false });
+      const student = addTo(
+        registration("s", "student", { categoryId: main.id }),
+        extra.id,
+        "div-1",
+      );
+      const teacher = addTo(registration("t", "teacher"), extra.id, "div-1");
+      const director = addTo(registration("d", "director"), extra.id);
+      const waitlisted = addTo(
+        registration("w", "student", { status: "waitlisted", categoryId: main.id }),
+        extra.id,
+      );
+      const { dependencies } = fixture({
+        registrations: [student, teacher, director, waitlisted],
+        eventCategories: [main, extra],
+        gradeGroups: { [extra.id]: [gradeGroup("div-1", extra.id, "Д1")] },
+      });
+      const result = await getEventStatisticsFn({ idOrSlug: EVENT_ID }, dependencies);
+      expect(result.categories).toEqual([
+        { name: "Рецитал", total: 1, gradeGroups: [] },
+        { name: "Анекдот", total: 3, gradeGroups: [{ name: "Д1", count: 2 }] },
+      ]);
+      // Each person once, teachers and directors never in the students' figure.
+      expect(result.summary.totalParticipants).toBe(3);
+      expect(result.byRole.find((r) => r.role === "student")?.count).toBe(1);
+      expect(result.byRole.find((r) => r.role === "teacher")?.count).toBe(1);
+      expect(result.byRole.find((r) => r.role === "director")?.count).toBe(1);
+    });
   });
 });

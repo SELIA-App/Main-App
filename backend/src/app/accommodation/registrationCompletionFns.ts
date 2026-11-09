@@ -1,11 +1,15 @@
 import {
   DomainError,
   isAtLeastAge,
+  mainParticipation,
   mayTravelStandalone,
   profileGender,
   type Category,
+  type CategoryLabel,
+  type CategoryLabelRepository,
   type CategoryRepository,
   type ParticipantDirectory,
+  type ParticipationRepository,
   type PatchParticipantProfileFields,
   type Registration,
   type RegistrationCompletion,
@@ -15,6 +19,9 @@ import {
   type Subcategory,
   type SubcategoryRepository,
 } from "../../core";
+import { assertMainLabelAllowed } from "../category/categoryLabelRule";
+import { assertMainCategoryAllowed } from "../category/mainCategoryRule";
+import { bracketsForGrade } from "../subcategory/gradeBrackets";
 import {
   CancelledOperationalRegistrationError,
   LogisticsRegistrationNotFoundError,
@@ -36,6 +43,12 @@ export interface ResolvedCompletion {
   /** Only the fields the profile had none of. */
   profile: PatchParticipantProfileFields;
   registration: Partial<RegistrationData>;
+  /** What goes to the registration's main participation. */
+  participation: {
+    categoryId: string;
+    subcategoryId: string;
+    categoryLabelId: string | null;
+  };
 }
 
 /**
@@ -53,6 +66,10 @@ export function resolveCompletion(
     profile: CompletionProfile;
     category: Category | null;
     subcategories: Subcategory[];
+    /** The labels of the category (none: it has none). */
+    labels: Pick<CategoryLabel, "id" | "categoryId">[];
+    /** The main category the registration has now, if any (left alone by the „само допълнителна“ rule). */
+    currentCategoryId?: string | null;
     today?: Date;
   },
 ): ResolvedCompletion {
@@ -87,11 +104,11 @@ export function resolveCompletion(
   if (!category || category.eventId !== registration.eventId) {
     throw new InvalidCompletionError("Категорията не принадлежи на състезанието");
   }
-  const brackets = context.subcategories.filter(
-    (s) =>
-      s.categoryId === category.id &&
-      (s.minGrade === null || completion.grade >= s.minGrade) &&
-      (s.maxGrade === null || completion.grade <= s.maxGrade),
+  assertMainCategoryAllowed(category, context.currentCategoryId);
+  assertMainLabelAllowed(category, context.labels, completion.categoryLabelId);
+  const brackets = bracketsForGrade(
+    context.subcategories.filter((s) => s.categoryId === category.id),
+    completion.grade,
   );
   if (brackets.length !== 1) {
     throw new InvalidCompletionError("Няма еднозначна група за избрания клас");
@@ -107,9 +124,12 @@ export function resolveCompletion(
       ...(profile.birthdate ? {} : { birthdate }),
       ...(profileGender(profile.gender) ? {} : { gender }),
     },
-    registration: {
+    participation: {
       categoryId: category.id,
       subcategoryId: brackets[0]!.id,
+      categoryLabelId: completion.categoryLabelId ?? null,
+    },
+    registration: {
       grade: completion.grade,
       tshirtSize: completion.tshirtSize,
       tshirtGender: completion.tshirtGender,
@@ -150,7 +170,9 @@ export async function writeCompletedProfile(
 
 type CompletionDependencies = {
   registrationRepository: Pick<RegistrationRepository, "get" | "update">;
+  participationRepository: Pick<ParticipationRepository, "updateMain">;
   categoryRepository: Pick<CategoryRepository, "get">;
+  categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
   subcategoryRepository: Pick<SubcategoryRepository, "listByCategory">;
   participantDirectory: Pick<
     ParticipantDirectory,
@@ -206,7 +228,8 @@ export async function getRegistrationCompletionFn(
       gender: profileGender(profile?.gender),
     },
     registration: {
-      categoryId: registration.categoryId,
+      categoryId: mainParticipation(registration).categoryId,
+      categoryLabelId: mainParticipation(registration).categoryLabelId,
       grade: registration.grade,
       tshirtSize: registration.tshirtSize,
       tshirtGender: registration.tshirtGender,
@@ -221,20 +244,33 @@ export async function getRegistrationCompletionFn(
   };
 }
 
+/** A completion that passed validation and whose profile fields are written. */
+export interface PreparedCompletion {
+  registrationId: string;
+  resolved: ResolvedCompletion;
+}
+
 /**
- * Completes a student's registration (an Incomplete registration, ADR 0011):
- * the profile fields it had none of go to Logto, the rest to the
- * registration.
+ * Validates a completion and writes the profile fields it filled in to the
+ * participant directory. External and outside any transaction; the database
+ * writes follow in {@link applyCompletionFn}.
  */
-export async function completeRegistrationFn(
+export async function prepareCompletionFn(
   payload: {
     eventId: string;
     registrationId: string;
     completion: RegistrationCompletion;
     now?: Date;
   },
-  dependencies: CompletionDependencies,
-): Promise<Registration> {
+  dependencies: Pick<
+    CompletionDependencies,
+    | "registrationRepository"
+    | "categoryRepository"
+    | "categoryLabelRepository"
+    | "subcategoryRepository"
+    | "participantDirectory"
+  >,
+): Promise<PreparedCompletion> {
   const registration = await activeStudent(
     payload,
     dependencies.registrationRepository,
@@ -251,6 +287,8 @@ export async function completeRegistrationFn(
     category: await dependencies.categoryRepository.get(categoryId),
     subcategories:
       await dependencies.subcategoryRepository.listByCategory(categoryId),
+    labels: await dependencies.categoryLabelRepository.listByCategory(categoryId),
+    currentCategoryId: mainParticipation(registration).categoryId,
     today: payload.now,
   });
   await writeCompletedProfile(
@@ -259,9 +297,28 @@ export async function completeRegistrationFn(
     resolved.profile,
     dependencies.participantDirectory,
   );
+  return { registrationId: registration.id, resolved };
+}
+
+/**
+ * Writes a prepared completion to the database: the category and bracket go
+ * to the main participation, the rest to the registration. Run it in a unit
+ * of work so the two commit together.
+ */
+export async function applyCompletionFn(
+  prepared: PreparedCompletion,
+  dependencies: Pick<
+    CompletionDependencies,
+    "registrationRepository" | "participationRepository"
+  >,
+): Promise<Registration> {
+  await dependencies.participationRepository.updateMain(
+    prepared.registrationId,
+    prepared.resolved.participation,
+  );
   const updated = await dependencies.registrationRepository.update(
-    registration.id,
-    resolved.registration,
+    prepared.registrationId,
+    prepared.resolved.registration,
   );
   if (!updated) throw new LogisticsRegistrationNotFoundError();
   return updated;
